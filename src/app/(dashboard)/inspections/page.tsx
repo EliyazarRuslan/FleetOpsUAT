@@ -1,6 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import PageHeader from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface Inspection {
   id: number;
@@ -66,11 +68,7 @@ export default function InspectionsPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Inspections</p>
-        <h1 className="mt-1 text-2xl font-semibold text-charcoal">Vehicle inspections</h1>
-        <p className="mt-1 text-sm text-neutral-500">{inspections.length} inspection records</p>
-      </div>
+      <PageHeader eyebrow="Inspections" title="Vehicle inspections" description={`${inspections.length} inspection records`} />
 
       <div className="card overflow-hidden p-0">
         {isLoading ? (
@@ -78,7 +76,7 @@ export default function InspectionsPage() {
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
           </div>
         ) : inspections.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm text-neutral-400">No inspections found</div>
+          <EmptyState title="No inspections yet" description="Inspection records from GBCR Platform will appear here." />
         ) : (
           <>
             <div className="hidden lg:block overflow-x-auto">

@@ -2,6 +2,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import PageHeader from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
 import StatusDropdown from '@/components/fleet/StatusDropdown';
 import DaysOutBadge from '@/components/fleet/DaysOutBadge';
 import ServicingBadge from '@/components/fleet/ServicingBadge';
@@ -89,16 +91,7 @@ export default function FleetPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Fleet</p>
-          <h1 className="mt-1 text-2xl font-semibold text-charcoal">Vehicle browser</h1>
-          <p className="mt-1 text-sm text-neutral-500">
-            {meta.total.toLocaleString()} vehicles • click any row to edit
-          </p>
-        </div>
-      </div>
+      <PageHeader eyebrow="Fleet" title="Vehicle browser" description={`${meta.total.toLocaleString()} vehicles • tap any row to edit`} />
 
       {/* Filters */}
       <div className="card p-4">
@@ -156,7 +149,7 @@ export default function FleetPage() {
         ) : isError ? (
           <div className="px-6 py-12 text-center text-sm text-red-500">Failed to load fleet data</div>
         ) : vehicles.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm text-neutral-400">No vehicles match your filters</div>
+          <EmptyState title="No vehicles match" description="Adjust your search or filter to see more vehicles." />
         ) : (
           <>
             {/* Desktop: table */}

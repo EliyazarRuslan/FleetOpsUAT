@@ -3,6 +3,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useJobUpdate } from '@/hooks/useJobMutation';
+import PageHeader from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface WashJob {
   id: string;
@@ -57,16 +59,19 @@ export default function WashJobsPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div className="flex items-end justify-between">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Wash Jobs</p>
-          <h1 className="mt-1 text-2xl font-semibold text-charcoal">Vehicle wash tracking</h1>
-          <p className="mt-1 text-sm text-neutral-500">{pending.length} pending • {active.length} in progress • {completed.length} completed</p>
-        </div>
-        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800">
-          + Schedule Wash
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Wash Jobs"
+        title="Vehicle wash tracking"
+        description={`${pending.length} pending • ${active.length} in progress • ${completed.length} completed`}
+        actions={
+          <button
+            onClick={() => setShowCreate(true)}
+            className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
+          >
+            + Schedule Wash
+          </button>
+        }
+      />
 
       {showCreate && (
         <div className="card p-5">
@@ -94,7 +99,18 @@ export default function WashJobsPage() {
         {isLoading ? (
           <div className="flex items-center justify-center py-20"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>
         ) : jobs.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm text-neutral-400">No wash jobs yet</div>
+          <EmptyState
+            title="No wash jobs yet"
+            description="Schedule a wash to start tracking vehicles heading to vendors."
+            action={
+              <button
+                onClick={() => setShowCreate(true)}
+                className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
+              >
+                + Schedule Wash
+              </button>
+            }
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

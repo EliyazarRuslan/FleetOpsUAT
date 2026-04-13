@@ -2,6 +2,8 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import PageHeader from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface WorkshopJob {
   id: string;
@@ -96,16 +98,19 @@ export default function WorkshopPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div className="flex items-end justify-between">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Workshop</p>
-          <h1 className="mt-1 text-2xl font-semibold text-charcoal">Workshop job tracker</h1>
-          <p className="mt-1 text-sm text-neutral-500">{jobs.length} active jobs • 30s auto-refresh</p>
-        </div>
-        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800">
-          + Check In Vehicle
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Workshop"
+        title="Workshop job tracker"
+        description={`${jobs.length} active jobs • 30s auto-refresh`}
+        actions={
+          <button
+            onClick={() => setShowCreate(true)}
+            className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
+          >
+            + Check In Vehicle
+          </button>
+        }
+      />
 
       {showCreate && (
         <div className="card p-5">
@@ -147,7 +152,19 @@ export default function WorkshopPage() {
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
           </div>
         ) : jobs.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm text-neutral-400">No active workshop jobs</div>
+          <EmptyState
+            tone="success"
+            title="No active workshop jobs"
+            description="Check in a vehicle to start tracking workshop progress."
+            action={
+              <button
+                onClick={() => setShowCreate(true)}
+                className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
+              >
+                + Check In Vehicle
+              </button>
+            }
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

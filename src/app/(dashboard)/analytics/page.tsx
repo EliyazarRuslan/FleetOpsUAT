@@ -1,6 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import PageHeader from '@/components/ui/PageHeader';
+import StatCard from '@/components/ui/StatCard';
 
 interface AnalyticsData {
   totalVehicles: number;
@@ -9,16 +11,6 @@ interface AnalyticsData {
   jobsByStatus: { status: string; count: number }[];
   statusBreakdown: { code: string; count: number }[];
   totalEvents: number;
-}
-
-function StatCard({ label, value, detail }: { label: string; value: string | number; detail?: string }) {
-  return (
-    <div className="rounded-2xl border border-neutral-100 bg-white p-5">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-400">{label}</p>
-      <p className="mt-2 text-3xl font-semibold text-charcoal">{typeof value === 'number' ? value.toLocaleString() : value}</p>
-      {detail && <p className="mt-1 text-xs text-neutral-500">{detail}</p>}
-    </div>
-  );
 }
 
 function BarList({ items, colorFn }: { items: { label: string; count: number }[]; colorFn?: (label: string) => string }) {
@@ -83,23 +75,23 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Analytics</p>
-          <h1 className="mt-1 text-2xl font-semibold text-charcoal">Fleet overview</h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {['fleet', 'jobs', 'workshop', 'servicing', 'breakdowns'].map((type) => (
-            <a
-              key={type}
-              href={`/api/export/${type}`}
-              className="inline-flex min-h-[40px] items-center rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-charcoal hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal capitalize"
-            >
-              Export {type}
-            </a>
-          ))}
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Analytics"
+        title="Fleet overview"
+        actions={
+          <>
+            {['fleet', 'jobs', 'workshop', 'servicing', 'breakdowns'].map((type) => (
+              <a
+                key={type}
+                href={`/api/export/${type}`}
+                className="inline-flex min-h-[40px] items-center rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-charcoal hover:bg-neutral-50 capitalize"
+              >
+                Export {type}
+              </a>
+            ))}
+          </>
+        }
+      />
 
       {/* KPI row */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

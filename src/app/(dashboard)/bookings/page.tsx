@@ -1,6 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import PageHeader from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface Booking {
   id: string;
@@ -38,11 +40,7 @@ export default function BookingsPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Bookings</p>
-        <h1 className="mt-1 text-2xl font-semibold text-charcoal">Rental bookings</h1>
-        <p className="mt-1 text-sm text-neutral-500">{bookings.length} bookings</p>
-      </div>
+      <PageHeader eyebrow="Bookings" title="Rental bookings" description={`${bookings.length} bookings`} />
 
       <div className="card overflow-hidden p-0">
         {isLoading ? (
@@ -50,7 +48,7 @@ export default function BookingsPage() {
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
           </div>
         ) : bookings.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm text-neutral-400">No bookings found</div>
+          <EmptyState title="No bookings yet" description="Bookings from GBCR Platform will appear here once created." />
         ) : (
           <>
             {/* Desktop */}

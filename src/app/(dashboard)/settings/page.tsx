@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import PageHeader from '@/components/ui/PageHeader';
 
 interface UserRow {
   id: number;
@@ -42,10 +43,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Settings</p>
-        <h1 className="mt-1 text-2xl font-semibold text-charcoal">System Administration</h1>
-      </div>
+      <PageHeader eyebrow="Settings" title="System Administration" />
 
       {/* System Info — stacks on mobile */}
       <div className="grid gap-3 sm:gap-4 lg:grid-cols-3">

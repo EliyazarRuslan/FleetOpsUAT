@@ -3,6 +3,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useJobUpdate } from '@/hooks/useJobMutation';
+import PageHeader from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface DriverJob {
   id: string;
@@ -66,21 +68,19 @@ export default function TrafficPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div className="flex items-end justify-between">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Traffic</p>
-          <h1 className="mt-1 text-2xl font-semibold text-charcoal">Driver Assignment Board</h1>
-          <p className="mt-1 text-sm text-neutral-500">
-            {traffic ? `${traffic.summary.totalDrivers} drivers • ${traffic.summary.totalJobs} jobs` : 'Loading...'}
-          </p>
-        </div>
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none"
-        />
-      </div>
+      <PageHeader
+        eyebrow="Traffic"
+        title="Driver Assignment Board"
+        description={traffic ? `${traffic.summary.totalDrivers} drivers • ${traffic.summary.totalJobs} jobs` : 'Loading…'}
+        actions={
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none"
+          />
+        }
+      />
 
       {/* Summary */}
       {traffic && (
@@ -128,7 +128,7 @@ export default function TrafficPage() {
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
         </div>
       ) : !traffic || traffic.drivers.length === 0 ? (
-        <div className="card px-6 py-12 text-center text-sm text-neutral-400">No driver assignments for this date</div>
+        <EmptyState title="No driver assignments" description="No jobs scheduled for this date. Create jobs from the Command Center." />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {traffic.drivers.map((driver) => {
