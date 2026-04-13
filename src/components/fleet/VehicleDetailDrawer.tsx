@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import StatusDropdown from './StatusDropdown';
 import DaysOutBadge from './DaysOutBadge';
 import InlineEditCell from '@/components/ui/InlineEditCell';
+import Dialog from '@/components/ui/Dialog';
 import { useOverrideUpdate } from '@/hooks/useFleetMutation';
 
 interface VehicleDetailDrawerProps {
@@ -29,16 +30,7 @@ export default function VehicleDetailDrawer({ vehicleId, onClose }: VehicleDetai
   const vehicle = data?.data;
 
   return (
-    <>
-      {/* Backdrop */}
-      <div className="fixed inset-0 z-40 bg-black/30" onClick={onClose} aria-hidden />
-
-      {/* Drawer */}
-      <div
-        className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col overflow-y-auto bg-white shadow-2xl"
-        role="dialog"
-        aria-label="Vehicle detail"
-      >
+    <Dialog isOpen onClose={onClose} variant="drawer-right" ariaLabel="Vehicle detail">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-neutral-100 px-6 py-4">
           <div>
@@ -182,7 +174,6 @@ export default function VehicleDetailDrawer({ vehicleId, onClose }: VehicleDetai
             </div>
           </div>
         )}
-      </div>
-    </>
+    </Dialog>
   );
 }

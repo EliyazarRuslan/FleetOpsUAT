@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import Dialog from '@/components/ui/Dialog';
 
 // ── Types ──────────────────────────────────────────────────
 
@@ -117,13 +118,7 @@ export default function SlotChecker({ isOpen, onClose }: SlotCheckerProps) {
   const slots = slotsData?.data;
 
   return (
-    <>
-      <div className="fixed inset-0 z-40 bg-black/30" onClick={onClose} aria-hidden />
-      <div
-        className="fixed right-0 top-0 z-50 flex h-full w-full sm:max-w-md flex-col bg-white shadow-2xl"
-        role="dialog"
-        aria-label="Slot availability"
-      >
+    <Dialog isOpen onClose={onClose} variant="drawer-right" ariaLabel="Slot availability">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-neutral-100 px-6 py-4">
           <div>
@@ -311,7 +306,6 @@ export default function SlotChecker({ isOpen, onClose }: SlotCheckerProps) {
             </div>
           </>
         )}
-      </div>
-    </>
+    </Dialog>
   );
 }

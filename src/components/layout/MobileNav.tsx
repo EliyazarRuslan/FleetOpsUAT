@@ -1,5 +1,6 @@
 'use client';
 
+import Dialog from '@/components/ui/Dialog';
 import { NavList } from './NavItems';
 import type { Role } from '@/types/auth';
 
@@ -10,15 +11,14 @@ interface MobileNavProps {
 }
 
 export default function MobileNav({ userRole, isOpen, onClose }: MobileNavProps) {
-  if (!isOpen) return null;
-
   return (
-    <>
-      <div className="fixed inset-0 z-40 bg-black/40 md:hidden" onClick={onClose} aria-hidden />
-      <aside
-        className="fixed left-0 top-0 bottom-0 z-50 flex w-72 flex-col bg-sidebar-bg text-white md:hidden"
-        role="dialog"
-        aria-label="Main navigation"
+    <div className="md:hidden">
+      <Dialog
+        isOpen={isOpen}
+        onClose={onClose}
+        variant="drawer-left"
+        ariaLabel="Main navigation"
+        className="bg-sidebar-bg text-white shadow-2xl !sm:max-w-xs w-72"
       >
         <div className="flex h-16 items-center justify-between gap-3 px-5 border-b border-white/5">
           <div className="flex items-center gap-3">
@@ -31,7 +31,7 @@ export default function MobileNav({ userRole, isOpen, onClose }: MobileNavProps)
           </div>
           <button
             onClick={onClose}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-white/60 hover:bg-white/5 hover:text-white"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/60 hover:bg-white/5 hover:text-white"
             aria-label="Close navigation"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -43,7 +43,7 @@ export default function MobileNav({ userRole, isOpen, onClose }: MobileNavProps)
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
           <NavList userRole={userRole} variant="sheet" onItemClick={onClose} />
         </nav>
-      </aside>
-    </>
+      </Dialog>
+    </div>
   );
 }

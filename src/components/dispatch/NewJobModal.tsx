@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useJobCreate } from '@/hooks/useJobMutation';
+import Dialog from '@/components/ui/Dialog';
 
 const JOB_TYPE_OPTIONS = [
   { value: 'OPEN_RENTAL', label: 'Open Rental' },
@@ -95,13 +96,7 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
   const labelCls = "text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400";
 
   return (
-    <>
-      <div className="fixed inset-0 z-40 bg-black/30" onClick={onClose} />
-      <div className="fixed inset-x-0 bottom-0 top-0 sm:inset-0 z-50 flex sm:items-center sm:justify-center sm:p-4">
-        <div
-          className="w-full sm:max-w-lg sm:max-h-[90vh] overflow-y-auto bg-white shadow-2xl rounded-t-2xl sm:rounded-2xl flex flex-col mt-auto sm:mt-0"
-          onClick={(e) => e.stopPropagation()}
-        >
+    <Dialog isOpen={isOpen} onClose={onClose} variant="sheet-bottom" ariaLabel="New job">
           <div className="sticky top-0 z-10 flex items-center justify-between border-b border-neutral-100 bg-white px-5 py-4">
             <h2 className="text-lg font-semibold text-charcoal">New Job</h2>
             <button
@@ -186,8 +181,6 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
               {createJob.isPending ? 'Creating…' : 'Create Job'}
             </button>
           </div>
-        </div>
-      </div>
-    </>
+    </Dialog>
   );
 }
