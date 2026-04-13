@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
       recentEvents,
       fleetDisposition,
       servicingRecords,
+      pendingCceCases,
     ] = await Promise.all([
       // Hero: planned jobs today
       db.job.count({
@@ -112,6 +113,14 @@ export async function GET(request: NextRequest) {
       db.vehicleServicing.findMany({
         where: { nextServiceDate: { not: null } },
         select: { nextServiceDate: true },
+      }),
+
+      // Pending CCE: open breakdowns + workshop jobs needing CCE attention
+      db.breakdownCase.findMany({
+        where: { status: 'OPEN' },
+        select: { id: true, severity: true, summary: true, vehicleId: true, vehicle: { select: { vehicleNumber: true, cceOwner: true } } },
+        orderBy: { reportedAt: 'desc' },
+        take: 10,
       }),
     ]);
 
@@ -216,13 +225,24 @@ export async function GET(request: NextRequest) {
       summary: `${e.vehicle.vehicleNumber} ${e.eventSummary}`,
     }));
 
-    const data: CommandCenterData = {
+    // Pending CCE items
+    const pendingCce = pendingCceCases.map((c) => ({
+      id: c.id,
+      type: 'breakdown' as const,
+      vehicleNumber: c.vehicle.vehicleNumber,
+      cceOwner: c.vehicle.cceOwner,
+      summary: c.summary,
+      severity: c.severity,
+    }));
+
+    const data: CommandCenterData & { pendingCce: typeof pendingCce } = {
       heroMetrics,
       dispatchPulse,
       breakdownDesk,
       replacementPool,
       exceptionQueue,
       liveFeed,
+      pendingCce,
       refreshedAt: now.toISOString(),
     };
 

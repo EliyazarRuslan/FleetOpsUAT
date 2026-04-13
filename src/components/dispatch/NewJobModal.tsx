@@ -25,6 +25,14 @@ const PRIORITY_OPTIONS = [
   { value: 'URGENT', label: 'Urgent' },
 ];
 
+const DRIVER_TYPE_OPTIONS = [
+  { value: '', label: 'No driver needed' },
+  { value: 'DRIVER', label: 'Driver (CCR)' },
+  { value: 'SELF_DRIVE', label: 'Self Drive' },
+  { value: 'TOW', label: 'Tow Vendor' },
+  { value: 'WORKSHOP_STAFF', label: 'Workshop Staff' },
+];
+
 interface NewJobModalProps {
   isOpen: boolean;
   onClose: () => void;

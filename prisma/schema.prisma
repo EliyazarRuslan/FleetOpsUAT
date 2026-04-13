@@ -179,6 +179,7 @@ model Job {
   status               String    @default("PENDING") @db.NVarChar(32)
   priority             String    @default("NORMAL") @db.NVarChar(32)
   title                String    @db.NVarChar(255)
+  driverType           String?   @map("driver_type") @db.NVarChar(32)
   scheduledStartAt     DateTime? @map("scheduled_start_at") @db.DateTime2
   scheduledEndAt       DateTime? @map("scheduled_end_at") @db.DateTime2
   branchCode           String?   @map("branch_code") @db.NVarChar(50)

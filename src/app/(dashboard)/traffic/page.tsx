@@ -13,8 +13,16 @@ interface DriverJob {
   time: string;
   vehicle: string;
   replacement: string | null;
+  driverType: string | null;
   branchCode: string | null;
 }
+
+const DRIVER_TYPE_COLORS: Record<string, string> = {
+  DRIVER: 'bg-indigo-100 text-indigo-700',
+  SELF_DRIVE: 'bg-teal-100 text-teal-700',
+  TOW: 'bg-red-100 text-red-700',
+  WORKSHOP_STAFF: 'bg-orange-100 text-orange-700',
+};
 
 interface Driver {
   name: string;
@@ -155,6 +163,11 @@ export default function TrafficPage() {
                     <div key={j.id} className="flex items-center gap-2 rounded-lg bg-neutral-50 px-3 py-2">
                       <span className="text-xs font-medium text-neutral-500 w-12">{j.time}</span>
                       <span className="text-xs font-medium text-charcoal truncate flex-1">{j.vehicle}</span>
+                      {j.driverType && (
+                        <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${DRIVER_TYPE_COLORS[j.driverType] ?? 'bg-neutral-100 text-neutral-500'}`}>
+                          {j.driverType.replace(/_/g, ' ')}
+                        </span>
+                      )}
                       <span className="rounded bg-neutral-200 px-1.5 py-0.5 text-[10px] text-neutral-500">{j.jobType.replace(/_/g, ' ')}</span>
                       <div className="relative">
                         <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>

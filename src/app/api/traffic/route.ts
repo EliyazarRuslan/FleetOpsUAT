@@ -55,6 +55,7 @@ export async function GET(request: NextRequest) {
           time: j.scheduledStartAt?.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', hour12: false }) ?? 'TBD',
           vehicle: j.sourceVehicle?.vehicleNumber ?? '-',
           replacement: j.replacementVehicle?.vehicleNumber ?? null,
+          driverType: j.driverType,
           branchCode: j.branchCode,
         })),
       }))

@@ -40,6 +40,7 @@ export default function CommandCenterPage() {
   const replacementPool = data?.replacementPool ?? [];
   const exceptionQueue = data?.exceptionQueue ?? [];
   const liveFeed = data?.liveFeed ?? [];
+  const pendingCce: { id: string; type: string; vehicleNumber: string; cceOwner: string | null; summary: string; severity: string }[] = (data as unknown as Record<string, unknown>)?.pendingCce as { id: string; type: string; vehicleNumber: string; cceOwner: string | null; summary: string; severity: string }[] ?? [];
 
   const now = new Date();
   const greeting =
@@ -234,6 +235,35 @@ export default function CommandCenterPage() {
           </div>
         </div>
       </section>
+
+      {/* Pending CCE Queue */}
+      {pendingCce.length > 0 && (
+        <section className="card border-amber-200 bg-amber-50/20 p-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-600">Pending CCE</p>
+              <h2 className="mt-1 text-lg font-semibold text-charcoal">Cases needing CCE attention</h2>
+            </div>
+            <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
+              {pendingCce.length} open
+            </span>
+          </div>
+          <div className="mt-4 space-y-2">
+            {pendingCce.map((c) => (
+              <div key={c.id} className="flex items-center gap-3 rounded-xl bg-white px-4 py-3 shadow-sm">
+                <span className="font-semibold text-charcoal text-sm">{c.vehicleNumber}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  c.severity === 'CRITICAL' ? 'bg-red-100 text-red-700' :
+                  c.severity === 'HIGH' ? 'bg-amber-100 text-amber-700' :
+                  'bg-sky-100 text-sky-700'
+                }`}>{c.severity}</span>
+                <span className="flex-1 text-xs text-neutral-600 truncate">{c.summary}</span>
+                {c.cceOwner && <span className="text-xs text-neutral-400">{c.cceOwner}</span>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Replacement Pool + Exceptions + Wallboard */}
       <section className="grid gap-5 lg:grid-cols-[1fr_1fr_0.92fr]">
