@@ -169,12 +169,17 @@ export default function FleetPage() {
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {vehicles.map((v) => (
-                    <tr
-                      key={v.id}
-                      className="cursor-pointer hover:bg-neutral-50/50 transition-colors"
-                      onClick={() => setSelectedVehicleId(v.id)}
-                    >
-                      <td className="px-4 py-3 font-semibold text-charcoal">{v.vehicleNumber}</td>
+                    <tr key={v.id} className="hover:bg-neutral-50/50 transition-colors">
+                      <td className="px-4 py-3 font-semibold text-charcoal">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedVehicleId(v.id)}
+                          aria-label={`Open details for ${v.vehicleNumber}`}
+                          className="text-charcoal hover:text-charcoal/80 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal rounded"
+                        >
+                          {v.vehicleNumber}
+                        </button>
+                      </td>
                       <td className="px-4 py-3 text-neutral-600 max-w-[220px] truncate">{v.model}</td>
                       <td className="px-4 py-3">{typeBadge(v.vehicleType)}</td>
                       <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useJobUpdate } from '@/hooks/useJobMutation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
+import StatusMenu from '@/components/ui/StatusMenu';
 
 interface DriverJob {
   id: string;
@@ -169,25 +170,24 @@ export default function TrafficPage() {
                         </span>
                       )}
                       <span className="rounded bg-neutral-200 px-1.5 py-0.5 text-[10px] text-neutral-500">{j.jobType.replace(/_/g, ' ')}</span>
-                      <div className="relative">
-                        <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>
-                          {j.status.replace(/_/g, ' ')}
-                        </span>
-                        {j.status !== 'COMPLETED' && j.status !== 'CANCELLED' && (
-                          <select
-                            className="absolute inset-0 cursor-pointer opacity-0"
-                            value=""
-                            onChange={(e) => {
-                              if (e.target.value) updateJob.mutate({ jobId: j.id, payload: { status: e.target.value } });
-                            }}
-                          >
-                            <option value="" disabled>Change...</option>
-                            {j.status === 'PENDING' && <option value="IN_PROGRESS">Start</option>}
-                            {j.status === 'IN_PROGRESS' && <option value="COMPLETED">Complete</option>}
-                            {j.status === 'IN_PROGRESS' && <option value="PENDING_QC">Send to QC</option>}
-                          </select>
-                        )}
-                      </div>
+                      <StatusMenu
+                        value={j.status}
+                        trigger={
+                          <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>
+                            {j.status.replace(/_/g, ' ')}
+                          </span>
+                        }
+                        options={
+                          j.status === 'PENDING' ? [{ value: 'IN_PROGRESS', label: 'Start' }]
+                          : j.status === 'IN_PROGRESS' ? [
+                              { value: 'COMPLETED', label: 'Complete' },
+                              { value: 'PENDING_QC', label: 'Send to QC' },
+                            ]
+                          : []
+                        }
+                        onSelect={(val) => updateJob.mutate({ jobId: j.id, payload: { status: val } })}
+                        ariaLabel={`Job status: ${j.status}. Click to change.`}
+                      />
                     </div>
                   ))}
                 </div>

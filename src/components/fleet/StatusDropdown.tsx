@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useStatusChange } from '@/hooks/useFleetMutation';
 import { STATUS_LABELS } from '@/server/status/transitions';
+import StatusMenu from '@/components/ui/StatusMenu';
+import Dialog from '@/components/ui/Dialog';
 
 const STATUS_COLORS: Record<string, string> = {
   AVAILABLE: 'bg-emerald-100 text-emerald-700',
@@ -32,32 +34,23 @@ export default function StatusDropdown({ vehicleId, currentStatus, allowedTransi
   const colorClass = STATUS_COLORS[code] ?? 'bg-neutral-100 text-neutral-600';
   const label = STATUS_LABELS[code] ?? code;
 
-  // Compute allowed transitions client-side if not provided
-  const options = allowedTransitions ?? [];
+  const options = (allowedTransitions ?? []).map((opt) => ({ value: opt, label: STATUS_LABELS[opt] ?? opt }));
 
   function handleSelect(newCode: string) {
-    // For transitions that need extra info, show the sub-form
     if (['WORKSHOP', 'REPLACEMENT_OUT'].includes(newCode)) {
       setPendingCode(newCode);
       setShowForm(true);
       return;
     }
-
-    statusMutation.mutate({
-      vehicleId,
-      payload: { code: newCode },
-    });
+    statusMutation.mutate({ vehicleId, payload: { code: newCode } });
   }
 
-  function handleSubmitForm() {
+  function handleSubmitForm(e: React.FormEvent) {
+    e.preventDefault();
     statusMutation.mutate(
       {
         vehicleId,
-        payload: {
-          code: pendingCode,
-          workshopName: workshopName || null,
-          notes: notes || null,
-        },
+        payload: { code: pendingCode, workshopName: workshopName || null, notes: notes || null },
       },
       {
         onSuccess: () => {
@@ -70,89 +63,79 @@ export default function StatusDropdown({ vehicleId, currentStatus, allowedTransi
     );
   }
 
-  if (statusMutation.isPending) {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-semibold text-neutral-500">
-        <span className="h-3 w-3 animate-spin rounded-full border border-neutral-400 border-t-transparent" />
-        Saving...
-      </span>
-    );
-  }
+  const triggerBadge = (
+    <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${colorClass}`}>
+      {label}
+    </span>
+  );
 
   return (
-    <div className="relative">
-      {/* Current status + dropdown trigger */}
-      <div className="group relative inline-block">
-        <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${colorClass}`}>
-          {label}
-        </span>
+    <>
+      <StatusMenu
+        value={code}
+        trigger={triggerBadge}
+        options={options}
+        onSelect={handleSelect}
+        isLoading={statusMutation.isPending}
+        ariaLabel={`Vehicle status: ${label}. Click to change.`}
+      />
 
-        {options.length > 0 && (
-          <select
-            className="absolute inset-0 cursor-pointer opacity-0"
-            value=""
-            onChange={(e) => {
-              if (e.target.value) handleSelect(e.target.value);
-            }}
-          >
-            <option value="" disabled>
-              Change status...
-            </option>
-            {options.map((opt) => (
-              <option key={opt} value={opt}>
-                {STATUS_LABELS[opt] ?? opt}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
+      {statusMutation.isError && (
+        <p className="mt-1 text-[10px] text-red-500" role="alert">{statusMutation.error.message}</p>
+      )}
 
-      {/* Sub-form for workshop/replacement details */}
-      {showForm && (
-        <div className="absolute left-0 top-8 z-50 w-64 rounded-xl border border-neutral-200 bg-white p-3 shadow-lg">
-          <p className="text-xs font-semibold text-charcoal">
-            {STATUS_LABELS[pendingCode] ?? pendingCode}
-          </p>
+      <Dialog
+        isOpen={showForm}
+        onClose={() => { setShowForm(false); setPendingCode(''); }}
+        variant="modal"
+        ariaLabel={`Set ${STATUS_LABELS[pendingCode] ?? pendingCode}`}
+      >
+        <form onSubmit={handleSubmitForm} className="p-5 space-y-4">
+          <h3 className="text-base font-semibold text-charcoal">
+            Move to {STATUS_LABELS[pendingCode] ?? pendingCode}
+          </h3>
+
           {pendingCode === 'WORKSHOP' && (
-            <input
-              type="text"
-              value={workshopName}
-              onChange={(e) => setWorkshopName(e.target.value)}
-              placeholder="Workshop name..."
-              className="mt-2 h-8 w-full rounded-lg border border-neutral-200 px-2 text-xs focus:border-charcoal focus:outline-none"
-              autoFocus
-            />
+            <div>
+              <label className="label-th">Workshop Name</label>
+              <input
+                type="text"
+                value={workshopName}
+                onChange={(e) => setWorkshopName(e.target.value)}
+                placeholder="e.g. DPS Pandan"
+                className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none"
+                autoFocus
+              />
+            </div>
           )}
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Notes (optional)..."
-            rows={2}
-            className="mt-2 w-full rounded-lg border border-neutral-200 px-2 py-1.5 text-xs focus:border-charcoal focus:outline-none"
-          />
-          <div className="mt-2 flex gap-2">
+
+          <div>
+            <label className="label-th">Notes (optional)</label>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={3}
+              className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:border-charcoal focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
             <button
-              onClick={handleSubmitForm}
-              className="rounded-lg bg-charcoal px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-800"
-            >
-              Confirm
-            </button>
-            <button
-              onClick={() => {
-                setShowForm(false);
-                setPendingCode('');
-              }}
-              className="rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 hover:bg-neutral-50"
+              type="button"
+              onClick={() => { setShowForm(false); setPendingCode(''); }}
+              className="min-h-[44px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50"
             >
               Cancel
             </button>
+            <button
+              type="submit"
+              className="min-h-[44px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
+            >
+              Confirm
+            </button>
           </div>
-        </div>
-      )}
-
-      {statusMutation.isError && (
-        <p className="mt-1 text-[10px] text-red-500">{statusMutation.error.message}</p>
-      )}
-    </div>
+        </form>
+      </Dialog>
+    </>
   );
 }

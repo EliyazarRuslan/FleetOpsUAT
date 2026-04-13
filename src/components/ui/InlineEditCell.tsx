@@ -74,14 +74,18 @@ export default function InlineEditCell(props: InlineEditCellProps) {
   }
 
   if (disabled || (!editing && props.mode !== 'select')) {
+    if (disabled) {
+      return <span className={`${className} ${!value ? 'text-neutral-300' : ''}`}>{value || '—'}</span>;
+    }
     return (
-      <span
-        className={`cursor-pointer rounded px-1 py-0.5 transition-colors hover:bg-neutral-100 ${className} ${!value ? 'text-neutral-300' : ''}`}
-        onClick={() => !disabled && setEditing(true)}
-        title="Click to edit"
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        aria-label={`Edit ${placeholder ?? 'value'}: ${value || 'empty'}`}
+        className={`text-left rounded px-1 py-0.5 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-charcoal ${className} ${!value ? 'text-neutral-300' : ''}`}
       >
         {value || placeholder || '—'}
-      </span>
+      </button>
     );
   }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import InlineEditCell from '@/components/ui/InlineEditCell';
+import StatusMenu from '@/components/ui/StatusMenu';
 import { useJobUpdate } from '@/hooks/useJobMutation';
 
 const STATUS_COLORS: Record<string, string> = {
@@ -34,6 +35,7 @@ interface DispatchEditRowProps {
 export default function DispatchEditRow({ job }: DispatchEditRowProps) {
   const updateJob = useJobUpdate();
   const statusColor = STATUS_COLORS[job.status] ?? 'bg-neutral-900 text-white';
+  const otherOptions = STATUS_OPTIONS.filter((o) => o.value !== job.status);
 
   return (
     <div className="grid gap-4 px-6 py-4 md:grid-cols-[88px_1.2fr_1fr_120px]">
@@ -58,25 +60,18 @@ export default function DispatchEditRow({ job }: DispatchEditRowProps) {
         </div>
       </div>
       <div className="flex items-start md:justify-end">
-        <div className="relative">
-          <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${statusColor}`}>
-            {job.status.replace(/_/g, ' ')}
-          </span>
-          <select
-            className="absolute inset-0 cursor-pointer opacity-0"
-            value=""
-            onChange={(e) => {
-              if (e.target.value) {
-                updateJob.mutate({ jobId: job.jobId, payload: { status: e.target.value } });
-              }
-            }}
-          >
-            <option value="" disabled>Change...</option>
-            {STATUS_OPTIONS.filter((o) => o.value !== job.status).map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
-        </div>
+        <StatusMenu
+          value={job.status}
+          trigger={
+            <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${statusColor}`}>
+              {job.status.replace(/_/g, ' ')}
+            </span>
+          }
+          options={otherOptions}
+          onSelect={(val) => updateJob.mutate({ jobId: job.jobId, payload: { status: val } })}
+          isLoading={updateJob.isPending}
+          ariaLabel={`Job status: ${job.status}. Click to change.`}
+        />
       </div>
     </div>
   );
