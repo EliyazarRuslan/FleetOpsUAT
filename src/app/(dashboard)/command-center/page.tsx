@@ -62,6 +62,20 @@ export default function CommandCenterPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
+      {isError && (
+        <div role="alert" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+          <svg className="h-5 w-5 shrink-0 text-red-600 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-red-700">Data feed offline</p>
+            <p className="text-xs text-red-600 mt-0.5">
+              Showing last known values{lastRefresh ? ` from ${lastRefresh}` : ''}. Live updates will resume when the connection recovers.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Hero Section */}
       <section className="relative overflow-hidden rounded-2xl bg-charcoal px-5 py-5 sm:px-7 sm:py-7 text-white shadow-[0_24px_80px_rgba(15,23,42,0.18)]">
         <div className="absolute inset-y-0 right-0 w-80 bg-[radial-gradient(circle_at_top_right,rgba(234,179,8,0.22),transparent_58%)]" />

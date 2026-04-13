@@ -49,7 +49,7 @@ export default function DashboardLayout({
 
   if (loading || !user) {
     return (
-      <div className="flex h-screen items-center justify-center bg-surface">
+      <div className="flex h-[100dvh] items-center justify-center bg-surface">
         <div className="flex flex-col items-center gap-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-charcoal">
             <svg
@@ -80,7 +80,7 @@ export default function DashboardLayout({
   return (
     <QueryProvider>
       <SocketListener />
-      <div className="flex h-screen overflow-hidden">
+      <div className="flex h-[100dvh] overflow-hidden">
         <Sidebar userRole={user.role} />
         <div className="flex flex-1 flex-col overflow-hidden">
           <Header user={user} />

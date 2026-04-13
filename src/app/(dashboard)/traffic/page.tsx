@@ -84,7 +84,7 @@ export default function TrafficPage() {
 
       {/* Summary */}
       {traffic && (
-        <div className="grid grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="card p-4 text-center">
             <p className="text-2xl font-semibold text-charcoal">{traffic.summary.totalJobs}</p>
             <p className="text-[11px] font-semibold uppercase text-neutral-400">Total Jobs</p>

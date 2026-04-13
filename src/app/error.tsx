@@ -1,0 +1,48 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect } from 'react';
+
+export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'production') {
+      // surface in dev console for triage
+      // eslint-disable-next-line no-console
+      console.error('App error:', error);
+    }
+  }, [error]);
+
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-surface px-4">
+      <div className="card w-full max-w-md p-8 text-center">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600">
+          <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <p className="label-eyebrow text-red-600">Error</p>
+        <h1 className="mt-2 text-2xl font-semibold text-charcoal">Something went wrong</h1>
+        <p className="mt-2 text-sm text-neutral-500">
+          {error.message || 'An unexpected error occurred. Please try again.'}
+        </p>
+        {error.digest && (
+          <p className="mt-2 text-[11px] text-neutral-400 font-mono">Ref: {error.digest}</p>
+        )}
+        <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-center gap-2">
+          <Link
+            href="/"
+            className="min-h-[40px] inline-flex items-center justify-center rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
+          >
+            Back to home
+          </Link>
+          <button
+            onClick={reset}
+            className="min-h-[40px] inline-flex items-center justify-center rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
+          >
+            Try again
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

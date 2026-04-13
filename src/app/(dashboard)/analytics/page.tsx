@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
 import StatCard from '@/components/ui/StatCard';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface AnalyticsData {
   totalVehicles: number;
@@ -52,21 +53,42 @@ function vehicleStatusColor(code: string): string {
 }
 
 export default function AnalyticsPage() {
-  const { data, isLoading } = useQuery<{ success: boolean; data: AnalyticsData }>({
+  const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: AnalyticsData; error?: string }>({
     queryKey: ['analytics'],
     queryFn: async () => {
       const res = await fetch('/api/analytics');
-      return res.json();
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
+      return json;
     },
+    retry: 1,
   });
 
   const analytics = data?.data;
 
-  if (isLoading || !analytics) {
+  if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-20">
+      <div className="flex items-center justify-center py-20" aria-live="polite" aria-busy="true">
         <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
       </div>
+    );
+  }
+
+  if (isError || !analytics) {
+    return (
+      <EmptyState
+        tone="error"
+        title="Couldn't load analytics"
+        description={error instanceof Error ? error.message : 'The analytics service returned an error.'}
+        action={
+          <button
+            onClick={() => refetch()}
+            className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
+          >
+            Retry
+          </button>
+        }
+      />
     );
   }
 

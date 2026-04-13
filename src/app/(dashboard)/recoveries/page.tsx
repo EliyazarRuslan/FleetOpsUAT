@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import PromptDialog from '@/components/ui/PromptDialog';
+import PageHeader from '@/components/ui/PageHeader';
 
 interface BreakdownCase {
   id: string;
@@ -111,22 +112,22 @@ export default function RecoveriesPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Recoveries</p>
-          <h1 className="mt-1 text-2xl font-semibold text-charcoal">Breakdown & Recovery</h1>
-          <p className="mt-1 text-sm text-neutral-500">{openCases.length} open cases • 15s auto-refresh</p>
-        </div>
-        <button
-          onClick={() => setShowReport(true)}
-          className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
-        >
-          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
-          Report Breakdown
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Recoveries"
+        title="Breakdown & Recovery"
+        description={`${openCases.length} open cases • 15s auto-refresh`}
+        actions={
+          <button
+            onClick={() => setShowReport(true)}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+          >
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            Report Breakdown
+          </button>
+        }
+      />
 
       {/* Report Form */}
       {showReport && (

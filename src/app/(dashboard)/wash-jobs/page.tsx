@@ -10,8 +10,8 @@ interface WashJob {
   id: string;
   title: string;
   status: string;
-  branchCode: string | null;
-  coordinatorName: string | null;
+  washVendor: string | null;
+  notes: string | null;
   createdAt: string;
   sourceVehicle: { vehicleNumber: string; model: string } | null;
 }
@@ -131,8 +131,8 @@ export default function WashJobsPage() {
                       <p className="font-semibold text-charcoal">{j.sourceVehicle?.vehicleNumber ?? '-'}</p>
                       <p className="text-xs text-neutral-400 truncate max-w-[160px]">{j.sourceVehicle?.model}</p>
                     </td>
-                    <td className="px-4 py-3 text-neutral-600">{j.branchCode ?? '-'}</td>
-                    <td className="px-4 py-3 text-xs text-neutral-500 max-w-[200px] truncate">{j.coordinatorName ?? '-'}</td>
+                    <td className="px-4 py-3 text-neutral-600">{j.washVendor ?? '—'}</td>
+                    <td className="px-4 py-3 text-xs text-neutral-500 max-w-[200px] truncate">{j.notes ?? '—'}</td>
                     <td className="px-4 py-3 text-xs text-neutral-500">{new Date(j.createdAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</td>
                     <td className="px-4 py-3">
                       <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>

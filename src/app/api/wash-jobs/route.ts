@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
     // Wash jobs are stored as jobs with jobType = 'WASH'
+    // branchCode holds washVendor, coordinatorName holds notes (legacy field reuse)
     const jobs = await db.job.findMany({
       where: { jobType: 'WASH' },
       orderBy: { createdAt: 'desc' },
@@ -24,7 +25,17 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ success: true, data: jobs });
+    const data = jobs.map((j) => ({
+      id: j.id,
+      title: j.title,
+      status: j.status,
+      washVendor: j.branchCode,
+      notes: j.coordinatorName,
+      createdAt: j.createdAt,
+      sourceVehicle: j.sourceVehicle,
+    }));
+
+    return NextResponse.json({ success: true, data });
   } catch {
     return NextResponse.json({ success: false, error: 'Failed to load wash jobs' }, { status: 500 });
   }
