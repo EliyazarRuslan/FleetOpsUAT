@@ -9,6 +9,12 @@
   --color-sidebar-hover: oklch(0.22 0.01 260);
   --color-sidebar-active: oklch(0.28 0.02 260);
 
+  /* Radius scale — 3 values only. Use @rounded-sm/md/lg in components. */
+  --radius-sm: 0.5rem;   /* 8px  — badges, pills, tight chips */
+  --radius-md: 0.75rem;  /* 12px — buttons, inputs */
+  --radius-lg: 1rem;     /* 16px — cards, panels */
+  --radius-xl: 1.5rem;   /* 24px — hero surfaces */
+
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
@@ -18,6 +24,28 @@ body {
   color: var(--color-charcoal);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* A11y: visible focus for all interactive elements */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--color-charcoal);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* A11y: min tap target 40px for buttons/links (touch devices) */
+@media (pointer: coarse) {
+  button:not(.no-tap-min),
+  a:not(.no-tap-min),
+  [role="button"] {
+    min-height: 40px;
+  }
 }
 
 /* Animations */

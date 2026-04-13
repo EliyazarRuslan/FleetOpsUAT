@@ -83,19 +83,19 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="flex items-end justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Analytics</p>
           <h1 className="mt-1 text-2xl font-semibold text-charcoal">Fleet overview</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {['fleet', 'jobs', 'workshop', 'servicing', 'breakdowns'].map((type) => (
             <a
               key={type}
               href={`/api/export/${type}`}
-              className="rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-neutral-50 capitalize"
+              className="inline-flex min-h-[40px] items-center rounded-lg border border-neutral-200 px-3 py-2 text-xs font-medium text-charcoal hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal capitalize"
             >
-              {type}
+              Export {type}
             </a>
           ))}
         </div>

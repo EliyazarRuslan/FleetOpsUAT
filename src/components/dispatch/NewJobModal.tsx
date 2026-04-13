@@ -46,6 +46,7 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
   const [time, setTime] = useState('');
   const [pic, setPic] = useState('');
   const [priority, setPriority] = useState('NORMAL');
+  const [driverType, setDriverType] = useState('');
   const createJob = useJobCreate();
 
   if (!isOpen) return null;
@@ -72,6 +73,7 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
         scheduledStartAt,
         coordinatorName: pic || undefined,
         priority,
+        driverType: driverType || undefined,
       },
       {
         onSuccess: () => {
@@ -82,6 +84,7 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
           setTime('');
           setPic('');
           setPriority('NORMAL');
+          setDriverType('');
           onClose();
         },
       },
@@ -103,7 +106,7 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
           </div>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-3 gap-4">
               <div>
                 <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Job Type</label>
                 <select value={jobType} onChange={(e) => setJobType(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm focus:border-charcoal focus:outline-none">
@@ -114,6 +117,12 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
                 <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Priority</label>
                 <select value={priority} onChange={(e) => setPriority(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm focus:border-charcoal focus:outline-none">
                   {PRIORITY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Driver Type</label>
+                <select value={driverType} onChange={(e) => setDriverType(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm focus:border-charcoal focus:outline-none">
+                  {DRIVER_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </div>
             </div>

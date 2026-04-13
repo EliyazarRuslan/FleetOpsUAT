@@ -63,7 +63,7 @@ export default function CommandCenterPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Hero Section */}
-      <section className="relative overflow-hidden rounded-[28px] bg-charcoal px-7 py-7 text-white shadow-[0_24px_80px_rgba(15,23,42,0.18)]">
+      <section className="relative overflow-hidden rounded-2xl bg-charcoal px-7 py-7 text-white shadow-[0_24px_80px_rgba(15,23,42,0.18)]">
         <div className="absolute inset-y-0 right-0 w-80 bg-[radial-gradient(circle_at_top_right,rgba(234,179,8,0.22),transparent_58%)]" />
         <div className="absolute bottom-0 left-0 h-40 w-40 rounded-full bg-white/5 blur-3xl" />
         <div className="relative flex flex-col gap-6">

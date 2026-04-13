@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useState } from 'react';
 
 interface HeaderProps {
@@ -11,9 +11,24 @@ interface HeaderProps {
   };
 }
 
+const ROUTE_TITLES: Record<string, string> = {
+  '/command-center': 'Command Center',
+  '/fleet': 'Fleet',
+  '/bookings': 'Bookings',
+  '/inspections': 'Inspections',
+  '/traffic': 'Traffic',
+  '/workshop': 'Workshop',
+  '/wash-jobs': 'Wash Jobs',
+  '/recoveries': 'Recoveries',
+  '/analytics': 'Analytics',
+  '/settings': 'Settings',
+};
+
 export default function Header({ user }: HeaderProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const title = ROUTE_TITLES[pathname] ?? 'FleetOps';
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' });
@@ -32,7 +47,7 @@ export default function Header({ user }: HeaderProps) {
   return (
     <header className="flex h-16 items-center justify-between border-b border-neutral-100 bg-white px-6">
       <div>
-        <h2 className="text-sm font-bold text-charcoal">Command Center</h2>
+        <h2 className="text-sm font-bold text-charcoal">{title}</h2>
       </div>
 
       <div className="relative">

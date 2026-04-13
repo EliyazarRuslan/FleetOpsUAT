@@ -35,6 +35,7 @@ const createSchema = z.object({
   coordinatorName: z.string().max(255).optional(),
   branchCode: z.string().max(50).optional(),
   priority: z.enum(['NORMAL', 'HIGH', 'URGENT']).default('NORMAL'),
+  driverType: z.enum(['DRIVER', 'SELF_DRIVE', 'TOW', 'WORKSHOP_STAFF']).optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -118,6 +119,7 @@ export async function POST(request: NextRequest) {
         scheduledStartAt: data.scheduledStartAt ? new Date(data.scheduledStartAt) : null,
         scheduledEndAt: data.scheduledEndAt ? new Date(data.scheduledEndAt) : null,
         coordinatorName: data.coordinatorName,
+        driverType: data.driverType,
         branchCode: data.branchCode,
         sourceVehicleId,
         replacementVehicleId,

@@ -17,6 +17,7 @@ interface JobCreatePayload {
   scheduledStartAt?: string;
   coordinatorName?: string;
   priority?: string;
+  driverType?: string;
 }
 
 export function useJobUpdate() {
@@ -38,6 +39,8 @@ export function useJobUpdate() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['command-center'] });
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
+      queryClient.invalidateQueries({ queryKey: ['traffic'] });
+      queryClient.invalidateQueries({ queryKey: ['slots'] });
     },
   });
 }
@@ -61,6 +64,8 @@ export function useJobCreate() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['command-center'] });
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
+      queryClient.invalidateQueries({ queryKey: ['traffic'] });
+      queryClient.invalidateQueries({ queryKey: ['slots'] });
     },
   });
 }

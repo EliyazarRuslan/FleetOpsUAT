@@ -1,0 +1,1350 @@
+[
+  {
+    "viewport": "desktop",
+    "route": "/login",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/login",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps Command Center\n\nSign in to continue\n\nEmail\nPassword\nSign In",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "Sign In",
+          "width": 384,
+          "height": 40
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "desktop",
+    "route": "/command-center",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/command-center",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nOPS COMMAND CENTER\n\nDay operations in motion\n\nDaily planning, breakdown action, and replacement pressure in a single operating view.\n\nQUICK CHECK\n\nSlot Availability\n\nLIVE REFRESH\n\nMon, 13 Apr 2026 • 14:11:24\n\nJOBS PLANNED\n\n26\nAll slotted\n\nREPLACEMENT READY\n\n8\n51 currently out\n\nOPEN BREAKDOWNS\n\n0\nNo towing needed\n\nSERVICING OV",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        },
+        {
+          "text": "Quick CheckSlot Availability",
+          "width": 135,
+          "height": 67
+        },
+        {
+          "text": "+ Add Job",
+          "width": 81,
+          "height": 24
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "desktop",
+    "route": "/analytics",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/analytics",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nANALYTICS\n\nFleet overview\nFleet\nJobs\nWorkshop\nServicing\nBreakdowns\n\nTOTAL VEHICLES\n\n4,481\n\nAcross all sources\n\nTOTAL JOBS\n\n637\n\nAll time\n\nACTIVE STATUSES\n\n99\n\nCurrent vehicle states\n\nEVENTS LOGGED\n\n17\n\nAudit trail entries\n\nFLEET\n\nVehicles by type\nPV\n2921\nCV\n1554\nBV\n4\nMHE\n1\n#N/A\n1\n\nOPERATIONS\n\nJobs by type\nDETAILING\n435\nOPEN R",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "desktop",
+    "route": "/bookings",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/bookings",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nBOOKINGS\n\nRental bookings\n\n15 bookings\n\nVEHICLE\tCUSTOMER\tPERIOD\tRATE\tTOTAL\tSTATUS\tNOTES\nGBCR-0490\t\nALL SAINTS BEREAVEMENT CARE PTE LTD\nC00025390\n\t1 May — 15 May 2026\t$70/day\t$980\tPENDING\tFuneral services - SJX7312J\nGBCR-0317\t\nKEPPEL CONTAINER LINE PTE LTD\nC00003140\n\t15 Apr — 15 Jun 2026\t$130/day\t$7,930\tPENDING\tPort operations",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "desktop",
+    "route": "/fleet",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/fleet",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nFLEET\n\nVehicle browser\n\n4,481 vehicles • click any row to edit\n\nAll types\nPV — Passenger\nCV — Commercial\nBV — Bus\nAll statuses\nAvailable\nReplacement Out\nWorkshop\nShort Term\nPending Close\nPending QC\nBreakdown\nReserved\nPLATE\tMODEL\tTYPE\tCCE\tSTATUS\tDAYS OUT\tSERVICE\tWORKSHOP\n3650\tHIACE COMMUTER (A)\tCV\tTest\t\nAvailable\nChange status",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        },
+        {
+          "text": "Previous",
+          "width": 83,
+          "height": 34
+        },
+        {
+          "text": "Next",
+          "width": 57,
+          "height": 34
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "desktop",
+    "route": "/inspections",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/inspections",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nINSPECTIONS\n\nVehicle inspections\n\n16 inspection records\n\nVEHICLE\tTYPE\tDATE\tINSPECTOR\tMILEAGE\tEXTERIOR\tFUNCTION\tTYRES\tSTATUS\n\nSPJ8602\n\tpre rental\t6 Apr 2026\tSystem Administrator\t56,790\tPass\tFail\tPass\tsubmitted\n\nSJX7312J\n\tpre rental\t6 Apr 2026\tSystem Administrator\t54,000\tPass\t—\t—\tsubmitted\n\nPC615X\n\tad hoc\t2 Apr 2026\tEliyazar\t62",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "desktop",
+    "route": "/recoveries",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/recoveries",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nRECOVERIES\n\nBreakdown & Recovery\n\n0 open cases • 15s auto-refresh\n\nReport Breakdown\n\nNo open breakdowns\n\nAll clear — no active recovery cases\n\n2 resolved cases",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        },
+        {
+          "text": "Report Breakdown",
+          "width": 154,
+          "height": 36
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "desktop",
+    "route": "/settings",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/settings",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nSETTINGS\n\nSystem Administration\n\nAPPLICATION\n\nFleetOps Command Center\n\nv0.1.0 • Next.js 16 • Prisma 7\n\nDATABASE\n\nGBCR_Platform\n\nGBITR01V.goldbell.com.sg • MSSQL\n\nREAL-TIME\n\nSocket.io\n\nPort 3002 • WebSocket + polling\n\nUser Management\n\n2 users registered\n\nID\tNAME\tEMAIL\tROLE\tSTATUS\tLAST LOGIN\n1\tSystem Administrator\tadmin@gbcr.co",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "desktop",
+    "route": "/traffic",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/traffic",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nTRAFFIC\n\nDriver Assignment Board\n\n10 drivers • 26 jobs\n\n26\n\nTOTAL JOBS\n\n10\n\nACTIVE DRIVERS\n\n1\n\nCOMPLETED\n\n1\n\nUNASSIGNED\n\n1 unassigned jobs\n\nPD2718P\nServicing Mileage Due — PD2718P\nDETAILING\nJ\n\nJackson\n\n5 jobs • 20% done\n\n3 pending\n1 active\n1 done\n09:00\nSMM9849L\nOPEN RENTAL\nCOMPLETED\n10:00\nSMS1415B\nOPEN RENTAL\nPENDING\nChange..",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "desktop",
+    "route": "/wash-jobs",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/wash-jobs",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nWASH JOBS\n\nVehicle wash tracking\n\n0 pending • 0 in progress • 0 completed\n\n+ Schedule Wash\nNo wash jobs yet",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        },
+        {
+          "text": "+ Schedule Wash",
+          "width": 144,
+          "height": 36
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "desktop",
+    "route": "/workshop",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/workshop",
+      "scrollWidth": 1440,
+      "clientWidth": 1440,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nWORKSHOP\n\nWorkshop job tracker\n\n0 active jobs • 30s auto-refresh\n\n+ Check In Vehicle\nNo active workshop jobs",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        },
+        {
+          "text": "+ Check In Vehicle",
+          "width": 153,
+          "height": 36
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "tablet",
+    "route": "/login",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/login",
+      "scrollWidth": 834,
+      "clientWidth": 834,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps Command Center\n\nSign in to continue\n\nEmail\nPassword\nSign In",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "Sign In",
+          "width": 384,
+          "height": 40
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "tablet",
+    "route": "/command-center",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/command-center",
+      "scrollWidth": 834,
+      "clientWidth": 834,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nOPS COMMAND CENTER\n\nDay operations in motion\n\nDaily planning, breakdown action, and replacement pressure in a single operating view.\n\nQUICK CHECK\n\nSlot Availability\n\nLIVE REFRESH\n\nMon, 13 Apr 2026 • 14:11:34\n\nJOBS PLANNED\n\n26\nAll slotted\n\nREPLACEMENT READY\n\n8\n51 currently out\n\nOPEN BREAKDOWNS\n\n0\nNo towing needed\n\nSERVICING OV",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        },
+        {
+          "text": "Quick CheckSlot Availability",
+          "width": 135,
+          "height": 67
+        },
+        {
+          "text": "+ Add Job",
+          "width": 81,
+          "height": 24
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "tablet",
+    "route": "/analytics",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/analytics",
+      "scrollWidth": 834,
+      "clientWidth": 834,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nANALYTICS\n\nFleet overview\nFleet\nJobs\nWorkshop\nServicing\nBreakdowns\n\nTOTAL VEHICLES\n\n4,481\n\nAcross all sources\n\nTOTAL JOBS\n\n637\n\nAll time\n\nACTIVE STATUSES\n\n99\n\nCurrent vehicle states\n\nEVENTS LOGGED\n\n17\n\nAudit trail entries\n\nFLEET\n\nVehicles by type\nPV\n2921\nCV\n1554\nBV\n4\nMHE\n1\n#N/A\n1\n\nOPERATIONS\n\nJobs by type\nDETAILING\n435\nOPEN R",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "tablet",
+    "route": "/bookings",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/bookings",
+      "scrollWidth": 834,
+      "clientWidth": 834,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nBOOKINGS\n\nRental bookings\n\n15 bookings\n\nVEHICLE\tCUSTOMER\tPERIOD\tRATE\tTOTAL\tSTATUS\tNOTES\nGBCR-0490\t\nALL SAINTS BEREAVEMENT CARE PTE LTD\nC00025390\n\t1 May — 15 May 2026\t$70/day\t$980\tPENDING\tFuneral services - SJX7312J\nGBCR-0317\t\nKEPPEL CONTAINER LINE PTE LTD\nC00003140\n\t15 Apr — 15 Jun 2026\t$130/day\t$7,930\tPENDING\tPort operations",
+      "overflowing": [
+        {
+          "tag": "TABLE",
+          "className": "w-full text-sm",
+          "text": "VehicleCustomerPeriodRateTotalStatusNotesGBCR-0490ALL SAINTS BEREAVEMENT CARE PT",
+          "width": 812,
+          "right": 1061
+        },
+        {
+          "tag": "THEAD",
+          "className": "",
+          "text": "VehicleCustomerPeriodRateTotalStatusNotes",
+          "width": 812,
+          "right": 1061
+        },
+        {
+          "tag": "TR",
+          "className": "border-b border-neutral-100 bg-neutral-50/50",
+          "text": "VehicleCustomerPeriodRateTotalStatusNotes",
+          "width": 812,
+          "right": 1061
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Status",
+          "width": 119,
+          "right": 861
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Notes",
+          "width": 200,
+          "right": 1061
+        },
+        {
+          "tag": "TBODY",
+          "className": "divide-y divide-neutral-100",
+          "text": "GBCR-0490ALL SAINTS BEREAVEMENT CARE PTE LTDC000253901 May — 15 May 2026$70/day$",
+          "width": 812,
+          "right": 1061
+        },
+        {
+          "tag": "TR",
+          "className": "hover:bg-neutral-50/50 transition-colors",
+          "text": "GBCR-0490ALL SAINTS BEREAVEMENT CARE PTE LTDC000253901 May — 15 May 2026$70/day$",
+          "width": 812,
+          "right": 1061
+        },
+        {
+          "tag": "TD",
+          "className": "px-4 py-3",
+          "text": "PENDING",
+          "width": 119,
+          "right": 861
+        },
+        {
+          "tag": "TD",
+          "className": "px-4 py-3 text-neutral-500 max-w-[200px] truncate text-xs",
+          "text": "Funeral services - SJX7312J",
+          "width": 200,
+          "right": 1061
+        },
+        {
+          "tag": "TR",
+          "className": "hover:bg-neutral-50/50 transition-colors",
+          "text": "GBCR-0317KEPPEL CONTAINER LINE PTE LTDC0000314015 Apr — 15 Jun 2026$130/day$7,93",
+          "width": 812,
+          "right": 1061
+        }
+      ],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "tablet",
+    "route": "/fleet",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/fleet",
+      "scrollWidth": 834,
+      "clientWidth": 834,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nFLEET\n\nVehicle browser\n\n4,481 vehicles • click any row to edit\n\nAll types\nPV — Passenger\nCV — Commercial\nBV — Bus\nAll statuses\nAvailable\nReplacement Out\nWorkshop\nShort Term\nPending Close\nPending QC\nBreakdown\nReserved\nPLATE\tMODEL\tTYPE\tCCE\tSTATUS\tDAYS OUT\tSERVICE\tWORKSHOP\n3650\tHIACE COMMUTER (A)\tCV\tTest\t\nAvailable\nChange status",
+      "overflowing": [
+        {
+          "tag": "TABLE",
+          "className": "w-full text-sm",
+          "text": "PlateModelTypeCCEStatusDays OutServiceWorkshop3650HIACE COMMUTER (A)CVTestAvaila",
+          "width": 809,
+          "right": 1058
+        },
+        {
+          "tag": "THEAD",
+          "className": "",
+          "text": "PlateModelTypeCCEStatusDays OutServiceWorkshop",
+          "width": 809,
+          "right": 1058
+        },
+        {
+          "tag": "TR",
+          "className": "border-b border-neutral-100 bg-neutral-50/50",
+          "text": "PlateModelTypeCCEStatusDays OutServiceWorkshop",
+          "width": 809,
+          "right": 1058
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Days Out",
+          "width": 65,
+          "right": 864
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Service",
+          "width": 87,
+          "right": 952
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Workshop",
+          "width": 106,
+          "right": 1058
+        },
+        {
+          "tag": "TBODY",
+          "className": "divide-y divide-neutral-100",
+          "text": "3650HIACE COMMUTER (A)CVTestAvailableChange status...Replacement OutWorkshopShor",
+          "width": 809,
+          "right": 1058
+        },
+        {
+          "tag": "TR",
+          "className": "cursor-pointer hover:bg-neutral-50/50 transition-colors",
+          "text": "3650HIACE COMMUTER (A)CVTestAvailableChange status...Replacement OutWorkshopShor",
+          "width": 809,
+          "right": 1058
+        },
+        {
+          "tag": "TD",
+          "className": "px-4 py-3",
+          "text": "",
+          "width": 65,
+          "right": 864
+        },
+        {
+          "tag": "TD",
+          "className": "px-4 py-3",
+          "text": "",
+          "width": 87,
+          "right": 952
+        }
+      ],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        },
+        {
+          "text": "Previous",
+          "width": 83,
+          "height": 34
+        },
+        {
+          "text": "Next",
+          "width": 57,
+          "height": 34
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "tablet",
+    "route": "/inspections",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/inspections",
+      "scrollWidth": 834,
+      "clientWidth": 834,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nINSPECTIONS\n\nVehicle inspections\n\n16 inspection records\n\nVEHICLE\tTYPE\tDATE\tINSPECTOR\tMILEAGE\tEXTERIOR\tFUNCTION\tTYRES\tSTATUS\n\nSPJ8602\n\tpre rental\t6 Apr 2026\tSystem Administrator\t56,790\tPass\tFail\tPass\tsubmitted\n\nSJX7312J\n\tpre rental\t6 Apr 2026\tSystem Administrator\t54,000\tPass\t—\t—\tsubmitted\n\nPC615X\n\tad hoc\t2 Apr 2026\tEliyazar\t62",
+      "overflowing": [
+        {
+          "tag": "TABLE",
+          "className": "w-full text-sm",
+          "text": "VehicleTypeDateInspectorMileageExteriorFunctionTyresStatusSPJ8602pre rental6 Apr",
+          "width": 835,
+          "right": 1084
+        },
+        {
+          "tag": "THEAD",
+          "className": "",
+          "text": "VehicleTypeDateInspectorMileageExteriorFunctionTyresStatus",
+          "width": 835,
+          "right": 1084
+        },
+        {
+          "tag": "TR",
+          "className": "border-b border-neutral-100 bg-neutral-50/50",
+          "text": "VehicleTypeDateInspectorMileageExteriorFunctionTyresStatus",
+          "width": 835,
+          "right": 1084
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Function",
+          "width": 99,
+          "right": 905
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Tyres",
+          "width": 73,
+          "right": 978
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Status",
+          "width": 105,
+          "right": 1084
+        },
+        {
+          "tag": "TBODY",
+          "className": "divide-y divide-neutral-100",
+          "text": "SPJ8602pre rental6 Apr 2026System Administrator56,790PassFailPasssubmittedSJX731",
+          "width": 835,
+          "right": 1084
+        },
+        {
+          "tag": "TR",
+          "className": "hover:bg-neutral-50/50 transition-colors",
+          "text": "SPJ8602pre rental6 Apr 2026System Administrator56,790PassFailPasssubmitted",
+          "width": 835,
+          "right": 1084
+        },
+        {
+          "tag": "TD",
+          "className": "px-4 py-3",
+          "text": "Fail",
+          "width": 99,
+          "right": 905
+        },
+        {
+          "tag": "SPAN",
+          "className": "text-red-600 font-medium",
+          "text": "Fail",
+          "width": 23,
+          "right": 846
+        }
+      ],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "tablet",
+    "route": "/recoveries",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/recoveries",
+      "scrollWidth": 834,
+      "clientWidth": 834,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nRECOVERIES\n\nBreakdown & Recovery\n\n0 open cases • 15s auto-refresh\n\nReport Breakdown\n\nNo open breakdowns\n\nAll clear — no active recovery cases\n\n2 resolved cases",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        },
+        {
+          "text": "Report Breakdown",
+          "width": 154,
+          "height": 36
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "tablet",
+    "route": "/settings",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/settings",
+      "scrollWidth": 834,
+      "clientWidth": 834,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nSETTINGS\n\nSystem Administration\n\nAPPLICATION\n\nFleetOps Command Center\n\nv0.1.0 • Next.js 16 • Prisma 7\n\nDATABASE\n\nGBCR_Platform\n\nGBITR01V.goldbell.com.sg • MSSQL\n\nREAL-TIME\n\nSocket.io\n\nPort 3002 • WebSocket + polling\n\nUser Management\n\n2 users registered\n\nID\tNAME\tEMAIL\tROLE\tSTATUS\tLAST LOGIN\n1\tSystem Administrator\tadmin@gbcr.co",
+      "overflowing": [
+        {
+          "tag": "TABLE",
+          "className": "w-full text-sm",
+          "text": "IDNameEmailRoleStatusLast Login1System Administratoradmin@gbcr.comsuper adminact",
+          "width": 630,
+          "right": 879
+        },
+        {
+          "tag": "THEAD",
+          "className": "",
+          "text": "IDNameEmailRoleStatusLast Login",
+          "width": 630,
+          "right": 879
+        },
+        {
+          "tag": "TR",
+          "className": "border-b border-neutral-100 bg-neutral-50/50",
+          "text": "IDNameEmailRoleStatusLast Login",
+          "width": 630,
+          "right": 879
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Last Login",
+          "width": 72,
+          "right": 879
+        },
+        {
+          "tag": "TBODY",
+          "className": "divide-y divide-neutral-100",
+          "text": "1System Administratoradmin@gbcr.comsuper adminactive13 Apr, 06:50 pm2Eliyazareli",
+          "width": 630,
+          "right": 879
+        },
+        {
+          "tag": "TR",
+          "className": "hover:bg-neutral-50/50 transition-colors",
+          "text": "1System Administratoradmin@gbcr.comsuper adminactive13 Apr, 06:50 pm",
+          "width": 630,
+          "right": 879
+        },
+        {
+          "tag": "TD",
+          "className": "px-4 py-3 text-xs text-neutral-500",
+          "text": "13 Apr, 06:50 pm",
+          "width": 72,
+          "right": 879
+        },
+        {
+          "tag": "TR",
+          "className": "hover:bg-neutral-50/50 transition-colors",
+          "text": "2Eliyazareliyazar@goldbellcorp.comcustomer serviceactive9 Apr, 06:52 pm",
+          "width": 630,
+          "right": 879
+        },
+        {
+          "tag": "TD",
+          "className": "px-4 py-3 text-xs text-neutral-500",
+          "text": "9 Apr, 06:52 pm",
+          "width": 72,
+          "right": 879
+        }
+      ],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "tablet",
+    "route": "/traffic",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/traffic",
+      "scrollWidth": 834,
+      "clientWidth": 834,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nTRAFFIC\n\nDriver Assignment Board\n\n10 drivers • 26 jobs\n\n26\n\nTOTAL JOBS\n\n10\n\nACTIVE DRIVERS\n\n1\n\nCOMPLETED\n\n1\n\nUNASSIGNED\n\n1 unassigned jobs\n\nPD2718P\nServicing Mileage Due — PD2718P\nDETAILING\nJ\n\nJackson\n\n5 jobs • 20% done\n\n3 pending\n1 active\n1 done\n09:00\nSMM9849L\nOPEN RENTAL\nCOMPLETED\n10:00\nSMS1415B\nOPEN RENTAL\nPENDING\nChange..",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "tablet",
+    "route": "/wash-jobs",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/wash-jobs",
+      "scrollWidth": 834,
+      "clientWidth": 834,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nWASH JOBS\n\nVehicle wash tracking\n\n0 pending • 0 in progress • 0 completed\n\n+ Schedule Wash\nNo wash jobs yet",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        },
+        {
+          "text": "+ Schedule Wash",
+          "width": 144,
+          "height": 36
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "tablet",
+    "route": "/workshop",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/workshop",
+      "scrollWidth": 834,
+      "clientWidth": 834,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps\nCommand Center\nFleet\nBookings\nInspections\nTraffic\nWorkshop\nWash Jobs\nRecoveries\nAnalytics\nSettings\n\nFleetOps\n\nCommand Center\nSA\n\nSystem Administrator\n\nSuper Admin\n\nWORKSHOP\n\nWorkshop job tracker\n\n0 active jobs • 30s auto-refresh\n\n+ Check In Vehicle\nNo active workshop jobs",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 204,
+          "height": 52
+        },
+        {
+          "text": "+ Check In Vehicle",
+          "width": 153,
+          "height": 36
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "mobile",
+    "route": "/login",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/login",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hasHorizontalOverflow": false,
+      "bodyText": "FleetOps Command Center\n\nSign in to continue\n\nEmail\nPassword\nSign In",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "Sign In",
+          "width": 358,
+          "height": 40
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "mobile",
+    "route": "/command-center",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/command-center",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hasHorizontalOverflow": false,
+      "bodyText": "Command Center\nSA\n\nOPS COMMAND CENTER\n\nDay operations in motion\n\nDaily planning, breakdown action, and replacement pressure in a single operating view.\n\nQUICK CHECK\n\nSlot Availability\n\nLIVE REFRESH\n\nMon, 13 Apr 2026 • 14:11:43\n\nJOBS PLANNED\n\n26\nAll slotted\n\nREPLACEMENT READY\n\n8\n51 currently out\n\nOPEN BREAKDOWNS\n\n0\nNo towing needed\n\nSERVICING OVERDUE\n\n28\n36 more due soon\n\nDAY PLANNER\n\nToday's dispatch pulse\n20 windows\n+ Add Job\n\nSLOT\n\n09:00\n\nOpen Rental — SMM9849L\n\nSMM9849L • ST\n\nPIC\n\nJackson\nCOM",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 56,
+          "height": 48
+        },
+        {
+          "text": "Quick CheckSlot Availability",
+          "width": 105,
+          "height": 103
+        },
+        {
+          "text": "+ Add Job",
+          "width": 47,
+          "height": 56
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "mobile",
+    "route": "/analytics",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/analytics",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hasHorizontalOverflow": false,
+      "bodyText": "Command Center\nSA\n\nANALYTICS\n\nFleet overview\nFleet\nJobs\nWorkshop\nServicing\nBreakdowns\n\nTOTAL VEHICLES\n\n4,481\n\nAcross all sources\n\nTOTAL JOBS\n\n637\n\nAll time\n\nACTIVE STATUSES\n\n99\n\nCurrent vehicle states\n\nEVENTS LOGGED\n\n17\n\nAudit trail entries\n\nFLEET\n\nVehicles by type\nPV\n2921\nCV\n1554\nBV\n4\nMHE\n1\n#N/A\n1\n\nOPERATIONS\n\nJobs by type\nDETAILING\n435\nOPEN RENTAL\n96\nCLOSE RENTAL\n52\nQC INSPECTION\n51\nREPLACEMENT\n1\nCOLLECTION\n1\nBREAKDOWN RESPONSE\n1\n\nPIPELINE\n\nJobs by status\nCOMPLETED\n1\nIN PROGRESS\n5\nPENDING\n579\n",
+      "overflowing": [
+        {
+          "tag": "DIV",
+          "className": "flex gap-2",
+          "text": "fleetjobsworkshopservicingbreakdowns",
+          "width": 397,
+          "right": 525
+        },
+        {
+          "tag": "A",
+          "className": "rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-neutral-50 capitalize",
+          "text": "servicing",
+          "width": 79,
+          "right": 422
+        },
+        {
+          "tag": "A",
+          "className": "rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-neutral-50 capitalize",
+          "text": "breakdowns",
+          "width": 96,
+          "right": 525
+        }
+      ],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 56,
+          "height": 48
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "mobile",
+    "route": "/bookings",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/bookings",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hasHorizontalOverflow": false,
+      "bodyText": "Command Center\nSA\n\nBOOKINGS\n\nRental bookings\n\n15 bookings\n\nVEHICLE\tCUSTOMER\tPERIOD\tRATE\tTOTAL\tSTATUS\tNOTES\nGBCR-0490\t\nALL SAINTS BEREAVEMENT CARE PTE LTD\nC00025390\n\t1 May — 15 May 2026\t$70/day\t$980\tPENDING\tFuneral services - SJX7312J\nGBCR-0317\t\nKEPPEL CONTAINER LINE PTE LTD\nC00003140\n\t15 Apr — 15 Jun 2026\t$130/day\t$7,930\tPENDING\tPort operations - PC615X - pending credit approval\nGBCR-0322\t\nQUALITY AUTO HUB\nC00011129\n\t10 Apr — 10 May 2026\t$90/day\t$2,790\tCONFIRMED\tWorkshop support - ASJL4570M\nGBCR",
+      "overflowing": [
+        {
+          "tag": "TABLE",
+          "className": "w-full text-sm",
+          "text": "VehicleCustomerPeriodRateTotalStatusNotesGBCR-0490ALL SAINTS BEREAVEMENT CARE PT",
+          "width": 812,
+          "right": 837
+        },
+        {
+          "tag": "THEAD",
+          "className": "",
+          "text": "VehicleCustomerPeriodRateTotalStatusNotes",
+          "width": 812,
+          "right": 837
+        },
+        {
+          "tag": "TR",
+          "className": "border-b border-neutral-100 bg-neutral-50/50",
+          "text": "VehicleCustomerPeriodRateTotalStatusNotes",
+          "width": 812,
+          "right": 837
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Rate",
+          "width": 93,
+          "right": 438
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Total",
+          "width": 81,
+          "right": 518
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Status",
+          "width": 119,
+          "right": 637
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Notes",
+          "width": 200,
+          "right": 837
+        },
+        {
+          "tag": "TBODY",
+          "className": "divide-y divide-neutral-100",
+          "text": "GBCR-0490ALL SAINTS BEREAVEMENT CARE PTE LTDC000253901 May — 15 May 2026$70/day$",
+          "width": 812,
+          "right": 837
+        },
+        {
+          "tag": "TR",
+          "className": "hover:bg-neutral-50/50 transition-colors",
+          "text": "GBCR-0490ALL SAINTS BEREAVEMENT CARE PTE LTDC000253901 May — 15 May 2026$70/day$",
+          "width": 812,
+          "right": 837
+        },
+        {
+          "tag": "TD",
+          "className": "px-4 py-3 text-neutral-600",
+          "text": "$70/day",
+          "width": 93,
+          "right": 438
+        }
+      ],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 56,
+          "height": 48
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "mobile",
+    "route": "/fleet",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/fleet",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hasHorizontalOverflow": false,
+      "bodyText": "Command Center\nSA\n\nFLEET\n\nVehicle browser\n\n4,481 vehicles • click any row to edit\n\nAll types\nPV — Passenger\nCV — Commercial\nBV — Bus\nAll statuses\nAvailable\nReplacement Out\nWorkshop\nShort Term\nPending Close\nPending QC\nBreakdown\nReserved\nPLATE\tMODEL\tTYPE\tCCE\tSTATUS\tDAYS OUT\tSERVICE\tWORKSHOP\n3650\tHIACE COMMUTER (A)\tCV\tTest\t\nAvailable\nChange status...\nReplacement Out\nWorkshop\nShort Term\nPending Close\nBreakdown\nReserved\n\t\t\t\nAFBK5308Z\tYAMAHA MT-09A ABS\tPV\tTest2\t\nAvailable\nChange status...\nReplacement ",
+      "overflowing": [
+        {
+          "tag": "TABLE",
+          "className": "w-full text-sm",
+          "text": "PlateModelTypeCCEStatusDays OutServiceWorkshop3650HIACE COMMUTER (A)CVTestAvaila",
+          "width": 809,
+          "right": 834
+        },
+        {
+          "tag": "THEAD",
+          "className": "",
+          "text": "PlateModelTypeCCEStatusDays OutServiceWorkshop",
+          "width": 809,
+          "right": 834
+        },
+        {
+          "tag": "TR",
+          "className": "border-b border-neutral-100 bg-neutral-50/50",
+          "text": "PlateModelTypeCCEStatusDays OutServiceWorkshop",
+          "width": 809,
+          "right": 834
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Type",
+          "width": 64,
+          "right": 394
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "CCE",
+          "width": 75,
+          "right": 470
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Status",
+          "width": 105,
+          "right": 575
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Days Out",
+          "width": 65,
+          "right": 640
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Service",
+          "width": 87,
+          "right": 728
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Workshop",
+          "width": 106,
+          "right": 834
+        },
+        {
+          "tag": "TBODY",
+          "className": "divide-y divide-neutral-100",
+          "text": "3650HIACE COMMUTER (A)CVTestAvailableChange status...Replacement OutWorkshopShor",
+          "width": 809,
+          "right": 834
+        }
+      ],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 56,
+          "height": 48
+        },
+        {
+          "text": "Previous",
+          "width": 83,
+          "height": 40
+        },
+        {
+          "text": "Next",
+          "width": 57,
+          "height": 40
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "mobile",
+    "route": "/inspections",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/inspections",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hasHorizontalOverflow": false,
+      "bodyText": "Command Center\nSA\n\nINSPECTIONS\n\nVehicle inspections\n\n16 inspection records\n\nVEHICLE\tTYPE\tDATE\tINSPECTOR\tMILEAGE\tEXTERIOR\tFUNCTION\tTYRES\tSTATUS\n\nSPJ8602\n\tpre rental\t6 Apr 2026\tSystem Administrator\t56,790\tPass\tFail\tPass\tsubmitted\n\nSJX7312J\n\tpre rental\t6 Apr 2026\tSystem Administrator\t54,000\tPass\t—\t—\tsubmitted\n\nPC615X\n\tad hoc\t2 Apr 2026\tEliyazar\t62,300\t—\t—\t—\tin progress\n\nASJL4570M\n\tad hoc\t1 Apr 2026\tSystem Administrator\t41,500\tFail\tFail\tPass\tsubmitted\n\nSJP8571M\n\tpre rental\t25 Mar 2026\tEliyazar\t88,45",
+      "overflowing": [
+        {
+          "tag": "TABLE",
+          "className": "w-full text-sm",
+          "text": "VehicleTypeDateInspectorMileageExteriorFunctionTyresStatusSPJ8602pre rental6 Apr",
+          "width": 835,
+          "right": 860
+        },
+        {
+          "tag": "THEAD",
+          "className": "",
+          "text": "VehicleTypeDateInspectorMileageExteriorFunctionTyresStatus",
+          "width": 835,
+          "right": 860
+        },
+        {
+          "tag": "TR",
+          "className": "border-b border-neutral-100 bg-neutral-50/50",
+          "text": "VehicleTypeDateInspectorMileageExteriorFunctionTyresStatus",
+          "width": 835,
+          "right": 860
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Inspector",
+          "width": 120,
+          "right": 398
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Mileage",
+          "width": 89,
+          "right": 487
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Exterior",
+          "width": 96,
+          "right": 583
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Function",
+          "width": 99,
+          "right": 681
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Tyres",
+          "width": 73,
+          "right": 754
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Status",
+          "width": 105,
+          "right": 860
+        },
+        {
+          "tag": "TBODY",
+          "className": "divide-y divide-neutral-100",
+          "text": "SPJ8602pre rental6 Apr 2026System Administrator56,790PassFailPasssubmittedSJX731",
+          "width": 835,
+          "right": 860
+        }
+      ],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 56,
+          "height": 48
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "mobile",
+    "route": "/recoveries",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/recoveries",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hasHorizontalOverflow": false,
+      "bodyText": "Command Center\nSA\n\nRECOVERIES\n\nBreakdown & Recovery\n\n0 open cases • 15s auto-refresh\n\nReport Breakdown\n\nNo open breakdowns\n\nAll clear — no active recovery cases\n\n2 resolved cases",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 56,
+          "height": 48
+        },
+        {
+          "text": "Report Breakdown",
+          "width": 130,
+          "height": 56
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "mobile",
+    "route": "/settings",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/settings",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hasHorizontalOverflow": false,
+      "bodyText": "Command Center\nSA\n\nSETTINGS\n\nSystem Administration\n\nAPPLICATION\n\nFleetOps Command Center\n\nv0.1.0 • Next.js 16 • Prisma 7\n\nDATABASE\n\nGBCR_Platform\n\nGBITR01V.goldbell.com.sg • MSSQL\n\nREAL-TIME\n\nSocket.io\n\nPort 3002 • WebSocket + polling\n\nUser Management\n\n2 users registered\n\nID\tNAME\tEMAIL\tROLE\tSTATUS\tLAST LOGIN\n1\tSystem Administrator\tadmin@gbcr.com\tsuper admin\tactive\t13 Apr, 06:50 pm\n2\tEliyazar\teliyazar@goldbellcorp.com\tcustomer service\tactive\t9 Apr, 06:52 pm",
+      "overflowing": [
+        {
+          "tag": "TABLE",
+          "className": "w-full text-sm",
+          "text": "IDNameEmailRoleStatusLast Login1System Administratoradmin@gbcr.comsuper adminact",
+          "width": 630,
+          "right": 655
+        },
+        {
+          "tag": "THEAD",
+          "className": "",
+          "text": "IDNameEmailRoleStatusLast Login",
+          "width": 630,
+          "right": 655
+        },
+        {
+          "tag": "TR",
+          "className": "border-b border-neutral-100 bg-neutral-50/50",
+          "text": "IDNameEmailRoleStatusLast Login",
+          "width": 630,
+          "right": 655
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Email",
+          "width": 205,
+          "right": 400
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Role",
+          "width": 102,
+          "right": 502
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Status",
+          "width": 80,
+          "right": 583
+        },
+        {
+          "tag": "TH",
+          "className": "px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400",
+          "text": "Last Login",
+          "width": 72,
+          "right": 655
+        },
+        {
+          "tag": "TBODY",
+          "className": "divide-y divide-neutral-100",
+          "text": "1System Administratoradmin@gbcr.comsuper adminactive13 Apr, 06:50 pm2Eliyazareli",
+          "width": 630,
+          "right": 655
+        },
+        {
+          "tag": "TR",
+          "className": "hover:bg-neutral-50/50 transition-colors",
+          "text": "1System Administratoradmin@gbcr.comsuper adminactive13 Apr, 06:50 pm",
+          "width": 630,
+          "right": 655
+        },
+        {
+          "tag": "TD",
+          "className": "px-4 py-3 text-neutral-600",
+          "text": "admin@gbcr.com",
+          "width": 205,
+          "right": 400
+        }
+      ],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 56,
+          "height": 48
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "mobile",
+    "route": "/traffic",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/traffic",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hasHorizontalOverflow": false,
+      "bodyText": "Command Center\nSA\n\nTRAFFIC\n\nDriver Assignment Board\n\n10 drivers • 26 jobs\n\n26\n\nTOTAL JOBS\n\n10\n\nACTIVE DRIVERS\n\n1\n\nCOMPLETED\n\n1\n\nUNASSIGNED\n\n1 unassigned jobs\n\nPD2718P\nServicing Mileage Due — PD2718P\nDETAILING\nJ\n\nJackson\n\n5 jobs • 20% done\n\n3 pending\n1 active\n1 done\n09:00\nSMM9849L\nOPEN RENTAL\nCOMPLETED\n10:00\nSMS1415B\nOPEN RENTAL\nPENDING\nChange...\nStart\n10:00\nSMK9944E\nOPEN RENTAL\nIN PROGRESS\nChange...\nComplete\nSend to QC\n10:00\nSMT2609Y\nOPEN RENTAL\nPENDING\nChange...\nStart\n16:00\nSPC9451S\nOPEN RENTAL",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 56,
+          "height": 48
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "mobile",
+    "route": "/wash-jobs",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/wash-jobs",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hasHorizontalOverflow": false,
+      "bodyText": "Command Center\nSA\n\nWASH JOBS\n\nVehicle wash tracking\n\n0 pending • 0 in progress • 0 completed\n\n+ Schedule Wash\nNo wash jobs yet",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 56,
+          "height": 48
+        },
+        {
+          "text": "+ Schedule Wash",
+          "width": 127,
+          "height": 56
+        }
+      ]
+    }
+  },
+  {
+    "viewport": "mobile",
+    "route": "/workshop",
+    "diagnostics": {
+      "title": "FleetOps Command Center",
+      "pathname": "/workshop",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "hasHorizontalOverflow": false,
+      "bodyText": "Command Center\nSA\n\nWORKSHOP\n\nWorkshop job tracker\n\n0 active jobs • 30s auto-refresh\n\n+ Check In Vehicle\nNo active workshop jobs",
+      "overflowing": [],
+      "buttons": [
+        {
+          "text": "SASystem AdministratorSuper Admin",
+          "width": 56,
+          "height": 48
+        },
+        {
+          "text": "+ Check In Vehicle",
+          "width": 134,
+          "height": 56
+        }
+      ]
+    }
+  }
+]
