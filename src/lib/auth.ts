@@ -1,0 +1,106 @@
+import bcrypt from 'bcryptjs';
+import { SignJWT, jwtVerify } from 'jose';
+import { NextRequest, NextResponse } from 'next/server';
+import type { AuthUser, Role } from '@/types/auth';
+
+function getJwtSecret(): Uint8Array {
+  const raw = process.env.JWT_SECRET;
+  if (!raw || raw.length < 32) {
+    throw new Error('JWT_SECRET must be set and at least 32 characters');
+  }
+  return new TextEncoder().encode(raw);
+}
+
+const COOKIE_NAME = 'fleetops_token';
+const COOKIE_MAX_AGE = 60 * 60 * 8; // 8 hours — shorter than GBCR's 24h
+
+export async function hashPassword(password: string): Promise<string> {
+  return bcrypt.hash(password, 12);
+}
+
+export async function comparePassword(
+  password: string,
+  hash: string,
+): Promise<boolean> {
+  return bcrypt.compare(password, hash);
+}
+
+export async function signToken(payload: AuthUser): Promise<string> {
+  return new SignJWT(payload as unknown as Record<string, unknown>)
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('8h')
+    .sign(getJwtSecret());
+}
+
+export async function verifyToken(
+  token: string,
+): Promise<AuthUser | null> {
+  try {
+    const { payload } = await jwtVerify(token, getJwtSecret());
+    return payload as unknown as AuthUser;
+  } catch {
+    return null;
+  }
+}
+
+export function setTokenCookie(
+  response: NextResponse,
+  token: string,
+): NextResponse {
+  response.cookies.set(COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: 'strict',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: COOKIE_MAX_AGE,
+    path: '/',
+  });
+  return response;
+}
+
+export function clearTokenCookie(response: NextResponse): NextResponse {
+  response.cookies.set(COOKIE_NAME, '', {
+    httpOnly: true,
+    sameSite: 'strict',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 0,
+    path: '/',
+  });
+  return response;
+}
+
+export function getTokenFromRequest(request: NextRequest): string | null {
+  return request.cookies.get(COOKIE_NAME)?.value || null;
+}
+
+export async function getUserFromRequest(
+  request: NextRequest,
+): Promise<AuthUser | null> {
+  const token = getTokenFromRequest(request);
+  if (!token) return null;
+  return verifyToken(token);
+}
+
+export async function requireRole(
+  request: NextRequest,
+  allowedRoles: Role[],
+): Promise<AuthUser> {
+  const user = await getUserFromRequest(request);
+  if (!user) {
+    throw new AuthError('Not authenticated', 401);
+  }
+  if (!allowedRoles.includes(user.role)) {
+    throw new AuthError('Insufficient permissions', 403);
+  }
+  return user;
+}
+
+export class AuthError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export const COOKIE_NAME_EXPORT = COOKIE_NAME;

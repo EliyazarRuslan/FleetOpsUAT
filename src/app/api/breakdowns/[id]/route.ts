@@ -1,0 +1,149 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { db } from '@/server/db';
+import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
+import { z } from 'zod';
+
+const updateSchema = z.object({
+  status: z.enum(['OPEN', 'RESOLVED']).optional(),
+  severity: z.enum(['NORMAL', 'HIGH', 'CRITICAL']).optional(),
+  workshopName: z.string().max(255).optional(),
+  towRequired: z.boolean().optional(),
+  // Recovery flow
+  recoveryTeam: z.string().max(255).optional(),
+  towVendor: z.string().max(255).optional(),
+  onsiteVendor: z.string().max(255).optional(),
+  recoveryStatus: z.enum(['DISPATCHED', 'ONSITE', 'RECOVERED', 'CANCELLED']).optional(),
+  appointmentAt: z.string().datetime().optional(),
+  claimType: z.enum(['OWN_DAMAGE', 'THIRD_PARTY']).optional(),
+  sendToWorkshop: z.boolean().optional(), // triggers workshop routing on resolve
+});
+
+const RECOVERY_TRANSITIONS: Record<string, string[]> = {
+  DISPATCHED: ['ONSITE', 'CANCELLED'],
+  ONSITE: ['RECOVERED', 'CANCELLED'],
+  RECOVERED: [],
+  CANCELLED: [],
+};
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const { id } = await params;
+    const body = await request.json().catch(() => null);
+    if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
+
+    const parsed = updateSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
+    }
+
+    const existing = await db.breakdownCase.findUnique({ where: { id } });
+    if (!existing) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
+
+    // Validate recovery status transition
+    if (parsed.data.recoveryStatus && existing.recoveryStatus) {
+      const allowed = RECOVERY_TRANSITIONS[existing.recoveryStatus] ?? [];
+      if (!allowed.includes(parsed.data.recoveryStatus)) {
+        return NextResponse.json(
+          { success: false, error: `Cannot transition recovery from ${existing.recoveryStatus} to ${parsed.data.recoveryStatus}` },
+          { status: 400 },
+        );
+      }
+    }
+
+    const updates: Record<string, unknown> = {};
+    if (parsed.data.status) updates.status = parsed.data.status;
+    if (parsed.data.severity) updates.severity = parsed.data.severity;
+    if (parsed.data.workshopName) updates.workshopName = parsed.data.workshopName;
+    if (parsed.data.towRequired !== undefined) updates.towRequired = parsed.data.towRequired;
+    if (parsed.data.recoveryTeam) updates.recoveryTeam = parsed.data.recoveryTeam;
+    if (parsed.data.towVendor) updates.towVendor = parsed.data.towVendor;
+    if (parsed.data.onsiteVendor) updates.onsiteVendor = parsed.data.onsiteVendor;
+    if (parsed.data.recoveryStatus) updates.recoveryStatus = parsed.data.recoveryStatus;
+    if (parsed.data.appointmentAt) updates.appointmentAt = new Date(parsed.data.appointmentAt);
+    if (parsed.data.claimType) updates.claimType = parsed.data.claimType;
+
+    if (parsed.data.status === 'RESOLVED') {
+      updates.resolvedAt = new Date();
+    }
+
+    const updated = await db.breakdownCase.update({ where: { id }, data: updates });
+
+    // Event logging per action type
+    if (parsed.data.status === 'RESOLVED') {
+      // Clear breakdown status — route to workshop or available
+      if (parsed.data.sendToWorkshop && existing.workshopName) {
+        await changeVehicleStatus({
+          vehicleId: existing.vehicleId,
+          newCode: 'WORKSHOP',
+          source: 'BREAKDOWN_CASE',
+          actorUserId: user.userId,
+          workshopName: existing.workshopName,
+          notes: `Post-breakdown: sent to ${existing.workshopName}`,
+        }).catch(() => {});
+
+        await db.vehicleEvent.create({
+          data: {
+            vehicleId: existing.vehicleId,
+            actorUserId: user.userId,
+            eventType: 'BREAKDOWN_TO_WORKSHOP',
+            eventSummary: `Breakdown resolved → sent to workshop: ${existing.workshopName}`,
+          },
+        });
+      } else {
+        await db.vehicleStatus.updateMany({
+          where: { vehicleId: existing.vehicleId, isCurrent: true, code: 'BREAKDOWN' },
+          data: { isCurrent: false, expiresAt: new Date() },
+        });
+
+        await db.vehicleEvent.create({
+          data: {
+            vehicleId: existing.vehicleId,
+            actorUserId: user.userId,
+            eventType: 'BREAKDOWN_RESOLVED',
+            eventSummary: `Breakdown resolved for case ${id}`,
+          },
+        });
+      }
+    }
+
+    if (parsed.data.recoveryStatus) {
+      await db.vehicleEvent.create({
+        data: {
+          vehicleId: existing.vehicleId,
+          actorUserId: user.userId,
+          eventType: `RECOVERY_${parsed.data.recoveryStatus}`,
+          eventSummary: `Recovery ${parsed.data.recoveryStatus.toLowerCase()}: ${existing.summary}`,
+          eventPayload: JSON.stringify({
+            recoveryTeam: parsed.data.recoveryTeam ?? existing.recoveryTeam,
+            towVendor: parsed.data.towVendor ?? existing.towVendor,
+          }),
+        },
+      });
+    }
+
+    if (parsed.data.severity && parsed.data.severity !== existing.severity) {
+      await db.vehicleEvent.create({
+        data: {
+          vehicleId: existing.vehicleId,
+          actorUserId: user.userId,
+          eventType: 'BREAKDOWN_ESCALATED',
+          eventSummary: `Severity changed: ${existing.severity} → ${parsed.data.severity}`,
+        },
+      });
+    }
+
+    return NextResponse.json({ success: true, data: updated });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    return NextResponse.json({ success: false, error: 'Failed to update breakdown' }, { status: 500 });
+  }
+}

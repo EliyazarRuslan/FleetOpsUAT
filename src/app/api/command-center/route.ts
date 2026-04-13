@@ -1,0 +1,249 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { db } from '@/server/db';
+import { computeServicingAlertLevel } from '@/server/servicing/alertLevel';
+import type {
+  CommandCenterData,
+  HeroMetric,
+  DispatchItem,
+  BreakdownItem,
+  ReplacementPoolItem,
+  ExceptionQueueItem,
+  LiveFeedEvent,
+} from '@/types/command-center';
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: 'Not authenticated' },
+        { status: 401 },
+      );
+    }
+
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const todayEnd = new Date(todayStart.getTime() + 86_400_000);
+
+    // Run all queries in parallel
+    const [
+      jobCounts,
+      openBreakdowns,
+      replacementCounts,
+      pendingQcCount,
+      todaysJobs,
+      breakdownCases,
+      exceptionGroups,
+      recentEvents,
+      fleetDisposition,
+      servicingRecords,
+    ] = await Promise.all([
+      // Hero: planned jobs today
+      db.job.count({
+        where: {
+          scheduledStartAt: { gte: todayStart, lt: todayEnd },
+        },
+      }),
+
+      // Hero: open breakdowns
+      db.breakdownCase.count({
+        where: { status: 'OPEN' },
+      }),
+
+      // Replacement pool counts by status
+      db.replacementAssignment.groupBy({
+        by: ['status'],
+        _count: { id: true },
+      }),
+
+      // Hero: pending QC — jobs with status PENDING_QC
+      db.job.count({
+        where: { status: 'PENDING_QC' },
+      }),
+
+      // Dispatch pulse: today's jobs with vehicle info
+      db.job.findMany({
+        where: {
+          scheduledStartAt: { gte: todayStart, lt: todayEnd },
+        },
+        orderBy: { scheduledStartAt: 'asc' },
+        take: 20,
+        include: {
+          sourceVehicle: { select: { vehicleNumber: true } },
+          replacementVehicle: { select: { vehicleNumber: true } },
+        },
+      }),
+
+      // Breakdown desk: open cases with vehicle
+      db.breakdownCase.findMany({
+        where: { status: 'OPEN' },
+        orderBy: { reportedAt: 'desc' },
+        take: 10,
+        include: {
+          vehicle: { select: { vehicleNumber: true } },
+        },
+      }),
+
+      // Exception queue: group open exceptions by type
+      db.exceptionItem.groupBy({
+        by: ['exceptionType'],
+        where: { status: 'OPEN' },
+        _count: { id: true },
+      }),
+
+      // Live feed: recent vehicle events
+      db.vehicleEvent.findMany({
+        orderBy: { occurredAt: 'desc' },
+        take: 10,
+        include: {
+          vehicle: { select: { vehicleNumber: true } },
+        },
+      }),
+
+      // Fleet disposition: count vehicles by current status
+      db.vehicleStatus.groupBy({
+        by: ['code'],
+        where: { isCurrent: true },
+        _count: { id: true },
+      }),
+
+      // Servicing: vehicles with upcoming/overdue service
+      db.vehicleServicing.findMany({
+        where: { nextServiceDate: { not: null } },
+        select: { nextServiceDate: true },
+      }),
+    ]);
+
+    // Build replacement pool summary from fleet disposition
+    const dispositionMap = new Map(
+      fleetDisposition.map((d) => [d.code, d._count.id]),
+    );
+    const availableCount = dispositionMap.get('AVAILABLE') ?? 0;
+    const replacementOutCount = dispositionMap.get('REPLACEMENT_OUT') ?? 0;
+    const workshopCount = dispositionMap.get('WORKSHOP') ?? 0;
+    const pendingCloseCount = dispositionMap.get('PENDING_CLOSE') ?? 0;
+
+    // Also keep assignment-level counts for backward compat
+    const replacementMap = new Map(
+      replacementCounts.map((r) => [r.status, r._count.id]),
+    );
+    const plannedReplacements = replacementMap.get('PLANNED') ?? 0;
+
+    // Compute servicing alert counts
+    const servicingNow = new Date();
+    let servicingOverdue = 0;
+    let servicingDue = 0;
+    for (const s of servicingRecords) {
+      if (s.nextServiceDate) {
+        const alert = computeServicingAlertLevel(s.nextServiceDate, servicingNow);
+        if (alert.level === 'OVERDUE') servicingOverdue++;
+        else if (alert.level === 'SERVICING_DUE') servicingDue++;
+      }
+    }
+
+    // Count unslotted jobs (no scheduled time)
+    const unslottedCount = todaysJobs.filter((j) => !j.scheduledStartAt).length;
+
+    // Count breakdowns requiring tow
+    const towCount = breakdownCases.filter((b) => b.towRequired).length;
+
+    const heroMetrics: HeroMetric[] = [
+      {
+        label: 'Jobs Planned',
+        value: jobCounts,
+        detail: unslottedCount > 0 ? `${unslottedCount} unslotted` : 'All slotted',
+        tone: 'neutral',
+      },
+      {
+        label: 'Replacement Ready',
+        value: availableCount || plannedReplacements,
+        detail: replacementOutCount > 0 ? `${replacementOutCount} currently out` : 'None out',
+        tone: 'ready',
+      },
+      {
+        label: 'Open Breakdowns',
+        value: openBreakdowns,
+        detail: towCount > 0 ? `${towCount} towing required` : 'No towing needed',
+        tone: openBreakdowns > 0 ? 'critical' : 'neutral',
+      },
+      {
+        label: 'Servicing Overdue',
+        value: servicingOverdue,
+        detail: servicingDue > 0 ? `${servicingDue} more due soon` : 'Fleet servicing on track',
+        tone: servicingOverdue > 5 ? 'critical' : servicingOverdue > 0 ? 'warning' : 'neutral',
+      },
+    ];
+
+    const dispatchPulse: DispatchItem[] = todaysJobs.map((j) => ({
+      jobId: j.id,
+      window: j.scheduledStartAt
+        ? j.scheduledStartAt.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', hour12: false })
+        : 'TBD',
+      job: j.title,
+      vehicle: j.sourceVehicle?.vehicleNumber ?? j.replacementVehicle?.vehicleNumber ?? '-',
+      customer: j.branchCode ?? '-',
+      owner: j.coordinatorName ?? 'Unassigned',
+      status: j.status,
+    }));
+
+    const breakdownDesk: BreakdownItem[] = breakdownCases.map((b) => ({
+      id: b.id,
+      vehicle: b.vehicle.vehicleNumber,
+      issue: b.summary,
+      severity: b.severity,
+      action: b.towRequired ? 'Tow + replacement' : 'Runner dispatch',
+      eta: '-',
+    }));
+
+    const replacementPool: ReplacementPoolItem[] = [
+      { label: 'Available now', count: availableCount || plannedReplacements, note: 'Ready for dispatch' },
+      { label: 'Replacement out', count: replacementOutCount, note: 'Currently with customers' },
+      { label: 'Workshop', count: workshopCount, note: 'Not dispatchable' },
+      { label: 'Pending close', count: pendingCloseCount, note: 'Awaiting rental closure' },
+    ];
+
+    const exceptionQueue: ExceptionQueueItem[] = exceptionGroups.map((g) => ({
+      id: g.exceptionType,
+      title: formatExceptionType(g.exceptionType),
+      count: g._count.id,
+      description: `${g._count.id} open ${g.exceptionType.toLowerCase().replace(/_/g, ' ')} items`,
+    }));
+
+    const liveFeed: LiveFeedEvent[] = recentEvents.map((e) => ({
+      id: e.id,
+      timestamp: e.occurredAt.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', hour12: false }),
+      summary: `${e.vehicle.vehicleNumber} ${e.eventSummary}`,
+    }));
+
+    const data: CommandCenterData = {
+      heroMetrics,
+      dispatchPulse,
+      breakdownDesk,
+      replacementPool,
+      exceptionQueue,
+      liveFeed,
+      refreshedAt: now.toISOString(),
+    };
+
+    return NextResponse.json({ success: true, data });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json(
+        { success: false, error: error.message },
+        { status: error.status },
+      );
+    }
+    return NextResponse.json(
+      { success: false, error: 'Failed to load command center data' },
+      { status: 500 },
+    );
+  }
+}
+
+function formatExceptionType(type: string): string {
+  return type
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
+}

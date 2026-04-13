@@ -1,0 +1,341 @@
+'use client';
+
+import { useState } from 'react';
+import { useCommandCenter } from '@/hooks/useCommandCenter';
+import DispatchEditRow from '@/components/dispatch/DispatchEditRow';
+import NewJobModal from '@/components/dispatch/NewJobModal';
+import SlotChecker from '@/components/dispatch/SlotChecker';
+import type { HeroMetric } from '@/types/command-center';
+
+// Fallback data when DB is empty or unavailable
+const fallbackHeroMetrics: HeroMetric[] = [
+  { label: 'Jobs Planned', value: 0, detail: 'No data yet', tone: 'neutral' },
+  { label: 'Replacement Ready', value: 0, detail: 'No data yet', tone: 'ready' },
+  { label: 'Open Breakdowns', value: 0, detail: 'No data yet', tone: 'neutral' },
+  { label: 'Pending QC', value: 0, detail: 'No data yet', tone: 'neutral' },
+];
+
+function metricToneClasses(tone: string): string {
+  if (tone === 'critical') return 'border-red-200 bg-red-50 text-red-700';
+  if (tone === 'warning') return 'border-amber-200 bg-amber-50 text-amber-700';
+  if (tone === 'ready') return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+  return 'border-white/10 bg-white/5 text-white';
+}
+
+function breakdownToneClasses(severity: string): string {
+  if (severity === 'CRITICAL') return 'bg-red-100 text-red-700';
+  if (severity === 'HIGH') return 'bg-amber-100 text-amber-700';
+  return 'bg-sky-100 text-sky-700';
+}
+
+
+export default function CommandCenterPage() {
+  const [showNewJob, setShowNewJob] = useState(false);
+  const [showSlotCheck, setShowSlotCheck] = useState(false);
+  const { data, isLoading, isError, dataUpdatedAt } = useCommandCenter();
+
+  const heroMetrics = data?.heroMetrics ?? fallbackHeroMetrics;
+  const dispatchPulse = data?.dispatchPulse ?? [];
+  const breakdownDesk = data?.breakdownDesk ?? [];
+  const replacementPool = data?.replacementPool ?? [];
+  const exceptionQueue = data?.exceptionQueue ?? [];
+  const liveFeed = data?.liveFeed ?? [];
+
+  const now = new Date();
+  const greeting =
+    now.getHours() < 12
+      ? 'Morning control window'
+      : now.getHours() < 17
+        ? 'Day operations in motion'
+        : 'Evening recovery watch';
+  const dateLabel = now.toLocaleDateString('en-SG', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
+  const lastRefresh = dataUpdatedAt
+    ? new Date(dataUpdatedAt).toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+    : null;
+
+  return (
+    <div className="space-y-6 animate-fade-in">
+      {/* Hero Section */}
+      <section className="relative overflow-hidden rounded-[28px] bg-charcoal px-7 py-7 text-white shadow-[0_24px_80px_rgba(15,23,42,0.18)]">
+        <div className="absolute inset-y-0 right-0 w-80 bg-[radial-gradient(circle_at_top_right,rgba(234,179,8,0.22),transparent_58%)]" />
+        <div className="absolute bottom-0 left-0 h-40 w-40 rounded-full bg-white/5 blur-3xl" />
+        <div className="relative flex flex-col gap-6">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-white/45">
+                Ops Command Center
+              </p>
+              <div className="space-y-1">
+                <h1 className="text-3xl font-semibold tracking-tight sm:text-[40px]">
+                  {greeting}
+                </h1>
+                <p className="max-w-2xl text-sm text-white/55 sm:text-base">
+                  Daily planning, breakdown action, and replacement pressure in a single
+                  operating view.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setShowSlotCheck(true)}
+                className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-left transition-colors hover:bg-white/15"
+              >
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/40">Quick Check</p>
+                <p className="mt-1 text-sm font-medium text-white/85">Slot Availability</p>
+              </button>
+              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-400/15">
+                  <div className={`h-2.5 w-2.5 rounded-full ${isError ? 'bg-red-400' : isLoading ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'} pulse-dot`} />
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/40">
+                    {isError ? 'Connection error' : 'Live refresh'}
+                  </p>
+                  <p className="text-sm font-medium text-white/85">
+                    {dateLabel} {lastRefresh ? `• ${lastRefresh}` : '• every 15s'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-3 lg:grid-cols-4">
+            {heroMetrics.map((metric) => (
+              <div
+                key={metric.label}
+                className={`rounded-2xl border px-4 py-4 ${metricToneClasses(metric.tone)}`}
+              >
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] opacity-80">
+                  {metric.label}
+                </p>
+                <div className="mt-3 flex items-end justify-between gap-4">
+                  <span className="text-3xl font-semibold">{metric.value}</span>
+                  <span className="text-right text-xs opacity-80">{metric.detail}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Day Planner + Breakdown/Live Feed */}
+      <section className="grid gap-5 xl:grid-cols-[1.45fr_0.9fr]">
+        <div className="card overflow-hidden p-0">
+          <div className="border-b border-neutral-100 px-6 py-5">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">
+                  Day Planner
+                </p>
+                <h2 className="mt-1 text-xl font-semibold text-charcoal">Today&apos;s dispatch pulse</h2>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-semibold text-neutral-500">
+                  {dispatchPulse.length} windows
+                </div>
+                <button
+                  onClick={() => setShowNewJob(true)}
+                  className="rounded-full bg-charcoal px-3 py-1 text-xs font-semibold text-white hover:bg-neutral-800"
+                >
+                  + Add Job
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {dispatchPulse.length === 0 ? (
+            <div className="px-6 py-12 text-center text-sm text-neutral-400">
+              No jobs scheduled for today
+            </div>
+          ) : (
+            <div className="divide-y divide-neutral-100">
+              {dispatchPulse.map((item) => (
+                <DispatchEditRow key={item.jobId} job={item} />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-5">
+          {/* Breakdown Desk */}
+          <div className="card p-6">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">
+                  Breakdown Desk
+                </p>
+                <h2 className="mt-1 text-xl font-semibold text-charcoal">Fast-response board</h2>
+              </div>
+              <div className="rounded-full bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
+                {breakdownDesk.length} open
+              </div>
+            </div>
+
+            {breakdownDesk.length === 0 ? (
+              <div className="mt-5 rounded-2xl bg-emerald-50 px-4 py-6 text-center text-sm text-emerald-700">
+                No open breakdowns
+              </div>
+            ) : (
+              <div className="mt-5 space-y-4">
+                {breakdownDesk.map((item) => (
+                  <div key={item.id} className="rounded-2xl border border-neutral-100 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-charcoal">{item.vehicle}</p>
+                        <p className="mt-1 text-sm text-neutral-500">{item.issue}</p>
+                      </div>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${breakdownToneClasses(item.severity)}`}
+                      >
+                        {item.severity}
+                      </span>
+                    </div>
+                    <div className="mt-4 flex items-center justify-between text-sm">
+                      <span className="font-medium text-charcoal">{item.action}</span>
+                      <span className="text-neutral-400">{item.eta}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Live Feed */}
+          <div className="card p-6">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">
+              Live Feed
+            </p>
+            <h2 className="mt-1 text-xl font-semibold text-charcoal">Recent operations activity</h2>
+            {liveFeed.length === 0 ? (
+              <div className="mt-5 rounded-2xl bg-neutral-50 px-4 py-6 text-center text-sm text-neutral-400">
+                No recent activity
+              </div>
+            ) : (
+              <div className="mt-5 space-y-3">
+                {liveFeed.map((event) => (
+                  <div
+                    key={event.id}
+                    className="flex items-start gap-3 rounded-2xl bg-neutral-50 px-4 py-3"
+                  >
+                    <div className="mt-1 h-2.5 w-2.5 rounded-full bg-primary" />
+                    <p className="text-sm text-neutral-600">
+                      <span className="font-medium">{event.timestamp}</span> {event.summary}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Replacement Pool + Exceptions + Wallboard */}
+      <section className="grid gap-5 lg:grid-cols-[1fr_1fr_0.92fr]">
+        {/* Replacement Pool */}
+        <div className="card p-6">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">
+                Replacement Pool
+              </p>
+              <h2 className="mt-1 text-xl font-semibold text-charcoal">Capacity pressure</h2>
+            </div>
+            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+              {replacementPool.reduce((sum, i) => sum + i.count, 0)} total
+            </span>
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {replacementPool.map((item) => (
+              <div key={item.label} className="rounded-2xl bg-neutral-50 p-4">
+                <p className="text-sm font-medium text-neutral-500">{item.label}</p>
+                <div className="mt-3 flex items-end justify-between gap-3">
+                  <span className="text-3xl font-semibold text-charcoal">{item.count}</span>
+                  <span className="max-w-[120px] text-right text-xs text-neutral-400">
+                    {item.note}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Exceptions */}
+        <div className="card p-6">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">
+            Exceptions
+          </p>
+          <h2 className="mt-1 text-xl font-semibold text-charcoal">Recovery queue</h2>
+          {exceptionQueue.length === 0 ? (
+            <div className="mt-5 rounded-2xl bg-emerald-50 px-4 py-6 text-center text-sm text-emerald-700">
+              No open exceptions
+            </div>
+          ) : (
+            <div className="mt-5 space-y-4">
+              {exceptionQueue.map((item) => (
+                <div key={item.id} className="rounded-2xl border border-neutral-100 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-charcoal">{item.title}</p>
+                      <p className="mt-1 text-sm text-neutral-500">{item.description}</p>
+                    </div>
+                    <div className="rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-700">
+                      {item.count}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Wallboard */}
+        <div className="card bg-[linear-gradient(180deg,rgba(15,23,42,0.97),rgba(15,23,42,0.9))] p-6 text-white">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/35">
+            Main Screen
+          </p>
+          <h2 className="mt-1 text-xl font-semibold">Wallboard readiness</h2>
+          <p className="mt-3 text-sm leading-6 text-white/60">
+            This view is structured for multi-screen use: coordinators work here while a big-screen
+            wallboard shows live planner, breakdown urgency, and replacement pressure on a
+            15-second polling loop.
+          </p>
+
+          <div className="mt-6 grid gap-3">
+            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/35">
+                Shared state
+              </p>
+              <p className="mt-2 text-sm text-white/80">All dashboards read the same operational dataset.</p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/35">
+                Polling mode
+              </p>
+              <p className="mt-2 text-sm text-white/80">
+                Auto-refreshing every 15 seconds. Last sync: {lastRefresh ?? 'pending'}.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/35">
+                Data source
+              </p>
+              <p className="mt-2 text-sm text-white/80">
+                SQL Server via Prisma ORM. Fabric vehicle master sync planned.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <NewJobModal isOpen={showNewJob} onClose={() => setShowNewJob(false)} />
+      <SlotChecker isOpen={showSlotCheck} onClose={() => setShowSlotCheck(false)} />
+    </div>
+  );
+}

@@ -1,0 +1,225 @@
+'use client';
+
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+
+interface WorkshopJob {
+  id: string;
+  vehicleId: string;
+  workshopName: string;
+  workOrderNumber: string | null;
+  repairType: string;
+  status: string;
+  mileageIn: number | null;
+  quotationAmount: number | null;
+  quotationStatus: string | null;
+  estimatedReadyAt: string | null;
+  checkedInAt: string;
+  completedAt: string | null;
+  notes: string | null;
+  daysInWorkshop: number;
+  vehicle: { vehicleNumber: string; model: string; vehicleType: string | null; cceOwner: string | null };
+  createdBy: { fullName: string } | null;
+}
+
+const STATUS_COLORS: Record<string, string> = {
+  CHECK_IN: 'bg-sky-100 text-sky-700',
+  PENDING: 'bg-amber-100 text-amber-700',
+  ONGOING: 'bg-indigo-100 text-indigo-700',
+  ADDITIONAL_QUOTE: 'bg-orange-100 text-orange-700',
+  COMPLETED: 'bg-emerald-100 text-emerald-700',
+  CANCELLED: 'bg-neutral-200 text-neutral-500',
+};
+
+const STATUS_TRANSITIONS: Record<string, { value: string; label: string }[]> = {
+  CHECK_IN: [{ value: 'PENDING', label: 'Pending Parts' }, { value: 'ONGOING', label: 'Start Repair' }],
+  PENDING: [{ value: 'ONGOING', label: 'Start Repair' }],
+  ONGOING: [{ value: 'COMPLETED', label: 'Mark Complete' }, { value: 'ADDITIONAL_QUOTE', label: 'Additional Quote' }],
+  ADDITIONAL_QUOTE: [{ value: 'ONGOING', label: 'Resume Repair' }],
+};
+
+const REPAIR_TYPES = [
+  { value: 'SERVICING', label: 'Servicing' },
+  { value: 'ACCIDENT_REPAIR', label: 'Accident Repair' },
+  { value: 'LTA_INSPECTION', label: 'LTA Inspection' },
+  { value: 'GENERAL_REPAIR', label: 'General Repair' },
+  { value: 'BODY_WORK', label: 'Body Work' },
+];
+
+export default function WorkshopPage() {
+  const [showCreate, setShowCreate] = useState(false);
+  const [vehicleNumber, setVehicleNumber] = useState('');
+  const [workshopName, setWorkshopName] = useState('');
+  const [repairType, setRepairType] = useState('SERVICING');
+  const [mileageIn, setMileageIn] = useState('');
+  const [wsNotes, setWsNotes] = useState('');
+  const queryClient = useQueryClient();
+
+  const { data, isLoading } = useQuery<{ success: boolean; data: WorkshopJob[] }>({
+    queryKey: ['workshop'],
+    queryFn: async () => {
+      const res = await fetch('/api/workshop');
+      return res.json();
+    },
+    refetchInterval: 30_000,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (payload: Record<string, unknown>) => {
+      const res = await fetch('/api/workshop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['workshop'] });
+      queryClient.invalidateQueries({ queryKey: ['fleet'] });
+      queryClient.invalidateQueries({ queryKey: ['command-center'] });
+      setShowCreate(false);
+      setVehicleNumber(''); setWorkshopName(''); setRepairType('SERVICING'); setMileageIn(''); setWsNotes('');
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, payload }: { id: string; payload: Record<string, unknown> }) => {
+      const res = await fetch(`/api/workshop?id=${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['workshop'] });
+      queryClient.invalidateQueries({ queryKey: ['fleet'] });
+      queryClient.invalidateQueries({ queryKey: ['command-center'] });
+    },
+  });
+
+  const jobs = data?.data ?? [];
+
+  return (
+    <div className="space-y-5 animate-fade-in">
+      <div className="flex items-end justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Workshop</p>
+          <h1 className="mt-1 text-2xl font-semibold text-charcoal">Workshop job tracker</h1>
+          <p className="mt-1 text-sm text-neutral-500">{jobs.length} active jobs • 30s auto-refresh</p>
+        </div>
+        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800">
+          + Check In Vehicle
+        </button>
+      </div>
+
+      {showCreate && (
+        <div className="card p-5">
+          <h3 className="text-sm font-semibold text-charcoal">Check-in Vehicle to Workshop</h3>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              createMutation.mutate({
+                vehicleNumber,
+                workshopName,
+                repairType,
+                mileageIn: mileageIn ? parseInt(mileageIn) : undefined,
+                notes: wsNotes || undefined,
+              });
+            }}
+            className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4"
+          >
+            <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="Vehicle plate" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+            <input type="text" value={workshopName} onChange={(e) => setWorkshopName(e.target.value)} placeholder="Workshop name" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+            <select value={repairType} onChange={(e) => setRepairType(e.target.value)} className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none">
+              {REPAIR_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </select>
+            <input type="number" value={mileageIn} onChange={(e) => setMileageIn(e.target.value)} placeholder="Mileage in" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            <input type="text" value={wsNotes} onChange={(e) => setWsNotes(e.target.value)} placeholder="Notes (optional)" className="col-span-2 h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            <div className="col-span-2 flex gap-2">
+              <button type="submit" disabled={createMutation.isPending} className="rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50">
+                {createMutation.isPending ? 'Creating...' : 'Check In'}
+              </button>
+              <button type="button" onClick={() => setShowCreate(false)} className="rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            </div>
+            {createMutation.isError && <p className="col-span-4 text-xs text-red-500">{createMutation.error.message}</p>}
+          </form>
+        </div>
+      )}
+
+      <div className="card overflow-hidden p-0">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-20">
+            <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+          </div>
+        ) : jobs.length === 0 ? (
+          <div className="px-6 py-12 text-center text-sm text-neutral-400">No active workshop jobs</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-neutral-100 bg-neutral-50/50">
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Vehicle</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Workshop</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Type</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Status</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Days In</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Est. Ready</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Quote</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {jobs.map((j) => (
+                  <tr key={j.id} className="hover:bg-neutral-50/50 transition-colors">
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-charcoal">{j.vehicle.vehicleNumber}</p>
+                      <p className="text-xs text-neutral-400 truncate max-w-[160px]">{j.vehicle.model}</p>
+                    </td>
+                    <td className="px-4 py-3 text-neutral-600">{j.workshopName}</td>
+                    <td className="px-4 py-3">
+                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
+                        {j.repairType.replace(/_/g, ' ')}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>
+                        {j.status.replace(/_/g, ' ')}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`text-sm font-medium ${j.daysInWorkshop >= 7 ? 'text-red-600' : j.daysInWorkshop >= 3 ? 'text-amber-600' : 'text-neutral-600'}`}>
+                        {j.daysInWorkshop}d
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-neutral-500">
+                      {j.estimatedReadyAt ? new Date(j.estimatedReadyAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' }) : '—'}
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      {j.quotationAmount ? `$${j.quotationAmount.toLocaleString()}` : '—'}
+                      {j.quotationStatus && (
+                        <span className={`ml-1 rounded px-1 py-0.5 text-[10px] ${j.quotationStatus === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' : j.quotationStatus === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>
+                          {j.quotationStatus}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {(STATUS_TRANSITIONS[j.status] ?? []).length > 0 && (
+                        <select
+                          className="h-7 rounded-lg border border-neutral-200 bg-white px-2 text-xs text-charcoal focus:border-charcoal focus:outline-none"
+                          value=""
+                          onChange={(e) => {
+                            if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } });
+                          }}
+                        >
+                          <option value="" disabled>Action...</option>
+                          {(STATUS_TRANSITIONS[j.status] ?? []).map((t) => (
+                            <option key={t.value} value={t.value}>{t.label}</option>
+                          ))}
+                        </select>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

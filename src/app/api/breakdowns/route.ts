@@ -1,0 +1,133 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { db } from '@/server/db';
+import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
+import { z } from 'zod';
+
+const createSchema = z.object({
+  vehicleNumber: z.string().min(1).max(50),
+  summary: z.string().min(1).max(500),
+  severity: z.enum(['NORMAL', 'HIGH', 'CRITICAL']).default('NORMAL'),
+  location: z.string().max(255).optional(),
+  towRequired: z.boolean().default(false),
+  workshopName: z.string().max(255).optional(),
+  // Recovery flow fields
+  urgency: z.enum(['URGENT', 'NON_URGENT']).optional(),
+  customerName: z.string().max(255).optional(),
+  customerPhone: z.string().max(50).optional(),
+  towVendor: z.string().max(255).optional(),
+  claimType: z.enum(['OWN_DAMAGE', 'THIRD_PARTY']).optional(),
+});
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const url = new URL(request.url);
+    const status = url.searchParams.get('status');
+    const includeResolved = url.searchParams.get('includeResolved') === 'true';
+
+    const where: Record<string, unknown> = {};
+    if (status) {
+      where.status = status;
+    } else if (!includeResolved) {
+      where.status = 'OPEN';
+    }
+
+    const cases = await db.breakdownCase.findMany({
+      where,
+      orderBy: { reportedAt: 'desc' },
+      take: 100,
+      include: {
+        vehicle: { select: { vehicleNumber: true, model: true, cceOwner: true } },
+        reportedByUser: { select: { fullName: true } },
+      },
+    });
+
+    // Compute time since reported
+    const now = Date.now();
+    const data = cases.map((c) => ({
+      ...c,
+      minutesSinceReport: Math.floor((now - c.reportedAt.getTime()) / 60_000),
+    }));
+
+    return NextResponse.json({ success: true, data });
+  } catch {
+    return NextResponse.json({ success: false, error: 'Failed to load breakdowns' }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const body = await request.json().catch(() => null);
+    if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
+
+    const parsed = createSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
+    }
+
+    const {
+      vehicleNumber, summary, severity, location, towRequired, workshopName,
+      urgency, customerName, customerPhone, towVendor, claimType,
+    } = parsed.data;
+
+    const vehicle = await db.vehicle.findUnique({ where: { vehicleNumber } });
+    if (!vehicle) {
+      return NextResponse.json({ success: false, error: `Vehicle ${vehicleNumber} not found` }, { status: 404 });
+    }
+
+    // Auto-determine urgency if not set
+    const resolvedUrgency = urgency ?? (severity === 'CRITICAL' || towRequired ? 'URGENT' : 'NON_URGENT');
+
+    const breakdown = await db.breakdownCase.create({
+      data: {
+        vehicleId: vehicle.id,
+        reportedByUserId: user.userId,
+        status: 'OPEN',
+        severity,
+        summary,
+        location,
+        towRequired,
+        workshopName,
+        urgency: resolvedUrgency,
+        recoveryStatus: resolvedUrgency === 'URGENT' ? 'DISPATCHED' : null,
+        customerName,
+        customerPhone,
+        towVendor,
+        claimType,
+      },
+    });
+
+    // Set vehicle status to BREAKDOWN
+    await changeVehicleStatus({
+      vehicleId: vehicle.id,
+      newCode: 'BREAKDOWN',
+      source: 'BREAKDOWN_CASE',
+      actorUserId: user.userId,
+      notes: `${resolvedUrgency === 'URGENT' ? 'URGENT' : ''} Breakdown: ${summary}`,
+    }).catch(() => {});
+
+    // Log event
+    await db.vehicleEvent.create({
+      data: {
+        vehicleId: vehicle.id,
+        actorUserId: user.userId,
+        eventType: resolvedUrgency === 'URGENT' ? 'RECOVERY_DISPATCHED' : 'BREAKDOWN_REPORTED',
+        eventSummary: `${resolvedUrgency === 'URGENT' ? 'URGENT recovery dispatched' : 'Breakdown reported'}: ${summary}`,
+        eventPayload: JSON.stringify({ severity, towRequired, location, urgency: resolvedUrgency, towVendor }),
+      },
+    });
+
+    return NextResponse.json({ success: true, data: breakdown }, { status: 201 });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    return NextResponse.json({ success: false, error: 'Failed to report breakdown' }, { status: 500 });
+  }
+}

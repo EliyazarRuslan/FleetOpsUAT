@@ -1,0 +1,87 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+
+interface HeaderProps {
+  user: {
+    full_name: string;
+    email: string;
+    role: string;
+  };
+}
+
+export default function Header({ user }: HeaderProps) {
+  const router = useRouter();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  async function handleLogout() {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    router.push('/login');
+  }
+
+  const initials = user.full_name
+    .split(' ')
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  const roleLabel = user.role.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
+
+  return (
+    <header className="flex h-16 items-center justify-between border-b border-neutral-100 bg-white px-6">
+      <div>
+        <h2 className="text-sm font-bold text-charcoal">Command Center</h2>
+      </div>
+
+      <div className="relative">
+        <button
+          onClick={() => setMenuOpen(!menuOpen)}
+          className="flex items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-neutral-50"
+        >
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-charcoal text-[11px] font-bold text-white">
+            {initials}
+          </div>
+          <div className="hidden sm:block text-left">
+            <p className="text-[13px] font-semibold text-charcoal">{user.full_name}</p>
+            <p className="text-[11px] text-neutral-400">{roleLabel}</p>
+          </div>
+        </button>
+
+        {menuOpen && (
+          <>
+            <div
+              className="fixed inset-0 z-40"
+              onClick={() => setMenuOpen(false)}
+            />
+            <div className="absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-neutral-100 bg-white py-1 shadow-lg">
+              <div className="border-b border-neutral-50 px-4 py-2">
+                <p className="text-xs text-neutral-400 truncate">{user.email}</p>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
+              >
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"
+                  />
+                </svg>
+                Sign Out
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </header>
+  );
+}

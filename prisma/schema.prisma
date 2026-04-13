@@ -1,0 +1,348 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlserver"
+}
+
+/// Shared with GBCR Platform — DO NOT recreate in migrations.
+/// Column types must match existing dbo.users exactly.
+model User {
+  id                 Int      @id @default(autoincrement())
+  email              String   @unique @db.VarChar(255)
+  fullName           String   @map("full_name") @db.NVarChar(100)
+  phone              String?  @db.VarChar(20)
+  role               String   @db.VarChar(30)
+  branchId           Int?     @map("branch_id")
+  status             String   @default("active") @db.VarChar(20)
+  passwordHash       String   @map("password_hash") @db.VarChar(255)
+  mustChangePassword Boolean  @default(true) @map("must_change_password")
+  lastLoginAt        DateTime? @map("last_login_at") @db.DateTime2
+  createdAt          DateTime @default(now()) @map("created_at") @db.DateTime2
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.DateTime2
+
+  createdJobs      Job[]             @relation("JobCreatedBy")
+  workshopJobs     WorkshopJob[]     @relation("WorkshopJobCreatedBy")
+  breakdownCases   BreakdownCase[]   @relation("BreakdownReportedBy")
+  vehicleOverrides VehicleOverride[]
+  vehicleEvents    VehicleEvent[]    @relation("VehicleEventActor")
+  importBatches    ImportBatch[]     @relation("ImportBatchStartedBy")
+
+  @@map("users")
+}
+
+model Vehicle {
+  id                 String    @id @default(cuid()) @db.NVarChar(100)
+  externalId         String?   @map("external_id") @db.NVarChar(100)
+  vehicleNumber      String    @unique @map("vehicle_number") @db.NVarChar(50)
+  model              String    @db.NVarChar(255)
+  vehicleType        String?   @map("vehicle_type") @db.NVarChar(50)
+  vehicleClass       String?   @map("vehicle_class") @db.NVarChar(50)
+  location           String?   @db.NVarChar(255)
+  workshopPreference String?   @map("workshop_preference") @db.NVarChar(255)
+  cceOwner           String?   @map("cce_owner") @db.NVarChar(255)
+  backupOwner        String?   @map("backup_owner") @db.NVarChar(255)
+  customerName       String?   @map("customer_name") @db.NVarChar(255)
+  fleetSource        String    @default("FABRIC") @map("fleet_source") @db.NVarChar(32)
+  masterSyncedAt     DateTime? @map("master_synced_at") @db.DateTime2
+  createdAt          DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  override               VehicleOverride?
+  statuses               VehicleStatus[]
+  servicing              VehicleServicing[]
+  workshopJobs           WorkshopJob[]
+  sourceJobs             Job[]                   @relation("JobSourceVehicle")
+  replacementJobs        Job[]                   @relation("JobReplacementVehicle")
+  sourceAssignments      ReplacementAssignment[] @relation("AssignmentSourceVehicle")
+  replacementAssignments ReplacementAssignment[] @relation("AssignmentReplacementVehicle")
+  breakdownCases         BreakdownCase[]
+  vehicleEvents          VehicleEvent[]
+  importRows             ImportRow[]
+  exceptionItems         ExceptionItem[]
+
+  @@map("vehicles")
+  @@index([externalId], map: "idx_vehicles_external_id")
+  @@index([vehicleNumber], map: "idx_vehicles_number")
+  @@index([masterSyncedAt], map: "idx_vehicles_synced_at")
+}
+
+model VehicleOverride {
+  id                 String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleId          String    @unique @map("vehicle_id") @db.NVarChar(100)
+  location           String?   @db.NVarChar(255)
+  model              String?   @db.NVarChar(255)
+  vehicleType        String?   @map("vehicle_type") @db.NVarChar(50)
+  vehicleClass       String?   @map("vehicle_class") @db.NVarChar(50)
+  workshopPreference String?   @map("workshop_preference") @db.NVarChar(255)
+  cceOwner           String?   @map("cce_owner") @db.NVarChar(255)
+  backupOwner        String?   @map("backup_owner") @db.NVarChar(255)
+  notes              String?   @db.NVarChar(1000)
+  updatedByUserId    Int?      @map("updated_by_user_id")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  vehicle       Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  updatedByUser User?   @relation(fields: [updatedByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("fc_vehicle_overrides")
+  @@index([updatedAt], map: "idx_fc_vehicle_overrides_updated_at")
+}
+
+model VehicleStatus {
+  id                String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleId         String    @map("vehicle_id") @db.NVarChar(100)
+  code              String    @db.NVarChar(50)
+  label             String?   @db.NVarChar(255)
+  source            String    @default("SYSTEM") @db.NVarChar(50)
+  isCurrent         Boolean   @default(true) @map("is_current")
+  effectiveAt       DateTime  @default(now()) @map("effective_at") @db.DateTime2
+  expiresAt         DateTime? @map("expires_at") @db.DateTime2
+  jobId             String?   @map("job_id") @db.NVarChar(100)
+  breakdownCaseId   String?   @map("breakdown_case_id") @db.NVarChar(100)
+  assignmentId             String?   @map("assignment_id") @db.NVarChar(100)
+  dateOut                  DateTime? @map("date_out") @db.DateTime2
+  dateReadyToReturn        DateTime? @map("date_ready_to_return") @db.DateTime2
+  workshopName             String?   @map("workshop_name") @db.NVarChar(255)
+  replacementForVehicleId  String?   @map("replacement_for_vehicle_id") @db.NVarChar(100)
+  notes                    String?   @db.NVarChar(1000)
+  refreshedAt              DateTime  @default(now()) @map("refreshed_at") @db.DateTime2
+  createdAt                DateTime  @default(now()) @map("created_at") @db.DateTime2
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  job     Job?    @relation(fields: [jobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("vehicle_statuses")
+  @@index([vehicleId, isCurrent], map: "idx_vehicle_statuses_current")
+  @@index([code, refreshedAt], map: "idx_vehicle_statuses_code_refresh")
+  @@index([breakdownCaseId], map: "idx_vehicle_statuses_breakdown_case")
+  @@index([assignmentId], map: "idx_vehicle_statuses_assignment")
+}
+
+model VehicleServicing {
+  id                String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleId         String    @map("vehicle_id") @db.NVarChar(100)
+  servicingType     String    @map("servicing_type") @db.NVarChar(50)
+  intervalMonths    Int?      @map("interval_months")
+  intervalKm        Int?      @map("interval_km")
+  lastServiceDate   DateTime? @map("last_service_date") @db.DateTime2
+  lastServiceKm     Int?      @map("last_service_km")
+  nextServiceDate   DateTime? @map("next_service_date") @db.DateTime2
+  nextServiceKm     Int?      @map("next_service_km")
+  workshopName      String?   @map("workshop_name") @db.NVarChar(255)
+  source            String    @default("EXCEL_IMPORT") @db.NVarChar(50)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@map("vehicle_servicing")
+  @@index([vehicleId, servicingType], map: "idx_vehicle_servicing_vehicle_type")
+  @@index([nextServiceDate], map: "idx_vehicle_servicing_next_date")
+}
+
+model WorkshopJob {
+  id                String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleId         String    @map("vehicle_id") @db.NVarChar(100)
+  jobId             String?   @map("job_id") @db.NVarChar(100)
+  workshopName      String    @map("workshop_name") @db.NVarChar(255)
+  workOrderNumber   String?   @map("work_order_number") @db.NVarChar(100)
+  mileageIn         Int?      @map("mileage_in")
+  mileageOut        Int?      @map("mileage_out")
+  repairType        String    @default("SERVICING") @map("repair_type") @db.NVarChar(50)
+  status            String    @default("CHECK_IN") @db.NVarChar(32)
+  quotationAmount   Float?    @map("quotation_amount")
+  quotationStatus   String?   @map("quotation_status") @db.NVarChar(32)
+  quotationNotes    String?   @map("quotation_notes") @db.NVarChar(1000)
+  estimatedReadyAt  DateTime? @map("estimated_ready_at") @db.DateTime2
+  checkedInAt       DateTime  @default(now()) @map("checked_in_at") @db.DateTime2
+  completedAt       DateTime? @map("completed_at") @db.DateTime2
+  notes             String?   @db.NVarChar(1000)
+  createdByUserId   Int?      @map("created_by_user_id")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  vehicle     Vehicle @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdBy   User?   @relation("WorkshopJobCreatedBy", fields: [createdByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("workshop_jobs")
+  @@index([status, checkedInAt], map: "idx_workshop_jobs_status")
+  @@index([vehicleId, status], map: "idx_workshop_jobs_vehicle")
+  @@index([workshopName, status], map: "idx_workshop_jobs_workshop")
+}
+
+model Job {
+  id                   String    @id @default(cuid()) @db.NVarChar(100)
+  externalReference    String?   @map("external_reference") @db.NVarChar(100)
+  jobType              String    @map("job_type") @db.NVarChar(50)
+  status               String    @default("PENDING") @db.NVarChar(32)
+  priority             String    @default("NORMAL") @db.NVarChar(32)
+  title                String    @db.NVarChar(255)
+  scheduledStartAt     DateTime? @map("scheduled_start_at") @db.DateTime2
+  scheduledEndAt       DateTime? @map("scheduled_end_at") @db.DateTime2
+  branchCode           String?   @map("branch_code") @db.NVarChar(50)
+  coordinatorName      String?   @map("coordinator_name") @db.NVarChar(255)
+  sourceVehicleId      String?   @map("source_vehicle_id") @db.NVarChar(100)
+  replacementVehicleId String?   @map("replacement_vehicle_id") @db.NVarChar(100)
+  createdByUserId      Int?      @map("created_by_user_id")
+  createdAt            DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  sourceVehicle      Vehicle?               @relation("JobSourceVehicle", fields: [sourceVehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  replacementVehicle Vehicle?               @relation("JobReplacementVehicle", fields: [replacementVehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdByUser      User?                  @relation("JobCreatedBy", fields: [createdByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  statuses           VehicleStatus[]
+  assignments        ReplacementAssignment[]
+  breakdownCases     BreakdownCase[]
+  vehicleEvents      VehicleEvent[]
+  exceptionItems     ExceptionItem[]
+
+  @@map("jobs")
+  @@index([externalReference], map: "idx_jobs_external_reference")
+  @@index([status, scheduledStartAt], map: "idx_jobs_status_start")
+  @@index([jobType, scheduledStartAt], map: "idx_jobs_type_start")
+}
+
+model ReplacementAssignment {
+  id                   String    @id @default(cuid()) @db.NVarChar(100)
+  jobId                String?   @map("job_id") @db.NVarChar(100)
+  sourceVehicleId      String    @map("source_vehicle_id") @db.NVarChar(100)
+  replacementVehicleId String    @map("replacement_vehicle_id") @db.NVarChar(100)
+  status               String    @default("PLANNED") @db.NVarChar(32)
+  assignedAt           DateTime  @default(now()) @map("assigned_at") @db.DateTime2
+  startsAt             DateTime? @map("starts_at") @db.DateTime2
+  endsAt               DateTime? @map("ends_at") @db.DateTime2
+  notes                String?   @db.NVarChar(1000)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  job                Job?     @relation(fields: [jobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sourceVehicle      Vehicle  @relation("AssignmentSourceVehicle", fields: [sourceVehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  replacementVehicle Vehicle  @relation("AssignmentReplacementVehicle", fields: [replacementVehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("fc_replacement_assignments")
+  @@index([status, assignedAt], map: "idx_fc_replacement_assignments_status")
+  @@index([replacementVehicleId, status], map: "idx_fc_replacement_assignments_vehicle_status")
+}
+
+model BreakdownCase {
+  id               String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleId        String    @map("vehicle_id") @db.NVarChar(100)
+  jobId            String?   @map("job_id") @db.NVarChar(100)
+  reportedByUserId Int?      @map("reported_by_user_id")
+  status           String    @default("OPEN") @db.NVarChar(32)
+  severity         String    @default("NORMAL") @db.NVarChar(32)
+  summary          String    @db.NVarChar(500)
+  location         String?   @db.NVarChar(255)
+  towRequired      Boolean   @default(false) @map("tow_required")
+  workshopName     String?   @map("workshop_name") @db.NVarChar(255)
+  reportedAt       DateTime  @default(now()) @map("reported_at") @db.DateTime2
+  resolvedAt       DateTime? @map("resolved_at") @db.DateTime2
+  // Recovery flow fields (Workflow Rev 4)
+  urgency          String?   @db.NVarChar(32)           // URGENT / NON_URGENT
+  recoveryTeam     String?   @map("recovery_team") @db.NVarChar(255)
+  towVendor        String?   @map("tow_vendor") @db.NVarChar(255)
+  onsiteVendor     String?   @map("onsite_vendor") @db.NVarChar(255)
+  recoveryStatus   String?   @map("recovery_status") @db.NVarChar(32) // DISPATCHED / ONSITE / RECOVERED / CANCELLED
+  appointmentAt    DateTime? @map("appointment_at") @db.DateTime2
+  customerName     String?   @map("customer_name") @db.NVarChar(255)
+  customerPhone    String?   @map("customer_phone") @db.NVarChar(50)
+  claimType        String?   @map("claim_type") @db.NVarChar(32)    // OWN_DAMAGE / THIRD_PARTY
+  createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  vehicle        Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  job            Job?            @relation(fields: [jobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reportedByUser User?           @relation("BreakdownReportedBy", fields: [reportedByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  exceptionItems ExceptionItem[]
+
+  @@map("breakdown_cases")
+  @@index([status, reportedAt], map: "idx_breakdown_cases_status")
+  @@index([vehicleId, status], map: "idx_breakdown_cases_vehicle_status")
+}
+
+model VehicleEvent {
+  id             String   @id @default(cuid()) @db.NVarChar(100)
+  vehicleId      String   @map("vehicle_id") @db.NVarChar(100)
+  jobId          String?  @map("job_id") @db.NVarChar(100)
+  actorUserId    Int?     @map("actor_user_id")
+  eventType      String   @map("event_type") @db.NVarChar(50)
+  eventSummary   String   @map("event_summary") @db.NVarChar(500)
+  eventPayload   String?  @map("event_payload") @db.NVarChar(2000)
+  occurredAt     DateTime @default(now()) @map("occurred_at") @db.DateTime2
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  vehicle   Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  job       Job?    @relation(fields: [jobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  actorUser User?   @relation("VehicleEventActor", fields: [actorUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("vehicle_events")
+  @@index([vehicleId, occurredAt], map: "idx_vehicle_events_vehicle_time")
+  @@index([eventType, occurredAt], map: "idx_vehicle_events_type_time")
+}
+
+model ImportBatch {
+  id              String    @id @default(cuid()) @db.NVarChar(100)
+  source          String    @db.NVarChar(50)
+  status          String    @default("RUNNING") @db.NVarChar(32)
+  startedByUserId Int?      @map("started_by_user_id")
+  startedAt       DateTime  @default(now()) @map("started_at") @db.DateTime2
+  completedAt     DateTime? @map("completed_at") @db.DateTime2
+  totalRows       Int       @default(0) @map("total_rows")
+  successRows     Int       @default(0) @map("success_rows")
+  failedRows      Int       @default(0) @map("failed_rows")
+  summary         String?   @db.NVarChar(1000)
+
+  startedByUser User?      @relation("ImportBatchStartedBy", fields: [startedByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  rows          ImportRow[]
+
+  @@map("import_batches")
+  @@index([source, startedAt], map: "idx_import_batches_source_started")
+  @@index([status, startedAt], map: "idx_import_batches_status_started")
+}
+
+model ImportRow {
+  id                 String   @id @default(cuid()) @db.NVarChar(100)
+  batchId            String   @map("batch_id") @db.NVarChar(100)
+  vehicleId          String?  @map("vehicle_id") @db.NVarChar(100)
+  sourceSheet        String   @map("source_sheet") @db.NVarChar(100)
+  sourceRowNumber    Int      @map("source_row_number")
+  externalVehicleRef String?  @map("external_vehicle_ref") @db.NVarChar(100)
+  mappingStatus      String   @default("PENDING") @map("mapping_status") @db.NVarChar(32)
+  rawPayload         String?  @map("raw_payload") @db.NVarChar(4000)
+  errorMessage       String?  @map("error_message") @db.NVarChar(1000)
+  createdAt          DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  batch   ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  vehicle Vehicle?    @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("import_rows")
+  @@index([batchId, mappingStatus], map: "idx_import_rows_batch_status")
+  @@index([externalVehicleRef], map: "idx_import_rows_vehicle_ref")
+}
+
+model ExceptionItem {
+  id              String    @id @default(cuid()) @db.NVarChar(100)
+  exceptionType   String    @map("exception_type") @db.NVarChar(50)
+  status          String    @default("OPEN") @db.NVarChar(32)
+  priority        String    @default("NORMAL") @db.NVarChar(32)
+  title           String    @db.NVarChar(255)
+  description     String?   @db.NVarChar(1000)
+  vehicleId       String?   @map("vehicle_id") @db.NVarChar(100)
+  jobId           String?   @map("job_id") @db.NVarChar(100)
+  breakdownCaseId String?   @map("breakdown_case_id") @db.NVarChar(100)
+  detectedAt      DateTime  @default(now()) @map("detected_at") @db.DateTime2
+  resolvedAt      DateTime? @map("resolved_at") @db.DateTime2
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  vehicle       Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  job           Job?           @relation(fields: [jobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  breakdownCase BreakdownCase? @relation(fields: [breakdownCaseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("exception_items")
+  @@index([status, priority], map: "idx_exception_items_status_priority")
+  @@index([vehicleId], map: "idx_exception_items_vehicle")
+  @@index([detectedAt], map: "idx_exception_items_detected_at")
+}

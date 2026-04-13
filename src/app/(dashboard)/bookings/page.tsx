@@ -1,0 +1,98 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+
+interface Booking {
+  id: string;
+  assetnum: string;
+  customer_name: string;
+  customer_code: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+  daily_rate: number | null;
+  total_amount: number | null;
+  notes: string | null;
+  created_at: string;
+}
+
+function statusColor(status: string): string {
+  const s = status.toUpperCase();
+  if (s === 'CONFIRMED') return 'bg-emerald-100 text-emerald-700';
+  if (s === 'PENDING') return 'bg-amber-100 text-amber-700';
+  if (s === 'CANCELLED') return 'bg-red-100 text-red-700';
+  if (s === 'COMPLETED') return 'bg-sky-100 text-sky-700';
+  return 'bg-neutral-100 text-neutral-600';
+}
+
+export default function BookingsPage() {
+  const { data, isLoading } = useQuery<{ success: boolean; data: Booking[] }>({
+    queryKey: ['bookings'],
+    queryFn: async () => {
+      const res = await fetch('/api/bookings');
+      return res.json();
+    },
+  });
+
+  const bookings = data?.data ?? [];
+
+  return (
+    <div className="space-y-5 animate-fade-in">
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Bookings</p>
+        <h1 className="mt-1 text-2xl font-semibold text-charcoal">Rental bookings</h1>
+        <p className="mt-1 text-sm text-neutral-500">{bookings.length} bookings</p>
+      </div>
+
+      <div className="card overflow-hidden p-0">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-20">
+            <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+          </div>
+        ) : bookings.length === 0 ? (
+          <div className="px-6 py-12 text-center text-sm text-neutral-400">No bookings found</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-neutral-100 bg-neutral-50/50">
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Vehicle</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Customer</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Period</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Rate</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Total</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Status</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {bookings.map((b) => (
+                  <tr key={b.id} className="hover:bg-neutral-50/50 transition-colors">
+                    <td className="px-4 py-3 font-semibold text-charcoal">{b.assetnum}</td>
+                    <td className="px-4 py-3 text-neutral-600">
+                      <div className="font-medium">{b.customer_name}</div>
+                      <div className="text-xs text-neutral-400">{b.customer_code}</div>
+                    </td>
+                    <td className="px-4 py-3 text-neutral-500 text-xs">
+                      {new Date(b.start_date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}
+                      {' — '}
+                      {new Date(b.end_date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </td>
+                    <td className="px-4 py-3 text-neutral-600">{b.daily_rate ? `$${b.daily_rate}/day` : '—'}</td>
+                    <td className="px-4 py-3 font-medium text-charcoal">{b.total_amount ? `$${b.total_amount.toLocaleString()}` : '—'}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusColor(b.status)}`}>
+                        {b.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-neutral-500 max-w-[200px] truncate text-xs">{b.notes ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

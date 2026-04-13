@@ -1,0 +1,273 @@
+'use client';
+
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+
+interface BreakdownCase {
+  id: string;
+  vehicleId: string;
+  status: string;
+  severity: string;
+  urgency: string | null;
+  summary: string;
+  location: string | null;
+  towRequired: boolean;
+  workshopName: string | null;
+  recoveryTeam: string | null;
+  towVendor: string | null;
+  onsiteVendor: string | null;
+  recoveryStatus: string | null;
+  appointmentAt: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  claimType: string | null;
+  reportedAt: string;
+  resolvedAt: string | null;
+  minutesSinceReport: number;
+  vehicle: { vehicleNumber: string; model: string; cceOwner: string | null };
+  reportedByUser: { fullName: string } | null;
+}
+
+const SEVERITY_COLORS: Record<string, string> = {
+  CRITICAL: 'bg-red-100 text-red-700',
+  HIGH: 'bg-amber-100 text-amber-700',
+  NORMAL: 'bg-sky-100 text-sky-700',
+};
+
+const RECOVERY_COLORS: Record<string, string> = {
+  DISPATCHED: 'bg-amber-100 text-amber-700',
+  ONSITE: 'bg-indigo-100 text-indigo-700',
+  RECOVERED: 'bg-emerald-100 text-emerald-700',
+  CANCELLED: 'bg-neutral-200 text-neutral-500',
+};
+
+const RECOVERY_ACTIONS: Record<string, { value: string; label: string }[]> = {
+  DISPATCHED: [{ value: 'ONSITE', label: 'Arrived Onsite' }],
+  ONSITE: [{ value: 'RECOVERED', label: 'Vehicle Recovered' }],
+};
+
+function timeAgo(minutes: number): string {
+  if (minutes < 60) return `${minutes}m ago`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${h}h ${m}m ago`;
+}
+
+export default function RecoveriesPage() {
+  const [showReport, setShowReport] = useState(false);
+  const [vehicleNumber, setVehicleNumber] = useState('');
+  const [summary, setSummary] = useState('');
+  const [severity, setSeverity] = useState('NORMAL');
+  const [location, setLocation] = useState('');
+  const [towRequired, setTowRequired] = useState(false);
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [towVendor, setTowVendor] = useState('');
+  const queryClient = useQueryClient();
+
+  const { data, isLoading } = useQuery<{ success: boolean; data: BreakdownCase[] }>({
+    queryKey: ['breakdowns'],
+    queryFn: async () => {
+      const res = await fetch('/api/breakdowns?includeResolved=true');
+      return res.json();
+    },
+    refetchInterval: 15_000,
+  });
+
+  const reportMutation = useMutation({
+    mutationFn: async (payload: Record<string, unknown>) => {
+      const res = await fetch('/api/breakdowns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['breakdowns'] });
+      queryClient.invalidateQueries({ queryKey: ['command-center'] });
+      setShowReport(false);
+      setVehicleNumber(''); setSummary(''); setSeverity('NORMAL'); setLocation('');
+      setTowRequired(false); setCustomerName(''); setCustomerPhone(''); setTowVendor('');
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, payload }: { id: string; payload: Record<string, unknown> }) => {
+      const res = await fetch(`/api/breakdowns/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['breakdowns'] });
+      queryClient.invalidateQueries({ queryKey: ['command-center'] });
+      queryClient.invalidateQueries({ queryKey: ['fleet'] });
+    },
+  });
+
+  const cases = data?.data ?? [];
+  const openCases = cases.filter((c) => c.status === 'OPEN');
+  const resolvedCases = cases.filter((c) => c.status === 'RESOLVED');
+
+  return (
+    <div className="space-y-5 animate-fade-in">
+      <div className="flex items-end justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Recoveries</p>
+          <h1 className="mt-1 text-2xl font-semibold text-charcoal">Breakdown & Recovery</h1>
+          <p className="mt-1 text-sm text-neutral-500">{openCases.length} open cases • 15s auto-refresh</p>
+        </div>
+        <button onClick={() => setShowReport(true)} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">
+          Report Breakdown
+        </button>
+      </div>
+
+      {/* Report Form */}
+      {showReport && (
+        <div className="card border-red-200 bg-red-50/30 p-5">
+          <h3 className="text-sm font-semibold text-red-700">Report New Breakdown</h3>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              reportMutation.mutate({
+                vehicleNumber, summary, severity, location: location || undefined,
+                towRequired, customerName: customerName || undefined,
+                customerPhone: customerPhone || undefined, towVendor: towVendor || undefined,
+              });
+            }}
+            className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4"
+          >
+            <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="Vehicle plate *" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+            <select value={severity} onChange={(e) => setSeverity(e.target.value)} className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none">
+              <option value="NORMAL">Normal</option>
+              <option value="HIGH">High</option>
+              <option value="CRITICAL">Critical</option>
+            </select>
+            <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Location" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            <input type="text" value={towVendor} onChange={(e) => setTowVendor(e.target.value)} placeholder="Tow vendor" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            <input type="text" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="What happened? *" className="col-span-2 h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+            <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Customer name" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            <input type="text" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="Customer phone" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            <div className="col-span-2 flex items-center gap-4">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={towRequired} onChange={(e) => setTowRequired(e.target.checked)} className="h-4 w-4 rounded border-neutral-300" />
+                Tow required
+              </label>
+            </div>
+            <div className="col-span-2 flex gap-2">
+              <button type="submit" disabled={reportMutation.isPending} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50">
+                {reportMutation.isPending ? 'Reporting...' : 'Report Breakdown'}
+              </button>
+              <button type="button" onClick={() => setShowReport(false)} className="rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            </div>
+            {reportMutation.isError && <p className="col-span-4 text-xs text-red-500">{reportMutation.error.message}</p>}
+          </form>
+        </div>
+      )}
+
+      {/* Open Cases */}
+      <div className="space-y-3">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-20"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>
+        ) : openCases.length === 0 ? (
+          <div className="card px-6 py-12 text-center">
+            <p className="text-sm text-emerald-600 font-medium">No open breakdowns</p>
+            <p className="mt-1 text-xs text-neutral-400">All clear — no active recovery cases</p>
+          </div>
+        ) : (
+          openCases.map((c) => (
+            <div key={c.id} className={`card p-5 ${c.urgency === 'URGENT' ? 'border-red-200 bg-red-50/20' : ''}`}>
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-base font-semibold text-charcoal">{c.vehicle.vehicleNumber}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${SEVERITY_COLORS[c.severity]}`}>{c.severity}</span>
+                    {c.urgency === 'URGENT' && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white">URGENT</span>}
+                    {c.towRequired && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] font-semibold text-white">TOW</span>}
+                    {c.recoveryStatus && (
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${RECOVERY_COLORS[c.recoveryStatus]}`}>
+                        {c.recoveryStatus}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-sm text-neutral-600">{c.summary}</p>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500">
+                    {c.location && <span>Location: {c.location}</span>}
+                    {c.vehicle.cceOwner && <span>CCE: {c.vehicle.cceOwner}</span>}
+                    {c.customerName && <span>Customer: {c.customerName}</span>}
+                    {c.towVendor && <span>Tow: {c.towVendor}</span>}
+                    {c.recoveryTeam && <span>Team: {c.recoveryTeam}</span>}
+                    {c.onsiteVendor && <span>Vendor: {c.onsiteVendor}</span>}
+                    <span className="text-neutral-400">{timeAgo(c.minutesSinceReport)}</span>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 gap-2">
+                  {/* Recovery progress actions */}
+                  {c.recoveryStatus && (RECOVERY_ACTIONS[c.recoveryStatus] ?? []).map((action) => (
+                    <button
+                      key={action.value}
+                      onClick={() => updateMutation.mutate({ id: c.id, payload: { recoveryStatus: action.value } })}
+                      className="rounded-lg bg-charcoal px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-800"
+                    >
+                      {action.label}
+                    </button>
+                  ))}
+
+                  {/* Assign recovery team */}
+                  {c.urgency === 'URGENT' && !c.recoveryTeam && (
+                    <button
+                      onClick={() => {
+                        const team = prompt('Assign recovery team:');
+                        if (team) updateMutation.mutate({ id: c.id, payload: { recoveryTeam: team } });
+                      }}
+                      className="rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-neutral-50"
+                    >
+                      Assign Team
+                    </button>
+                  )}
+
+                  {/* Send to workshop */}
+                  <button
+                    onClick={() => {
+                      const ws = prompt('Workshop name:', c.workshopName ?? '');
+                      if (ws) updateMutation.mutate({ id: c.id, payload: { status: 'RESOLVED', workshopName: ws, sendToWorkshop: true } });
+                    }}
+                    className="rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-neutral-50"
+                  >
+                    → Workshop
+                  </button>
+
+                  {/* Resolve */}
+                  <button
+                    onClick={() => updateMutation.mutate({ id: c.id, payload: { status: 'RESOLVED' } })}
+                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                  >
+                    Resolve
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Resolved (collapsed) */}
+      {resolvedCases.length > 0 && (
+        <details className="group">
+          <summary className="cursor-pointer text-sm font-semibold text-neutral-400 hover:text-neutral-600">
+            {resolvedCases.length} resolved cases
+          </summary>
+          <div className="mt-3 space-y-2">
+            {resolvedCases.slice(0, 20).map((c) => (
+              <div key={c.id} className="card flex items-center gap-4 p-4 opacity-60">
+                <span className="font-semibold text-charcoal text-sm">{c.vehicle.vehicleNumber}</span>
+                <span className="text-xs text-neutral-500 truncate flex-1">{c.summary}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${SEVERITY_COLORS[c.severity]}`}>{c.severity}</span>
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">RESOLVED</span>
+                <span className="text-xs text-neutral-400">{c.resolvedAt ? new Date(c.resolvedAt).toLocaleDateString('en-SG') : ''}</span>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
