@@ -46,3 +46,7 @@ next-env.d.ts
 
 # file storage
 /storage/
+
+# local audit/temp artifacts
+/tmp-audit-screens/
+/tmp-*/
