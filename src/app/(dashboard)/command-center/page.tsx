@@ -192,8 +192,20 @@ export default function CommandCenterPage() {
             </div>
 
             {breakdownDesk.length === 0 ? (
-              <div className="mt-5 rounded-2xl bg-emerald-50 px-4 py-6 text-center text-sm text-emerald-700">
-                No open breakdowns
+              <div className="mt-5 flex flex-col items-center gap-2 rounded-xl bg-emerald-50 px-4 py-5 text-center">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+                <p className="text-sm font-semibold text-emerald-700">All clear</p>
+                <p className="text-xs text-emerald-600/80">No active breakdowns. Coordinators free to focus on planned dispatches.</p>
+                <a
+                  href="/recoveries"
+                  className="mt-1 inline-flex min-h-[36px] items-center rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                >
+                  Report Breakdown
+                </a>
               </div>
             ) : (
               <div className="mt-5 space-y-4">

@@ -97,7 +97,7 @@ export default function VehicleDetailDrawer({ vehicleId, onClose }: VehicleDetai
             <div className="space-y-3">
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-400">Details</p>
 
-              <div className="grid grid-cols-[100px_1fr] items-center gap-y-2 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-[100px_1fr] sm:items-center gap-y-2 text-sm">
                 <span className="text-neutral-400">CCE Owner</span>
                 <InlineEditCell
                   mode="text"

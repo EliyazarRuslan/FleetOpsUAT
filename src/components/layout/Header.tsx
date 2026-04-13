@@ -66,8 +66,10 @@ export default function Header({ user }: HeaderProps) {
         <div className="relative">
           <button
             onClick={() => setMenuOpen(!menuOpen)}
-            className="flex items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-neutral-50"
             aria-label="Account menu"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            className="flex min-h-[40px] items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-neutral-50"
           >
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-charcoal text-[11px] font-bold text-white">
               {initials}
@@ -80,14 +82,20 @@ export default function Header({ user }: HeaderProps) {
 
           {menuOpen && (
             <>
-              <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-              <div className="absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-neutral-100 bg-white py-1 shadow-lg">
+              <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} aria-hidden />
+              <div
+                role="menu"
+                aria-label="Account"
+                onKeyDown={(e) => { if (e.key === 'Escape') setMenuOpen(false); }}
+                className="absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-neutral-100 bg-white py-1 shadow-lg"
+              >
                 <div className="border-b border-neutral-50 px-4 py-2">
                   <p className="text-xs text-neutral-400 truncate">{user.email}</p>
                 </div>
                 <button
+                  role="menuitem"
                   onClick={handleLogout}
-                  className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
+                  className="flex w-full min-h-[40px] items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
                 >
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />

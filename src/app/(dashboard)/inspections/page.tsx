@@ -56,12 +56,15 @@ function statusColor(status: string): string {
 }
 
 export default function InspectionsPage() {
-  const { data, isLoading } = useQuery<{ success: boolean; data: Inspection[] }>({
+  const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: Inspection[] }>({
     queryKey: ['inspections'],
     queryFn: async () => {
       const res = await fetch('/api/inspections');
-      return res.json();
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
+      return json;
     },
+    retry: 1,
   });
 
   const inspections = data?.data ?? [];
@@ -75,6 +78,20 @@ export default function InspectionsPage() {
           <div className="flex items-center justify-center py-20">
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
           </div>
+        ) : isError ? (
+          <EmptyState
+            tone="error"
+            title="Couldn't load inspections"
+            description="The inspections service is unavailable."
+            action={
+              <button
+                onClick={() => refetch()}
+                className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
+              >
+                Retry
+              </button>
+            }
+          />
         ) : inspections.length === 0 ? (
           <EmptyState title="No inspections yet" description="Inspection records from GBCR Platform will appear here." />
         ) : (

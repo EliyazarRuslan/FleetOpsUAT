@@ -81,16 +81,20 @@ export default function WashJobsPage() {
               e.preventDefault();
               createMutation.mutate({ vehicleNumber, washVendor, notes: notes || undefined });
             }}
-            className="mt-4 flex flex-wrap gap-3"
+            className="mt-4 space-y-3"
           >
-            <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="Vehicle plate" className="h-10 w-40 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            <input type="text" value={washVendor} onChange={(e) => setWashVendor(e.target.value)} placeholder="Wash vendor" className="h-10 w-48 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes (optional)" className="h-10 flex-1 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            <button type="submit" disabled={createMutation.isPending} className="h-10 rounded-xl bg-charcoal px-4 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50">
-              {createMutation.isPending ? 'Creating...' : 'Schedule'}
-            </button>
-            <button type="button" onClick={() => setShowCreate(false)} className="h-10 rounded-xl border border-neutral-200 px-4 text-sm text-neutral-600 hover:bg-neutral-50">Cancel</button>
-            {createMutation.isError && <p className="w-full text-xs text-red-500">{createMutation.error.message}</p>}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="Vehicle plate" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+              <input type="text" value={washVendor} onChange={(e) => setWashVendor(e.target.value)} placeholder="Wash vendor" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+              <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes (optional)" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            </div>
+            {createMutation.isError && <p className="text-xs text-red-600">{createMutation.error.message}</p>}
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+              <button type="button" onClick={() => setShowCreate(false)} className="min-h-[40px] rounded-xl border border-neutral-200 px-4 text-sm text-neutral-600 hover:bg-neutral-50">Cancel</button>
+              <button type="submit" disabled={createMutation.isPending} className="min-h-[40px] rounded-xl bg-charcoal px-4 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50">
+                {createMutation.isPending ? 'Creating...' : 'Schedule Wash'}
+              </button>
+            </div>
           </form>
         </div>
       )}

@@ -28,12 +28,15 @@ function statusColor(status: string): string {
 }
 
 export default function BookingsPage() {
-  const { data, isLoading } = useQuery<{ success: boolean; data: Booking[] }>({
+  const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: Booking[] }>({
     queryKey: ['bookings'],
     queryFn: async () => {
       const res = await fetch('/api/bookings');
-      return res.json();
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
+      return json;
     },
+    retry: 1,
   });
 
   const bookings = data?.data ?? [];
@@ -44,9 +47,23 @@ export default function BookingsPage() {
 
       <div className="card overflow-hidden p-0">
         {isLoading ? (
-          <div className="flex items-center justify-center py-20">
+          <div className="flex items-center justify-center py-20" role="status" aria-busy="true">
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
           </div>
+        ) : isError ? (
+          <EmptyState
+            tone="error"
+            title="Couldn't load bookings"
+            description="The bookings service is unavailable."
+            action={
+              <button
+                onClick={() => refetch()}
+                className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
+              >
+                Retry
+              </button>
+            }
+          />
         ) : bookings.length === 0 ? (
           <EmptyState title="No bookings yet" description="Bookings from GBCR Platform will appear here once created." />
         ) : (

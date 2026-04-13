@@ -95,13 +95,13 @@ export default function FleetPage() {
 
       {/* Filters */}
       <div className="card p-4">
-        <div className="flex flex-wrap gap-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:flex lg:flex-wrap">
           <input
             type="text"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search plate, model, CCE..."
-            className="h-10 w-full max-w-xs rounded-xl border border-neutral-200 bg-white px-4 text-sm text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none"
+            className="h-10 rounded-xl border border-neutral-200 bg-white px-4 text-sm text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none sm:col-span-2 lg:col-span-1 lg:max-w-xs lg:flex-1"
           />
           <select
             value={typeFilter}
@@ -127,12 +127,12 @@ export default function FleetPage() {
             value={cceFilter}
             onChange={(e) => { setCceFilter(e.target.value); setPage(1); }}
             placeholder="Filter by CCE..."
-            className="h-10 w-40 rounded-xl border border-neutral-200 bg-white px-4 text-sm text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none"
+            className="h-10 rounded-xl border border-neutral-200 bg-white px-4 text-sm text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none lg:w-40"
           />
           {(search || typeFilter || cceFilter || statusFilter) && (
             <button
               onClick={() => { setSearch(''); setTypeFilter(''); setCceFilter(''); setStatusFilter(''); setPage(1); }}
-              className="h-10 rounded-xl bg-neutral-100 px-4 text-sm font-medium text-neutral-600 hover:bg-neutral-200"
+              className="h-10 rounded-xl bg-neutral-100 px-4 text-sm font-medium text-neutral-600 hover:bg-neutral-200 sm:col-span-2 lg:col-span-1"
             >
               Clear
             </button>
@@ -259,25 +259,27 @@ export default function FleetPage() {
 
         {/* Pagination */}
         {meta.totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-3">
-            <p className="text-sm text-neutral-500">
-              Showing {((page - 1) * limit) + 1}–{Math.min(page * limit, meta.total)} of {meta.total.toLocaleString()}
+          <div className="flex flex-col gap-3 border-t border-neutral-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs sm:text-sm text-neutral-500 text-center sm:text-left">
+              {((page - 1) * limit) + 1}–{Math.min(page * limit, meta.total)} of {meta.total.toLocaleString()}
             </p>
-            <div className="flex gap-2">
+            <div className="flex items-center justify-center gap-2">
               <button
                 onClick={() => setPage(p => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="rounded-lg border border-neutral-200 px-3 py-1.5 text-sm font-medium text-charcoal disabled:opacity-40 hover:bg-neutral-50"
+                aria-label="Previous page"
+                className="min-h-[40px] min-w-[80px] rounded-lg border border-neutral-200 px-3 py-1.5 text-sm font-medium text-charcoal disabled:opacity-40 hover:bg-neutral-50"
               >
                 Previous
               </button>
-              <span className="flex items-center px-3 text-sm text-neutral-500">
+              <span className="text-sm text-neutral-500 px-2 min-w-[60px] text-center">
                 {page} / {meta.totalPages}
               </span>
               <button
                 onClick={() => setPage(p => Math.min(meta.totalPages, p + 1))}
                 disabled={page >= meta.totalPages}
-                className="rounded-lg border border-neutral-200 px-3 py-1.5 text-sm font-medium text-charcoal disabled:opacity-40 hover:bg-neutral-50"
+                aria-label="Next page"
+                className="min-h-[40px] min-w-[80px] rounded-lg border border-neutral-200 px-3 py-1.5 text-sm font-medium text-charcoal disabled:opacity-40 hover:bg-neutral-50"
               >
                 Next
               </button>
