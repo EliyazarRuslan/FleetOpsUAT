@@ -158,60 +158,105 @@ export default function FleetPage() {
         ) : vehicles.length === 0 ? (
           <div className="px-6 py-12 text-center text-sm text-neutral-400">No vehicles match your filters</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-neutral-100 bg-neutral-50/50">
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Plate</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Model</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Type</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">CCE</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Status</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Days Out</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Service</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Workshop</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100">
-                {vehicles.map((v) => (
-                  <tr
-                    key={v.id}
-                    className="cursor-pointer hover:bg-neutral-50/50 transition-colors"
-                    onClick={() => setSelectedVehicleId(v.id)}
-                  >
-                    <td className="px-4 py-3 font-semibold text-charcoal">{v.vehicleNumber}</td>
-                    <td className="px-4 py-3 text-neutral-600 max-w-[220px] truncate">{v.model}</td>
-                    <td className="px-4 py-3">{typeBadge(v.vehicleType)}</td>
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                      <InlineEditCell
-                        mode="text"
-                        value={v.cceOwner ?? ''}
-                        placeholder="—"
-                        onSave={(val) => overrideMutation.mutate({ vehicleId: v.id, payload: { cceOwner: val } })}
-                        isLoading={overrideMutation.isPending}
-                      />
-                    </td>
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                      <StatusDropdown
-                        vehicleId={v.id}
-                        currentStatus={v.currentStatus}
-                        allowedTransitions={getAllowedTransitions(v.currentStatus ?? 'AVAILABLE')}
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <DaysOutBadge daysOut={v.daysOut} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <ServicingBadge level={v.servicingAlert} daysUntilDue={v.servicingDays} />
-                    </td>
-                    <td className="px-4 py-3 text-neutral-500 max-w-[140px] truncate text-xs">
-                      {v.workshopName ?? v.workshopPreference ?? <span className="text-neutral-300">—</span>}
-                    </td>
+          <>
+            {/* Desktop: table */}
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-neutral-100 bg-neutral-50/50">
+                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Plate</th>
+                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Model</th>
+                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Type</th>
+                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">CCE</th>
+                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Status</th>
+                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Days Out</th>
+                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Service</th>
+                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Workshop</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {vehicles.map((v) => (
+                    <tr
+                      key={v.id}
+                      className="cursor-pointer hover:bg-neutral-50/50 transition-colors"
+                      onClick={() => setSelectedVehicleId(v.id)}
+                    >
+                      <td className="px-4 py-3 font-semibold text-charcoal">{v.vehicleNumber}</td>
+                      <td className="px-4 py-3 text-neutral-600 max-w-[220px] truncate">{v.model}</td>
+                      <td className="px-4 py-3">{typeBadge(v.vehicleType)}</td>
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        <InlineEditCell
+                          mode="text"
+                          value={v.cceOwner ?? ''}
+                          placeholder="—"
+                          onSave={(val) => overrideMutation.mutate({ vehicleId: v.id, payload: { cceOwner: val } })}
+                          isLoading={overrideMutation.isPending}
+                        />
+                      </td>
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        <StatusDropdown
+                          vehicleId={v.id}
+                          currentStatus={v.currentStatus}
+                          allowedTransitions={getAllowedTransitions(v.currentStatus ?? 'AVAILABLE')}
+                        />
+                      </td>
+                      <td className="px-4 py-3">
+                        <DaysOutBadge daysOut={v.daysOut} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <ServicingBadge level={v.servicingAlert} daysUntilDue={v.servicingDays} />
+                      </td>
+                      <td className="px-4 py-3 text-neutral-500 max-w-[140px] truncate text-xs">
+                        {v.workshopName ?? v.workshopPreference ?? <span className="text-neutral-300">—</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile/Tablet: card rows */}
+            <div className="lg:hidden divide-y divide-neutral-100">
+              {vehicles.map((v) => (
+                <button
+                  key={v.id}
+                  onClick={() => setSelectedVehicleId(v.id)}
+                  className="w-full flex flex-col gap-2 px-4 py-3 text-left hover:bg-neutral-50/50 transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-charcoal"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-charcoal">{v.vehicleNumber}</span>
+                        {typeBadge(v.vehicleType)}
+                      </div>
+                      <p className="mt-0.5 text-xs text-neutral-500 truncate">{v.model}</p>
+                    </div>
+                    <div className="shrink-0 flex flex-col items-end gap-1">
+                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        v.currentStatus === 'AVAILABLE' ? 'bg-emerald-100 text-emerald-700' :
+                        v.currentStatus === 'WORKSHOP' ? 'bg-red-100 text-red-700' :
+                        v.currentStatus === 'REPLACEMENT_OUT' ? 'bg-amber-100 text-amber-700' :
+                        'bg-neutral-100 text-neutral-600'
+                      }`}>
+                        {v.currentStatus?.replace(/_/g, ' ') ?? 'No Status'}
+                      </span>
+                      {v.daysOut !== null && <DaysOutBadge daysOut={v.daysOut} />}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500">
+                    {v.cceOwner && <span>CCE: {v.cceOwner}</span>}
+                    {(v.workshopName ?? v.workshopPreference) && <span>WS: {v.workshopName ?? v.workshopPreference}</span>}
+                    {v.servicingAlert && (
+                      <span className="inline-flex items-center gap-1">
+                        Svc: <ServicingBadge level={v.servicingAlert} daysUntilDue={v.servicingDays} />
+                      </span>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </>
         )}
 
         {/* Pagination */}

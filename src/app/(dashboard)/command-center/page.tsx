@@ -63,61 +63,60 @@ export default function CommandCenterPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       {/* Hero Section */}
-      <section className="relative overflow-hidden rounded-2xl bg-charcoal px-7 py-7 text-white shadow-[0_24px_80px_rgba(15,23,42,0.18)]">
+      <section className="relative overflow-hidden rounded-2xl bg-charcoal px-5 py-5 sm:px-7 sm:py-7 text-white shadow-[0_24px_80px_rgba(15,23,42,0.18)]">
         <div className="absolute inset-y-0 right-0 w-80 bg-[radial-gradient(circle_at_top_right,rgba(234,179,8,0.22),transparent_58%)]" />
         <div className="absolute bottom-0 left-0 h-40 w-40 rounded-full bg-white/5 blur-3xl" />
-        <div className="relative flex flex-col gap-6">
+        <div className="relative flex flex-col gap-4 sm:gap-6">
           <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-            <div className="space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-white/45">
+            <div className="space-y-1.5">
+              <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.24em] text-white/45">
                 Ops Command Center
               </p>
               <div className="space-y-1">
-                <h1 className="text-3xl font-semibold tracking-tight sm:text-[40px]">
+                <h1 className="text-xl sm:text-3xl xl:text-[40px] font-semibold tracking-tight">
                   {greeting}
                 </h1>
-                <p className="max-w-2xl text-sm text-white/55 sm:text-base">
-                  Daily planning, breakdown action, and replacement pressure in a single
-                  operating view.
+                <p className="hidden sm:block max-w-2xl text-sm text-white/55 sm:text-base">
+                  Daily planning, breakdown action, and replacement pressure in one operating view.
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <button
                 onClick={() => setShowSlotCheck(true)}
-                className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-left transition-colors hover:bg-white/15"
+                className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 sm:px-4 sm:py-3 text-left transition-colors hover:bg-white/15"
               >
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/40">Quick Check</p>
-                <p className="mt-1 text-sm font-medium text-white/85">Slot Availability</p>
+                <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.2em] text-white/40">Quick Check</p>
+                <p className="mt-0.5 text-xs sm:text-sm font-medium text-white/85">Slot Availability</p>
               </button>
-              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-400/15">
-                  <div className={`h-2.5 w-2.5 rounded-full ${isError ? 'bg-red-400' : isLoading ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'} pulse-dot`} />
+              <div className="flex items-center gap-2 sm:gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2 sm:px-4 sm:py-3">
+                <div className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-emerald-400/15">
+                  <div className={`h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full ${isError ? 'bg-red-400' : isLoading ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'} pulse-dot`} />
                 </div>
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/40">
-                    {isError ? 'Connection error' : 'Live refresh'}
+                  <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.2em] text-white/40">
+                    {isError ? 'Error' : 'Live'}
                   </p>
-                  <p className="text-sm font-medium text-white/85">
-                    {dateLabel} {lastRefresh ? `• ${lastRefresh}` : '• every 15s'}
+                  <p className="text-xs sm:text-sm font-medium text-white/85">
+                    {lastRefresh ?? 'every 15s'}
                   </p>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
             {heroMetrics.map((metric) => (
               <div
                 key={metric.label}
-                className={`rounded-2xl border px-4 py-4 ${metricToneClasses(metric.tone)}`}
+                className={`rounded-xl border px-3 py-3 sm:px-4 sm:py-4 ${metricToneClasses(metric.tone)}`}
               >
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] opacity-80">
+                <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.16em] opacity-80">
                   {metric.label}
                 </p>
-                <div className="mt-3 flex items-end justify-between gap-4">
-                  <span className="text-3xl font-semibold">{metric.value}</span>
-                  <span className="text-right text-xs opacity-80">{metric.detail}</span>
+                <div className="mt-2 sm:mt-3 flex items-end justify-between gap-2">
+                  <span className="text-2xl sm:text-3xl font-semibold">{metric.value}</span>
+                  <span className="text-right text-[10px] sm:text-xs opacity-80 leading-tight">{metric.detail}</span>
                 </div>
               </div>
             ))}
