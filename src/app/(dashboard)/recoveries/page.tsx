@@ -108,13 +108,19 @@ export default function RecoveriesPage() {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div className="flex items-end justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Recoveries</p>
           <h1 className="mt-1 text-2xl font-semibold text-charcoal">Breakdown & Recovery</h1>
           <p className="mt-1 text-sm text-neutral-500">{openCases.length} open cases • 15s auto-refresh</p>
         </div>
-        <button onClick={() => setShowReport(true)} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">
+        <button
+          onClick={() => setShowReport(true)}
+          className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+        >
+          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
           Report Breakdown
         </button>
       </div>
@@ -167,9 +173,22 @@ export default function RecoveriesPage() {
         {isLoading ? (
           <div className="flex items-center justify-center py-20"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>
         ) : openCases.length === 0 ? (
-          <div className="card px-6 py-12 text-center">
-            <p className="text-sm text-emerald-600 font-medium">No open breakdowns</p>
-            <p className="mt-1 text-xs text-neutral-400">All clear — no active recovery cases</p>
+          <div className="card flex flex-col items-center justify-center gap-3 px-6 py-10 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100">
+              <svg className="h-6 w-6 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <div>
+              <p className="text-base font-semibold text-charcoal">All clear</p>
+              <p className="mt-1 text-sm text-neutral-500">No active recovery cases. {resolvedCases.length > 0 && `${resolvedCases.length} resolved today.`}</p>
+            </div>
+            <button
+              onClick={() => setShowReport(true)}
+              className="mt-2 min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
+            >
+              Report Breakdown
+            </button>
           </div>
         ) : (
           openCases.map((c) => (
