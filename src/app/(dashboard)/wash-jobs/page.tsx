@@ -1,15 +1,142 @@
 'use client';
 
-export default function PlaceholderPage() {
-  const name = window.location.pathname.split('/').pop()?.replace(/-/g, ' ') ?? '';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useJobUpdate } from '@/hooks/useJobMutation';
+
+interface WashJob {
+  id: string;
+  title: string;
+  status: string;
+  branchCode: string | null;
+  coordinatorName: string | null;
+  createdAt: string;
+  sourceVehicle: { vehicleNumber: string; model: string } | null;
+}
+
+const STATUS_COLORS: Record<string, string> = {
+  PENDING: 'bg-amber-100 text-amber-700',
+  IN_PROGRESS: 'bg-sky-100 text-sky-700',
+  COMPLETED: 'bg-emerald-100 text-emerald-700',
+  CANCELLED: 'bg-neutral-200 text-neutral-500',
+};
+
+export default function WashJobsPage() {
+  const [showCreate, setShowCreate] = useState(false);
+  const [vehicleNumber, setVehicleNumber] = useState('');
+  const [washVendor, setWashVendor] = useState('');
+  const [notes, setNotes] = useState('');
+  const queryClient = useQueryClient();
+  const updateJob = useJobUpdate();
+
+  const { data, isLoading } = useQuery<{ success: boolean; data: WashJob[] }>({
+    queryKey: ['wash-jobs'],
+    queryFn: async () => {
+      const res = await fetch('/api/wash-jobs');
+      return res.json();
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (payload: Record<string, unknown>) => {
+      const res = await fetch('/api/wash-jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['wash-jobs'] });
+      setShowCreate(false);
+      setVehicleNumber(''); setWashVendor(''); setNotes('');
+    },
+  });
+
+  const jobs = data?.data ?? [];
+  const pending = jobs.filter((j) => j.status === 'PENDING');
+  const active = jobs.filter((j) => j.status === 'IN_PROGRESS');
+  const completed = jobs.filter((j) => j.status === 'COMPLETED');
+
   return (
-    <div className="flex flex-col items-center justify-center py-32 animate-fade-in">
-      <div className="rounded-2xl border border-neutral-100 bg-white p-10 text-center">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Coming Soon</p>
-        <h1 className="mt-2 text-2xl font-semibold capitalize text-charcoal">{name}</h1>
-        <p className="mt-3 max-w-sm text-sm text-neutral-500">
-          This module is being built. The API and data infrastructure are ready.
-        </p>
+    <div className="space-y-5 animate-fade-in">
+      <div className="flex items-end justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Wash Jobs</p>
+          <h1 className="mt-1 text-2xl font-semibold text-charcoal">Vehicle wash tracking</h1>
+          <p className="mt-1 text-sm text-neutral-500">{pending.length} pending • {active.length} in progress • {completed.length} completed</p>
+        </div>
+        <button onClick={() => setShowCreate(true)} className="rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800">
+          + Schedule Wash
+        </button>
+      </div>
+
+      {showCreate && (
+        <div className="card p-5">
+          <h3 className="text-sm font-semibold text-charcoal">Schedule Vehicle Wash</h3>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              createMutation.mutate({ vehicleNumber, washVendor, notes: notes || undefined });
+            }}
+            className="mt-4 flex flex-wrap gap-3"
+          >
+            <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="Vehicle plate" className="h-10 w-40 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+            <input type="text" value={washVendor} onChange={(e) => setWashVendor(e.target.value)} placeholder="Wash vendor" className="h-10 w-48 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+            <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes (optional)" className="h-10 flex-1 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            <button type="submit" disabled={createMutation.isPending} className="h-10 rounded-xl bg-charcoal px-4 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50">
+              {createMutation.isPending ? 'Creating...' : 'Schedule'}
+            </button>
+            <button type="button" onClick={() => setShowCreate(false)} className="h-10 rounded-xl border border-neutral-200 px-4 text-sm text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            {createMutation.isError && <p className="w-full text-xs text-red-500">{createMutation.error.message}</p>}
+          </form>
+        </div>
+      )}
+
+      <div className="card overflow-hidden p-0">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-20"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>
+        ) : jobs.length === 0 ? (
+          <div className="px-6 py-12 text-center text-sm text-neutral-400">No wash jobs yet</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-neutral-100 bg-neutral-50/50">
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Vehicle</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Vendor</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Notes</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Created</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Status</th>
+                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {jobs.map((j) => (
+                  <tr key={j.id} className="hover:bg-neutral-50/50 transition-colors">
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-charcoal">{j.sourceVehicle?.vehicleNumber ?? '-'}</p>
+                      <p className="text-xs text-neutral-400 truncate max-w-[160px]">{j.sourceVehicle?.model}</p>
+                    </td>
+                    <td className="px-4 py-3 text-neutral-600">{j.branchCode ?? '-'}</td>
+                    <td className="px-4 py-3 text-xs text-neutral-500 max-w-[200px] truncate">{j.coordinatorName ?? '-'}</td>
+                    <td className="px-4 py-3 text-xs text-neutral-500">{new Date(j.createdAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>
+                        {j.status.replace(/_/g, ' ')}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {j.status === 'PENDING' && (
+                        <button onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="rounded-lg bg-sky-100 px-3 py-1 text-xs font-medium text-sky-700 hover:bg-sky-200">Start</button>
+                      )}
+                      {j.status === 'IN_PROGRESS' && (
+                        <button onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="rounded-lg bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-200">Complete</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

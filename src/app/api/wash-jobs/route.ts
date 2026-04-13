@@ -1,0 +1,81 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { db } from '@/server/db';
+import { z } from 'zod';
+
+const createSchema = z.object({
+  vehicleNumber: z.string().min(1).max(50),
+  washVendor: z.string().min(1).max(255),
+  notes: z.string().max(1000).optional(),
+});
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    // Wash jobs are stored as jobs with jobType = 'WASH'
+    const jobs = await db.job.findMany({
+      where: { jobType: 'WASH' },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: {
+        sourceVehicle: { select: { vehicleNumber: true, model: true } },
+      },
+    });
+
+    return NextResponse.json({ success: true, data: jobs });
+  } catch {
+    return NextResponse.json({ success: false, error: 'Failed to load wash jobs' }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const body = await request.json().catch(() => null);
+    if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
+
+    const parsed = createSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
+    }
+
+    const vehicle = await db.vehicle.findUnique({ where: { vehicleNumber: parsed.data.vehicleNumber } });
+    if (!vehicle) {
+      return NextResponse.json({ success: false, error: `Vehicle ${parsed.data.vehicleNumber} not found` }, { status: 404 });
+    }
+
+    const job = await db.job.create({
+      data: {
+        jobType: 'WASH',
+        title: `Wash — ${parsed.data.vehicleNumber} at ${parsed.data.washVendor}`,
+        status: 'PENDING',
+        priority: 'NORMAL',
+        branchCode: parsed.data.washVendor,
+        sourceVehicleId: vehicle.id,
+        coordinatorName: parsed.data.notes ?? null,
+        createdByUserId: user.userId,
+      },
+    });
+
+    await db.vehicleEvent.create({
+      data: {
+        vehicleId: vehicle.id,
+        jobId: job.id,
+        actorUserId: user.userId,
+        eventType: 'WASH_SCHEDULED',
+        eventSummary: `Wash scheduled at ${parsed.data.washVendor}`,
+      },
+    });
+
+    return NextResponse.json({ success: true, data: job }, { status: 201 });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    return NextResponse.json({ success: false, error: 'Failed to create wash job' }, { status: 500 });
+  }
+}

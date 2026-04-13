@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/layout/Sidebar';
 import Header from '@/components/layout/Header';
 import QueryProvider from '@/components/providers/QueryProvider';
+import SocketListener from '@/components/providers/SocketListener';
 import type { Role } from '@/types/auth';
 
 interface UserData {
@@ -78,6 +79,7 @@ export default function DashboardLayout({
 
   return (
     <QueryProvider>
+      <SocketListener />
       <div className="flex h-screen overflow-hidden">
         <Sidebar userRole={user.role} />
         <div className="flex flex-1 flex-col overflow-hidden">

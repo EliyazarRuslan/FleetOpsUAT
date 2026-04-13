@@ -1,16 +1,188 @@
 'use client';
 
-export default function PlaceholderPage() {
-  const name = window.location.pathname.split('/').pop()?.replace(/-/g, ' ') ?? '';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useJobUpdate } from '@/hooks/useJobMutation';
+
+interface DriverJob {
+  id: string;
+  title: string;
+  jobType: string;
+  status: string;
+  priority: string;
+  time: string;
+  vehicle: string;
+  replacement: string | null;
+  branchCode: string | null;
+}
+
+interface Driver {
+  name: string;
+  totalJobs: number;
+  completed: number;
+  inProgress: number;
+  pending: number;
+  jobs: DriverJob[];
+}
+
+interface TrafficData {
+  date: string;
+  dateLabel: string;
+  drivers: Driver[];
+  unassigned: { id: string; title: string; jobType: string; status: string; vehicle: string }[];
+  summary: { totalJobs: number; totalDrivers: number; unassignedCount: number; completedCount: number };
+}
+
+const STATUS_COLORS: Record<string, string> = {
+  PENDING: 'bg-neutral-100 text-neutral-600',
+  IN_PROGRESS: 'bg-sky-100 text-sky-700',
+  COMPLETED: 'bg-emerald-100 text-emerald-700',
+  PENDING_QC: 'bg-amber-100 text-amber-700',
+  CANCELLED: 'bg-red-100 text-red-500',
+};
+
+export default function TrafficPage() {
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const updateJob = useJobUpdate();
+
+  const { data, isLoading } = useQuery<{ success: boolean; data: TrafficData }>({
+    queryKey: ['traffic', date],
+    queryFn: async () => {
+      const res = await fetch(`/api/traffic?date=${date}`);
+      return res.json();
+    },
+    refetchInterval: 30_000,
+  });
+
+  const traffic = data?.data;
+
   return (
-    <div className="flex flex-col items-center justify-center py-32 animate-fade-in">
-      <div className="rounded-2xl border border-neutral-100 bg-white p-10 text-center">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Coming Soon</p>
-        <h1 className="mt-2 text-2xl font-semibold capitalize text-charcoal">{name}</h1>
-        <p className="mt-3 max-w-sm text-sm text-neutral-500">
-          This module is being built. The API and data infrastructure are ready.
-        </p>
+    <div className="space-y-5 animate-fade-in">
+      <div className="flex items-end justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Traffic</p>
+          <h1 className="mt-1 text-2xl font-semibold text-charcoal">Driver Assignment Board</h1>
+          <p className="mt-1 text-sm text-neutral-500">
+            {traffic ? `${traffic.summary.totalDrivers} drivers • ${traffic.summary.totalJobs} jobs` : 'Loading...'}
+          </p>
+        </div>
+        <input
+          type="date"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none"
+        />
       </div>
+
+      {/* Summary */}
+      {traffic && (
+        <div className="grid grid-cols-4 gap-3">
+          <div className="card p-4 text-center">
+            <p className="text-2xl font-semibold text-charcoal">{traffic.summary.totalJobs}</p>
+            <p className="text-[11px] font-semibold uppercase text-neutral-400">Total Jobs</p>
+          </div>
+          <div className="card p-4 text-center">
+            <p className="text-2xl font-semibold text-charcoal">{traffic.summary.totalDrivers}</p>
+            <p className="text-[11px] font-semibold uppercase text-neutral-400">Active Drivers</p>
+          </div>
+          <div className="card p-4 text-center">
+            <p className="text-2xl font-semibold text-emerald-600">{traffic.summary.completedCount}</p>
+            <p className="text-[11px] font-semibold uppercase text-neutral-400">Completed</p>
+          </div>
+          <div className="card p-4 text-center">
+            <p className={`text-2xl font-semibold ${traffic.summary.unassignedCount > 0 ? 'text-red-600' : 'text-neutral-400'}`}>
+              {traffic.summary.unassignedCount}
+            </p>
+            <p className="text-[11px] font-semibold uppercase text-neutral-400">Unassigned</p>
+          </div>
+        </div>
+      )}
+
+      {/* Unassigned alert */}
+      {traffic && traffic.unassigned.length > 0 && (
+        <div className="card border-red-200 bg-red-50/30 p-4">
+          <p className="text-sm font-semibold text-red-700">{traffic.unassigned.length} unassigned jobs</p>
+          <div className="mt-2 space-y-1">
+            {traffic.unassigned.map((j) => (
+              <div key={j.id} className="flex items-center gap-3 text-xs text-red-600">
+                <span className="font-medium">{j.vehicle}</span>
+                <span>{j.title}</span>
+                <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px]">{j.jobType.replace(/_/g, ' ')}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Driver cards */}
+      {isLoading ? (
+        <div className="flex items-center justify-center py-20">
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+        </div>
+      ) : !traffic || traffic.drivers.length === 0 ? (
+        <div className="card px-6 py-12 text-center text-sm text-neutral-400">No driver assignments for this date</div>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {traffic.drivers.map((driver) => {
+            const completionPct = driver.totalJobs > 0 ? Math.round((driver.completed / driver.totalJobs) * 100) : 0;
+            return (
+              <div key={driver.name} className="card p-5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-charcoal text-sm font-semibold text-white">
+                      {driver.name.charAt(0)}
+                    </div>
+                    <div>
+                      <p className="font-semibold text-charcoal">{driver.name}</p>
+                      <p className="text-xs text-neutral-500">{driver.totalJobs} jobs • {completionPct}% done</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-1.5">
+                    {driver.pending > 0 && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-neutral-600">{driver.pending} pending</span>}
+                    {driver.inProgress > 0 && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-700">{driver.inProgress} active</span>}
+                    {driver.completed > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">{driver.completed} done</span>}
+                  </div>
+                </div>
+
+                {/* Progress bar */}
+                <div className="mt-3 h-1.5 rounded-full bg-neutral-100">
+                  <div className="h-1.5 rounded-full bg-emerald-500 transition-all" style={{ width: `${completionPct}%` }} />
+                </div>
+
+                {/* Job list */}
+                <div className="mt-3 space-y-1.5">
+                  {driver.jobs.map((j) => (
+                    <div key={j.id} className="flex items-center gap-2 rounded-lg bg-neutral-50 px-3 py-2">
+                      <span className="text-xs font-medium text-neutral-500 w-12">{j.time}</span>
+                      <span className="text-xs font-medium text-charcoal truncate flex-1">{j.vehicle}</span>
+                      <span className="rounded bg-neutral-200 px-1.5 py-0.5 text-[10px] text-neutral-500">{j.jobType.replace(/_/g, ' ')}</span>
+                      <div className="relative">
+                        <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>
+                          {j.status.replace(/_/g, ' ')}
+                        </span>
+                        {j.status !== 'COMPLETED' && j.status !== 'CANCELLED' && (
+                          <select
+                            className="absolute inset-0 cursor-pointer opacity-0"
+                            value=""
+                            onChange={(e) => {
+                              if (e.target.value) updateJob.mutate({ jobId: j.id, payload: { status: e.target.value } });
+                            }}
+                          >
+                            <option value="" disabled>Change...</option>
+                            {j.status === 'PENDING' && <option value="IN_PROGRESS">Start</option>}
+                            {j.status === 'IN_PROGRESS' && <option value="COMPLETED">Complete</option>}
+                            {j.status === 'IN_PROGRESS' && <option value="PENDING_QC">Send to QC</option>}
+                          </select>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

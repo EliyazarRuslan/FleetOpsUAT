@@ -1,5 +1,6 @@
 import { db } from '@/server/db';
 import { canTransition } from '@/server/status/transitions';
+import { pushStatusChanged } from '@/server/events';
 
 export interface StatusChangeParams {
   vehicleId: string;
@@ -102,6 +103,9 @@ export async function changeVehicleStatus(params: StatusChangeParams): Promise<S
       }),
     },
   });
+
+  // Push real-time event
+  pushStatusChanged({ vehicleId, from: previousCode, to: newCode });
 
   return {
     previousCode,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
+import { pushBreakdownNew } from '@/server/events';
 import { z } from 'zod';
 
 const createSchema = z.object({
@@ -122,6 +123,9 @@ export async function POST(request: NextRequest) {
         eventPayload: JSON.stringify({ severity, towRequired, location, urgency: resolvedUrgency, towVendor }),
       },
     });
+
+    // Push real-time event
+    pushBreakdownNew({ id: breakdown.id, vehicleNumber, severity, urgency: resolvedUrgency });
 
     return NextResponse.json({ success: true, data: breakdown }, { status: 201 });
   } catch (error) {

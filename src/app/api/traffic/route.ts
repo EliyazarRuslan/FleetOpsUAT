@@ -1,0 +1,87 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getUserFromRequest } from '@/lib/auth';
+import { db } from '@/server/db';
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const url = new URL(request.url);
+    const dateStr = url.searchParams.get('date');
+
+    const targetDate = dateStr ? new Date(dateStr) : new Date();
+    const dayStart = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
+    const dayEnd = new Date(dayStart.getTime() + 86_400_000);
+
+    // Get today's jobs grouped by coordinator
+    const jobs = await db.job.findMany({
+      where: {
+        scheduledStartAt: { gte: dayStart, lt: dayEnd },
+      },
+      orderBy: { scheduledStartAt: 'asc' },
+      include: {
+        sourceVehicle: { select: { vehicleNumber: true, model: true } },
+        replacementVehicle: { select: { vehicleNumber: true } },
+      },
+    });
+
+    // Group by PIC
+    const byPic = new Map<string, typeof jobs>();
+    const unassigned: typeof jobs = [];
+    for (const j of jobs) {
+      const pic = j.coordinatorName ?? null;
+      if (!pic) {
+        unassigned.push(j);
+        continue;
+      }
+      if (!byPic.has(pic)) byPic.set(pic, []);
+      byPic.get(pic)!.push(j);
+    }
+
+    const drivers = [...byPic.entries()]
+      .map(([name, driverJobs]) => ({
+        name,
+        totalJobs: driverJobs.length,
+        completed: driverJobs.filter((j) => j.status === 'COMPLETED').length,
+        inProgress: driverJobs.filter((j) => j.status === 'IN_PROGRESS').length,
+        pending: driverJobs.filter((j) => j.status === 'PENDING').length,
+        jobs: driverJobs.map((j) => ({
+          id: j.id,
+          title: j.title,
+          jobType: j.jobType,
+          status: j.status,
+          priority: j.priority,
+          time: j.scheduledStartAt?.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', hour12: false }) ?? 'TBD',
+          vehicle: j.sourceVehicle?.vehicleNumber ?? '-',
+          replacement: j.replacementVehicle?.vehicleNumber ?? null,
+          branchCode: j.branchCode,
+        })),
+      }))
+      .sort((a, b) => b.totalJobs - a.totalJobs);
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        date: dayStart.toISOString().slice(0, 10),
+        dateLabel: dayStart.toLocaleDateString('en-SG', { weekday: 'long', day: 'numeric', month: 'long' }),
+        drivers,
+        unassigned: unassigned.map((j) => ({
+          id: j.id,
+          title: j.title,
+          jobType: j.jobType,
+          status: j.status,
+          vehicle: j.sourceVehicle?.vehicleNumber ?? '-',
+        })),
+        summary: {
+          totalJobs: jobs.length,
+          totalDrivers: byPic.size,
+          unassignedCount: unassigned.length,
+          completedCount: jobs.filter((j) => j.status === 'COMPLETED').length,
+        },
+      },
+    });
+  } catch {
+    return NextResponse.json({ success: false, error: 'Failed to load traffic data' }, { status: 500 });
+  }
+}

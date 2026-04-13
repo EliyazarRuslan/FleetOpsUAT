@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { db } from '@/server/db';
+import { pushJobCreated } from '@/server/events';
 import { z } from 'zod';
 
 /**
@@ -136,6 +137,8 @@ export async function POST(request: NextRequest) {
         },
       });
     }
+
+    pushJobCreated({ id: job.id, title: data.title, jobType: data.jobType });
 
     return NextResponse.json({ success: true, data: job }, { status: 201 });
   } catch (error) {

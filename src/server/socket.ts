@@ -1,0 +1,55 @@
+import { Server as SocketServer } from 'socket.io';
+import http from 'http';
+
+/**
+ * Socket.io server — runs on SOCKET_PORT (default 3002).
+ *
+ * Event channels:
+ *   breakdown:new       — new breakdown reported
+ *   breakdown:updated   — breakdown status changed
+ *   status:changed      — vehicle status changed
+ *   job:created         — new job created
+ *   job:updated         — job status changed
+ *   workshop:updated    — workshop job status changed
+ *   fleet:updated       — vehicle override changed
+ */
+
+let io: SocketServer | null = null;
+
+export function getSocketServer(): SocketServer | null {
+  return io;
+}
+
+export function initSocketServer(): SocketServer {
+  if (io) return io;
+
+  const port = parseInt(process.env.SOCKET_PORT || '3002');
+  const server = http.createServer();
+
+  io = new SocketServer(server, {
+    cors: {
+      origin: ['http://localhost:4000', 'http://localhost:3000', 'http://127.0.0.1:4000'],
+      credentials: true,
+    },
+  });
+
+  io.on('connection', (socket) => {
+    console.log(`[socket] Client connected: ${socket.id}`);
+    socket.on('disconnect', () => {
+      console.log(`[socket] Client disconnected: ${socket.id}`);
+    });
+  });
+
+  server.listen(port, () => {
+    console.log(`[socket] Socket.io server running on port ${port}`);
+  });
+
+  return io;
+}
+
+/** Emit an event to all connected clients */
+export function emitEvent(channel: string, data: unknown): void {
+  if (io) {
+    io.emit(channel, data);
+  }
+}
