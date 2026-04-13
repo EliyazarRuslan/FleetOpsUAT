@@ -47,22 +47,22 @@ export default function SettingsPage() {
         <h1 className="mt-1 text-2xl font-semibold text-charcoal">System Administration</h1>
       </div>
 
-      {/* System Info */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="card p-5">
+      {/* System Info — stacks on mobile */}
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-3">
+        <div className="card p-4 sm:p-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-400">Application</p>
-          <p className="mt-2 text-lg font-semibold text-charcoal">FleetOps Command Center</p>
+          <p className="mt-2 text-base sm:text-lg font-semibold text-charcoal">FleetOps Command Center</p>
           <p className="mt-1 text-xs text-neutral-500">v0.1.0 • Next.js 16 • Prisma 7</p>
         </div>
-        <div className="card p-5">
+        <div className="card p-4 sm:p-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-400">Database</p>
-          <p className="mt-2 text-lg font-semibold text-charcoal">GBCR_Platform</p>
-          <p className="mt-1 text-xs text-neutral-500">GBITR01V.goldbell.com.sg • MSSQL</p>
+          <p className="mt-2 text-base sm:text-lg font-semibold text-charcoal">GBCR_Platform</p>
+          <p className="mt-1 text-xs text-neutral-500 break-all">GBITR01V.goldbell.com.sg • MSSQL</p>
         </div>
-        <div className="card p-5">
+        <div className="card p-4 sm:p-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-400">Real-time</p>
-          <p className="mt-2 text-lg font-semibold text-charcoal">Socket.io</p>
-          <p className="mt-1 text-xs text-neutral-500">Port 3002 • WebSocket + polling</p>
+          <p className="mt-2 text-base sm:text-lg font-semibold text-charcoal">Socket.io</p>
+          <p className="mt-1 text-xs text-neutral-500">Port 3002 • WebSocket</p>
         </div>
       </div>
 
@@ -80,7 +80,8 @@ export default function SettingsPage() {
         ) : isError || data?.error ? (
           <div className="px-6 py-12 text-center text-sm text-red-500">{data?.error ?? 'Access denied — super_admin only'}</div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-neutral-100 bg-neutral-50/50">
@@ -116,6 +117,31 @@ export default function SettingsPage() {
               </tbody>
             </table>
           </div>
+
+          <div className="md:hidden divide-y divide-neutral-100">
+            {users.map((u) => (
+              <div key={u.id} className="px-4 py-3 space-y-2">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-charcoal">{u.full_name}</p>
+                    <p className="text-xs text-neutral-500 truncate">{u.email}</p>
+                  </div>
+                  <span className={`shrink-0 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                    {u.status}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${ROLE_COLORS[u.role] ?? 'bg-neutral-100 text-neutral-600'}`}>
+                    {u.role.replace(/_/g, ' ')}
+                  </span>
+                  <span className="text-[11px] text-neutral-400">
+                    {u.last_login_at ? `Last: ${new Date(u.last_login_at).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}` : 'Never logged in'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+          </>
         )}
       </div>
     </div>
