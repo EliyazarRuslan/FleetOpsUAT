@@ -43,25 +43,16 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="w-full max-w-sm animate-fade-in">
-      <div className="mb-8 text-center">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-charcoal">
-          <svg
-            className="h-6 w-6 text-primary"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={1.5}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6"
-            />
+    <div className="w-full animate-fade-in">
+      <div className="mb-8 lg:mb-10">
+        <div className="mb-6 flex h-10 w-10 items-center justify-center rounded-xl bg-charcoal lg:hidden">
+          <svg className="h-5 w-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6" />
           </svg>
         </div>
-        <h1 className="text-xl font-bold text-charcoal">FleetOps Command Center</h1>
-        <p className="mt-1 text-sm text-neutral-400">Sign in to continue</p>
+        <p className="label-eyebrow">FleetOps</p>
+        <h1 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-charcoal">Sign in</h1>
+        <p className="mt-2 text-sm text-neutral-500">Use your Goldbell credentials to continue.</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -83,7 +74,7 @@ export default function LoginPage() {
             maxLength={255}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-lg border border-neutral-200 bg-white px-4 py-2.5 text-sm text-charcoal outline-none transition-colors placeholder:text-neutral-300 focus:border-charcoal focus:ring-1 focus:ring-charcoal"
+            className="w-full min-h-[44px] rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm text-charcoal outline-none transition-colors placeholder:text-neutral-300 focus:border-charcoal focus:ring-1 focus:ring-charcoal"
             placeholder="you@goldbell.com"
           />
         </div>
@@ -100,7 +91,7 @@ export default function LoginPage() {
             maxLength={128}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-lg border border-neutral-200 bg-white px-4 py-2.5 text-sm text-charcoal outline-none transition-colors placeholder:text-neutral-300 focus:border-charcoal focus:ring-1 focus:ring-charcoal"
+            className="w-full min-h-[44px] rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm text-charcoal outline-none transition-colors placeholder:text-neutral-300 focus:border-charcoal focus:ring-1 focus:ring-charcoal"
             placeholder="Enter your password"
           />
         </div>
@@ -108,7 +99,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={loading}
-          className="flex w-full items-center justify-center rounded-lg bg-charcoal px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-charcoal/90 disabled:opacity-50"
+          className="flex w-full min-h-[44px] items-center justify-center rounded-xl bg-charcoal px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-charcoal/90 disabled:opacity-50"
         >
           {loading ? (
             <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />

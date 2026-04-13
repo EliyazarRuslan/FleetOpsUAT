@@ -118,8 +118,12 @@ export default function SlotChecker({ isOpen, onClose }: SlotCheckerProps) {
 
   return (
     <>
-      <div className="fixed inset-0 z-40 bg-black/20" onClick={onClose} />
-      <div className="fixed right-0 top-0 z-50 flex h-full w-full max-w-xl flex-col bg-white shadow-2xl">
+      <div className="fixed inset-0 z-40 bg-black/30" onClick={onClose} aria-hidden />
+      <div
+        className="fixed right-0 top-0 z-50 flex h-full w-full sm:max-w-md flex-col bg-white shadow-2xl"
+        role="dialog"
+        aria-label="Slot availability"
+      >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-neutral-100 px-6 py-4">
           <div>

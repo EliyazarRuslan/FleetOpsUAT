@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import PromptDialog from '@/components/ui/PromptDialog';
 
 interface BreakdownCase {
   id: string;
@@ -55,6 +56,8 @@ function timeAgo(minutes: number): string {
 
 export default function RecoveriesPage() {
   const [showReport, setShowReport] = useState(false);
+  const [teamPrompt, setTeamPrompt] = useState<{ caseId: string } | null>(null);
+  const [workshopPrompt, setWorkshopPrompt] = useState<{ caseId: string; currentValue: string } | null>(null);
   const [vehicleNumber, setVehicleNumber] = useState('');
   const [summary, setSummary] = useState('');
   const [severity, setSeverity] = useState('NORMAL');
@@ -233,10 +236,7 @@ export default function RecoveriesPage() {
                   {/* Assign recovery team */}
                   {c.urgency === 'URGENT' && !c.recoveryTeam && (
                     <button
-                      onClick={() => {
-                        const team = prompt('Assign recovery team:');
-                        if (team) updateMutation.mutate({ id: c.id, payload: { recoveryTeam: team } });
-                      }}
+                      onClick={() => setTeamPrompt({ caseId: c.id })}
                       className="rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-neutral-50"
                     >
                       Assign Team
@@ -245,10 +245,7 @@ export default function RecoveriesPage() {
 
                   {/* Send to workshop */}
                   <button
-                    onClick={() => {
-                      const ws = prompt('Workshop name:', c.workshopName ?? '');
-                      if (ws) updateMutation.mutate({ id: c.id, payload: { status: 'RESOLVED', workshopName: ws, sendToWorkshop: true } });
-                    }}
+                    onClick={() => setWorkshopPrompt({ caseId: c.id, currentValue: c.workshopName ?? '' })}
                     className="rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-neutral-50"
                   >
                     → Workshop
@@ -287,6 +284,41 @@ export default function RecoveriesPage() {
           </div>
         </details>
       )}
+
+      <PromptDialog
+        isOpen={!!teamPrompt}
+        title="Assign Recovery Team"
+        description="Enter the name or identifier of the recovery team dispatched to this case."
+        label="Recovery Team"
+        placeholder="e.g. Team A, Alpha-1"
+        onClose={() => setTeamPrompt(null)}
+        onSubmit={(value) => {
+          if (teamPrompt) {
+            updateMutation.mutate({ id: teamPrompt.caseId, payload: { recoveryTeam: value } });
+            setTeamPrompt(null);
+          }
+        }}
+      />
+
+      <PromptDialog
+        isOpen={!!workshopPrompt}
+        title="Send to Workshop"
+        description="Mark this case as resolved and route the vehicle to a workshop."
+        label="Workshop Name"
+        placeholder="e.g. DPS Pandan, Vicom"
+        initialValue={workshopPrompt?.currentValue}
+        submitLabel="Send"
+        onClose={() => setWorkshopPrompt(null)}
+        onSubmit={(value) => {
+          if (workshopPrompt) {
+            updateMutation.mutate({
+              id: workshopPrompt.caseId,
+              payload: { status: 'RESOLVED', workshopName: value, sendToWorkshop: true },
+            });
+            setWorkshopPrompt(null);
+          }
+        }}
+      />
     </div>
   );
 }
