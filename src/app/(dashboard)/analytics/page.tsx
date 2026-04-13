@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
 import StatCard from '@/components/ui/StatCard';
 import EmptyState from '@/components/ui/EmptyState';
+import Button from '@/components/ui/Button';
+import { CardSkeleton } from '@/components/ui/Skeleton';
 
 interface AnalyticsData {
   totalVehicles: number;
@@ -68,8 +70,9 @@ export default function AnalyticsPage() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-20" aria-live="polite" aria-busy="true">
-        <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+      <div className="space-y-6">
+        <div className="h-8 w-48 animate-pulse rounded-md bg-neutral-200/70" aria-hidden />
+        <CardSkeleton count={4} />
       </div>
     );
   }
@@ -80,14 +83,7 @@ export default function AnalyticsPage() {
         tone="error"
         title="Couldn't load analytics"
         description={error instanceof Error ? error.message : 'The analytics service returned an error.'}
-        action={
-          <button
-            onClick={() => refetch()}
-            className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
-          >
-            Retry
-          </button>
-        }
+        action={<Button variant="secondary" onClick={() => refetch()}>Retry</Button>}
       />
     );
   }
