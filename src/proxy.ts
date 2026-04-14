@@ -48,7 +48,7 @@ function addSecurityHeaders(response: NextResponse): void {
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
       "font-src 'self'",
-      "connect-src 'self'",
+      "connect-src 'self' ws://localhost:3002 http://localhost:3002",
       "frame-src 'none'",
       "object-src 'none'",
       "base-uri 'self'",

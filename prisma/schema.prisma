@@ -24,6 +24,7 @@ model User {
 
   createdJobs      Job[]             @relation("JobCreatedBy")
   workshopJobs     WorkshopJob[]     @relation("WorkshopJobCreatedBy")
+  photos           Photo[]           @relation("PhotoUploadedBy")
   breakdownCases   BreakdownCase[]   @relation("BreakdownReportedBy")
   vehicleOverrides VehicleOverride[]
   vehicleEvents    VehicleEvent[]    @relation("VehicleEventActor")
@@ -53,6 +54,7 @@ model Vehicle {
   statuses               VehicleStatus[]
   servicing              VehicleServicing[]
   workshopJobs           WorkshopJob[]
+  photos                 Photo[]
   sourceJobs             Job[]                   @relation("JobSourceVehicle")
   replacementJobs        Job[]                   @relation("JobReplacementVehicle")
   sourceAssignments      ReplacementAssignment[] @relation("AssignmentSourceVehicle")
@@ -257,6 +259,7 @@ model BreakdownCase {
   job            Job?            @relation(fields: [jobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   reportedByUser User?           @relation("BreakdownReportedBy", fields: [reportedByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   exceptionItems ExceptionItem[]
+  photos         Photo[]
 
   @@map("breakdown_cases")
   @@index([status, reportedAt], map: "idx_breakdown_cases_status")
@@ -281,6 +284,28 @@ model VehicleEvent {
   @@map("vehicle_events")
   @@index([vehicleId, occurredAt], map: "idx_vehicle_events_vehicle_time")
   @@index([eventType, occurredAt], map: "idx_vehicle_events_type_time")
+}
+
+model Photo {
+  id             String   @id @default(cuid()) @db.NVarChar(100)
+  vehicleId      String?  @map("vehicle_id") @db.NVarChar(100)
+  breakdownCaseId String? @map("breakdown_case_id") @db.NVarChar(100)
+  workshopJobId  String?  @map("workshop_job_id") @db.NVarChar(100)
+  category       String   @db.NVarChar(50)
+  filename       String   @db.NVarChar(255)
+  mimeType       String   @map("mime_type") @db.NVarChar(100)
+  sizeBytes      Int      @map("size_bytes")
+  caption        String?  @db.NVarChar(500)
+  uploadedByUserId Int?   @map("uploaded_by_user_id")
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  vehicle       Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  breakdownCase BreakdownCase? @relation(fields: [breakdownCaseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  uploadedBy    User?          @relation("PhotoUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("photos")
+  @@index([vehicleId], map: "idx_photos_vehicle")
+  @@index([breakdownCaseId], map: "idx_photos_breakdown")
 }
 
 model ImportBatch {

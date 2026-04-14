@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import PromptDialog from '@/components/ui/PromptDialog';
 import PageHeader from '@/components/ui/PageHeader';
+import PhotoUpload from '@/components/ui/PhotoUpload';
 
 interface BreakdownCase {
   id: string;
@@ -260,6 +261,17 @@ export default function RecoveriesPage() {
                     Resolve
                   </button>
                 </div>
+              </div>
+
+              {/* Photo upload for evidence */}
+              <div className="mt-3 border-t border-neutral-100 pt-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400 mb-2">Evidence Photos</p>
+                <PhotoUpload
+                  breakdownCaseId={c.id}
+                  vehicleId={c.vehicleId}
+                  category="breakdown"
+                  invalidateKeys={[['breakdowns']]}
+                />
               </div>
             </div>
           ))

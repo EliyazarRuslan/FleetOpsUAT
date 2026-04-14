@@ -5,6 +5,7 @@ import StatusDropdown from './StatusDropdown';
 import DaysOutBadge from './DaysOutBadge';
 import InlineEditCell from '@/components/ui/InlineEditCell';
 import Dialog from '@/components/ui/Dialog';
+import PhotoUpload from '@/components/ui/PhotoUpload';
 import { useOverrideUpdate } from '@/hooks/useFleetMutation';
 
 interface VehicleDetailDrawerProps {
@@ -150,6 +151,18 @@ export default function VehicleDetailDrawer({ vehicleId, onClose }: VehicleDetai
                 ))}
               </div>
             )}
+
+            {/* Photo Upload */}
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-400">Photos</p>
+              <div className="mt-2">
+                <PhotoUpload
+                  vehicleId={vehicle.id}
+                  category="vehicle"
+                  invalidateKeys={[['vehicle-detail', vehicle.id]]}
+                />
+              </div>
+            </div>
 
             {/* Event Timeline */}
             <div>
