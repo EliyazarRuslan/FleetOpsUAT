@@ -1,8 +1,10 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
+import PhotoUpload from '@/components/ui/PhotoUpload';
 
 interface Inspection {
   id: number;
@@ -55,7 +57,36 @@ function statusColor(status: string): string {
   return 'bg-sky-100 text-sky-700';
 }
 
+const TYPES = [
+  { value: 'pre_rental', label: 'Pre-Rental' },
+  { value: 'post_rental', label: 'Post-Rental' },
+  { value: 'ad_hoc', label: 'Ad-Hoc' },
+  { value: 'periodic', label: 'Periodic' },
+];
+
+const FUEL_LEVELS = [
+  { value: 'full', label: 'Full' },
+  { value: 'three_quarter', label: '3/4' },
+  { value: 'half', label: '1/2' },
+  { value: 'quarter', label: '1/4' },
+  { value: 'empty', label: 'Empty' },
+];
+
 export default function InspectionsPage() {
+  const [showCreate, setShowCreate] = useState(false);
+  const [vehicleNumber, setVehicleNumber] = useState('');
+  const [inspType, setInspType] = useState('pre_rental');
+  const [mileage, setMileage] = useState('');
+  const [fuel, setFuel] = useState('');
+  const [exterior, setExterior] = useState<string | null>(null);
+  const [interior, setInterior] = useState<string | null>(null);
+  const [funcCheck, setFuncCheck] = useState<string | null>(null);
+  const [tyres, setTyres] = useState<string | null>(null);
+  const [safety, setSafety] = useState<string | null>(null);
+  const [inspNotes, setInspNotes] = useState('');
+  const [createdId, setCreatedId] = useState<number | null>(null);
+  const queryClient = useQueryClient();
+
   const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: Inspection[] }>({
     queryKey: ['inspections'],
     queryFn: async () => {
@@ -67,11 +98,152 @@ export default function InspectionsPage() {
     retry: 1,
   });
 
+  const createMutation = useMutation({
+    mutationFn: async (payload: Record<string, unknown>) => {
+      const res = await fetch('/api/inspections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
+      return res.json();
+    },
+    onSuccess: (resp) => {
+      queryClient.invalidateQueries({ queryKey: ['inspections'] });
+      setCreatedId(resp.data?.id ?? null);
+      // Keep form open for photo upload after creation
+    },
+  });
+
+  function resetForm() {
+    setShowCreate(false); setCreatedId(null);
+    setVehicleNumber(''); setInspType('pre_rental'); setMileage(''); setFuel('');
+    setExterior(null); setInterior(null); setFuncCheck(null); setTyres(null); setSafety(null);
+    setInspNotes('');
+  }
+
   const inspections = data?.data ?? [];
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <PageHeader eyebrow="Inspections" title="Vehicle inspections" description={`${inspections.length} inspection records`} />
+      <PageHeader
+        eyebrow="Inspections"
+        title="Vehicle inspections"
+        description={`${inspections.length} inspection records`}
+        actions={
+          <button
+            onClick={() => setShowCreate(true)}
+            className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
+          >
+            + New Inspection
+          </button>
+        }
+      />
+
+      {showCreate && (
+        <div className="card p-5 space-y-5">
+          <h3 className="text-sm font-semibold text-charcoal">
+            {createdId ? 'Inspection Created — Add Photos' : 'New Vehicle Inspection'}
+          </h3>
+
+          {!createdId ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                createMutation.mutate({
+                  vehicleNumber,
+                  inspectionType: inspType,
+                  mileageReading: mileage ? parseInt(mileage) : undefined,
+                  fuelLevel: fuel || undefined,
+                  exteriorCondition: exterior,
+                  interiorCondition: interior,
+                  functionalityCheck: funcCheck,
+                  tireCondition: tyres,
+                  safetyEquipment: safety,
+                  overallNotes: inspNotes || undefined,
+                });
+              }}
+              className="space-y-4"
+            >
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <label className="label-th">Vehicle Number *</label>
+                  <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+                </div>
+                <div>
+                  <label className="label-th">Inspection Type *</label>
+                  <select value={inspType} onChange={(e) => setInspType(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none">
+                    {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="label-th">Mileage (km)</label>
+                  <input type="number" value={mileage} onChange={(e) => setMileage(e.target.value)} placeholder="e.g. 45230" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+                </div>
+                <div>
+                  <label className="label-th">Fuel Level</label>
+                  <select value={fuel} onChange={(e) => setFuel(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none">
+                    <option value="">Select...</option>
+                    {FUEL_LEVELS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              {/* Checklist */}
+              <div>
+                <p className="label-th mb-2">Condition Checklist</p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  {[
+                    { label: 'Exterior', val: exterior, set: setExterior },
+                    { label: 'Interior', val: interior, set: setInterior },
+                    { label: 'Functionality', val: funcCheck, set: setFuncCheck },
+                    { label: 'Tyres', val: tyres, set: setTyres },
+                    { label: 'Safety Equipment', val: safety, set: setSafety },
+                  ].map((item) => (
+                    <div key={item.label} className="rounded-xl border border-neutral-200 p-3">
+                      <p className="text-xs font-medium text-neutral-600 mb-2">{item.label}</p>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => item.set('pass')}
+                          className={`flex-1 min-h-[36px] rounded-lg text-xs font-semibold ${item.val === 'pass' ? 'bg-emerald-100 text-emerald-700 ring-2 ring-emerald-500' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100'}`}
+                        >
+                          Pass
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => item.set('fail')}
+                          className={`flex-1 min-h-[36px] rounded-lg text-xs font-semibold ${item.val === 'fail' ? 'bg-red-100 text-red-700 ring-2 ring-red-500' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100'}`}
+                        >
+                          Fail
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="label-th">Notes</label>
+                <textarea value={inspNotes} onChange={(e) => setInspNotes(e.target.value)} rows={3} placeholder="Damage observations, special conditions..." className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:border-charcoal focus:outline-none" />
+              </div>
+
+              {createMutation.isError && <p className="text-xs text-red-600">{createMutation.error.message}</p>}
+
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
+                <button type="button" onClick={resetForm} className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50">Cancel</button>
+                <button type="submit" disabled={createMutation.isPending} className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50">{createMutation.isPending ? 'Submitting...' : 'Submit Inspection'}</button>
+              </div>
+            </form>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-sm text-emerald-600 font-medium">Inspection #{createdId} created for {vehicleNumber}. Upload evidence photos below.</p>
+              <PhotoUpload
+                vehicleId={undefined}
+                category="inspection"
+                invalidateKeys={[['inspections']]}
+              />
+              <button onClick={resetForm} className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800">Done</button>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="card overflow-hidden p-0">
         {isLoading ? (
