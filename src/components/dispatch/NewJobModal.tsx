@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useJobCreate } from '@/hooks/useJobMutation';
 import Dialog from '@/components/ui/Dialog';
 
@@ -48,7 +48,34 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
   const [pic, setPic] = useState('');
   const [priority, setPriority] = useState('NORMAL');
   const [driverType, setDriverType] = useState('');
+  const [customer, setCustomer] = useState('');
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [customerResults, setCustomerResults] = useState<{ code: string; name: string }[]>([]);
+  const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
+  const customerRef = useRef<HTMLDivElement>(null);
   const createJob = useJobCreate();
+
+  // Customer search
+  useEffect(() => {
+    if (customerSearch.length < 2) { setCustomerResults([]); return; }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/customers?q=${encodeURIComponent(customerSearch)}&limit=10`);
+        const json = await res.json();
+        if (json.success) setCustomerResults(json.data);
+      } catch { /* ignore */ }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [customerSearch]);
+
+  // Click outside to close dropdown
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (customerRef.current && !customerRef.current.contains(e.target as Node)) setShowCustomerDropdown(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
 
   if (!isOpen) return null;
 
@@ -73,6 +100,7 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
         replacementVehicleNumber: replacementVehicle || undefined,
         scheduledStartAt,
         coordinatorName: pic || undefined,
+        customerName: customer || undefined,
         priority,
         driverType: driverType || undefined,
       },
@@ -86,6 +114,8 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
           setPic('');
           setPriority('NORMAL');
           setDriverType('');
+          setCustomer('');
+          setCustomerSearch('');
           onClose();
         },
       },
@@ -132,9 +162,37 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
               </div>
             </div>
 
-            <div>
-              <label className={labelCls}>Title</label>
-              <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Job description…" className={`mt-1 ${inputCls}`} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className={labelCls}>Title</label>
+                <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Job description…" className={`mt-1 ${inputCls}`} />
+              </div>
+              <div ref={customerRef} className="relative">
+                <label className={labelCls}>Customer / Company</label>
+                <input
+                  type="text"
+                  value={customer || customerSearch}
+                  onChange={(e) => { setCustomer(''); setCustomerSearch(e.target.value); setShowCustomerDropdown(true); }}
+                  onFocus={() => customerSearch.length >= 2 && setShowCustomerDropdown(true)}
+                  placeholder="Search customer…"
+                  className={`mt-1 ${inputCls}`}
+                />
+                {showCustomerDropdown && customerResults.length > 0 && (
+                  <div className="absolute z-50 mt-1 w-full rounded-xl border border-neutral-200 bg-white shadow-lg max-h-48 overflow-y-auto">
+                    {customerResults.map((c) => (
+                      <button
+                        key={c.code}
+                        type="button"
+                        onClick={() => { setCustomer(c.name); setCustomerSearch(''); setShowCustomerDropdown(false); }}
+                        className="w-full px-3 py-2 text-left text-sm hover:bg-neutral-50 border-b border-neutral-50 last:border-0"
+                      >
+                        <span className="font-medium text-charcoal">{c.name}</span>
+                        <span className="ml-2 text-xs text-neutral-400">{c.code}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">

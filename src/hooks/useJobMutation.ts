@@ -16,6 +16,7 @@ interface JobCreatePayload {
   replacementVehicleNumber?: string;
   scheduledStartAt?: string;
   coordinatorName?: string;
+  customerName?: string;
   priority?: string;
   driverType?: string;
 }

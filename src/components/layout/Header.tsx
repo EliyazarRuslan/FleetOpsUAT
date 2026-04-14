@@ -18,6 +18,7 @@ interface HeaderProps {
 const ROUTE_TITLES: Record<string, string> = {
   '/command-center': 'Command Center',
   '/fleet': 'Fleet',
+  '/customers': 'Customers',
   '/bookings': 'Bookings',
   '/inspections': 'Inspections',
   '/traffic': 'Traffic',

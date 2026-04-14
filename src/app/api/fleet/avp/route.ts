@@ -86,14 +86,17 @@ export async function PATCH(request: NextRequest) {
         WHERE t.id = @id
       `);
 
-    // Cascade: AVP → fleet listing avp_due_date, avp_days_to_due
+    // Cascade: AVP → fleet listing (only non-null fields)
     const updated = row.recordset[0];
     if (updated?.vehicle_number) {
-      await pool.request()
-        .input('vn', sql.VarChar(50), updated.vehicle_number)
-        .input('due', sql.NVarChar, updated.avp_due_date || null)
-        .input('days', sql.NVarChar, updated.days_to_due != null ? String(updated.days_to_due) : null)
-        .query(`UPDATE fc_fleet_listing SET avp_due_date = @due, avp_days_to_due = @days, updated_at = GETDATE() WHERE vehicle_no = @vn`);
+      const setClauses: string[] = [];
+      const cascadeReq = pool.request().input('vn', sql.VarChar(50), updated.vehicle_number);
+      if (updated.avp_due_date) { cascadeReq.input('due', sql.NVarChar, updated.avp_due_date); setClauses.push('avp_due_date = @due'); }
+      if (updated.days_to_due != null) { cascadeReq.input('days', sql.NVarChar, String(updated.days_to_due)); setClauses.push('avp_days_to_due = @days'); }
+      if (setClauses.length > 0) {
+        setClauses.push('updated_at = GETDATE()');
+        await cascadeReq.query(`UPDATE fc_fleet_listing SET ${setClauses.join(', ')} WHERE vehicle_no = @vn`);
+      }
     }
 
     return NextResponse.json({ success: true, data: updated });

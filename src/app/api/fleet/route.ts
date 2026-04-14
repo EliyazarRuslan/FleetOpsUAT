@@ -149,6 +149,9 @@ const EDITABLE_FIELDS: Record<string, string> = {
   transportCharges: 'transport_charges',
   accidentRepair: 'accident_repair',
   ltaArranged: 'lta_arranged',
+  ltaOpenDate: 'lta_open_date',
+  ltaDueDate: 'lta_due_date',
+  avpDueDate: 'avp_due_date',
   servicingAppBooked: 'servicing_app_booked',
 };
 

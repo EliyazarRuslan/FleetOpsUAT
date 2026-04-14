@@ -34,6 +34,54 @@ function EditCell({ value, rowId, field, onSave }: { value: string; rowId: strin
   return <input ref={ref} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
 }
 
+// Inline edit - date picker
+function EditDate({ label, value, rowId, field, onSave }: { label: string; value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (editing) ref.current?.showPicker?.(); }, [editing]);
+
+  // Parse "25 Mar 2026" → "2026-03-25" for input[type=date]
+  const toISO = (v: string) => {
+    if (!v) return '';
+    const d = new Date(v);
+    if (isNaN(d.getTime())) return '';
+    return d.toISOString().split('T')[0];
+  };
+  // Format "2026-03-25" → "25 Mar 2026"
+  const toDisplay = (iso: string) => {
+    if (!iso) return '';
+    const d = new Date(iso + 'T00:00:00');
+    return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+
+  if (!editing) return (
+    <div>
+      <span className="text-[11px] text-neutral-500">{label}</span>
+      <div className="mt-0.5 cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 text-xs text-neutral-700" onClick={() => setEditing(true)} title="Click to edit date">
+        {value || <span className="text-neutral-300">—</span>}
+      </div>
+    </div>
+  );
+
+  return (
+    <div>
+      <span className="text-[11px] text-neutral-500">{label}</span>
+      <input
+        ref={ref}
+        type="date"
+        defaultValue={toISO(value)}
+        onChange={(e) => {
+          const formatted = toDisplay(e.target.value);
+          if (formatted && formatted !== value) onSave(rowId, field, formatted);
+          setEditing(false);
+        }}
+        onBlur={() => setEditing(false)}
+        className="mt-0.5 w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+      />
+    </div>
+  );
+}
+
 // Inline edit - multi-line
 function EditArea({ value, rowId, field, onSave }: { value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void }) {
   const [editing, setEditing] = useState(false);
@@ -252,10 +300,10 @@ export default function FleetListingTab() {
                                       <h4 className="text-[11px] font-bold text-charcoal">Inspections & Compliance</h4>
                                     </div>
                                     <div className="px-4 py-3 grid grid-cols-3 gap-3">
-                                      <InfoCell label="LTA Open" value={v.ltaOpenDate} />
-                                      <InfoCell label="LTA Due" value={v.ltaDueDate} />
+                                      <EditDate label="LTA Open" value={s(v.ltaOpenDate)} rowId={v.id} field="ltaOpenDate" onSave={handleSave} />
+                                      <EditDate label="LTA Due" value={s(v.ltaDueDate)} rowId={v.id} field="ltaDueDate" onSave={handleSave} />
                                       <div><span className="text-[11px] text-neutral-500">LTA Arranged</span><div className="mt-0.5"><EditCell value={s(v.ltaArranged)} rowId={v.id} field="ltaArranged" onSave={handleSave} /></div></div>
-                                      <InfoCell label="AVP Due" value={v.avpDueDate} />
+                                      <EditDate label="AVP Due" value={s(v.avpDueDate)} rowId={v.id} field="avpDueDate" onSave={handleSave} />
                                       <div><span className="text-[11px] text-neutral-500">VEP Install</span><div className="mt-0.5"><EditCell value={s(v.vepInstall)} rowId={v.id} field="vepInstall" onSave={handleSave} /></div></div>
                                       <InfoCell label="Accident Repair" value={v.accidentRepair} />
                                       <InfoCell label="Vehicle Recall" value={v.vehicleRecall} />
