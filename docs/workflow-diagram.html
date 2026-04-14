@@ -6,18 +6,176 @@
 <title>FleetOps Command Center — Workflow Diagram</title>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
 <style>
-  body { font-family: system-ui, sans-serif; background: #f8f9fa; padding: 24px; }
-  h1 { font-size: 1.5rem; color: #1a1a2e; margin-bottom: 8px; }
-  h2 { font-size: 1.1rem; color: #444; margin-top: 40px; margin-bottom: 12px; }
-  p { color: #666; font-size: 0.875rem; margin-bottom: 24px; }
-  .mermaid { background: white; border-radius: 12px; padding: 24px; border: 1px solid #e5e7eb; margin-bottom: 32px; }
+  @page {
+    size: A3 landscape;
+    margin: 15mm;
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: white;
+    padding: 24px;
+    color: #1a1a2e;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .cover {
+    text-align: center;
+    padding: 60px 20px 40px;
+    page-break-after: always;
+    border-bottom: 2px solid #e5e7eb;
+  }
+
+  .cover h1 {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: #1a1a2e;
+    margin: 0;
+  }
+
+  .cover .subtitle {
+    font-size: 1.1rem;
+    color: #6b7280;
+    margin-top: 12px;
+  }
+
+  .cover .meta {
+    margin-top: 32px;
+    font-size: 0.85rem;
+    color: #9ca3af;
+  }
+
+  .cover .stats {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    margin-top: 40px;
+  }
+
+  .cover .stat {
+    text-align: center;
+  }
+
+  .cover .stat-value {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #1a1a2e;
+  }
+
+  .cover .stat-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: #9ca3af;
+    margin-top: 4px;
+  }
+
+  .section {
+    page-break-before: always;
+    padding-top: 20px;
+  }
+
+  .section:first-of-type {
+    page-break-before: avoid;
+  }
+
+  h2 {
+    font-size: 1.25rem;
+    color: #1a1a2e;
+    margin: 0 0 6px;
+    border-bottom: 2px solid #e5e7eb;
+    padding-bottom: 8px;
+  }
+
+  .section-desc {
+    font-size: 0.8rem;
+    color: #6b7280;
+    margin-bottom: 16px;
+  }
+
+  .mermaid {
+    background: white;
+    padding: 16px;
+    margin-bottom: 24px;
+  }
+
+  .mermaid svg {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    margin-bottom: 20px;
+  }
+
+  th {
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    padding: 8px 12px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #6b7280;
+  }
+
+  td {
+    border: 1px solid #e5e7eb;
+    padding: 6px 12px;
+    vertical-align: top;
+  }
+
+  code {
+    font-family: 'SF Mono', 'Menlo', monospace;
+    font-size: 0.75rem;
+    background: #f3f4f6;
+    padding: 1px 4px;
+    border-radius: 3px;
+  }
+
+  .footer {
+    text-align: center;
+    font-size: 0.7rem;
+    color: #d1d5db;
+    margin-top: 40px;
+    padding-top: 16px;
+    border-top: 1px solid #e5e7eb;
+    page-break-before: avoid;
+  }
+
+  @media print {
+    body { padding: 0; }
+    .no-print { display: none; }
+    .mermaid svg { max-height: 500px; }
+  }
 </style>
 </head>
 <body>
-<h1>FleetOps Command Center — System Workflow</h1>
-<p>Auto-generated from codebase. Open in browser to view interactive diagrams.</p>
 
+<!-- COVER -->
+<div class="cover">
+  <h1>FleetOps Command Center</h1>
+  <p class="subtitle">System Workflow & Architecture Reference</p>
+  <p class="meta">Goldbell Car Rental — Operations Platform</p>
+  <div class="stats">
+    <div class="stat"><div class="stat-value">4,481</div><div class="stat-label">Vehicles</div></div>
+    <div class="stat"><div class="stat-value">28</div><div class="stat-label">API Routes</div></div>
+    <div class="stat"><div class="stat-value">11</div><div class="stat-label">Pages</div></div>
+    <div class="stat"><div class="stat-value">8</div><div class="stat-label">Status Codes</div></div>
+    <div class="stat"><div class="stat-value">7</div><div class="stat-label">Socket Channels</div></div>
+  </div>
+  <p class="meta" style="margin-top:40px">Next.js 16 &middot; Prisma 7 &middot; MSSQL &middot; Socket.io &middot; TanStack Query</p>
+</div>
+
+<!-- 1. VEHICLE STATUS LIFECYCLE -->
+<div class="section">
 <h2>1. Vehicle Status Lifecycle</h2>
+<p class="section-desc">8 states with validated transitions. Only one status is <code>isCurrent=true</code> per vehicle at any time. All changes logged to vehicle_events audit trail.</p>
 <div class="mermaid">
 stateDiagram-v2
     [*] --> AVAILABLE
@@ -47,7 +205,7 @@ stateDiagram-v2
     PENDING_QC --> AVAILABLE : QC passed
     PENDING_QC --> WORKSHOP : QC failed
 
-    BREAKDOWN --> WORKSHOP : Recovery → workshop
+    BREAKDOWN --> WORKSHOP : Recovery to workshop
     BREAKDOWN --> AVAILABLE : Resolved on-site
 
     RESERVED --> AVAILABLE : Cancelled
@@ -55,7 +213,23 @@ stateDiagram-v2
     RESERVED --> SHORT_TERM : Short deploy
 </div>
 
+<table>
+  <tr><th>From</th><th>Allowed Transitions</th></tr>
+  <tr><td><code>AVAILABLE</code></td><td>REPLACEMENT_OUT, WORKSHOP, SHORT_TERM, PENDING_CLOSE, BREAKDOWN, RESERVED</td></tr>
+  <tr><td><code>REPLACEMENT_OUT</code></td><td>AVAILABLE, WORKSHOP, PENDING_CLOSE</td></tr>
+  <tr><td><code>WORKSHOP</code></td><td>AVAILABLE, PENDING_QC</td></tr>
+  <tr><td><code>SHORT_TERM</code></td><td>AVAILABLE, WORKSHOP, PENDING_CLOSE</td></tr>
+  <tr><td><code>PENDING_CLOSE</code></td><td>WORKSHOP, PENDING_QC, AVAILABLE</td></tr>
+  <tr><td><code>PENDING_QC</code></td><td>AVAILABLE, WORKSHOP</td></tr>
+  <tr><td><code>BREAKDOWN</code></td><td>WORKSHOP, AVAILABLE</td></tr>
+  <tr><td><code>RESERVED</code></td><td>AVAILABLE, REPLACEMENT_OUT, SHORT_TERM</td></tr>
+</table>
+</div>
+
+<!-- 2. COMPLETE OPERATIONS WORKFLOW -->
+<div class="section">
 <h2>2. Complete Operations Workflow</h2>
+<p class="section-desc">End-to-end flow from customer contact through dispatch, recovery, workshop, and back to available pool. Based on Workflow Rev 4.</p>
 <div class="mermaid">
 flowchart TB
     subgraph ENTRY["Customer / System Entry"]
@@ -117,7 +291,7 @@ flowchart TB
     end
 
     subgraph REPLACEMENT["Replacement Pool"]
-        RP[Assign Replacement<br/>Source → Replacement vehicle]
+        RP[Assign Replacement<br/>Source to Replacement vehicle]
         RP --> RPA[ACTIVE<br/>Vehicle out with customer]
         RPA --> RPE[ENDED<br/>Vehicle returned]
     end
@@ -131,34 +305,18 @@ flowchart TB
     end
 
     subgraph SERVICING["Servicing Alerts"]
-        S1["1. Not Due (green)"]
-        S2["2. Due Soon (yellow)"]
-        S3["3. Servicing Due (orange)"]
-        S4["4. Overdue (red)"]
+        S1["1. Not Due > 21 days"]
+        S2["2. Due Soon 1-21 days"]
+        S3["3. Servicing Due 0 to -13 days"]
+        S4["4. Overdue past -14 days"]
     end
 
-    subgraph SUPPORT["Support Pages"]
-        BK[Bookings<br/>15 rentals]
-        IN[Inspections<br/>16 records]
-        WJ[Wash Jobs<br/>Vendor tracking]
-        AN[Analytics<br/>KPIs + Export]
-        ST[Settings<br/>User management]
-    end
-
-    subgraph REALTIME["Real-Time Layer"]
-        SK[Socket.io :3002]
-        SK -->|breakdown:new| CC
-        SK -->|status:changed| FL
-        SK -->|job:created| DP
-        SK -->|workshop:updated| WS
-        SK -->|fleet:updated| FL
-    end
-
-    subgraph AUTH["Authentication"]
-        LI[Login<br/>JWT + HttpOnly cookie]
-        CP[Change Password]
-        LI --> CC
-        LI --> CP
+    subgraph SUPPORT["Support Modules"]
+        BK[Bookings]
+        IN[Inspections]
+        WJ[Wash Jobs]
+        AN[Analytics + Export]
+        ST[Settings]
     end
 
     style ENTRY fill:#f0f7ff,stroke:#3b82f6
@@ -166,10 +324,13 @@ flowchart TB
     style RECOVERY fill:#fff1f2,stroke:#dc2626
     style WORKSHOP fill:#f0fdf4,stroke:#16a34a
     style REPLACEMENT fill:#fdf4ff,stroke:#9333ea
-    style REALTIME fill:#f8fafc,stroke:#64748b
+</div>
 </div>
 
+<!-- 3. WORKSHOP PIPELINE -->
+<div class="section">
 <h2>3. Workshop Job Pipeline</h2>
+<p class="section-desc">Vehicle check-in through repair to completion. Supports quotation approval flow. On completion, vehicle auto-transitions to PENDING_QC.</p>
 <div class="mermaid">
 stateDiagram-v2
     [*] --> CHECK_IN : POST /api/workshop
@@ -187,18 +348,33 @@ stateDiagram-v2
 
     ADDITIONAL_QUOTE --> ONGOING : Approved, resume
 
-    COMPLETED --> [*] : Vehicle → PENDING_QC
+    COMPLETED --> [*] : Vehicle to PENDING_QC
     CANCELLED --> [*]
 </div>
 
-<h2>4. Breakdown Recovery Flow</h2>
+<table>
+  <tr><th>Field</th><th>Description</th></tr>
+  <tr><td><code>workshopName</code></td><td>DPS Pandan, Vicom, Esteem, etc.</td></tr>
+  <tr><td><code>repairType</code></td><td>SERVICING, ACCIDENT_REPAIR, LTA_INSPECTION, GENERAL_REPAIR, BODY_WORK</td></tr>
+  <tr><td><code>mileageIn / mileageOut</code></td><td>Odometer at check-in and completion</td></tr>
+  <tr><td><code>quotationAmount</code></td><td>Repair cost estimate</td></tr>
+  <tr><td><code>quotationStatus</code></td><td>PENDING / APPROVED / REJECTED</td></tr>
+  <tr><td><code>estimatedReadyAt</code></td><td>Expected completion date</td></tr>
+  <tr><td><code>daysInWorkshop</code></td><td>Computed: amber at 3+, red at 7+</td></tr>
+</table>
+</div>
+
+<!-- 4. BREAKDOWN RECOVERY -->
+<div class="section">
+<h2>4. Breakdown & Recovery Flow</h2>
+<p class="section-desc">Urgency auto-determined from severity + tow requirement. CRITICAL or tow = URGENT (auto-dispatch). Resolution routes to Workshop or Available.</p>
 <div class="mermaid">
 stateDiagram-v2
-    [*] --> OPEN : POST /api/breakdowns
+    [*] --> OPEN : Report Breakdown
 
     state urgency <<choice>>
     OPEN --> urgency : Auto-determine
-    urgency --> DISPATCHED : CRITICAL or tow needed
+    urgency --> DISPATCHED : CRITICAL or tow
     urgency --> NON_URGENT : Normal severity
 
     DISPATCHED --> ONSITE : Team arrives
@@ -206,29 +382,40 @@ stateDiagram-v2
 
     state resolve <<choice>>
     RECOVERED --> resolve
-    NON_URGENT --> resolve : Appointment done
-    resolve --> WORKSHOP : sendToWorkshop=true
+    NON_URGENT --> resolve : Done
+    resolve --> WORKSHOP : sendToWorkshop
     resolve --> AVAILABLE : Cleared
 
     DISPATCHED --> CANCELLED
     ONSITE --> CANCELLED
-
-    note right of DISPATCHED : recoveryTeam assigned
-    note right of ONSITE : towVendor / onsiteVendor tracked
-    note right of resolve : Vehicle status changes cascade
 </div>
 
+<table>
+  <tr><th>Field</th><th>Description</th></tr>
+  <tr><td><code>severity</code></td><td>NORMAL / HIGH / CRITICAL</td></tr>
+  <tr><td><code>urgency</code></td><td>URGENT / NON_URGENT (auto or manual)</td></tr>
+  <tr><td><code>recoveryTeam</code></td><td>Assigned recovery crew</td></tr>
+  <tr><td><code>towVendor</code></td><td>Tow service provider (Speed Tow, etc.)</td></tr>
+  <tr><td><code>onsiteVendor</code></td><td>Onsite repair vendor</td></tr>
+  <tr><td><code>claimType</code></td><td>OWN_DAMAGE / THIRD_PARTY</td></tr>
+  <tr><td><code>customerName / Phone</code></td><td>Customer contact info</td></tr>
+</table>
+</div>
+
+<!-- 5. JOB STATUS MACHINE -->
+<div class="section">
 <h2>5. Job Status Machine</h2>
+<p class="section-desc">13+ job types with validated status transitions. COMPLETED and CANCELLED are terminal states.</p>
 <div class="mermaid">
 stateDiagram-v2
-    [*] --> PENDING : POST /api/jobs
+    [*] --> PENDING : Create Job
 
-    PENDING --> IN_PROGRESS
-    PENDING --> CANCELLED
+    PENDING --> IN_PROGRESS : Start
+    PENDING --> CANCELLED : Cancel
 
-    IN_PROGRESS --> COMPLETED
-    IN_PROGRESS --> PENDING_QC
-    IN_PROGRESS --> CANCELLED
+    IN_PROGRESS --> COMPLETED : Done
+    IN_PROGRESS --> PENDING_QC : Needs QC
+    IN_PROGRESS --> CANCELLED : Cancel
 
     PENDING_QC --> COMPLETED : QC pass
     PENDING_QC --> IN_PROGRESS : QC fail
@@ -237,14 +424,34 @@ stateDiagram-v2
     CANCELLED --> [*]
 </div>
 
+<table>
+  <tr><th>Job Type</th><th>Description</th></tr>
+  <tr><td><code>OPEN_RENTAL</code></td><td>Open new rental handover</td></tr>
+  <tr><td><code>CLOSE_RENTAL</code></td><td>Close rental, return vehicle</td></tr>
+  <tr><td><code>SERVICING</code></td><td>Periodic maintenance</td></tr>
+  <tr><td><code>LTA_INSPECTION</code></td><td>Statutory inspection</td></tr>
+  <tr><td><code>WORKSHOP_SEND</code></td><td>Send vehicle to workshop</td></tr>
+  <tr><td><code>REPLACEMENT_DELIVERY</code></td><td>Deliver replacement to customer</td></tr>
+  <tr><td><code>BREAKDOWN_RESPONSE</code></td><td>Respond to breakdown</td></tr>
+  <tr><td><code>RECOVERY</code></td><td>Recovery team dispatch</td></tr>
+  <tr><td><code>WASH</code></td><td>Vehicle wash at vendor</td></tr>
+  <tr><td><code>EXCHANGE</code></td><td>Vehicle exchange at customer site</td></tr>
+  <tr><td><code>COLLECTION / DELIVERY</code></td><td>Pick up or deliver vehicle</td></tr>
+  <tr><td><code>AD_HOC</code></td><td>Untyped catch-all</td></tr>
+</table>
+</div>
+
+<!-- 6. DATA ARCHITECTURE -->
+<div class="section">
 <h2>6. Data Architecture</h2>
+<p class="section-desc">GBCR_Platform database on GBITR01V. Shared users table with GBCR Platform. 12 tables, Prisma 7 ORM + raw MSSQL driver.</p>
 <div class="mermaid">
 graph LR
     subgraph DB["GBCR_Platform (MSSQL)"]
-        U[users<br/>shared with GBCR]
+        U[users<br/>shared]
         V[vehicles<br/>4,481]
-        VS[vehicle_statuses<br/>append-only log]
-        VE[vehicle_events<br/>audit trail]
+        VS[vehicle_statuses<br/>append-only]
+        VE[vehicle_events<br/>audit]
         VO[fc_vehicle_overrides]
         J[jobs<br/>635+]
         BC[breakdown_cases]
@@ -267,7 +474,7 @@ graph LR
 
     subgraph EXT["External"]
         FB[Fabric SQL Endpoint<br/>Maximo vehicle master]
-        XL[Excel Import Scripts<br/>4 source files]
+        XL[Excel Import<br/>4 source files]
     end
 
     API --> DB
@@ -275,8 +482,82 @@ graph LR
     RQ --> API
     SO --> UI
     API --> SO
-    FB -.-> V
-    XL -.-> V
+    FB -.->|sync| V
+    XL -.->|seed| V
+</div>
+
+<table>
+  <tr><th>Table</th><th>Purpose</th><th>Records</th></tr>
+  <tr><td><code>users</code></td><td>Auth (shared with GBCR Platform)</td><td>2</td></tr>
+  <tr><td><code>vehicles</code></td><td>Fleet master</td><td>4,481</td></tr>
+  <tr><td><code>vehicle_statuses</code></td><td>Append-only status log</td><td>~200+</td></tr>
+  <tr><td><code>vehicle_events</code></td><td>Full audit trail</td><td>~50+</td></tr>
+  <tr><td><code>fc_vehicle_overrides</code></td><td>Manual field overrides</td><td>~10+</td></tr>
+  <tr><td><code>jobs</code></td><td>Dispatch/detailing jobs</td><td>635+</td></tr>
+  <tr><td><code>breakdown_cases</code></td><td>Breakdown + recovery</td><td>~5</td></tr>
+  <tr><td><code>fc_replacement_assignments</code></td><td>Replacement tracking</td><td>68+</td></tr>
+  <tr><td><code>workshop_jobs</code></td><td>Workshop job orders</td><td>~3</td></tr>
+  <tr><td><code>vehicle_servicing</code></td><td>Servicing schedule</td><td>1,579</td></tr>
+  <tr><td><code>import_batches</code></td><td>Import tracking</td><td>2</td></tr>
+  <tr><td><code>exception_items</code></td><td>Operational exceptions</td><td>26</td></tr>
+</table>
+</div>
+
+<!-- 7. SOCKET.IO EVENTS -->
+<div class="section">
+<h2>7. Real-Time Event Channels</h2>
+<p class="section-desc">Socket.io on port 3002. Events emitted from API routes after mutations. Clients auto-invalidate React Query caches on receipt.</p>
+
+<table>
+  <tr><th>Channel</th><th>Payload</th><th>Trigger</th><th>Listeners</th></tr>
+  <tr><td><code>breakdown:new</code></td><td>id, vehicleNumber, severity, urgency</td><td>POST /api/breakdowns</td><td>Command Center, Recoveries</td></tr>
+  <tr><td><code>breakdown:updated</code></td><td>id, status, recoveryStatus</td><td>PATCH /api/breakdowns/[id]</td><td>Command Center, Recoveries, Fleet</td></tr>
+  <tr><td><code>status:changed</code></td><td>vehicleId, from, to</td><td>changeVehicleStatus()</td><td>Fleet, Command Center, Availability</td></tr>
+  <tr><td><code>job:created</code></td><td>id, title, jobType</td><td>POST /api/jobs</td><td>Command Center, Slots</td></tr>
+  <tr><td><code>job:updated</code></td><td>id, status</td><td>PATCH /api/jobs/[id]</td><td>Command Center, Traffic, Slots</td></tr>
+  <tr><td><code>workshop:updated</code></td><td>id, vehicleNumber, status</td><td>PATCH /api/workshop</td><td>Workshop, Fleet, Command Center</td></tr>
+  <tr><td><code>fleet:updated</code></td><td>vehicleId</td><td>PATCH /api/fleet/[id]/override</td><td>Fleet</td></tr>
+</table>
+</div>
+
+<!-- 8. API REFERENCE -->
+<div class="section">
+<h2>8. API Endpoint Reference</h2>
+
+<table>
+  <tr><th>Route</th><th>Method</th><th>Purpose</th><th>Auth</th></tr>
+  <tr><td><code>/api/auth/login</code></td><td>POST</td><td>JWT login (8h cookie)</td><td>Public</td></tr>
+  <tr><td><code>/api/auth/logout</code></td><td>POST</td><td>Clear cookie</td><td>Public</td></tr>
+  <tr><td><code>/api/auth/me</code></td><td>GET</td><td>Current user</td><td>JWT</td></tr>
+  <tr><td><code>/api/auth/change-password</code></td><td>POST</td><td>Password reset</td><td>JWT</td></tr>
+  <tr><td><code>/api/command-center</code></td><td>GET</td><td>Dashboard aggregate (11 queries)</td><td>JWT</td></tr>
+  <tr><td><code>/api/fleet</code></td><td>GET</td><td>Vehicle list (paginated)</td><td>JWT</td></tr>
+  <tr><td><code>/api/fleet/[id]</code></td><td>GET</td><td>Vehicle detail + history</td><td>JWT</td></tr>
+  <tr><td><code>/api/fleet/[id]/status</code></td><td>PATCH</td><td>Change vehicle status</td><td>JWT</td></tr>
+  <tr><td><code>/api/fleet/[id]/override</code></td><td>PATCH</td><td>Edit CCE/location/notes</td><td>JWT</td></tr>
+  <tr><td><code>/api/jobs</code></td><td>GET/POST</td><td>List/create jobs</td><td>JWT</td></tr>
+  <tr><td><code>/api/jobs/[id]</code></td><td>PATCH</td><td>Update job status</td><td>JWT</td></tr>
+  <tr><td><code>/api/breakdowns</code></td><td>GET/POST</td><td>List/report breakdowns</td><td>JWT</td></tr>
+  <tr><td><code>/api/breakdowns/[id]</code></td><td>PATCH</td><td>Update recovery flow</td><td>JWT</td></tr>
+  <tr><td><code>/api/workshop</code></td><td>GET/POST/PATCH</td><td>Workshop job CRUD</td><td>JWT</td></tr>
+  <tr><td><code>/api/replacements</code></td><td>GET/POST</td><td>Replacement assignments</td><td>JWT</td></tr>
+  <tr><td><code>/api/replacements/[id]</code></td><td>PATCH</td><td>Activate/end replacement</td><td>JWT</td></tr>
+  <tr><td><code>/api/servicing</code></td><td>GET</td><td>Servicing alerts</td><td>JWT</td></tr>
+  <tr><td><code>/api/availability</code></td><td>GET</td><td>Vehicle pool check</td><td>JWT</td></tr>
+  <tr><td><code>/api/slots</code></td><td>GET</td><td>Time slot view</td><td>JWT</td></tr>
+  <tr><td><code>/api/traffic</code></td><td>GET</td><td>Driver assignment board</td><td>JWT</td></tr>
+  <tr><td><code>/api/analytics</code></td><td>GET</td><td>Fleet KPIs</td><td>JWT</td></tr>
+  <tr><td><code>/api/bookings</code></td><td>GET</td><td>Rental bookings</td><td>JWT</td></tr>
+  <tr><td><code>/api/inspections</code></td><td>GET</td><td>Vehicle inspections</td><td>JWT</td></tr>
+  <tr><td><code>/api/wash-jobs</code></td><td>GET/POST</td><td>Wash job tracking</td><td>JWT</td></tr>
+  <tr><td><code>/api/export/[type]</code></td><td>GET</td><td>XLSX download</td><td>JWT (admin)</td></tr>
+  <tr><td><code>/api/settings/users</code></td><td>GET</td><td>User management</td><td>super_admin</td></tr>
+  <tr><td><code>/api/fabric/sync</code></td><td>POST</td><td>Maximo vehicle sync</td><td>super_admin</td></tr>
+</table>
+</div>
+
+<div class="footer">
+  FleetOps Command Center &middot; Goldbell Car Rental &middot; Generated from codebase &middot; 14 commits on main
 </div>
 
 <script>mermaid.initialize({ startOnLoad: true, theme: 'neutral', securityLevel: 'loose' });</script>
