@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
+import StatusMenu from '@/components/ui/StatusMenu';
 
 interface Booking {
   id: string;
@@ -63,6 +64,25 @@ export default function BookingsPage() {
       setStartDate(''); setEndDate(''); setDailyRate(''); setBookingNotes('');
     },
   });
+
+  const statusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: string }) => {
+      const res = await fetch(`/api/bookings/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['fleet'] });
+      queryClient.invalidateQueries({ queryKey: ['command-center'] });
+    },
+  });
+
+  const BOOKING_TRANSITIONS: Record<string, { value: string; label: string }[]> = {
+    PENDING: [{ value: 'CONFIRMED', label: 'Confirm' }, { value: 'CANCELLED', label: 'Cancel' }],
+    CONFIRMED: [{ value: 'ACTIVE', label: 'Activate' }, { value: 'CANCELLED', label: 'Cancel' }],
+    ACTIVE: [{ value: 'COMPLETED', label: 'Complete' }],
+  };
 
   const bookings = data?.data ?? [];
 
@@ -190,9 +210,13 @@ export default function BookingsPage() {
                       <td className="px-4 py-3 text-neutral-600">{b.daily_rate ? `$${b.daily_rate}/day` : '—'}</td>
                       <td className="px-4 py-3 font-medium text-charcoal">{b.total_amount ? `$${b.total_amount.toLocaleString()}` : '—'}</td>
                       <td className="px-4 py-3">
-                        <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusColor(b.status)}`}>
-                          {b.status}
-                        </span>
+                        <StatusMenu
+                          value={b.status}
+                          trigger={<span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusColor(b.status)}`}>{b.status}</span>}
+                          options={BOOKING_TRANSITIONS[b.status] ?? []}
+                          onSelect={(val) => statusMutation.mutate({ id: b.id, status: val })}
+                          ariaLabel={`Booking status: ${b.status}`}
+                        />
                       </td>
                       <td className="px-4 py-3 text-neutral-500 max-w-[200px] truncate text-xs">{b.notes ?? '—'}</td>
                     </tr>

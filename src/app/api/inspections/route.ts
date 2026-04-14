@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { db } from '@/server/db';
 import { z } from 'zod';
 
 export async function GET(request: NextRequest) {
@@ -93,7 +94,43 @@ export async function POST(request: NextRequest) {
 
     const newId = result.recordset[0]?.id;
 
-    return NextResponse.json({ success: true, data: { id: newId } }, { status: 201 });
+    // Log vehicle event
+    const vehicle = await db.vehicle.findUnique({ where: { vehicleNumber: d.vehicleNumber } });
+    if (vehicle) {
+      const checks = [d.exteriorCondition, d.interiorCondition, d.functionalityCheck, d.tireCondition, d.safetyEquipment].filter(Boolean);
+      const failCount = checks.filter((c) => c === 'fail').length;
+      const summary = failCount > 0
+        ? `${d.inspectionType} inspection: ${failCount} fail of ${checks.length} checks`
+        : `${d.inspectionType} inspection: all ${checks.length} checks passed`;
+
+      await db.vehicleEvent.create({
+        data: {
+          vehicleId: vehicle.id,
+          actorUserId: user.userId,
+          eventType: failCount > 0 ? 'INSPECTION_FAILED' : 'INSPECTION_PASSED',
+          eventSummary: summary,
+          eventPayload: JSON.stringify({
+            inspectionId: newId,
+            type: d.inspectionType,
+            exterior: d.exteriorCondition,
+            interior: d.interiorCondition,
+            functionality: d.functionalityCheck,
+            tyres: d.tireCondition,
+            safety: d.safetyEquipment,
+            mileage: d.mileageReading,
+          }),
+        },
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        id: newId,
+        vehicleNumber: d.vehicleNumber,
+        hasFails: [d.exteriorCondition, d.interiorCondition, d.functionalityCheck, d.tireCondition, d.safetyEquipment].includes('fail'),
+      },
+    }, { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });

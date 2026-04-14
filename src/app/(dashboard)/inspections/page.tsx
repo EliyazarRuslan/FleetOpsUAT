@@ -233,7 +233,24 @@ export default function InspectionsPage() {
             </form>
           ) : (
             <div className="space-y-4">
-              <p className="text-sm text-emerald-600 font-medium">Inspection #{createdId} created for {vehicleNumber}. Upload evidence photos below.</p>
+              <p className={`text-sm font-medium ${createMutation.data?.data?.hasFails ? 'text-red-600' : 'text-emerald-600'}`}>
+                Inspection #{createdId} {createMutation.data?.data?.hasFails ? 'submitted with failures' : 'passed'} for {vehicleNumber}.
+              </p>
+
+              {createMutation.data?.data?.hasFails && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+                  <p className="text-sm font-medium text-red-700">Inspection has failed checks</p>
+                  <p className="text-xs text-red-600 mt-1">If damage found, report it for workshop/recovery action.</p>
+                  <a
+                    href="/recoveries"
+                    className="mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                  >
+                    Report Damage / Breakdown
+                  </a>
+                </div>
+              )}
+
+              <p className="text-xs text-neutral-500">Upload evidence photos below.</p>
               <PhotoUpload
                 vehicleId={undefined}
                 category="inspection"
