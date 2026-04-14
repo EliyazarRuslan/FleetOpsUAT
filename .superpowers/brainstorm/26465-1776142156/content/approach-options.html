@@ -1,0 +1,67 @@
+<h2>Command Center Redesign — Approach</h2>
+<p class="subtitle">Based on deep analysis of GBCR Detailing List Excel. Each day has 5 sections: 3 time slots (09:30, 11:30, 13:30) + Returns + Breakdowns. Day 1 had 77 jobs across 12 PICs.</p>
+
+<div class="section">
+  <h3>What the Excel actually is</h3>
+  <div class="mockup">
+    <div class="mockup-header">Current Excel Layout (Day Sheet)</div>
+    <div class="mockup-body" style="font-size:12px; line-height:1.6; font-family:monospace; padding:16px;">
+      <div style="background:#c6efce;padding:6px 12px;margin-bottom:4px;border-radius:4px"><strong>AVAILABLE CCR: 14</strong> &nbsp;&nbsp; UNAVAILABLE: 3 &nbsp;&nbsp; BREAKDOWN: 2</div>
+      <div style="background:#ffd966;padding:4px 12px;margin-bottom:2px;border-radius:4px;font-weight:bold">0930hrs to 1000hrs</div>
+      <div style="padding:2px 12px">1. PV | Jackson | SLX6186P | Open Rental | ST customer</div>
+      <div style="padding:2px 12px">2. PV | Effendy | SML4393Y → SMS1415B | Servicing + LTA | DPS Pandan</div>
+      <div style="padding:2px 12px">3. CV | Alice | YQ3731T | Close rental | Canter pickup</div>
+      <div style="padding:2px 12px;color:#999">... 9 more jobs</div>
+      <div style="background:#ffd966;padding:4px 12px;margin:8px 0 2px;border-radius:4px;font-weight:bold">1130hrs - 1200hrs</div>
+      <div style="padding:2px 12px">1. PV | Evelyn | SNZ8619K | Open rental | Opel Corsa-E</div>
+      <div style="padding:2px 12px;color:#999">... 10 more jobs</div>
+      <div style="background:#ffd966;padding:4px 12px;margin:8px 0 2px;border-radius:4px;font-weight:bold">1330hrs - 1400hrs</div>
+      <div style="padding:2px 12px;color:#999">... 17 jobs (bulk Shirleen batch)</div>
+      <div style="background:#d9e2f3;padding:4px 12px;margin:8px 0 2px;border-radius:4px;font-weight:bold">TO RETURN VEHICLES ONLY — 33 jobs</div>
+      <div style="padding:2px 12px;color:#999">Pitstop close rentals, workshop send-ins, returns...</div>
+      <div style="background:#f4cccc;padding:4px 12px;margin:8px 0 2px;border-radius:4px;font-weight:bold">BREAKDOWN JOBS — 4 urgent</div>
+      <div style="padding:2px 12px;color:#999">Unplanned breakdowns added during day</div>
+    </div>
+  </div>
+</div>
+
+<h3>Pick a design direction</h3>
+<p class="subtitle">Click the one that feels right for your team's workflow</p>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Time-Slot Sections (Excel-like)</h3>
+      <p>Single scrollable page with 5 sections matching Excel layout. Each section has editable job rows. <strong>Most familiar</strong> to current users. Risk: long page, returns dominate.</p>
+      <div class="pros-cons" style="margin-top:8px">
+        <div class="pros"><h4>Pros</h4><ul><li>Zero learning curve — same mental model</li><li>See everything at once (scroll)</li><li>Easy compare across slots</li></ul></div>
+        <div class="cons"><h4>Cons</h4><ul><li>Returns section (33 jobs) pushes breakdowns far down</li><li>No progress tracking (Excel doesn't have it either)</li><li>Gets overwhelming on busy days</li></ul></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Time-Slot Tabs + Compact Cards</h3>
+      <p>Tab bar: <strong>09:30 | 11:30 | 13:30 | Returns | Breakdowns</strong>. Each tab shows that slot's jobs. Summary strip always visible. Breakdowns tab gets red alert badge. <strong>Recommended.</strong></p>
+      <div class="pros-cons" style="margin-top:8px">
+        <div class="pros"><h4>Pros</h4><ul><li>Focused view per slot — less cognitive load</li><li>Breakdowns always visible via badge (never buried)</li><li>Summary bar shows all-slot overview at once</li><li>Editable cards per job — same fields as Excel</li></ul></div>
+        <div class="cons"><h4>Cons</h4><ul><li>Can't see all slots simultaneously (mitigated by summary strip)</li><li>Slight learning curve (tabs vs scroll)</li></ul></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>Kanban Board (Status Columns)</h3>
+      <p>Columns: Pending → In Progress → Completed. Swimlanes by time slot. Drag cards to change status. Most "modern" but <strong>unfamiliar to ops teams</strong>.</p>
+      <div class="pros-cons" style="margin-top:8px">
+        <div class="pros"><h4>Pros</h4><ul><li>Visual progress — see what's done vs pending</li><li>Drag-and-drop feels interactive</li><li>Modern ops dashboard aesthetic</li></ul></div>
+        <div class="cons"><h4>Cons</h4><ul><li>Completely different from Excel — big training burden</li><li>Horizontal scrolling on mobile</li><li>Loses time-based scanning coordinators are trained on</li></ul></div>
+      </div>
+    </div>
+  </div>
+</div>

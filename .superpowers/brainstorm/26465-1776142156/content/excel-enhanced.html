@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Enhanced Excel Layout — Mockup</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f8f9fa; color: #1a1a2e; }
+
+  .page { max-width: 1400px; margin: 0 auto; padding: 16px; }
+
+  /* Header bar */
+  .header-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: #1a1a2e; color: white; padding: 12px 20px; border-radius: 16px;
+    margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .header-bar h1 { font-size: 18px; font-weight: 700; }
+  .header-bar .date-nav { display: flex; align-items: center; gap: 8px; }
+  .header-bar .date-nav button { background: rgba(255,255,255,0.1); border: none; color: white; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  .header-bar .date-nav button:hover { background: rgba(255,255,255,0.2); }
+  .header-bar .date-nav .current { font-weight: 700; font-size: 15px; }
+
+  /* Summary strip */
+  .summary-strip {
+    display: flex; gap: 8px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 4px;
+  }
+  .summary-chip {
+    background: white; border: 1px solid #e5e7eb; border-radius: 12px; padding: 8px 16px;
+    min-width: 120px; text-align: center; flex-shrink: 0;
+  }
+  .summary-chip .num { font-size: 22px; font-weight: 700; }
+  .summary-chip .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: #888; margin-top: 2px; }
+  .summary-chip.active { border-color: #ca8a04; background: #fefce8; }
+  .summary-chip.danger { border-color: #dc2626; background: #fff1f2; }
+
+  /* PIC filter */
+  .pic-bar {
+    display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; align-items: center;
+  }
+  .pic-bar .label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: #888; margin-right: 4px; }
+  .pic-chip { padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; border: 1px solid #e5e7eb; cursor: pointer; background: white; }
+  .pic-chip:hover { background: #f3f4f6; }
+  .pic-chip.active { background: #1a1a2e; color: white; border-color: #1a1a2e; }
+  .pic-chip .count { opacity: 0.6; margin-left: 2px; }
+
+  /* BREAKDOWNS PINNED AT TOP */
+  .breakdown-banner {
+    background: #fff1f2; border: 2px solid #fca5a5; border-radius: 12px; padding: 12px 16px;
+    margin-bottom: 12px; display: flex; align-items: center; gap: 12px;
+  }
+  .breakdown-banner .icon { width: 36px; height: 36px; background: #dc2626; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 16px; }
+  .breakdown-banner .info { flex: 1; }
+  .breakdown-banner .info h3 { font-size: 13px; font-weight: 700; color: #dc2626; }
+  .breakdown-banner .info p { font-size: 12px; color: #991b1b; margin-top: 2px; }
+
+  /* Time slot section */
+  .slot-section { margin-bottom: 16px; }
+  .slot-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: #fefce8; border: 1px solid #fde68a; padding: 8px 16px; border-radius: 10px;
+    margin-bottom: 4px; cursor: pointer;
+  }
+  .slot-header h2 { font-size: 14px; font-weight: 700; color: #92400e; }
+  .slot-header .meta { font-size: 11px; color: #a16207; display: flex; gap: 12px; }
+  .slot-header .meta span { display: flex; align-items: center; gap: 4px; }
+
+  .slot-header.returns { background: #eff6ff; border-color: #bfdbfe; }
+  .slot-header.returns h2 { color: #1e40af; }
+  .slot-header.returns .meta { color: #3b82f6; }
+
+  /* Job table */
+  .job-table { width: 100%; border-collapse: collapse; font-size: 12px; background: white; border-radius: 0 0 10px 10px; overflow: hidden; border: 1px solid #e5e7eb; border-top: none; }
+  .job-table th { background: #f9fafb; padding: 6px 10px; text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #888; font-weight: 600; border-bottom: 1px solid #e5e7eb; white-space: nowrap; }
+  .job-table td { padding: 8px 10px; border-bottom: 1px solid #f3f4f6; vertical-align: top; }
+  .job-table tr:hover { background: #fafafa; }
+  .job-table tr:last-child td { border-bottom: none; }
+
+  /* Cell styles */
+  .vehicle-num { font-weight: 700; color: #1a1a2e; cursor: pointer; }
+  .vehicle-num:hover { text-decoration: underline; }
+  .type-badge { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 10px; font-weight: 600; }
+  .type-pv { background: #e0e7ff; color: #4338ca; }
+  .type-cv { background: #ccfbf1; color: #0d9488; }
+  .replacement { color: #7c3aed; font-weight: 600; }
+  .replacement::before { content: '→ '; color: #a78bfa; }
+  .pic-name { background: #f3f4f6; padding: 2px 8px; border-radius: 6px; font-weight: 500; display: inline-block; }
+  .scope-tag { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 10px; font-weight: 600; margin-right: 4px; }
+  .scope-open { background: #dcfce7; color: #166534; }
+  .scope-close { background: #fee2e2; color: #991b1b; }
+  .scope-svc { background: #dbeafe; color: #1e40af; }
+  .scope-lta { background: #fef3c7; color: #92400e; }
+  .scope-bd { background: #fca5a5; color: #991b1b; }
+  .scope-other { background: #f3f4f6; color: #666; }
+  .remark { font-size: 11px; color: #b45309; background: #fef3c7; padding: 1px 6px; border-radius: 4px; display: inline-block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .workshop { font-size: 11px; color: #059669; }
+  .status-badge { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 10px; font-weight: 600; cursor: pointer; }
+  .status-pending { background: #1a1a2e; color: white; }
+  .status-progress { background: #0284c7; color: white; }
+  .status-done { background: #16a34a; color: white; }
+  .status-cancelled { background: #dc2626; color: white; }
+
+  .add-btn { background: none; border: 1px dashed #d1d5db; border-radius: 8px; padding: 6px 12px; font-size: 11px; color: #999; cursor: pointer; width: 100%; margin-top: 4px; }
+  .add-btn:hover { background: #f9fafb; border-color: #999; color: #666; }
+
+  /* Manpower bar */
+  .manpower-bar {
+    display: flex; gap: 8px; align-items: center; font-size: 11px; color: #666; margin-bottom: 12px;
+    background: white; border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px 16px;
+  }
+  .manpower-bar strong { color: #1a1a2e; }
+  .manpower-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot-avail { background: #16a34a; }
+  .dot-busy { background: #f59e0b; }
+  .dot-off { background: #d1d5db; }
+
+  .note { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 12px 16px; font-size: 12px; color: #92400e; margin-top: 16px; }
+  .note strong { color: #78350f; }
+
+  .improvement { display: inline-block; background: #dcfce7; color: #166534; font-size: 9px; font-weight: 700; padding: 1px 6px; border-radius: 4px; vertical-align: middle; margin-left: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <div class="header-bar">
+    <h1>GBCR Movement Detail</h1>
+    <div class="date-nav">
+      <button>◀ 31 Mar</button>
+      <span class="current">📅 Tuesday, 1 April 2026</span>
+      <button>2 Apr ▶</button>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button style="background:rgba(255,255,255,0.15);border:none;color:white;padding:6px 14px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">+ Add Job</button>
+      <button style="background:rgba(255,255,255,0.15);border:none;color:white;padding:6px 14px;border-radius:8px;font-size:12px;cursor:pointer">Slot Check</button>
+    </div>
+  </div>
+
+  <!-- MANPOWER BAR — NEW vs Excel -->
+  <div class="manpower-bar">
+    <strong>CCR Availability:</strong>
+    <span class="manpower-dot dot-avail"></span> <strong>8.5</strong> actual
+    <span style="color:#d1d5db">|</span>
+    <span class="manpower-dot dot-busy"></span> 14 projected
+    <span style="color:#d1d5db">|</span>
+    PICs today: Jackson, Effendy, Alice, Kevin, Shirleen, Rick, Sam, MD, Evelyn, Elynn, Lucia, Regina
+    <span class="improvement">NEW</span>
+  </div>
+
+  <!-- SUMMARY STRIP -->
+  <div class="summary-strip">
+    <div class="summary-chip active">
+      <div class="num">12</div>
+      <div class="label">09:30 Slot</div>
+    </div>
+    <div class="summary-chip">
+      <div class="num">11</div>
+      <div class="label">11:30 Slot</div>
+    </div>
+    <div class="summary-chip">
+      <div class="num">17</div>
+      <div class="label">13:30 Slot</div>
+    </div>
+    <div class="summary-chip">
+      <div class="num">33</div>
+      <div class="label">Returns</div>
+    </div>
+    <div class="summary-chip danger">
+      <div class="num" style="color:#dc2626">4</div>
+      <div class="label" style="color:#dc2626">Breakdowns</div>
+    </div>
+    <div class="summary-chip">
+      <div class="num">77</div>
+      <div class="label">Total Jobs</div>
+    </div>
+  </div>
+
+  <!-- PIC FILTER BAR — NEW -->
+  <div class="pic-bar">
+    <span class="label">Filter PIC:</span>
+    <span class="pic-chip active">All</span>
+    <span class="pic-chip">Jackson <span class="count">(15)</span></span>
+    <span class="pic-chip">Effendy <span class="count">(8)</span></span>
+    <span class="pic-chip">Alice <span class="count">(10)</span></span>
+    <span class="pic-chip">Kevin <span class="count">(9)</span></span>
+    <span class="pic-chip">Shirleen <span class="count">(16)</span></span>
+    <span class="pic-chip">Rick <span class="count">(11)</span></span>
+    <span class="pic-chip">MD <span class="count">(5)</span></span>
+    <span class="pic-chip">Sam <span class="count">(3)</span></span>
+    <span class="improvement">NEW</span>
+  </div>
+
+  <!-- BREAKDOWNS PINNED AT TOP — NEW -->
+  <div class="breakdown-banner">
+    <div class="icon">4</div>
+    <div class="info">
+      <h3>BREAKDOWN JOBS — Pinned (was buried at bottom in Excel)</h3>
+      <p>GBJ1563J (BD, Camel) • SMD3375Z (Mr Fan) • SNL9864K (Musa) • GBM6260J (Ifran)</p>
+    </div>
+    <button style="background:#dc2626;color:white;border:none;padding:6px 14px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer">View All →</button>
+    <span class="improvement">MOVED TO TOP</span>
+  </div>
+
+  <!-- TIME SLOT 1: 0930 -->
+  <div class="slot-section">
+    <div class="slot-header">
+      <h2>0930hrs to 1000hrs</h2>
+      <div class="meta">
+        <span>12 jobs</span>
+        <span>7 PICs</span>
+        <span style="color:#16a34a">● 3 done</span>
+        <span style="color:#0284c7">● 4 in progress</span>
+        <span>● 5 pending</span>
+        <span class="improvement">LIVE STATUS</span>
+      </div>
+    </div>
+    <table class="job-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Type</th>
+          <th>PIC</th>
+          <th>Vehicle</th>
+          <th>Repl</th>
+          <th>Customer / Company</th>
+          <th>Job Scope</th>
+          <th>Workshop</th>
+          <th>Remarks</th>
+          <th>Status <span class="improvement">NEW</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td><span class="type-badge type-pv">PV</span></td>
+          <td><span class="pic-name">Jackson</span></td>
+          <td><span class="vehicle-num">SLX6186P</span></td>
+          <td>—</td>
+          <td>ERVINA / ST</td>
+          <td><span class="scope-tag scope-open">Open Rental</span></td>
+          <td>—</td>
+          <td>—</td>
+          <td><span class="status-badge status-done">DONE ✓</span></td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td><span class="type-badge type-pv">PV</span></td>
+          <td><span class="pic-name">Effendy</span></td>
+          <td><span class="vehicle-num">SML4393Y</span></td>
+          <td><span class="replacement">SMS1415B</span></td>
+          <td>Alan / SATOMAS PTE LTD</td>
+          <td><span class="scope-tag scope-svc">SVC</span> <span class="scope-tag scope-lta">LTA</span></td>
+          <td><span class="workshop">DPS Pandan</span></td>
+          <td><span class="remark">WA 26/3</span></td>
+          <td><span class="status-badge status-progress">IN PROGRESS</span></td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td><span class="type-badge type-cv">CV</span></td>
+          <td><span class="pic-name">Charmaine</span></td>
+          <td><span class="vehicle-num">GBM9136R</span></td>
+          <td><span class="replacement">CITROEN</span></td>
+          <td>Jimmy Yong / STARHUB</td>
+          <td><span class="scope-tag scope-close">Close Rental</span></td>
+          <td>—</td>
+          <td>—</td>
+          <td><span class="status-badge status-pending">PENDING ▾</span></td>
+        </tr>
+        <tr>
+          <td>4</td>
+          <td><span class="type-badge type-pv">PV</span></td>
+          <td><span class="pic-name">Alice</span></td>
+          <td><span class="vehicle-num">YQ3731T</span></td>
+          <td>—</td>
+          <td>Mr Peng / GOH</td>
+          <td><span class="scope-tag scope-close">Close Rental</span></td>
+          <td>—</td>
+          <td>—</td>
+          <td><span class="status-badge status-progress">IN PROGRESS</span></td>
+        </tr>
+        <tr>
+          <td>5</td>
+          <td><span class="type-badge type-pv">PV</span></td>
+          <td><span class="pic-name">Kevin</span></td>
+          <td><span class="vehicle-num">SNL1621Y</span></td>
+          <td>—</td>
+          <td>Mr Kang</td>
+          <td><span class="scope-tag scope-svc">SVC month due</span></td>
+          <td>—</td>
+          <td>—</td>
+          <td><span class="status-badge status-pending">PENDING ▾</span></td>
+        </tr>
+        <tr style="color:#999">
+          <td colspan="10" style="text-align:center;font-style:italic;padding:4px">... 7 more jobs in this slot</td>
+        </tr>
+      </tbody>
+    </table>
+    <button class="add-btn">+ Add job to 09:30 slot</button>
+  </div>
+
+  <!-- TIME SLOT 2: 1130 -->
+  <div class="slot-section">
+    <div class="slot-header">
+      <h2>1130hrs - 1200hrs</h2>
+      <div class="meta">
+        <span>11 jobs</span>
+        <span>8 PICs</span>
+        <span>● 11 pending</span>
+      </div>
+    </div>
+    <table class="job-table">
+      <thead>
+        <tr>
+          <th>#</th><th>Type</th><th>PIC</th><th>Vehicle</th><th>Repl</th><th>Customer / Company</th><th>Job Scope</th><th>Workshop</th><th>Remarks</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td><span class="type-badge type-pv">PV</span></td>
+          <td><span class="pic-name">Evelyn</span></td>
+          <td><span class="vehicle-num">SNZ8619K</span></td>
+          <td>—</td>
+          <td>Calvin</td>
+          <td><span class="scope-tag scope-open">Open Rental</span></td>
+          <td>—</td>
+          <td>—</td>
+          <td><span class="status-badge status-pending">PENDING ▾</span></td>
+        </tr>
+        <tr style="color:#999"><td colspan="10" style="text-align:center;font-style:italic;padding:4px">... 10 more jobs</td></tr>
+      </tbody>
+    </table>
+    <button class="add-btn">+ Add job to 11:30 slot</button>
+  </div>
+
+  <!-- RETURNS SECTION -->
+  <div class="slot-section">
+    <div class="slot-header returns">
+      <h2>To Return Vehicles Only</h2>
+      <div class="meta">
+        <span>33 jobs</span>
+        <span style="color:#16a34a">● 8 done</span>
+        <span style="color:#0284c7">● 12 in progress</span>
+        <span>● 13 pending</span>
+        <span class="improvement">PROGRESS BAR</span>
+      </div>
+    </div>
+    <div style="height:4px;background:#e5e7eb;border-radius:2px;margin:0 0 4px">
+      <div style="height:4px;background:linear-gradient(90deg,#16a34a 24%,#0284c7 24%,#0284c7 60%,#e5e7eb 60%);border-radius:2px"></div>
+    </div>
+    <table class="job-table">
+      <thead>
+        <tr>
+          <th>#</th><th>Type</th><th>PIC</th><th>Vehicle</th><th>Repl</th><th>Customer / Company</th><th>Job Scope</th><th>Workshop</th><th>Remarks</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td><span class="type-badge type-pv">PV</span></td>
+          <td><span class="pic-name">Effendy</span></td>
+          <td><span class="vehicle-num">SNR3106Z</span></td>
+          <td>—</td>
+          <td>Ronald</td>
+          <td><span class="scope-tag scope-close">Close Rental</span></td>
+          <td>—</td>
+          <td>—</td>
+          <td><span class="status-badge status-done">DONE ✓</span></td>
+        </tr>
+        <tr style="color:#999"><td colspan="10" style="text-align:center;font-style:italic;padding:4px">... 32 more return jobs (collapsible)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- IMPROVEMENTS NOTE -->
+  <div class="note">
+    <strong>What's better than Excel:</strong><br>
+    ✅ <strong>Breakdowns pinned at top</strong> — never buried below 33 returns<br>
+    ✅ <strong>Live status per job</strong> — PENDING → IN PROGRESS → DONE (Excel has none)<br>
+    ✅ <strong>PIC filter bar</strong> — click "Jackson" to see only his jobs (Excel: Ctrl+F)<br>
+    ✅ <strong>Manpower bar</strong> — projected vs actual CCR availability (was separate Manpower tab)<br>
+    ✅ <strong>Progress per section</strong> — "3 done, 4 in progress, 5 pending" (Excel: count manually)<br>
+    ✅ <strong>Date navigation</strong> — ◀ ▶ replaces clicking between 31 Excel tabs<br>
+    ✅ <strong>Status change</strong> — click status badge to transition (Excel: no status tracking)<br>
+    ✅ <strong>Vehicle link</strong> — click plate to see Fleet detail drawer (Excel: switch to different file)<br>
+    ✅ <strong>Replacement highlight</strong> — purple replacement vehicle visible inline<br>
+    ✅ <strong>Job scope tags</strong> — color-coded Open/Close/SVC/LTA/BD (Excel: free text)<br>
+    ✅ <strong>Add job per slot</strong> — button at bottom of each section<br>
+    ✅ <strong>15s auto-refresh</strong> — no manual reload needed<br>
+    ✅ <strong>Collapsible sections</strong> — collapse Returns when focusing on morning work<br>
+  </div>
+
+</div>
+</body>
+</html>
