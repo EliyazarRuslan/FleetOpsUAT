@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { db } from '@/server/db';
+import { createIncentiveForJob } from '@/server/incentives';
 import { z } from 'zod';
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
@@ -61,6 +62,11 @@ export async function PATCH(
           eventSummary: `Job ${existing.title.slice(0, 80)}: ${existing.status} → ${parsed.data.status}`,
         },
       });
+    }
+
+    // Auto-create incentive on completion
+    if (parsed.data.status === 'COMPLETED' && existing.coordinatorName) {
+      await createIncentiveForJob(id, existing.coordinatorName, existing.jobType).catch(() => {});
     }
 
     return NextResponse.json({ success: true, data: updated });

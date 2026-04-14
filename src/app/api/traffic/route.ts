@@ -39,6 +39,17 @@ export async function GET(request: NextRequest) {
       byPic.get(pic)!.push(j);
     }
 
+    // Incentives earned today per driver
+    const todayIncentives = await db.incentive.groupBy({
+      by: ['driverName'],
+      where: { earnedAt: { gte: dayStart, lt: dayEnd } },
+      _sum: { amount: true },
+      _count: { id: true },
+    });
+    const incentiveMap = new Map(
+      todayIncentives.map((i) => [i.driverName, { earned: i._sum.amount ?? 0, count: i._count.id }]),
+    );
+
     const drivers = [...byPic.entries()]
       .map(([name, driverJobs]) => ({
         name,
@@ -46,6 +57,7 @@ export async function GET(request: NextRequest) {
         completed: driverJobs.filter((j) => j.status === 'COMPLETED').length,
         inProgress: driverJobs.filter((j) => j.status === 'IN_PROGRESS').length,
         pending: driverJobs.filter((j) => j.status === 'PENDING').length,
+        incentiveEarned: incentiveMap.get(name)?.earned ?? 0,
         jobs: driverJobs.map((j) => ({
           id: j.id,
           title: j.title,

@@ -308,6 +308,23 @@ model Photo {
   @@index([breakdownCaseId], map: "idx_photos_breakdown")
 }
 
+model Incentive {
+  id            String   @id @default(cuid()) @db.NVarChar(100)
+  driverName    String   @map("driver_name") @db.NVarChar(255)
+  jobId         String?  @map("job_id") @db.NVarChar(100)
+  jobType       String   @map("job_type") @db.NVarChar(50)
+  amount        Float    @default(0)
+  status        String   @default("PENDING") @db.NVarChar(32)
+  earnedAt      DateTime @default(now()) @map("earned_at") @db.DateTime2
+  paidAt        DateTime? @map("paid_at") @db.DateTime2
+  notes         String?  @db.NVarChar(500)
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  @@map("fc_incentives")
+  @@index([driverName, earnedAt], map: "idx_fc_incentives_driver_earned")
+  @@index([status], map: "idx_fc_incentives_status")
+}
+
 model ImportBatch {
   id              String    @id @default(cuid()) @db.NVarChar(100)
   source          String    @db.NVarChar(50)

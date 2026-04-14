@@ -31,6 +31,7 @@ interface Driver {
   name: string;
   totalJobs: number;
   completed: number;
+  incentiveEarned: number;
   inProgress: number;
   pending: number;
   jobs: DriverJob[];
@@ -143,7 +144,10 @@ export default function TrafficPage() {
                     </div>
                     <div>
                       <p className="font-semibold text-charcoal">{driver.name}</p>
-                      <p className="text-xs text-neutral-500">{driver.totalJobs} jobs • {completionPct}% done</p>
+                      <p className="text-xs text-neutral-500">
+                        {driver.totalJobs} jobs • {completionPct}% done
+                        {driver.incentiveEarned > 0 && <span className="ml-1 text-emerald-600 font-medium">${driver.incentiveEarned}</span>}
+                      </p>
                     </div>
                   </div>
                   <div className="flex gap-1.5">
