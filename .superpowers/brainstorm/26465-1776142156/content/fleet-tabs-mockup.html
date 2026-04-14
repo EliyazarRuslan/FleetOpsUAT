@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fleet Module — Tabbed Sub-Modules Mockup</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f8f9fa; color: #1a1a2e; }
+  .page { max-width: 1400px; margin: 0 auto; padding: 16px; }
+
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .header h1 { font-size: 22px; font-weight: 700; }
+  .header .meta { font-size: 13px; color: #888; }
+  .header .actions { display: flex; gap: 8px; }
+  .header .actions button { padding: 8px 16px; border-radius: 10px; border: none; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .btn-primary { background: #1a1a2e; color: white; }
+  .btn-secondary { background: white; border: 1px solid #e5e7eb !important; color: #1a1a2e; }
+
+  /* Tab bar */
+  .tab-bar {
+    display: flex; gap: 2px; background: #f3f4f6; border-radius: 12px; padding: 3px;
+    overflow-x: auto; margin-bottom: 16px;
+  }
+  .tab {
+    padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: 600;
+    white-space: nowrap; cursor: pointer; transition: all 0.15s;
+    color: #666; position: relative;
+  }
+  .tab:hover { background: white; color: #1a1a2e; }
+  .tab.active { background: white; color: #1a1a2e; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .tab .badge {
+    display: inline-block; min-width: 18px; text-align: center;
+    padding: 0 5px; border-radius: 8px; font-size: 10px; font-weight: 700;
+    margin-left: 4px;
+  }
+  .badge-count { background: #e5e7eb; color: #666; }
+  .badge-alert { background: #dc2626; color: white; }
+  .badge-warn { background: #f59e0b; color: white; }
+  .badge-ok { background: #16a34a; color: white; }
+
+  /* Content area */
+  .tab-content { background: white; border-radius: 12px; border: 1px solid #e5e7eb; overflow: hidden; }
+
+  /* Filter bar */
+  .filter-bar { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #f3f4f6; flex-wrap: wrap; align-items: center; }
+  .filter-bar input, .filter-bar select {
+    height: 34px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 0 10px;
+    font-size: 12px; outline: none;
+  }
+  .filter-bar input:focus, .filter-bar select:focus { border-color: #1a1a2e; }
+  .filter-bar input { width: 240px; }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { background: #fafafa; padding: 8px 10px; text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #888; font-weight: 600; border-bottom: 1px solid #e5e7eb; white-space: nowrap; position: sticky; top: 0; z-index: 1; }
+  td { padding: 7px 10px; border-bottom: 1px solid #f5f5f5; }
+  tr:hover { background: #fafafa; }
+
+  .vn { font-weight: 700; color: #1a1a2e; cursor: pointer; }
+  .vn:hover { text-decoration: underline; }
+  .badge-sm { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 10px; font-weight: 600; }
+  .pv { background: #e0e7ff; color: #4338ca; }
+  .cv { background: #ccfbf1; color: #0d9488; }
+  .overdue { background: #fee2e2; color: #dc2626; }
+  .due-soon { background: #fef3c7; color: #d97706; }
+  .not-due { background: #dcfce7; color: #166534; }
+  .svc-due { background: #ffedd5; color: #ea580c; }
+  .done { background: #dcfce7; color: #166534; }
+  .pending { background: #fef3c7; color: #d97706; }
+  .na { color: #d1d5db; }
+
+  .section-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: #999; padding: 12px 16px 4px; }
+
+  /* Summary cards */
+  .summary-row { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #f3f4f6; overflow-x: auto; }
+  .summary-card { padding: 8px 14px; border-radius: 10px; border: 1px solid #e5e7eb; min-width: 110px; text-align: center; flex-shrink: 0; }
+  .summary-card .num { font-size: 20px; font-weight: 700; }
+  .summary-card .label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.1em; color: #888; margin-top: 2px; }
+
+  .improvement { display: inline-block; background: #dcfce7; color: #166534; font-size: 8px; font-weight: 700; padding: 1px 5px; border-radius: 3px; vertical-align: middle; margin-left: 3px; text-transform: uppercase; }
+
+  .note { background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 12px 16px; font-size: 12px; color: #92400e; margin-top: 16px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div>
+      <h1>Fleet Management</h1>
+      <p class="meta">1,579 vehicles • 12 sub-modules from CCE Fleet Listing Excel</p>
+    </div>
+    <div class="actions">
+      <button class="btn-secondary">Export ↓</button>
+      <button class="btn-primary">+ Add Vehicle</button>
+    </div>
+  </div>
+
+  <!-- TAB BAR — Each tab = Excel sheet -->
+  <div class="tab-bar">
+    <div class="tab active">Fleet Listing <span class="badge badge-count">1,579</span></div>
+    <div class="tab">LTA Inspection <span class="badge badge-warn">65</span></div>
+    <div class="tab">Accidents <span class="badge badge-alert">143</span></div>
+    <div class="tab">VEP <span class="badge badge-count">1,599</span></div>
+    <div class="tab">OBU <span class="badge badge-count">1,653</span></div>
+    <div class="tab">MY VEP <span class="badge badge-count">932</span></div>
+    <div class="tab">Vehicle Keys <span class="badge badge-count">1,596</span></div>
+    <div class="tab">Car Track <span class="badge badge-count">268</span></div>
+    <div class="tab">AVP <span class="badge badge-warn">67</span></div>
+    <div class="tab">Recalls <span class="badge badge-alert">32</span></div>
+    <div class="tab">CCE Assignment <span class="badge badge-count">49</span></div>
+    <div class="tab">FMP / Servicing <span class="badge badge-count">439</span></div>
+    <div class="tab">OverDue Summary <span class="badge badge-alert">📊</span></div>
+  </div>
+
+  <!-- FLEET LISTING TAB (active) -->
+  <div class="tab-content">
+    <!-- Summary strip -->
+    <div class="summary-row">
+      <div class="summary-card">
+        <div class="num">1,579</div><div class="label">Total Fleet</div>
+      </div>
+      <div class="summary-card" style="border-color:#dc2626;background:#fff5f5">
+        <div class="num" style="color:#dc2626">20</div><div class="label">Overdue</div>
+      </div>
+      <div class="summary-card" style="border-color:#f59e0b;background:#fffbeb">
+        <div class="num" style="color:#d97706">34</div><div class="label">Svc Due</div>
+      </div>
+      <div class="summary-card" style="border-color:#f59e0b;background:#fffbeb">
+        <div class="num" style="color:#d97706">56</div><div class="label">Due Soon</div>
+      </div>
+      <div class="summary-card">
+        <div class="num" style="color:#16a34a">1,469</div><div class="label">Not Due</div>
+      </div>
+      <div class="summary-card">
+        <div class="num">1,105</div><div class="label">PV</div>
+      </div>
+      <div class="summary-card">
+        <div class="num">471</div><div class="label">CV</div>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="filter-bar">
+      <input type="text" placeholder="Search plate, model, CCE, customer..." />
+      <select><option>All types</option><option>PV</option><option>CV</option></select>
+      <select><option>All servicing</option><option>4. Overdue</option><option>3. Svc Due</option><option>2. Due Soon</option><option>1. Not Due</option></select>
+      <select><option>All CCE</option><option>Rick-EY</option><option>Alice-Rtan</option><option>Sam-E</option></select>
+      <select><option>All workshops</option><option>DPS/C&C</option><option>PML</option><option>Republic Auto</option></select>
+      <span class="improvement">FILTERS</span>
+    </div>
+
+    <!-- Table — matching Excel's 55 columns, key ones visible -->
+    <div style="overflow-x:auto;max-height:500px;overflow-y:auto">
+      <table>
+        <thead>
+          <tr>
+            <th>Vehicle</th>
+            <th>Customer</th>
+            <th>Model</th>
+            <th>Type</th>
+            <th>CCE</th>
+            <th>Workshop</th>
+            <th>SVC Alert <span class="improvement">LIVE</span></th>
+            <th>Days to Due</th>
+            <th>Last SVC</th>
+            <th>Next SVC</th>
+            <th>LTA <span class="improvement">LINKED</span></th>
+            <th>VEP</th>
+            <th>OBU</th>
+            <th>Accident <span class="improvement">LINKED</span></th>
+            <th>COE End</th>
+            <th>Age</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="vn">SNU8247B</span></td>
+            <td>TAIHAN CABLE</td>
+            <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">KIA SORENTO 1.6A HEV SX</td>
+            <td><span class="badge-sm pv">PV</span></td>
+            <td>Rick-EY</td>
+            <td>DPS/C&C</td>
+            <td><span class="badge-sm overdue">4. Overdue</span></td>
+            <td style="color:#dc2626;font-weight:700">-41d</td>
+            <td>27 Aug 25</td>
+            <td>27 Feb 26</td>
+            <td><span class="na">—</span></td>
+            <td><span class="badge-sm done">Done</span></td>
+            <td>Agent</td>
+            <td><span class="na">—</span></td>
+            <td>2035</td>
+            <td>1.3y</td>
+          </tr>
+          <tr>
+            <td><span class="vn">SNG7367T</span></td>
+            <td>KIM BYUNGSOO</td>
+            <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">HYUNDAI CN7 AVANTE 1.6</td>
+            <td><span class="badge-sm pv">PV</span></td>
+            <td>Rick-EY</td>
+            <td>Any Workshop</td>
+            <td><span class="badge-sm overdue">4. Overdue</span></td>
+            <td style="color:#dc2626;font-weight:700">-33d</td>
+            <td>7 Jul 25</td>
+            <td>7 Mar 26</td>
+            <td><span class="na">—</span></td>
+            <td><span class="badge-sm done">Done</span></td>
+            <td>—</td>
+            <td><span class="na">—</span></td>
+            <td>2032</td>
+            <td>3.6y</td>
+          </tr>
+          <tr>
+            <td><span class="vn">SNG4310B</span></td>
+            <td>HSBC ELECTRONIC</td>
+            <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">HYUNDAI CN7 AVANTE 1.6</td>
+            <td><span class="badge-sm pv">PV</span></td>
+            <td>Rick-EY</td>
+            <td>DPS/C&C</td>
+            <td><span class="badge-sm overdue">4. Overdue</span></td>
+            <td style="color:#dc2626;font-weight:700">-31d</td>
+            <td>10 Sep 25</td>
+            <td>10 Mar 26</td>
+            <td><span class="na">—</span></td>
+            <td><span class="badge-sm done">Done</span></td>
+            <td>Agent</td>
+            <td><span class="na">—</span></td>
+            <td>2032</td>
+            <td>3.6y</td>
+          </tr>
+          <tr>
+            <td><span class="vn">SLN7122U</span></td>
+            <td>FORTIS CONSTRUCTION</td>
+            <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">HONDA VEZEL HYBRID 1.5X</td>
+            <td><span class="badge-sm pv">PV</span></td>
+            <td>Alice-Rtan</td>
+            <td>DPS/C&C</td>
+            <td><span class="badge-sm not-due">1. Not Due</span></td>
+            <td style="color:#16a34a">244d</td>
+            <td>4 Apr 26</td>
+            <td>4 Dec 26</td>
+            <td><span class="badge-sm pending">Arranged</span></td>
+            <td><span class="badge-sm done">Done</span></td>
+            <td>Indeco</td>
+            <td><span class="na">—</span></td>
+            <td>2027</td>
+            <td>8.9y</td>
+          </tr>
+          <tr>
+            <td><span class="vn">GBF9915X</span></td>
+            <td>IDLE</td>
+            <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">TOYOTA HIACE VAN TURBO</td>
+            <td><span class="badge-sm cv">CV</span></td>
+            <td>Rick-Idle</td>
+            <td>DPS/C&C</td>
+            <td><span class="badge-sm due-soon">2. Due Soon</span></td>
+            <td style="color:#d97706">18d</td>
+            <td>28 Oct 25</td>
+            <td>28 Apr 26</td>
+            <td><span class="badge-sm done">Passed</span></td>
+            <td><span class="badge-sm done">Done</span></td>
+            <td>DPS</td>
+            <td><span class="na">—</span></td>
+            <td>2029</td>
+            <td>6.5y</td>
+          </tr>
+          <tr style="color:#bbb"><td colspan="16" style="text-align:center;font-style:italic;padding:6px">... 1,574 more vehicles</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- WHAT EACH TAB WOULD SHOW -->
+  <div class="note">
+    <strong>Tab contents (each replaces table area when clicked):</strong><br><br>
+    <strong>Fleet Listing</strong> — Main table above. All 55 Excel columns available, key 16 visible by default. Click vehicle → detail drawer.<br>
+    <strong>LTA Inspection</strong> — 65 vehicles with upcoming/overdue LTA inspections. Days left, arranged status, CCE assigned. <span class="improvement">ALERTS</span><br>
+    <strong>Accidents</strong> — 143 active accident cases. MX number, claim type (TP/OD), workshop, days in WS, est ready date. <span class="improvement">LINKED TO RECOVERIES</span><br>
+    <strong>VEP</strong> — 1,599 vehicles VEP install status. JPJ status, need install, done/pending.<br>
+    <strong>OBU</strong> — 1,653 vehicles OBU install status. 6 installer columns (Indeco/DPS/Agent/AV/Esteem).<br>
+    <strong>MY VEP</strong> — 932 vehicles Malaysia entry permit. Status, payment date, expiry.<br>
+    <strong>Vehicle Keys</strong> — 1,596 vehicles key tracking. Remote/manual key issued, spare in press, missing keys.<br>
+    <strong>Car Track</strong> — 268 GPS tracker contracts. Company, contract end, anniversary date.<br>
+    <strong>AVP</strong> — 67 airport vehicles. AVP due date, VETA install, camera install.<br>
+    <strong>Recalls</strong> — 32 active recall campaigns. Recall details, appointment booked, CCE.<br>
+    <strong>CCE Assignment</strong> — 49-row matrix. Sales → CCE, backup, towing vendor, conditions. <span class="improvement">EDITABLE</span><br>
+    <strong>FMP / Servicing</strong> — 439 vehicles under FMP. Workshop assignment, intervals, next SVC, cannot-miss flags.<br>
+    <strong>OverDue Summary</strong> — Management dashboard. Fleet age distribution, CCE backlog %, GGOB status, Pitstop pipeline. <span class="improvement">CHARTS</span>
+  </div>
+
+</div>
+</body>
+</html>
