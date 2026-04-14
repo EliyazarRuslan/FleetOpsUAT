@@ -9,7 +9,6 @@ interface PhotoUploadProps {
   workshopJobId?: string;
   category: string;
   onUploaded?: (photo: { id: string; url: string }) => void;
-  /** Query keys to invalidate after upload */
   invalidateKeys?: string[][];
 }
 
@@ -19,113 +18,160 @@ interface UploadedPhoto {
   filename: string;
 }
 
+interface PendingFile {
+  file: File;
+  preview: string;
+  caption: string;
+}
+
 export default function PhotoUpload({
   vehicleId, breakdownCaseId, workshopJobId, category, onUploaded, invalidateKeys,
 }: PhotoUploadProps) {
-  const [preview, setPreview] = useState<string | null>(null);
-  const [caption, setCaption] = useState('');
+  const [pending, setPending] = useState<PendingFile[]>([]);
+  const [uploaded, setUploaded] = useState<UploadedPhoto[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
 
   const upload = useMutation({
-    mutationFn: async (file: File): Promise<UploadedPhoto> => {
+    mutationFn: async (pf: PendingFile): Promise<UploadedPhoto> => {
       const form = new FormData();
-      form.append('file', file);
+      form.append('file', pf.file);
       form.append('category', category);
       if (vehicleId) form.append('vehicleId', vehicleId);
       if (breakdownCaseId) form.append('breakdownCaseId', breakdownCaseId);
       if (workshopJobId) form.append('workshopJobId', workshopJobId);
-      if (caption) form.append('caption', caption);
+      if (pf.caption) form.append('caption', pf.caption);
 
       const res = await fetch('/api/uploads', { method: 'POST', body: form });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ error: 'Upload failed' }));
         throw new Error(err.error);
       }
-      const json = await res.json();
-      return json.data;
-    },
-    onSuccess: (data) => {
-      onUploaded?.(data);
-      setPreview(null);
-      setCaption('');
-      if (inputRef.current) inputRef.current.value = '';
-      if (invalidateKeys) {
-        for (const key of invalidateKeys) queryClient.invalidateQueries({ queryKey: key });
-      }
+      return (await res.json()).data;
     },
   });
 
-  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  function handleFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    if (!files.length) return;
 
-    // Preview
-    const reader = new FileReader();
-    reader.onload = () => setPreview(reader.result as string);
-    reader.readAsDataURL(file);
+    const newPending: PendingFile[] = [];
+    for (const file of files) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        newPending.push({ file, preview: reader.result as string, caption: '' });
+        if (newPending.length === files.length) {
+          setPending((prev) => [...prev, ...newPending]);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
   }
 
-  function handleUpload() {
-    const file = inputRef.current?.files?.[0];
-    if (file) upload.mutate(file);
+  function updateCaption(idx: number, caption: string) {
+    setPending((prev) => prev.map((p, i) => i === idx ? { ...p, caption } : p));
+  }
+
+  function removePending(idx: number) {
+    setPending((prev) => prev.filter((_, i) => i !== idx));
+  }
+
+  async function handleUploadAll() {
+    const results: UploadedPhoto[] = [];
+    for (const pf of pending) {
+      try {
+        const result = await upload.mutateAsync(pf);
+        results.push(result);
+        onUploaded?.(result);
+      } catch {
+        // continue with rest
+      }
+    }
+    setUploaded((prev) => [...prev, ...results]);
+    setPending([]);
+    if (inputRef.current) inputRef.current.value = '';
+    if (invalidateKeys) {
+      for (const key of invalidateKeys) queryClient.invalidateQueries({ queryKey: key });
+    }
   }
 
   return (
     <div className="space-y-3">
-      {/* Camera/file input — accept image, capture=environment for rear camera on mobile */}
-      <div className="flex gap-2">
-        <label className="flex-1 cursor-pointer">
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={handleFile}
-            className="hidden"
-          />
-          <div className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border-2 border-dashed border-neutral-300 bg-neutral-50 px-4 py-3 text-sm text-neutral-500 hover:border-neutral-400 hover:bg-neutral-100 transition-colors">
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z" />
-            </svg>
-            Take photo or choose file
-          </div>
-        </label>
-      </div>
+      {/* File picker — multiple + camera */}
+      <label className="block cursor-pointer">
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          multiple
+          onChange={handleFiles}
+          className="hidden"
+        />
+        <div className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border-2 border-dashed border-neutral-300 bg-neutral-50 px-4 py-3 text-sm text-neutral-500 hover:border-neutral-400 hover:bg-neutral-100 transition-colors">
+          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z" />
+          </svg>
+          Take photos or choose files
+        </div>
+      </label>
 
-      {/* Preview + caption + upload */}
-      {preview && (
-        <div className="rounded-xl border border-neutral-200 bg-white p-3 space-y-3">
-          <img
-            src={preview}
-            alt="Preview"
-            className="w-full max-h-48 object-cover rounded-lg"
-          />
-          <input
-            type="text"
-            value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-            placeholder="Caption (optional)..."
-            className="h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none"
-          />
+      {/* Already uploaded thumbnails */}
+      {uploaded.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {uploaded.map((p) => (
+            <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 rounded-lg overflow-hidden border border-neutral-200">
+              <img src={p.url} alt="" className="h-full w-full object-cover" />
+            </a>
+          ))}
+        </div>
+      )}
+
+      {/* Pending preview grid */}
+      {pending.length > 0 && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {pending.map((pf, idx) => (
+              <div key={idx} className="relative rounded-xl border border-neutral-200 bg-white overflow-hidden">
+                <img src={pf.preview} alt="" className="w-full h-24 object-cover" />
+                <button
+                  type="button"
+                  onClick={() => removePending(idx)}
+                  aria-label="Remove"
+                  className="absolute top-1 right-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white text-xs hover:bg-black/80"
+                >
+                  &times;
+                </button>
+                <input
+                  type="text"
+                  value={pf.caption}
+                  onChange={(e) => updateCaption(idx, e.target.value)}
+                  placeholder="Caption..."
+                  className="w-full border-t border-neutral-200 px-2 py-1.5 text-xs focus:outline-none"
+                />
+              </div>
+            ))}
+          </div>
+
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={handleUpload}
+              onClick={handleUploadAll}
               disabled={upload.isPending}
               className="min-h-[40px] flex-1 rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
             >
-              {upload.isPending ? 'Uploading...' : 'Upload Photo'}
+              {upload.isPending ? `Uploading...` : `Upload ${pending.length} photo${pending.length > 1 ? 's' : ''}`}
             </button>
             <button
               type="button"
-              onClick={() => { setPreview(null); setCaption(''); if (inputRef.current) inputRef.current.value = ''; }}
+              onClick={() => { setPending([]); if (inputRef.current) inputRef.current.value = ''; }}
               className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50"
             >
-              Cancel
+              Clear
             </button>
           </div>
+
           {upload.isError && (
             <p className="text-xs text-red-600" role="alert">{upload.error.message}</p>
           )}
