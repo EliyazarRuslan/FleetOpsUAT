@@ -1,6 +1,5 @@
 import * as XLSX from 'xlsx';
-import path from 'path';
-import fs from 'fs';
+import { readFileSync, statSync } from 'node:fs';
 
 const EXCEL_PATH = '/Users/eliyazar/Downloads/CCE fleet Listing.xlsx';
 
@@ -10,15 +9,16 @@ let cachedMtime: number = 0;
 /** Read CCE Fleet Listing Excel — cached in memory, refreshes if file modified */
 function getWorkbook(): XLSX.WorkBook {
   try {
-    const stat = fs.statSync(EXCEL_PATH);
+    const stat = statSync(EXCEL_PATH);
     if (cachedWorkbook && stat.mtimeMs === cachedMtime) {
       return cachedWorkbook;
     }
-    cachedWorkbook = XLSX.readFile(EXCEL_PATH);
+    const buf = readFileSync(EXCEL_PATH);
+    cachedWorkbook = XLSX.read(buf, { type: 'buffer' });
     cachedMtime = stat.mtimeMs;
     return cachedWorkbook;
-  } catch {
-    throw new Error('CCE Fleet Listing Excel not found');
+  } catch (e) {
+    throw new Error(`CCE Fleet Listing Excel not found: ${e instanceof Error ? e.message : String(e)}`);
   }
 }
 

@@ -12,5 +12,9 @@ export async function GET(request: NextRequest) {
       'Remarks 1': 'remarks',
     }, ['Date of Recall', 'Last Servicing Date']);
     return NextResponse.json({ success: true, data });
-  } catch { return NextResponse.json({ success: false, error: 'Failed' }, { status: 500 }); }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error('[recalls]', msg);
+    return NextResponse.json({ success: false, error: msg }, { status: 500 });
+  }
 }
