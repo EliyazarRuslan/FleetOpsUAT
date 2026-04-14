@@ -166,75 +166,70 @@ export default function WorkshopPage() {
             }
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-neutral-100 bg-neutral-50/50">
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Vehicle</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Workshop</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Type</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Status</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Days In</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Est. Ready</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Quote</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100">
-                {jobs.map((j) => (
-                  <tr key={j.id} className="hover:bg-neutral-50/50 transition-colors">
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-charcoal">{j.vehicle.vehicleNumber}</p>
-                      <p className="text-xs text-neutral-400 truncate max-w-[160px]">{j.vehicle.model}</p>
-                    </td>
-                    <td className="px-4 py-3 text-neutral-600">{j.workshopName}</td>
-                    <td className="px-4 py-3">
-                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
-                        {j.repairType.replace(/_/g, ' ')}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>
-                        {j.status.replace(/_/g, ' ')}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`text-sm font-medium ${j.daysInWorkshop >= 7 ? 'text-red-600' : j.daysInWorkshop >= 3 ? 'text-amber-600' : 'text-neutral-600'}`}>
-                        {j.daysInWorkshop}d
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-neutral-500">
-                      {j.estimatedReadyAt ? new Date(j.estimatedReadyAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' }) : '—'}
-                    </td>
-                    <td className="px-4 py-3 text-xs">
-                      {j.quotationAmount ? `$${j.quotationAmount.toLocaleString()}` : '—'}
-                      {j.quotationStatus && (
-                        <span className={`ml-1 rounded px-1 py-0.5 text-[10px] ${j.quotationStatus === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' : j.quotationStatus === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>
-                          {j.quotationStatus}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      {(STATUS_TRANSITIONS[j.status] ?? []).length > 0 && (
-                        <select
-                          className="h-7 rounded-lg border border-neutral-200 bg-white px-2 text-xs text-charcoal focus:border-charcoal focus:outline-none"
-                          value=""
-                          onChange={(e) => {
-                            if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } });
-                          }}
-                        >
-                          <option value="" disabled>Action...</option>
-                          {(STATUS_TRANSITIONS[j.status] ?? []).map((t) => (
-                            <option key={t.value} value={t.value}>{t.label}</option>
-                          ))}
-                        </select>
-                      )}
-                    </td>
+          <>
+            {/* Desktop table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-neutral-100 bg-neutral-50/50">
+                    <th className="px-4 py-3 text-left label-th">Vehicle</th>
+                    <th className="px-4 py-3 text-left label-th">Workshop</th>
+                    <th className="px-4 py-3 text-left label-th">Type</th>
+                    <th className="px-4 py-3 text-left label-th">Status</th>
+                    <th className="px-4 py-3 text-left label-th">Days In</th>
+                    <th className="px-4 py-3 text-left label-th">Est. Ready</th>
+                    <th className="px-4 py-3 text-left label-th">Quote</th>
+                    <th className="px-4 py-3 text-left label-th">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {jobs.map((j) => (
+                    <tr key={j.id} className="hover:bg-neutral-50/50 transition-colors">
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-charcoal">{j.vehicle.vehicleNumber}</p>
+                        <p className="text-xs text-neutral-400 truncate max-w-[160px]">{j.vehicle.model}</p>
+                      </td>
+                      <td className="px-4 py-3 text-neutral-600">{j.workshopName}</td>
+                      <td className="px-4 py-3"><span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-600">{j.repairType.replace(/_/g, ' ')}</span></td>
+                      <td className="px-4 py-3"><span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span></td>
+                      <td className="px-4 py-3"><span className={`text-sm font-medium ${j.daysInWorkshop >= 7 ? 'text-red-600' : j.daysInWorkshop >= 3 ? 'text-amber-600' : 'text-neutral-600'}`}>{j.daysInWorkshop}d</span></td>
+                      <td className="px-4 py-3 text-xs text-neutral-500">{j.estimatedReadyAt ? new Date(j.estimatedReadyAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' }) : '—'}</td>
+                      <td className="px-4 py-3 text-xs">{j.quotationAmount ? `$${j.quotationAmount.toLocaleString()}` : '—'}{j.quotationStatus && <span className={`ml-1 rounded px-1 py-0.5 text-[10px] ${j.quotationStatus === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' : j.quotationStatus === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>{j.quotationStatus}</span>}</td>
+                      <td className="px-4 py-3">{(STATUS_TRANSITIONS[j.status] ?? []).length > 0 && <select aria-label="Change status" className="h-10 rounded-lg border border-neutral-200 bg-white px-2 text-xs text-charcoal focus:border-charcoal focus:outline-none" value="" onChange={(e) => { if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } }); }}><option value="" disabled>Action...</option>{(STATUS_TRANSITIONS[j.status] ?? []).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile cards */}
+            <div className="md:hidden divide-y divide-neutral-100">
+              {jobs.map((j) => (
+                <div key={j.id} className="px-4 py-3 space-y-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-charcoal">{j.vehicle.vehicleNumber}</p>
+                      <p className="text-xs text-neutral-500 truncate">{j.vehicle.model}</p>
+                    </div>
+                    <span className={`shrink-0 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
+                    <span>{j.workshopName}</span>
+                    <span className="rounded-full bg-neutral-100 px-2 py-0.5 font-medium text-neutral-600">{j.repairType.replace(/_/g, ' ')}</span>
+                    <span className={j.daysInWorkshop >= 7 ? 'text-red-600 font-medium' : j.daysInWorkshop >= 3 ? 'text-amber-600' : ''}>{j.daysInWorkshop}d</span>
+                    {j.quotationAmount && <span>${j.quotationAmount.toLocaleString()}</span>}
+                  </div>
+                  {(STATUS_TRANSITIONS[j.status] ?? []).length > 0 && (
+                    <div className="flex gap-2 pt-1">
+                      {(STATUS_TRANSITIONS[j.status] ?? []).map((t) => (
+                        <button key={t.value} onClick={() => updateMutation.mutate({ id: j.id, payload: { status: t.value } })} className="min-h-[36px] rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-neutral-50">{t.label}</button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </div>
     </div>

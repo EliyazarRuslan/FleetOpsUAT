@@ -116,46 +116,60 @@ export default function WashJobsPage() {
             }
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-neutral-100 bg-neutral-50/50">
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Vehicle</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Vendor</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Notes</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Created</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Status</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100">
-                {jobs.map((j) => (
-                  <tr key={j.id} className="hover:bg-neutral-50/50 transition-colors">
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-charcoal">{j.sourceVehicle?.vehicleNumber ?? '-'}</p>
-                      <p className="text-xs text-neutral-400 truncate max-w-[160px]">{j.sourceVehicle?.model}</p>
-                    </td>
-                    <td className="px-4 py-3 text-neutral-600">{j.washVendor ?? '—'}</td>
-                    <td className="px-4 py-3 text-xs text-neutral-500 max-w-[200px] truncate">{j.notes ?? '—'}</td>
-                    <td className="px-4 py-3 text-xs text-neutral-500">{new Date(j.createdAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>
-                        {j.status.replace(/_/g, ' ')}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      {j.status === 'PENDING' && (
-                        <button onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="rounded-lg bg-sky-100 px-3 py-1 text-xs font-medium text-sky-700 hover:bg-sky-200">Start</button>
-                      )}
-                      {j.status === 'IN_PROGRESS' && (
-                        <button onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="rounded-lg bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-200">Complete</button>
-                      )}
-                    </td>
+          <>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-neutral-100 bg-neutral-50/50">
+                    <th className="px-4 py-3 text-left label-th">Vehicle</th>
+                    <th className="px-4 py-3 text-left label-th">Vendor</th>
+                    <th className="px-4 py-3 text-left label-th">Notes</th>
+                    <th className="px-4 py-3 text-left label-th">Created</th>
+                    <th className="px-4 py-3 text-left label-th">Status</th>
+                    <th className="px-4 py-3 text-left label-th">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {jobs.map((j) => (
+                    <tr key={j.id} className="hover:bg-neutral-50/50 transition-colors">
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-charcoal">{j.sourceVehicle?.vehicleNumber ?? '—'}</p>
+                        <p className="text-xs text-neutral-400 truncate max-w-[160px]">{j.sourceVehicle?.model}</p>
+                      </td>
+                      <td className="px-4 py-3 text-neutral-600">{j.washVendor ?? '—'}</td>
+                      <td className="px-4 py-3 text-xs text-neutral-500 max-w-[200px] truncate">{j.notes ?? '—'}</td>
+                      <td className="px-4 py-3 text-xs text-neutral-500">{new Date(j.createdAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</td>
+                      <td className="px-4 py-3"><span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span></td>
+                      <td className="px-4 py-3">
+                        {j.status === 'PENDING' && <button onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="min-h-[36px] rounded-lg bg-sky-100 px-3 py-1.5 text-xs font-medium text-sky-700 hover:bg-sky-200">Start</button>}
+                        {j.status === 'IN_PROGRESS' && <button onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="min-h-[36px] rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-200">Complete</button>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="md:hidden divide-y divide-neutral-100">
+              {jobs.map((j) => (
+                <div key={j.id} className="px-4 py-3 space-y-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-charcoal">{j.sourceVehicle?.vehicleNumber ?? '—'}</p>
+                      <p className="text-xs text-neutral-500 truncate">{j.sourceVehicle?.model}</p>
+                    </div>
+                    <span className={`shrink-0 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
+                    {j.washVendor && <span>{j.washVendor}</span>}
+                    <span>{new Date(j.createdAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</span>
+                  </div>
+                  {j.status === 'PENDING' && <button onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="min-h-[36px] rounded-lg bg-sky-100 px-3 py-1.5 text-xs font-medium text-sky-700 hover:bg-sky-200">Start</button>}
+                  {j.status === 'IN_PROGRESS' && <button onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="min-h-[36px] rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-200">Complete</button>}
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </div>
     </div>
