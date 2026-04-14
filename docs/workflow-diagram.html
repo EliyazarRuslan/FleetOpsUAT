@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FleetOps Command Center — Workflow Diagram</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f8f9fa; padding: 24px; }
+  h1 { font-size: 1.5rem; color: #1a1a2e; margin-bottom: 8px; }
+  h2 { font-size: 1.1rem; color: #444; margin-top: 40px; margin-bottom: 12px; }
+  p { color: #666; font-size: 0.875rem; margin-bottom: 24px; }
+  .mermaid { background: white; border-radius: 12px; padding: 24px; border: 1px solid #e5e7eb; margin-bottom: 32px; }
+</style>
+</head>
+<body>
+<h1>FleetOps Command Center — System Workflow</h1>
+<p>Auto-generated from codebase. Open in browser to view interactive diagrams.</p>
+
+<h2>1. Vehicle Status Lifecycle</h2>
+<div class="mermaid">
+stateDiagram-v2
+    [*] --> AVAILABLE
+
+    AVAILABLE --> REPLACEMENT_OUT : Assign replacement
+    AVAILABLE --> WORKSHOP : Send to workshop
+    AVAILABLE --> SHORT_TERM : Short deployment
+    AVAILABLE --> PENDING_CLOSE : Start close rental
+    AVAILABLE --> BREAKDOWN : Breakdown reported
+    AVAILABLE --> RESERVED : Reserve vehicle
+
+    REPLACEMENT_OUT --> AVAILABLE : Vehicle returned
+    REPLACEMENT_OUT --> WORKSHOP : Needs repair
+    REPLACEMENT_OUT --> PENDING_CLOSE : Start close
+
+    WORKSHOP --> AVAILABLE : Direct return
+    WORKSHOP --> PENDING_QC : Workshop complete
+
+    SHORT_TERM --> AVAILABLE : Deployment ends
+    SHORT_TERM --> WORKSHOP : Needs repair
+    SHORT_TERM --> PENDING_CLOSE : Start close
+
+    PENDING_CLOSE --> WORKSHOP : Refurb needed
+    PENDING_CLOSE --> PENDING_QC : Direct QC
+    PENDING_CLOSE --> AVAILABLE : Cleared
+
+    PENDING_QC --> AVAILABLE : QC passed
+    PENDING_QC --> WORKSHOP : QC failed
+
+    BREAKDOWN --> WORKSHOP : Recovery → workshop
+    BREAKDOWN --> AVAILABLE : Resolved on-site
+
+    RESERVED --> AVAILABLE : Cancelled
+    RESERVED --> REPLACEMENT_OUT : Dispatched
+    RESERVED --> SHORT_TERM : Short deploy
+</div>
+
+<h2>2. Complete Operations Workflow</h2>
+<div class="mermaid">
+flowchart TB
+    subgraph ENTRY["Customer / System Entry"]
+        A[Customer Call / Email / System]
+        B[Vehicle Fleet Data<br/>4,481 vehicles]
+    end
+
+    subgraph HUB["Command Center — Master Detailing Hub"]
+        CC[Command Center<br/>15s live refresh]
+        SC[Slot Checker<br/>Time slots + Vehicle pool]
+        NJ[+ Add Job<br/>13 job types]
+    end
+
+    A --> CC
+    B --> CC
+    CC --> SC
+    CC --> NJ
+
+    subgraph DISPATCH["Dispatch & Traffic"]
+        DP[Day Planner<br/>Editable PIC / Time / Status]
+        TR[Traffic Board<br/>Driver assignment per PIC]
+        JS{Job Status}
+        JS -->|PENDING| JP[In Progress]
+        JS -->|IN_PROGRESS| JC[Completed]
+        JS -->|IN_PROGRESS| JQ[Pending QC]
+    end
+
+    NJ --> DP
+    DP --> TR
+
+    subgraph RECOVERY["Recovery & Breakdown"]
+        BD[Report Breakdown<br/>Vehicle + Severity + Location]
+        UR{Urgency?}
+        BD --> UR
+        UR -->|URGENT| RD[Recovery Dispatched<br/>Team + Tow vendor]
+        UR -->|NON_URGENT| BA[Book Appointment]
+        RD --> RO[Onsite]
+        RO --> RR[Recovered]
+        RR --> RS{Resolve}
+        BA --> RS
+        RS -->|Send to Workshop| WS
+        RS -->|Cleared| AV[Available]
+    end
+
+    subgraph WORKSHOP["Workshop"]
+        WS[Check In<br/>Vehicle + Mileage + Workshop]
+        WP[Pending Parts]
+        WO[Ongoing Repair]
+        WQ[Additional Quote<br/>Approve / Reject]
+        WC[Completed]
+        WS --> WP
+        WS --> WO
+        WP --> WO
+        WO --> WQ
+        WQ --> WO
+        WO --> WC
+        WC --> PQ[Pending QC]
+        PQ --> AV2[Available]
+    end
+
+    subgraph REPLACEMENT["Replacement Pool"]
+        RP[Assign Replacement<br/>Source → Replacement vehicle]
+        RP --> RPA[ACTIVE<br/>Vehicle out with customer]
+        RPA --> RPE[ENDED<br/>Vehicle returned]
+    end
+
+    subgraph FLEET["Fleet Management"]
+        FL[Fleet Browser<br/>4,481 vehicles]
+        FE[Inline Edit<br/>Status / CCE / Location]
+        FD[Vehicle Detail Drawer<br/>History + Events + Servicing]
+        FL --> FE
+        FL --> FD
+    end
+
+    subgraph SERVICING["Servicing Alerts"]
+        S1["1. Not Due (green)"]
+        S2["2. Due Soon (yellow)"]
+        S3["3. Servicing Due (orange)"]
+        S4["4. Overdue (red)"]
+    end
+
+    subgraph SUPPORT["Support Pages"]
+        BK[Bookings<br/>15 rentals]
+        IN[Inspections<br/>16 records]
+        WJ[Wash Jobs<br/>Vendor tracking]
+        AN[Analytics<br/>KPIs + Export]
+        ST[Settings<br/>User management]
+    end
+
+    subgraph REALTIME["Real-Time Layer"]
+        SK[Socket.io :3002]
+        SK -->|breakdown:new| CC
+        SK -->|status:changed| FL
+        SK -->|job:created| DP
+        SK -->|workshop:updated| WS
+        SK -->|fleet:updated| FL
+    end
+
+    subgraph AUTH["Authentication"]
+        LI[Login<br/>JWT + HttpOnly cookie]
+        CP[Change Password]
+        LI --> CC
+        LI --> CP
+    end
+
+    style ENTRY fill:#f0f7ff,stroke:#3b82f6
+    style HUB fill:#fefce8,stroke:#ca8a04
+    style RECOVERY fill:#fff1f2,stroke:#dc2626
+    style WORKSHOP fill:#f0fdf4,stroke:#16a34a
+    style REPLACEMENT fill:#fdf4ff,stroke:#9333ea
+    style REALTIME fill:#f8fafc,stroke:#64748b
+</div>
+
+<h2>3. Workshop Job Pipeline</h2>
+<div class="mermaid">
+stateDiagram-v2
+    [*] --> CHECK_IN : POST /api/workshop
+
+    CHECK_IN --> PENDING : Waiting for parts
+    CHECK_IN --> ONGOING : Start repair
+    CHECK_IN --> CANCELLED
+
+    PENDING --> ONGOING : Parts ready
+    PENDING --> CANCELLED
+
+    ONGOING --> COMPLETED : Repair done
+    ONGOING --> ADDITIONAL_QUOTE : Needs more approval
+    ONGOING --> CANCELLED
+
+    ADDITIONAL_QUOTE --> ONGOING : Approved, resume
+
+    COMPLETED --> [*] : Vehicle → PENDING_QC
+    CANCELLED --> [*]
+</div>
+
+<h2>4. Breakdown Recovery Flow</h2>
+<div class="mermaid">
+stateDiagram-v2
+    [*] --> OPEN : POST /api/breakdowns
+
+    state urgency <<choice>>
+    OPEN --> urgency : Auto-determine
+    urgency --> DISPATCHED : CRITICAL or tow needed
+    urgency --> NON_URGENT : Normal severity
+
+    DISPATCHED --> ONSITE : Team arrives
+    ONSITE --> RECOVERED : Vehicle secured
+
+    state resolve <<choice>>
+    RECOVERED --> resolve
+    NON_URGENT --> resolve : Appointment done
+    resolve --> WORKSHOP : sendToWorkshop=true
+    resolve --> AVAILABLE : Cleared
+
+    DISPATCHED --> CANCELLED
+    ONSITE --> CANCELLED
+
+    note right of DISPATCHED : recoveryTeam assigned
+    note right of ONSITE : towVendor / onsiteVendor tracked
+    note right of resolve : Vehicle status changes cascade
+</div>
+
+<h2>5. Job Status Machine</h2>
+<div class="mermaid">
+stateDiagram-v2
+    [*] --> PENDING : POST /api/jobs
+
+    PENDING --> IN_PROGRESS
+    PENDING --> CANCELLED
+
+    IN_PROGRESS --> COMPLETED
+    IN_PROGRESS --> PENDING_QC
+    IN_PROGRESS --> CANCELLED
+
+    PENDING_QC --> COMPLETED : QC pass
+    PENDING_QC --> IN_PROGRESS : QC fail
+
+    COMPLETED --> [*]
+    CANCELLED --> [*]
+</div>
+
+<h2>6. Data Architecture</h2>
+<div class="mermaid">
+graph LR
+    subgraph DB["GBCR_Platform (MSSQL)"]
+        U[users<br/>shared with GBCR]
+        V[vehicles<br/>4,481]
+        VS[vehicle_statuses<br/>append-only log]
+        VE[vehicle_events<br/>audit trail]
+        VO[fc_vehicle_overrides]
+        J[jobs<br/>635+]
+        BC[breakdown_cases]
+        RA[fc_replacement_assignments]
+        WJ[workshop_jobs]
+        VS2[vehicle_servicing<br/>1,579]
+        IB[import_batches]
+        EI[exception_items]
+    end
+
+    subgraph APP["Next.js 16 + Prisma 7"]
+        API[28 API Routes]
+        UI[11 Pages]
+        RQ[React Query<br/>15-30s polling]
+    end
+
+    subgraph RT["Real-Time"]
+        SO[Socket.io :3002<br/>7 event channels]
+    end
+
+    subgraph EXT["External"]
+        FB[Fabric SQL Endpoint<br/>Maximo vehicle master]
+        XL[Excel Import Scripts<br/>4 source files]
+    end
+
+    API --> DB
+    UI --> API
+    RQ --> API
+    SO --> UI
+    API --> SO
+    FB -.-> V
+    XL -.-> V
+</div>
+
+<script>mermaid.initialize({ startOnLoad: true, theme: 'neutral', securityLevel: 'loose' });</script>
+</body>
+</html>
