@@ -82,7 +82,7 @@ interface FormRowProps {
 export function FormRow({ label, htmlFor, required, children, className }: FormRowProps) {
   return (
     <div className={className}>
-      <label htmlFor={htmlFor} className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">
+      <label htmlFor={htmlFor} className="label-th">
         {label}{required && <span className="text-red-500 ml-0.5">*</span>}
       </label>
       <div className="mt-1">{children}</div>

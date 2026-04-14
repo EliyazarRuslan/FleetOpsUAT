@@ -208,7 +208,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
           onChange={(e) => setSearch(e.target.value)}
           className="flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs outline-none focus:border-charcoal focus:ring-1 focus:ring-charcoal/20"
         />
-        <span className="text-[10px] text-neutral-400 whitespace-nowrap">
+        <span className="text-[11px] text-neutral-500 whitespace-nowrap">
           {items.length}{search ? ` / ${allItems.length}` : ''} records
           {saving && <span className="ml-2 text-amber-600">Saving...</span>}
         </span>
@@ -251,10 +251,11 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
                   return (
                     <td
                       key={j}
-                      className={`px-3 py-2 ${j === 0 ? 'font-bold text-charcoal' : 'text-neutral-600'} ${col.maxWidth ? `max-w-[${col.maxWidth}] truncate` : ''}`}
+                      className={`px-3 py-2 ${j === 0 ? 'font-bold text-charcoal' : 'text-neutral-600'} ${col.maxWidth ? 'truncate' : ''}`}
+                      style={col.maxWidth ? { maxWidth: col.maxWidth } : undefined}
                     >
                       {badge ? (
-                        <span className={`inline-block rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${badge.cls}`}>
+                        <span className={`inline-block rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}>
                           {badge.text}
                         </span>
                       ) : (

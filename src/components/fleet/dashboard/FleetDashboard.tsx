@@ -47,7 +47,7 @@ function KpiCard({ label, value, sub, color = 'charcoal' }: { label: string; val
   };
   return (
     <div className="rounded-xl border border-neutral-200 bg-white p-4 space-y-1">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">{label}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">{label}</p>
       <p className={`text-2xl font-bold ${colorMap[color] || colorMap.charcoal}`}>{value}</p>
       {sub && <p className="text-[10px] text-neutral-500">{sub}</p>}
     </div>
@@ -61,7 +61,7 @@ function AlertBar({ label, levels }: { label: string; levels: { name: string; va
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-charcoal">{label}</span>
-        <span className="text-[10px] text-neutral-400">{total} total</span>
+        <span className="text-[11px] text-neutral-500">{total} total</span>
       </div>
       <div className="flex h-5 w-full overflow-hidden rounded-full bg-neutral-100">
         {levels.map((l) => {
@@ -70,7 +70,7 @@ function AlertBar({ label, levels }: { label: string; levels: { name: string; va
           return (
             <div
               key={l.name}
-              className="relative flex items-center justify-center text-[9px] font-bold text-white"
+              className="relative flex items-center justify-center text-[11px] font-bold text-white"
               style={{ width: `${pct}%`, backgroundColor: l.color, minWidth: l.value > 0 ? 24 : 0 }}
               title={`${l.name}: ${l.value}`}
             >
@@ -184,7 +184,8 @@ export default function FleetDashboard() {
                 outerRadius={90}
                 paddingAngle={2}
                 dataKey="value"
-                label={({ name, value, cx, cy, midAngle, outerRadius }) => {
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                label={({ name, value, cx, cy, midAngle, outerRadius }: any) => {
                   const RADIAN = Math.PI / 180;
                   const radius = outerRadius + 18;
                   const x = cx + radius * Math.cos(-midAngle * RADIAN);
@@ -304,7 +305,7 @@ export default function FleetDashboard() {
                           <div className="flex-1 h-2 rounded-full bg-neutral-100 overflow-hidden">
                             <div className="h-full rounded-full bg-charcoal" style={{ width: `${pct}%` }} />
                           </div>
-                          <span className="text-[10px] text-neutral-400 w-8 text-right">{pct}%</span>
+                          <span className="text-[11px] text-neutral-500 w-8 text-right">{pct}%</span>
                         </div>
                       </td>
                     </tr>

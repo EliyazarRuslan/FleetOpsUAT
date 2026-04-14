@@ -59,7 +59,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
             className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100"
             aria-label="Open navigation"
           >
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
@@ -71,12 +71,12 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
               aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
-              <svg className={`h-4 w-4 transition-transform ${sidebarCollapsed ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className={`h-4 w-4 transition-transform ${sidebarCollapsed ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
               </svg>
             </button>
           )}
-          <h2 className="text-sm font-bold text-charcoal">{title}</h2>
+          <h2 className="text-base font-semibold text-charcoal">{title}</h2>
         </div>
 
         <div className="relative">
@@ -103,7 +103,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
                 role="menu"
                 aria-label="Account"
                 onKeyDown={(e) => { if (e.key === 'Escape') setMenuOpen(false); }}
-                className="absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-neutral-100 bg-white py-1 shadow-lg"
+                className="absolute right-0 top-full z-50 mt-1 w-48 rounded-xl border border-neutral-100 bg-white py-1 shadow-lg"
               >
                 <div className="border-b border-neutral-50 px-4 py-2">
                   <p className="text-xs text-neutral-400 truncate">{user.email}</p>

@@ -93,7 +93,7 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
   }
 
   const inputCls = "h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none";
-  const labelCls = "text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400";
+  const labelCls = "label-th";
 
   return (
     <Dialog isOpen={isOpen} onClose={onClose} variant="sheet-bottom" ariaLabel="New job">

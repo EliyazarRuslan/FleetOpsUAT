@@ -16,7 +16,10 @@ const updateSchema = z.object({
   recoveryStatus: z.enum(['DISPATCHED', 'ONSITE', 'RECOVERED', 'CANCELLED']).optional(),
   appointmentAt: z.string().datetime().optional(),
   claimType: z.enum(['OWN_DAMAGE', 'THIRD_PARTY']).optional(),
-  sendToWorkshop: z.boolean().optional(), // triggers workshop routing on resolve
+  sendToWorkshop: z.boolean().optional(),
+  // PIC assignment
+  assignedTo: z.number().int().optional(),
+  assignedCce: z.string().max(100).optional(),
 });
 
 const RECOVERY_TRANSITIONS: Record<string, string[]> = {
@@ -68,6 +71,8 @@ export async function PATCH(
     if (parsed.data.recoveryStatus) updates.recoveryStatus = parsed.data.recoveryStatus;
     if (parsed.data.appointmentAt) updates.appointmentAt = new Date(parsed.data.appointmentAt);
     if (parsed.data.claimType) updates.claimType = parsed.data.claimType;
+    if (parsed.data.assignedTo !== undefined) updates.assignedTo = parsed.data.assignedTo;
+    if (parsed.data.assignedCce !== undefined) updates.assignedCce = parsed.data.assignedCce;
 
     if (parsed.data.status === 'RESOLVED') {
       updates.resolvedAt = new Date();
@@ -78,22 +83,37 @@ export async function PATCH(
     // Event logging per action type
     if (parsed.data.status === 'RESOLVED') {
       // Clear breakdown status — route to workshop or available
-      if (parsed.data.sendToWorkshop && existing.workshopName) {
+      if (parsed.data.sendToWorkshop && (parsed.data.workshopName || existing.workshopName)) {
+        const wsName = String(parsed.data.workshopName || existing.workshopName);
+
         await changeVehicleStatus({
           vehicleId: existing.vehicleId,
           newCode: 'WORKSHOP',
           source: 'BREAKDOWN_CASE',
           actorUserId: user.userId,
-          workshopName: existing.workshopName,
-          notes: `Post-breakdown: sent to ${existing.workshopName}`,
+          workshopName: wsName,
+          notes: `Post-breakdown: sent to ${wsName}`,
         }).catch(() => {});
+
+        // Create workshop job so it appears on Workshop page
+        await db.workshopJob.create({
+          data: {
+            vehicleId: existing.vehicleId,
+            jobId: existing.jobId,
+            workshopName: wsName,
+            repairType: 'ACCIDENT_REPAIR',
+            status: 'CHECK_IN',
+            notes: `From breakdown #${id}: ${existing.summary}`,
+            createdByUserId: user.userId,
+          },
+        });
 
         await db.vehicleEvent.create({
           data: {
             vehicleId: existing.vehicleId,
             actorUserId: user.userId,
             eventType: 'BREAKDOWN_TO_WORKSHOP',
-            eventSummary: `Breakdown resolved → sent to workshop: ${existing.workshopName}`,
+            eventSummary: `Breakdown resolved → workshop job created at ${wsName}`,
           },
         });
       } else {

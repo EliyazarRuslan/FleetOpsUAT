@@ -86,7 +86,16 @@ export async function PATCH(request: NextRequest) {
         WHERE t.id = @id
       `);
 
-    return NextResponse.json({ success: true, data: row.recordset[0] });
+    // Cascade: OBU → fleet listing (obu_install_by)
+    const updated = row.recordset[0];
+    if (updated?.vehicle_number) {
+      await pool.request()
+        .input('vn', sql.VarChar(50), updated.vehicle_number)
+        .input('val', sql.NVarChar, updated.installed_by || null)
+        .query(`UPDATE fc_fleet_listing SET obu_install_by = @val, updated_at = GETDATE() WHERE vehicle_no = @vn`);
+    }
+
+    return NextResponse.json({ success: true, data: updated });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }

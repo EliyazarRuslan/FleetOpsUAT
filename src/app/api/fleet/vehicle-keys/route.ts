@@ -88,7 +88,19 @@ export async function PATCH(request: NextRequest) {
         WHERE t.id = @id
       `);
 
-    return NextResponse.json({ success: true, data: row.recordset[0] });
+    // Cascade: Vehicle Keys → fleet listing (key_remote, key_manual, key_press_remote, key_press_manual)
+    const updated = row.recordset[0];
+    if (updated?.vehicle_number) {
+      await pool.request()
+        .input('vn', sql.VarChar(50), updated.vehicle_number)
+        .input('r', sql.NVarChar, updated.remote_key || null)
+        .input('m', sql.NVarChar, updated.manual_key || null)
+        .input('pr', sql.NVarChar, updated.press_remote || null)
+        .input('pm', sql.NVarChar, updated.press_manual || null)
+        .query(`UPDATE fc_fleet_listing SET key_remote = @r, key_manual = @m, key_press_remote = @pr, key_press_manual = @pm, updated_at = GETDATE() WHERE vehicle_no = @vn`);
+    }
+
+    return NextResponse.json({ success: true, data: updated });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }

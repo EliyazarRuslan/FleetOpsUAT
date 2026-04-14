@@ -185,13 +185,13 @@ export default function BookingsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-neutral-100 bg-neutral-50/50">
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Vehicle</th>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Customer</th>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Period</th>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Rate</th>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Total</th>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Status</th>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Notes</th>
+                    <th className="px-4 py-3 text-left label-th">Vehicle</th>
+                    <th className="px-4 py-3 text-left label-th">Customer</th>
+                    <th className="px-4 py-3 text-left label-th">Period</th>
+                    <th className="px-4 py-3 text-left label-th">Rate</th>
+                    <th className="px-4 py-3 text-left label-th">Total</th>
+                    <th className="px-4 py-3 text-left label-th">Status</th>
+                    <th className="px-4 py-3 text-left label-th">Notes</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
@@ -235,9 +235,13 @@ export default function BookingsPage() {
                       <p className="text-xs text-neutral-500 truncate">{b.customer_name}</p>
                       <p className="text-[11px] text-neutral-400">{b.customer_code}</p>
                     </div>
-                    <span className={`shrink-0 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusColor(b.status)}`}>
-                      {b.status}
-                    </span>
+                    <StatusMenu
+                      value={b.status}
+                      trigger={<span className={`inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${statusColor(b.status)}`}>{b.status}</span>}
+                      options={BOOKING_TRANSITIONS[b.status] ?? []}
+                      onSelect={(val) => statusMutation.mutate({ id: b.id, status: val })}
+                      ariaLabel={`Booking status: ${b.status}`}
+                    />
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
                     <span>

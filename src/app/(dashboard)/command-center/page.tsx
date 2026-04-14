@@ -129,16 +129,20 @@ export default function CommandCenterPage() {
     <div className="space-y-3 animate-fade-in">
       {/* ── HEADER BAR ── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl bg-charcoal px-5 py-4 text-white">
-        <h1 className="text-lg font-bold">GBCR Movement Detail</h1>
+        <h1 className="text-xl font-bold">GBCR Movement Detail</h1>
         <div className="flex items-center gap-2">
-          <button onClick={prevDay} className="rounded-lg bg-white/10 px-3 py-1.5 text-xs hover:bg-white/20">◀</button>
+          <button onClick={prevDay} className="rounded-lg bg-white/10 px-3 py-1.5 text-xs hover:bg-white/20" aria-label="Previous day">
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+          </button>
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
             className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold text-white border-none focus:outline-none focus:ring-2 focus:ring-white/30 [color-scheme:dark]"
           />
-          <button onClick={nextDay} className="rounded-lg bg-white/10 px-3 py-1.5 text-xs hover:bg-white/20">▶</button>
+          <button onClick={nextDay} className="rounded-lg bg-white/10 px-3 py-1.5 text-xs hover:bg-white/20" aria-label="Next day">
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+          </button>
         </div>
         <div className="flex gap-2">
           <button onClick={() => setShowNewJob(true)} className="rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25">+ Add Job</button>
@@ -229,7 +233,7 @@ export default function CommandCenterPage() {
                 <span key={b.id} className="inline-flex items-center gap-1 rounded-lg bg-white border border-red-200 px-2 py-1 text-xs">
                   <strong>{b.vehicleNumber}</strong>
                   <span className="text-red-600 truncate max-w-[150px]">{b.summary}</span>
-                  {b.towRequired && <span className="rounded bg-red-600 text-white px-1 text-[9px] font-bold">TOW</span>}
+                  {b.towRequired && <span className="rounded bg-red-600 text-white px-1 text-[11px] font-bold">TOW</span>}
                 </span>
               ))}
             </div>
@@ -371,8 +375,8 @@ export default function CommandCenterPage() {
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5">
                                   <span className="font-bold text-charcoal text-sm">{j.vehicleNumber ?? '—'}</span>
-                                  {j.type && <span className={`rounded-md px-1 py-0.5 text-[9px] font-semibold ${j.type === 'PV' ? 'bg-indigo-100 text-indigo-700' : 'bg-teal-100 text-teal-700'}`}>{j.type}</span>}
-                                  <span className={`rounded-md px-1 py-0.5 text-[9px] font-semibold ${tag.cls}`}>{tag.label}</span>
+                                  {j.type && <span className={`rounded-md px-1 py-0.5 text-[11px] font-semibold ${j.type === 'PV' ? 'bg-indigo-100 text-indigo-700' : 'bg-teal-100 text-teal-700'}`}>{j.type}</span>}
+                                  <span className={`rounded-md px-1 py-0.5 text-[11px] font-semibold ${tag.cls}`}>{tag.label}</span>
                                 </div>
                                 <p className="text-xs text-neutral-500 truncate">{j.customer ?? j.title}</p>
                               </div>

@@ -6,6 +6,7 @@ import FleetTabBar from '@/components/fleet/tabs/FleetTabBar';
 import FleetListingTab from '@/components/fleet/tabs/FleetListingTab';
 // LtaInspectionTab replaced by GenericFleetTab with inline editing
 import GenericFleetTab from '@/components/fleet/tabs/GenericFleetTab';
+import AccidentsTab from '@/components/fleet/tabs/AccidentsTab';
 import FleetDashboard from '@/components/fleet/dashboard/FleetDashboard';
 
 export default function FleetPage() {
@@ -34,26 +35,7 @@ export default function FleetPage() {
             ]}
           />
         )}
-        {activeTab === 'accidents' && (
-          <GenericFleetTab
-            apiUrl="/api/fleet/accidents"
-            queryKey="fleet-accidents"
-            emptyTitle="No accident cases"
-            emptyDescription="No active accident backlog."
-            columns={[
-              { key: 'vehicleNumber', label: 'Vehicle' },
-              { key: 'accidentNo', label: 'MX Acc No' },
-              { key: 'cce', label: 'CCE', editable: true },
-              { key: 'claimType', label: 'Claim', editable: true },
-              { key: 'workshop', label: 'Workshop', editable: true },
-              { key: 'daysInWs', label: 'Days in WS' },
-              { key: 'estReady', label: 'Est Ready', editable: true },
-              { key: 'description', label: 'Description', editable: true },
-              { key: 'remarks', label: 'Remarks', editable: true },
-              { key: 'mxStatus', label: 'MX Status', editable: true },
-            ]}
-          />
-        )}
+        {activeTab === 'accidents' && <AccidentsTab />}
         {activeTab === 'vep' && (
           <GenericFleetTab
             apiUrl="/api/fleet/vep"

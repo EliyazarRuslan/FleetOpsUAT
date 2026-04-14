@@ -61,7 +61,7 @@ export function NavList({ userRole, onItemClick, variant = 'sidebar', collapsed 
               variant === 'sheet' ? 'py-2.5' : '',
               isActive
                 ? 'bg-sidebar-active text-white'
-                : 'text-white/50 hover:bg-sidebar-hover hover:text-white/80',
+                : 'text-white/60 hover:bg-sidebar-hover hover:text-white/80',
             )}
           >
             <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>

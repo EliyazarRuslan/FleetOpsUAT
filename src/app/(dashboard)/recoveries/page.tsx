@@ -24,11 +24,14 @@ interface BreakdownCase {
   customerName: string | null;
   customerPhone: string | null;
   claimType: string | null;
+  assignedTo: number | null;
+  assignedCce: string | null;
   reportedAt: string;
   resolvedAt: string | null;
   minutesSinceReport: number;
   vehicle: { vehicleNumber: string; model: string; cceOwner: string | null };
   reportedByUser: { fullName: string } | null;
+  assignedToUser: { fullName: string } | null;
 }
 
 const SEVERITY_COLORS: Record<string, string> = {
@@ -60,6 +63,7 @@ export default function RecoveriesPage() {
   const [showReport, setShowReport] = useState(false);
   const [teamPrompt, setTeamPrompt] = useState<{ caseId: string } | null>(null);
   const [workshopPrompt, setWorkshopPrompt] = useState<{ caseId: string; currentValue: string } | null>(null);
+  const [picPrompt, setPicPrompt] = useState<{ caseId: string } | null>(null);
   const [vehicleNumber, setVehicleNumber] = useState('');
   const [summary, setSummary] = useState('');
   const [severity, setSeverity] = useState('NORMAL');
@@ -213,8 +217,10 @@ export default function RecoveriesPage() {
                   </div>
                   <p className="mt-1 text-sm text-neutral-600">{c.summary}</p>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500">
+                    {c.assignedToUser && <span className="font-semibold text-charcoal">PIC: {c.assignedToUser.fullName}</span>}
+                    {c.assignedCce && <span className="font-semibold text-indigo-600">CCE: {c.assignedCce}</span>}
+                    {!c.assignedToUser && !c.assignedCce && c.vehicle.cceOwner && <span>CCE: {c.vehicle.cceOwner}</span>}
                     {c.location && <span>Location: {c.location}</span>}
-                    {c.vehicle.cceOwner && <span>CCE: {c.vehicle.cceOwner}</span>}
                     {c.customerName && <span>Customer: {c.customerName}</span>}
                     {c.towVendor && <span>Tow: {c.towVendor}</span>}
                     {c.recoveryTeam && <span>Team: {c.recoveryTeam}</span>}
@@ -223,7 +229,7 @@ export default function RecoveriesPage() {
                   </div>
                 </div>
 
-                <div className="flex shrink-0 gap-2">
+                <div className="flex shrink-0 flex-wrap gap-2">
                   {/* Recovery progress actions */}
                   {c.recoveryStatus && (RECOVERY_ACTIONS[c.recoveryStatus] ?? []).map((action) => (
                     <button
@@ -234,6 +240,14 @@ export default function RecoveriesPage() {
                       {action.label}
                     </button>
                   ))}
+
+                  {/* Assign PIC */}
+                  <button
+                    onClick={() => setPicPrompt({ caseId: c.id })}
+                    className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+                  >
+                    {c.assignedToUser ? 'Reassign PIC' : 'Assign PIC'}
+                  </button>
 
                   {/* Assign recovery team */}
                   {c.urgency === 'URGENT' && !c.recoveryTeam && (
@@ -279,7 +293,7 @@ export default function RecoveriesPage() {
               </div>
 
               <div className="mt-3 border-t border-neutral-100 pt-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400 mb-2">Evidence Photos</p>
+                <p className="label-th mb-2">Evidence Photos</p>
                 <PhotoUpload
                   breakdownCaseId={c.id}
                   vehicleId={c.vehicleId}
@@ -323,6 +337,21 @@ export default function RecoveriesPage() {
           if (teamPrompt) {
             updateMutation.mutate({ id: teamPrompt.caseId, payload: { recoveryTeam: value } });
             setTeamPrompt(null);
+          }
+        }}
+      />
+
+      <PromptDialog
+        isOpen={!!picPrompt}
+        title="Assign PIC (Person In Charge)"
+        description="Enter the name of the coordinator/CCE to assign to this breakdown case."
+        label="PIC Name"
+        placeholder="e.g. Rick, Alice, Effendy"
+        onClose={() => setPicPrompt(null)}
+        onSubmit={(value) => {
+          if (picPrompt) {
+            updateMutation.mutate({ id: picPrompt.caseId, payload: { assignedCce: value } });
+            setPicPrompt(null);
           }
         }}
       />

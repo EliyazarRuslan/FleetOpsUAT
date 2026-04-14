@@ -86,7 +86,18 @@ export async function PATCH(request: NextRequest) {
         WHERE t.id = @id
       `);
 
-    return NextResponse.json({ success: true, data: row.recordset[0] });
+    // Cascade: LTA → fleet listing (lta_open_date, lta_due_date, lta_days_to_due)
+    const updated = row.recordset[0];
+    if (updated?.vehicle_number) {
+      await pool.request()
+        .input('vn', sql.VarChar(50), updated.vehicle_number)
+        .input('open', sql.NVarChar, updated.inspection_open_date ? new Date(updated.inspection_open_date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' }) : null)
+        .input('due', sql.NVarChar, updated.inspection_due_date ? new Date(updated.inspection_due_date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' }) : null)
+        .input('days', sql.NVarChar, updated.days_left != null ? String(updated.days_left) : null)
+        .query(`UPDATE fc_fleet_listing SET lta_open_date = @open, lta_due_date = @due, lta_days_to_due = @days, updated_at = GETDATE() WHERE vehicle_no = @vn`);
+    }
+
+    return NextResponse.json({ success: true, data: updated });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }

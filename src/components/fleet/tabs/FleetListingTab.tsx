@@ -59,7 +59,7 @@ function InfoCell({ label, value }: { label: string; value: unknown }) {
   if (!v) return null;
   return (
     <div>
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">{label}</span>
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">{label}</span>
       <p className="text-xs text-neutral-700 mt-0.5 whitespace-pre-wrap break-words">{v}</p>
     </div>
   );
@@ -146,7 +146,7 @@ export default function FleetListingTab() {
           {(search || typeFilter || cceFilter || overdueFilter) && (
             <button onClick={() => { setSearch(''); setTypeFilter(''); setCceFilter(''); setOverdueFilter(''); setPage(1); }} className="h-8 rounded-lg bg-neutral-100 px-3 text-xs font-medium text-neutral-600 hover:bg-neutral-200">Clear</button>
           )}
-          <span className="text-[10px] text-neutral-400 ml-auto">{meta.total.toLocaleString()} vehicles{mutation.isPending && ' • Saving...'}</span>
+          <span className="text-[11px] text-neutral-500 ml-auto">{meta.total.toLocaleString()} vehicles{mutation.isPending && ' • Saving...'}</span>
         </div>
       </div>
 
@@ -182,7 +182,7 @@ export default function FleetListingTab() {
                           <span className="flex items-center gap-1.5">
                             <svg className={`h-3 w-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                             <span className="font-bold text-charcoal">{s(v.vehicleNumber)}</span>
-                            {s(v.vehicleType) && <span className={`rounded-md px-1 py-0.5 text-[9px] font-semibold ${s(v.vehicleType) === 'PV' ? 'bg-indigo-100 text-indigo-700' : s(v.vehicleType) === 'CV' ? 'bg-teal-100 text-teal-700' : 'bg-neutral-100 text-neutral-600'}`}>{s(v.vehicleType)}</span>}
+                            {s(v.vehicleType) && <span className={`rounded-md px-1 py-0.5 text-[11px] font-semibold ${s(v.vehicleType) === 'PV' ? 'bg-indigo-100 text-indigo-700' : s(v.vehicleType) === 'CV' ? 'bg-teal-100 text-teal-700' : 'bg-neutral-100 text-neutral-600'}`}>{s(v.vehicleType)}</span>}
                           </span>
                         </td>
                         <td className="px-3 py-2 text-neutral-600 max-w-[200px] truncate" title={s(v.customerName)}>{s(v.customerName) || '—'}</td>
@@ -203,7 +203,7 @@ export default function FleetListingTab() {
                                 <span className="text-xs text-neutral-400">|</span>
                                 <span className="text-xs text-neutral-500">{s(v.customerName)}</span>
                                 <div className="ml-auto flex items-center gap-3">
-                                  {svcBadge && <span className={`rounded px-2 py-0.5 text-[10px] font-semibold ${svcBadge.cls}`}>{svcBadge.text}</span>}
+                                  {svcBadge && <span className={`rounded px-2 py-0.5 text-[11px] font-semibold ${svcBadge.cls}`}>{svcBadge.text}</span>}
                                   {s(v.servicingDaysToDue) && <span className={`text-xs font-mono font-bold ${parseInt(s(v.servicingDaysToDue)) < 0 ? 'text-red-600' : 'text-neutral-600'}`}>SVC {s(v.servicingDaysToDue)}d</span>}
                                   {s(v.ltaDaysToDue) && <span className="text-xs font-mono text-neutral-500">LTA {s(v.ltaDaysToDue)}d</span>}
                                   {s(v.avpDaysToDue) && <span className="text-xs font-mono text-neutral-500">AVP {s(v.avpDaysToDue)}d</span>}
@@ -220,10 +220,10 @@ export default function FleetListingTab() {
                                       <h4 className="text-[11px] font-bold text-charcoal">Operations</h4>
                                     </div>
                                     <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                                      <div><span className="text-[10px] text-neutral-400">Workshop</span><div className="mt-0.5"><EditCell value={s(v.workshop)} rowId={v.id} field="workshop" onSave={handleSave} /></div></div>
-                                      <div><span className="text-[10px] text-neutral-400">Accident To</span><div className="mt-0.5"><EditCell value={s(v.accidentTo)} rowId={v.id} field="accidentTo" onSave={handleSave} /></div></div>
-                                      <div><span className="text-[10px] text-neutral-400">Towing Vendor</span><div className="mt-0.5"><EditCell value={s(v.towingVendor)} rowId={v.id} field="towingVendor" onSave={handleSave} /></div></div>
-                                      <div><span className="text-[10px] text-neutral-400">Tow Phone</span><div className="mt-0.5"><EditCell value={s(v.towPhone)} rowId={v.id} field="towPhone" onSave={handleSave} /></div></div>
+                                      <div><span className="text-[11px] text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(v.workshop)} rowId={v.id} field="workshop" onSave={handleSave} /></div></div>
+                                      <div><span className="text-[11px] text-neutral-500">Accident To</span><div className="mt-0.5"><EditCell value={s(v.accidentTo)} rowId={v.id} field="accidentTo" onSave={handleSave} /></div></div>
+                                      <div><span className="text-[11px] text-neutral-500">Towing Vendor</span><div className="mt-0.5"><EditCell value={s(v.towingVendor)} rowId={v.id} field="towingVendor" onSave={handleSave} /></div></div>
+                                      <div><span className="text-[11px] text-neutral-500">Tow Phone</span><div className="mt-0.5"><EditCell value={s(v.towPhone)} rowId={v.id} field="towPhone" onSave={handleSave} /></div></div>
                                     </div>
                                   </div>
 
@@ -239,9 +239,9 @@ export default function FleetListingTab() {
                                         <InfoCell label="Next SVC" value={s(v.nextServicingDate) ? `${s(v.nextServicingDate)} (${s(v.nextServicingMileage)} km)` : ''} />
                                       </div>
                                       <div className="grid grid-cols-3 gap-3 mt-3">
-                                        <div><span className="text-[10px] text-neutral-400">App Booked</span><div className="mt-0.5"><EditCell value={s(v.servicingAppBooked)} rowId={v.id} field="servicingAppBooked" onSave={handleSave} /></div></div>
-                                        <div><span className="text-[10px] text-neutral-400">Cannot Miss</span><div className="mt-0.5"><EditCell value={s(v.servicingCannotMiss)} rowId={v.id} field="servicingCannotMiss" onSave={handleSave} /></div></div>
-                                        <div><span className="text-[10px] text-neutral-400">FMP</span><div className="mt-0.5"><EditCell value={s(v.dpsFmp)} rowId={v.id} field="dpsFmp" onSave={handleSave} /></div></div>
+                                        <div><span className="text-[11px] text-neutral-500">App Booked</span><div className="mt-0.5"><EditCell value={s(v.servicingAppBooked)} rowId={v.id} field="servicingAppBooked" onSave={handleSave} /></div></div>
+                                        <div><span className="text-[11px] text-neutral-500">Cannot Miss</span><div className="mt-0.5"><EditCell value={s(v.servicingCannotMiss)} rowId={v.id} field="servicingCannotMiss" onSave={handleSave} /></div></div>
+                                        <div><span className="text-[11px] text-neutral-500">FMP</span><div className="mt-0.5"><EditCell value={s(v.dpsFmp)} rowId={v.id} field="dpsFmp" onSave={handleSave} /></div></div>
                                       </div>
                                     </div>
                                   </div>
@@ -254,9 +254,9 @@ export default function FleetListingTab() {
                                     <div className="px-4 py-3 grid grid-cols-3 gap-3">
                                       <InfoCell label="LTA Open" value={v.ltaOpenDate} />
                                       <InfoCell label="LTA Due" value={v.ltaDueDate} />
-                                      <div><span className="text-[10px] text-neutral-400">LTA Arranged</span><div className="mt-0.5"><EditCell value={s(v.ltaArranged)} rowId={v.id} field="ltaArranged" onSave={handleSave} /></div></div>
+                                      <div><span className="text-[11px] text-neutral-500">LTA Arranged</span><div className="mt-0.5"><EditCell value={s(v.ltaArranged)} rowId={v.id} field="ltaArranged" onSave={handleSave} /></div></div>
                                       <InfoCell label="AVP Due" value={v.avpDueDate} />
-                                      <div><span className="text-[10px] text-neutral-400">VEP Install</span><div className="mt-0.5"><EditCell value={s(v.vepInstall)} rowId={v.id} field="vepInstall" onSave={handleSave} /></div></div>
+                                      <div><span className="text-[11px] text-neutral-500">VEP Install</span><div className="mt-0.5"><EditCell value={s(v.vepInstall)} rowId={v.id} field="vepInstall" onSave={handleSave} /></div></div>
                                       <InfoCell label="Accident Repair" value={v.accidentRepair} />
                                       <InfoCell label="Vehicle Recall" value={v.vehicleRecall} />
                                       <InfoCell label="Car Track" value={v.withCarTrack} />
@@ -280,8 +280,8 @@ export default function FleetListingTab() {
                                       <InfoCell label="Contract End" value={v.contractEndDate} />
                                       <InfoCell label="COE End" value={v.coeEnd} />
                                       <InfoCell label="No Repl Clause" value={v.noReplClause} />
-                                      <div><span className="text-[10px] text-neutral-400">Transport Charges</span><div className="mt-0.5"><EditCell value={s(v.transportCharges)} rowId={v.id} field="transportCharges" onSave={handleSave} /></div></div>
-                                      <div><span className="text-[10px] text-neutral-400">PIC Contract</span><div className="mt-0.5"><EditCell value={s(v.picContract)} rowId={v.id} field="picContract" onSave={handleSave} /></div></div>
+                                      <div><span className="text-[11px] text-neutral-500">Transport Charges</span><div className="mt-0.5"><EditCell value={s(v.transportCharges)} rowId={v.id} field="transportCharges" onSave={handleSave} /></div></div>
+                                      <div><span className="text-[11px] text-neutral-500">PIC Contract</span><div className="mt-0.5"><EditCell value={s(v.picContract)} rowId={v.id} field="picContract" onSave={handleSave} /></div></div>
                                     </div>
                                   </div>
 
@@ -304,12 +304,12 @@ export default function FleetListingTab() {
                                       <h4 className="text-[11px] font-bold text-charcoal">Remarks</h4>
                                     </div>
                                     <div className="px-4 py-3 space-y-3">
-                                      <div><span className="text-[10px] text-neutral-400 block mb-1">Warranty</span><EditArea value={s(v.warrantyRemarks)} rowId={v.id} field="warrantyRemarks" onSave={handleSave} /></div>
+                                      <div><span className="text-[11px] text-neutral-500 block mb-1">Warranty</span><EditArea value={s(v.warrantyRemarks)} rowId={v.id} field="warrantyRemarks" onSave={handleSave} /></div>
                                       <div className="grid grid-cols-2 gap-3">
-                                        <div><span className="text-[10px] text-neutral-400 block mb-1">Remarks 1</span><EditArea value={s(v.remarks1)} rowId={v.id} field="remarks1" onSave={handleSave} /></div>
-                                        <div><span className="text-[10px] text-neutral-400 block mb-1">Remarks 2</span><EditArea value={s(v.remarks2)} rowId={v.id} field="remarks2" onSave={handleSave} /></div>
+                                        <div><span className="text-[11px] text-neutral-500 block mb-1">Remarks 1</span><EditArea value={s(v.remarks1)} rowId={v.id} field="remarks1" onSave={handleSave} /></div>
+                                        <div><span className="text-[11px] text-neutral-500 block mb-1">Remarks 2</span><EditArea value={s(v.remarks2)} rowId={v.id} field="remarks2" onSave={handleSave} /></div>
                                       </div>
-                                      <div><span className="text-[10px] text-neutral-400 block mb-1">User Remarks</span><EditArea value={s(v.userRemarks)} rowId={v.id} field="userRemarks" onSave={handleSave} /></div>
+                                      <div><span className="text-[11px] text-neutral-500 block mb-1">User Remarks</span><EditArea value={s(v.userRemarks)} rowId={v.id} field="userRemarks" onSave={handleSave} /></div>
                                     </div>
                                   </div>
                                 </div>

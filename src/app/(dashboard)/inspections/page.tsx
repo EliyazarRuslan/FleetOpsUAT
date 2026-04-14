@@ -289,15 +289,15 @@ export default function InspectionsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-neutral-100 bg-neutral-50/50">
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Vehicle</th>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Type</th>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Date</th>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Inspector</th>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Mileage</th>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Exterior</th>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Function</th>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Tyres</th>
-                    <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Status</th>
+                    <th className="px-4 py-3 text-left label-th">Vehicle</th>
+                    <th className="px-4 py-3 text-left label-th">Type</th>
+                    <th className="px-4 py-3 text-left label-th">Date</th>
+                    <th className="px-4 py-3 text-left label-th">Inspector</th>
+                    <th className="px-4 py-3 text-left label-th">Mileage</th>
+                    <th className="px-4 py-3 text-left label-th">Exterior</th>
+                    <th className="px-4 py-3 text-left label-th">Function</th>
+                    <th className="px-4 py-3 text-left label-th">Tyres</th>
+                    <th className="px-4 py-3 text-left label-th">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">

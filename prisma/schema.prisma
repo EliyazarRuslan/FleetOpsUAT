@@ -26,6 +26,7 @@ model User {
   workshopJobs     WorkshopJob[]     @relation("WorkshopJobCreatedBy")
   photos           Photo[]           @relation("PhotoUploadedBy")
   breakdownCases   BreakdownCase[]   @relation("BreakdownReportedBy")
+  assignedBreakdowns BreakdownCase[] @relation("BreakdownAssignedTo")
   vehicleOverrides VehicleOverride[]
   vehicleEvents    VehicleEvent[]    @relation("VehicleEventActor")
   importBatches    ImportBatch[]     @relation("ImportBatchStartedBy")
@@ -262,12 +263,15 @@ model BreakdownCase {
   customerName     String?   @map("customer_name") @db.NVarChar(255)
   customerPhone    String?   @map("customer_phone") @db.NVarChar(50)
   claimType        String?   @map("claim_type") @db.NVarChar(32)    // OWN_DAMAGE / THIRD_PARTY
+  assignedTo       Int?      @map("assigned_to")
+  assignedCce      String?   @map("assigned_cce") @db.NVarChar(100)
   createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime2
   updatedAt        DateTime  @updatedAt @map("updated_at") @db.DateTime2
 
   vehicle        Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   job            Job?            @relation(fields: [jobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   reportedByUser User?           @relation("BreakdownReportedBy", fields: [reportedByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  assignedToUser User?           @relation("BreakdownAssignedTo", fields: [assignedTo], references: [id], onDelete: NoAction, onUpdate: NoAction)
   exceptionItems ExceptionItem[]
   photos         Photo[]
 

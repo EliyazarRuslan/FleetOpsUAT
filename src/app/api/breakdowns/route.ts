@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { db } from '@/server/db';
+import { getReadPool } from '@/lib/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { pushBreakdownNew } from '@/server/events';
 import { z } from 'zod';
@@ -43,6 +44,7 @@ export async function GET(request: NextRequest) {
       include: {
         vehicle: { select: { vehicleNumber: true, model: true, cceOwner: true } },
         reportedByUser: { select: { fullName: true } },
+        assignedToUser: { select: { fullName: true } },
       },
     });
 
@@ -85,6 +87,16 @@ export async function POST(request: NextRequest) {
     // Auto-determine urgency if not set
     const resolvedUrgency = urgency ?? (severity === 'CRITICAL' || towRequired ? 'URGENT' : 'NON_URGENT');
 
+    // Auto-populate CCE from fleet listing
+    let assignedCce: string | null = null;
+    try {
+      const pool = await getReadPool();
+      const cceResult = await pool.request()
+        .input('vn', vehicleNumber)
+        .query('SELECT cce_customer FROM fc_fleet_listing WHERE vehicle_no = @vn');
+      assignedCce = cceResult.recordset[0]?.cce_customer || null;
+    } catch { /* fleet listing may not have this vehicle */ }
+
     const breakdown = await db.breakdownCase.create({
       data: {
         vehicleId: vehicle.id,
@@ -101,6 +113,8 @@ export async function POST(request: NextRequest) {
         customerPhone,
         towVendor,
         claimType,
+        assignedTo: user.userId,
+        assignedCce,
       },
     });
 

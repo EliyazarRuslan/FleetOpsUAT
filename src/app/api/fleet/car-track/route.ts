@@ -80,7 +80,17 @@ export async function PATCH(request: NextRequest) {
         FROM fc_car_track WHERE id = @id
       `);
 
-    return NextResponse.json({ success: true, data: row.recordset[0] });
+    // Cascade: Car Track → fleet listing (with_car_track = vehicle presence)
+    const updated = row.recordset[0];
+    if (updated?.vehicle_number) {
+      const val = updated.company ? `${updated.company}` : null;
+      await pool.request()
+        .input('vn', sql.VarChar(50), updated.vehicle_number)
+        .input('val', sql.NVarChar, val)
+        .query(`UPDATE fc_fleet_listing SET with_car_track = @val, updated_at = GETDATE() WHERE vehicle_no = @vn`);
+    }
+
+    return NextResponse.json({ success: true, data: updated });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ success: false, error: msg }, { status: 500 });

@@ -8,34 +8,51 @@ export async function GET(request: NextRequest) {
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
     const pool = await getReadPool();
-    const result = await pool.request().query(`
-      SELECT id, vehicle_number, mx_accident_no, cce, claim_type, description,
-             workshop, days_in_workshop, est_ready_date, date_of_accident,
-             customer, remarks, mx_status, order_id, reporting_date,
-             excess_amount, action_follow_up, repair_remarks
-      FROM fc_accident_cases
-      ORDER BY id
-    `);
+    const result = await pool.request().query(`SELECT * FROM fc_accident_cases ORDER BY vehicle_number`);
 
     const data = result.recordset.map((r: Record<string, unknown>) => ({
       id: r.id,
       vehicleNumber: r.vehicle_number,
+      sn: r.sn,
       accidentNo: r.mx_accident_no,
+      orderId: r.order_id,
+      dateOfAccident: r.date_of_accident,
+      reportingDate: r.reporting_date,
       cce: r.cce,
       claimType: r.claim_type,
       description: r.description,
-      workshop: r.workshop,
-      daysInWs: r.days_in_workshop,
-      estReady: r.est_ready_date,
-      dateOfAccident: r.date_of_accident,
-      customer: r.customer,
-      remarks: r.remarks,
-      mxStatus: r.mx_status,
-      orderId: r.order_id,
-      reportingDate: r.reporting_date,
       excessAmount: r.excess_amount,
-      actionFollowUp: r.action_follow_up,
+      cxInvoiceNo: r.cx_invoice_no,
+      undertakingLetter: r.undertaking_letter,
       repairRemarks: r.repair_remarks,
+      actionFollowUp: r.action_follow_up,
+      remarks: r.remarks,
+      workshop: r.workshop,
+      estReady: r.est_ready_date,
+      estNoDays: r.est_no_of_days,
+      dateInWs: r.date_in_ws_raw,
+      daysInWs: r.days_in_workshop,
+      dateReturn: r.date_return_raw,
+      noRplDays: r.no_of_rpl_days,
+      reasonLongRepair: r.reason_long_repair,
+      tpInsurance: r.tp_insurance,
+      surveyorGivenDay: r.surveyor_given_day,
+      towingClaimTp: r.towing_claim_tp,
+      driverUser: r.driver_user,
+      customer: r.customer,
+      currentCustomer: r.current_customer,
+      sale: r.sale,
+      saleCode: r.sale_code,
+      nextSvcDate: r.next_svc_date,
+      servicingDaysToDue: r.servicing_days_to_due,
+      vehicleType: r.vehicle_type,
+      tmExcess: r.tm_excess,
+      customerOdExcess: r.customer_od_excess,
+      customerTpExcess: r.customer_tp_excess,
+      mxStatus: r.mx_status,
+      mxAccExcessCustomer: r.mx_acc_excess_customer,
+      mxOdExcess: r.mx_od_excess,
+      mxTpExcess: r.mx_tp_excess,
     }));
 
     return NextResponse.json({ success: true, data });
@@ -45,22 +62,25 @@ export async function GET(request: NextRequest) {
 }
 
 const EDITABLE_FIELDS: Record<string, string> = {
-  accidentNo: 'mx_accident_no',
   cce: 'cce',
   claimType: 'claim_type',
   description: 'description',
   workshop: 'workshop',
-  daysInWs: 'days_in_workshop',
   estReady: 'est_ready_date',
-  dateOfAccident: 'date_of_accident',
-  customer: 'customer',
   remarks: 'remarks',
   mxStatus: 'mx_status',
-  orderId: 'order_id',
-  reportingDate: 'reporting_date',
   excessAmount: 'excess_amount',
-  actionFollowUp: 'action_follow_up',
+  cxInvoiceNo: 'cx_invoice_no',
+  undertakingLetter: 'undertaking_letter',
   repairRemarks: 'repair_remarks',
+  actionFollowUp: 'action_follow_up',
+  reasonLongRepair: 'reason_long_repair',
+  tpInsurance: 'tp_insurance',
+  surveyorGivenDay: 'surveyor_given_day',
+  towingClaimTp: 'towing_claim_tp',
+  tmExcess: 'tm_excess',
+  customerOdExcess: 'customer_od_excess',
+  customerTpExcess: 'customer_tp_excess',
 };
 
 export async function PATCH(request: NextRequest) {

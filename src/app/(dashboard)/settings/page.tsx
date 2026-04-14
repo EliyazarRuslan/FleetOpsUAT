@@ -227,12 +227,12 @@ export default function SettingsPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-neutral-100 bg-neutral-50/50">
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">ID</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Name</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Email</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Role</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Status</th>
-                  <th className="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-neutral-400">Last Login</th>
+                  <th className="px-4 py-3 text-left label-th">ID</th>
+                  <th className="px-4 py-3 text-left label-th">Name</th>
+                  <th className="px-4 py-3 text-left label-th">Email</th>
+                  <th className="px-4 py-3 text-left label-th">Role</th>
+                  <th className="px-4 py-3 text-left label-th">Status</th>
+                  <th className="px-4 py-3 text-left label-th">Last Login</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
