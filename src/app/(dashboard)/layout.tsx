@@ -24,6 +24,7 @@ export default function DashboardLayout({
 }) {
   const [user, setUser] = useState<UserData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -81,9 +82,9 @@ export default function DashboardLayout({
     <QueryProvider>
       <SocketListener />
       <div className="flex h-[100dvh] overflow-hidden">
-        <Sidebar userRole={user.role} />
+        <Sidebar userRole={user.role} collapsed={sidebarCollapsed} />
         <div className="flex flex-1 flex-col overflow-hidden">
-          <Header user={user} />
+          <Header user={user} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed((c) => !c)} />
           <main className="flex-1 overflow-y-auto p-4 sm:p-6">{children}</main>
         </div>
       </div>

@@ -1,15 +1,88 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
-import { readSheet } from '@/server/excel-reader';
+import { getReadPool, getPool, sql } from '@/lib/db';
 
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    const data = readSheet('Car Track', {
-      'GBCR Fleet Check': 'vehicle', 'Company': 'company', 'Contract End': 'contractEnd',
-      'Check Vehicle Number': 'checkVehicle', 'Contract State': 'contractState', 'Client Name': 'clientName',
-    }, ['Contract End', 'Anniversary Date']);
+
+    const pool = await getReadPool();
+    const result = await pool.request().query(`
+      SELECT id, vehicle_number, company, contract_end, contract_state,
+             client_name, anniversary_date, remarks
+      FROM fc_car_track
+      ORDER BY id
+    `);
+
+    const data = result.recordset.map((r: Record<string, unknown>) => ({
+      id: r.id,
+      vehicle: r.vehicle_number,
+      company: r.company,
+      contractEnd: r.contract_end,
+      contractState: r.contract_state,
+      clientName: r.client_name,
+      anniversaryDate: r.anniversary_date,
+      remarks: r.remarks,
+    }));
+
     return NextResponse.json({ success: true, data });
-  } catch { return NextResponse.json({ success: false, error: 'Failed' }, { status: 500 }); }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ success: false, error: msg }, { status: 500 });
+  }
+}
+
+const EDITABLE_FIELDS: Record<string, string> = {
+  company: 'company',
+  contractEnd: 'contract_end',
+  contractState: 'contract_state',
+  clientName: 'client_name',
+  anniversaryDate: 'anniversary_date',
+  remarks: 'remarks',
+};
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const body = await request.json();
+    const { id, ...fields } = body;
+    if (!id) return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 });
+
+    const setClauses: string[] = [];
+    const pool = await getPool();
+    const req = pool.request();
+    req.input('id', sql.VarChar(100), id);
+
+    let paramIndex = 0;
+    for (const [key, value] of Object.entries(fields)) {
+      const column = EDITABLE_FIELDS[key];
+      if (!column) continue;
+      const paramName = `p${paramIndex++}`;
+      setClauses.push(`${column} = @${paramName}`);
+      req.input(paramName, sql.NVarChar, value);
+    }
+
+    if (setClauses.length === 0) {
+      return NextResponse.json({ success: false, error: 'No valid fields to update' }, { status: 400 });
+    }
+
+    // fc_car_track has NO updated_at column
+    await req.query(`UPDATE fc_car_track SET ${setClauses.join(', ')} WHERE id = @id`);
+
+    const row = await pool.request()
+      .input('id', sql.VarChar(100), id)
+      .query(`
+        SELECT id, vehicle_number, company, contract_end, contract_state,
+               client_name, anniversary_date, remarks
+        FROM fc_car_track WHERE id = @id
+      `);
+
+    return NextResponse.json({ success: true, data: row.recordset[0] });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ success: false, error: msg }, { status: 500 });
+  }
 }

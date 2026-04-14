@@ -1,130 +1,191 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
-import { db } from '@/server/db';
-import { computeServicingAlertLevel } from '@/server/servicing/alertLevel';
+import { getReadPool, getPool, sql } from '@/lib/db';
 
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
-    if (!user) {
-      return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    }
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
     const url = new URL(request.url);
     const search = url.searchParams.get('q')?.trim() ?? '';
     const vehicleType = url.searchParams.get('type') ?? '';
-    const cceOwner = url.searchParams.get('cce') ?? '';
-    const workshop = url.searchParams.get('workshop') ?? '';
-    const statusFilter = url.searchParams.get('status') ?? '';
+    const cce = url.searchParams.get('cce') ?? '';
+    const overdueFilter = url.searchParams.get('overdue') ?? '';
     const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1'));
-    const limit = Math.min(100, Math.max(10, parseInt(url.searchParams.get('limit') ?? '50')));
-    const skip = (page - 1) * limit;
+    const limit = Math.min(200, Math.max(10, parseInt(url.searchParams.get('limit') ?? '100')));
+    const offset = (page - 1) * limit;
 
-    // Build where clause
-    const where: Record<string, unknown> = {};
+    const pool = await getReadPool();
+    const req = pool.request();
+
+    const conditions: string[] = [];
+    let paramIdx = 0;
 
     if (search) {
-      where.OR = [
-        { vehicleNumber: { contains: search } },
-        { model: { contains: search } },
-        { cceOwner: { contains: search } },
-        { location: { contains: search } },
-      ];
+      const p = `search${paramIdx++}`;
+      req.input(p, sql.VarChar(100), `%${search}%`);
+      conditions.push(`(vehicle_no LIKE @${p} OR model LIKE @${p} OR customer_name LIKE @${p} OR cce_customer LIKE @${p})`);
     }
-    if (vehicleType) where.vehicleType = vehicleType;
-    if (cceOwner) where.cceOwner = { contains: cceOwner };
-    if (workshop) where.workshopPreference = { contains: workshop };
-
-    // Status filter — filter vehicles by their current status code
-    if (statusFilter) {
-      where.statuses = {
-        some: { isCurrent: true, code: statusFilter },
-      };
+    if (vehicleType) {
+      const p = `vtype${paramIdx++}`;
+      req.input(p, sql.VarChar(50), vehicleType);
+      conditions.push(`vehicle_type = @${p}`);
+    }
+    if (cce) {
+      const p = `cce${paramIdx++}`;
+      req.input(p, sql.VarChar(100), `%${cce}%`);
+      conditions.push(`cce_customer LIKE @${p}`);
+    }
+    if (overdueFilter === 'servicing') {
+      conditions.push(`servicing_overdue IN ('3.Servicing Due', '4.Overdue')`);
     }
 
-    const [vehicles, total] = await Promise.all([
-      db.vehicle.findMany({
-        where,
-        orderBy: { vehicleNumber: 'asc' },
-        skip,
-        take: limit,
-        include: {
-          override: {
-            select: {
-              location: true,
-              cceOwner: true,
-              backupOwner: true,
-              workshopPreference: true,
-              notes: true,
-            },
-          },
-          statuses: {
-            where: { isCurrent: true },
-            take: 1,
-            select: {
-              code: true,
-              source: true,
-              dateOut: true,
-              dateReadyToReturn: true,
-              workshopName: true,
-              notes: true,
-            },
-          },
-          servicing: {
-            where: { nextServiceDate: { not: null } },
-            take: 1,
-            orderBy: { nextServiceDate: 'asc' },
-            select: {
-              nextServiceDate: true,
-            },
-          },
-        },
-      }),
-      db.vehicle.count({ where }),
+    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    // Count + paginated data in parallel
+    const countReq = pool.request();
+    // Re-add params to count request
+    if (search) countReq.input('search0', sql.VarChar(100), `%${search}%`);
+    if (vehicleType) countReq.input('vtype1', sql.VarChar(50), vehicleType);
+    if (cce) countReq.input('cce2', sql.VarChar(100), `%${cce}%`);
+
+    const [dataResult, countResult] = await Promise.all([
+      req.query(`
+        SELECT *
+        FROM fc_fleet_listing
+        ${where}
+        ORDER BY vehicle_no
+        OFFSET ${offset} ROWS FETCH NEXT ${limit} ROWS ONLY
+      `),
+      countReq.query(`SELECT COUNT(*) AS total FROM fc_fleet_listing ${where}`),
     ]);
 
-    const now = Date.now();
-    const data = vehicles.map((v) => {
-      const status = v.statuses[0] ?? null;
-      let daysOut: number | null = null;
-      if (status?.dateOut && status.code !== 'AVAILABLE') {
-        daysOut = Math.floor((now - status.dateOut.getTime()) / 86_400_000);
-      }
-
-      const ovr = v.override;
-
-      return {
-        id: v.id,
-        vehicleNumber: v.vehicleNumber,
-        model: v.model,
-        vehicleType: v.vehicleType,
-        vehicleClass: v.vehicleClass,
-        location: ovr?.location ?? v.location,
-        workshopPreference: ovr?.workshopPreference ?? v.workshopPreference,
-        cceOwner: ovr?.cceOwner ?? v.cceOwner,
-        backupOwner: ovr?.backupOwner ?? v.backupOwner,
-        currentStatus: status?.code ?? null,
-        statusSource: status?.source ?? null,
-        dateOut: status?.dateOut?.toISOString() ?? null,
-        dateReadyToReturn: status?.dateReadyToReturn?.toISOString() ?? null,
-        workshopName: status?.workshopName ?? null,
-        statusNotes: status?.notes ?? null,
-        daysOut,
-        servicingAlert: v.servicing[0]?.nextServiceDate
-          ? computeServicingAlertLevel(v.servicing[0].nextServiceDate, new Date(now)).level
-          : null,
-        servicingDays: v.servicing[0]?.nextServiceDate
-          ? Math.floor((v.servicing[0].nextServiceDate.getTime() - now) / 86_400_000)
-          : null,
-      };
-    });
+    const total = countResult.recordset[0]?.total || 0;
+    const data = dataResult.recordset.map((r: Record<string, unknown>) => ({
+      id: r.id,
+      vehicleNumber: r.vehicle_no,
+      customerName: r.customer_name,
+      model: r.model,
+      cceOwner: r.cce_customer,
+      backupCce: r.backup_cce,
+      salesman: r.salesman,
+      workshop: r.workshop,
+      accidentTo: r.accident_to,
+      towingVendor: r.towing_vendor,
+      towPhone: r.tow_phone,
+      vehicleType: r.vehicle_type,
+      regDate: r.reg_date,
+      contractEndDate: r.contract_end_date,
+      avpDueDate: r.avp_due_date,
+      ltaOpenDate: r.lta_open_date,
+      ltaDueDate: r.lta_due_date,
+      servicingIntervalMonths: r.servicing_interval_months,
+      servicingIntervalKm: r.servicing_interval_km,
+      avpDaysToDue: r.avp_days_to_due,
+      ltaDaysToDue: r.lta_days_to_due,
+      ltaArranged: r.lta_arranged,
+      servicingDaysToDue: r.servicing_days_to_due,
+      servicingOverdue: r.servicing_overdue,
+      servicingCannotMiss: r.servicing_cannot_miss,
+      dpsFmp: r.dps_fmp,
+      noReplClause: r.no_repl_clause,
+      lastServicingDate: r.last_servicing_date,
+      lastServicingMileage: r.last_servicing_mileage,
+      nextServicingDate: r.next_servicing_date,
+      nextServicingMileage: r.next_servicing_mileage,
+      servicingAppBooked: r.servicing_app_booked,
+      vehicleRecall: r.vehicle_recall,
+      vepInstall: r.vep_install,
+      picContract: r.pic_contract,
+      coeEnd: r.coe_end,
+      accidentRepair: r.accident_repair,
+      withCarTrack: r.with_car_track,
+      warrantyRemarks: r.warranty_remarks,
+      remarks1: r.remarks_1,
+      remarks2: r.remarks_2,
+      userRemarks: r.user_remarks,
+      keyRemote: r.key_remote,
+      keyManual: r.key_manual,
+      keyPressRemote: r.key_press_remote,
+      keyPressManual: r.key_press_manual,
+      obuInstallBy: r.obu_install_by,
+      servicingDueMonth: r.servicing_due_month,
+      servicingDueYear: r.servicing_due_year,
+      workWeek: r.work_week,
+      typeOfVehicle: r.type_of_vehicle,
+      ageOfVehicle: r.age_of_vehicle,
+      transportCharges: r.transport_charges,
+      regYear: r.reg_year,
+      contractStartDate: r.contract_start_date,
+    }));
 
     return NextResponse.json({
       success: true,
       data,
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
     });
-  } catch {
-    return NextResponse.json({ success: false, error: 'Failed to load fleet data' }, { status: 500 });
+  } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}
+
+// PATCH for inline editing
+const EDITABLE_FIELDS: Record<string, string> = {
+  cceOwner: 'cce_customer',
+  backupCce: 'backup_cce',
+  workshop: 'workshop',
+  accidentTo: 'accident_to',
+  towingVendor: 'towing_vendor',
+  towPhone: 'tow_phone',
+  vepInstall: 'vep_install',
+  remarks1: 'remarks_1',
+  remarks2: 'remarks_2',
+  userRemarks: 'user_remarks',
+  servicingCannotMiss: 'servicing_cannot_miss',
+  dpsFmp: 'dps_fmp',
+  picContract: 'pic_contract',
+  warrantyRemarks: 'warranty_remarks',
+  transportCharges: 'transport_charges',
+  accidentRepair: 'accident_repair',
+  ltaArranged: 'lta_arranged',
+  servicingAppBooked: 'servicing_app_booked',
+};
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const body = await request.json();
+    const { id, ...fields } = body;
+    if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
+
+    const pool = await getPool();
+    const req = pool.request();
+    req.input('id', sql.VarChar(100), id);
+
+    const setClauses: string[] = [];
+    let pi = 0;
+    for (const [key, value] of Object.entries(fields)) {
+      const col = EDITABLE_FIELDS[key];
+      if (!col) continue;
+      const p = `p${pi++}`;
+      setClauses.push(`${col} = @${p}`);
+      req.input(p, sql.NVarChar, value == null ? null : String(value));
+    }
+
+    if (setClauses.length === 0) return NextResponse.json({ success: false, error: 'No valid fields' }, { status: 400 });
+    setClauses.push('updated_at = GETDATE()');
+
+    await req.query(`UPDATE fc_fleet_listing SET ${setClauses.join(', ')} WHERE id = @id`);
+
+    const row = await pool.request()
+      .input('id', sql.VarChar(100), id)
+      .query('SELECT * FROM fc_fleet_listing WHERE id = @id');
+
+    return NextResponse.json({ success: true, data: row.recordset[0] });
+  } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }
 }

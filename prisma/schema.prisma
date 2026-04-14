@@ -64,6 +64,16 @@ model Vehicle {
   importRows             ImportRow[]
   exceptionItems         ExceptionItem[]
 
+  // Domain sub-module relations (CCE Fleet Listing tabs)
+  ltaInspections         LtaInspection[]
+  accidentCases          AccidentCase[]
+  vepRecords             VepRecord[]
+  obuRecords             ObuRecord[]
+  vehicleKeys            VehicleKeyRecord[]
+  avpRecords             AvpRecord[]
+  recallCampaigns        RecallCampaign[]
+  fmpRecords             FmpRecord[]
+
   @@map("vehicles")
   @@index([externalId], map: "idx_vehicles_external_id")
   @@index([vehicleNumber], map: "idx_vehicles_number")
@@ -388,4 +398,223 @@ model ExceptionItem {
   @@index([status, priority], map: "idx_exception_items_status_priority")
   @@index([vehicleId], map: "idx_exception_items_vehicle")
   @@index([detectedAt], map: "idx_exception_items_detected_at")
+}
+
+// ── CCE Fleet Sub-Module Domain Tables ──────────────────────
+
+model LtaInspection {
+  id                  String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleId           String    @map("vehicle_id") @db.NVarChar(100)
+  vehicleNumber       String    @map("vehicle_number") @db.NVarChar(50)
+  status              String?   @db.NVarChar(50)
+  inspectionOpenDate  DateTime? @map("inspection_open_date") @db.DateTime2
+  daysLeft            Int?      @map("days_left")
+  svcDaysLeft         Int?      @map("svc_days_left")
+  inspectionDueDate   DateTime? @map("inspection_due_date") @db.DateTime2
+  roadTaxExpiry       String?   @map("road_tax_expiry") @db.NVarChar(100)
+  remarks             String?   @db.NVarChar(1000)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("fc_lta_inspections")
+  @@index([vehicleId], map: "idx_fc_lta_vehicle")
+  @@index([inspectionOpenDate], map: "idx_fc_lta_open_date")
+}
+
+model AccidentCase {
+  id                  String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleId           String    @map("vehicle_id") @db.NVarChar(100)
+  vehicleNumber       String    @map("vehicle_number") @db.NVarChar(50)
+  mxAccidentNo        String?   @map("mx_accident_no") @db.NVarChar(50)
+  orderId             String?   @map("order_id") @db.NVarChar(100)
+  dateOfAccident      String?   @map("date_of_accident") @db.NVarChar(100)
+  reportingDate       String?   @map("reporting_date") @db.NVarChar(100)
+  cce                 String?   @db.NVarChar(100)
+  claimType           String?   @map("claim_type") @db.NVarChar(20)
+  description         String?   @db.NVarChar(2000)
+  excessAmount        String?   @map("excess_amount") @db.NVarChar(200)
+  workshop            String?   @db.NVarChar(255)
+  estReadyDate        DateTime? @map("est_ready_date") @db.DateTime2
+  dateInWorkshop      DateTime? @map("date_in_workshop") @db.DateTime2
+  daysInWorkshop      Int?      @map("days_in_workshop")
+  dateReturn          DateTime? @map("date_return") @db.DateTime2
+  actionFollowUp      String?   @map("action_follow_up") @db.NVarChar(500)
+  remarks             String?   @db.NVarChar(1000)
+  repairRemarks       String?   @map("repair_remarks") @db.NVarChar(1000)
+  customer            String?   @db.NVarChar(255)
+  mxStatus            String?   @map("mx_status") @db.NVarChar(50)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("fc_accident_cases")
+  @@index([vehicleId], map: "idx_fc_accident_vehicle")
+  @@index([mxStatus], map: "idx_fc_accident_status")
+}
+
+model VepRecord {
+  id              String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleId       String    @map("vehicle_id") @db.NVarChar(100)
+  vehicleNumber   String    @map("vehicle_number") @db.NVarChar(50)
+  jpjStatus       String?   @map("jpj_status") @db.NVarChar(100)
+  needInstall     String?   @map("need_install") @db.NVarChar(100)
+  status          String?   @db.NVarChar(100)
+  arrangeDate     String?   @map("arrange_date") @db.NVarChar(100)
+  remarks         String?   @db.NVarChar(500)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("fc_vep_records")
+  @@index([vehicleId], map: "idx_fc_vep_vehicle")
+}
+
+model ObuRecord {
+  id              String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleId       String    @map("vehicle_id") @db.NVarChar(100)
+  vehicleNumber   String    @map("vehicle_number") @db.NVarChar(50)
+  obuLabel        String?   @map("obu_label") @db.NVarChar(100)
+  installDate     String?   @map("install_date") @db.NVarChar(100)
+  installedBy     String?   @map("installed_by") @db.NVarChar(100)
+  location        String?   @db.NVarChar(255)
+  sortStatus      String?   @map("sort_status") @db.NVarChar(50)
+  arrangeDate     String?   @map("arrange_date") @db.NVarChar(100)
+  cashCardReceived String?  @map("cash_card_received") @db.NVarChar(100)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("fc_obu_records")
+  @@index([vehicleId], map: "idx_fc_obu_vehicle")
+}
+
+model MalaysiaVep {
+  id              String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleNumber   String    @map("vehicle_number") @db.NVarChar(50)
+  vehicleType     String?   @map("vehicle_type") @db.NVarChar(50)
+  ownerCategory   String?   @map("owner_category") @db.NVarChar(100)
+  status          String?   @db.NVarChar(100)
+  vepStatus       String?   @map("vep_status") @db.NVarChar(200)
+  paymentDate     String?   @map("payment_date") @db.NVarChar(100)
+  expiryDate      String?   @map("expiry_date") @db.NVarChar(100)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime2
+
+  @@map("fc_malaysia_vep")
+  @@index([vehicleNumber], map: "idx_fc_myvep_vehicle")
+}
+
+model VehicleKeyRecord {
+  id              String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleId       String    @map("vehicle_id") @db.NVarChar(100)
+  vehicleNumber   String    @map("vehicle_number") @db.NVarChar(50)
+  remoteKey       String?   @map("remote_key") @db.NVarChar(100)
+  manualKey       String?   @map("manual_key") @db.NVarChar(100)
+  digitalKey      String?   @map("digital_key") @db.NVarChar(100)
+  pressRemote     String?   @map("press_remote") @db.NVarChar(100)
+  pressManual     String?   @map("press_manual") @db.NVarChar(100)
+  missingKey      String?   @map("missing_key") @db.NVarChar(200)
+  remarks         String?   @db.NVarChar(500)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("fc_vehicle_keys")
+  @@index([vehicleId], map: "idx_fc_vkeys_vehicle")
+}
+
+model CarTrackRecord {
+  id              String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleNumber   String    @map("vehicle_number") @db.NVarChar(50)
+  company         String?   @db.NVarChar(255)
+  contractEnd     String?   @map("contract_end") @db.NVarChar(100)
+  contractState   String?   @map("contract_state") @db.NVarChar(50)
+  clientName      String?   @map("client_name") @db.NVarChar(255)
+  anniversaryDate String?   @map("anniversary_date") @db.NVarChar(100)
+  remarks         String?   @db.NVarChar(500)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime2
+
+  @@map("fc_car_track")
+  @@index([vehicleNumber], map: "idx_fc_cartrack_vehicle")
+}
+
+model AvpRecord {
+  id              String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleId       String    @map("vehicle_id") @db.NVarChar(100)
+  vehicleNumber   String    @map("vehicle_number") @db.NVarChar(50)
+  customer        String?   @db.NVarChar(255)
+  avpDueDate      String?   @map("avp_due_date") @db.NVarChar(100)
+  daysToDue       Int?      @map("days_to_due")
+  vetaInstallDate String?   @map("veta_install_date") @db.NVarChar(100)
+  cce             String?   @db.NVarChar(100)
+  action          String?   @db.NVarChar(500)
+  remarks         String?   @db.NVarChar(500)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("fc_avp_records")
+  @@index([vehicleId], map: "idx_fc_avp_vehicle")
+}
+
+model RecallCampaign {
+  id              String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleId       String    @map("vehicle_id") @db.NVarChar(100)
+  vehicleNumber   String    @map("vehicle_number") @db.NVarChar(50)
+  model           String?   @db.NVarChar(255)
+  recallDate      String?   @map("recall_date") @db.NVarChar(100)
+  recallDetails   String?   @map("recall_details") @db.NVarChar(2000)
+  cce             String?   @db.NVarChar(100)
+  appointmentBooked String? @map("appointment_booked") @db.NVarChar(200)
+  remarks         String?   @db.NVarChar(500)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("fc_recall_campaigns")
+  @@index([vehicleId], map: "idx_fc_recall_vehicle")
+}
+
+model CceAssignment {
+  id              String    @id @default(cuid()) @db.NVarChar(100)
+  sales           String    @db.NVarChar(100)
+  cceCustomer     String?   @map("cce_customer") @db.NVarChar(100)
+  backupCce       String?   @map("backup_cce") @db.NVarChar(100)
+  towingVendor    String?   @map("towing_vendor") @db.NVarChar(1000)
+  towPhone        String?   @map("tow_phone") @db.NVarChar(1000)
+  transportCode   String?   @map("transport_code") @db.NVarChar(50)
+  conditions      String?   @db.NVarChar(2000)
+  customerName    String?   @map("customer_name") @db.NVarChar(255)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  @@map("fc_cce_assignments")
+  @@index([sales], map: "idx_fc_cce_sales")
+}
+
+model FmpRecord {
+  id              String    @id @default(cuid()) @db.NVarChar(100)
+  vehicleId       String    @map("vehicle_id") @db.NVarChar(100)
+  vehicleNumber   String    @map("vehicle_number") @db.NVarChar(50)
+  workshopFmp     String?   @map("workshop_fmp") @db.NVarChar(255)
+  intervalMonths  Int?      @map("interval_months")
+  intervalKm      Int?      @map("interval_km")
+  nextServiceDate String?   @map("next_service_date") @db.NVarChar(100)
+  cce             String?   @db.NVarChar(100)
+  cannotMiss      String?   @map("cannot_miss") @db.NVarChar(200)
+  remarks         String?   @db.NVarChar(500)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("fc_fmp_records")
+  @@index([vehicleId], map: "idx_fc_fmp_vehicle")
 }

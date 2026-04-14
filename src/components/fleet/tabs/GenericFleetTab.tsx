@@ -1,12 +1,16 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useState, useCallback, useRef, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import EmptyState from '@/components/ui/EmptyState';
 
 interface ColumnDef {
   key: string;
   label: string;
   maxWidth?: string;
+  editable?: boolean;
+  type?: 'text' | 'number' | 'select';
+  options?: string[];
   format?: (val: unknown) => string;
   badge?: (val: unknown) => { text: string; cls: string } | null;
 }
@@ -19,7 +23,98 @@ interface GenericFleetTabProps {
   emptyDescription?: string;
 }
 
+// ── Inline Edit Cell ─────────────────────────────────────────────────
+function EditableCell({
+  value,
+  column,
+  rowId,
+  onSave,
+}: {
+  value: unknown;
+  column: ColumnDef;
+  rowId: string;
+  onSave: (id: string, key: string, val: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(String(value ?? ''));
+  const inputRef = useRef<HTMLInputElement | HTMLSelectElement>(null);
+
+  useEffect(() => {
+    if (editing) inputRef.current?.focus();
+  }, [editing]);
+
+  const commit = useCallback(() => {
+    const trimmed = draft.trim();
+    if (trimmed !== String(value ?? '').trim()) {
+      onSave(rowId, column.key, trimmed);
+    }
+    setEditing(false);
+  }, [draft, value, rowId, column.key, onSave]);
+
+  const cancel = useCallback(() => {
+    setDraft(String(value ?? ''));
+    setEditing(false);
+  }, [value]);
+
+  if (!editing) {
+    const display = column.format ? column.format(value) : String(value ?? '');
+    return (
+      <span
+        className="cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 transition-colors min-w-[2rem] inline-block"
+        onClick={() => {
+          setDraft(String(value ?? ''));
+          setEditing(true);
+        }}
+        title="Click to edit"
+      >
+        {display || <span className="text-neutral-300 italic">—</span>}
+      </span>
+    );
+  }
+
+  if (column.type === 'select' && column.options) {
+    return (
+      <select
+        ref={inputRef as React.RefObject<HTMLSelectElement>}
+        value={draft}
+        onChange={(e) => { setDraft(e.target.value); }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') cancel();
+          if (e.key === 'Enter') commit();
+        }}
+        className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+      >
+        <option value="">—</option>
+        {column.options.map((opt) => (
+          <option key={opt} value={opt}>{opt}</option>
+        ))}
+      </select>
+    );
+  }
+
+  return (
+    <input
+      ref={inputRef as React.RefObject<HTMLInputElement>}
+      type={column.type === 'number' ? 'number' : 'text'}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') cancel();
+        if (e.key === 'Enter') commit();
+      }}
+      className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+    />
+  );
+}
+
+// ── Main Component ───────────────────────────────────────────────────
 export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle, emptyDescription }: GenericFleetTabProps) {
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState('');
+  const [saving, setSaving] = useState<string | null>(null);
+
   const { data, isLoading, isError } = useQuery({
     queryKey: [queryKey],
     queryFn: async () => {
@@ -29,34 +124,142 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
     },
   });
 
-  const items: Record<string, unknown>[] = data?.data ?? [];
+  const mutation = useMutation({
+    mutationFn: async ({ id, key, value }: { id: string; key: string; value: string }) => {
+      setSaving(id);
+      const res = await fetch(apiUrl, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, [key]: value }),
+      });
+      if (!res.ok) throw new Error('Save failed');
+      return res.json();
+    },
+    onMutate: async ({ id, key, value }) => {
+      await queryClient.cancelQueries({ queryKey: [queryKey] });
+      const prev = queryClient.getQueryData([queryKey]);
+      queryClient.setQueryData([queryKey], (old: { data: Record<string, unknown>[] } | undefined) => {
+        if (!old) return old;
+        return {
+          ...old,
+          data: old.data.map((row) =>
+            row.id === id ? { ...row, [key]: value } : row
+          ),
+        };
+      });
+      return { prev };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData([queryKey], ctx.prev);
+    },
+    onSettled: () => {
+      setSaving(null);
+      queryClient.invalidateQueries({ queryKey: [queryKey] });
+    },
+  });
 
-  if (isLoading) return <div className="flex items-center justify-center py-16"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>;
-  if (isError) return <div className="p-4"><EmptyState tone="error" title="Failed to load" /></div>;
-  if (items.length === 0) return <div className="p-4"><EmptyState title={emptyTitle ?? 'No data'} description={emptyDescription} /></div>;
+  const handleSave = useCallback(
+    (id: string, key: string, value: string) => {
+      mutation.mutate({ id, key, value });
+    },
+    [mutation],
+  );
+
+  const allItems: Record<string, unknown>[] = data?.data ?? [];
+  const hasEditable = columns.some((c) => c.editable);
+
+  // Filter by search
+  const items = search.trim()
+    ? allItems.filter((item) =>
+        columns.some((col) => {
+          const v = item[col.key];
+          return v && String(v).toLowerCase().includes(search.toLowerCase());
+        }),
+      )
+    : allItems;
+
+  if (isLoading)
+    return (
+      <div className="flex items-center justify-center py-16">
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+      </div>
+    );
+  if (isError)
+    return (
+      <div className="p-4">
+        <EmptyState tone="error" title="Failed to load" />
+      </div>
+    );
+  if (allItems.length === 0)
+    return (
+      <div className="p-4">
+        <EmptyState title={emptyTitle ?? 'No data'} description={emptyDescription} />
+      </div>
+    );
 
   return (
     <>
-      {/* Desktop */}
+      {/* Search bar */}
+      <div className="flex items-center gap-2 border-b border-neutral-100 px-4 py-2">
+        <input
+          type="text"
+          placeholder="Search..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs outline-none focus:border-charcoal focus:ring-1 focus:ring-charcoal/20"
+        />
+        <span className="text-[10px] text-neutral-400 whitespace-nowrap">
+          {items.length}{search ? ` / ${allItems.length}` : ''} records
+          {saving && <span className="ml-2 text-amber-600">Saving...</span>}
+        </span>
+      </div>
+
+      {/* Desktop table */}
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
             <tr className="bg-neutral-50/80">
               {columns.map((col) => (
-                <th key={col.key} className="px-3 py-2 text-left label-th">{col.label}</th>
+                <th key={col.key} className="px-3 py-2 text-left label-th">
+                  {col.label}
+                  {col.editable && <span className="ml-1 text-amber-500" title="Editable">*</span>}
+                </th>
               ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
             {items.map((item, i) => (
-              <tr key={i} className="hover:bg-neutral-50/50">
+              <tr key={String(item.id ?? i)} className="hover:bg-neutral-50/50">
                 {columns.map((col, j) => {
                   const raw = item[col.key];
                   const badge = col.badge?.(raw);
+
+                  if (col.editable && item.id) {
+                    return (
+                      <td key={j} className="px-3 py-1.5 text-neutral-600">
+                        <EditableCell
+                          value={raw}
+                          column={col}
+                          rowId={String(item.id)}
+                          onSave={handleSave}
+                        />
+                      </td>
+                    );
+                  }
+
                   const text = col.format ? col.format(raw) : String(raw ?? '—');
                   return (
-                    <td key={j} className={`px-3 py-2 ${j === 0 ? 'font-bold text-charcoal' : 'text-neutral-600'} ${col.maxWidth ? `max-w-[${col.maxWidth}] truncate` : ''}`}>
-                      {badge ? <span className={`inline-block rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${badge.cls}`}>{badge.text}</span> : text}
+                    <td
+                      key={j}
+                      className={`px-3 py-2 ${j === 0 ? 'font-bold text-charcoal' : 'text-neutral-600'} ${col.maxWidth ? `max-w-[${col.maxWidth}] truncate` : ''}`}
+                    >
+                      {badge ? (
+                        <span className={`inline-block rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${badge.cls}`}>
+                          {badge.text}
+                        </span>
+                      ) : (
+                        text
+                      )}
                     </td>
                   );
                 })}
@@ -66,23 +269,25 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
         </table>
       </div>
 
-      {/* Mobile */}
+      {/* Mobile cards */}
       <div className="md:hidden divide-y divide-neutral-100">
         {items.map((item, i) => (
-          <div key={i} className="px-4 py-3 space-y-1">
+          <div key={String(item.id ?? i)} className="px-4 py-3 space-y-1">
             <p className="font-bold text-charcoal text-sm">{String(item[columns[0]?.key] ?? '')}</p>
             <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-neutral-500">
               {columns.slice(1, 5).map((col) => {
                 const val = item[col.key];
                 if (!val) return null;
-                return <span key={col.key}>{col.label}: {col.format ? col.format(val) : String(val)}</span>;
+                return (
+                  <span key={col.key}>
+                    {col.label}: {col.format ? col.format(val) : String(val)}
+                  </span>
+                );
               })}
             </div>
           </div>
         ))}
       </div>
-
-      <div className="border-t border-neutral-100 px-4 py-2 text-xs text-neutral-400">{items.length} records</div>
     </>
   );
 }

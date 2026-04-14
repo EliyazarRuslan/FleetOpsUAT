@@ -1,15 +1,93 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
-import { readSheet } from '@/server/excel-reader';
+import { getReadPool, getPool, sql } from '@/lib/db';
 
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    const data = readSheet('OBU', {
-      'Vehicle': 'vehicle', 'Model': 'model', 'OBU Label': 'obuLabel',
-      'Install Date': 'installDate', 'OBU Install By': 'installedBy', 'Location/ Remarks': 'location',
-    }, ['Install Date', 'Reg Date']);
-    return NextResponse.json({ success: true, data: data.slice(0, 500) });
-  } catch { return NextResponse.json({ success: false, error: 'Failed' }, { status: 500 }); }
+
+    const pool = await getReadPool();
+    const result = await pool.request().query(`
+      SELECT t.id, t.vehicle_number, t.obu_label, t.install_date,
+             t.installed_by, t.location, t.sort_status, t.arrange_date,
+             t.cash_card_received, v.model
+      FROM fc_obu_records t
+      LEFT JOIN vehicles v ON v.id = t.vehicle_id
+      ORDER BY t.id
+    `);
+
+    const data = result.recordset.map((r: Record<string, unknown>) => ({
+      id: r.id,
+      vehicleNumber: r.vehicle_number,
+      model: r.model,
+      obuLabel: r.obu_label,
+      installDate: r.install_date,
+      installedBy: r.installed_by,
+      location: r.location,
+      sortStatus: r.sort_status,
+      arrangeDate: r.arrange_date,
+      cashCardReceived: r.cash_card_received,
+    }));
+
+    return NextResponse.json({ success: true, data });
+  } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}
+
+const EDITABLE_FIELDS: Record<string, string> = {
+  obuLabel: 'obu_label',
+  installDate: 'install_date',
+  installedBy: 'installed_by',
+  location: 'location',
+  sortStatus: 'sort_status',
+  arrangeDate: 'arrange_date',
+  cashCardReceived: 'cash_card_received',
+};
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const body = await request.json();
+    const { id, ...fields } = body;
+    if (!id) return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 });
+
+    const setClauses: string[] = [];
+    const pool = await getPool();
+    const req = pool.request();
+    req.input('id', sql.VarChar(100), id);
+
+    let paramIndex = 0;
+    for (const [key, value] of Object.entries(fields)) {
+      const column = EDITABLE_FIELDS[key];
+      if (!column) continue;
+      const paramName = `p${paramIndex++}`;
+      setClauses.push(`${column} = @${paramName}`);
+      req.input(paramName, sql.NVarChar, value == null ? null : String(value));
+    }
+
+    if (setClauses.length === 0) return NextResponse.json({ success: false, error: 'No valid fields to update' }, { status: 400 });
+
+    setClauses.push('updated_at = GETDATE()');
+
+    await req.query(`UPDATE fc_obu_records SET ${setClauses.join(', ')} WHERE id = @id`);
+
+    const row = await pool.request()
+      .input('id', sql.VarChar(100), id)
+      .query(`
+        SELECT t.id, t.vehicle_number, t.obu_label, t.install_date,
+               t.installed_by, t.location, t.sort_status, t.arrange_date,
+               t.cash_card_received, t.created_at, t.updated_at, v.model
+        FROM fc_obu_records t
+        LEFT JOIN vehicles v ON v.id = t.vehicle_id
+        WHERE t.id = @id
+      `);
+
+    return NextResponse.json({ success: true, data: row.recordset[0] });
+  } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
 }

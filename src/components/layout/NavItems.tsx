@@ -33,9 +33,10 @@ interface NavListProps {
   userRole: Role;
   onItemClick?: () => void;
   variant?: 'sidebar' | 'sheet';
+  collapsed?: boolean;
 }
 
-export function NavList({ userRole, onItemClick, variant = 'sidebar' }: NavListProps) {
+export function NavList({ userRole, onItemClick, variant = 'sidebar', collapsed = false }: NavListProps) {
   const pathname = usePathname();
   const items = useVisibleNav(userRole);
 
@@ -53,9 +54,11 @@ export function NavList({ userRole, onItemClick, variant = 'sidebar' }: NavListP
             href={item.href}
             onClick={onItemClick}
             aria-current={isActive ? 'page' : undefined}
+            title={collapsed ? item.label : undefined}
             className={cn(
-              'flex items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors min-h-[40px]',
-              variant === 'sheet' ? 'py-2.5' : 'py-2',
+              'flex items-center rounded-lg text-[13px] font-medium transition-colors min-h-[40px]',
+              collapsed ? 'justify-center px-2 py-2' : 'gap-3 px-3 py-2',
+              variant === 'sheet' ? 'py-2.5' : '',
               isActive
                 ? 'bg-sidebar-active text-white'
                 : 'text-white/50 hover:bg-sidebar-hover hover:text-white/80',
@@ -64,7 +67,7 @@ export function NavList({ userRole, onItemClick, variant = 'sidebar' }: NavListP
             <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
             </svg>
-            {item.label}
+            {!collapsed && item.label}
           </Link>
         );
       })}

@@ -11,6 +11,8 @@ interface HeaderProps {
     email: string;
     role: string;
   };
+  sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
 }
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -26,7 +28,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/settings': 'Settings',
 };
 
-export default function Header({ user }: HeaderProps) {
+export default function Header({ user, sidebarCollapsed, onToggleSidebar }: HeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -51,6 +53,7 @@ export default function Header({ user }: HeaderProps) {
     <>
       <header className="flex h-16 items-center justify-between border-b border-neutral-100 bg-white px-4 sm:px-6">
         <div className="flex items-center gap-3">
+          {/* Mobile nav toggle */}
           <button
             onClick={() => setNavOpen(true)}
             className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100"
@@ -60,6 +63,19 @@ export default function Header({ user }: HeaderProps) {
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
+          {/* Desktop sidebar toggle */}
+          {onToggleSidebar && (
+            <button
+              onClick={onToggleSidebar}
+              className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100 transition-colors"
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              <svg className={`h-4 w-4 transition-transform ${sidebarCollapsed ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+              </svg>
+            </button>
+          )}
           <h2 className="text-sm font-bold text-charcoal">{title}</h2>
         </div>
 
