@@ -143,7 +143,7 @@ export default function RecoveriesPage() {
                 customerPhone: customerPhone || undefined, towVendor: towVendor || undefined,
               });
             }}
-            className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4"
+            className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
             <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="Vehicle plate *" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
             <select value={severity} onChange={(e) => setSeverity(e.target.value)} className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none">
@@ -153,16 +153,16 @@ export default function RecoveriesPage() {
             </select>
             <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Location" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
             <input type="text" value={towVendor} onChange={(e) => setTowVendor(e.target.value)} placeholder="Tow vendor" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            <input type="text" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="What happened? *" className="col-span-2 h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+            <input type="text" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="What happened? *" className="sm:col-span-2 h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
             <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Customer name" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
             <input type="text" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="Customer phone" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            <div className="col-span-2 flex items-center gap-4">
+            <div className="sm:col-span-2 flex items-center gap-4">
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={towRequired} onChange={(e) => setTowRequired(e.target.checked)} className="h-4 w-4 rounded border-neutral-300" />
                 Tow required
               </label>
             </div>
-            <div className="col-span-2 flex gap-2">
+            <div className="sm:col-span-2 flex gap-2">
               <button type="submit" disabled={reportMutation.isPending} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50">
                 {reportMutation.isPending ? 'Reporting...' : 'Report Breakdown'}
               </button>

@@ -101,11 +101,13 @@ export default function FleetPage() {
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search plate, model, CCE..."
+            aria-label="Search fleet"
             className="h-10 rounded-xl border border-neutral-200 bg-white px-4 text-sm text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none sm:col-span-2 lg:col-span-1 lg:max-w-xs lg:flex-1"
           />
           <select
             value={typeFilter}
             onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }}
+            aria-label="Filter by vehicle type"
             className="h-10 rounded-xl border border-neutral-200 bg-white px-3 text-sm text-charcoal focus:border-charcoal focus:outline-none"
           >
             <option value="">All types</option>
@@ -116,6 +118,7 @@ export default function FleetPage() {
           <select
             value={statusFilter}
             onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+            aria-label="Filter by status"
             className="h-10 rounded-xl border border-neutral-200 bg-white px-3 text-sm text-charcoal focus:border-charcoal focus:outline-none"
           >
             {STATUS_OPTIONS.map((opt) => (
@@ -127,6 +130,7 @@ export default function FleetPage() {
             value={cceFilter}
             onChange={(e) => { setCceFilter(e.target.value); setPage(1); }}
             placeholder="Filter by CCE..."
+            aria-label="Filter by CCE owner"
             className="h-10 rounded-xl border border-neutral-200 bg-white px-4 text-sm text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none lg:w-40"
           />
           {(search || typeFilter || cceFilter || statusFilter) && (

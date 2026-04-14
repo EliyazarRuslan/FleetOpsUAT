@@ -79,6 +79,7 @@ export default function TrafficPage() {
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
+            aria-label="Select date"
             className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none"
           />
         }

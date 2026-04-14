@@ -52,6 +52,7 @@ export function NavList({ userRole, onItemClick, variant = 'sidebar' }: NavListP
             key={item.href}
             href={item.href}
             onClick={onItemClick}
+            aria-current={isActive ? 'page' : undefined}
             className={cn(
               'flex items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors min-h-[40px]',
               variant === 'sheet' ? 'py-2.5' : 'py-2',

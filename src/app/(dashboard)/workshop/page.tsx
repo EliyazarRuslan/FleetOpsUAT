@@ -126,7 +126,7 @@ export default function WorkshopPage() {
                 notes: wsNotes || undefined,
               });
             }}
-            className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4"
+            className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
             <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="Vehicle plate" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
             <input type="text" value={workshopName} onChange={(e) => setWorkshopName(e.target.value)} placeholder="Workshop name" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
@@ -134,8 +134,8 @@ export default function WorkshopPage() {
               {REPAIR_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
             <input type="number" value={mileageIn} onChange={(e) => setMileageIn(e.target.value)} placeholder="Mileage in" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            <input type="text" value={wsNotes} onChange={(e) => setWsNotes(e.target.value)} placeholder="Notes (optional)" className="col-span-2 h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            <div className="col-span-2 flex gap-2">
+            <input type="text" value={wsNotes} onChange={(e) => setWsNotes(e.target.value)} placeholder="Notes (optional)" className="sm:col-span-2 h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            <div className="sm:col-span-2 flex gap-2">
               <button type="submit" disabled={createMutation.isPending} className="rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50">
                 {createMutation.isPending ? 'Creating...' : 'Check In'}
               </button>

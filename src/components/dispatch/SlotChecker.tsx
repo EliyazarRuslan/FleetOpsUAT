@@ -125,7 +125,7 @@ export default function SlotChecker({ isOpen, onClose }: SlotCheckerProps) {
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Slot Check</p>
             <h2 className="mt-1 text-lg font-semibold text-charcoal">Availability</h2>
           </div>
-          <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-charcoal">
+          <button onClick={onClose} aria-label="Close" className="flex h-10 w-10 items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-charcoal">
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>

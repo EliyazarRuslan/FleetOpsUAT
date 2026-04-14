@@ -36,16 +36,7 @@ textarea:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--color-charcoal);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
-/* A11y: min tap target 40px for buttons/links (touch devices) */
-@media (pointer: coarse) {
-  button:not(.no-tap-min),
-  a:not(.no-tap-min),
-  [role="button"] {
-    min-height: 40px;
-  }
+  border-radius: inherit;
 }
 
 /* Animations */
