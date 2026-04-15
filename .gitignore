@@ -50,3 +50,6 @@ next-env.d.ts
 # local audit/temp artifacts
 /tmp-audit-screens/
 /tmp-*/
+
+# tool state
+.superpowers/

@@ -18,7 +18,7 @@ export default function MobileNav({ userRole, isOpen, onClose }: MobileNavProps)
         onClose={onClose}
         variant="drawer-left"
         ariaLabel="Main navigation"
-        className="bg-sidebar-bg text-white shadow-2xl !sm:max-w-xs w-72"
+        className="bg-sidebar-bg text-white shadow-2xl w-72 max-w-[90vw]"
       >
         <div className="flex h-16 items-center justify-between gap-3 px-5 border-b border-white/5">
           <div className="flex items-center gap-3">

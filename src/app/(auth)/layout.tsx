@@ -28,20 +28,6 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-4 pt-2">
-            <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-              <p className="text-2xl font-semibold text-white">4.5K</p>
-              <p className="text-[11px] text-white/40">Vehicles</p>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-              <p className="text-2xl font-semibold text-white">Live</p>
-              <p className="text-[11px] text-white/40">Dispatch</p>
-            </div>
-            <div className="rounded-xl border border-white/10 bg-white/5 p-3">
-              <p className="text-2xl font-semibold text-white">15s</p>
-              <p className="text-[11px] text-white/40">Refresh</p>
-            </div>
-          </div>
         </div>
       </div>
     </div>

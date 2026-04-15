@@ -34,7 +34,9 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
-  const title = ROUTE_TITLES[pathname] ?? 'FleetOps';
+  const title = Object.entries(ROUTE_TITLES)
+    .sort(([a], [b]) => b.length - a.length)
+    .find(([path]) => pathname.startsWith(path))?.[1] ?? 'FleetOps';
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' });

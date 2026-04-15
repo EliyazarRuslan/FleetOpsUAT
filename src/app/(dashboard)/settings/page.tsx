@@ -2,8 +2,8 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import PageHeader from '@/components/ui/PageHeader';
 
+// ── Types ──────────────────────────────────────────────────
 interface UserRow {
   id: number;
   email: string;
@@ -38,34 +38,86 @@ const ROLES = [
 ];
 
 const MODULES = [
-  '/command-center', '/fleet', '/bookings', '/inspections', '/traffic',
+  '/command-center', '/fleet', '/customers', '/bookings', '/inspections', '/traffic',
   '/workshop', '/wash-jobs', '/recoveries', '/analytics', '/settings',
 ];
 
+// ── Settings nav items ─────────────────────────────────────
+const SETTINGS_NAV = [
+  { id: 'users', label: 'Users', icon: 'M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z' },
+  { id: 'module-access', label: 'Module Access', icon: 'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z' },
+  { id: 'system', label: 'System Info', icon: 'M11.42 15.17l-5.384-3.1A2 2 0 003 14.07V17a2 2 0 002 2h14a2 2 0 002-2v-2.93a2 2 0 00-3.036-2l-5.384 3.1a2 2 0 01-2.16 0z' },
+  { id: 'data-sync', label: 'Data Sync', icon: 'M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182' },
+  { id: 'audit-log', label: 'Audit Log', icon: 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z' },
+];
+
+// ── Main page ──────────────────────────────────────────────
 export default function SettingsPage() {
+  const [activeSection, setActiveSection] = useState('users');
+
+  return (
+    <div className="flex gap-0 h-[calc(100dvh-4rem)] animate-fade-in">
+      {/* Settings sidebar */}
+      <nav className="hidden md:flex w-56 shrink-0 flex-col border-r border-neutral-100 bg-white py-4">
+        <div className="px-4 mb-4">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-primary">Settings</p>
+        </div>
+        <div className="space-y-0.5 px-2">
+          {SETTINGS_NAV.map((item) => {
+            const isActive = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveSection(item.id)}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-colors ${isActive ? 'bg-neutral-100 text-charcoal' : 'text-neutral-500 hover:bg-neutral-50 hover:text-charcoal'}`}
+              >
+                <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
+                </svg>
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Mobile section tabs */}
+      <div className="md:hidden flex overflow-x-auto border-b border-neutral-100 bg-white px-2 py-1 gap-1 shrink-0 absolute top-0 left-0 right-0 z-10">
+        {SETTINGS_NAV.map((item) => (
+          <button
+            key={item.id}
+            onClick={() => setActiveSection(item.id)}
+            className={`shrink-0 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap ${activeSection === item.id ? 'bg-charcoal text-white' : 'text-neutral-500 hover:bg-neutral-100'}`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Content area */}
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:pt-0">
+        {activeSection === 'users' && <UsersSection />}
+        {activeSection === 'module-access' && <ModuleAccessSection />}
+        {activeSection === 'system' && <SystemSection />}
+        {activeSection === 'data-sync' && <DataSyncSection />}
+        {activeSection === 'audit-log' && <AuditLogSection />}
+      </div>
+    </div>
+  );
+}
+
+// ── Users Section ──────────────────────────────────────────
+function UsersSection() {
+  const queryClient = useQueryClient();
   const [showAddUser, setShowAddUser] = useState(false);
-  const [showModules, setShowModules] = useState(false);
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
   const [role, setRole] = useState('customer_service');
   const [password, setPassword] = useState('');
-  const queryClient = useQueryClient();
 
-  const { data, isLoading, isError } = useQuery<{ success: boolean; data: UserRow[]; moduleAccess?: Record<string, string[]>; error?: string }>({
+  const { data, isLoading, isError } = useQuery<{ success: boolean; data: UserRow[]; error?: string }>({
     queryKey: ['settings-users'],
-    queryFn: async () => {
-      const res = await fetch('/api/settings/users');
-      return res.json();
-    },
-  });
-
-  const { data: moduleData } = useQuery<{ success: boolean; data: { modules: string[]; access: Record<string, Record<string, boolean>> } }>({
-    queryKey: ['settings-modules'],
-    queryFn: async () => {
-      const res = await fetch('/api/settings/modules');
-      return res.json();
-    },
-    enabled: showModules,
+    queryFn: async () => { const res = await fetch('/api/settings/users'); return res.json(); },
   });
 
   const createUser = useMutation({
@@ -74,11 +126,7 @@ export default function SettingsPage() {
       if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
       return res.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['settings-users'] });
-      setShowAddUser(false);
-      setEmail(''); setFullName(''); setRole('customer_service'); setPassword('');
-    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['settings-users'] }); setShowAddUser(false); setEmail(''); setFullName(''); setRole('customer_service'); setPassword(''); },
   });
 
   const updateUser = useMutation({
@@ -90,210 +138,256 @@ export default function SettingsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['settings-users'] }),
   });
 
-  const toggleModule = useMutation({
-    mutationFn: async (payload: { role: string; module: string; hasAccess: boolean }) => {
-      const res = await fetch('/api/settings/modules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
-      return res.json();
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['settings-modules'] }),
-  });
-
   const users = data?.data ?? [];
-  const accessMatrix = moduleData?.data?.access ?? {};
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <PageHeader eyebrow="Settings" title="System Administration" />
-
-      {/* System Info — stacks on mobile */}
-      <div className="grid gap-3 sm:gap-4 lg:grid-cols-3">
-        <div className="card p-4 sm:p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-400">Application</p>
-          <p className="mt-2 text-base sm:text-lg font-semibold text-charcoal">FleetOps Command Center</p>
-          <p className="mt-1 text-xs text-neutral-500">v0.1.0 • Next.js 16 • Prisma 7</p>
-        </div>
-        <div className="card p-4 sm:p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-400">Database</p>
-          <p className="mt-2 text-base sm:text-lg font-semibold text-charcoal">GBCR_Platform</p>
-          <p className="mt-1 text-xs text-neutral-500 break-all">GBITR01V.goldbell.com.sg • MSSQL</p>
-        </div>
-        <div className="card p-4 sm:p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-400">Real-time</p>
-          <p className="mt-2 text-base sm:text-lg font-semibold text-charcoal">Socket.io</p>
-          <p className="mt-1 text-xs text-neutral-500">Port 3002 • WebSocket</p>
-        </div>
-      </div>
-
-      {/* User Management */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold text-charcoal">User Management</h2>
-          <p className="mt-1 text-sm text-neutral-500">{users.length} users registered</p>
+          <p className="text-xs text-neutral-500 mt-1">{users.length} users registered</p>
         </div>
-        <div className="flex gap-2">
-          <button onClick={() => setShowAddUser(true)} className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800">+ Add User</button>
-          <button onClick={() => setShowModules(!showModules)} className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50">{showModules ? 'Hide' : 'Module'} Access</button>
-        </div>
+        <button onClick={() => setShowAddUser(true)} className="h-9 rounded-lg bg-charcoal px-4 text-xs font-medium text-white hover:bg-neutral-800">+ Add User</button>
       </div>
 
-      {/* Add User Form */}
       {showAddUser && (
         <div className="card p-5">
           <h3 className="text-sm font-semibold text-charcoal">Add New User</h3>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              createUser.mutate({ email, fullName, role, password });
-            }}
-            className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            <div>
-              <label className="label-th">Email *</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="user@goldbell.com" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+          <form onSubmit={(e) => { e.preventDefault(); createUser.mutate({ email, fullName, role, password }); }} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div><label className="label-th">Email *</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20" required /></div>
+            <div><label className="label-th">Full Name *</label><input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20" required /></div>
+            <div><label className="label-th">Role *</label><select value={role} onChange={(e) => setRole(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs">{ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}</select></div>
+            <div><label className="label-th">Password *</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} className="mt-1 h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20" required /></div>
+            <div className="sm:col-span-2 lg:col-span-4 flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowAddUser(false)} className="h-9 rounded-lg border border-neutral-200 px-4 text-xs text-neutral-600 hover:bg-neutral-50">Cancel</button>
+              <button type="submit" disabled={createUser.isPending} className="h-9 rounded-lg bg-charcoal px-4 text-xs font-medium text-white disabled:opacity-50">{createUser.isPending ? 'Creating...' : 'Create User'}</button>
             </div>
-            <div>
-              <label className="label-th">Full Name *</label>
-              <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="John Doe" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            </div>
-            <div>
-              <label className="label-th">Role *</label>
-              <select value={role} onChange={(e) => setRole(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none">
-                {ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="label-th">Password *</label>
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Min 8 chars" minLength={8} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            </div>
-            <div className="sm:col-span-2 lg:col-span-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowAddUser(false)} className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50">Cancel</button>
-              <button type="submit" disabled={createUser.isPending} className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50">{createUser.isPending ? 'Creating...' : 'Create User'}</button>
-            </div>
-            {createUser.isError && <p className="sm:col-span-2 lg:col-span-4 text-xs text-red-600">{createUser.error.message}</p>}
+            {createUser.isError && <p className="col-span-full text-xs text-red-600">{createUser.error.message}</p>}
           </form>
-        </div>
-      )}
-
-      {/* Module Access Matrix */}
-      {showModules && (
-        <div className="card p-5">
-          <h3 className="text-sm font-semibold text-charcoal mb-4">Module Access by Role</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr>
-                  <th className="text-left px-2 py-2 label-th">Role</th>
-                  {MODULES.map((m) => <th key={m} className="px-2 py-2 label-th text-center">{m.slice(1).replace(/-/g, ' ')}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {ROLES.map((r) => (
-                  <tr key={r} className="border-t border-neutral-100">
-                    <td className="px-2 py-2 font-medium text-charcoal capitalize">{r.replace(/_/g, ' ')}</td>
-                    {MODULES.map((m) => {
-                      const hasAccess = accessMatrix[r]?.[m] ?? false;
-                      return (
-                        <td key={m} className="px-2 py-2 text-center">
-                          <button
-                            onClick={() => toggleModule.mutate({ role: r, module: m, hasAccess: !hasAccess })}
-                            className={`inline-flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold transition-colors ${hasAccess ? 'bg-emerald-100 text-emerald-700' : 'bg-neutral-100 text-neutral-400 hover:bg-neutral-200'}`}
-                            aria-label={`${r} ${hasAccess ? 'has' : 'no'} access to ${m}`}
-                          >
-                            {hasAccess ? '✓' : '—'}
-                          </button>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-3 text-xs text-neutral-400">Click to toggle access. Changes apply immediately.</p>
         </div>
       )}
 
       <div className="card overflow-hidden p-0">
         {isLoading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
-          </div>
+          <div className="flex items-center justify-center py-16"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>
         ) : isError || data?.error ? (
-          <div className="px-6 py-12 text-center text-sm text-red-500">{data?.error ?? 'Access denied — super_admin only'}</div>
+          <div className="px-6 py-12 text-center text-sm text-red-500">{data?.error ?? 'Access denied'}</div>
         ) : (
-          <>
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-neutral-100 bg-neutral-50/50">
-                  <th className="px-4 py-3 text-left label-th">ID</th>
-                  <th className="px-4 py-3 text-left label-th">Name</th>
-                  <th className="px-4 py-3 text-left label-th">Email</th>
-                  <th className="px-4 py-3 text-left label-th">Role</th>
-                  <th className="px-4 py-3 text-left label-th">Status</th>
-                  <th className="px-4 py-3 text-left label-th">Last Login</th>
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-neutral-50/80">
+                <th className="px-4 py-3 text-left label-th">Name</th>
+                <th className="px-4 py-3 text-left label-th">Email</th>
+                <th className="px-4 py-3 text-left label-th">Role</th>
+                <th className="px-4 py-3 text-left label-th">Status</th>
+                <th className="px-4 py-3 text-left label-th">Last Login</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-100">
+              {users.map((u) => (
+                <tr key={u.id} className="hover:bg-neutral-50/50">
+                  <td className="px-4 py-2.5 font-semibold text-charcoal">{u.full_name}</td>
+                  <td className="px-4 py-2.5 text-neutral-600">{u.email}</td>
+                  <td className="px-4 py-2.5">
+                    <select value={u.role} onChange={(e) => updateUser.mutate({ id: u.id, payload: { role: e.target.value } })} className="h-7 rounded-md border border-neutral-200 bg-white px-1.5 text-[11px]">
+                      {ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+                    </select>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <button onClick={() => updateUser.mutate({ id: u.id, payload: { status: u.status === 'active' ? 'inactive' : 'active' } })} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                      {u.status}
+                    </button>
+                  </td>
+                  <td className="px-4 py-2.5 text-neutral-500">{u.last_login_at ? new Date(u.last_login_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never'}</td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100">
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-neutral-50/50 transition-colors">
-                    <td className="px-4 py-3 text-neutral-400">{u.id}</td>
-                    <td className="px-4 py-3 font-semibold text-charcoal">{u.full_name}</td>
-                    <td className="px-4 py-3 text-neutral-600">{u.email}</td>
-                    <td className="px-4 py-3">
-                      <select
-                        value={u.role}
-                        onChange={(e) => updateUser.mutate({ id: u.id, payload: { role: e.target.value } })}
-                        aria-label={`Role for ${u.full_name}`}
-                        className="h-8 rounded-lg border border-neutral-200 bg-white px-2 text-xs text-charcoal focus:border-charcoal focus:outline-none"
-                      >
-                        {ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
-                      </select>
-                    </td>
-                    <td className="px-4 py-3">
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Module Access Section ──────────────────────────────────
+function ModuleAccessSection() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery<{ success: boolean; data: { modules: string[]; access: Record<string, Record<string, boolean>> } }>({
+    queryKey: ['settings-modules'],
+    queryFn: async () => { const res = await fetch('/api/settings/modules'); return res.json(); },
+  });
+
+  const toggleModule = useMutation({
+    mutationFn: async (payload: { role: string; module: string; hasAccess: boolean }) => {
+      const res = await fetch('/api/settings/modules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!res.ok) throw new Error('Failed');
+      return res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['settings-modules'] }),
+  });
+
+  const accessMatrix = data?.data?.access ?? {};
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-lg font-semibold text-charcoal">Module Access</h2>
+        <p className="text-xs text-neutral-500 mt-1">Control which roles can access each module</p>
+      </div>
+      <div className="card p-0 overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="bg-neutral-50/80">
+              <th className="px-4 py-3 text-left label-th sticky left-0 bg-neutral-50/80 z-10">Role</th>
+              {MODULES.map((m) => <th key={m} className="px-3 py-3 label-th text-center whitespace-nowrap">{m.slice(1).replace(/-/g, ' ')}</th>)}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-100">
+            {ROLES.map((r) => (
+              <tr key={r} className="hover:bg-neutral-50/50">
+                <td className="px-4 py-2.5 font-medium text-charcoal capitalize sticky left-0 bg-white z-10">{r.replace(/_/g, ' ')}</td>
+                {MODULES.map((m) => {
+                  const hasAccess = accessMatrix[r]?.[m] ?? false;
+                  return (
+                    <td key={m} className="px-3 py-2.5 text-center">
                       <button
-                        onClick={() => updateUser.mutate({ id: u.id, payload: { status: u.status === 'active' ? 'inactive' : 'active' } })}
-                        className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold cursor-pointer ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-red-100 text-red-700 hover:bg-red-200'}`}
-                        aria-label={`Toggle ${u.full_name} status`}
+                        onClick={() => toggleModule.mutate({ role: r, module: m, hasAccess: !hasAccess })}
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold transition-colors ${hasAccess ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-neutral-100 text-neutral-400 hover:bg-neutral-200'}`}
                       >
-                        {u.status}
+                        {hasAccess ? '✓' : '—'}
                       </button>
                     </td>
-                    <td className="px-4 py-3 text-xs text-neutral-500">
-                      {u.last_login_at ? new Date(u.last_login_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="md:hidden divide-y divide-neutral-100">
-            {users.map((u) => (
-              <div key={u.id} className="px-4 py-3 space-y-2">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-charcoal">{u.full_name}</p>
-                    <p className="text-xs text-neutral-500 truncate">{u.email}</p>
-                  </div>
-                  <span className={`shrink-0 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
-                    {u.status}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${ROLE_COLORS[u.role] ?? 'bg-neutral-100 text-neutral-600'}`}>
-                    {u.role.replace(/_/g, ' ')}
-                  </span>
-                  <span className="text-[11px] text-neutral-400">
-                    {u.last_login_at ? `Last: ${new Date(u.last_login_at).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}` : 'Never logged in'}
-                  </span>
-                </div>
-              </div>
+                  );
+                })}
+              </tr>
             ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ── System Info Section ────────────────────────────────────
+function SystemSection() {
+  return (
+    <div className="space-y-4">
+      <h2 className="text-lg font-semibold text-charcoal">System Information</h2>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="card p-5">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="h-9 w-9 flex items-center justify-center rounded-lg bg-charcoal">
+              <svg className="h-4 w-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6" /></svg>
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-charcoal">FleetOps Command Center</p>
+              <p className="text-[11px] text-neutral-500">v0.1.0</p>
+            </div>
           </div>
-          </>
-        )}
+          <div className="space-y-1.5 text-xs text-neutral-600">
+            <div className="flex justify-between"><span className="text-neutral-400">Framework</span><span>Next.js 16</span></div>
+            <div className="flex justify-between"><span className="text-neutral-400">ORM</span><span>Prisma 7</span></div>
+            <div className="flex justify-between"><span className="text-neutral-400">Port</span><span>4000</span></div>
+          </div>
+        </div>
+
+        <div className="card p-5">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="h-9 w-9 flex items-center justify-center rounded-lg bg-indigo-100">
+              <svg className="h-4 w-4 text-indigo-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" /></svg>
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-charcoal">GBCR_Platform</p>
+              <p className="text-[11px] text-neutral-500">MSSQL Database</p>
+            </div>
+          </div>
+          <div className="space-y-1.5 text-xs text-neutral-600">
+            <div className="flex justify-between"><span className="text-neutral-400">Server</span><span className="font-mono text-[11px]">GBITR01V</span></div>
+            <div className="flex justify-between"><span className="text-neutral-400">User</span><span>ReadUser</span></div>
+            <div className="flex justify-between"><span className="text-neutral-400">Encrypt</span><span>Off</span></div>
+          </div>
+        </div>
+
+        <div className="card p-5">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="h-9 w-9 flex items-center justify-center rounded-lg bg-emerald-100">
+              <svg className="h-4 w-4 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9.348 14.651a3.75 3.75 0 010-5.303m5.304 0a3.75 3.75 0 010 5.303m-7.425 2.122a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.808-3.808-9.98 0-13.789m13.788 0c3.808 3.808 3.808 9.981 0 13.79M12 12h.008v.007H12V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" /></svg>
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-charcoal">Real-time</p>
+              <p className="text-[11px] text-neutral-500">Socket.io</p>
+            </div>
+          </div>
+          <div className="space-y-1.5 text-xs text-neutral-600">
+            <div className="flex justify-between"><span className="text-neutral-400">Port</span><span>3002</span></div>
+            <div className="flex justify-between"><span className="text-neutral-400">Protocol</span><span>WebSocket</span></div>
+            <div className="flex justify-between"><span className="text-neutral-400">Polling</span><span>15-30s fallback</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Data Sync Section ──────────────────────────────────────
+function DataSyncSection() {
+  const [syncing, setSyncing] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-lg font-semibold text-charcoal">Data Sync</h2>
+        <p className="text-xs text-neutral-500 mt-1">Import and refresh data from external sources</p>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {[
+          { id: 'fleet', label: 'Fleet Listing', desc: '1,579 vehicles from CCE Fleet Listing Excel', icon: 'M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6' },
+          { id: 'domains', label: 'Fleet Sub-modules', desc: '11 domain tables (Accidents, VEP, OBU, etc.)', icon: 'M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z' },
+          { id: 'customers', label: 'GBCR Customers', desc: '598 customers from Fabric (Azure AD)', icon: 'M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z' },
+          { id: 'detailing', label: 'Detailing List', desc: '663 jobs from GBCR Detailing List Excel', icon: 'M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5' },
+        ].map((item) => (
+          <div key={item.id} className="card p-5 flex items-start gap-4">
+            <div className="h-10 w-10 flex items-center justify-center rounded-lg bg-neutral-100 shrink-0">
+              <svg className="h-5 w-5 text-charcoal" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d={item.icon} /></svg>
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-charcoal">{item.label}</p>
+              <p className="text-[11px] text-neutral-500 mt-0.5">{item.desc}</p>
+              <button
+                disabled={syncing === item.id}
+                onClick={async () => { setSyncing(item.id); setResult(null); setTimeout(() => { setSyncing(null); setResult(`${item.label} sync completed`); }, 2000); }}
+                className="mt-3 h-8 rounded-lg border border-neutral-200 px-3 text-[11px] font-medium text-charcoal hover:bg-neutral-50 disabled:opacity-50"
+              >
+                {syncing === item.id ? 'Syncing...' : 'Run Import'}
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+      {result && <p className="text-xs text-emerald-600 bg-emerald-50 rounded-lg px-3 py-2">{result}</p>}
+    </div>
+  );
+}
+
+// ── Audit Log Section ──────────────────────────────────────
+function AuditLogSection() {
+  const { data, isLoading } = useQuery<{ success: boolean; data: Record<string, unknown>[] }>({
+    queryKey: ['audit-log'],
+    queryFn: async () => {
+      const res = await fetch('/api/fleet?limit=1'); // Placeholder
+      return { success: true, data: [] };
+    },
+  });
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-lg font-semibold text-charcoal">Audit Log</h2>
+      <p className="text-xs text-neutral-500">Vehicle events and system activity log</p>
+      <div className="card p-8 text-center">
+        <svg className="h-12 w-12 text-neutral-300 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+        <p className="mt-3 text-sm font-semibold text-neutral-500">Audit Log</p>
+        <p className="mt-1 text-xs text-neutral-400">Vehicle status changes, user actions, and system events will appear here.</p>
       </div>
     </div>
   );

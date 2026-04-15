@@ -9,11 +9,17 @@ import { CardSkeleton } from '@/components/ui/Skeleton';
 
 interface AnalyticsData {
   totalVehicles: number;
+  fabricVehicles: number;
+  totalCustomers: number;
+  totalJobs: number;
+  totalDetailingJobs: number;
+  totalEvents: number;
+  totalAccidents: number;
   vehiclesByType: { type: string; count: number }[];
+  statusBreakdown: { code: string; count: number }[];
+  servicingOverdue: { level: string; count: number }[];
   jobsByType: { type: string; count: number }[];
   jobsByStatus: { status: string; count: number }[];
-  statusBreakdown: { code: string; count: number }[];
-  totalEvents: number;
 }
 
 function BarList({ items, colorFn }: { items: { label: string; count: number }[]; colorFn?: (label: string) => string }) {
@@ -88,7 +94,6 @@ export default function AnalyticsPage() {
     );
   }
 
-  const totalJobs = analytics.jobsByStatus.reduce((sum, j) => sum + j.count, 0);
   const activeStatuses = analytics.statusBreakdown.reduce((sum, s) => sum + s.count, 0);
 
   return (
@@ -125,10 +130,16 @@ export default function AnalyticsPage() {
 
       {/* KPI row */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Vehicles" value={analytics.totalVehicles} detail="Across all sources" />
-        <StatCard label="Total Jobs" value={totalJobs} detail="All time" />
+        <StatCard label="Fleet Listing" value={analytics.totalVehicles.toLocaleString()} detail="CCE Fleet Listing Excel" />
+        <StatCard label="Fabric Vehicles" value={analytics.fabricVehicles.toLocaleString()} detail="Maximo via Fabric" />
+        <StatCard label="GBCR Customers" value={analytics.totalCustomers.toLocaleString()} detail="Active agreements" />
+        <StatCard label="Accidents" value={analytics.totalAccidents} detail="Active backlog" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Dispatch Jobs" value={analytics.totalJobs} detail="All time" />
+        <StatCard label="Detailing Jobs" value={analytics.totalDetailingJobs} detail="GBCR Detailing List" />
         <StatCard label="Active Statuses" value={activeStatuses} detail="Current vehicle states" />
-        <StatCard label="Events Logged" value={analytics.totalEvents} detail="Audit trail entries" />
+        <StatCard label="Events Logged" value={analytics.totalEvents} detail="Audit trail" />
       </div>
 
       {/* Charts row */}
@@ -170,6 +181,19 @@ export default function AnalyticsPage() {
             />
           </div>
         </div>
+
+        {analytics.servicingOverdue.length > 0 && (
+          <div className="card p-6">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Servicing</p>
+            <h2 className="mt-1 text-lg font-semibold text-charcoal">Servicing alert levels</h2>
+            <div className="mt-5">
+              <BarList
+                items={analytics.servicingOverdue.map((s) => ({ label: String(s.level), count: s.count }))}
+                colorFn={(l) => l.includes('Overdue') ? 'bg-red-500' : l.includes('Servicing Due') ? 'bg-orange-500' : l.includes('Due Soon') ? 'bg-amber-400' : 'bg-emerald-500'}
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

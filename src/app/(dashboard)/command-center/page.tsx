@@ -323,6 +323,7 @@ export default function CommandCenterPage() {
             {/* Section header — dark bg, white text, collapsible */}
             <button
               onClick={() => toggleCollapse(sm.key)}
+              aria-expanded={!collapsed[sm.key]}
               className={`flex w-full items-center justify-between gap-3 rounded-t-xl bg-charcoal px-4 py-2.5 text-white ${isCollapsed ? 'rounded-b-xl' : ''}`}
             >
               <div className="flex items-center gap-3">
