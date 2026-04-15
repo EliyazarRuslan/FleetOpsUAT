@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
+import { filterEditableFields } from '@/server/fieldPermissions';
 
 export async function GET(request: NextRequest) {
   try {
@@ -54,8 +55,14 @@ export async function PATCH(request: NextRequest) {
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
     const body = await request.json();
-    const { id, ...fields } = body;
+    const { id, ...rawFields } = body;
     if (!id) return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 });
+
+    // Filter fields by role permissions
+    const { allowed: fields, denied } = await filterEditableFields(user.role, 'fmp', rawFields, EDITABLE_FIELDS);
+    if (denied.length > 0 && Object.keys(fields).length === 0) {
+      return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
+    }
 
     const setClauses: string[] = [];
     const pool = await getPool();

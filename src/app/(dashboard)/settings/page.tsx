@@ -48,6 +48,7 @@ const SETTINGS_NAV = [
   { id: 'module-access', label: 'Module Access', icon: 'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z' },
   { id: 'system', label: 'System Info', icon: 'M11.42 15.17l-5.384-3.1A2 2 0 003 14.07V17a2 2 0 002 2h14a2 2 0 002-2v-2.93a2 2 0 00-3.036-2l-5.384 3.1a2 2 0 01-2.16 0z' },
   { id: 'data-sync', label: 'Data Sync', icon: 'M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182' },
+  { id: 'field-permissions', label: 'Field Permissions', icon: 'M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z' },
   { id: 'audit-log', label: 'Audit Log', icon: 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z' },
 ];
 
@@ -100,6 +101,7 @@ export default function SettingsPage() {
         {activeSection === 'module-access' && <ModuleAccessSection />}
         {activeSection === 'system' && <SystemSection />}
         {activeSection === 'data-sync' && <DataSyncSection />}
+        {activeSection === 'field-permissions' && <FieldPermissionsSection />}
         {activeSection === 'audit-log' && <AuditLogSection />}
       </div>
     </div>
@@ -366,6 +368,96 @@ function DataSyncSection() {
         ))}
       </div>
       {result && <p className="text-xs text-emerald-600 bg-emerald-50 rounded-lg px-3 py-2">{result}</p>}
+    </div>
+  );
+}
+
+// ── Field Permissions Section ──────────────────────────────
+const FIELD_MODULES: { module: string; label: string; fields: { key: string; label: string }[] }[] = [
+  { module: 'fleet-listing', label: 'Fleet Listing', fields: [
+    { key: 'cceOwner', label: 'CCE' }, { key: 'backupCce', label: 'Backup CCE' }, { key: 'workshop', label: 'Workshop' },
+    { key: 'vepInstall', label: 'VEP Install' }, { key: 'dpsFmp', label: 'FMP' }, { key: 'remarks1', label: 'Remarks 1' },
+    { key: 'userRemarks', label: 'User Remarks' }, { key: 'warrantyRemarks', label: 'Warranty' },
+    { key: 'transportCharges', label: 'Transport Charges' }, { key: 'picContract', label: 'PIC Contract' },
+    { key: 'ltaArranged', label: 'LTA Arranged' }, { key: 'servicingAppBooked', label: 'SVC Booked' },
+  ]},
+  { module: 'accidents', label: 'Accidents', fields: [
+    { key: 'cce', label: 'CCE' }, { key: 'claimType', label: 'Claim Type' }, { key: 'workshop', label: 'Workshop' },
+    { key: 'description', label: 'Description' }, { key: 'remarks', label: 'Remarks' }, { key: 'mxStatus', label: 'MX Status' },
+    { key: 'section', label: 'Section Transfer' }, { key: 'excessAmount', label: 'Excess Amount' },
+  ]},
+  { module: 'detailing', label: 'Command Center', fields: [
+    { key: 'jobPic', label: 'Job PIC' }, { key: 'status', label: 'Status' }, { key: 'jobScope', label: 'Job Scope' },
+    { key: 'remarks', label: 'Remarks' }, { key: 'jobDate', label: 'Reschedule Date' }, { key: 'timeSlot', label: 'Time Slot' },
+  ]},
+];
+
+function FieldPermissionsSection() {
+  const queryClient = useQueryClient();
+  const [selectedRole, setSelectedRole] = useState('customer_service');
+
+  const { data } = useQuery<{ success: boolean; data: Record<string, Record<string, Record<string, boolean>>> }>({
+    queryKey: ['field-permissions'],
+    queryFn: async () => { const res = await fetch('/api/settings/field-permissions'); return res.json(); },
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: async (payload: { role: string; module: string; fieldName: string; canEdit: boolean }) => {
+      const res = await fetch('/api/settings/field-permissions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (!res.ok) throw new Error('Failed');
+      return res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['field-permissions'] }),
+  });
+
+  const perms = data?.data ?? {};
+  const rolePerms = perms[selectedRole] ?? {};
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-lg font-semibold text-charcoal">Field Permissions</h2>
+        <p className="text-xs text-neutral-500 mt-1">Control which roles can edit which fields. Unchecked = read-only for that role.</p>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <label className="label-th">Role</label>
+        <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)} className="h-8 rounded-lg border border-neutral-200 px-3 text-xs">
+          {ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+        </select>
+        {selectedRole === 'super_admin' && <span className="text-xs text-emerald-600 font-medium">Super Admin can edit all fields</span>}
+      </div>
+
+      {selectedRole !== 'super_admin' && FIELD_MODULES.map((mod) => (
+        <div key={mod.module} className="card overflow-hidden p-0">
+          <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
+            <h3 className="text-[11px] font-bold text-charcoal">{mod.label}</h3>
+          </div>
+          <div className="px-4 py-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+              {mod.fields.map((field) => {
+                // Default: allowed (true) unless explicitly denied
+                const isAllowed = rolePerms[mod.module]?.[field.key] !== false;
+                // Check if there's an explicit entry
+                const hasEntry = rolePerms[mod.module]?.[field.key] !== undefined;
+
+                return (
+                  <button
+                    key={field.key}
+                    onClick={() => toggleMutation.mutate({ role: selectedRole, module: mod.module, fieldName: field.key, canEdit: !isAllowed })}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${isAllowed ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'}`}
+                  >
+                    <span className={`h-4 w-4 rounded flex items-center justify-center text-[10px] font-bold ${isAllowed ? 'bg-emerald-500 text-white' : 'bg-red-400 text-white'}`}>
+                      {isAllowed ? '✓' : '✗'}
+                    </span>
+                    {field.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
