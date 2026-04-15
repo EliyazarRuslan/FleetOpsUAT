@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { logPatchAudit } from '@/server/audit';
 
 export async function GET(request: NextRequest) {
   try {
