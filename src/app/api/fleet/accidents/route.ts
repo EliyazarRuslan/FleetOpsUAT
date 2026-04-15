@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { logPatchAudit } from '@/server/audit';
 
 export async function GET(request: NextRequest) {
   try {
@@ -82,6 +83,7 @@ const EDITABLE_FIELDS: Record<string, string> = {
   tmExcess: 'tm_excess',
   customerOdExcess: 'customer_od_excess',
   customerTpExcess: 'customer_tp_excess',
+  section: 'section',
 };
 
 export async function PATCH(request: NextRequest) {
@@ -112,6 +114,7 @@ export async function PATCH(request: NextRequest) {
     setClauses.push('updated_at = GETDATE()');
 
     await req.query(`UPDATE fc_accident_cases SET ${setClauses.join(', ')} WHERE id = @id`);
+    logPatchAudit(user, 'accidents', 'fc_accident_cases', id, fields, EDITABLE_FIELDS);
 
     const row = await pool.request()
       .input('id', sql.VarChar(100), id)
@@ -144,6 +147,51 @@ export async function PATCH(request: NextRequest) {
     }
 
     return NextResponse.json({ success: true, data: updated });
+  } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const body = await request.json();
+    const { vehicleNumber, section, ...fields } = body;
+    if (!vehicleNumber) return NextResponse.json({ success: false, error: 'vehicleNumber required' }, { status: 400 });
+
+    const pool = await getPool();
+    const id = `c${Date.now().toString(36)}${require('crypto').randomBytes(8).toString('hex')}`;
+
+    const columns = ['id', 'vehicle_number', 'section'];
+    const values = ['@id', '@vn', '@sec'];
+    const req = pool.request();
+    req.input('id', sql.VarChar(100), id);
+    req.input('vn', sql.VarChar(50), vehicleNumber);
+    req.input('sec', sql.NVarChar, section || 'Active Backlog');
+
+    // Try to find vehicle_id
+    const vehResult = await pool.request().input('vn', sql.VarChar(50), vehicleNumber)
+      .query('SELECT id FROM vehicles WHERE vehicle_number = @vn');
+    if (vehResult.recordset[0]) {
+      columns.push('vehicle_id');
+      values.push('@vid');
+      req.input('vid', sql.VarChar(100), vehResult.recordset[0].id);
+    }
+
+    let pi = 0;
+    for (const [key, value] of Object.entries(fields)) {
+      const col = EDITABLE_FIELDS[key];
+      if (!col || !value) continue;
+      const p = `p${pi++}`;
+      columns.push(col);
+      values.push(`@${p}`);
+      req.input(p, sql.NVarChar, String(value));
+    }
+
+    await req.query(`INSERT INTO fc_accident_cases (${columns.join(', ')}) VALUES (${values.join(', ')})`);
+    return NextResponse.json({ success: true, data: { id } }, { status: 201 });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }

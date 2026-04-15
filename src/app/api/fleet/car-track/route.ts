@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { logPatchAudit } from '@/server/audit';
 
 export async function GET(request: NextRequest) {
   try {
@@ -71,6 +72,7 @@ export async function PATCH(request: NextRequest) {
 
     // fc_car_track has NO updated_at column
     await req.query(`UPDATE fc_car_track SET ${setClauses.join(', ')} WHERE id = @id`);
+    logPatchAudit(user, 'car-track', 'fc_car_track', id, fields, EDITABLE_FIELDS);
 
     const row = await pool.request()
       .input('id', sql.VarChar(100), id)

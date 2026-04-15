@@ -406,7 +406,27 @@ export default function CommandCenterPage() {
                                         <span className="text-xs text-neutral-500">{s(j.vehicleModel)}</span>
                                         <span className="text-xs text-neutral-400">|</span>
                                         <span className="text-xs text-neutral-500">{s(j.company)}</span>
-                                        <div className="ml-auto">
+                                        <div className="ml-auto flex items-center gap-2">
+                                          {/* Reschedule: date + slot */}
+                                          <div className="flex items-center gap-1 rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1">
+                                            <svg className="h-3.5 w-3.5 text-neutral-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
+                                            <input
+                                              type="date"
+                                              defaultValue={date}
+                                              onChange={(e) => { if (e.target.value && e.target.value !== date) handleSave(j.id, 'jobDate', e.target.value); }}
+                                              className="h-6 border-none bg-transparent text-[11px] text-charcoal focus:outline-none w-28"
+                                              title="Move to another date"
+                                            />
+                                            <select
+                                              defaultValue={sm.key}
+                                              onChange={(e) => { if (e.target.value !== sm.key) handleSave(j.id, 'timeSlot', e.target.value); }}
+                                              className="h-6 border-none bg-transparent text-[11px] text-charcoal focus:outline-none"
+                                              title="Move to another time slot"
+                                            >
+                                              {SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                                            </select>
+                                          </div>
+                                          {/* Status */}
                                           <select
                                             value={j.status}
                                             onChange={(e) => handleSave(j.id, 'status', e.target.value)}

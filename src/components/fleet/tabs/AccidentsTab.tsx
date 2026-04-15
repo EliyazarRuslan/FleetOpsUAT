@@ -9,13 +9,31 @@ interface AccidentResponse { success: boolean; data: AccidentRow[]; }
 
 function s(v: unknown): string { return String(v ?? ''); }
 
+const SECTIONS = [
+  'Active Backlog',
+  'AETOS (PENDING FOR ARRANGEMENT)',
+  'PENDING FOR ARRANGEMENT (DURING NEXT SERVICING APPOINTMENT)4771',
+  'REPAIR DONE PENDING FOR BILLING',
+  '- TO CHECK / BILL UPON CLOSE RENTAL -',
+  'Repudiate Case TO CHECK / BILL UPON CLOSE RENTAL -',
+];
+
+const SECTION_SHORT: Record<string, string> = {
+  'Active Backlog': 'Active Backlog',
+  'AETOS (PENDING FOR ARRANGEMENT)': 'Aetos — Pending Arrangement',
+  'PENDING FOR ARRANGEMENT (DURING NEXT SERVICING APPOINTMENT)4771': 'Pending Arrangement (Next Servicing)',
+  'REPAIR DONE PENDING FOR BILLING': 'Repair Done — Pending Billing',
+  '- TO CHECK / BILL UPON CLOSE RENTAL -': 'Check / Bill on Close Rental',
+  'Repudiate Case TO CHECK / BILL UPON CLOSE RENTAL -': 'Repudiate Case',
+};
+
 function EditCell({ value, rowId, field, onSave }: { value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => { if (editing) ref.current?.focus(); }, [editing]);
   const commit = useCallback(() => { if (draft.trim() !== value.trim()) onSave(rowId, field, draft.trim()); setEditing(false); }, [draft, value, rowId, field, onSave]);
-  if (!editing) return <span className="cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300">—</span>}</span>;
+  if (!editing) return <span className="cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-xs" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300">—</span>}</span>;
   return <input ref={ref} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
 }
 
@@ -39,6 +57,8 @@ export default function AccidentsTab() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
 
   const { data, isLoading, isError } = useQuery<AccidentResponse>({
     queryKey: ['fleet-accidents'],
@@ -71,17 +91,38 @@ export default function AccidentsTab() {
     ? allItems.filter((r) => ['vehicleNumber', 'accidentNo', 'cce', 'customer', 'description', 'workshop'].some((k) => s(r[k]).toLowerCase().includes(search.toLowerCase())))
     : allItems;
 
+  // Group by section
+  const grouped: { name: string; shortName: string; rows: typeof items }[] = [];
+  const sectionOrder = new Map<string, typeof items>();
+  for (const r of items) {
+    const sec = s(r.section) || 'Active Backlog';
+    if (!sectionOrder.has(sec)) sectionOrder.set(sec, []);
+    sectionOrder.get(sec)!.push(r);
+  }
+  for (const [name, rows] of sectionOrder) {
+    grouped.push({ name, shortName: SECTION_SHORT[name] || name, rows });
+  }
+
   if (isLoading) return <div className="flex items-center justify-center py-16"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>;
   if (isError) return <div className="p-4"><EmptyState tone="error" title="Failed to load" /></div>;
-  if (allItems.length === 0) return <div className="p-4"><EmptyState title="No accident cases" description="No active accident backlog." /></div>;
+  if (allItems.length === 0) return <div className="p-4"><EmptyState title="No accident cases" /></div>;
 
   return (
     <>
+      {/* Search + Add */}
       <div className="flex items-center gap-2 border-b border-neutral-100 px-4 py-2">
-        <input type="text" placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} className="flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs outline-none focus:border-charcoal focus:ring-1 focus:ring-charcoal/20" />
-        <span className="text-[11px] text-neutral-500 whitespace-nowrap">{items.length}{search ? ` / ${allItems.length}` : ''} records{mutation.isPending && ' • Saving...'}</span>
+        <input type="text" placeholder="Search vehicle, CCE, customer..." value={search} onChange={(e) => setSearch(e.target.value)} className="flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs outline-none focus:border-charcoal" />
+        <button onClick={() => setShowAdd(true)} className="h-8 flex items-center gap-1.5 shrink-0 rounded-lg bg-charcoal px-3 text-xs font-medium text-white hover:bg-neutral-800">
+          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+          Add Accident
+        </button>
+        <span className="text-[11px] text-neutral-500 whitespace-nowrap">{items.length} records{mutation.isPending && ' • Saving...'}</span>
       </div>
 
+      {/* Add Form */}
+      {showAdd && <AddAccidentForm onClose={() => setShowAdd(false)} onCreated={() => { setShowAdd(false); queryClient.invalidateQueries({ queryKey: ['fleet-accidents'] }); }} />}
+
+      {/* Table with sections */}
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
@@ -91,160 +132,191 @@ export default function AccidentsTab() {
               <th className="px-3 py-2 text-left label-th">CCE</th>
               <th className="px-3 py-2 text-left label-th">Claim</th>
               <th className="px-3 py-2 text-left label-th">Description</th>
-              <th className="px-3 py-2 text-left label-th">Customer</th>
+              <th className="px-3 py-2 text-left label-th w-36">Move To</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
-            {(() => {
-              // Group by section
-              const sections: { name: string; rows: typeof items }[] = [];
-              let currentSection = '';
-              for (const r of items) {
-                const sec = s(r.section) || 'Active Backlog';
-                if (sec !== currentSection) { sections.push({ name: sec, rows: [] }); currentSection = sec; }
-                sections[sections.length - 1].rows.push(r);
-              }
-              return sections.map((sec) => (
-                <Fragment key={sec.name}>
-                  <tr className="bg-charcoal">
-                    <td colSpan={6} className="px-4 py-2 text-xs font-bold text-white">{sec.name} <span className="ml-2 font-normal text-white/60">({sec.rows.length})</span></td>
-                  </tr>
-                  {sec.rows.map((r) => {
-              const isExpanded = expandedId === r.id;
-              return (
-                <Fragment key={r.id}>
-                  <tr className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`} onClick={() => setExpandedId(isExpanded ? null : r.id)}>
-                    <td className="px-3 py-2">
-                      <span className="flex items-center gap-1.5">
-                        <svg className={`h-3 w-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                        <span className="font-bold text-charcoal">{s(r.vehicleNumber)}</span>
-                        {s(r.vehicleType) && <span className={`rounded-md px-1 py-0.5 text-[11px] font-semibold ${s(r.vehicleType) === 'PV' ? 'bg-indigo-100 text-indigo-700' : 'bg-teal-100 text-teal-700'}`}>{s(r.vehicleType)}</span>}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 text-neutral-600 font-mono">{s(r.accidentNo)}</td>
-                    <td className="px-3 py-2 text-neutral-700 font-medium">{s(r.cce)}</td>
-                    <td className="px-3 py-2">
-                      <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${s(r.claimType) === 'R' ? 'bg-blue-100 text-blue-700' : s(r.claimType) === 'TP' ? 'bg-amber-100 text-amber-700' : s(r.claimType).includes('NC') ? 'bg-red-100 text-red-700' : 'bg-neutral-100 text-neutral-600'}`}>{s(r.claimType) || '—'}</span>
-                    </td>
-                    <td className="px-3 py-2 text-neutral-600 max-w-[250px] truncate" title={s(r.description)}>{s(r.description) || '—'}</td>
-                    <td className="px-3 py-2 text-neutral-500 max-w-[180px] truncate" title={s(r.customer)}>{s(r.customer) || '—'}</td>
-                  </tr>
+      {grouped.map((sec) => {
+        const isCollapsed = collapsedSections[sec.name];
+        return (
+          <Fragment key={sec.name}>
+            <tr className="bg-charcoal cursor-pointer" onClick={() => setCollapsedSections(p => ({ ...p, [sec.name]: !p[sec.name] }))}>
+              <td colSpan={6} className="px-4 py-2">
+                <span className="flex items-center gap-2">
+                  <svg className={`h-3 w-3 text-white/60 transition-transform ${isCollapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                  <span className="text-xs font-bold text-white">{sec.shortName}</span>
+                  <span className="text-[11px] text-white/50">{sec.rows.length}</span>
+                </span>
+              </td>
+            </tr>
+            {!isCollapsed && sec.rows.map((r) => {
+                      const isExpanded = expandedId === r.id;
+                      return (
+                        <Fragment key={r.id}>
+                          <tr className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`} onClick={() => setExpandedId(isExpanded ? null : r.id)}>
+                            <td className="px-3 py-2">
+                              <span className="flex items-center gap-1.5">
+                                <svg className={`h-3 w-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                                <span className="font-bold text-charcoal">{s(r.vehicleNumber)}</span>
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-neutral-600 font-mono">{s(r.accidentNo)}</td>
+                            <td className="px-3 py-2 text-neutral-700 font-medium">{s(r.cce)}</td>
+                            <td className="px-3 py-2">
+                              <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${s(r.claimType) === 'R' ? 'bg-blue-100 text-blue-700' : s(r.claimType) === 'TP' ? 'bg-amber-100 text-amber-700' : s(r.claimType).includes('NC') ? 'bg-red-100 text-red-700' : 'bg-neutral-100 text-neutral-600'}`}>{s(r.claimType) || '—'}</span>
+                            </td>
+                            <td className="px-3 py-2 text-neutral-600 max-w-[200px] truncate" title={s(r.description)}>{s(r.description) || '—'}</td>
+                            <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
+                              <select
+                                value={s(r.section)}
+                                onChange={(e) => handleSave(r.id, 'section', e.target.value)}
+                                className="h-7 w-full rounded-md border border-neutral-200 bg-white px-1 text-[10px] focus:border-charcoal focus:outline-none"
+                              >
+                                {SECTIONS.map((sec) => <option key={sec} value={sec}>{SECTION_SHORT[sec] || sec}</option>)}
+                              </select>
+                            </td>
+                          </tr>
 
-                  {isExpanded && (
-                    <tr>
-                      <td colSpan={6} className="p-0" onClick={(e) => e.stopPropagation()}>
-                        <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
-                          {/* Header strip */}
-                          <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100 flex-wrap">
-                            <span className="text-sm font-bold text-charcoal">{s(r.vehicleNumber)}</span>
-                            <span className="text-xs text-neutral-500">MX #{s(r.accidentNo)}</span>
-                            <span className="text-xs text-neutral-400">|</span>
-                            <span className="text-xs text-neutral-500">{s(r.customer)}</span>
-                            {s(r.daysInWs) && <span className={`ml-auto text-xs font-mono font-bold ${parseInt(s(r.daysInWs)) < 0 ? 'text-red-600' : 'text-neutral-600'}`}>{s(r.daysInWs)} days in WS</span>}
-                            {s(r.mxStatus) && <span className="rounded px-2 py-0.5 text-[11px] font-semibold bg-blue-100 text-blue-700">{s(r.mxStatus)}</span>}
-                          </div>
-
-                          <div className="grid gap-4 lg:grid-cols-2">
-                            {/* Left */}
-                            <div className="space-y-4">
-                              {/* Accident Details */}
-                              <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Accident Details</h4></div>
-                                <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                                  <InfoCell label="Date of Accident" value={r.dateOfAccident} />
-                                  <InfoCell label="Reporting Date" value={r.reportingDate} />
-                                  <InfoCell label="Order ID" value={r.orderId} />
-                                  <div><span className="text-[11px] text-neutral-500">Claim Type</span><div className="mt-0.5"><EditCell value={s(r.claimType)} rowId={r.id} field="claimType" onSave={handleSave} /></div></div>
-                                  <div className="col-span-2"><span className="text-[11px] text-neutral-500">Description</span><div className="mt-0.5"><EditArea value={s(r.description)} rowId={r.id} field="description" onSave={handleSave} /></div></div>
+                          {isExpanded && (
+                            <tr>
+                              <td colSpan={6} className="p-0" onClick={(e) => e.stopPropagation()}>
+                                <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
+                                  <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100 flex-wrap">
+                                    <span className="text-sm font-bold text-charcoal">{s(r.vehicleNumber)}</span>
+                                    <span className="text-xs text-neutral-500">MX #{s(r.accidentNo)}</span>
+                                    <span className="text-xs text-neutral-400">|</span>
+                                    <span className="text-xs text-neutral-500">{s(r.customer)}</span>
+                                    {s(r.daysInWs) && <span className={`ml-auto text-xs font-mono font-bold ${parseInt(s(r.daysInWs)) < 0 ? 'text-red-600' : 'text-neutral-600'}`}>{s(r.daysInWs)} days in WS</span>}
+                                    {s(r.mxStatus) && <span className="rounded px-2 py-0.5 text-[11px] font-semibold bg-blue-100 text-blue-700">{s(r.mxStatus)}</span>}
+                                  </div>
+                                  <div className="grid gap-4 lg:grid-cols-2">
+                                    <div className="space-y-4">
+                                      <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Accident Details</h4></div>
+                                        <div className="px-4 py-3 grid grid-cols-2 gap-3">
+                                          <InfoCell label="Date of Accident" value={r.dateOfAccident} />
+                                          <InfoCell label="Reporting Date" value={r.reportingDate} />
+                                          <InfoCell label="Order ID" value={r.orderId} />
+                                          <div><span className="text-[11px] text-neutral-500">Claim Type</span><div className="mt-0.5"><EditCell value={s(r.claimType)} rowId={r.id} field="claimType" onSave={handleSave} /></div></div>
+                                          <div className="col-span-2"><span className="text-[11px] text-neutral-500">Description</span><div className="mt-0.5"><EditArea value={s(r.description)} rowId={r.id} field="description" onSave={handleSave} /></div></div>
+                                        </div>
+                                      </div>
+                                      <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Workshop & Repair</h4></div>
+                                        <div className="px-4 py-3 grid grid-cols-2 gap-3">
+                                          <div><span className="text-[11px] text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(r.workshop)} rowId={r.id} field="workshop" onSave={handleSave} /></div></div>
+                                          <InfoCell label="Days in Workshop" value={r.daysInWs} />
+                                          <InfoCell label="Date in Workshop" value={r.dateInWs} />
+                                          <InfoCell label="Date Return" value={r.dateReturn} />
+                                          <div className="col-span-2"><span className="text-[11px] text-neutral-500">Reason Long Repair</span><div className="mt-0.5"><EditArea value={s(r.reasonLongRepair)} rowId={r.id} field="reasonLongRepair" onSave={handleSave} /></div></div>
+                                        </div>
+                                      </div>
+                                      <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Action & Remarks</h4></div>
+                                        <div className="px-4 py-3 space-y-3">
+                                          <div><span className="text-[11px] text-neutral-500">Action / Follow Up</span><div className="mt-0.5"><EditArea value={s(r.actionFollowUp)} rowId={r.id} field="actionFollowUp" onSave={handleSave} /></div></div>
+                                          <div><span className="text-[11px] text-neutral-500">Remarks</span><div className="mt-0.5"><EditArea value={s(r.remarks)} rowId={r.id} field="remarks" onSave={handleSave} /></div></div>
+                                          <div><span className="text-[11px] text-neutral-500">Repair Remarks</span><div className="mt-0.5"><EditArea value={s(r.repairRemarks)} rowId={r.id} field="repairRemarks" onSave={handleSave} /></div></div>
+                                          <div><span className="text-[11px] text-neutral-500">MX Status</span><div className="mt-0.5"><EditCell value={s(r.mxStatus)} rowId={r.id} field="mxStatus" onSave={handleSave} /></div></div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div className="space-y-4">
+                                      <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Financial & Excess</h4></div>
+                                        <div className="px-4 py-3 grid grid-cols-2 gap-3">
+                                          <div><span className="text-[11px] text-neutral-500">Excess Billed</span><div className="mt-0.5"><EditCell value={s(r.excessAmount)} rowId={r.id} field="excessAmount" onSave={handleSave} /></div></div>
+                                          <div><span className="text-[11px] text-neutral-500">CX Invoice</span><div className="mt-0.5"><EditCell value={s(r.cxInvoiceNo)} rowId={r.id} field="cxInvoiceNo" onSave={handleSave} /></div></div>
+                                          <div><span className="text-[11px] text-neutral-500">TM Excess</span><div className="mt-0.5"><EditCell value={s(r.tmExcess)} rowId={r.id} field="tmExcess" onSave={handleSave} /></div></div>
+                                          <div><span className="text-[11px] text-neutral-500">OD Excess</span><div className="mt-0.5"><EditCell value={s(r.customerOdExcess)} rowId={r.id} field="customerOdExcess" onSave={handleSave} /></div></div>
+                                          <div><span className="text-[11px] text-neutral-500">TP Excess</span><div className="mt-0.5"><EditCell value={s(r.customerTpExcess)} rowId={r.id} field="customerTpExcess" onSave={handleSave} /></div></div>
+                                          <InfoCell label="MX OD Excess" value={r.mxOdExcess} />
+                                          <InfoCell label="MX TP Excess" value={r.mxTpExcess} />
+                                        </div>
+                                      </div>
+                                      <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">TP Claim</h4></div>
+                                        <div className="px-4 py-3 grid grid-cols-2 gap-3">
+                                          <div><span className="text-[11px] text-neutral-500">TP Insurance</span><div className="mt-0.5"><EditCell value={s(r.tpInsurance)} rowId={r.id} field="tpInsurance" onSave={handleSave} /></div></div>
+                                          <div><span className="text-[11px] text-neutral-500">Surveyor Day</span><div className="mt-0.5"><EditCell value={s(r.surveyorGivenDay)} rowId={r.id} field="surveyorGivenDay" onSave={handleSave} /></div></div>
+                                          <div className="col-span-2"><span className="text-[11px] text-neutral-500">Towing Claim TP</span><div className="mt-0.5"><EditCell value={s(r.towingClaimTp)} rowId={r.id} field="towingClaimTp" onSave={handleSave} /></div></div>
+                                        </div>
+                                      </div>
+                                      <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Vehicle & Customer</h4></div>
+                                        <div className="px-4 py-3 grid grid-cols-2 gap-3">
+                                          <InfoCell label="Customer" value={r.customer} />
+                                          <InfoCell label="Current Customer" value={r.currentCustomer} />
+                                          <InfoCell label="CCE" value={r.cce} />
+                                          <InfoCell label="Sales" value={r.sale} />
+                                          <InfoCell label="Vehicle Type" value={r.vehicleType} />
+                                          <InfoCell label="Next SVC" value={r.nextSvcDate} />
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
                                 </div>
-                              </div>
-
-                              {/* Workshop & Repair */}
-                              <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Workshop & Repair</h4></div>
-                                <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                                  <div><span className="text-[11px] text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(r.workshop)} rowId={r.id} field="workshop" onSave={handleSave} /></div></div>
-                                  <div><span className="text-[11px] text-neutral-500">Est Ready</span><div className="mt-0.5"><EditCell value={s(r.estReady)} rowId={r.id} field="estReady" onSave={handleSave} /></div></div>
-                                  <InfoCell label="Est No of Days" value={r.estNoDays} />
-                                  <InfoCell label="Date in Workshop" value={r.dateInWs} />
-                                  <InfoCell label="Days in Workshop" value={r.daysInWs} />
-                                  <InfoCell label="Date Return" value={r.dateReturn} />
-                                  <InfoCell label="Replacement Days" value={r.noRplDays} />
-                                  <div className="col-span-2"><span className="text-[11px] text-neutral-500">Reason for Long Repair</span><div className="mt-0.5"><EditArea value={s(r.reasonLongRepair)} rowId={r.id} field="reasonLongRepair" onSave={handleSave} /></div></div>
-                                </div>
-                              </div>
-
-                              {/* Action & Remarks */}
-                              <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Action & Remarks</h4></div>
-                                <div className="px-4 py-3 space-y-3">
-                                  <div><span className="text-[11px] text-neutral-500">Action / Follow Up</span><div className="mt-0.5"><EditArea value={s(r.actionFollowUp)} rowId={r.id} field="actionFollowUp" onSave={handleSave} /></div></div>
-                                  <div><span className="text-[11px] text-neutral-500">Remarks</span><div className="mt-0.5"><EditArea value={s(r.remarks)} rowId={r.id} field="remarks" onSave={handleSave} /></div></div>
-                                  <div><span className="text-[11px] text-neutral-500">Repair Remarks</span><div className="mt-0.5"><EditArea value={s(r.repairRemarks)} rowId={r.id} field="repairRemarks" onSave={handleSave} /></div></div>
-                                  <div><span className="text-[11px] text-neutral-500">MX Status</span><div className="mt-0.5"><EditCell value={s(r.mxStatus)} rowId={r.id} field="mxStatus" onSave={handleSave} /></div></div>
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Right */}
-                            <div className="space-y-4">
-                              {/* Financial */}
-                              <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Financial & Excess</h4></div>
-                                <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                                  <div><span className="text-[11px] text-neutral-500">Excess Billed (Before GST)</span><div className="mt-0.5"><EditCell value={s(r.excessAmount)} rowId={r.id} field="excessAmount" onSave={handleSave} /></div></div>
-                                  <div><span className="text-[11px] text-neutral-500">CX Invoice No</span><div className="mt-0.5"><EditCell value={s(r.cxInvoiceNo)} rowId={r.id} field="cxInvoiceNo" onSave={handleSave} /></div></div>
-                                  <div className="col-span-2"><span className="text-[11px] text-neutral-500">Undertaking Letter</span><div className="mt-0.5"><EditCell value={s(r.undertakingLetter)} rowId={r.id} field="undertakingLetter" onSave={handleSave} /></div></div>
-                                  <div><span className="text-[11px] text-neutral-500">TM Excess</span><div className="mt-0.5"><EditCell value={s(r.tmExcess)} rowId={r.id} field="tmExcess" onSave={handleSave} /></div></div>
-                                  <div><span className="text-[11px] text-neutral-500">Customer OD Excess</span><div className="mt-0.5"><EditCell value={s(r.customerOdExcess)} rowId={r.id} field="customerOdExcess" onSave={handleSave} /></div></div>
-                                  <div><span className="text-[11px] text-neutral-500">Customer TP Excess</span><div className="mt-0.5"><EditCell value={s(r.customerTpExcess)} rowId={r.id} field="customerTpExcess" onSave={handleSave} /></div></div>
-                                  <InfoCell label="MX Acc Excess Customer" value={r.mxAccExcessCustomer} />
-                                  <InfoCell label="MX OD Excess" value={r.mxOdExcess} />
-                                  <InfoCell label="MX TP Excess" value={r.mxTpExcess} />
-                                </div>
-                              </div>
-
-                              {/* TP Claim */}
-                              <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">TP Claim</h4></div>
-                                <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                                  <div><span className="text-[11px] text-neutral-500">TP Insurance</span><div className="mt-0.5"><EditCell value={s(r.tpInsurance)} rowId={r.id} field="tpInsurance" onSave={handleSave} /></div></div>
-                                  <div><span className="text-[11px] text-neutral-500">Surveyor Given Day</span><div className="mt-0.5"><EditCell value={s(r.surveyorGivenDay)} rowId={r.id} field="surveyorGivenDay" onSave={handleSave} /></div></div>
-                                  <div className="col-span-2"><span className="text-[11px] text-neutral-500">Towing Claim for TP</span><div className="mt-0.5"><EditCell value={s(r.towingClaimTp)} rowId={r.id} field="towingClaimTp" onSave={handleSave} /></div></div>
-                                </div>
-                              </div>
-
-                              {/* Vehicle & Customer Info (read-only from VLOOKUP) */}
-                              <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Vehicle & Customer</h4></div>
-                                <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                                  <InfoCell label="Driver/User" value={r.driverUser} />
-                                  <InfoCell label="Customer" value={r.customer} />
-                                  <InfoCell label="Current Customer" value={r.currentCustomer} />
-                                  <InfoCell label="CCE" value={r.cce} />
-                                  <InfoCell label="Sales" value={r.sale} />
-                                  <InfoCell label="Sales Code" value={r.saleCode} />
-                                  <InfoCell label="Vehicle Type" value={r.vehicleType} />
-                                  <InfoCell label="Next SVC Date" value={r.nextSvcDate} />
-                                  <InfoCell label="SVC Days to Due" value={r.servicingDaysToDue} />
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              );
-            })}
-                </Fragment>
-              ));
-            })()}
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+          </Fragment>
+        );
+      })}
           </tbody>
         </table>
       </div>
-      <div className="border-t border-neutral-100 px-4 py-2 text-xs text-neutral-400">{items.length} records</div>
+      <div className="border-t border-neutral-100 px-4 py-2 text-xs text-neutral-400">{items.length} records across {grouped.length} sections</div>
     </>
+  );
+}
+
+// ── Add Accident Form ──────────────────────────────────────
+function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const [form, setForm] = useState<Record<string, string>>({ section: 'Active Backlog' });
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+  const inputCls = "h-8 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none";
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.vehicleNumber) { setError('Vehicle number required'); return; }
+    setSubmitting(true); setError('');
+    try {
+      const res = await fetch('/api/fleet/accidents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error || 'Failed'); }
+      onCreated();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Failed'); }
+    finally { setSubmitting(false); }
+  }
+
+  return (
+    <div className="border-b border-neutral-100 bg-neutral-50/50 px-4 py-4">
+      <form onSubmit={handleSubmit} className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-charcoal">Add Accident Case</h3>
+          <button type="button" onClick={onClose} className="text-xs text-neutral-400 hover:text-neutral-600">Cancel</button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div><label className="label-th">Vehicle Number *</label><input value={form.vehicleNumber || ''} onChange={(e) => set('vehicleNumber', e.target.value.toUpperCase())} className={`mt-1 ${inputCls}`} required /></div>
+          <div><label className="label-th">Section</label><select value={form.section} onChange={(e) => set('section', e.target.value)} className={`mt-1 ${inputCls}`}>{SECTIONS.map(sec => <option key={sec} value={sec}>{SECTION_SHORT[sec]}</option>)}</select></div>
+          <div><label className="label-th">CCE</label><input value={form.cce || ''} onChange={(e) => set('cce', e.target.value)} className={`mt-1 ${inputCls}`} /></div>
+          <div><label className="label-th">Claim Type</label><input value={form.claimType || ''} onChange={(e) => set('claimType', e.target.value)} placeholder="R / TP / OD" className={`mt-1 ${inputCls}`} /></div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><label className="label-th">Description</label><input value={form.description || ''} onChange={(e) => set('description', e.target.value)} className={`mt-1 ${inputCls}`} /></div>
+          <div><label className="label-th">Workshop</label><input value={form.workshop || ''} onChange={(e) => set('workshop', e.target.value)} className={`mt-1 ${inputCls}`} /></div>
+        </div>
+        <div><label className="label-th">Remarks</label><textarea value={form.remarks || ''} onChange={(e) => set('remarks', e.target.value)} rows={2} className="mt-1 w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y" /></div>
+        {error && <p className="text-xs text-red-600">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="h-8 rounded-lg border border-neutral-200 px-3 text-xs text-neutral-600 hover:bg-neutral-50">Cancel</button>
+          <button type="submit" disabled={submitting} className="h-8 rounded-lg bg-charcoal px-4 text-xs font-medium text-white disabled:opacity-50">{submitting ? 'Creating...' : 'Add Accident'}</button>
+        </div>
+      </form>
+    </div>
   );
 }

@@ -372,23 +372,89 @@ function DataSyncSection() {
 
 // ── Audit Log Section ──────────────────────────────────────
 function AuditLogSection() {
-  const { data, isLoading } = useQuery<{ success: boolean; data: Record<string, unknown>[] }>({
-    queryKey: ['audit-log'],
-    queryFn: async () => {
-      const res = await fetch('/api/fleet?limit=1'); // Placeholder
-      return { success: true, data: [] };
-    },
+  const [search, setSearch] = useState('');
+  const [moduleFilter, setModuleFilter] = useState('');
+  const [page, setPage] = useState(1);
+
+  const params = new URLSearchParams({ page: String(page) });
+  if (search) params.set('q', search);
+  if (moduleFilter) params.set('module', moduleFilter);
+
+  const { data, isLoading } = useQuery<{ success: boolean; data: Record<string, unknown>[]; meta: { total: number; page: number; totalPages: number } }>({
+    queryKey: ['audit-log', search, moduleFilter, page],
+    queryFn: async () => { const res = await fetch(`/api/audit?${params}`); return res.json(); },
   });
+
+  const logs = data?.data ?? [];
+  const meta = data?.meta ?? { total: 0, page: 1, totalPages: 0 };
+
+  const ACTION_COLOR: Record<string, string> = { CREATE: 'bg-emerald-100 text-emerald-700', UPDATE: 'bg-amber-100 text-amber-700', DELETE: 'bg-red-100 text-red-700' };
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-charcoal">Audit Log</h2>
-      <p className="text-xs text-neutral-500">Vehicle events and system activity log</p>
-      <div className="card p-8 text-center">
-        <svg className="h-12 w-12 text-neutral-300 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-        <p className="mt-3 text-sm font-semibold text-neutral-500">Audit Log</p>
-        <p className="mt-1 text-xs text-neutral-400">Vehicle status changes, user actions, and system events will appear here.</p>
+      <div>
+        <h2 className="text-lg font-semibold text-charcoal">Audit Log</h2>
+        <p className="text-xs text-neutral-500 mt-1">Track all data changes by user</p>
       </div>
+
+      <div className="flex items-center gap-2">
+        <input type="text" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search user, record, field..." className="flex-1 h-8 rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none" />
+        <select value={moduleFilter} onChange={(e) => { setModuleFilter(e.target.value); setPage(1); }} className="h-8 rounded-lg border border-neutral-200 px-2 text-xs">
+          <option value="">All modules</option>
+          {['fleet-listing', 'accidents', 'vep', 'obu', 'my-vep', 'vehicle-keys', 'car-track', 'avp', 'recalls', 'cce-assignment', 'fmp', 'lta', 'detailing'].map(m => <option key={m} value={m}>{m}</option>)}
+        </select>
+        <span className="text-[11px] text-neutral-400">{meta.total.toLocaleString()} entries</span>
+      </div>
+
+      <div className="card overflow-hidden p-0">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-12"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>
+        ) : logs.length === 0 ? (
+          <div className="p-8 text-center">
+            <svg className="h-10 w-10 text-neutral-300 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            <p className="mt-2 text-sm text-neutral-500">No audit entries yet</p>
+            <p className="mt-1 text-xs text-neutral-400">Changes will appear here as users edit data</p>
+          </div>
+        ) : (
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-neutral-50/80">
+                <th className="px-3 py-2 text-left label-th">Time</th>
+                <th className="px-3 py-2 text-left label-th">User</th>
+                <th className="px-3 py-2 text-left label-th">Action</th>
+                <th className="px-3 py-2 text-left label-th">Module</th>
+                <th className="px-3 py-2 text-left label-th">Record</th>
+                <th className="px-3 py-2 text-left label-th">Field</th>
+                <th className="px-3 py-2 text-left label-th">New Value</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-100">
+              {logs.map((log) => (
+                <tr key={String(log.id)} className="hover:bg-neutral-50/50">
+                  <td className="px-3 py-2 text-neutral-500 whitespace-nowrap">{new Date(String(log.created_at)).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                  <td className="px-3 py-2 font-medium text-charcoal">{String(log.user_name)}</td>
+                  <td className="px-3 py-2"><span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${ACTION_COLOR[String(log.action)] || 'bg-neutral-100'}`}>{String(log.action)}</span></td>
+                  <td className="px-3 py-2 text-neutral-600">{String(log.module)}</td>
+                  <td className="px-3 py-2 text-neutral-500 font-mono text-[10px] max-w-[120px] truncate" title={String(log.record_id)}>{String(log.record_id).substring(0, 16)}</td>
+                  <td className="px-3 py-2 text-neutral-600">{String(log.field_name || '—')}</td>
+                  <td className="px-3 py-2 text-neutral-700 max-w-[200px] truncate" title={String(log.new_value || '')}>{String(log.new_value || '—')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {meta.totalPages > 1 && (
+        <div className="flex items-center justify-between">
+          <p className="text-xs text-neutral-500">{((page - 1) * 50) + 1}–{Math.min(page * 50, meta.total)} of {meta.total}</p>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs disabled:opacity-40 hover:bg-neutral-50">Prev</button>
+            <span className="text-xs text-neutral-500">{page}/{meta.totalPages}</span>
+            <button onClick={() => setPage(p => Math.min(meta.totalPages, p + 1))} disabled={page >= meta.totalPages} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs disabled:opacity-40 hover:bg-neutral-50">Next</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -86,6 +86,7 @@ const EDITABLE_FIELDS: Record<string, string> = {
   sendToWorkshop: 'send_to_workshop', pickUpBy: 'pick_up_by', retBy: 'ret_by',
   remarks: 'remarks', rplVehLocation: 'rpl_veh_location', userEmail: 'user_email',
   detailId: 'detail_id', jobTiming: 'job_timing', status: 'status',
+  jobDate: 'job_date', timeSlot: 'time_slot',
 };
 
 export async function PATCH(request: NextRequest) {
