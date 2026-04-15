@@ -74,7 +74,7 @@ export default function LoginPage() {
             maxLength={255}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full min-h-[44px] rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm text-charcoal outline-none transition-colors placeholder:text-neutral-300 focus:border-charcoal focus:ring-1 focus:ring-charcoal"
+            className="w-full min-h-[44px] rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm text-charcoal outline-none transition-colors placeholder:text-neutral-300 focus-visible:border-charcoal focus-visible:ring-2 focus-visible:ring-charcoal"
             placeholder="you@goldbell.com"
           />
         </div>
@@ -91,7 +91,7 @@ export default function LoginPage() {
             maxLength={128}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full min-h-[44px] rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm text-charcoal outline-none transition-colors placeholder:text-neutral-300 focus:border-charcoal focus:ring-1 focus:ring-charcoal"
+            className="w-full min-h-[44px] rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm text-charcoal outline-none transition-colors placeholder:text-neutral-300 focus-visible:border-charcoal focus-visible:ring-2 focus-visible:ring-charcoal"
             placeholder="Enter your password"
           />
         </div>

@@ -30,19 +30,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* A11y: visible focus for all interactive elements */
-button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-[role="button"]:focus-visible,
-[tabindex]:focus-visible {
-  outline: 2px solid var(--color-charcoal);
-  outline-offset: 2px;
-  border-radius: inherit;
-}
-
 /* Animations */
 @keyframes fade-in {
   from { opacity: 0; transform: translateY(8px); }

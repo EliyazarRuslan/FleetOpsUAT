@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, Fragment } from 'react';
+import { useState, useCallback, useRef, useEffect, Fragment } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 // ── Types ──────────────────────────────────────────────────
@@ -162,6 +162,7 @@ export default function CommandCenterPage() {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [addingSlot, setAddingSlot] = useState<string | null>(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
 
   const queryParams = new URLSearchParams({
     date,
@@ -253,13 +254,13 @@ export default function CommandCenterPage() {
               {detail.pics.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
           )}
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search..."
-            className="h-8 w-40 rounded-lg bg-white/10 px-3 text-xs text-white placeholder-white/50 border-none focus:outline-none focus:ring-2 focus:ring-white/30"
-          />
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="h-8 flex items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-charcoal hover:bg-primary-hover transition-colors"
+          >
+            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+            Add Job
+          </button>
         </div>
       </div>
 
@@ -290,6 +291,15 @@ export default function CommandCenterPage() {
           {mutation.isPending && <span className="self-center text-xs text-neutral-400 animate-pulse">Saving...</span>}
         </div>
       )}
+
+      {/* ── SEARCH BAR ── */}
+      <input
+        type="text"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search vehicle, company, scope, driver..."
+        className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
+      />
 
       {/* ── LOADING / ERROR ── */}
       {isLoading && (
@@ -478,6 +488,116 @@ export default function CommandCenterPage() {
           </div>
         );
       })}
+
+      {/* ── CREATE JOB MODAL ── */}
+      {showCreateModal && (
+        <CreateJobModal
+          date={date}
+          pics={detail?.pics ?? []}
+          onClose={() => setShowCreateModal(false)}
+          onCreated={() => { setShowCreateModal(false); queryClient.invalidateQueries({ queryKey: ['detailing'] }); }}
+        />
+      )}
+    </div>
+  );
+}
+
+// ── Create Job Modal ──────────────────────────────────────
+function CreateJobModal({ date, pics, onClose, onCreated }: { date: string; pics: string[]; onClose: () => void; onCreated: () => void }) {
+  const [form, setForm] = useState<Record<string, string>>({ timeSlot: '0930', status: 'PENDING' });
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const backdropRef = useRef<HTMLDivElement>(null);
+
+  const set = (key: string, val: string) => setForm((f) => ({ ...f, [key]: val }));
+  const inputCls = "h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none";
+  const labelCls = "label-th mb-1 block";
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.vehicleNumber) { setError('Vehicle number required'); return; }
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/detailing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date, ...form }),
+      });
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error || 'Failed'); }
+      onCreated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div ref={backdropRef} className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-16 overflow-y-auto" onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}>
+      <div className="w-full max-w-2xl rounded-xl bg-white shadow-2xl animate-fade-in mx-4 mb-8">
+        <div className="flex items-center justify-between border-b border-neutral-100 px-6 py-4">
+          <h2 className="text-lg font-semibold text-charcoal">Add New Job — {new Date(date + 'T00:00:00').toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}</h2>
+          <button onClick={onClose} className="h-9 w-9 flex items-center justify-center rounded-lg hover:bg-neutral-100 text-neutral-400">
+            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
+          <div className="grid grid-cols-3 gap-3">
+            <div><label className={labelCls}>Time Slot</label><select value={form.timeSlot} onChange={(e) => set('timeSlot', e.target.value)} className={inputCls}>{SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></div>
+            <div><label className={labelCls}>Job Type</label><input value={form.jobType || ''} onChange={(e) => set('jobType', e.target.value)} placeholder="e.g. Open Rental" className={inputCls} /></div>
+            <div><label className={labelCls}>Job PIC</label><input value={form.jobPic || ''} onChange={(e) => set('jobPic', e.target.value)} placeholder="e.g. Jackson" list="pic-list" className={inputCls} /><datalist id="pic-list">{pics.map((p) => <option key={p} value={p} />)}</datalist></div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className={labelCls}>Vehicle Number *</label><input value={form.vehicleNumber || ''} onChange={(e) => set('vehicleNumber', e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className={inputCls} required /></div>
+            <div><label className={labelCls}>Replacement Vehicle</label><input value={form.replacementVehicle || ''} onChange={(e) => set('replacementVehicle', e.target.value.toUpperCase())} placeholder="Optional" className={inputCls} /></div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div><label className={labelCls}>Company</label><input value={form.company || ''} onChange={(e) => set('company', e.target.value)} className={inputCls} /></div>
+            <div><label className={labelCls}>Username (Driver)</label><input value={form.username || ''} onChange={(e) => set('username', e.target.value)} className={inputCls} /></div>
+            <div><label className={labelCls}>Contact Number</label><input value={form.contactNumber || ''} onChange={(e) => set('contactNumber', e.target.value)} className={inputCls} /></div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div><label className={labelCls}>Vehicle Model</label><input value={form.vehicleModel || ''} onChange={(e) => set('vehicleModel', e.target.value)} className={inputCls} /></div>
+            <div><label className={labelCls}>Replacement Model</label><input value={form.replacementVehicleModel || ''} onChange={(e) => set('replacementVehicleModel', e.target.value)} className={inputCls} /></div>
+            <div><label className={labelCls}>Back-To-Back</label><input value={form.backToBack || ''} onChange={(e) => set('backToBack', e.target.value)} className={inputCls} /></div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className={labelCls}>Job Time</label><input value={form.jobTime || ''} onChange={(e) => set('jobTime', e.target.value)} placeholder="e.g. 0930hrs" className={inputCls} /></div>
+            <div><label className={labelCls}>Address</label><input value={form.address || ''} onChange={(e) => set('address', e.target.value)} className={inputCls} /></div>
+          </div>
+
+          <div><label className={labelCls}>Job Scope</label><textarea value={form.jobScope || ''} onChange={(e) => set('jobScope', e.target.value)} rows={2} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y" /></div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div><label className={labelCls}>Send to Workshop</label><input value={form.sendToWorkshop || ''} onChange={(e) => set('sendToWorkshop', e.target.value)} className={inputCls} /></div>
+            <div><label className={labelCls}>Pick Up By</label><input value={form.pickUpBy || ''} onChange={(e) => set('pickUpBy', e.target.value)} className={inputCls} /></div>
+            <div><label className={labelCls}>Return By</label><input value={form.retBy || ''} onChange={(e) => set('retBy', e.target.value)} className={inputCls} /></div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div><label className={labelCls}>Rpl Veh Location</label><input value={form.rplVehLocation || ''} onChange={(e) => set('rplVehLocation', e.target.value)} className={inputCls} /></div>
+            <div><label className={labelCls}>User Email</label><input value={form.userEmail || ''} onChange={(e) => set('userEmail', e.target.value)} type="email" className={inputCls} /></div>
+            <div><label className={labelCls}>Pitstop Order ID</label><input value={form.pitstopOrderId || ''} onChange={(e) => set('pitstopOrderId', e.target.value)} className={inputCls} /></div>
+          </div>
+
+          <div><label className={labelCls}>Remarks</label><textarea value={form.remarks || ''} onChange={(e) => set('remarks', e.target.value)} rows={2} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y" /></div>
+
+          <div className="w-48"><label className={labelCls}>Status</label><select value={form.status} onChange={(e) => set('status', e.target.value)} className={inputCls}>{STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>
+
+          {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-neutral-100">
+            <button type="button" onClick={onClose} className="h-9 rounded-lg border border-neutral-200 px-4 text-xs font-medium text-neutral-600 hover:bg-neutral-50">Cancel</button>
+            <button type="submit" disabled={submitting} className="h-9 rounded-lg bg-charcoal px-4 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50">{submitting ? 'Creating...' : 'Create Job'}</button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

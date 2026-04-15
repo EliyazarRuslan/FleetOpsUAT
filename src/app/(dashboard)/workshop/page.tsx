@@ -220,7 +220,7 @@ export default function WorkshopPage() {
                     {j.quotationAmount && <span>${j.quotationAmount.toLocaleString()}</span>}
                   </div>
                   {(STATUS_TRANSITIONS[j.status] ?? []).length > 0 && (
-                    <div className="flex gap-2 pt-1">
+                    <div className="flex flex-wrap gap-2 pt-1">
                       {(STATUS_TRANSITIONS[j.status] ?? []).map((t) => (
                         <button key={t.value} onClick={() => updateMutation.mutate({ id: j.id, payload: { status: t.value } })} className="min-h-[36px] rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-neutral-50">{t.label}</button>
                       ))}

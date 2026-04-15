@@ -6,10 +6,20 @@ import { io, Socket } from 'socket.io-client';
 
 let socket: Socket | null = null;
 
+function getSocketUrl(): string {
+  if (process.env.NEXT_PUBLIC_SOCKET_URL) {
+    return process.env.NEXT_PUBLIC_SOCKET_URL;
+  }
+  const port = process.env.NEXT_PUBLIC_SOCKET_PORT || '3002';
+  if (typeof window !== 'undefined') {
+    return `${window.location.protocol}//${window.location.hostname}:${port}`;
+  }
+  return '';
+}
+
 function getSocket(): Socket {
   if (!socket) {
-    const port = process.env.NEXT_PUBLIC_SOCKET_PORT || '3002';
-    socket = io(`http://localhost:${port}`, {
+    socket = io(getSocketUrl(), {
       transports: ['websocket', 'polling'],
       autoConnect: true,
     });

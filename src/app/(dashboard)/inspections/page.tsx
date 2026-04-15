@@ -201,6 +201,7 @@ export default function InspectionsPage() {
                       <div className="flex gap-2">
                         <button
                           type="button"
+                          aria-pressed={item.val === 'pass'}
                           onClick={() => item.set('pass')}
                           className={`flex-1 min-h-[36px] rounded-lg text-xs font-semibold ${item.val === 'pass' ? 'bg-emerald-100 text-emerald-700 ring-2 ring-emerald-500' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100'}`}
                         >
@@ -208,6 +209,7 @@ export default function InspectionsPage() {
                         </button>
                         <button
                           type="button"
+                          aria-pressed={item.val === 'fail'}
                           onClick={() => item.set('fail')}
                           className={`flex-1 min-h-[36px] rounded-lg text-xs font-semibold ${item.val === 'fail' ? 'bg-red-100 text-red-700 ring-2 ring-red-500' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100'}`}
                         >

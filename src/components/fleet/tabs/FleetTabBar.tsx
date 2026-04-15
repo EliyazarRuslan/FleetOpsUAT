@@ -18,7 +18,7 @@ const BADGE_STYLES = {
 
 export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: FleetTabBarProps) {
   return (
-    <div className="flex gap-0.5 overflow-x-auto rounded-xl bg-neutral-100 p-1" role="tablist" aria-label="Fleet modules">
+    <div className="flex gap-0.5 overflow-x-auto rounded-xl bg-neutral-100 p-1">
       {FLEET_TABS.map((tab) => {
         const isActive = activeTab === tab.id;
         const count = badgeCounts?.[tab.id];
@@ -27,8 +27,6 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
         return (
           <button
             key={tab.id}
-            role="tab"
-            aria-selected={isActive}
             onClick={() => onTabChange(tab.id)}
             className={cn(
               'shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition-all whitespace-nowrap',
