@@ -8,11 +8,12 @@ export async function GET(request: NextRequest) {
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
     const pool = await getReadPool();
-    const result = await pool.request().query(`SELECT * FROM fc_accident_cases ORDER BY vehicle_number`);
+    const result = await pool.request().query(`SELECT * FROM fc_accident_cases ORDER BY section, vehicle_number`);
 
     const data = result.recordset.map((r: Record<string, unknown>) => ({
       id: r.id,
       vehicleNumber: r.vehicle_number,
+      section: r.section,
       sn: r.sn,
       accidentNo: r.mx_accident_no,
       orderId: r.order_id,

@@ -95,7 +95,21 @@ export default function AccidentsTab() {
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
-            {items.map((r) => {
+            {(() => {
+              // Group by section
+              const sections: { name: string; rows: typeof items }[] = [];
+              let currentSection = '';
+              for (const r of items) {
+                const sec = s(r.section) || 'Active Backlog';
+                if (sec !== currentSection) { sections.push({ name: sec, rows: [] }); currentSection = sec; }
+                sections[sections.length - 1].rows.push(r);
+              }
+              return sections.map((sec) => (
+                <Fragment key={sec.name}>
+                  <tr className="bg-charcoal">
+                    <td colSpan={6} className="px-4 py-2 text-xs font-bold text-white">{sec.name} <span className="ml-2 font-normal text-white/60">({sec.rows.length})</span></td>
+                  </tr>
+                  {sec.rows.map((r) => {
               const isExpanded = expandedId === r.id;
               return (
                 <Fragment key={r.id}>
@@ -224,6 +238,9 @@ export default function AccidentsTab() {
                 </Fragment>
               );
             })}
+                </Fragment>
+              ));
+            })()}
           </tbody>
         </table>
       </div>

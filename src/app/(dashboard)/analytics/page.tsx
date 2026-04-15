@@ -128,18 +128,18 @@ export default function AnalyticsPage() {
         }
       />
 
-      {/* KPI row */}
+      {/* KPI rows */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Fleet Listing" value={analytics.totalVehicles.toLocaleString()} detail="CCE Fleet Listing Excel" />
-        <StatCard label="Fabric Vehicles" value={analytics.fabricVehicles.toLocaleString()} detail="Maximo via Fabric" />
+        <StatCard label="Fleet Listing" value={analytics.totalVehicles.toLocaleString()} detail="CCE Fleet Listing" />
         <StatCard label="GBCR Customers" value={analytics.totalCustomers.toLocaleString()} detail="Active agreements" />
-        <StatCard label="Accidents" value={analytics.totalAccidents} detail="Active backlog" />
+        <StatCard label="Dispatch Jobs" value={analytics.totalJobs} detail="All time" />
+        <StatCard label="Detailing Jobs" value={analytics.totalDetailingJobs} detail="Daily planner" />
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Dispatch Jobs" value={analytics.totalJobs} detail="All time" />
-        <StatCard label="Detailing Jobs" value={analytics.totalDetailingJobs} detail="GBCR Detailing List" />
-        <StatCard label="Active Statuses" value={activeStatuses} detail="Current vehicle states" />
+        <StatCard label="Accidents" value={analytics.totalAccidents} detail="Active backlog" />
+        <StatCard label="Active Statuses" value={activeStatuses} detail="Vehicle states" />
         <StatCard label="Events Logged" value={analytics.totalEvents} detail="Audit trail" />
+        <StatCard label="Fleet Sub-modules" value="11" detail="Domain tables" />
       </div>
 
       {/* Charts row */}
