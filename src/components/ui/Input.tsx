@@ -1,29 +1,45 @@
-'use client';
-
-import { forwardRef } from 'react';
+import React from 'react';
 import { cn } from '@/lib/utils';
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  invalid?: boolean;
+  label?: string;
+  error?: string;
+  hint?: string;
+  required?: boolean;
+  className?: string;
 }
 
-const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { className, invalid, ...rest },
-  ref,
-) {
-  return (
-    <input
-      ref={ref}
-      aria-invalid={invalid || undefined}
-      className={cn(
-        'h-10 w-full rounded-xl border bg-white px-3 text-sm text-charcoal placeholder:text-neutral-300',
-        'focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
-        invalid ? 'border-red-300 focus:border-red-500' : 'border-neutral-200 focus:border-charcoal',
-        className,
-      )}
-      {...rest}
-    />
-  );
-});
+export default function Input({
+  label,
+  error,
+  hint,
+  required,
+  className,
+  id,
+  ...rest
+}: InputProps) {
+  const inputId = id ?? (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
 
-export default Input;
+  return (
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      {label && (
+        <label htmlFor={inputId} className="text-xs font-medium text-neutral-500 uppercase tracking-wider">
+          {label}
+          {required && <span className="ml-1 text-red-500">*</span>}
+        </label>
+      )}
+      <input
+        id={inputId}
+        required={required}
+        className={cn(
+          'w-full rounded-xl border px-4 py-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 transition-all duration-200 bg-neutral-50/50',
+          'focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 focus:bg-white',
+          error ? 'border-red-400 focus:border-red-400 focus:ring-red-100' : 'border-neutral-200/80',
+        )}
+        {...rest}
+      />
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      {hint && !error && <p className="text-xs text-neutral-400">{hint}</p>}
+    </div>
+  );
+}

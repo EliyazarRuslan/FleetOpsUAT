@@ -1,0 +1,186 @@
+'use client';
+
+import Image from 'next/image';
+import React, { useRef, useState, useCallback, useEffect } from 'react';
+import Spinner from '@/components/ui/spinner';
+
+interface PhotoCaptureProps {
+  photoType: string;
+  label: string;
+  existingUrl?: string;
+  existingPhotoId?: number;
+  inspectionId: number;
+  onUploaded: () => void;
+  editable?: boolean;
+}
+
+function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose(); }
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm" onClick={onClose}>
+      <button onClick={onClose} className="absolute top-4 right-4 w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white z-10">
+        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+      </button>
+      <div className="relative max-w-[90vw] max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+        <img src={src} alt={alt} className="max-w-full max-h-[90vh] rounded-lg object-contain" />
+        <p className="text-center text-white/70 text-sm mt-2">{alt}</p>
+      </div>
+    </div>
+  );
+}
+
+export default function PhotoCapture({
+  photoType,
+  label,
+  existingUrl,
+  existingPhotoId,
+  inspectionId,
+  onUploaded,
+  editable = true,
+}: PhotoCaptureProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [preview, setPreview] = useState<string | null>(existingUrl || null);
+  const [error, setError] = useState('');
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => setPreview(reader.result as string);
+    reader.readAsDataURL(file);
+
+    setUploading(true);
+    setError('');
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('photo_type', photoType);
+
+      const res = await fetch(`/api/inspections/${inspectionId}/photos`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!res.ok) throw new Error('Upload failed');
+      onUploaded();
+    } catch {
+      setError('Upload failed. Tap to retry.');
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = '';
+    }
+  };
+
+  const handleDelete = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!existingPhotoId) return;
+    if (!window.confirm('Delete this photo?')) return;
+
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/inspections/${inspectionId}/photos?photoId=${existingPhotoId}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setPreview(null);
+        onUploaded();
+      }
+    } catch {
+      // silently fail
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleClick = useCallback(() => {
+    if (uploading || deleting) return;
+    if (preview && !editable) {
+      setLightboxOpen(true);
+    } else if (!preview && editable) {
+      inputRef.current?.click();
+    }
+  }, [uploading, deleting, preview, editable]);
+
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs font-medium text-neutral-600 truncate">{label}</span>
+      <div
+        className="relative aspect-[4/3] rounded-lg border-2 border-dashed border-neutral-300 bg-neutral-50 overflow-hidden cursor-pointer hover:border-primary transition-colors touch-manipulation"
+        onClick={handleClick}
+      >
+        {preview ? (
+          <>
+            <Image src={preview} alt={label} fill unoptimized sizes="(max-width: 768px) 100vw, 33vw" className="object-cover" />
+            {/* Enlarge button */}
+            <button
+              onClick={(e) => { e.stopPropagation(); setLightboxOpen(true); }}
+              className="absolute bottom-1 left-1 w-7 h-7 bg-black/50 hover:bg-black/70 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
+              title="Enlarge photo"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
+              </svg>
+            </button>
+            {editable && !uploading && !deleting && (
+              <>
+                {/* Replace overlay */}
+                <div
+                  className="absolute inset-0 bg-black/0 hover:bg-black/30 flex items-center justify-center opacity-0 hover:opacity-100 transition-all"
+                  onClick={(e) => { e.stopPropagation(); inputRef.current?.click(); }}
+                >
+                  <span className="text-white text-xs font-medium bg-black/50 px-2 py-1 rounded">Replace</span>
+                </div>
+                {/* Delete button */}
+                <button
+                  onClick={handleDelete}
+                  className="absolute top-1 right-1 w-7 h-7 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
+                  title="Delete photo"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </>
+            )}
+          </>
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-neutral-400">
+            <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span className="text-xs">Tap to capture</span>
+          </div>
+        )}
+        {(uploading || deleting) && (
+          <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
+            <Spinner size="md" />
+          </div>
+        )}
+      </div>
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+      {lightboxOpen && preview && (
+        <Lightbox src={preview} alt={label} onClose={() => setLightboxOpen(false)} />
+      )}
+    </div>
+  );
+}

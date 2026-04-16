@@ -92,14 +92,7 @@ export default function BookingsPage() {
         eyebrow="Bookings"
         title="Rental bookings"
         description={`${bookings.length} bookings`}
-        actions={
-          <button
-            onClick={() => setShowCreate(true)}
-            className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
-          >
-            + New Booking
-          </button>
-        }
+        actions={null}
       />
 
       {showCreate && (

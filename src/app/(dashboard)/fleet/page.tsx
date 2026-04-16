@@ -13,9 +13,11 @@ export default function FleetPage() {
   const [activeTab, setActiveTab] = useState('overdue-summary');
 
   return (
-    <div className="space-y-3 animate-fade-in">
+    <div className="animate-fade-in">
 
-      <FleetTabBar activeTab={activeTab} onTabChange={setActiveTab} />
+      <div className="sticky top-0 z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 bg-surface pt-0 pb-3">
+        <FleetTabBar activeTab={activeTab} onTabChange={setActiveTab} />
+      </div>
 
       <div className="card overflow-hidden p-0">
         {activeTab === 'fleet-listing' && <FleetListingTab />}

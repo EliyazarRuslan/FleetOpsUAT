@@ -98,7 +98,7 @@ export default function InlineEditCell(props: InlineEditCellProps) {
           onSave(e.target.value);
         }}
         disabled={disabled}
-        className={`h-7 rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-charcoal focus:border-charcoal focus:outline-none ${className}`}
+        className={`min-h-11 lg:h-7 rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-charcoal focus:border-charcoal focus:outline-none ${className}`}
       >
         {props.options.map((opt) => (
           <option key={opt.value} value={opt.value}>
@@ -118,7 +118,7 @@ export default function InlineEditCell(props: InlineEditCellProps) {
         onChange={(e) => setDraft(e.target.value)}
         onBlur={save}
         onKeyDown={handleKeyDown}
-        className={`h-7 rounded-lg border border-neutral-200 bg-white px-2 text-xs text-charcoal focus:border-charcoal focus:outline-none ${className}`}
+        className={`min-h-11 lg:h-7 rounded-lg border border-neutral-200 bg-white px-2 text-xs text-charcoal focus:border-charcoal focus:outline-none ${className}`}
       />
     );
   }
@@ -133,7 +133,7 @@ export default function InlineEditCell(props: InlineEditCellProps) {
       onBlur={save}
       onKeyDown={handleKeyDown}
       placeholder={placeholder}
-      className={`h-7 w-full rounded-lg border border-neutral-200 bg-white px-2 text-xs text-charcoal focus:border-charcoal focus:outline-none ${className}`}
+      className={`min-h-11 lg:h-7 w-full rounded-lg border border-neutral-200 bg-white px-2 text-xs text-charcoal focus:border-charcoal focus:outline-none ${className}`}
     />
   );
 }

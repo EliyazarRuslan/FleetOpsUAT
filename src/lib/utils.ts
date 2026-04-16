@@ -2,6 +2,11 @@ export function formatPercent(value: number): string {
   return `${Math.round(value)}%`;
 }
 
+export function formatCurrency(amount: number | null | undefined): string {
+  if (amount == null) return '-';
+  return new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD' }).format(amount);
+}
+
 export function formatDate(date: string | Date | null): string {
   if (!date) return '—';
   const d = typeof date === 'string' ? new Date(date) : date;

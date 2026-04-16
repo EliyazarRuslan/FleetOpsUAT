@@ -139,7 +139,7 @@ export default function PhotoUpload({
                   type="button"
                   onClick={() => removePending(idx)}
                   aria-label="Remove"
-                  className="absolute top-1 right-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white text-xs hover:bg-black/80"
+                  className="absolute top-1 right-1 flex h-8 w-8 lg:h-8 lg:w-8 min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 items-center justify-center rounded-full bg-black/60 text-white text-xs hover:bg-black/80"
                 >
                   &times;
                 </button>

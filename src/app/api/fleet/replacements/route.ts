@@ -1,0 +1,190 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getUserFromRequest } from '@/lib/auth';
+import { getReadPool, getPool, sql } from '@/lib/db';
+
+const EDITABLE_FIELDS: Record<string, string> = {
+  allocation: 'allocation', obuUnit: 'obu_unit', vehicle: 'vehicle',
+  makeModel: 'make_model', colour: 'colour', ord: 'ord', status: 'status',
+  newRemarks: 'new_remarks', vepInstall: 'vep_install', dateOut: 'date_out',
+  dateReadyToReturn: 'date_ready_to_return', remarks: 'remarks',
+  carParkLocation: 'car_park_location', carParkDriver: 'car_park_driver',
+  inCarCamera: 'in_car_camera', ownership: 'ownership', mileage: 'mileage',
+  location: 'location', replacementReason: 'replacement_reason', le: 'le',
+  customer: 'customer', reservationDate: 'reservation_date',
+  testDriveDate: 'test_drive_date', rollOutDate: 'roll_out_date',
+  rentalPeriodSt: 'rental_period_st', rentalPeriodLt: 'rental_period_lt',
+  replacementFor: 'replacement_for',
+};
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const url = new URL(request.url);
+    const status = url.searchParams.get('status') || '';
+    const search = url.searchParams.get('q') || '';
+
+    const pool = await getReadPool();
+    const req = pool.request();
+
+    const conditions: string[] = [];
+    let pi = 0;
+    if (status) { req.input(`s${pi}`, sql.NVarChar, status); conditions.push(`status = @s${pi}`); pi++; }
+    if (search) {
+      req.input(`q${pi}`, sql.NVarChar, `%${search}%`);
+      conditions.push(`(vehicle LIKE @q${pi} OR make_model LIKE @q${pi} OR allocation LIKE @q${pi} OR customer LIKE @q${pi} OR remarks LIKE @q${pi})`);
+    }
+
+    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const result = await req.query(`
+      SELECT *,
+        CASE WHEN date_out IS NOT NULL THEN DATEDIFF(day, date_out, GETDATE()) ELSE NULL END AS days_out
+      FROM fc_replacement_pool
+      ${where}
+      ORDER BY allocation, vehicle
+    `);
+
+    // Get summary stats
+    const stats = await pool.request().query(`
+      SELECT
+        COUNT(*) AS total,
+        SUM(CASE WHEN status = 'Available' THEN 1 ELSE 0 END) AS available,
+        SUM(CASE WHEN status = 'Replacement' THEN 1 ELSE 0 END) AS replacementOut,
+        SUM(CASE WHEN status = 'Workshop' THEN 1 ELSE 0 END) AS workshop,
+        SUM(CASE WHEN status = 'Reserved For Replacement' THEN 1 ELSE 0 END) AS reserved,
+        SUM(CASE WHEN status = 'Short Term' THEN 1 ELSE 0 END) AS shortTerm
+      FROM fc_replacement_pool
+    `);
+
+    const data = result.recordset.map((r: Record<string, unknown>) => ({
+      id: r.id,
+      allocation: r.allocation,
+      obuUnit: r.obu_unit,
+      vehicle: r.vehicle,
+      makeModel: r.make_model,
+      colour: r.colour,
+      ord: r.ord,
+      status: r.status,
+      newRemarks: r.new_remarks,
+      vepInstall: r.vep_install,
+      dateOut: r.date_out,
+      daysOut: r.days_out,
+      dateReadyToReturn: r.date_ready_to_return,
+      remarks: r.remarks,
+      carParkLocation: r.car_park_location,
+      carParkDriver: r.car_park_driver,
+      inCarCamera: r.in_car_camera,
+      ownership: r.ownership,
+      mileage: r.mileage,
+      location: r.location,
+      replacementReason: r.replacement_reason,
+      le: r.le,
+      customer: r.customer,
+      reservationDate: r.reservation_date,
+      testDriveDate: r.test_drive_date,
+      rollOutDate: r.roll_out_date,
+      rentalPeriodSt: r.rental_period_st,
+      rentalPeriodLt: r.rental_period_lt,
+      replacementFor: r.replacement_for,
+    }));
+
+    return NextResponse.json({ success: true, data, stats: stats.recordset[0] });
+  } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const body = await request.json();
+    const { id, ...fields } = body;
+    if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
+
+    const pool = await getPool();
+    const req = pool.request();
+    req.input('id', sql.NVarChar(100), id);
+
+    const setClauses: string[] = [];
+    let pi = 0;
+    for (const [key, value] of Object.entries(fields)) {
+      const col = EDITABLE_FIELDS[key];
+      if (!col) continue;
+      const p = `p${pi++}`;
+      setClauses.push(`${col} = @${p}`);
+      req.input(p, sql.NVarChar, value == null ? null : String(value));
+    }
+
+    if (setClauses.length === 0) return NextResponse.json({ success: false, error: 'No valid fields' }, { status: 400 });
+    setClauses.push('updated_at = GETDATE()');
+
+    await req.query(`UPDATE fc_replacement_pool SET ${setClauses.join(', ')} WHERE id = @id`);
+
+    // Sync to Command Center: when replacementFor changes, update detailing job's replacement_vehicle
+    if ('replacementFor' in fields) {
+      try {
+        const replacementFor = fields.replacementFor ? String(fields.replacementFor).trim().toUpperCase() : null;
+
+        // Get this replacement pool vehicle's number
+        const selfResult = await pool.request()
+          .input('rid', sql.NVarChar(100), id)
+          .query('SELECT vehicle FROM fc_replacement_pool WHERE id = @rid');
+        const selfVehicle = selfResult.recordset[0]?.vehicle;
+
+        if (selfVehicle && replacementFor) {
+          // Get pool vehicle's model and location for sync
+          const infoResult = await pool.request()
+            .input('rid2', sql.NVarChar(100), id)
+            .query('SELECT make_model, car_park_location FROM fc_replacement_pool WHERE id = @rid2');
+          const info = infoResult.recordset[0];
+          const model = info?.make_model || null;
+          const location = info?.car_park_location || null;
+
+          // Find most recent detailing job for target vehicle, update replacement fields
+          const result = await pool.request()
+            .input('veh', sql.NVarChar(20), replacementFor)
+            .input('rv', sql.NVarChar(50), selfVehicle)
+            .input('rm', sql.NVarChar(255), model)
+            .input('rl', sql.NVarChar(100), location)
+            .query(`
+              UPDATE fc_detailing_jobs
+              SET replacement_vehicle = @rv,
+                  replacement_vehicle_model = @rm,
+                  rpl_veh_location = @rl,
+                  updated_at = GETDATE()
+              WHERE id = (
+                SELECT TOP 1 id FROM fc_detailing_jobs
+                WHERE vehicle_number = @veh
+                ORDER BY job_date DESC, created_at DESC
+              )
+            `);
+          if (result.rowsAffected[0] === 0) {
+            console.log(`[replacement sync] No detailing job found for ${replacementFor}`);
+          }
+        } else if (selfVehicle && !replacementFor) {
+          // Cleared — find any detailing job that has this pool vehicle as replacement and clear it
+          await pool.request()
+            .input('rv', sql.NVarChar(50), selfVehicle)
+            .query(`
+              UPDATE fc_detailing_jobs
+              SET replacement_vehicle = NULL,
+                  replacement_vehicle_model = NULL,
+                  rpl_veh_location = NULL,
+                  updated_at = GETDATE()
+              WHERE replacement_vehicle = @rv
+            `);
+        }
+      } catch (syncErr) {
+        console.error('[replacement sync] Failed:', syncErr);
+      }
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
 import StatCard from '@/components/ui/StatCard';
 import EmptyState from '@/components/ui/EmptyState';
-import Button from '@/components/ui/Button';
+import Button from '@/components/ui/button';
 import { CardSkeleton } from '@/components/ui/Skeleton';
 
 interface AnalyticsData {

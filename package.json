@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 4000",
+    "dev": "next dev -p 4000 --webpack",
     "socket": "tsx server.ts",
     "dev:all": "npx tsx server.ts & next dev -p 4000",
     "build": "next build",
@@ -15,6 +15,7 @@
     "prisma:migrate": "prisma migrate dev"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.89.0",
     "@prisma/adapter-mssql": "^7.7.0",
     "@prisma/client": "^7.7.0",
     "@tanstack/react-query": "^5.97.0",
@@ -25,6 +26,7 @@
     "jose": "^6.2.2",
     "mssql": "^12.2.1",
     "next": "16.2.3",
+    "openai": "^6.34.0",
     "prisma": "^7.7.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",

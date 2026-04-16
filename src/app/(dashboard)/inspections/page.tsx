@@ -1,355 +1,412 @@
 'use client';
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import PageHeader from '@/components/ui/PageHeader';
-import EmptyState from '@/components/ui/EmptyState';
-import PhotoUpload from '@/components/ui/PhotoUpload';
+import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import { Column } from '@/components/ui/data-table';
+import ResponsiveTable from '@/components/ui/responsive-table';
+import FAB from '@/components/ui/fab';
+import Badge from '@/components/ui/badge';
+import Button from '@/components/ui/button';
+import Input from '@/components/ui/input';
+import Select from '@/components/ui/select';
+import Modal from '@/components/ui/modal';
+import { formatDate } from '@/lib/utils';
 
 interface Inspection {
+  [key: string]: unknown;
   id: number;
   vehicle_assetnum: string;
   vehicle_regno: string;
   inspection_type: string;
   status: string;
+  inspector_name: string;
   inspection_date: string;
   mileage_reading: number | null;
   fuel_level: string | null;
-  exterior_condition: string | null;
-  interior_condition: string | null;
-  functionality_check: string | null;
-  tire_condition: string | null;
-  safety_equipment: string | null;
-  overall_notes: string | null;
-  customer_acknowledged: boolean;
-  inspector_name: string | null;
+  damage_count: number;
+  photo_count: number;
+  created_at: string;
 }
 
-function conditionBadge(val: string | null): React.ReactNode {
-  if (!val) return <span className="text-neutral-300">—</span>;
-  if (val === 'pass') {
-    return (
-      <span className="inline-flex items-center gap-1 text-emerald-600 font-medium" title="Pass">
-        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-        </svg>
-        Pass
-      </span>
-    );
-  }
-  if (val === 'fail') {
-    return (
-      <span className="inline-flex items-center gap-1 text-red-600 font-medium" title="Fail">
-        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-        Fail
-      </span>
-    );
-  }
-  return <span className="text-neutral-500">{val}</span>;
+interface PaginationData {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
 }
 
-function statusColor(status: string): string {
-  if (status === 'submitted') return 'bg-emerald-100 text-emerald-700';
-  if (status === 'in_progress') return 'bg-amber-100 text-amber-700';
-  if (status === 'draft') return 'bg-neutral-100 text-neutral-600';
-  return 'bg-sky-100 text-sky-700';
-}
-
-const TYPES = [
-  { value: 'pre_rental', label: 'Pre-Rental' },
-  { value: 'post_rental', label: 'Post-Rental' },
-  { value: 'ad_hoc', label: 'Ad-Hoc' },
-  { value: 'periodic', label: 'Periodic' },
+const typeOptions = [
+  { label: 'All Types', value: '' },
+  { label: 'Pre-Rental', value: 'pre_rental' },
+  { label: 'Post-Return', value: 'post_return' },
+  { label: 'Ad-Hoc', value: 'ad_hoc' },
 ];
 
-const FUEL_LEVELS = [
-  { value: 'full', label: 'Full' },
-  { value: 'three_quarter', label: '3/4' },
-  { value: 'half', label: '1/2' },
-  { value: 'quarter', label: '1/4' },
-  { value: 'empty', label: 'Empty' },
+const statusOptions = [
+  { label: 'All Statuses', value: '' },
+  { label: 'Draft', value: 'draft' },
+  { label: 'In Progress', value: 'in_progress' },
+  { label: 'Submitted', value: 'submitted' },
+  { label: 'Reviewed', value: 'reviewed' },
+  { label: 'Approved', value: 'approved' },
 ];
+
+const typeBadgeVariant: Record<string, 'info' | 'success' | 'default'> = {
+  pre_rental: 'info',
+  post_return: 'success',
+  ad_hoc: 'default',
+};
+
+const statusBadgeVariant: Record<string, 'default' | 'warning' | 'info' | 'success' | 'destructive'> = {
+  draft: 'default',
+  in_progress: 'warning',
+  submitted: 'info',
+  reviewed: 'info',
+  approved: 'success',
+  disputed: 'destructive',
+};
+
+const typeLabels: Record<string, string> = {
+  pre_rental: 'Pre-Rental',
+  post_return: 'Post-Return',
+  ad_hoc: 'Ad-Hoc',
+};
+
+const statusLabels: Record<string, string> = {
+  draft: 'Draft',
+  in_progress: 'In Progress',
+  submitted: 'Submitted',
+  reviewed: 'Reviewed',
+  approved: 'Approved',
+  disputed: 'Disputed',
+};
 
 export default function InspectionsPage() {
+  const router = useRouter();
+  const [inspections, setInspections] = useState<Inspection[]>([]);
+  const [pagination, setPagination] = useState<PaginationData>({ page: 1, pageSize: 20, total: 0, totalPages: 0 });
+  const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
-  const [vehicleNumber, setVehicleNumber] = useState('');
-  const [inspType, setInspType] = useState('pre_rental');
-  const [mileage, setMileage] = useState('');
-  const [fuel, setFuel] = useState('');
-  const [exterior, setExterior] = useState<string | null>(null);
-  const [interior, setInterior] = useState<string | null>(null);
-  const [funcCheck, setFuncCheck] = useState<string | null>(null);
-  const [tyres, setTyres] = useState<string | null>(null);
-  const [safety, setSafety] = useState<string | null>(null);
-  const [inspNotes, setInspNotes] = useState('');
-  const [createdId, setCreatedId] = useState<number | null>(null);
-  const queryClient = useQueryClient();
 
-  const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: Inspection[] }>({
-    queryKey: ['inspections'],
-    queryFn: async () => {
-      const res = await fetch('/api/inspections');
+  // Filters
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(1);
+
+  const fetchInspections = useCallback(async (p = page, showLoading = true, signal?: AbortSignal) => {
+    if (showLoading) setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      params.set('page', String(p));
+      params.set('pageSize', '20');
+      if (search) params.set('vehicle', search);
+      if (typeFilter) params.set('type', typeFilter);
+      if (statusFilter) params.set('status', statusFilter);
+
+      const res = await fetch(`/api/inspections?${params}`, signal ? { signal } : undefined);
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
-      return json;
-    },
-    retry: 1,
-  });
+      if (json.success) {
+        setInspections(json.data.inspections);
+        setPagination(json.data.pagination);
+      }
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') return;
+      // silently fail
+    } finally {
+      setLoading(false);
+    }
+  }, [page, search, statusFilter, typeFilter]);
 
-  const createMutation = useMutation({
-    mutationFn: async (payload: Record<string, unknown>) => {
-      const res = await fetch('/api/inspections', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
-      return res.json();
-    },
-    onSuccess: (resp) => {
-      queryClient.invalidateQueries({ queryKey: ['inspections'] });
-      setCreatedId(resp.data?.id ?? null);
-      // Keep form open for photo upload after creation
-    },
-  });
+  useEffect(() => {
+    const controller = new AbortController();
+    queueMicrotask(() => {
+      fetchInspections(page, true, controller.signal);
+    });
+    return () => controller.abort();
+  }, [fetchInspections, page]);
 
-  function resetForm() {
-    setShowCreate(false); setCreatedId(null);
-    setVehicleNumber(''); setInspType('pre_rental'); setMileage(''); setFuel('');
-    setExterior(null); setInterior(null); setFuncCheck(null); setTyres(null); setSafety(null);
-    setInspNotes('');
-  }
+  // Auto-refresh every 10 seconds
+  useEffect(() => {
+    let currentController: AbortController | null = null;
+    const interval = setInterval(() => {
+      currentController?.abort();
+      currentController = new AbortController();
+      fetchInspections(page, false, currentController.signal);
+    }, 10000);
+    return () => {
+      clearInterval(interval);
+      currentController?.abort();
+    };
+  }, [fetchInspections, page]);
 
-  const inspections = data?.data ?? [];
+  const handleSearch = () => {
+    setPage(1);
+    fetchInspections(1);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') handleSearch();
+  };
+
+  const columns: Column<Inspection>[] = [
+    {
+      key: 'id',
+      header: 'ID',
+      sortable: true,
+      render: (row) => <span className="font-bold text-primary text-[14px]">#{row.id}</span>,
+    },
+    {
+      key: 'vehicle_assetnum',
+      header: 'Vehicle',
+      sortable: true,
+      render: (row) => <span className="font-bold text-[14px]">{row.vehicle_assetnum}</span>,
+    },
+    {
+      key: 'vehicle_regno',
+      header: 'Reg No',
+      render: (row) => <span className="text-[14px] font-medium">{row.vehicle_regno || '-'}</span>,
+    },
+    {
+      key: 'inspection_type',
+      header: 'Type',
+      render: (row) => (
+        <Badge variant={typeBadgeVariant[row.inspection_type] || 'default'}>
+          {typeLabels[row.inspection_type] || row.inspection_type}
+        </Badge>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (row) => (
+        <Badge variant={statusBadgeVariant[row.status] || 'default'}>
+          {statusLabels[row.status] || row.status}
+        </Badge>
+      ),
+    },
+    {
+      key: 'inspector_name',
+      header: 'Inspector',
+      render: (row) => <span className="text-[14px] font-medium">{row.inspector_name || '-'}</span>,
+    },
+    {
+      key: 'inspection_date',
+      header: 'Date',
+      sortable: true,
+      render: (row) => <span className="text-[14px] font-medium">{formatDate(row.inspection_date)}</span>,
+    },
+    {
+      key: 'mileage_reading',
+      header: 'Mileage',
+      render: (row) => <span className="text-[14px] font-medium">{row.mileage_reading != null ? row.mileage_reading.toLocaleString() : '-'}</span>,
+    },
+    {
+      key: 'damage_count',
+      header: 'Damages',
+      render: (row) => (
+        <span className={row.damage_count > 0 ? 'text-red-600 font-bold text-[14px]' : 'text-[14px] font-medium'}>
+          {row.damage_count}
+        </span>
+      ),
+    },
+    {
+      key: 'photo_count',
+      header: 'Photos',
+      render: (row) => <span className="text-[14px] font-medium">{row.photo_count}</span>,
+    },
+  ];
 
   return (
-    <div className="space-y-5 animate-fade-in">
-      <PageHeader
-        eyebrow="Inspections"
-        title="Vehicle inspections"
-        description={`${inspections.length} inspection records`}
-        actions={
-          <button
-            onClick={() => setShowCreate(true)}
-            className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
-          >
-            + New Inspection
-          </button>
-        }
+    <div className="space-y-4 animate-fade-in">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-bold text-neutral-900">Inspections</h1>
+        <Button onClick={() => setShowCreate(true)} className="text-[15px] font-bold">New Inspection</Button>
+      </div>
+
+      {/* Filters */}
+      <div className="space-y-2">
+        <Input
+          placeholder="Search vehicle assetnum or reg no..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={handleKeyDown}
+        />
+        <div className="flex overflow-x-auto gap-2 pb-1 scrollbar-none">
+          <Select
+            options={typeOptions}
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="shrink-0 w-44 text-[14px] font-medium"
+          />
+          <Select
+            options={statusOptions}
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="shrink-0 w-44 text-[14px] font-medium"
+          />
+          <Button variant="secondary" onClick={handleSearch} className="shrink-0 text-[15px] font-bold">
+            Search
+          </Button>
+        </div>
+      </div>
+
+      {/* Table */}
+      <ResponsiveTable<Inspection>
+        columns={columns}
+        data={inspections}
+        loading={loading}
+        emptyMessage="No inspections found. Create your first inspection to get started."
+        pagination={{
+          page: pagination.page,
+          pageSize: pagination.pageSize,
+          total: pagination.total,
+          onPageChange: (p) => setPage(p),
+        }}
+        onRowClick={(row) => router.push(`/inspections/${row.id}`)}
+        mobileCard={(row) => (
+          <div className="rounded-2xl">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="font-bold text-primary text-[15px]">#{row.id}</p>
+                <p className="text-[13px] font-medium text-neutral-500 mt-0.5">{row.vehicle_regno || row.vehicle_assetnum}</p>
+              </div>
+              <Badge variant={statusBadgeVariant[row.status] || 'default'}>
+                {statusLabels[row.status] || row.status}
+              </Badge>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Badge variant={typeBadgeVariant[row.inspection_type] || 'default'}>
+                {typeLabels[row.inspection_type] || row.inspection_type}
+              </Badge>
+              <span className="text-[13px] font-medium text-neutral-500">{formatDate(row.inspection_date)}</span>
+            </div>
+            {row.inspector_name && (
+              <p className="text-[13px] font-bold text-neutral-400 mt-1">Inspector: {row.inspector_name}</p>
+            )}
+          </div>
+        )}
       />
 
+      {/* FAB for mobile */}
+      <FAB label="New Inspection" onClick={() => setShowCreate(true)} />
+
+      {/* Create Modal */}
       {showCreate && (
-        <div className="card p-5 space-y-5">
-          <h3 className="text-sm font-semibold text-charcoal">
-            {createdId ? 'Inspection Created — Add Photos' : 'New Vehicle Inspection'}
-          </h3>
-
-          {!createdId ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                createMutation.mutate({
-                  vehicleNumber,
-                  inspectionType: inspType,
-                  mileageReading: mileage ? parseInt(mileage) : undefined,
-                  fuelLevel: fuel || undefined,
-                  exteriorCondition: exterior,
-                  interiorCondition: interior,
-                  functionalityCheck: funcCheck,
-                  tireCondition: tyres,
-                  safetyEquipment: safety,
-                  overallNotes: inspNotes || undefined,
-                });
-              }}
-              className="space-y-4"
-            >
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div>
-                  <label className="label-th">Vehicle Number *</label>
-                  <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-                </div>
-                <div>
-                  <label className="label-th">Inspection Type *</label>
-                  <select value={inspType} onChange={(e) => setInspType(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none">
-                    {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="label-th">Mileage (km)</label>
-                  <input type="number" value={mileage} onChange={(e) => setMileage(e.target.value)} placeholder="e.g. 45230" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-                </div>
-                <div>
-                  <label className="label-th">Fuel Level</label>
-                  <select value={fuel} onChange={(e) => setFuel(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none">
-                    <option value="">Select...</option>
-                    {FUEL_LEVELS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              {/* Checklist */}
-              <div>
-                <p className="label-th mb-2">Condition Checklist</p>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                  {[
-                    { label: 'Exterior', val: exterior, set: setExterior },
-                    { label: 'Interior', val: interior, set: setInterior },
-                    { label: 'Functionality', val: funcCheck, set: setFuncCheck },
-                    { label: 'Tyres', val: tyres, set: setTyres },
-                    { label: 'Safety Equipment', val: safety, set: setSafety },
-                  ].map((item) => (
-                    <div key={item.label} className="rounded-xl border border-neutral-200 p-3">
-                      <p className="text-xs font-medium text-neutral-600 mb-2">{item.label}</p>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          aria-pressed={item.val === 'pass'}
-                          onClick={() => item.set('pass')}
-                          className={`flex-1 min-h-[36px] rounded-lg text-xs font-semibold ${item.val === 'pass' ? 'bg-emerald-100 text-emerald-700 ring-2 ring-emerald-500' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100'}`}
-                        >
-                          Pass
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={item.val === 'fail'}
-                          onClick={() => item.set('fail')}
-                          className={`flex-1 min-h-[36px] rounded-lg text-xs font-semibold ${item.val === 'fail' ? 'bg-red-100 text-red-700 ring-2 ring-red-500' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100'}`}
-                        >
-                          Fail
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="label-th">Notes</label>
-                <textarea value={inspNotes} onChange={(e) => setInspNotes(e.target.value)} rows={3} placeholder="Damage observations, special conditions..." className="mt-1 w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm focus:border-charcoal focus:outline-none" />
-              </div>
-
-              {createMutation.isError && <p className="text-xs text-red-600">{createMutation.error.message}</p>}
-
-              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-                <button type="button" onClick={resetForm} className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50">Cancel</button>
-                <button type="submit" disabled={createMutation.isPending} className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50">{createMutation.isPending ? 'Submitting...' : 'Submit Inspection'}</button>
-              </div>
-            </form>
-          ) : (
-            <div className="space-y-4">
-              <p className={`text-sm font-medium ${createMutation.data?.data?.hasFails ? 'text-red-600' : 'text-emerald-600'}`}>
-                Inspection #{createdId} {createMutation.data?.data?.hasFails ? 'submitted with failures' : 'passed'} for {vehicleNumber}.
-              </p>
-
-              {createMutation.data?.data?.hasFails && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3">
-                  <p className="text-sm font-medium text-red-700">Inspection has failed checks</p>
-                  <p className="text-xs text-red-600 mt-1">If damage found, report it for workshop/recovery action.</p>
-                  <a
-                    href="/recoveries"
-                    className="mt-2 inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
-                  >
-                    Report Damage / Breakdown
-                  </a>
-                </div>
-              )}
-
-              <p className="text-xs text-neutral-500">Upload evidence photos below.</p>
-              <PhotoUpload
-                vehicleId={undefined}
-                category="inspection"
-                invalidateKeys={[['inspections']]}
-              />
-              <button onClick={resetForm} className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800">Done</button>
-            </div>
-          )}
-        </div>
+        <CreateInspectionModal
+          onClose={() => setShowCreate(false)}
+          onCreated={(id) => {
+            setShowCreate(false);
+            router.push(`/inspections/${id}`);
+          }}
+        />
       )}
-
-      <div className="card overflow-hidden p-0">
-        {isLoading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
-          </div>
-        ) : isError ? (
-          <EmptyState
-            tone="error"
-            title="Couldn't load inspections"
-            description="The inspections service is unavailable."
-            action={
-              <button
-                onClick={() => refetch()}
-                className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
-              >
-                Retry
-              </button>
-            }
-          />
-        ) : inspections.length === 0 ? (
-          <EmptyState title="No inspections yet" description="Inspection records from GBCR Platform will appear here." />
-        ) : (
-          <>
-            <div className="hidden lg:block overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-neutral-100 bg-neutral-50/50">
-                    <th className="px-4 py-3 text-left label-th">Vehicle</th>
-                    <th className="px-4 py-3 text-left label-th">Type</th>
-                    <th className="px-4 py-3 text-left label-th">Date</th>
-                    <th className="px-4 py-3 text-left label-th">Inspector</th>
-                    <th className="px-4 py-3 text-left label-th">Mileage</th>
-                    <th className="px-4 py-3 text-left label-th">Exterior</th>
-                    <th className="px-4 py-3 text-left label-th">Function</th>
-                    <th className="px-4 py-3 text-left label-th">Tyres</th>
-                    <th className="px-4 py-3 text-left label-th">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {inspections.map((i) => (
-                    <tr key={i.id} className="hover:bg-neutral-50/50 transition-colors">
-                      <td className="px-4 py-3"><div className="font-semibold text-charcoal">{i.vehicle_regno || i.vehicle_assetnum}</div></td>
-                      <td className="px-4 py-3"><span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">{i.inspection_type.replace(/_/g, ' ')}</span></td>
-                      <td className="px-4 py-3 text-neutral-500 text-xs">{new Date(i.inspection_date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
-                      <td className="px-4 py-3 text-neutral-600">{i.inspector_name ?? '—'}</td>
-                      <td className="px-4 py-3 text-neutral-600">{i.mileage_reading?.toLocaleString() ?? '—'}</td>
-                      <td className="px-4 py-3">{conditionBadge(i.exterior_condition)}</td>
-                      <td className="px-4 py-3">{conditionBadge(i.functionality_check)}</td>
-                      <td className="px-4 py-3">{conditionBadge(i.tire_condition)}</td>
-                      <td className="px-4 py-3"><span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusColor(i.status)}`}>{i.status.replace(/_/g, ' ')}</span></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="lg:hidden divide-y divide-neutral-100">
-              {inspections.map((i) => (
-                <div key={i.id} className="px-4 py-3 space-y-2">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-charcoal">{i.vehicle_regno || i.vehicle_assetnum}</p>
-                      <p className="text-xs text-neutral-500 truncate">{i.inspector_name ?? '—'}</p>
-                    </div>
-                    <span className={`shrink-0 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusColor(i.status)}`}>
-                      {i.status.replace(/_/g, ' ')}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
-                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700">
-                      {i.inspection_type.replace(/_/g, ' ')}
-                    </span>
-                    <span>{new Date(i.inspection_date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</span>
-                    {i.mileage_reading && <span>{i.mileage_reading.toLocaleString()} km</span>}
-                  </div>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                    <span className="text-neutral-400">Ext:</span> {conditionBadge(i.exterior_condition)}
-                    <span className="text-neutral-400">Fn:</span> {conditionBadge(i.functionality_check)}
-                    <span className="text-neutral-400">Tyre:</span> {conditionBadge(i.tire_condition)}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
     </div>
+  );
+}
+
+function CreateInspectionModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (id: number) => void;
+}) {
+  const [form, setForm] = useState({
+    vehicle_regno: '',
+    inspection_type: 'pre_rental',
+    booking_id: '',
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.vehicle_regno.trim()) {
+      setError('Vehicle Reg No is required');
+      return;
+    }
+
+    setSubmitting(true);
+    setError('');
+
+    try {
+      const body: Record<string, string> = {
+        vehicle_assetnum: form.vehicle_regno.trim(),
+        vehicle_regno: form.vehicle_regno.trim(),
+        inspection_type: form.inspection_type,
+      };
+      if (form.booking_id.trim()) body.booking_id = form.booking_id.trim();
+
+      const res = await fetch('/api/inspections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+      const json = await res.json();
+      if (json.success) {
+        onCreated(json.data.id);
+      } else {
+        setError(json.error || 'Failed to create inspection');
+      }
+    } catch {
+      setError('Network error. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal open={true} onClose={onClose} title="New Inspection" size="md">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {error && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-[15px] font-medium text-red-700">
+            {error}
+          </div>
+        )}
+
+        <Input
+          label="Vehicle Reg No"
+          required
+          value={form.vehicle_regno}
+          onChange={(e) => setForm({ ...form, vehicle_regno: e.target.value.toUpperCase() })}
+          placeholder="e.g. SBA1234A"
+          className="text-[14px] font-medium"
+        />
+
+        <Select
+          label="Inspection Type"
+          required
+          value={form.inspection_type}
+          onChange={(e) => setForm({ ...form, inspection_type: e.target.value })}
+          options={[
+            { label: 'Pre-Rental', value: 'pre_rental' },
+            { label: 'Post-Return', value: 'post_return' },
+            { label: 'Ad-Hoc', value: 'ad_hoc' },
+          ]}
+          className="text-[14px] font-medium"
+        />
+
+        <Input
+          label="Booking ID"
+          value={form.booking_id}
+          onChange={(e) => setForm({ ...form, booking_id: e.target.value })}
+          placeholder="Optional"
+          hint="Leave empty for standalone inspection"
+          className="text-[14px] font-medium"
+        />
+
+        <div className="flex gap-3 justify-end pt-2">
+          <Button variant="outline" onClick={onClose} type="button" className="text-[15px] font-bold">
+            Cancel
+          </Button>
+          <Button type="submit" loading={submitting} className="text-[15px] font-bold">
+            Create
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

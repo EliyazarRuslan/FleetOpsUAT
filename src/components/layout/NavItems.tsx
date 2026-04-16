@@ -5,28 +5,49 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import type { Role } from '@/types/auth';
 
+export type NavGroup = 'core' | 'operations' | 'finance' | 'admin';
+
 interface NavItem {
   href: string;
   label: string;
   icon: string;
   roles?: Role[];
+  group?: NavGroup;
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: '/command-center', label: 'Command Center', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
-  { href: '/fleet', label: 'Fleet', icon: 'M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6' },
-  { href: '/customers', label: 'Customers', icon: 'M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z' },
-  { href: '/bookings', label: 'Bookings', icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z' },
-  { href: '/inspections', label: 'Inspections', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4' },
-  { href: '/traffic', label: 'Traffic', icon: 'M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z', roles: ['super_admin', 'branch_manager', 'traffic_controller'] },
-  { href: '/workshop', label: 'Workshop', icon: 'M11.42 15.17l-5.384-3.1A2 2 0 003 14.07V17a2 2 0 002 2h14a2 2 0 002-2v-2.93a2 2 0 00-3.036-2l-5.384 3.1a2 2 0 01-2.16 0z', roles: ['super_admin', 'branch_manager', 'workshop_staff'] },
-  { href: '/wash-jobs', label: 'Wash Jobs', icon: 'M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z', roles: ['super_admin', 'branch_manager', 'wash_vendor'] },
-  { href: '/recoveries', label: 'Recoveries', icon: 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z', roles: ['super_admin', 'branch_manager', 'recovery_team'] },
-  { href: '/analytics', label: 'Analytics', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z', roles: ['super_admin', 'branch_manager', 'finance'] },
-  { href: '/settings', label: 'Settings', icon: 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z', roles: ['super_admin'] },
+  // Core
+  { href: '/command-center', label: 'Command Center', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6', group: 'core' },
+  { href: '/fleet', label: 'Fleet', icon: 'M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6', group: 'core' },
+  { href: '/bookings', label: 'Bookings', icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z', group: 'core' },
+  { href: '/customers', label: 'Customers', icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z', group: 'core' },
+
+  // Operations
+  { href: '/recoveries', label: 'Recoveries', icon: 'M13 10V3L4 14h7v7l9-11h-7z', roles: ['super_admin', 'branch_manager', 'customer_service', 'rental_officer', 'recovery_team'], group: 'operations' },
+  { href: '/inspections', label: 'Inspections', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4', roles: ['super_admin', 'branch_manager', 'rental_officer', 'inspector'], group: 'operations' },
+  { href: '/workshop', label: 'Workshop', icon: 'M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10', roles: ['super_admin', 'branch_manager', 'rental_officer', 'workshop_staff', 'inspector'], group: 'operations' },
+  { href: '/wash-jobs', label: 'Wash Jobs', icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4', roles: ['super_admin', 'branch_manager', 'rental_officer', 'wash_vendor', 'inspector'], group: 'operations' },
+  { href: '/traffic', label: 'Traffic', icon: 'M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7', roles: ['super_admin', 'branch_manager', 'rental_officer', 'traffic_controller'], group: 'operations' },
+  { href: '/replacements', label: 'Replacement Pool', icon: 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4', roles: ['super_admin', 'branch_manager', 'rental_officer', 'customer_service'], group: 'operations' },
+
+  // Finance
+  { href: '/quotations', label: 'Quotations', icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z', roles: ['super_admin', 'branch_manager', 'customer_service', 'finance'], group: 'finance' },
+  { href: '/incentives', label: 'Incentives', icon: 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z', roles: ['super_admin', 'branch_manager', 'finance', 'cce'], group: 'finance' },
+
+  // Admin
+  { href: '/analytics', label: 'Analytics', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z', roles: ['super_admin', 'branch_manager', 'finance'], group: 'admin' },
+  { href: '/ai', label: 'AI Insights', icon: 'M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z', roles: ['super_admin', 'branch_manager'], group: 'admin' },
+  { href: '/settings', label: 'Settings', icon: 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z', roles: ['super_admin'], group: 'admin' },
 ];
 
-export function useVisibleNav(userRole: Role) {
+export const GROUP_LABELS: Record<NavGroup, string> = {
+  core: 'Core',
+  operations: 'Operations',
+  finance: 'Finance',
+  admin: 'Admin',
+};
+
+export function useVisibleNav(userRole: Role): NavItem[] {
   return NAV_ITEMS.filter((item) => !item.roles || item.roles.includes(userRole));
 }
 
@@ -41,35 +62,73 @@ export function NavList({ userRole, onItemClick, variant = 'sidebar', collapsed 
   const pathname = usePathname();
   const items = useVisibleNav(userRole);
 
+  const grouped = items.reduce<Record<string, NavItem[]>>((acc, item) => {
+    const group = item.group ?? 'core';
+    acc[group] = acc[group] || [];
+    acc[group].push(item);
+    return acc;
+  }, {});
+
+  const groupOrder: NavGroup[] = ['core', 'operations', 'finance', 'admin'];
+
   return (
     <>
-      {items.map((item) => {
-        const isActive =
-          item.href === '/command-center'
-            ? pathname === '/' || pathname.startsWith('/command-center')
-            : pathname.startsWith(item.href);
-
+      {groupOrder.map((group) => {
+        const groupItems = grouped[group];
+        if (!groupItems?.length) return null;
         return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onItemClick}
-            aria-current={isActive ? 'page' : undefined}
-            title={collapsed ? item.label : undefined}
-            className={cn(
-              'flex items-center rounded-lg text-[13px] font-medium transition-colors min-h-[40px]',
-              collapsed ? 'justify-center px-2 py-2' : 'gap-3 px-3 py-2',
-              variant === 'sheet' ? 'py-2.5' : '',
-              isActive
-                ? 'bg-sidebar-active text-white'
-                : 'text-white/60 hover:bg-sidebar-hover hover:text-white/80',
+          <div key={group} className="mb-1">
+            {!collapsed && group !== 'core' && (
+              <div className="px-3 pt-3 pb-1">
+                <span className="text-[10px] font-bold text-white/30 uppercase tracking-[0.15em]">
+                  {GROUP_LABELS[group]}
+                </span>
+              </div>
             )}
-          >
-            <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
-            </svg>
-            {!collapsed && item.label}
-          </Link>
+            <div className="space-y-0.5">
+              {groupItems.map((item) => {
+                const isActive =
+                  item.href === '/command-center'
+                    ? pathname === '/' || pathname.startsWith('/command-center')
+                    : pathname.startsWith(item.href);
+
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={onItemClick}
+                    aria-current={isActive ? 'page' : undefined}
+                    title={collapsed ? item.label : undefined}
+                    className={cn(
+                      'flex items-center rounded-lg text-[13px] font-medium transition-colors min-h-[40px] group relative',
+                      collapsed ? 'justify-center px-2 py-2' : 'gap-3 px-3 py-2',
+                      variant === 'sheet' ? 'py-2.5' : '',
+                      isActive
+                        ? 'bg-primary/10 text-white'
+                        : 'text-white/60 hover:bg-white/5 hover:text-white',
+                    )}
+                  >
+                    {isActive && !collapsed && (
+                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-5 bg-primary rounded-r-full" />
+                    )}
+                    <svg
+                      className={cn(
+                        'h-5 w-5 shrink-0 transition-colors',
+                        isActive ? 'text-primary' : 'text-white/50 group-hover:text-white',
+                      )}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={1.5}
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
+                    </svg>
+                    {!collapsed && <span className={isActive ? 'font-semibold' : ''}>{item.label}</span>}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
         );
       })}
     </>

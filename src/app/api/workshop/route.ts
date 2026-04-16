@@ -43,16 +43,31 @@ export async function GET(request: NextRequest) {
     const url = new URL(request.url);
     const status = url.searchParams.get('status');
     const workshop = url.searchParams.get('workshop');
+    const search = url.searchParams.get('q')?.trim();
+    const includeAll = url.searchParams.get('includeCompleted') === '1';
 
     const where: Record<string, unknown> = {};
     if (status) where.status = status;
-    else where.status = { notIn: ['COMPLETED', 'CANCELLED'] };
+    else if (!includeAll) where.status = { notIn: ['COMPLETED', 'CANCELLED'] };
     if (workshop) where.workshopName = { contains: workshop };
+
+    // Free-text search across vehicle number/model/cce, workshop, repair type, WO, notes
+    if (search) {
+      where.OR = [
+        { workshopName: { contains: search } },
+        { repairType: { contains: search } },
+        { workOrderNumber: { contains: search } },
+        { notes: { contains: search } },
+        { vehicle: { vehicleNumber: { contains: search } } },
+        { vehicle: { model: { contains: search } } },
+        { vehicle: { cceOwner: { contains: search } } },
+      ];
+    }
 
     const jobs = await db.workshopJob.findMany({
       where,
       orderBy: { checkedInAt: 'desc' },
-      take: 100,
+      take: 200,
       include: {
         vehicle: { select: { vehicleNumber: true, model: true, vehicleType: true, cceOwner: true } },
         createdBy: { select: { fullName: true } },
@@ -90,6 +105,22 @@ export async function POST(request: NextRequest) {
     const vehicle = await db.vehicle.findUnique({ where: { vehicleNumber } });
     if (!vehicle) {
       return NextResponse.json({ success: false, error: `Vehicle ${vehicleNumber} not found` }, { status: 404 });
+    }
+
+    // Dedupe: reject if active job already exists for same vehicle + workshop
+    const existingActive = await db.workshopJob.findFirst({
+      where: {
+        vehicleId: vehicle.id,
+        workshopName,
+        status: { notIn: ['COMPLETED', 'CANCELLED'] },
+      },
+      select: { id: true, status: true },
+    });
+    if (existingActive) {
+      return NextResponse.json(
+        { success: false, error: `Vehicle ${vehicleNumber} already has an active job at ${workshopName} (status: ${existingActive.status})` },
+        { status: 409 },
+      );
     }
 
     // Create workshop job

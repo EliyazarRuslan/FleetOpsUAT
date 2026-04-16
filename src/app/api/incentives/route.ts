@@ -1,43 +1,100 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getPlatformPool, sql } from '@/lib/platformdb';
 import { getUserFromRequest } from '@/lib/auth';
-import { db } from '@/server/db';
 
-export async function GET(request: NextRequest) {
+export async function GET(req: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-
-    const url = new URL(request.url);
-    const driver = url.searchParams.get('driver');
-    const status = url.searchParams.get('status');
-
-    const where: Record<string, unknown> = {};
-    if (driver) where.driverName = driver;
-    if (status) where.status = status;
-
-    const incentives = await db.incentive.findMany({
-      where,
-      orderBy: { earnedAt: 'desc' },
-      take: 200,
-    });
-
-    // Summary per driver
-    const byDriver = new Map<string, { total: number; pending: number; paid: number; count: number }>();
-    for (const inc of incentives) {
-      const d = byDriver.get(inc.driverName) ?? { total: 0, pending: 0, paid: 0, count: 0 };
-      d.total += inc.amount;
-      d.count++;
-      if (inc.status === 'PENDING') d.pending += inc.amount;
-      if (inc.status === 'PAID') d.paid += inc.amount;
-      byDriver.set(inc.driverName, d);
+    const currentUser = await getUserFromRequest(req);
+    if (!currentUser) {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
 
+    const pool = await getPlatformPool();
+    const { searchParams } = new URL(req.url);
+    const status = searchParams.get('status') || '';
+    const incentiveType = searchParams.get('incentive_type') || '';
+    const userId = searchParams.get('user_id') || '';
+    const periodMonth = searchParams.get('period_month') || '';
+    const page = parseInt(searchParams.get('page') || '1');
+    const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 200);
+
+    let where = '1=1';
+    if (status) where += ' AND i.status = @status';
+    if (incentiveType) where += ' AND i.incentive_type = @incentiveType';
+    if (userId) where += ' AND i.user_id = @userId';
+    if (periodMonth) where += ' AND i.period_month = @periodMonth';
+
+    const countReq = pool.request();
+    if (status) countReq.input('status', sql.VarChar, status);
+    if (incentiveType) countReq.input('incentiveType', sql.VarChar, incentiveType);
+    if (userId) countReq.input('userId', sql.Int, parseInt(userId));
+    if (periodMonth) countReq.input('periodMonth', sql.VarChar, periodMonth);
+    const countResult = await countReq.query(
+      `SELECT COUNT(*) as total FROM incentives i WHERE ${where}`
+    );
+    const total = countResult.recordset[0].total;
+
+    const dataReq = pool.request();
+    if (status) dataReq.input('status', sql.VarChar, status);
+    if (incentiveType) dataReq.input('incentiveType', sql.VarChar, incentiveType);
+    if (userId) dataReq.input('userId', sql.Int, parseInt(userId));
+    if (periodMonth) dataReq.input('periodMonth', sql.VarChar, periodMonth);
+    const offset = (page - 1) * limit;
+    dataReq.input('offset', sql.Int, offset);
+    dataReq.input('limit', sql.Int, limit);
+
+    const result = await dataReq.query(`
+      SELECT i.*
+      FROM incentives i
+      WHERE ${where}
+      ORDER BY i.created_at DESC
+      OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
+    `);
+
     return NextResponse.json({
-      success: true,
-      data: incentives,
-      summary: Object.fromEntries(byDriver),
+      incentives: result.recordset,
+      pagination: { page, limit, total, pages: Math.ceil(total / limit) },
     });
-  } catch {
-    return NextResponse.json({ success: false, error: 'Failed to load incentives' }, { status: 500 });
+  } catch (error: unknown) {
+    console.error('Incentives GET error:', error);
+    return NextResponse.json({ error: 'Failed to fetch incentives' }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const currentUser = await getUserFromRequest(req);
+    if (!currentUser) {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
+
+    const pool = await getPlatformPool();
+    const body = await req.json();
+
+    const result = await pool.request()
+      .input('user_id', sql.Int, body.user_id)
+      .input('user_name', sql.VarChar(200), body.user_name)
+      .input('incentive_type', sql.VarChar(20), body.incentive_type || 'other')
+      .input('wo_num', sql.VarChar(50), body.wo_num || null)
+      .input('recovery_id', sql.Int, body.recovery_id || null)
+      .input('amount', sql.Decimal(18, 2), body.amount)
+      .input('description', sql.NVarChar(500), body.description || null)
+      .input('status', sql.VarChar(20), 'pending_cce')
+      .input('period_month', sql.VarChar(7), body.period_month || null)
+      .input('notes', sql.NVarChar(sql.MAX), body.notes || null)
+      .input('created_by', sql.Int, currentUser.userId)
+      .query(`
+        INSERT INTO incentives (user_id, user_name, incentive_type, wo_num, recovery_id, amount, description, status, period_month, notes, created_by, created_at, updated_at)
+        OUTPUT INSERTED.id
+        VALUES (@user_id, @user_name, @incentive_type, @wo_num, @recovery_id, @amount, @description, @status, @period_month, @notes, @created_by, GETDATE(), GETDATE())
+      `);
+
+    return NextResponse.json(
+      { id: result.recordset[0].id, message: 'Incentive created' },
+      { status: 201 }
+    );
+  } catch (error: unknown) {
+    console.error('Incentives POST error:', error);
+    return NextResponse.json({ error: 'Failed to create incentive' }, { status: 500 });
   }
 }

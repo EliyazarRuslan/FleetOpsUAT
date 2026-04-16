@@ -33,6 +33,7 @@ interface DetailingJob {
   jobCreationDate: string | null;
   dateOfActualDetail: string | null;
   status: string;
+  taskStatus: string | null;
 }
 
 interface DetailingResponse {
@@ -45,23 +46,48 @@ interface DetailingResponse {
   };
 }
 
-const SLOT_META: { key: string; label: string }[] = [
-  { key: '0930', label: '0930 - 1000' },
-  { key: '1130', label: '1130 - 1200' },
-  { key: '1330', label: '1330 - 1400' },
+const SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
+  { key: '0930', label: '0930 - 1000', maxSlots: 9 },
+  { key: '1130', label: '1130 - 1200', maxSlots: 9 },
+  { key: '1330', label: '1330 - 1400', maxSlots: 7 },
   { key: 'RETURNS', label: 'Returns' },
+  { key: 'WAITLIST', label: 'Wait List' },
 ];
 
 const STATUS_OPTIONS = [
   { value: 'PENDING', label: 'Pending' },
   { value: 'IN_PROGRESS', label: 'In Progress' },
-  { value: 'COMPLETED', label: 'Completed' },
+  { value: 'COMPLETED', label: 'Ready' },
 ];
+
+const STATUS_LABEL: Record<string, string> = {
+  PENDING: 'Pending',
+  IN_PROGRESS: 'In Progress',
+  COMPLETED: 'Ready',
+};
 
 const STATUS_BADGE: Record<string, string> = {
   PENDING: 'bg-neutral-100 text-neutral-600',
   IN_PROGRESS: 'bg-amber-100 text-amber-700',
   COMPLETED: 'bg-emerald-100 text-emerald-700',
+};
+
+const STATUS_ROW: Record<string, string> = {};
+
+const TASK_OPTIONS = [
+  { value: '', label: '—' },
+  { value: 'TO_DO', label: 'To Do' },
+  { value: 'DONE', label: 'Done' },
+];
+
+const TASK_ROW: Record<string, string> = {
+  TO_DO: 'bg-amber-100/70 hover:bg-amber-100',
+  DONE: 'bg-emerald-100/70 hover:bg-emerald-100',
+};
+
+const TASK_BADGE: Record<string, string> = {
+  TO_DO: 'bg-amber-100 text-amber-700',
+  DONE: 'bg-emerald-100 text-emerald-700',
 };
 
 function s(v: unknown): string { return String(v ?? ''); }
@@ -91,6 +117,80 @@ function EditArea({ value, jobId, field, onSave }: { value: string; jobId: strin
   return <textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} rows={3} className="w-full rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400 resize-y" />;
 }
 
+function PickupByCell({ value, runners, jobId, onSave }: { value: string; runners: string[]; jobId: string; onSave: (id: string, key: string, val: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const options = Array.from(new Set([...runners, value].filter(Boolean)));
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); setEditing(true); }}
+        className="rounded px-1 -mx-1 text-xs text-neutral-600 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-left"
+        title="Click to set Pick Up By"
+      >
+        {value || <span className="text-neutral-300">—</span>}
+      </button>
+    );
+  }
+
+  return (
+    <select
+      autoFocus
+      value={value}
+      onClick={(e) => e.stopPropagation()}
+      onBlur={() => setEditing(false)}
+      onChange={(e) => {
+        const next = e.target.value;
+        if (next !== value) onSave(jobId, 'pickUpBy', next);
+        setEditing(false);
+      }}
+      onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
+      className="h-7 rounded-md border border-amber-300 bg-amber-50 px-1.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+    >
+      <option value="">— unassigned —</option>
+      {options.map((p) => <option key={p} value={p}>{p}</option>)}
+    </select>
+  );
+}
+
+function PicCell({ value, pics, jobId, onSave }: { value: string; pics: string[]; jobId: string; onSave: (id: string, key: string, val: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const options = Array.from(new Set([...pics, value].filter(Boolean)));
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); setEditing(true); }}
+        className="rounded-md bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700 hover:bg-amber-50 hover:ring-1 hover:ring-amber-300 transition-colors"
+        title="Click to reassign PIC"
+      >
+        {value || <span className="text-neutral-400">— assign —</span>}
+      </button>
+    );
+  }
+
+  return (
+    <select
+      autoFocus
+      value={value}
+      onClick={(e) => e.stopPropagation()}
+      onBlur={() => setEditing(false)}
+      onChange={(e) => {
+        const next = e.target.value;
+        if (next !== value) onSave(jobId, 'jobPic', next);
+        setEditing(false);
+      }}
+      onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
+      className="h-7 rounded-md border border-amber-300 bg-amber-50 px-1.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+    >
+      <option value="">— unassigned —</option>
+      {options.map((p) => <option key={p} value={p}>{p}</option>)}
+    </select>
+  );
+}
+
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
@@ -101,15 +201,18 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
 }
 
 // ── New job inline form ────────────────────────────────────
-function NewJobForm({ date, timeSlot, onClose, onCreated }: { date: string; timeSlot: string; onClose: () => void; onCreated: () => void }) {
+function NewJobForm({ date, timeSlot, currentCount, maxSlots, onClose, onCreated }: { date: string; timeSlot: string; currentCount: number; maxSlots?: number; onClose: () => void; onCreated: () => void }) {
   const [vehicleNumber, setVehicleNumber] = useState('');
   const [company, setCompany] = useState('');
   const [jobScope, setJobScope] = useState('');
   const [jobPic, setJobPic] = useState('');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const save = async () => {
     if (!vehicleNumber.trim()) return;
+    setError('');
+
     setSaving(true);
     try {
       const res = await fetch('/api/detailing', {
@@ -117,7 +220,14 @@ function NewJobForm({ date, timeSlot, onClose, onCreated }: { date: string; time
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date, timeSlot, vehicleNumber: vehicleNumber.trim(), company: company.trim(), jobScope: jobScope.trim(), jobPic: jobPic.trim() }),
       });
-      if (!res.ok) throw new Error('Failed');
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(data?.error || 'Failed to add job');
+        return;
+      }
+      if (data?.data?.movedToWaitlist) {
+        alert(`Slot is full. Job has been automatically moved to Wait List.`);
+      }
       onCreated();
       onClose();
     } finally { setSaving(false); }
@@ -125,7 +235,7 @@ function NewJobForm({ date, timeSlot, onClose, onCreated }: { date: string; time
 
   return (
     <tr className="bg-emerald-50/60">
-      <td colSpan={6} className="px-4 py-3">
+      <td colSpan={9} className="px-4 py-3">
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="label-th block mb-1">Vehicle Number</label>
@@ -147,6 +257,8 @@ function NewJobForm({ date, timeSlot, onClose, onCreated }: { date: string; time
             {saving ? 'Saving...' : 'Add'}
           </button>
           <button onClick={onClose} className="h-7 rounded-lg border border-neutral-200 bg-white px-3 text-xs text-neutral-600 hover:bg-neutral-50">Cancel</button>
+          {maxSlots && <span className="text-[10px] text-neutral-400">{currentCount}/{maxSlots} slots used</span>}
+          {error && <span className="text-xs text-red-600 font-semibold">{error}</span>}
         </div>
       </td>
     </tr>
@@ -179,6 +291,16 @@ export default function CommandCenterPage() {
     },
     refetchInterval: 15_000,
   });
+
+  const { data: runnersData } = useQuery<{ success: boolean; data: { id: number; name: string }[] }>({
+    queryKey: ['pickup-runners'],
+    queryFn: async () => {
+      const res = await fetch('/api/settings/pickup-runners');
+      return res.json();
+    },
+    staleTime: 60_000,
+  });
+  const runners = runnersData?.data?.map((r) => r.name) ?? [];
 
   // ── Optimistic PATCH mutation ────────────────────────────
   const mutation = useMutation({
@@ -232,8 +354,26 @@ export default function CommandCenterPage() {
 
         {/* Date nav */}
         <div className="flex items-center gap-2">
-          <button onClick={prevDay} className="rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/20" aria-label="Previous day">
+          <button onClick={prevDay} className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20" aria-label="Previous day">
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+          </button>
+          <button
+            onClick={() => { const d = new Date(); d.setDate(d.getDate() - 1); setDate(d.toISOString().slice(0, 10)); }}
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === (() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); })() ? 'bg-white/20 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white'}`}
+          >
+            Yesterday
+          </button>
+          <button
+            onClick={() => setDate(new Date().toISOString().slice(0, 10))}
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === new Date().toISOString().slice(0, 10) ? 'bg-white/20 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white'}`}
+          >
+            Today
+          </button>
+          <button
+            onClick={() => { const d = new Date(); d.setDate(d.getDate() + 1); setDate(d.toISOString().slice(0, 10)); }}
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === (() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); })() ? 'bg-white/20 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white'}`}
+          >
+            Tomorrow
           </button>
           <input
             type="date"
@@ -241,7 +381,7 @@ export default function CommandCenterPage() {
             onChange={(e) => setDate(e.target.value)}
             className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold text-white border-none focus:outline-none focus:ring-2 focus:ring-white/30 [color-scheme:dark]"
           />
-          <button onClick={nextDay} className="rounded-lg bg-white/10 px-3 py-1.5 hover:bg-white/20" aria-label="Next day">
+          <button onClick={nextDay} className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20" aria-label="Next day">
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
           </button>
         </div>
@@ -277,14 +417,14 @@ export default function CommandCenterPage() {
           </div>
           <div className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-2 text-center min-w-[100px]">
             <div className="text-xl font-bold text-emerald-700">{completionPct}%</div>
-            <div className="text-[10px] uppercase tracking-widest text-emerald-600">Completed</div>
+            <div className="text-[10px] uppercase tracking-widest text-emerald-600">Ready</div>
           </div>
           {detail && SLOT_META.map((sm) => {
             const count = (detail.slots[sm.key] ?? []).length;
             return (
               <div key={sm.key} className="shrink-0 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-center min-w-[80px]">
                 <div className="text-xl font-bold text-charcoal">{count}</div>
-                <div className="text-[10px] uppercase tracking-widest text-neutral-400">{sm.key === 'RETURNS' ? 'Returns' : sm.key}</div>
+                <div className="text-[10px] uppercase tracking-widest text-neutral-400">{sm.label}</div>
               </div>
             );
           })}
@@ -324,6 +464,7 @@ export default function CommandCenterPage() {
             <button
               onClick={() => toggleCollapse(sm.key)}
               aria-expanded={!collapsed[sm.key]}
+              aria-controls={`slot-panel-${sm.key}`}
               className={`flex w-full items-center justify-between gap-3 rounded-t-xl bg-charcoal px-4 py-2.5 text-white ${isCollapsed ? 'rounded-b-xl' : ''}`}
             >
               <div className="flex items-center gap-3">
@@ -332,11 +473,13 @@ export default function CommandCenterPage() {
                 </svg>
                 <h2 className="text-sm font-bold">{sm.label}</h2>
               </div>
-              <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">{jobs.length}</span>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${sm.maxSlots && jobs.length >= sm.maxSlots ? 'bg-red-500 text-white' : 'bg-white/20'}`}>
+                {sm.maxSlots ? `${jobs.length}/${sm.maxSlots}` : jobs.length}
+              </span>
             </button>
 
             {!isCollapsed && (
-              <>
+              <div id={`slot-panel-${sm.key}`}>
                 {jobs.length === 0 && addingSlot !== sm.key ? (
                   <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white px-4 py-6 text-center text-sm text-neutral-400">
                     No jobs in this slot
@@ -348,9 +491,11 @@ export default function CommandCenterPage() {
                       <thead>
                         <tr className="bg-neutral-50/80">
                           <th className="px-3 py-2 text-left label-th w-28">Vehicle</th>
+                          <th className="px-3 py-2 text-left label-th w-20">Task</th>
                           <th className="px-3 py-2 text-left label-th">Company</th>
                           <th className="px-3 py-2 text-left label-th">Job Scope</th>
                           <th className="px-3 py-2 text-left label-th">PIC</th>
+                          <th className="px-3 py-2 text-left label-th">Pick Up By</th>
                           <th className="px-3 py-2 text-left label-th w-16">Time</th>
                           <th className="px-3 py-2 text-left label-th w-24">Status</th>
                           <th className="px-3 py-2 text-right label-th w-8">
@@ -363,6 +508,8 @@ export default function CommandCenterPage() {
                           <NewJobForm
                             date={date}
                             timeSlot={sm.key}
+                            currentCount={jobs.length}
+                            maxSlots={sm.maxSlots}
                             onClose={() => setAddingSlot(null)}
                             onCreated={() => queryClient.invalidateQueries({ queryKey: ['detailing'] })}
                           />
@@ -372,7 +519,9 @@ export default function CommandCenterPage() {
                           return (
                             <Fragment key={j.id}>
                               <tr
-                                className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`}
+                                className={`cursor-pointer transition-colors ${
+                                  TASK_ROW[s(j.taskStatus)] ?? (isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50')
+                                }`}
                                 onClick={() => setExpandedId(isExpanded ? null : j.id)}
                               >
                                 <td className="px-3 py-2">
@@ -381,15 +530,29 @@ export default function CommandCenterPage() {
                                     <span className="font-bold text-charcoal">{s(j.vehicleNumber) || '—'}</span>
                                   </span>
                                 </td>
+                                <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                                  <select
+                                    value={s(j.taskStatus)}
+                                    onChange={(e) => handleSave(j.id, 'taskStatus', e.target.value)}
+                                    className={`h-7 rounded-lg border border-neutral-200 px-1.5 text-[10px] font-semibold focus:border-charcoal focus:outline-none ${TASK_BADGE[s(j.taskStatus)] ?? 'bg-neutral-50 text-neutral-400'}`}
+                                  >
+                                    {TASK_OPTIONS.map((opt) => (
+                                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                    ))}
+                                  </select>
+                                </td>
                                 <td className="px-3 py-2 text-neutral-600 max-w-[180px] truncate" title={s(j.company)}>{s(j.company) || '—'}</td>
                                 <td className="px-3 py-2 text-neutral-600 max-w-[180px] truncate" title={s(j.jobScope)}>{s(j.jobScope) || '—'}</td>
-                                <td className="px-3 py-2">
-                                  <span className="rounded-md bg-neutral-100 px-2 py-0.5 text-xs font-medium">{s(j.jobPic) || '—'}</span>
+                                <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                                  <PicCell value={s(j.jobPic)} pics={detail?.pics ?? []} jobId={j.id} onSave={handleSave} />
                                 </td>
-                                <td className="px-3 py-2 text-neutral-500">{s(j.jobTime) || '—'}</td>
+                                <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                                  <PickupByCell value={s(j.pickUpBy)} runners={runners} jobId={j.id} onSave={handleSave} />
+                                </td>
+                                <td className="px-3 py-2 text-neutral-500">{sm.key === 'WAITLIST' ? 'Wait List' : (s(j.jobTime) || '—')}</td>
                                 <td className="px-3 py-2">
                                   <span className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${STATUS_BADGE[j.status] ?? 'bg-neutral-100 text-neutral-600'}`}>
-                                    {j.status.replace(/_/g, ' ')}
+                                    {STATUS_LABEL[j.status] ?? j.status.replace(/_/g, ' ')}
                                   </span>
                                 </td>
                                 <td className="px-3 py-2" />
@@ -398,7 +561,7 @@ export default function CommandCenterPage() {
                               {/* ── Expanded detail row ── */}
                               {isExpanded && (
                                 <tr>
-                                  <td colSpan={7} className="p-0" onClick={(e) => e.stopPropagation()}>
+                                  <td colSpan={9} className="p-0" onClick={(e) => e.stopPropagation()}>
                                     <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
                                       {/* Header strip */}
                                       <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
@@ -459,7 +622,7 @@ export default function CommandCenterPage() {
                                               <div className="mt-0.5"><EditArea value={s(j.jobScope)} jobId={j.id} field="jobScope" onSave={handleSave} /></div>
                                             </div>
                                             <FieldRow label="Send To Workshop"><EditCell value={s(j.sendToWorkshop)} jobId={j.id} field="sendToWorkshop" onSave={handleSave} /></FieldRow>
-                                            <FieldRow label="Pick Up By"><EditCell value={s(j.pickUpBy)} jobId={j.id} field="pickUpBy" onSave={handleSave} /></FieldRow>
+                                            <FieldRow label="Pick Up By"><span className="text-xs text-neutral-700">{s(j.pickUpBy) || <span className="text-neutral-300">—</span>}</span></FieldRow>
                                             <FieldRow label="Return By"><EditCell value={s(j.retBy)} jobId={j.id} field="retBy" onSave={handleSave} /></FieldRow>
                                           </div>
                                         </div>
@@ -504,7 +667,7 @@ export default function CommandCenterPage() {
                     </table>
                   </div>
                 )}
-              </>
+              </div>
             )}
           </div>
         );
