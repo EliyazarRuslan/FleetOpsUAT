@@ -105,7 +105,7 @@ export default function IncentivesPage() {
           <h1 className="text-3xl font-bold text-neutral-900 tracking-tight">Incentives</h1>
           <p className="text-[15px] font-medium text-neutral-400 mt-0.5">{pagination.total} record{pagination.total !== 1 ? 's' : ''}</p>
         </div>
-        <button onClick={() => setShowCreate(true)} className="hidden md:inline-flex px-5 py-2 text-[15px] bg-gradient-to-r from-primary to-primary-dark text-white rounded-xl hover:shadow-md hover:shadow-primary/20 transition-all font-bold">
+        <button onClick={() => setShowCreate(true)} className="hidden md:inline-flex px-4 py-2 text-[13px] bg-charcoal text-white rounded-lg hover:bg-charcoal-light transition-colors font-medium">
           New Incentive
         </button>
       </div>
@@ -317,7 +317,7 @@ function CreateIncentiveForm({ onClose, onCreated }: { onClose: () => void; onCr
       </div>
       <div className="flex gap-3 justify-end pt-3 border-t border-neutral-100">
         <button type="button" onClick={onClose} className="px-5 py-2.5 text-[15px] border border-neutral-200/80 rounded-xl hover:bg-neutral-50 hover:border-neutral-300 transition-all font-bold text-neutral-600">Cancel</button>
-        <button type="submit" disabled={submitting} className="px-5 py-2.5 text-[15px] bg-gradient-to-r from-primary to-primary-dark text-white rounded-xl hover:shadow-md hover:shadow-primary/20 transition-all font-bold disabled:opacity-50">
+        <button type="submit" disabled={submitting} className="px-4 py-2 text-[13px] bg-charcoal text-white rounded-lg hover:bg-charcoal-light transition-colors font-medium disabled:opacity-50">
           {submitting ? 'Creating...' : 'Create Incentive'}
         </button>
       </div>

@@ -124,6 +124,30 @@ export async function PATCH(request: NextRequest) {
 
     await req.query(`UPDATE fc_replacement_pool SET ${setClauses.join(', ')} WHERE id = @id`);
 
+    // When status set to Available, auto-clear replacementFor + sync clear to Command Center
+    if (fields.status === 'Available') {
+      try {
+        const selfResult = await pool.request()
+          .input('rid', sql.NVarChar(100), id)
+          .query('SELECT vehicle, replacement_for FROM fc_replacement_pool WHERE id = @rid');
+        const self = selfResult.recordset[0];
+        if (self?.replacement_for) {
+          // Clear replacementFor
+          await pool.request()
+            .input('rid2', sql.NVarChar(100), id)
+            .query("UPDATE fc_replacement_pool SET replacement_for = NULL, updated_at = GETDATE() WHERE id = @rid2");
+          // Clear Command Center detailing job
+          if (self.vehicle) {
+            await pool.request()
+              .input('rv', sql.NVarChar(50), self.vehicle)
+              .query(`UPDATE fc_detailing_jobs SET replacement_vehicle = NULL, replacement_vehicle_model = NULL, rpl_veh_location = NULL, updated_at = GETDATE() WHERE replacement_vehicle = @rv`);
+          }
+        }
+      } catch (err) {
+        console.error('[replacement status→Available clear]', err);
+      }
+    }
+
     // Sync to Command Center: when replacementFor changes, update detailing job's replacement_vehicle
     if ('replacementFor' in fields) {
       try {

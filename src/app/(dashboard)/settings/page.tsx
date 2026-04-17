@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import Dialog from '@/components/ui/Dialog';
 
 // ── Types ──────────────────────────────────────────────────
 interface UserRow {
@@ -14,6 +15,11 @@ interface UserRow {
   must_change_password: boolean;
   last_login_at: string | null;
   created_at: string;
+}
+
+interface MeResponse {
+  success: boolean;
+  data?: { id: number; email: string; role: string };
 }
 
 const ROLE_COLORS: Record<string, string> = {
@@ -39,7 +45,8 @@ const ROLES = [
 
 const MODULES = [
   '/command-center', '/fleet', '/customers', '/bookings', '/inspections', '/traffic',
-  '/workshop', '/wash-jobs', '/recoveries', '/analytics', '/settings',
+  '/workshop', '/wash-jobs', '/recoveries', '/analytics', '/ai', '/replacements',
+  '/quotations', '/incentives', '/settings',
 ];
 
 // ── Settings nav items ─────────────────────────────────────
@@ -48,6 +55,7 @@ const SETTINGS_NAV = [
   { id: 'module-access', label: 'Module Access', icon: 'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z' },
   { id: 'system', label: 'System Info', icon: 'M11.42 15.17l-5.384-3.1A2 2 0 003 14.07V17a2 2 0 002 2h14a2 2 0 002-2v-2.93a2 2 0 00-3.036-2l-5.384 3.1a2 2 0 01-2.16 0z' },
   { id: 'data-sync', label: 'Data Sync', icon: 'M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182' },
+  { id: 'pickup-runners', label: 'Pick Up Runners', icon: 'M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6' },
   { id: 'field-permissions', label: 'Field Permissions', icon: 'M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z' },
   { id: 'audit-log', label: 'Audit Log', icon: 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z' },
 ];
@@ -83,7 +91,7 @@ export default function SettingsPage() {
       </nav>
 
       {/* Mobile section tabs */}
-      <div className="md:hidden flex overflow-x-auto border-b border-neutral-100 bg-white px-2 py-1 gap-1 shrink-0 absolute top-0 left-0 right-0 z-10">
+      <div className="md:hidden flex overflow-x-auto border-b border-neutral-100 bg-white px-2 py-1 gap-1 shrink-0 sticky top-0 z-10">
         {SETTINGS_NAV.map((item) => (
           <button
             key={item.id}
@@ -101,6 +109,7 @@ export default function SettingsPage() {
         {activeSection === 'module-access' && <ModuleAccessSection />}
         {activeSection === 'system' && <SystemSection />}
         {activeSection === 'data-sync' && <DataSyncSection />}
+        {activeSection === 'pickup-runners' && <PickupRunnersSection />}
         {activeSection === 'field-permissions' && <FieldPermissionsSection />}
         {activeSection === 'audit-log' && <AuditLogSection />}
       </div>
@@ -116,6 +125,15 @@ function UsersSection() {
   const [fullName, setFullName] = useState('');
   const [role, setRole] = useState('customer_service');
   const [password, setPassword] = useState('');
+  const [statusTarget, setStatusTarget] = useState<UserRow | null>(null);
+  const [editingUser, setEditingUser] = useState<UserRow | null>(null);
+
+  const { data: meData } = useQuery<MeResponse>({
+    queryKey: ['auth-me'],
+    queryFn: async () => { const res = await fetch('/api/auth/me'); return res.json(); },
+    staleTime: 5 * 60 * 1000,
+  });
+  const currentUserId = meData?.data?.id;
 
   const { data, isLoading, isError } = useQuery<{ success: boolean; data: UserRow[]; error?: string }>({
     queryKey: ['settings-users'],
@@ -175,39 +193,241 @@ function UsersSection() {
         ) : isError || data?.error ? (
           <div className="px-6 py-12 text-center text-sm text-red-500">{data?.error ?? 'Access denied'}</div>
         ) : (
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="bg-neutral-50/80">
-                <th className="px-4 py-3 text-left label-th">Name</th>
-                <th className="px-4 py-3 text-left label-th">Email</th>
-                <th className="px-4 py-3 text-left label-th">Role</th>
-                <th className="px-4 py-3 text-left label-th">Status</th>
-                <th className="px-4 py-3 text-left label-th">Last Login</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
+          <>
+            {/* Desktop / Tablet table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-neutral-50/80">
+                    <th className="px-4 py-3 text-left label-th">Name</th>
+                    <th className="px-4 py-3 text-left label-th">Email</th>
+                    <th className="px-4 py-3 text-left label-th">Role</th>
+                    <th className="px-4 py-3 text-left label-th">Status</th>
+                    <th className="px-4 py-3 text-left label-th">Last Login</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {users.map((u) => (
+                    <tr key={u.id} className="hover:bg-neutral-50/50">
+                      <td className="px-4 py-2.5 font-semibold text-charcoal">{u.full_name}</td>
+                      <td className="px-4 py-2.5 text-neutral-600">{u.email}</td>
+                      <td className="px-4 py-2.5">
+                        <select value={u.role} onChange={(e) => updateUser.mutate({ id: u.id, payload: { role: e.target.value } })} className="h-7 rounded-md border border-neutral-200 bg-white px-1.5 text-[11px]">
+                          {ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+                        </select>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <button
+                          onClick={() => setStatusTarget(u)}
+                          disabled={currentUserId === u.id}
+                          title={currentUserId === u.id ? 'You cannot change your own status' : u.status === 'active' ? 'Deactivate user' : 'Reactivate user'}
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-60 ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}
+                        >
+                          {u.status}
+                        </button>
+                      </td>
+                      <td className="px-4 py-2.5 text-neutral-500">{u.last_login_at ? new Date(u.last_login_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile cards */}
+            <div className="md:hidden divide-y divide-neutral-100">
               {users.map((u) => (
-                <tr key={u.id} className="hover:bg-neutral-50/50">
-                  <td className="px-4 py-2.5 font-semibold text-charcoal">{u.full_name}</td>
-                  <td className="px-4 py-2.5 text-neutral-600">{u.email}</td>
-                  <td className="px-4 py-2.5">
-                    <select value={u.role} onChange={(e) => updateUser.mutate({ id: u.id, payload: { role: e.target.value } })} className="h-7 rounded-md border border-neutral-200 bg-white px-1.5 text-[11px]">
-                      {ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
-                    </select>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <button onClick={() => updateUser.mutate({ id: u.id, payload: { status: u.status === 'active' ? 'inactive' : 'active' } })} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() => setEditingUser(u)}
+                  className="w-full px-4 py-3 text-left hover:bg-neutral-50/50 transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-charcoal text-sm">{u.full_name}</p>
+                      <p className="text-xs text-neutral-500 truncate">{u.email}</p>
+                    </div>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
                       {u.status}
-                    </button>
-                  </td>
-                  <td className="px-4 py-2.5 text-neutral-500">{u.last_login_at ? new Date(u.last_login_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never'}</td>
-                </tr>
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${ROLE_COLORS[u.role] ?? 'bg-neutral-100 text-neutral-600'}`}>
+                      {u.role.replace(/_/g, ' ')}
+                    </span>
+                    <span className="text-[11px] text-neutral-400">
+                      {u.last_login_at ? new Date(u.last_login_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never logged in'}
+                    </span>
+                  </div>
+                </button>
               ))}
-            </tbody>
-          </table>
+            </div>
+          </>
         )}
       </div>
+
+      {/* Mobile user edit drawer */}
+      <Dialog
+        isOpen={editingUser !== null}
+        onClose={() => setEditingUser(null)}
+        variant="drawer-right"
+        ariaLabel="Edit user"
+      >
+        {editingUser && (
+          <div className="p-5 space-y-5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-charcoal">Edit User</h3>
+              <button onClick={() => setEditingUser(null)} className="h-8 w-8 rounded-lg hover:bg-neutral-100 flex items-center justify-center">
+                <svg className="h-4 w-4 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+              </button>
+            </div>
+
+            <div className="rounded-lg bg-neutral-50 p-4 space-y-1">
+              <p className="text-sm font-semibold text-charcoal">{editingUser.full_name}</p>
+              <p className="text-xs text-neutral-500">{editingUser.email}</p>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="label-th">Role</label>
+                <select
+                  value={editingUser.role}
+                  onChange={(e) => {
+                    const newRole = e.target.value;
+                    updateUser.mutate(
+                      { id: editingUser.id, payload: { role: newRole } },
+                      { onSuccess: () => setEditingUser({ ...editingUser, role: newRole }) },
+                    );
+                  }}
+                  className="mt-1 h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs"
+                >
+                  {ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+                </select>
+              </div>
+
+              <div>
+                <label className="label-th">Status</label>
+                <button
+                  onClick={() => { setStatusTarget(editingUser); setEditingUser(null); }}
+                  disabled={currentUserId === editingUser.id}
+                  className={`mt-1 h-9 w-full rounded-lg text-xs font-semibold text-white disabled:opacity-50 ${editingUser.status === 'active' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+                >
+                  {editingUser.status === 'active' ? 'Deactivate User' : 'Reactivate User'}
+                </button>
+                {currentUserId === editingUser.id && <p className="text-[11px] text-neutral-400 mt-1">You cannot change your own status</p>}
+              </div>
+
+              <div className="pt-2 space-y-1 text-xs text-neutral-500">
+                <div className="flex justify-between"><span>Last login</span><span>{editingUser.last_login_at ? new Date(editingUser.last_login_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never'}</span></div>
+                <div className="flex justify-between"><span>Created</span><span>{new Date(editingUser.created_at).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
+              </div>
+            </div>
+          </div>
+        )}
+      </Dialog>
+
+      <DeactivateUserDialog
+        target={statusTarget}
+        onClose={() => setStatusTarget(null)}
+        onConfirm={(newStatus) => {
+          if (!statusTarget) return;
+          updateUser.mutate(
+            { id: statusTarget.id, payload: { status: newStatus } },
+            { onSuccess: () => setStatusTarget(null) },
+          );
+        }}
+        isPending={updateUser.isPending}
+        error={updateUser.isError ? updateUser.error?.message : null}
+      />
     </div>
+  );
+}
+
+// ── Deactivate / Reactivate confirmation dialog ────────────
+function DeactivateUserDialog({
+  target,
+  onClose,
+  onConfirm,
+  isPending,
+  error,
+}: {
+  target: UserRow | null;
+  onClose: () => void;
+  onConfirm: (newStatus: 'active' | 'inactive') => void;
+  isPending: boolean;
+  error: string | null | undefined;
+}) {
+  const isOpen = target !== null;
+  const deactivating = target?.status === 'active';
+  const nextStatus: 'active' | 'inactive' = deactivating ? 'inactive' : 'active';
+
+  return (
+    <Dialog
+      isOpen={isOpen}
+      onClose={isPending ? () => {} : onClose}
+      variant="modal"
+      ariaLabel={deactivating ? 'Deactivate user' : 'Reactivate user'}
+      blockBackdropClose={isPending}
+    >
+      {target && (
+        <div className="p-6">
+          <div className="flex items-start gap-3">
+            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${deactivating ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'}`}>
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                {deactivating ? (
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                ) : (
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                )}
+              </svg>
+            </div>
+            <div className="flex-1">
+              <h3 className="text-base font-semibold text-charcoal">
+                {deactivating ? 'Deactivate user?' : 'Reactivate user?'}
+              </h3>
+              <p className="mt-1 text-xs text-neutral-600">
+                {deactivating
+                  ? 'The user will be blocked from signing in. Existing sessions remain until they expire (up to 8 hours).'
+                  : 'The user will regain access and will be able to sign in again.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-lg bg-neutral-50 p-3">
+            <p className="text-xs font-semibold text-charcoal">{target.full_name}</p>
+            <p className="text-[11px] text-neutral-500">{target.email}</p>
+            <p className="mt-1 text-[11px] text-neutral-500">Role: {target.role.replace(/_/g, ' ')}</p>
+          </div>
+
+          {error && (
+            <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-700">
+              {error}
+            </p>
+          )}
+
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isPending}
+              className="h-9 rounded-lg border border-neutral-200 px-4 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => onConfirm(nextStatus)}
+              disabled={isPending}
+              className={`h-9 rounded-lg px-4 text-xs font-semibold text-white disabled:opacity-60 ${deactivating ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+            >
+              {isPending
+                ? deactivating ? 'Deactivating…' : 'Reactivating…'
+                : deactivating ? 'Deactivate' : 'Reactivate'}
+            </button>
+          </div>
+        </div>
+      )}
+    </Dialog>
   );
 }
 
@@ -254,7 +474,9 @@ function ModuleAccessSection() {
                     <td key={m} className="px-3 py-2.5 text-center">
                       <button
                         onClick={() => toggleModule.mutate({ role: r, module: m, hasAccess: !hasAccess })}
-                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold transition-colors ${hasAccess ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-neutral-100 text-neutral-400 hover:bg-neutral-200'}`}
+                        role="switch"
+                        aria-checked={hasAccess}
+                        className={`inline-flex h-11 w-11 lg:h-9 lg:w-9 items-center justify-center rounded-lg text-xs font-bold transition-colors ${hasAccess ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-neutral-100 text-neutral-400 hover:bg-neutral-200'}`}
                       >
                         {hasAccess ? '✓' : '—'}
                       </button>
@@ -336,15 +558,83 @@ function DataSyncSection() {
   const [syncing, setSyncing] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
 
+  const runWorkshopBackfill = async () => {
+    setSyncing('workshop-backfill');
+    setResult(null);
+    try {
+      const res = await fetch('/api/workshop/sync-from-detailing', { method: 'POST' });
+      const payload = await res.json();
+      if (!res.ok || !payload.success) throw new Error(payload.error ?? 'Failed');
+      const { scanned, created, updated, skipped, errors } = payload.data;
+      setResult(`Scanned ${scanned} • Created ${created} • Updated ${updated} • Skipped ${skipped}${errors.length ? ` • Errors ${errors.length}` : ''}`);
+    } catch (err) {
+      setResult(err instanceof Error ? err.message : 'Backfill failed');
+    } finally {
+      setSyncing(null);
+    }
+  };
+
+  const runWorkshopWipeResync = async () => {
+    if (!window.confirm('This will DELETE all existing workshop jobs and rebuild them from the detailing table. This cannot be undone. Continue?')) return;
+    setSyncing('workshop-wipe');
+    setResult(null);
+    try {
+      const resetRes = await fetch('/api/workshop/reset', { method: 'POST' });
+      const resetPayload = await resetRes.json();
+      if (!resetRes.ok || !resetPayload.success) throw new Error(resetPayload.error ?? 'Reset failed');
+
+      const syncRes = await fetch('/api/workshop/sync-from-detailing', { method: 'POST' });
+      const syncPayload = await syncRes.json();
+      if (!syncRes.ok || !syncPayload.success) throw new Error(syncPayload.error ?? 'Resync failed');
+
+      const { scanned, created, skipped, errors } = syncPayload.data;
+      setResult(`Deleted ${resetPayload.data.deleted} • Scanned ${scanned} • Created ${created} • Skipped ${skipped}${errors.length ? ` • Errors ${errors.length}` : ''}`);
+    } catch (err) {
+      setResult(err instanceof Error ? err.message : 'Wipe & resync failed');
+    } finally {
+      setSyncing(null);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div>
         <h2 className="text-lg font-semibold text-charcoal">Data Sync</h2>
         <p className="text-xs text-neutral-500 mt-1">Import and refresh data from external sources</p>
       </div>
+
+      <div className="card p-5 flex items-start gap-4 border-amber-200 bg-amber-50/30">
+        <div className="h-10 w-10 flex items-center justify-center rounded-lg bg-amber-100 shrink-0">
+          <svg className="h-5 w-5 text-amber-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085m-1.745 1.437L5.909 7.5H4.5L2.25 3.75l1.5-1.5L7.5 4.5v1.409l4.26 4.26m-1.745 1.437l1.745-1.437m6.615 8.206L15.75 15.75M4.867 19.125h.008v.008h-.008v-.008z" />
+          </svg>
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-charcoal">Backfill Workshop from Detailing</p>
+          <p className="text-[11px] text-neutral-600 mt-0.5">
+            Scan all detailing jobs with &ldquo;Send To Workshop&rdquo; set and create matching Workshop jobs. Safe to re-run.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button
+              disabled={syncing !== null}
+              onClick={runWorkshopBackfill}
+              className="h-8 rounded-lg bg-charcoal px-3 text-[11px] font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
+            >
+              {syncing === 'workshop-backfill' ? 'Running…' : 'Run Backfill'}
+            </button>
+            <button
+              disabled={syncing !== null}
+              onClick={runWorkshopWipeResync}
+              className="h-8 rounded-lg border border-red-300 bg-red-50 px-3 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+            >
+              {syncing === 'workshop-wipe' ? 'Wiping…' : 'Wipe & Resync'}
+            </button>
+          </div>
+        </div>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         {[
-          { id: 'fleet', label: 'Fleet Listing', desc: '1,579 vehicles from CCE Fleet Listing Excel', icon: 'M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6' },
+          { id: 'fleet', label: 'Fleet Listing', desc: 'Vehicles from CCE Fleet Listing Excel', icon: 'M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6' },
           { id: 'domains', label: 'Fleet Sub-modules', desc: '11 domain tables (Accidents, VEP, OBU, etc.)', icon: 'M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z' },
           { id: 'customers', label: 'GBCR Customers', desc: '598 customers from Fabric (Azure AD)', icon: 'M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z' },
           { id: 'detailing', label: 'Detailing List', desc: '663 jobs from GBCR Detailing List Excel', icon: 'M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5' },
@@ -547,6 +837,174 @@ function AuditLogSection() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ── Pick Up Runners Section ────────────────────────────────
+interface RunnerRow {
+  id: number;
+  name: string;
+  active: number;
+}
+
+function PickupRunnersSection() {
+  const queryClient = useQueryClient();
+  const [newName, setNewName] = useState('');
+  const [confirmRemove, setConfirmRemove] = useState<RunnerRow | null>(null);
+
+  const { data, isLoading, isError } = useQuery<{ success: boolean; data: RunnerRow[]; error?: string }>({
+    queryKey: ['pickup-runners'],
+    queryFn: async () => {
+      const res = await fetch('/api/settings/pickup-runners');
+      return res.json();
+    },
+  });
+
+  const createRunner = useMutation({
+    mutationFn: async (name: string) => {
+      const res = await fetch('/api/settings/pickup-runners', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      const payload = await res.json();
+      if (!res.ok || !payload.success) throw new Error(payload.error ?? 'Failed');
+      return payload;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pickup-runners'] });
+      setNewName('');
+    },
+  });
+
+  const removeRunner = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/settings/pickup-runners/${id}`, { method: 'DELETE' });
+      const payload = await res.json();
+      if (!res.ok || !payload.success) throw new Error(payload.error ?? 'Failed');
+      return payload;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pickup-runners'] });
+      setConfirmRemove(null);
+    },
+  });
+
+  const runners = data?.data ?? [];
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    createRunner.mutate(trimmed);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-lg font-semibold text-charcoal">Pick Up Runners</h2>
+        <p className="text-xs text-neutral-500 mt-1">
+          Manage the runner roster used in Command Center &ldquo;Pick Up By&rdquo; column. Remove when staff leave — historical job records are preserved.
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="card p-4">
+        <label htmlFor="runner-new" className="label-th block mb-1">Add runner</label>
+        <div className="flex gap-2">
+          <input
+            id="runner-new"
+            type="text"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="e.g. Kumar"
+            maxLength={100}
+            className="flex-1 h-9 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+          />
+          <button
+            type="submit"
+            disabled={createRunner.isPending || newName.trim().length === 0}
+            className="h-9 rounded-lg bg-charcoal px-4 text-xs font-semibold text-white hover:bg-neutral-800 disabled:opacity-50"
+          >
+            {createRunner.isPending ? 'Adding…' : '+ Add'}
+          </button>
+        </div>
+        {createRunner.isError && (
+          <p className="mt-2 text-xs text-red-600">{createRunner.error.message}</p>
+        )}
+      </form>
+
+      <div className="card overflow-hidden p-0">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-16">
+            <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+          </div>
+        ) : isError || data?.error ? (
+          <div className="px-6 py-12 text-center text-sm text-red-500">{data?.error ?? 'Failed to load'}</div>
+        ) : runners.length === 0 ? (
+          <div className="px-6 py-12 text-center text-sm text-neutral-400">No runners yet. Add one above.</div>
+        ) : (
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-neutral-50/80">
+                <th className="px-4 py-3 text-left label-th">Name</th>
+                <th className="px-4 py-3 text-right label-th w-24">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-100">
+              {runners.map((r) => (
+                <tr key={r.id} className="hover:bg-neutral-50/50">
+                  <td className="px-4 py-2.5 font-semibold text-charcoal">{r.name}</td>
+                  <td className="px-4 py-2.5 text-right">
+                    <button
+                      onClick={() => setConfirmRemove(r)}
+                      className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100"
+                    >
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <Dialog
+        isOpen={confirmRemove !== null}
+        onClose={removeRunner.isPending ? () => {} : () => setConfirmRemove(null)}
+        variant="modal"
+        ariaLabel="Remove runner"
+        blockBackdropClose={removeRunner.isPending}
+      >
+        {confirmRemove && (
+          <div className="p-6">
+            <h3 className="text-base font-semibold text-charcoal">Remove runner?</h3>
+            <p className="mt-2 text-xs text-neutral-600">
+              <span className="font-semibold text-charcoal">{confirmRemove.name}</span> will no longer appear in the Pick Up By dropdown. Existing job records referencing this name stay untouched.
+            </p>
+            {removeRunner.isError && (
+              <p className="mt-3 text-xs text-red-600">{removeRunner.error?.message}</p>
+            )}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setConfirmRemove(null)}
+                disabled={removeRunner.isPending}
+                className="h-9 rounded-lg border border-neutral-200 px-4 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => removeRunner.mutate(confirmRemove.id)}
+                disabled={removeRunner.isPending}
+                className="h-9 rounded-lg bg-red-600 px-4 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                {removeRunner.isPending ? 'Removing…' : 'Remove'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Dialog>
     </div>
   );
 }

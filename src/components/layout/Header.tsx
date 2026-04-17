@@ -25,6 +25,10 @@ const ROUTE_TITLES: Record<string, string> = {
   '/workshop': 'Workshop',
   '/wash-jobs': 'Wash Jobs',
   '/recoveries': 'Recoveries',
+  '/ai': 'AI Insights',
+  '/replacements': 'Replacement Pool',
+  '/quotations': 'Quotations',
+  '/incentives': 'Incentives',
   '/analytics': 'Analytics',
   '/settings': 'Settings',
 };

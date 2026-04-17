@@ -634,9 +634,17 @@ export default function CommandCenterPage() {
                                           </div>
                                           <div className="px-4 py-3 grid grid-cols-2 gap-3">
                                             <FieldRow label="Replacement Vehicle"><EditCell value={s(j.replacementVehicle)} jobId={j.id} field="replacementVehicle" onSave={handleSave} /></FieldRow>
-                                            <FieldRow label="Repl. Model"><EditCell value={s(j.replacementVehicleModel)} jobId={j.id} field="replacementVehicleModel" onSave={handleSave} /></FieldRow>
+                                            <FieldRow label="Repl. Model">
+                                              <span className="flex items-center gap-2">
+                                                <span className="text-xs text-neutral-700">{s(j.replacementVehicleModel) || <span className="text-neutral-300">—</span>}</span>
+                                                <a href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`} className="inline-flex items-center gap-1 rounded-md bg-charcoal px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-neutral-700 transition-colors whitespace-nowrap" title="Assign replacement for this vehicle">
+                                                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>
+                                                  Assign
+                                                </a>
+                                              </span>
+                                            </FieldRow>
                                             <FieldRow label="Back to Back"><EditCell value={s(j.backToBack)} jobId={j.id} field="backToBack" onSave={handleSave} /></FieldRow>
-                                            <FieldRow label="Repl. Location"><EditCell value={s(j.rplVehLocation)} jobId={j.id} field="rplVehLocation" onSave={handleSave} /></FieldRow>
+                                            <FieldRow label="Repl. Location"><span className="text-xs text-neutral-700">{s(j.rplVehLocation) || <span className="text-neutral-300">—</span>}</span></FieldRow>
                                             <FieldRow label="User Email"><EditCell value={s(j.userEmail)} jobId={j.id} field="userEmail" onSave={handleSave} /></FieldRow>
                                             <FieldRow label="Detail ID"><EditCell value={s(j.detailId)} jobId={j.id} field="detailId" onSave={handleSave} /></FieldRow>
                                             <div className="col-span-2">

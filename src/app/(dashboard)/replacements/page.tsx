@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, Fragment } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { formatDate } from '@/lib/utils';
 
@@ -49,9 +50,13 @@ const STATUS_COLORS: Record<string, string> = {
   Available: 'bg-emerald-100 text-emerald-700',
   Replacement: 'bg-amber-100 text-amber-700',
   Workshop: 'bg-violet-100 text-violet-700',
+  'Pending Close Rental': 'bg-rose-100 text-rose-700',
+  'Pending QC': 'bg-yellow-100 text-yellow-700',
   'Reserved For Replacement': 'bg-blue-100 text-blue-700',
-  'Reserved For Short Term': 'bg-sky-100 text-sky-700',
+  'Test Drive': 'bg-cyan-100 text-cyan-700',
   'Short Term': 'bg-orange-100 text-orange-700',
+  'Reserved For Short Term': 'bg-sky-100 text-sky-700',
+  Interim: 'bg-indigo-100 text-indigo-700',
 };
 
 const STATUS_ROW: Record<string, string> = {
@@ -60,7 +65,7 @@ const STATUS_ROW: Record<string, string> = {
   'Reserved For Replacement': 'bg-blue-50/30',
 };
 
-const STATUS_OPTIONS = ['Available', 'Replacement', 'Workshop', 'Reserved For Replacement', 'Reserved For Short Term', 'Short Term'];
+const STATUS_OPTIONS = ['Available', 'Workshop', 'Replacement', 'Pending Close Rental', 'Pending QC', 'Reserved For Replacement', 'Test Drive', 'Short Term', 'Reserved For Short Term', 'Interim'];
 
 function s(v: unknown): string { return v != null ? String(v) : ''; }
 
@@ -118,6 +123,9 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
 }
 
 export default function ReplacementPoolPage() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const assignVehicle = searchParams.get('assign');
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -146,6 +154,15 @@ export default function ReplacementPoolPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['replacements'] }),
   });
 
+  const handleAssign = useCallback((poolVehicleId: string) => {
+    if (!assignVehicle) return;
+    mutation.mutate({ id: poolVehicleId, key: 'replacementFor', value: assignVehicle }, {
+      onSuccess: () => {
+        router.replace('/replacements');
+      },
+    });
+  }, [assignVehicle, mutation, router]);
+
   const handleSave = useCallback((id: string, key: string, value: string) => {
     mutation.mutate({ id, key, value });
   }, [mutation]);
@@ -155,6 +172,19 @@ export default function ReplacementPoolPage() {
 
   return (
     <div className="space-y-4 animate-fade-in">
+      {/* Assign banner */}
+      {assignVehicle && (
+        <div className="flex items-center justify-between rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <svg className="w-5 h-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            <span className="text-sm font-semibold text-amber-800">
+              Assigning replacement for <span className="font-bold">{assignVehicle}</span> — click the checkbox to assign
+            </span>
+          </div>
+          <a href="/replacements" className="text-xs text-amber-600 hover:text-amber-800 font-semibold">Cancel</a>
+        </div>
+      )}
+
       {/* Header */}
       <div>
         <p className="label-eyebrow">Replacement Pool</p>
@@ -211,6 +241,7 @@ export default function ReplacementPoolPage() {
             <table className="w-full text-xs">
               <thead>
                 <tr className="bg-neutral-50/80 border-b border-neutral-200">
+                  {assignVehicle && <th className="px-3 py-2.5 w-10" />}
                   <th className="px-3 py-2.5 text-left label-th w-24">Allocation</th>
                   <th className="px-3 py-2.5 text-left label-th w-24">Vehicle</th>
                   <th className="px-3 py-2.5 text-left label-th">Make & Model</th>
@@ -231,6 +262,25 @@ export default function ReplacementPoolPage() {
                         className={`cursor-pointer transition-colors ${STATUS_ROW[v.status] ?? ''} ${isExpanded ? 'bg-neutral-50' : 'hover:bg-neutral-50/50'}`}
                         onClick={() => setExpandedId(isExpanded ? null : v.id)}
                       >
+                        {assignVehicle && (
+                          <td className="px-3 py-2.5 text-center" onClick={(e) => e.stopPropagation()}>
+                            {!v.replacementFor ? (
+                              <button
+                                onClick={() => handleAssign(v.id)}
+                                className="w-5 h-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center"
+                                title={`Assign ${assignVehicle} to ${v.vehicle}`}
+                              >
+                                {mutation.isPending && mutation.variables?.id === v.id ? (
+                                  <div className="w-3 h-3 animate-spin rounded-full border border-charcoal border-t-transparent" />
+                                ) : null}
+                              </button>
+                            ) : (
+                              <span className="text-[10px] text-neutral-400" title={`Already assigned to ${v.replacementFor}`}>
+                                <svg className="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+                              </span>
+                            )}
+                          </td>
+                        )}
                         <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{s(v.allocation) || '—'}</td>
                         <td className="px-3 py-2.5">
                           <span className="flex items-center gap-1.5">
@@ -266,7 +316,7 @@ export default function ReplacementPoolPage() {
                       {/* Expanded detail */}
                       {isExpanded && (
                         <tr>
-                          <td colSpan={9} className="p-0" onClick={(e) => e.stopPropagation()}>
+                          <td colSpan={assignVehicle ? 10 : 9} className="p-0" onClick={(e) => e.stopPropagation()}>
                             <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
                               {/* Header */}
                               <div className="flex items-center gap-3 mb-4 pb-3 border-b border-neutral-100">

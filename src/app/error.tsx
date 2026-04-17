@@ -30,10 +30,10 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         )}
         <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-center gap-2">
           <Link
-            href="/"
+            href="/command-center"
             className="min-h-[40px] inline-flex items-center justify-center rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
           >
-            Back to home
+            Back to Command Center
           </Link>
           <button
             onClick={reset}
