@@ -44,6 +44,7 @@ export default function QuotationsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [pagination, setPagination] = useState({ page: 1, total: 0, pages: 0 });
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const fetchQuotations = useCallback((showLoading = true, signal?: AbortSignal) => {
     if (showLoading) setLoading(true);
@@ -79,6 +80,7 @@ export default function QuotationsPage() {
   }, [fetchQuotations]);
 
   const handleApproveReject = async (id: number, action: 'approve' | 'reject') => {
+    setActionError(null);
     const reason = action === 'reject' ? window.prompt('Rejection reason:') : null;
     if (action === 'reject' && reason === null) return;
     try {
@@ -88,8 +90,8 @@ export default function QuotationsPage() {
         body: JSON.stringify({ action, reason }),
       });
       if (res.ok) fetchQuotations();
-      else alert(`Failed to ${action} quotation`);
-    } catch { alert(`Error ${action}ing quotation`); }
+      else setActionError(`Failed to ${action} quotation`);
+    } catch { setActionError(`Error ${action}ing quotation`); }
   };
 
   const stats = {
@@ -100,10 +102,11 @@ export default function QuotationsPage() {
   };
 
   return (
-    <div className="space-y-5 animate-fade-in">
+    <div className="space-y-5 animate-fade-in page-standard">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-neutral-900 tracking-tight">Quotations</h1>
+          <p className="label-eyebrow">Finance</p>
+          <h1 className="text-xl font-bold text-charcoal mt-1">Quotations</h1>
           <p className="text-[15px] font-medium text-neutral-400 mt-0.5">{pagination.total} quotation{pagination.total !== 1 ? 's' : ''}</p>
         </div>
         <button onClick={() => setShowCreate(true)} className="hidden md:inline-flex px-4 py-2 text-[13px] bg-charcoal text-white rounded-lg hover:bg-charcoal-light transition-colors font-medium">
@@ -117,6 +120,15 @@ export default function QuotationsPage() {
         <StatCard title="Approved" value={stats.approved} icon="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" color="green" />
         <StatCard title="Total Value" value={formatCurrency(stats.totalValue)} icon="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" color="orange" />
       </div>
+
+      {actionError && (
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-red-50 border border-red-200 rounded-xl text-[14px] font-medium text-red-700">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} className="shrink-0 text-red-400 hover:text-red-600 transition-colors">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+          </button>
+        </div>
+      )}
 
       <div className="flex overflow-x-auto gap-2 pb-1 scrollbar-none">
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
@@ -247,6 +259,7 @@ function CreateQuotationForm({ onClose, onCreated }: { onClose: () => void; onCr
     { item_type: 'labor', description: '', quantity: 1, unit_price: 0 },
   ]);
   const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const addItem = () => {
     setItems([...items, { item_type: 'labor', description: '', quantity: 1, unit_price: 0 }]);
@@ -267,6 +280,7 @@ function CreateQuotationForm({ onClose, onCreated }: { onClose: () => void; onCr
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     setSubmitting(true);
     try {
       const res = await fetch('/api/quotations', {
@@ -275,8 +289,8 @@ function CreateQuotationForm({ onClose, onCreated }: { onClose: () => void; onCr
         body: JSON.stringify({ ...form, items }),
       });
       if (res.ok) onCreated();
-      else alert('Failed to create quotation');
-    } catch { alert('Error creating quotation'); }
+      else setFormError('Failed to create quotation');
+    } catch { setFormError('Error creating quotation'); }
     setSubmitting(false);
   };
 
@@ -376,6 +390,10 @@ function CreateQuotationForm({ onClose, onCreated }: { onClose: () => void; onCr
         <textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} rows={2}
           className="w-full mt-1.5 px-3.5 py-2.5 text-[15px] font-medium border border-neutral-200/80 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary/40 focus:outline-none transition-all resize-none bg-neutral-50/50 focus:bg-white" />
       </div>
+
+      {formError && (
+        <p className="text-[13px] font-medium text-red-600">{formError}</p>
+      )}
 
       <div className="flex gap-3 justify-end pt-3 border-t border-neutral-100">
         <button type="button" onClick={onClose} className="px-5 py-2.5 text-[15px] border border-neutral-200/80 rounded-xl hover:bg-neutral-50 hover:border-neutral-300 transition-all font-bold text-neutral-600">Cancel</button>

@@ -109,6 +109,99 @@ function EditableCell({
   );
 }
 
+// ── Mobile Card with Expandable Detail ─────────────────────────────
+function MobileCard({
+  item,
+  columns,
+  onSave,
+}: {
+  item: Record<string, unknown>;
+  columns: ColumnDef[];
+  onSave?: (id: string, key: string, val: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  // First column is always the vehicle identifier
+  const titleCol = columns[0];
+  const titleValue = String(item[titleCol?.key] ?? '');
+
+  // Find the first column that produces a badge for this item's value (status indicator)
+  const statusCol = columns.find((col, idx) => idx > 0 && col.badge?.(item[col.key]));
+  const statusBadge = statusCol ? statusCol.badge?.(item[statusCol.key]) : null;
+
+  // All columns after the first (shown in expanded view)
+  const detailCols = columns.slice(1);
+
+  return (
+    <div className="px-4 py-3">
+      {/* Summary row — always visible */}
+      <button
+        type="button"
+        onClick={() => setExpanded((prev) => !prev)}
+        className="flex w-full items-center gap-2 text-left"
+      >
+        <svg
+          className={`h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform duration-200 ${expanded ? 'rotate-90' : ''}`}
+          viewBox="0 0 20 20"
+          fill="currentColor"
+        >
+          <path
+            fillRule="evenodd"
+            d="M7.21 14.77a.75.75 0 01.02-1.06L11.168 10 7.23 6.29a.75.75 0 111.04-1.08l4.5 4.25a.75.75 0 010 1.08l-4.5 4.25a.75.75 0 01-1.06-.02z"
+            clipRule="evenodd"
+          />
+        </svg>
+        <span className="font-bold text-charcoal text-sm truncate">{titleValue}</span>
+        {statusBadge && (
+          <span className={`ml-auto inline-block shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${statusBadge.cls}`}>
+            {statusBadge.text}
+          </span>
+        )}
+      </button>
+
+      {/* Expanded detail — all columns with inline editing */}
+      {expanded && (
+        <div className="mt-2 space-y-2 border-t border-neutral-100 pt-2">
+          {detailCols.map((col) => {
+            const val = item[col.key];
+            const badge = col.badge?.(val);
+
+            // Editable field
+            if (col.editable && item.id && onSave) {
+              return (
+                <div key={col.key} className="flex items-start gap-2">
+                  <span className="text-[11px] text-neutral-400 w-24 shrink-0 pt-0.5">
+                    {col.label}
+                    <span className="ml-0.5 text-amber-500" title="Editable">*</span>
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <EditableCell value={val} column={col} rowId={String(item.id)} onSave={onSave} />
+                  </div>
+                </div>
+              );
+            }
+
+            // Read-only field
+            const text = col.format ? col.format(val) : String(val ?? '—');
+            return (
+              <div key={col.key} className="flex items-start gap-2 text-[11px]">
+                <span className="text-neutral-400 w-24 shrink-0">{col.label}</span>
+                <span className="text-neutral-700 flex-1 min-w-0">
+                  {badge ? (
+                    <span className={`inline-block rounded-md px-1.5 py-0.5 font-semibold ${badge.cls}`}>{badge.text}</span>
+                  ) : (
+                    text
+                  )}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Main Component ───────────────────────────────────────────────────
 export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle, emptyDescription }: GenericFleetTabProps) {
   const queryClient = useQueryClient();
@@ -273,20 +366,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
       {/* Mobile cards */}
       <div className="md:hidden divide-y divide-neutral-100">
         {items.map((item, i) => (
-          <div key={String(item.id ?? i)} className="px-4 py-3 space-y-1">
-            <p className="font-bold text-charcoal text-sm">{String(item[columns[0]?.key] ?? '')}</p>
-            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-neutral-500">
-              {columns.slice(1, 5).map((col) => {
-                const val = item[col.key];
-                if (!val) return null;
-                return (
-                  <span key={col.key}>
-                    {col.label}: {col.format ? col.format(val) : String(val)}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
+          <MobileCard key={String(item.id ?? i)} item={item} columns={columns} onSave={item.id ? handleSave : undefined} />
         ))}
       </div>
     </>

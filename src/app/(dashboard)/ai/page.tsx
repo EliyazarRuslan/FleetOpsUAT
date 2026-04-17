@@ -14,8 +14,11 @@ export default function AIPage() {
   const [activeTab, setActiveTab] = useState('Chat');
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      <h1 className="text-3xl font-bold text-neutral-900">AI Insights</h1>
+    <div className="space-y-6 animate-fade-in page-standard">
+      <div>
+        <p className="label-eyebrow">Admin</p>
+        <h1 className="text-xl font-bold text-charcoal mt-1">AI Insights</h1>
+      </div>
 
       <div className="flex gap-1 border-b border-neutral-200 overflow-x-auto scrollbar-none -mx-4 px-4 md:mx-0 md:px-0">
         {tabs.map(tab => (
