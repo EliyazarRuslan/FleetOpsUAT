@@ -33,8 +33,8 @@ export default function Input({
         required={required}
         className={cn(
           'w-full rounded-xl border px-4 py-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 transition-all duration-200 bg-neutral-50/50',
-          'focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 focus:bg-white',
-          error ? 'border-red-400 focus:border-red-400 focus:ring-red-100' : 'border-neutral-200/80',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal focus:bg-white',
+          error ? 'border-red-400 focus-visible:border-red-400' : 'border-neutral-200/80',
         )}
         {...rest}
       />

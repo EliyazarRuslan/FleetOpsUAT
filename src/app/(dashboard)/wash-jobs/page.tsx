@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, useId } from 'react';
 import { useJobUpdate } from '@/hooks/useJobMutation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
@@ -29,6 +29,9 @@ export default function WashJobsPage() {
   const [washVendor, setWashVendor] = useState('');
   const [notes, setNotes] = useState('');
   const queryClient = useQueryClient();
+  const washVehicleId = useId();
+  const washVendorId = useId();
+  const washNotesId = useId();
   const updateJob = useJobUpdate();
 
   const { data, isLoading } = useQuery<{ success: boolean; data: WashJob[] }>({
@@ -84,9 +87,18 @@ export default function WashJobsPage() {
             className="mt-4 space-y-3"
           >
             <div className="grid gap-3 sm:grid-cols-3">
-              <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="Vehicle plate" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-              <input type="text" value={washVendor} onChange={(e) => setWashVendor(e.target.value)} placeholder="Wash vendor" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-              <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes (optional)" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+              <div>
+                <label htmlFor={washVehicleId} className="label-th">Vehicle Plate *</label>
+                <input id={washVehicleId} type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+              </div>
+              <div>
+                <label htmlFor={washVendorId} className="label-th">Wash Vendor *</label>
+                <input id={washVendorId} type="text" value={washVendor} onChange={(e) => setWashVendor(e.target.value)} placeholder="e.g. AutoSpa" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+              </div>
+              <div>
+                <label htmlFor={washNotesId} className="label-th">Notes</label>
+                <input id={washNotesId} type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional remarks" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+              </div>
             </div>
             {createMutation.isError && <p className="text-xs text-red-600">{createMutation.error.message}</p>}
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">

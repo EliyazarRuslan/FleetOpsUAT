@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, useId } from 'react';
 import PromptDialog from '@/components/ui/PromptDialog';
 import PageHeader from '@/components/ui/PageHeader';
 import PhotoUpload from '@/components/ui/PhotoUpload';
@@ -73,6 +73,14 @@ export default function RecoveriesPage() {
   const [customerPhone, setCustomerPhone] = useState('');
   const [towVendor, setTowVendor] = useState('');
   const queryClient = useQueryClient();
+  const recVehicleId = useId();
+  const recSeverityId = useId();
+  const recLocationId = useId();
+  const recTowVendorId = useId();
+  const recSummaryId = useId();
+  const recCustomerNameId = useId();
+  const recCustomerPhoneId = useId();
+  const recTowRequiredId = useId();
 
   const { data, isLoading } = useQuery<{ success: boolean; data: BreakdownCase[] }>({
     queryKey: ['breakdowns'],
@@ -149,20 +157,41 @@ export default function RecoveriesPage() {
             }}
             className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
-            <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="Vehicle plate *" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            <select value={severity} onChange={(e) => setSeverity(e.target.value)} className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none">
-              <option value="NORMAL">Normal</option>
-              <option value="HIGH">High</option>
-              <option value="CRITICAL">Critical</option>
-            </select>
-            <input type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Location" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            <input type="text" value={towVendor} onChange={(e) => setTowVendor(e.target.value)} placeholder="Tow vendor" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            <input type="text" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="What happened? *" className="sm:col-span-2 h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Customer name" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            <input type="text" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="Customer phone" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            <div>
+              <label htmlFor={recVehicleId} className="label-th">Vehicle Plate *</label>
+              <input id={recVehicleId} type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+            </div>
+            <div>
+              <label htmlFor={recSeverityId} className="label-th">Severity</label>
+              <select id={recSeverityId} value={severity} onChange={(e) => setSeverity(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none">
+                <option value="NORMAL">Normal</option>
+                <option value="HIGH">High</option>
+                <option value="CRITICAL">Critical</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor={recLocationId} className="label-th">Location</label>
+              <input id={recLocationId} type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Tuas Checkpoint" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            </div>
+            <div>
+              <label htmlFor={recTowVendorId} className="label-th">Tow Vendor</label>
+              <input id={recTowVendorId} type="text" value={towVendor} onChange={(e) => setTowVendor(e.target.value)} placeholder="e.g. Fast Tow" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor={recSummaryId} className="label-th">What Happened? *</label>
+              <input id={recSummaryId} type="text" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Brief description of the breakdown" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+            </div>
+            <div>
+              <label htmlFor={recCustomerNameId} className="label-th">Customer Name</label>
+              <input id={recCustomerNameId} type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="e.g. John Tan" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            </div>
+            <div>
+              <label htmlFor={recCustomerPhoneId} className="label-th">Customer Phone</label>
+              <input id={recCustomerPhoneId} type="text" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="e.g. 91234567" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            </div>
             <div className="sm:col-span-2 flex items-center gap-4">
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={towRequired} onChange={(e) => setTowRequired(e.target.checked)} className="h-4 w-4 rounded border-neutral-300" />
+              <label htmlFor={recTowRequiredId} className="flex items-center gap-2 text-sm">
+                <input id={recTowRequiredId} type="checkbox" checked={towRequired} onChange={(e) => setTowRequired(e.target.checked)} className="h-4 w-4 rounded border-neutral-300" />
                 Tow required
               </label>
             </div>

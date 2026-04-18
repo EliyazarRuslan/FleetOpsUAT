@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, useId } from 'react';
 import Dialog from '@/components/ui/Dialog';
 
 // ── Types ──────────────────────────────────────────────────
@@ -88,6 +88,10 @@ export default function SlotChecker({ isOpen, onClose }: SlotCheckerProps) {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [slotDate, setSlotDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const slotDateId = useId();
+  const searchId = useId();
+  const dateFromId = useId();
+  const dateToId = useId();
 
   // Vehicle availability query
   const vehicleParams = new URLSearchParams({
@@ -152,12 +156,16 @@ export default function SlotChecker({ isOpen, onClose }: SlotCheckerProps) {
         {tab === 'time' && (
           <>
             <div className="flex items-center gap-3 border-b border-neutral-100 px-6 py-3">
-              <input
-                type="date"
-                value={slotDate}
-                onChange={(e) => setSlotDate(e.target.value)}
-                className="h-9 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none"
-              />
+              <div className="flex items-center gap-2">
+                <label htmlFor={slotDateId} className="label-th shrink-0">Date</label>
+                <input
+                  id={slotDateId}
+                  type="date"
+                  value={slotDate}
+                  onChange={(e) => setSlotDate(e.target.value)}
+                  className="h-9 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none"
+                />
+              </div>
               {slots && (
                 <div className="flex gap-3 text-xs">
                   <span className="font-semibold text-charcoal">{slots.summary.totalJobs} jobs</span>
@@ -248,14 +256,17 @@ export default function SlotChecker({ isOpen, onClose }: SlotCheckerProps) {
           <>
             <div className="border-b border-neutral-100 px-6 py-4">
               <div className="grid grid-cols-2 gap-3">
-                <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search plate, model, CCE..." className="col-span-2 h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-                <div>
-                  <label className="text-[10px] font-semibold uppercase text-neutral-400">From</label>
-                  <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="mt-1 h-9 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+                <div className="col-span-2">
+                  <label htmlFor={searchId} className="label-th">Search</label>
+                  <input id={searchId} type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search plate, model, CCE..." className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
                 </div>
                 <div>
-                  <label className="text-[10px] font-semibold uppercase text-neutral-400">To</label>
-                  <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="mt-1 h-9 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+                  <label htmlFor={dateFromId} className="text-[10px] font-semibold uppercase text-neutral-400">From</label>
+                  <input id={dateFromId} type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="mt-1 h-9 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+                </div>
+                <div>
+                  <label htmlFor={dateToId} className="text-[10px] font-semibold uppercase text-neutral-400">To</label>
+                  <input id={dateToId} type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="mt-1 h-9 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
                 </div>
               </div>
               <div className="mt-3 flex gap-2">

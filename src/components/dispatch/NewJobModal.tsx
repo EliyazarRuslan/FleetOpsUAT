@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useId } from 'react';
 import { useJobCreate } from '@/hooks/useJobMutation';
 import Dialog from '@/components/ui/Dialog';
 
@@ -54,6 +54,15 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
   const customerRef = useRef<HTMLDivElement>(null);
   const createJob = useJobCreate();
+  const jobTypeId = useId();
+  const priorityId = useId();
+  const driverTypeId = useId();
+  const titleId = useId();
+  const customerId = useId();
+  const vehicleNumberId = useId();
+  const replacementVehicleId = useId();
+  const scheduledTimeId = useId();
+  const picId = useId();
 
   // Customer search
   useEffect(() => {
@@ -143,20 +152,20 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
           <form id="new-job-form" onSubmit={handleSubmit} className="flex-1 space-y-4 px-5 py-5">
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
-                <label className={labelCls}>Job Type</label>
-                <select value={jobType} onChange={(e) => setJobType(e.target.value)} className={`mt-1 ${inputCls}`}>
+                <label htmlFor={jobTypeId} className={labelCls}>Job Type</label>
+                <select id={jobTypeId} value={jobType} onChange={(e) => setJobType(e.target.value)} className={`mt-1 ${inputCls}`}>
                   {JOB_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </div>
               <div>
-                <label className={labelCls}>Priority</label>
-                <select value={priority} onChange={(e) => setPriority(e.target.value)} className={`mt-1 ${inputCls}`}>
+                <label htmlFor={priorityId} className={labelCls}>Priority</label>
+                <select id={priorityId} value={priority} onChange={(e) => setPriority(e.target.value)} className={`mt-1 ${inputCls}`}>
                   {PRIORITY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </div>
               <div>
-                <label className={labelCls}>Driver Type</label>
-                <select value={driverType} onChange={(e) => setDriverType(e.target.value)} className={`mt-1 ${inputCls}`}>
+                <label htmlFor={driverTypeId} className={labelCls}>Driver Type</label>
+                <select id={driverTypeId} value={driverType} onChange={(e) => setDriverType(e.target.value)} className={`mt-1 ${inputCls}`}>
                   {DRIVER_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </div>
@@ -164,12 +173,13 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className={labelCls}>Title</label>
-                <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Job description…" className={`mt-1 ${inputCls}`} />
+                <label htmlFor={titleId} className={labelCls}>Title</label>
+                <input id={titleId} type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Job description…" className={`mt-1 ${inputCls}`} />
               </div>
               <div ref={customerRef} className="relative">
-                <label className={labelCls}>Customer / Company</label>
+                <label htmlFor={customerId} className={labelCls}>Customer / Company</label>
                 <input
+                  id={customerId}
                   type="text"
                   value={customer || customerSearch}
                   onChange={(e) => { setCustomer(''); setCustomerSearch(e.target.value); setShowCustomerDropdown(true); }}
@@ -197,23 +207,23 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className={labelCls}>Vehicle Number</label>
-                <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className={`mt-1 ${inputCls}`} />
+                <label htmlFor={vehicleNumberId} className={labelCls}>Vehicle Number</label>
+                <input id={vehicleNumberId} type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className={`mt-1 ${inputCls}`} />
               </div>
               <div>
-                <label className={labelCls}>Replacement Vehicle</label>
-                <input type="text" value={replacementVehicle} onChange={(e) => setReplacementVehicle(e.target.value.toUpperCase())} placeholder="Optional" className={`mt-1 ${inputCls}`} />
+                <label htmlFor={replacementVehicleId} className={labelCls}>Replacement Vehicle</label>
+                <input id={replacementVehicleId} type="text" value={replacementVehicle} onChange={(e) => setReplacementVehicle(e.target.value.toUpperCase())} placeholder="Optional" className={`mt-1 ${inputCls}`} />
               </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className={labelCls}>Scheduled Time</label>
-                <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={`mt-1 ${inputCls}`} />
+                <label htmlFor={scheduledTimeId} className={labelCls}>Scheduled Time</label>
+                <input id={scheduledTimeId} type="time" value={time} onChange={(e) => setTime(e.target.value)} className={`mt-1 ${inputCls}`} />
               </div>
               <div>
-                <label className={labelCls}>PIC / Coordinator</label>
-                <input type="text" value={pic} onChange={(e) => setPic(e.target.value)} placeholder="e.g. Jackson" className={`mt-1 ${inputCls}`} />
+                <label htmlFor={picId} className={labelCls}>PIC / Coordinator</label>
+                <input id={picId} type="text" value={pic} onChange={(e) => setPic(e.target.value)} placeholder="e.g. Jackson" className={`mt-1 ${inputCls}`} />
               </div>
             </div>
 
@@ -226,7 +236,7 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50"
+              className="min-h-11 rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50"
             >
               Cancel
             </button>
@@ -234,7 +244,7 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
               type="submit"
               form="new-job-form"
               disabled={createJob.isPending}
-              className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
+              className="min-h-11 rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
             >
               {createJob.isPending ? 'Creating…' : 'Create Job'}
             </button>

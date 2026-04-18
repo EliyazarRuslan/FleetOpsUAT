@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, FormEvent } from 'react';
+import { useState, useId, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 
 export default function LoginPage() {
@@ -9,6 +9,8 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const emailId = useId();
+  const passwordId = useId();
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -63,13 +65,14 @@ export default function LoginPage() {
         )}
 
         <div>
-          <label htmlFor="email" className="mb-1 block text-sm font-medium text-neutral-600">
+          <label htmlFor={emailId} className="mb-1 block text-sm font-medium text-neutral-600">
             Email
           </label>
           <input
-            id="email"
+            id={emailId}
+            name="email"
             type="email"
-            autoComplete="email"
+            autoComplete="username"
             required
             maxLength={255}
             value={email}
@@ -80,11 +83,12 @@ export default function LoginPage() {
         </div>
 
         <div>
-          <label htmlFor="password" className="mb-1 block text-sm font-medium text-neutral-600">
+          <label htmlFor={passwordId} className="mb-1 block text-sm font-medium text-neutral-600">
             Password
           </label>
           <input
-            id="password"
+            id={passwordId}
+            name="password"
             type="password"
             autoComplete="current-password"
             required
