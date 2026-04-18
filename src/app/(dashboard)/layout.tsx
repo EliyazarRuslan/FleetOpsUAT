@@ -6,6 +6,7 @@ import Sidebar from '@/components/layout/Sidebar';
 import Header from '@/components/layout/Header';
 import QueryProvider from '@/components/providers/QueryProvider';
 import SocketListener from '@/components/providers/SocketListener';
+import ChatBubble from '@/components/chat/ChatBubble';
 import type { Role } from '@/types/auth';
 
 interface UserData {
@@ -88,6 +89,7 @@ export default function DashboardLayout({
           <main className="flex-1 overflow-y-auto p-4 sm:p-6">{children}</main>
         </div>
       </div>
+      <ChatBubble />
     </QueryProvider>
   );
 }

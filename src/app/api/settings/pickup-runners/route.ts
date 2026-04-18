@@ -1,0 +1,99 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { requireRole, getUserFromRequest, AuthError } from '@/lib/auth';
+import { getPool, sql } from '@/lib/db';
+
+let tableEnsured = false;
+async function ensureTable() {
+  if (tableEnsured) return;
+  const pool = await getPool();
+  await pool.request().query(`
+    IF NOT EXISTS (SELECT 1 FROM sysobjects WHERE name = 'fc_pickup_runners' AND xtype = 'U')
+    BEGIN
+      CREATE TABLE fc_pickup_runners (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        name NVARCHAR(100) NOT NULL UNIQUE,
+        active BIT NOT NULL DEFAULT 1,
+        created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
+        updated_at DATETIME2 NOT NULL DEFAULT GETDATE()
+      );
+      CREATE INDEX IX_fc_pickup_runners_active ON fc_pickup_runners(active);
+    END
+  `);
+  tableEnsured = true;
+}
+
+const createSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+});
+
+// GET — list active runners (any authenticated user, used by Command Center dropdown)
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    await ensureTable();
+    const pool = await getPool();
+    const result = await pool.request().query(
+      `SELECT id, name, active FROM fc_pickup_runners WHERE active = 1 ORDER BY name ASC`,
+    );
+    return NextResponse.json({ success: true, data: result.recordset });
+  } catch (error) {
+    console.error('[pickup-runners GET]', error);
+    return NextResponse.json({ success: false, error: 'Failed to load runners' }, { status: 500 });
+  }
+}
+
+// POST — add new runner (super_admin only)
+export async function POST(request: NextRequest) {
+  try {
+    await requireRole(request, ['super_admin']);
+
+    const body = await request.json().catch(() => null);
+    const parsed = createSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
+    }
+
+    await ensureTable();
+    const pool = await getPool();
+
+    // Check for existing (case-insensitive)
+    const existing = await pool
+      .request()
+      .input('name', sql.NVarChar(100), parsed.data.name)
+      .query(`SELECT id, active FROM fc_pickup_runners WHERE LOWER(name) = LOWER(@name)`);
+
+    if (existing.recordset.length > 0) {
+      const row = existing.recordset[0];
+      if (row.active) {
+        return NextResponse.json({ success: false, error: 'Runner with this name already exists' }, { status: 409 });
+      }
+      // Reactivate
+      await pool
+        .request()
+        .input('id', sql.Int, row.id)
+        .query(`UPDATE fc_pickup_runners SET active = 1, updated_at = GETDATE() WHERE id = @id`);
+      return NextResponse.json({ success: true, data: { id: row.id, name: parsed.data.name, reactivated: true } });
+    }
+
+    const insert = await pool
+      .request()
+      .input('name', sql.NVarChar(100), parsed.data.name)
+      .query(
+        `INSERT INTO fc_pickup_runners (name) OUTPUT INSERTED.id VALUES (@name)`,
+      );
+
+    return NextResponse.json(
+      { success: true, data: { id: insert.recordset[0].id, name: parsed.data.name } },
+      { status: 201 },
+    );
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    console.error('[pickup-runners POST]', error);
+    return NextResponse.json({ success: false, error: 'Failed to add runner' }, { status: 500 });
+  }
+}
