@@ -496,7 +496,7 @@ export default function CommandCenterPage() {
                           <th className="px-3 py-2 text-left label-th">Job Scope</th>
                           <th className="px-3 py-2 text-left label-th">PIC</th>
                           <th className="px-3 py-2 text-left label-th">Pick Up By</th>
-                          <th className="px-3 py-2 text-left label-th w-16">Time</th>
+                          <th className="px-3 py-2 text-left label-th">Repl. Vehicle</th>
                           <th className="px-3 py-2 text-left label-th w-24">Status</th>
                           <th className="px-3 py-2 text-right label-th w-8">
                             <button onClick={() => setAddingSlot(addingSlot === sm.key ? null : sm.key)} className="rounded bg-charcoal text-white px-1.5 py-0.5 text-[10px] font-bold hover:bg-neutral-700" title="Add job">+</button>
@@ -549,7 +549,19 @@ export default function CommandCenterPage() {
                                 <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                                   <PickupByCell value={s(j.pickUpBy)} runners={runners} jobId={j.id} onSave={handleSave} />
                                 </td>
-                                <td className="px-3 py-2 text-neutral-500">{sm.key === 'WAITLIST' ? 'Wait List' : (s(j.jobTime) || '—')}</td>
+                                <td className="px-3 py-2">
+                                  {s(j.replacementVehicle) ? (
+                                    <div className="leading-tight">
+                                      <span className="font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                                      {s(j.replacementVehicleModel) && <span className="block text-[10px] text-neutral-400 truncate max-w-[180px]" title={s(j.replacementVehicleModel)}>{s(j.replacementVehicleModel)}</span>}
+                                      {s(j.rplVehLocation) && <span className="block text-[10px] text-neutral-500">{s(j.rplVehLocation)}</span>}
+                                    </div>
+                                  ) : (
+                                    <a href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`} className="text-[10px] text-neutral-400 hover:text-charcoal transition-colors">
+                                      + Assign
+                                    </a>
+                                  )}
+                                </td>
                                 <td className="px-3 py-2">
                                   <span className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${STATUS_BADGE[j.status] ?? 'bg-neutral-100 text-neutral-600'}`}>
                                     {STATUS_LABEL[j.status] ?? j.status.replace(/_/g, ' ')}

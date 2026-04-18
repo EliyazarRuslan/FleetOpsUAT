@@ -139,8 +139,9 @@ export async function POST(request: NextRequest) {
     });
 
     return setTokenCookie(response, token);
-  } catch {
+  } catch (error) {
     // Never expose internal error details to clients
+    console.error('[login] Error:', error);
     return NextResponse.json(
       { success: false, error: 'An unexpected error occurred' },
       { status: 500 },

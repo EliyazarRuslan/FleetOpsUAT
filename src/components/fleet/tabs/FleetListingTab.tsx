@@ -206,7 +206,8 @@ export default function FleetListingTab() {
         <div className="px-4 py-8"><EmptyState title="No vehicles match" description="Adjust filters." /></div>
       ) : (
         <>
-          <div className="overflow-x-auto">
+          {/* Desktop / Tablet table */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="bg-neutral-50/80">
@@ -371,6 +372,79 @@ export default function FleetListingTab() {
                 })}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile cards */}
+          <div className="md:hidden divide-y divide-neutral-100">
+            {vehicles.map((v) => {
+              const svcBadge = servicingBadge(s(v.servicingOverdue));
+              return (
+                <div
+                  key={v.id}
+                  className="px-4 py-3 space-y-1 cursor-pointer hover:bg-neutral-50/50"
+                  onClick={() => setExpandedId(expandedId === v.id ? null : v.id)}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <svg className={`h-3 w-3 text-neutral-400 transition-transform shrink-0 ${expandedId === v.id ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                        <span className="font-bold text-charcoal text-sm">{s(v.vehicleNumber)}</span>
+                        {s(v.vehicleType) && <span className={`rounded-md px-1 py-0.5 text-[11px] font-semibold ${s(v.vehicleType) === 'PV' ? 'bg-indigo-100 text-indigo-700' : s(v.vehicleType) === 'CV' ? 'bg-teal-100 text-teal-700' : 'bg-neutral-100 text-neutral-600'}`}>{s(v.vehicleType)}</span>}
+                      </span>
+                      <p className="text-xs text-neutral-500 truncate mt-0.5">{s(v.customerName) || '—'}</p>
+                    </div>
+                    {svcBadge && <span className={`rounded px-2 py-0.5 text-[11px] font-semibold shrink-0 ${svcBadge.cls}`}>{svcBadge.text}</span>}
+                  </div>
+                  <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-neutral-500">
+                    {s(v.model) && <span>Model: {s(v.model)}</span>}
+                    {s(v.cceOwner) && <span>CCE: {s(v.cceOwner)}</span>}
+                    {s(v.salesman) && <span>Sales: {s(v.salesman)}</span>}
+                  </div>
+                  {expandedId === v.id && (
+                    <div className="pt-3 space-y-4" onClick={(e) => e.stopPropagation()}>
+                      {/* Operations */}
+                      <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                        <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
+                          <h4 className="text-[11px] font-bold text-charcoal">Operations</h4>
+                        </div>
+                        <div className="px-3 py-2 grid grid-cols-2 gap-2">
+                          <div><span className="text-[11px] text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(v.workshop)} rowId={v.id} field="workshop" onSave={handleSave} /></div></div>
+                          <div><span className="text-[11px] text-neutral-500">Accident To</span><div className="mt-0.5"><EditCell value={s(v.accidentTo)} rowId={v.id} field="accidentTo" onSave={handleSave} /></div></div>
+                          <div><span className="text-[11px] text-neutral-500">Towing Vendor</span><div className="mt-0.5"><EditCell value={s(v.towingVendor)} rowId={v.id} field="towingVendor" onSave={handleSave} /></div></div>
+                          <div><span className="text-[11px] text-neutral-500">Tow Phone</span><div className="mt-0.5"><EditCell value={s(v.towPhone)} rowId={v.id} field="towPhone" onSave={handleSave} /></div></div>
+                        </div>
+                      </div>
+                      {/* Servicing */}
+                      <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                        <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
+                          <h4 className="text-[11px] font-bold text-charcoal">Servicing</h4>
+                        </div>
+                        <div className="px-3 py-2 space-y-2">
+                          <div className="grid grid-cols-2 gap-2 text-xs">
+                            <InfoCell label="Last SVC" value={s(v.lastServicingDate)} />
+                            <InfoCell label="Next SVC" value={s(v.nextServicingDate)} />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div><span className="text-[11px] text-neutral-500">App Booked</span><div className="mt-0.5"><EditCell value={s(v.servicingAppBooked)} rowId={v.id} field="servicingAppBooked" onSave={handleSave} /></div></div>
+                            <div><span className="text-[11px] text-neutral-500">FMP</span><div className="mt-0.5"><EditCell value={s(v.dpsFmp)} rowId={v.id} field="dpsFmp" onSave={handleSave} /></div></div>
+                          </div>
+                        </div>
+                      </div>
+                      {/* Remarks */}
+                      <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                        <div className="bg-neutral-50 px-3 py-1.5 border-b border-neutral-200">
+                          <h4 className="text-[11px] font-bold text-charcoal">Remarks</h4>
+                        </div>
+                        <div className="px-3 py-2 space-y-2">
+                          <div><span className="text-[11px] text-neutral-500 block mb-1">Warranty</span><EditArea value={s(v.warrantyRemarks)} rowId={v.id} field="warrantyRemarks" onSave={handleSave} /></div>
+                          <div><span className="text-[11px] text-neutral-500 block mb-1">User Remarks</span><EditArea value={s(v.userRemarks)} rowId={v.id} field="userRemarks" onSave={handleSave} /></div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           {meta.totalPages > 1 && (

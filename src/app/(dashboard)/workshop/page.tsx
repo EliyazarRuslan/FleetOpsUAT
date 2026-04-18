@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, useId } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 
@@ -55,15 +55,30 @@ export default function WorkshopPage() {
   const [repairType, setRepairType] = useState('SERVICING');
   const [mileageIn, setMileageIn] = useState('');
   const [wsNotes, setWsNotes] = useState('');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const queryClient = useQueryClient();
+  const searchId = useId();
+  const statusFilterId = useId();
+  const wsVehicleId = useId();
+  const wsNameId = useId();
+  const wsRepairTypeId = useId();
+  const wsMileageId = useId();
+  const wsNotesId = useId();
 
+  const trimmedSearch = search.trim();
   const { data, isLoading } = useQuery<{ success: boolean; data: WorkshopJob[] }>({
-    queryKey: ['workshop'],
+    queryKey: ['workshop', trimmedSearch, statusFilter],
     queryFn: async () => {
-      const res = await fetch('/api/workshop');
+      const params = new URLSearchParams();
+      if (trimmedSearch) params.set('q', trimmedSearch);
+      if (statusFilter) params.set('status', statusFilter);
+      // When searching, include completed/cancelled jobs too so users can find any job
+      if (trimmedSearch) params.set('includeCompleted', '1');
+      const qs = params.toString();
+      const res = await fetch(`/api/workshop${qs ? '?' + qs : ''}`);
       return res.json();
     },
-    refetchInterval: 30_000,
   });
 
   const createMutation = useMutation({
@@ -95,13 +110,19 @@ export default function WorkshopPage() {
   });
 
   const jobs = data?.data ?? [];
+  const isFiltering = Boolean(trimmedSearch || statusFilter);
+  const availableStatuses = ['CHECK_IN', 'PENDING', 'ONGOING', 'ADDITIONAL_QUOTE', 'COMPLETED', 'CANCELLED'];
 
   return (
     <div className="space-y-5 animate-fade-in">
       <PageHeader
         eyebrow="Workshop"
         title="Workshop job tracker"
-        description={`${jobs.length} active jobs • 30s auto-refresh`}
+        description={
+          isFiltering
+            ? `${jobs.length} job${jobs.length === 1 ? '' : 's'} match filter`
+            : `${jobs.length} active jobs`
+        }
         actions={
           <button
             onClick={() => setShowCreate(true)}
@@ -111,6 +132,49 @@ export default function WorkshopPage() {
           </button>
         }
       />
+
+      {/* Search + filter toolbar */}
+      <div className="card p-3 flex flex-col sm:flex-row gap-2">
+        <div className="flex-1">
+          <label htmlFor={searchId} className="sr-only">Search</label>
+          <div className="relative">
+            <svg className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+            </svg>
+            <input
+              id={searchId}
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search vehicle, workshop, type, notes…"
+              className="h-10 w-full rounded-xl border border-neutral-200 pl-9 pr-3 text-sm focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-charcoal/10"
+            />
+          </div>
+        </div>
+        <div className="sm:w-48">
+          <label htmlFor={statusFilterId} className="sr-only">Status filter</label>
+          <select
+            id={statusFilterId}
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none"
+          >
+            <option value="">All statuses</option>
+            {availableStatuses.map((s) => (
+              <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>
+            ))}
+          </select>
+        </div>
+        {(search || statusFilter) && (
+          <button
+            type="button"
+            onClick={() => { setSearch(''); setStatusFilter(''); }}
+            className="h-10 rounded-xl border border-neutral-200 px-4 text-xs font-medium text-neutral-600 hover:bg-neutral-50"
+          >
+            Clear
+          </button>
+        )}
+      </div>
 
       {showCreate && (
         <div className="card p-5">
@@ -128,13 +192,28 @@ export default function WorkshopPage() {
             }}
             className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
-            <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="Vehicle plate" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            <input type="text" value={workshopName} onChange={(e) => setWorkshopName(e.target.value)} placeholder="Workshop name" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            <select value={repairType} onChange={(e) => setRepairType(e.target.value)} className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none">
-              {REPAIR_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
-            <input type="number" value={mileageIn} onChange={(e) => setMileageIn(e.target.value)} placeholder="Mileage in" className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            <input type="text" value={wsNotes} onChange={(e) => setWsNotes(e.target.value)} placeholder="Notes (optional)" className="sm:col-span-2 h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            <div>
+              <label htmlFor={wsVehicleId} className="label-th">Vehicle Plate *</label>
+              <input id={wsVehicleId} type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+            </div>
+            <div>
+              <label htmlFor={wsNameId} className="label-th">Workshop Name *</label>
+              <input id={wsNameId} type="text" value={workshopName} onChange={(e) => setWorkshopName(e.target.value)} placeholder="e.g. DPS Pandan" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+            </div>
+            <div>
+              <label htmlFor={wsRepairTypeId} className="label-th">Repair Type</label>
+              <select id={wsRepairTypeId} value={repairType} onChange={(e) => setRepairType(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none">
+                {REPAIR_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor={wsMileageId} className="label-th">Mileage In</label>
+              <input id={wsMileageId} type="number" value={mileageIn} onChange={(e) => setMileageIn(e.target.value)} placeholder="e.g. 50000" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor={wsNotesId} className="label-th">Notes</label>
+              <input id={wsNotesId} type="text" value={wsNotes} onChange={(e) => setWsNotes(e.target.value)} placeholder="Optional remarks" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+            </div>
             <div className="sm:col-span-2 flex gap-2">
               <button type="submit" disabled={createMutation.isPending} className="rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50">
                 {createMutation.isPending ? 'Creating...' : 'Check In'}
@@ -152,19 +231,35 @@ export default function WorkshopPage() {
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
           </div>
         ) : jobs.length === 0 ? (
-          <EmptyState
-            tone="success"
-            title="No active workshop jobs"
-            description="Check in a vehicle to start tracking workshop progress."
-            action={
-              <button
-                onClick={() => setShowCreate(true)}
-                className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
-              >
-                + Check In Vehicle
-              </button>
-            }
-          />
+          isFiltering ? (
+            <EmptyState
+              tone="neutral"
+              title="No matching jobs"
+              description="No workshop jobs match your search. Try different terms or clear the filter."
+              action={
+                <button
+                  onClick={() => { setSearch(''); setStatusFilter(''); }}
+                  className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
+                >
+                  Clear filters
+                </button>
+              }
+            />
+          ) : (
+            <EmptyState
+              tone="success"
+              title="No active workshop jobs"
+              description="Check in a vehicle to start tracking workshop progress."
+              action={
+                <button
+                  onClick={() => setShowCreate(true)}
+                  className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
+                >
+                  + Check In Vehicle
+                </button>
+              }
+            />
+          )
         ) : (
           <>
             {/* Desktop table */}
