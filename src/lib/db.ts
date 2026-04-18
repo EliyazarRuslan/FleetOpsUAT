@@ -15,7 +15,7 @@ function buildConfig(prefix: 'DB' | 'PLATFORM'): sql.config {
     password: process.env[`${prefix}_PASSWORD`],
     port: parseInt(process.env[`${prefix}_PORT`] || '1433'),
     options: {
-      encrypt: true,
+      encrypt: false,
       trustServerCertificate: true,
     },
     pool: {

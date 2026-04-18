@@ -7,9 +7,11 @@
  * Requires DB_SERVER, DB_NAME, DB_USER, DB_PASSWORD in .env.local
  */
 
-import 'dotenv/config';
+import { config as loadEnv } from 'dotenv';
 import sql from 'mssql';
 import bcrypt from 'bcryptjs';
+
+loadEnv({ path: '.env.local' });
 
 const SEED_EMAIL = 'admin@fleetops.local';
 const SEED_PASSWORD = 'FleetOps2026!';
@@ -24,7 +26,7 @@ async function main() {
     password: process.env.DB_PASSWORD,
     port: parseInt(process.env.DB_PORT || '1433'),
     options: {
-      encrypt: true,
+      encrypt: false,
       trustServerCertificate: true,
     },
   };
