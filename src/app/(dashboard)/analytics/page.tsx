@@ -164,7 +164,7 @@ export default function AnalyticsPage() {
   const activeStatuses = analytics.statusBreakdown.reduce((sum, s) => sum + s.count, 0);
 
   return (
-    <div className="space-y-6 animate-fade-in page-standard">
+    <div className="space-y-6 animate-fade-in page-container">
       <PageHeader
         eyebrow="Analytics"
         title="Fleet overview"

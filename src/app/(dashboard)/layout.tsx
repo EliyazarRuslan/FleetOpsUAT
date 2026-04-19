@@ -71,7 +71,7 @@ export default function DashboardLayout({
           </div>
           <div className="flex flex-col items-center gap-2">
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
-            <p className="text-[12px] font-medium uppercase tracking-widest text-neutral-400">
+            <p className="text-xs font-medium uppercase tracking-widest text-neutral-400">
               Loading
             </p>
           </div>

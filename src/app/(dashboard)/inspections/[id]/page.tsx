@@ -273,7 +273,7 @@ export default function InspectionDetailPage() {
             Back to Inspections
           </Link>
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-[26px] font-bold text-neutral-900">Inspection #{data.id}</h1>
+            <h1 className="text-2xl font-bold text-neutral-900">Inspection #{data.id}</h1>
             <Badge variant={typeBadgeVariant[data.inspection_type] || 'default'}>
               {typeLabels[data.inspection_type] || data.inspection_type}
             </Badge>

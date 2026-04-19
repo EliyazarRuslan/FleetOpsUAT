@@ -154,18 +154,18 @@ export default function InspectionsPage() {
       key: 'id',
       header: 'ID',
       sortable: true,
-      render: (row) => <span className="font-bold text-primary text-[14px]">#{row.id}</span>,
+      render: (row) => <span className="font-bold text-primary text-sm">#{row.id}</span>,
     },
     {
       key: 'vehicle_assetnum',
       header: 'Vehicle',
       sortable: true,
-      render: (row) => <span className="font-bold text-[14px]">{row.vehicle_assetnum}</span>,
+      render: (row) => <span className="font-bold text-sm">{row.vehicle_assetnum}</span>,
     },
     {
       key: 'vehicle_regno',
       header: 'Reg No',
-      render: (row) => <span className="text-[14px] font-medium">{row.vehicle_regno || '-'}</span>,
+      render: (row) => <span className="text-sm font-medium">{row.vehicle_regno || '-'}</span>,
     },
     {
       key: 'inspection_type',
@@ -188,24 +188,24 @@ export default function InspectionsPage() {
     {
       key: 'inspector_name',
       header: 'Inspector',
-      render: (row) => <span className="text-[14px] font-medium">{row.inspector_name || '-'}</span>,
+      render: (row) => <span className="text-sm font-medium">{row.inspector_name || '-'}</span>,
     },
     {
       key: 'inspection_date',
       header: 'Date',
       sortable: true,
-      render: (row) => <span className="text-[14px] font-medium">{formatDate(row.inspection_date)}</span>,
+      render: (row) => <span className="text-sm font-medium">{formatDate(row.inspection_date)}</span>,
     },
     {
       key: 'mileage_reading',
       header: 'Mileage',
-      render: (row) => <span className="text-[14px] font-medium">{row.mileage_reading != null ? row.mileage_reading.toLocaleString() : '-'}</span>,
+      render: (row) => <span className="text-sm font-medium">{row.mileage_reading != null ? row.mileage_reading.toLocaleString() : '-'}</span>,
     },
     {
       key: 'damage_count',
       header: 'Damages',
       render: (row) => (
-        <span className={row.damage_count > 0 ? 'text-red-600 font-bold text-[14px]' : 'text-[14px] font-medium'}>
+        <span className={row.damage_count > 0 ? 'text-red-600 font-bold text-sm' : 'text-sm font-medium'}>
           {row.damage_count}
         </span>
       ),
@@ -213,7 +213,7 @@ export default function InspectionsPage() {
     {
       key: 'photo_count',
       header: 'Photos',
-      render: (row) => <span className="text-[14px] font-medium">{row.photo_count}</span>,
+      render: (row) => <span className="text-sm font-medium">{row.photo_count}</span>,
     },
   ];
 
@@ -222,7 +222,7 @@ export default function InspectionsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold text-neutral-900">Inspections</h1>
-        <Button onClick={() => setShowCreate(true)} className="text-[15px] font-bold">New Inspection</Button>
+        <Button onClick={() => setShowCreate(true)} className="text-sm font-bold">New Inspection</Button>
       </div>
 
       {/* Filters */}
@@ -238,15 +238,15 @@ export default function InspectionsPage() {
             options={typeOptions}
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="shrink-0 w-44 text-[14px] font-medium"
+            className="shrink-0 w-44 text-sm font-medium"
           />
           <Select
             options={statusOptions}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="shrink-0 w-44 text-[14px] font-medium"
+            className="shrink-0 w-44 text-sm font-medium"
           />
-          <Button variant="secondary" onClick={handleSearch} className="shrink-0 text-[15px] font-bold">
+          <Button variant="secondary" onClick={handleSearch} className="shrink-0 text-sm font-bold">
             Search
           </Button>
         </div>
@@ -269,8 +269,8 @@ export default function InspectionsPage() {
           <div className="rounded-2xl">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="font-bold text-primary text-[15px]">#{row.id}</p>
-                <p className="text-[13px] font-medium text-neutral-500 mt-0.5">{row.vehicle_regno || row.vehicle_assetnum}</p>
+                <p className="font-bold text-primary text-sm">#{row.id}</p>
+                <p className="text-xs font-medium text-neutral-500 mt-0.5">{row.vehicle_regno || row.vehicle_assetnum}</p>
               </div>
               <Badge variant={statusBadgeVariant[row.status] || 'default'}>
                 {statusLabels[row.status] || row.status}
@@ -280,10 +280,10 @@ export default function InspectionsPage() {
               <Badge variant={typeBadgeVariant[row.inspection_type] || 'default'}>
                 {typeLabels[row.inspection_type] || row.inspection_type}
               </Badge>
-              <span className="text-[13px] font-medium text-neutral-500">{formatDate(row.inspection_date)}</span>
+              <span className="text-xs font-medium text-neutral-500">{formatDate(row.inspection_date)}</span>
             </div>
             {row.inspector_name && (
-              <p className="text-[13px] font-bold text-neutral-400 mt-1">Inspector: {row.inspector_name}</p>
+              <p className="text-xs font-bold text-neutral-400 mt-1">Inspector: {row.inspector_name}</p>
             )}
           </div>
         )}
@@ -362,7 +362,7 @@ function CreateInspectionModal({
     <Modal open={true} onClose={onClose} title="New Inspection" size="md">
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-[15px] font-medium text-red-700">
+          <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-sm font-medium text-red-700">
             {error}
           </div>
         )}
@@ -373,7 +373,7 @@ function CreateInspectionModal({
           value={form.vehicle_regno}
           onChange={(e) => setForm({ ...form, vehicle_regno: e.target.value.toUpperCase() })}
           placeholder="e.g. SBA1234A"
-          className="text-[14px] font-medium"
+          className="text-sm font-medium"
         />
 
         <Select
@@ -386,7 +386,7 @@ function CreateInspectionModal({
             { label: 'Post-Return', value: 'post_return' },
             { label: 'Ad-Hoc', value: 'ad_hoc' },
           ]}
-          className="text-[14px] font-medium"
+          className="text-sm font-medium"
         />
 
         <Input
@@ -395,14 +395,14 @@ function CreateInspectionModal({
           onChange={(e) => setForm({ ...form, booking_id: e.target.value })}
           placeholder="Optional"
           hint="Leave empty for standalone inspection"
-          className="text-[14px] font-medium"
+          className="text-sm font-medium"
         />
 
         <div className="flex gap-3 justify-end pt-2">
-          <Button variant="outline" onClick={onClose} type="button" className="text-[15px] font-bold">
+          <Button variant="outline" onClick={onClose} type="button" className="text-sm font-bold">
             Cancel
           </Button>
-          <Button type="submit" loading={submitting} className="text-[15px] font-bold">
+          <Button type="submit" loading={submitting} className="text-sm font-bold">
             Create
           </Button>
         </div>

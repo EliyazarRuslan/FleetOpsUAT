@@ -126,7 +126,7 @@ export default function QuotationsPage() {
   };
 
   return (
-    <div className="space-y-5 animate-fade-in page-standard">
+    <div className="space-y-5 animate-fade-in page-container">
       <PageHeader
         eyebrow="Finance"
         title="Quotations"
@@ -170,18 +170,18 @@ export default function QuotationsPage() {
         <>
           {/* Desktop table */}
           <div className="hidden md:block bg-white rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03]">
-            <table className="w-full text-[15px]">
+            <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-neutral-100 bg-neutral-50/80">
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">Ref</th>
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">Customer</th>
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">Vehicle</th>
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">WO#</th>
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">Items</th>
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">Total</th>
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">Status</th>
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">Created</th>
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">Actions</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Ref</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Customer</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Vehicle</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">WO#</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Items</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Total</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Status</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Created</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -190,11 +190,11 @@ export default function QuotationsPage() {
                     <td className="px-4 py-3 font-bold text-primary">{q.quotation_ref}</td>
                     <td className="px-4 py-3 text-neutral-700 font-medium">{q.customer_name || '-'}</td>
                     <td className="px-4 py-3 text-neutral-600">{q.vehicle_regno || '-'}</td>
-                    <td className="px-4 py-3 text-neutral-600 font-mono text-[13px]">{q.wo_num || '-'}</td>
+                    <td className="px-4 py-3 text-neutral-600 font-mono text-xs">{q.wo_num || '-'}</td>
                     <td className="px-4 py-3 text-neutral-600 text-center">{q.item_count}</td>
                     <td className="px-4 py-3 text-neutral-700 font-semibold">{formatCurrency(q.total_amount)}</td>
                     <td className="px-4 py-3"><StatusBadge status={q.status.toUpperCase()} /></td>
-                    <td className="px-4 py-3 text-neutral-600 font-mono text-[13px]">{formatDate(q.created_at)}</td>
+                    <td className="px-4 py-3 text-neutral-600 font-mono text-xs">{formatDate(q.created_at)}</td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1.5">
                         {['draft', 'sent'].includes(q.status) && (
@@ -214,7 +214,7 @@ export default function QuotationsPage() {
                   </tr>
                 ))}
                 {quotations.length === 0 && (
-                  <tr><td colSpan={9} className="px-4 py-12 text-center text-neutral-400 text-[15px] font-medium">
+                  <tr><td colSpan={9} className="px-4 py-12 text-center text-neutral-400 text-sm font-medium">
                     <div className="flex flex-col items-center gap-2">
                       <svg className="w-8 h-8 text-neutral-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -230,7 +230,7 @@ export default function QuotationsPage() {
           {/* Mobile: card list */}
           <div className="md:hidden space-y-3">
             {quotations.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-neutral-200 px-4 py-12 text-center text-[15px] font-medium text-neutral-400">
+              <div className="bg-white rounded-2xl border border-neutral-200 px-4 py-12 text-center text-sm font-medium text-neutral-400">
                 No quotations found.
               </div>
             ) : (
@@ -238,18 +238,18 @@ export default function QuotationsPage() {
                 <div key={q.id} className="bg-white rounded-2xl border border-neutral-200/80 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-bold text-primary text-[15px]">{q.quotation_ref}</p>
-                      <p className="text-[13px] font-medium text-neutral-600 mt-0.5">{q.customer_name || 'No customer'}</p>
+                      <p className="font-bold text-primary text-sm">{q.quotation_ref}</p>
+                      <p className="text-xs font-medium text-neutral-600 mt-0.5">{q.customer_name || 'No customer'}</p>
                     </div>
                     <StatusBadge status={q.status.toUpperCase()} />
                   </div>
-                  <div className="mt-2 flex items-center gap-3 text-[13px] font-medium text-neutral-500">
+                  <div className="mt-2 flex items-center gap-3 text-xs font-medium text-neutral-500">
                     <span>{q.vehicle_regno || '-'}</span>
                     {q.wo_num && <><span className="text-neutral-300">|</span><span>WO: {q.wo_num}</span></>}
                   </div>
                   <div className="mt-2 flex items-center justify-between">
-                    <span className="text-[15px] font-bold text-neutral-900">{formatCurrency(q.total_amount)}</span>
-                    <span className="text-[12px] text-neutral-400">{q.item_count} item{q.item_count !== 1 ? 's' : ''}</span>
+                    <span className="text-sm font-bold text-neutral-900">{formatCurrency(q.total_amount)}</span>
+                    <span className="text-xs text-neutral-400">{q.item_count} item{q.item_count !== 1 ? 's' : ''}</span>
                   </div>
                   {['draft', 'sent'].includes(q.status) && (
                     <div className="mt-3 flex gap-2 border-t border-neutral-100 pt-3">
@@ -272,7 +272,7 @@ export default function QuotationsPage() {
 
       <FAB label="New Quotation" onClick={() => setShowCreate(true)} />
 
-      <Dialog open={!!rejectDialog} onClose={() => { setRejectDialog(null); setRejectReason(''); }} size="sm">
+      <Dialog isOpen={!!rejectDialog} onClose={() => { setRejectDialog(null); setRejectReason(''); }} size="sm">
         <div className="p-5 space-y-4">
           <div>
             <h3 className="text-base font-semibold text-charcoal">Reject Quotation</h3>
@@ -359,7 +359,7 @@ function CreateQuotationForm({ onClose, onCreated }: { onClose: () => void; onCr
       {/* Line Items */}
       <div className="border-t border-neutral-100 pt-4">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-[14px] font-bold text-neutral-700">Line Items</h3>
+          <h3 className="text-sm font-bold text-neutral-700">Line Items</h3>
           <Button type="button" variant="ghost" size="compact" onClick={addItem}>
             + Add Item
           </Button>
@@ -406,7 +406,7 @@ function CreateQuotationForm({ onClose, onCreated }: { onClose: () => void; onCr
         </div>
 
         {/* Totals */}
-        <div className="mt-4 flex flex-col items-end gap-1 text-[14px]">
+        <div className="mt-4 flex flex-col items-end gap-1 text-sm">
           <div className="flex gap-8"><span className="text-neutral-500 font-medium">Subtotal:</span><span className="font-bold text-neutral-700 w-28 text-right">{formatCurrency(subtotal)}</span></div>
           <div className="flex gap-8"><span className="text-neutral-500 font-medium">Tax (9%):</span><span className="font-bold text-neutral-700 w-28 text-right">{formatCurrency(tax)}</span></div>
           <div className="flex gap-8 border-t border-neutral-200 pt-1 mt-1"><span className="text-neutral-900 font-bold">Total:</span><span className="font-bold text-neutral-900 w-28 text-right">{formatCurrency(total)}</span></div>
@@ -416,7 +416,7 @@ function CreateQuotationForm({ onClose, onCreated }: { onClose: () => void; onCr
       <Textarea label="Notes" rows={3} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="Additional notes..." />
 
       {formError && (
-        <p className="text-[13px] font-medium text-red-600">{formError}</p>
+        <p className="text-xs font-medium text-red-600">{formError}</p>
       )}
 
       <div className="flex gap-3 justify-end pt-3 border-t border-neutral-100">

@@ -115,7 +115,7 @@ export default function IncentivesPage() {
   const formatStatus = (s: string) => s.replace(/_/g, ' ').toUpperCase();
 
   return (
-    <div className="space-y-5 animate-fade-in page-standard">
+    <div className="space-y-5 animate-fade-in page-container">
       <PageHeader
         eyebrow="Finance"
         title="Incentives"
