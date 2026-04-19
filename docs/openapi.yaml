@@ -1,0 +1,1545 @@
+openapi: 3.1.0
+info:
+  title: FleetOps Command Center API
+  version: 1.0.0
+  description: |
+    REST API for the FleetOps Command Center platform operated by Goldbell Commercial Rental (GBCR).
+    Covers vehicle fleet management, dispatch operations, breakdown response, workshop tracking,
+    inspections, servicing schedules, customer management, and real-time wallboard data.
+
+    All authenticated endpoints require a valid JWT bearer token obtained via `POST /api/auth/login`.
+    The token is set as an HTTP-only cookie (`fleetops_token`) and also accepted via the
+    `Authorization: Bearer <token>` header.
+  contact:
+    name: FleetOps Engineering
+    email: fleetops-eng@goldbell.com.sg
+
+servers:
+  - url: http://localhost:3000
+    description: Local development
+  - url: https://fleetops.goldbell.com.sg
+    description: Production
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Auth
+    description: Authentication and user session management
+  - name: Fleet
+    description: Vehicle registry, fleet listing, and inline editing
+  - name: Jobs
+    description: Job creation, scheduling, and dispatch operations
+  - name: Breakdowns
+    description: Breakdown case reporting and recovery workflow
+  - name: Workshop
+    description: Workshop check-in, quotation, repair tracking
+  - name: Command Center
+    description: Real-time wallboard data aggregation
+  - name: Customers
+    description: Customer registry and agreement lookup
+  - name: Servicing
+    description: Vehicle servicing schedules and alert levels
+  - name: Audit
+    description: Change audit trail with field-level diffs
+
+paths:
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate user
+      description: |
+        Validates email/password credentials against the `users` table.
+        Returns user profile data and sets an HTTP-only JWT cookie.
+        Rate-limited by IP address and by email address to prevent brute-force attacks.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 255
+                  example: dispatch@goldbell.com.sg
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+      responses:
+        '200':
+          description: Authentication successful
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: HTTP-only JWT cookie (`fleetops_token`)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/SafeUser'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Account disabled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: Get current user
+      description: Returns the profile of the currently authenticated user. Never exposes password_hash.
+      responses:
+        '200':
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/SafeUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: User not found (deleted or deactivated after token was issued)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/fleet:
+    get:
+      tags: [Fleet]
+      summary: List vehicles
+      description: |
+        Returns the fleet listing from `fc_fleet_listing` with support for text search,
+        vehicle type filtering, CCE owner filtering, and servicing overdue filtering.
+        Results are paginated.
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - name: type
+          in: query
+          description: Filter by vehicle type
+          schema:
+            type: string
+            example: Electrical
+        - name: cce
+          in: query
+          description: Filter by CCE owner name (partial match)
+          schema:
+            type: string
+        - name: overdue
+          in: query
+          description: Filter for overdue servicing vehicles
+          schema:
+            type: string
+            enum: [servicing]
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated vehicle list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/FleetVehicle'
+                      meta:
+                        $ref: '#/components/schemas/PaginationMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/fleet/{id}:
+    get:
+      tags: [Fleet]
+      summary: Get vehicle detail
+      description: |
+        Returns full vehicle detail including current status, allowed transitions,
+        open breakdowns, active replacements, servicing history, and recent events.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Vehicle CUID
+      responses:
+        '200':
+          description: Vehicle detail with related records
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/VehicleDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Vehicle not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    patch:
+      tags: [Fleet]
+      summary: Update vehicle (inline edit)
+      description: |
+        Inline field editing for fleet listing. Editable fields include CCE owner,
+        workshop preference, towing vendor, remarks, and date fields.
+        Field-level permissions are enforced based on the user's role.
+        All changes are logged to the audit trail.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id:
+                  type: string
+                  description: Vehicle row ID (must match path parameter)
+                cceOwner:
+                  type: string
+                  nullable: true
+                backupCce:
+                  type: string
+                  nullable: true
+                workshop:
+                  type: string
+                  nullable: true
+                accidentTo:
+                  type: string
+                  nullable: true
+                towingVendor:
+                  type: string
+                  nullable: true
+                towPhone:
+                  type: string
+                  nullable: true
+                vepInstall:
+                  type: string
+                  nullable: true
+                remarks1:
+                  type: string
+                  nullable: true
+                remarks2:
+                  type: string
+                  nullable: true
+                userRemarks:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: Updated vehicle row
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/FleetVehicle'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Field-level permission denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/jobs:
+    get:
+      tags: [Jobs]
+      summary: List jobs
+      description: |
+        Returns jobs with optional date and status filtering. Includes linked
+        source and replacement vehicle info. Results are paginated.
+      parameters:
+        - name: date
+          in: query
+          description: Filter by scheduled date (ISO 8601 date, e.g. 2026-04-18)
+          schema:
+            type: string
+            format: date
+        - name: status
+          in: query
+          description: Filter by job status
+          schema:
+            type: string
+            enum: [PENDING, IN_PROGRESS, COMPLETED, CANCELLED, PENDING_QC]
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated job list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Job'
+                      meta:
+                        $ref: '#/components/schemas/PaginationMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags: [Jobs]
+      summary: Create job
+      description: |
+        Creates a new dispatch job. Resolves vehicle numbers to IDs internally.
+        Logs a vehicle event if a source vehicle is linked. Pushes a real-time
+        `job:created` socket event.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateJob'
+      responses:
+        '201':
+          description: Job created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/Job'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/breakdowns:
+    get:
+      tags: [Breakdowns]
+      summary: List breakdown cases
+      description: |
+        Returns breakdown cases with optional status filtering. By default returns
+        only OPEN cases unless `includeResolved=true` is passed.
+        Includes computed `minutesSinceReport` for each case.
+      parameters:
+        - name: status
+          in: query
+          description: Filter by case status
+          schema:
+            type: string
+            enum: [OPEN, RESOLVED, CANCELLED]
+        - name: includeResolved
+          in: query
+          description: Include resolved cases (default false)
+          schema:
+            type: string
+            enum: ['true', 'false']
+      responses:
+        '200':
+          description: List of breakdown cases
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/BreakdownCase'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags: [Breakdowns]
+      summary: Report breakdown
+      description: |
+        Creates a new breakdown case for a vehicle. Automatically determines urgency
+        based on severity and tow requirement. Sets the vehicle status to BREAKDOWN.
+        Pushes a real-time `breakdown:new` socket event.
+        Auto-populates CCE from the fleet listing if available.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBreakdown'
+      responses:
+        '201':
+          description: Breakdown case created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/BreakdownCase'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Vehicle not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/workshop:
+    get:
+      tags: [Workshop]
+      summary: List workshop jobs
+      description: |
+        Returns workshop jobs with optional status, workshop name, and text search
+        filtering. Excludes COMPLETED and CANCELLED jobs by default unless
+        `includeCompleted=1` is passed. Includes computed `daysInWorkshop`.
+      parameters:
+        - name: status
+          in: query
+          description: Filter by workshop job status
+          schema:
+            type: string
+            enum: [CHECK_IN, PENDING, ONGOING, ADDITIONAL_QUOTE, COMPLETED, CANCELLED]
+        - name: workshop
+          in: query
+          description: Filter by workshop name (partial match)
+          schema:
+            type: string
+        - $ref: '#/components/parameters/SearchQuery'
+        - name: includeCompleted
+          in: query
+          description: Include completed/cancelled jobs
+          schema:
+            type: string
+            enum: ['0', '1']
+      responses:
+        '200':
+          description: List of workshop jobs
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/WorkshopJob'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags: [Workshop]
+      summary: Check in vehicle to workshop
+      description: |
+        Creates a workshop job and transitions the vehicle status to WORKSHOP.
+        Prevents duplicate active jobs for the same vehicle at the same workshop.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkshopJob'
+      responses:
+        '201':
+          description: Workshop job created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/WorkshopJob'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Vehicle not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Duplicate active job at same workshop
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/command-center:
+    get:
+      tags: [Command Center]
+      summary: Get wallboard data
+      description: |
+        Aggregates all command center data in a single request: hero metrics,
+        dispatch pulse (today's jobs), breakdown desk, replacement pool summary,
+        exception queue, live feed, and pending CCE cases.
+        All sub-queries run in parallel for performance.
+      responses:
+        '200':
+          description: Full command center dataset
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/CommandCenterData'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/customers:
+    get:
+      tags: [Customers]
+      summary: List customers
+      description: |
+        Returns customers from `fc_customers` with text search across customer name
+        and code. Includes agreement count, salesman, and date ranges. Paginated.
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated customer list
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Customer'
+                      meta:
+                        $ref: '#/components/schemas/PaginationMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/servicing:
+    get:
+      tags: [Servicing]
+      summary: List servicing schedules
+      description: |
+        Returns vehicle servicing records with computed alert levels (NOT_DUE,
+        DUE_SOON, SERVICING_DUE, OVERDUE). Can be filtered by alert level.
+        Includes summary counts for each alert level.
+      parameters:
+        - name: level
+          in: query
+          description: Filter by servicing alert level
+          schema:
+            type: string
+            enum: [NOT_DUE, DUE_SOON, SERVICING_DUE, OVERDUE]
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated servicing records with alert levels
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ServicingRecord'
+                      summary:
+                        type: object
+                        properties:
+                          NOT_DUE:
+                            type: integer
+                          DUE_SOON:
+                            type: integer
+                          SERVICING_DUE:
+                            type: integer
+                          OVERDUE:
+                            type: integer
+                      meta:
+                        $ref: '#/components/schemas/PaginationMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/audit:
+    get:
+      tags: [Audit]
+      summary: Query audit log
+      description: |
+        Returns audit trail entries from `fc_audit_log` with filtering by module,
+        user ID, and text search. Results ordered by most recent first.
+      parameters:
+        - name: module
+          in: query
+          description: Filter by module name
+          schema:
+            type: string
+            example: fleet-listing
+        - name: userId
+          in: query
+          description: Filter by user who made the change
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: Paginated audit log entries
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/AuditEntry'
+                      meta:
+                        $ref: '#/components/schemas/PaginationMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from POST /api/auth/login (also accepted via fleetops_token cookie)
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: Page number (1-based)
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      description: Items per page
+      schema:
+        type: integer
+        minimum: 10
+        maximum: 200
+        default: 50
+    SearchQuery:
+      name: q
+      in: query
+      description: Free-text search query
+      schema:
+        type: string
+        maxLength: 100
+
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error: Not authenticated
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error: Invalid email or password format
+    RateLimited:
+      description: Too many requests
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Seconds until rate limit resets
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error: Too many login attempts. Try again later.
+
+  schemas:
+    ApiResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          description: Response payload (null on error)
+        error:
+          type: string
+          nullable: true
+          description: Error message (null on success)
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    ErrorResponse:
+      type: object
+      required: [success, error]
+      properties:
+        success:
+          type: boolean
+          const: false
+        error:
+          type: string
+
+    PaginationMeta:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Total number of records matching the query
+        page:
+          type: integer
+          description: Current page number
+        limit:
+          type: integer
+          description: Items per page
+        totalPages:
+          type: integer
+          description: Total number of pages
+
+    SafeUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        branch_id:
+          type: integer
+          nullable: true
+        status:
+          type: string
+          enum: [active, inactive, suspended]
+        must_change_password:
+          type: boolean
+        last_login_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    Role:
+      type: string
+      enum:
+        - super_admin
+        - branch_manager
+        - customer_service
+        - rental_officer
+        - inspector
+        - driver
+        - finance
+        - recovery_team
+        - traffic_controller
+        - workshop_staff
+        - wash_vendor
+        - cce
+
+    FleetVehicle:
+      type: object
+      properties:
+        id:
+          type: string
+        vehicleNumber:
+          type: string
+          example: SJK1234A
+        customerName:
+          type: string
+          nullable: true
+        model:
+          type: string
+          example: Toyota Hiace
+        cceOwner:
+          type: string
+          nullable: true
+        backupCce:
+          type: string
+          nullable: true
+        salesman:
+          type: string
+          nullable: true
+        workshop:
+          type: string
+          nullable: true
+        vehicleType:
+          type: string
+          nullable: true
+        regDate:
+          type: string
+          nullable: true
+        contractEndDate:
+          type: string
+          nullable: true
+        avpDueDate:
+          type: string
+          nullable: true
+        ltaOpenDate:
+          type: string
+          nullable: true
+        ltaDueDate:
+          type: string
+          nullable: true
+        servicingIntervalMonths:
+          type: integer
+          nullable: true
+        servicingIntervalKm:
+          type: integer
+          nullable: true
+        servicingOverdue:
+          type: string
+          nullable: true
+        lastServicingDate:
+          type: string
+          nullable: true
+        nextServicingDate:
+          type: string
+          nullable: true
+        towingVendor:
+          type: string
+          nullable: true
+        towPhone:
+          type: string
+          nullable: true
+        accidentTo:
+          type: string
+          nullable: true
+        vepInstall:
+          type: string
+          nullable: true
+        withCarTrack:
+          type: string
+          nullable: true
+        remarks1:
+          type: string
+          nullable: true
+        remarks2:
+          type: string
+          nullable: true
+        userRemarks:
+          type: string
+          nullable: true
+
+    VehicleDetail:
+      type: object
+      description: Extended vehicle record with related entities
+      properties:
+        id:
+          type: string
+        vehicleNumber:
+          type: string
+        model:
+          type: string
+        vehicleType:
+          type: string
+          nullable: true
+        vehicleClass:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        cceOwner:
+          type: string
+          nullable: true
+        customerName:
+          type: string
+          nullable: true
+        currentStatus:
+          type: object
+          nullable: true
+          properties:
+            code:
+              type: string
+              example: AVAILABLE
+            dateOut:
+              type: string
+              format: date-time
+              nullable: true
+            workshopName:
+              type: string
+              nullable: true
+        allowedTransitions:
+          type: array
+          items:
+            type: string
+          example: [WORKSHOP, BREAKDOWN, REPLACEMENT_OUT]
+        daysOut:
+          type: integer
+          nullable: true
+          description: Days since vehicle left AVAILABLE status
+        statuses:
+          type: array
+          items:
+            type: object
+        breakdownCases:
+          type: array
+          items:
+            type: object
+        servicing:
+          type: array
+          items:
+            type: object
+        vehicleEvents:
+          type: array
+          items:
+            type: object
+
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+        jobType:
+          $ref: '#/components/schemas/JobType'
+        status:
+          type: string
+          enum: [PENDING, IN_PROGRESS, COMPLETED, CANCELLED, PENDING_QC]
+        priority:
+          type: string
+          enum: [NORMAL, HIGH, URGENT]
+        title:
+          type: string
+        driverType:
+          type: string
+          nullable: true
+          enum: [DRIVER, SELF_DRIVE, TOW, WORKSHOP_STAFF]
+        scheduledStartAt:
+          type: string
+          format: date-time
+          nullable: true
+        scheduledEndAt:
+          type: string
+          format: date-time
+          nullable: true
+        branchCode:
+          type: string
+          nullable: true
+        coordinatorName:
+          type: string
+          nullable: true
+        sourceVehicleId:
+          type: string
+          nullable: true
+        replacementVehicleId:
+          type: string
+          nullable: true
+        createdByUserId:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        sourceVehicle:
+          type: object
+          nullable: true
+          properties:
+            vehicleNumber:
+              type: string
+            model:
+              type: string
+        replacementVehicle:
+          type: object
+          nullable: true
+          properties:
+            vehicleNumber:
+              type: string
+            model:
+              type: string
+
+    JobType:
+      type: string
+      enum:
+        - OPEN_RENTAL
+        - CLOSE_RENTAL
+        - REPLACEMENT_DELIVERY
+        - WORKSHOP_SEND
+        - LTA_INSPECTION
+        - SERVICING
+        - BREAKDOWN_RESPONSE
+        - RECOVERY
+        - WASH
+        - EXCHANGE
+        - TEST_DRIVE
+        - AD_HOC
+        - DETAILING
+        - QC_INSPECTION
+        - COLLECTION
+        - DELIVERY
+        - REPLACEMENT
+
+    CreateJob:
+      type: object
+      required: [jobType, title]
+      properties:
+        jobType:
+          $ref: '#/components/schemas/JobType'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 255
+        sourceVehicleNumber:
+          type: string
+          maxLength: 50
+          description: Vehicle number (resolved to ID server-side)
+        replacementVehicleNumber:
+          type: string
+          maxLength: 50
+        scheduledStartAt:
+          type: string
+          format: date-time
+        scheduledEndAt:
+          type: string
+          format: date-time
+        coordinatorName:
+          type: string
+          maxLength: 255
+        branchCode:
+          type: string
+          maxLength: 50
+        priority:
+          type: string
+          enum: [NORMAL, HIGH, URGENT]
+          default: NORMAL
+        driverType:
+          type: string
+          enum: [DRIVER, SELF_DRIVE, TOW, WORKSHOP_STAFF]
+
+    BreakdownCase:
+      type: object
+      properties:
+        id:
+          type: string
+        vehicleId:
+          type: string
+        status:
+          type: string
+          enum: [OPEN, RESOLVED, CANCELLED]
+        severity:
+          type: string
+          enum: [NORMAL, HIGH, CRITICAL]
+        summary:
+          type: string
+        location:
+          type: string
+          nullable: true
+        towRequired:
+          type: boolean
+        workshopName:
+          type: string
+          nullable: true
+        urgency:
+          type: string
+          nullable: true
+          enum: [URGENT, NON_URGENT]
+        recoveryStatus:
+          type: string
+          nullable: true
+          enum: [DISPATCHED, ONSITE, RECOVERED, CANCELLED]
+        customerName:
+          type: string
+          nullable: true
+        customerPhone:
+          type: string
+          nullable: true
+        claimType:
+          type: string
+          nullable: true
+          enum: [OWN_DAMAGE, THIRD_PARTY]
+        assignedCce:
+          type: string
+          nullable: true
+        reportedAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        minutesSinceReport:
+          type: integer
+          description: Computed field — minutes since the breakdown was reported
+        vehicle:
+          type: object
+          properties:
+            vehicleNumber:
+              type: string
+            model:
+              type: string
+            cceOwner:
+              type: string
+              nullable: true
+        reportedByUser:
+          type: object
+          nullable: true
+          properties:
+            fullName:
+              type: string
+        assignedToUser:
+          type: object
+          nullable: true
+          properties:
+            fullName:
+              type: string
+
+    CreateBreakdown:
+      type: object
+      required: [vehicleNumber, summary]
+      properties:
+        vehicleNumber:
+          type: string
+          minLength: 1
+          maxLength: 50
+        summary:
+          type: string
+          minLength: 1
+          maxLength: 500
+        severity:
+          type: string
+          enum: [NORMAL, HIGH, CRITICAL]
+          default: NORMAL
+        location:
+          type: string
+          maxLength: 255
+        towRequired:
+          type: boolean
+          default: false
+        workshopName:
+          type: string
+          maxLength: 255
+        urgency:
+          type: string
+          enum: [URGENT, NON_URGENT]
+        customerName:
+          type: string
+          maxLength: 255
+        customerPhone:
+          type: string
+          maxLength: 50
+        towVendor:
+          type: string
+          maxLength: 255
+        claimType:
+          type: string
+          enum: [OWN_DAMAGE, THIRD_PARTY]
+
+    WorkshopJob:
+      type: object
+      properties:
+        id:
+          type: string
+        vehicleId:
+          type: string
+        workshopName:
+          type: string
+        workOrderNumber:
+          type: string
+          nullable: true
+        repairType:
+          type: string
+          enum: [SERVICING, ACCIDENT_REPAIR, LTA_INSPECTION, GENERAL_REPAIR, BODY_WORK]
+        status:
+          type: string
+          enum: [CHECK_IN, PENDING, ONGOING, ADDITIONAL_QUOTE, COMPLETED, CANCELLED]
+        mileageIn:
+          type: integer
+          nullable: true
+        mileageOut:
+          type: integer
+          nullable: true
+        quotationAmount:
+          type: number
+          nullable: true
+        quotationStatus:
+          type: string
+          nullable: true
+          enum: [PENDING, APPROVED, REJECTED]
+        quotationNotes:
+          type: string
+          nullable: true
+        estimatedReadyAt:
+          type: string
+          format: date-time
+          nullable: true
+        checkedInAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        daysInWorkshop:
+          type: integer
+          description: Computed field — days since check-in
+        vehicle:
+          type: object
+          properties:
+            vehicleNumber:
+              type: string
+            model:
+              type: string
+            vehicleType:
+              type: string
+              nullable: true
+            cceOwner:
+              type: string
+              nullable: true
+        createdBy:
+          type: object
+          nullable: true
+          properties:
+            fullName:
+              type: string
+
+    CreateWorkshopJob:
+      type: object
+      required: [vehicleNumber, workshopName]
+      properties:
+        vehicleNumber:
+          type: string
+          minLength: 1
+          maxLength: 50
+        workshopName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        repairType:
+          type: string
+          enum: [SERVICING, ACCIDENT_REPAIR, LTA_INSPECTION, GENERAL_REPAIR, BODY_WORK]
+          default: SERVICING
+        mileageIn:
+          type: integer
+          minimum: 1
+        estimatedReadyAt:
+          type: string
+          format: date-time
+        notes:
+          type: string
+          maxLength: 1000
+        jobId:
+          type: string
+          maxLength: 100
+          description: Optional link to a dispatch job
+
+    CommandCenterData:
+      type: object
+      properties:
+        heroMetrics:
+          type: array
+          items:
+            type: object
+            properties:
+              label:
+                type: string
+                example: Jobs Planned
+              value:
+                type: integer
+              detail:
+                type: string
+                example: 2 unslotted
+              tone:
+                type: string
+                enum: [neutral, ready, critical, warning]
+        dispatchPulse:
+          type: array
+          description: Today's scheduled jobs
+          items:
+            type: object
+            properties:
+              jobId:
+                type: string
+              window:
+                type: string
+                example: '08:30'
+              job:
+                type: string
+              vehicle:
+                type: string
+              customer:
+                type: string
+              owner:
+                type: string
+              status:
+                type: string
+        breakdownDesk:
+          type: array
+          description: Open breakdown cases
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              vehicle:
+                type: string
+              issue:
+                type: string
+              severity:
+                type: string
+              action:
+                type: string
+              eta:
+                type: string
+        replacementPool:
+          type: array
+          description: Replacement vehicle availability summary
+          items:
+            type: object
+            properties:
+              label:
+                type: string
+              count:
+                type: integer
+              note:
+                type: string
+        exceptionQueue:
+          type: array
+          description: Open exceptions grouped by type
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              title:
+                type: string
+              count:
+                type: integer
+              description:
+                type: string
+        liveFeed:
+          type: array
+          description: Recent vehicle events
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              timestamp:
+                type: string
+              summary:
+                type: string
+        pendingCce:
+          type: array
+          description: Open cases needing CCE attention
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              type:
+                type: string
+              vehicleNumber:
+                type: string
+              cceOwner:
+                type: string
+                nullable: true
+              summary:
+                type: string
+              severity:
+                type: string
+        refreshedAt:
+          type: string
+          format: date-time
+
+    Customer:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          example: CUST001
+        name:
+          type: string
+        address:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        agreementCount:
+          type: integer
+        agreementList:
+          type: string
+          nullable: true
+        earliestStart:
+          type: string
+          nullable: true
+        latestEnd:
+          type: string
+          nullable: true
+        salesman:
+          type: string
+          nullable: true
+
+    ServicingRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        vehicleId:
+          type: string
+        vehicleNumber:
+          type: string
+        model:
+          type: string
+        vehicleType:
+          type: string
+          nullable: true
+        cceOwner:
+          type: string
+          nullable: true
+        intervalMonths:
+          type: integer
+          nullable: true
+        intervalKm:
+          type: integer
+          nullable: true
+        lastServiceDate:
+          type: string
+          format: date-time
+          nullable: true
+        lastServiceKm:
+          type: integer
+          nullable: true
+        nextServiceDate:
+          type: string
+          format: date-time
+        nextServiceKm:
+          type: integer
+          nullable: true
+        workshopName:
+          type: string
+          nullable: true
+        alert:
+          type: object
+          properties:
+            level:
+              type: string
+              enum: [NOT_DUE, DUE_SOON, SERVICING_DUE, OVERDUE]
+            label:
+              type: string
+            daysUntilDue:
+              type: integer
+
+    AuditEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        user_email:
+          type: string
+        user_name:
+          type: string
+        action:
+          type: string
+          example: UPDATE
+        module:
+          type: string
+          example: fleet-listing
+        record_table:
+          type: string
+          example: fc_fleet_listing
+        record_id:
+          type: string
+        field_name:
+          type: string
+          nullable: true
+        old_value:
+          type: string
+          nullable: true
+        new_value:
+          type: string
+          nullable: true
+        summary:
+          type: string
+        created_at:
+          type: string
+          format: date-time
