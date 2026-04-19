@@ -290,7 +290,8 @@ export default function CommandCenterPage() {
       if (!res.ok) throw new Error('Failed to load');
       return res.json();
     },
-    refetchInterval: 15_000,
+    refetchInterval: 60_000,
+    staleTime: 10_000,
   });
 
   const { data: runnersData } = useQuery<{ success: boolean; data: { id: number; name: string }[] }>({

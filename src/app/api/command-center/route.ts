@@ -12,6 +12,12 @@ import type {
   LiveFeedEvent,
 } from '@/types/command-center';
 
+/**
+ * HOT PATH — Command Center dashboard data.
+ * This endpoint is polled every 60s as a fallback and invalidated
+ * in real-time via Socket.io events. Monitor latency closely;
+ * all queries run in parallel via Promise.all.
+ */
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
@@ -26,10 +32,10 @@ export async function GET(request: NextRequest) {
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const todayEnd = new Date(todayStart.getTime() + 86_400_000);
 
-    // Run all queries in parallel
+    // Run all queries in parallel.
+    // NOTE: jobCounts and openBreakdowns are derived from todaysJobs.length
+    // and breakdownCases.length respectively — no separate count queries needed.
     const [
-      jobCounts,
-      openBreakdowns,
       replacementCounts,
       pendingQcCount,
       todaysJobs,
@@ -40,18 +46,6 @@ export async function GET(request: NextRequest) {
       servicingRecords,
       pendingCceCases,
     ] = await Promise.all([
-      // Hero: planned jobs today
-      db.job.count({
-        where: {
-          scheduledStartAt: { gte: todayStart, lt: todayEnd },
-        },
-      }),
-
-      // Hero: open breakdowns
-      db.breakdownCase.count({
-        where: { status: 'OPEN' },
-      }),
-
       // Replacement pool counts by status
       db.replacementAssignment.groupBy({
         by: ['status'],
@@ -63,24 +57,24 @@ export async function GET(request: NextRequest) {
         where: { status: 'PENDING_QC' },
       }),
 
-      // Dispatch pulse: today's jobs with vehicle info
+      // Dispatch pulse: today's jobs with vehicle info (also used for jobCounts hero)
       db.job.findMany({
         where: {
           scheduledStartAt: { gte: todayStart, lt: todayEnd },
         },
         orderBy: { scheduledStartAt: 'asc' },
-        take: 20,
+        take: 50,
         include: {
           sourceVehicle: { select: { vehicleNumber: true } },
           replacementVehicle: { select: { vehicleNumber: true } },
         },
       }),
 
-      // Breakdown desk: open cases with vehicle
+      // Breakdown desk: open cases with vehicle (also used for openBreakdowns hero)
       db.breakdownCase.findMany({
         where: { status: 'OPEN' },
         orderBy: { reportedAt: 'desc' },
-        take: 10,
+        take: 50,
         include: {
           vehicle: { select: { vehicleNumber: true } },
         },
@@ -123,6 +117,10 @@ export async function GET(request: NextRequest) {
         take: 10,
       }),
     ]);
+
+    // Derive counts from the already-fetched lists (avoids 2 extra DB round-trips)
+    const jobCounts = todaysJobs.length;
+    const openBreakdowns = breakdownCases.length;
 
     // Build replacement pool summary from fleet disposition
     const dispositionMap = new Map(
@@ -246,7 +244,11 @@ export async function GET(request: NextRequest) {
       refreshedAt: now.toISOString(),
     };
 
-    return NextResponse.json({ success: true, data });
+    const response = NextResponse.json({ success: true, data });
+    // Cache for 5s — prevents duplicate hits on browser refresh.
+    // Socket events handle real-time invalidation on the client.
+    response.headers.set('Cache-Control', 'private, max-age=5');
+    return response;
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json(

@@ -83,7 +83,7 @@ async function fetchFromFabric(fabricPool: sql.ConnectionPool): Promise<FabricVe
   return result.recordset;
 }
 
-/** Upsert Fabric vehicles into local DB */
+/** Upsert Fabric vehicles into local DB — wrapped in a transaction */
 async function upsertVehicles(
   writePool: sql.ConnectionPool,
   rows: FabricVehicleRow[],
@@ -94,64 +94,82 @@ async function upsertVehicles(
   let skipped = 0;
   let errors = 0;
 
+  const syncStart = Date.now();
+  console.log(`[fabric-sync] Starting upsert of ${rows.length} rows`);
+
   // Get existing vehicles
   const existing = await writePool.request().query('SELECT id, vehicle_number FROM vehicles');
   const existingMap = new Map(
     existing.recordset.map((r: { id: string; vehicle_number: string }) => [r.vehicle_number, r.id]),
   );
 
-  for (const row of rows) {
-    const vehicleNumber = clean(row.EQ1) ?? clean(row.ASSETNUM);
-    if (!vehicleNumber) {
-      skipped++;
-      continue;
-    }
+  const transaction = new sql.Transaction(writePool);
+  await transaction.begin();
 
-    const vn = vehicleNumber.replace(/\s+/g, '').toUpperCase();
-    if (vn.length < 3) {
-      skipped++;
-      continue;
-    }
-
-    try {
-      if (existingMap.has(vn)) {
-        // Update — Fabric is authority, overwrite non-override fields
-        await writePool.request()
-          .input('vn', sql.NVarChar(50), vn)
-          .input('ext', sql.NVarChar(100), clean(row.ASSETNUM))
-          .input('model', sql.NVarChar(255), clean(row.EQ5) ?? clean(row.DESCRIPTION) ?? 'Unknown')
-          .input('loc', sql.NVarChar(255), clean(row.LOCATION))
-          .input('src', sql.NVarChar(32), 'FABRIC')
-          .input('now', sql.DateTime2, now)
-          .query(`UPDATE vehicles SET
-                    external_id = @ext,
-                    model = @model,
-                    location = COALESCE(@loc, location),
-                    fleet_source = @src,
-                    master_synced_at = @now,
-                    updated_at = @now
-                  WHERE vehicle_number = @vn`);
-        updated++;
-      } else {
-        // Insert new vehicle from Fabric
-        const id = cuid();
-        await writePool.request()
-          .input('id', sql.NVarChar(100), id)
-          .input('vn', sql.NVarChar(50), vn)
-          .input('ext', sql.NVarChar(100), clean(row.ASSETNUM))
-          .input('model', sql.NVarChar(255), clean(row.EQ5) ?? clean(row.DESCRIPTION) ?? 'Unknown')
-          .input('loc', sql.NVarChar(255), clean(row.LOCATION))
-          .input('src', sql.NVarChar(32), 'FABRIC')
-          .input('now', sql.DateTime2, now)
-          .query(`INSERT INTO vehicles (id, vehicle_number, external_id, model, location,
-                    fleet_source, master_synced_at, created_at, updated_at)
-                  VALUES (@id, @vn, @ext, @model, @loc, @src, @now, @now, @now)`);
-        inserted++;
+  try {
+    for (const row of rows) {
+      const vehicleNumber = clean(row.EQ1) ?? clean(row.ASSETNUM);
+      if (!vehicleNumber) {
+        skipped++;
+        continue;
       }
-    } catch {
-      errors++;
+
+      const vn = vehicleNumber.replace(/\s+/g, '').toUpperCase();
+      if (vn.length < 3) {
+        skipped++;
+        continue;
+      }
+
+      try {
+        if (existingMap.has(vn)) {
+          // Update — Fabric is authority, overwrite non-override fields
+          await new sql.Request(transaction)
+            .input('vn', sql.NVarChar(50), vn)
+            .input('ext', sql.NVarChar(100), clean(row.ASSETNUM))
+            .input('model', sql.NVarChar(255), clean(row.EQ5) ?? clean(row.DESCRIPTION) ?? 'Unknown')
+            .input('loc', sql.NVarChar(255), clean(row.LOCATION))
+            .input('src', sql.NVarChar(32), 'FABRIC')
+            .input('now', sql.DateTime2, now)
+            .query(`UPDATE vehicles SET
+                      external_id = @ext,
+                      model = @model,
+                      location = COALESCE(@loc, location),
+                      fleet_source = @src,
+                      master_synced_at = @now,
+                      updated_at = @now
+                    WHERE vehicle_number = @vn`);
+          updated++;
+        } else {
+          // Insert new vehicle from Fabric
+          const id = cuid();
+          await new sql.Request(transaction)
+            .input('id', sql.NVarChar(100), id)
+            .input('vn', sql.NVarChar(50), vn)
+            .input('ext', sql.NVarChar(100), clean(row.ASSETNUM))
+            .input('model', sql.NVarChar(255), clean(row.EQ5) ?? clean(row.DESCRIPTION) ?? 'Unknown')
+            .input('loc', sql.NVarChar(255), clean(row.LOCATION))
+            .input('src', sql.NVarChar(32), 'FABRIC')
+            .input('now', sql.DateTime2, now)
+            .query(`INSERT INTO vehicles (id, vehicle_number, external_id, model, location,
+                      fleet_source, master_synced_at, created_at, updated_at)
+                    VALUES (@id, @vn, @ext, @model, @loc, @src, @now, @now, @now)`);
+          inserted++;
+        }
+      } catch {
+        errors++;
+      }
     }
+
+    await transaction.commit();
+  } catch (err) {
+    await transaction.rollback();
+    throw err;
   }
+
+  const elapsed = Date.now() - syncStart;
+  console.log(
+    `[fabric-sync] Upsert complete: ${inserted} inserted, ${updated} updated, ${skipped} skipped, ${errors} errors in ${elapsed}ms`,
+  );
 
   return { totalFetched: rows.length, inserted, updated, skipped, errors, durationMs: 0 };
 }

@@ -9,7 +9,10 @@ interface CommandCenterResponse {
   error?: string;
 }
 
-const POLL_INTERVAL = 15_000; // 15 seconds
+// Polling is a fallback only — Socket.io events are the primary
+// real-time update mechanism (see useSocketEvents).
+const POLL_INTERVAL = 60_000; // 1 minute fallback
+const STALE_TIME = 10_000; // 10 seconds
 
 async function fetchCommandCenter(): Promise<CommandCenterData> {
   const res = await fetch('/api/command-center');
@@ -29,5 +32,6 @@ export function useCommandCenter() {
     queryFn: fetchCommandCenter,
     refetchInterval: POLL_INTERVAL,
     refetchIntervalInBackground: false,
+    staleTime: STALE_TIME,
   });
 }
