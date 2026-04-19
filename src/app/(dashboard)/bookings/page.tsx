@@ -5,6 +5,8 @@ import { useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusMenu from '@/components/ui/StatusMenu';
+import Input from '@/components/ui/Input';
+import Button from '@/components/ui/button';
 
 interface Booking {
   id: string;
@@ -113,37 +115,18 @@ export default function BookingsPage() {
             }}
             className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
-            <div>
-              <label className="label-th">Vehicle Number *</label>
-              <input type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            </div>
-            <div>
-              <label className="label-th">Customer Name *</label>
-              <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Company or person" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            </div>
-            <div>
-              <label className="label-th">Customer Code</label>
-              <input type="text" value={customerCode} onChange={(e) => setCustomerCode(e.target.value)} placeholder="e.g. C00001234" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            </div>
-            <div>
-              <label className="label-th">Daily Rate ($)</label>
-              <input type="number" step="0.01" value={dailyRate} onChange={(e) => setDailyRate(e.target.value)} placeholder="e.g. 100" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            </div>
-            <div>
-              <label className="label-th">Start Date *</label>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            </div>
-            <div>
-              <label className="label-th">End Date *</label>
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            </div>
+            <Input label="Vehicle Number" required type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" />
+            <Input label="Customer Name" required type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Company or person" />
+            <Input label="Customer Code" type="text" value={customerCode} onChange={(e) => setCustomerCode(e.target.value)} placeholder="e.g. C00001234" />
+            <Input label="Daily Rate ($)" type="number" step="0.01" value={dailyRate} onChange={(e) => setDailyRate(e.target.value)} placeholder="e.g. 100" />
+            <Input label="Start Date" required type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            <Input label="End Date" required type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
             <div className="sm:col-span-2">
-              <label className="label-th">Notes</label>
-              <input type="text" value={bookingNotes} onChange={(e) => setBookingNotes(e.target.value)} placeholder="Optional notes..." className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+              <Input label="Notes" type="text" value={bookingNotes} onChange={(e) => setBookingNotes(e.target.value)} placeholder="Optional notes..." />
             </div>
             <div className="sm:col-span-2 lg:col-span-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowCreate(false)} className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50">Cancel</button>
-              <button type="submit" disabled={createMutation.isPending} className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50">{createMutation.isPending ? 'Creating...' : 'Create Booking'}</button>
+              <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
+              <Button type="submit" disabled={createMutation.isPending}>{createMutation.isPending ? 'Creating...' : 'Create Booking'}</Button>
             </div>
             {createMutation.isError && <p className="sm:col-span-2 lg:col-span-4 text-xs text-red-600">{createMutation.error.message}</p>}
           </form>
@@ -161,12 +144,9 @@ export default function BookingsPage() {
             title="Couldn't load bookings"
             description="The bookings service is unavailable."
             action={
-              <button
-                onClick={() => refetch()}
-                className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
-              >
+              <Button variant="outline" onClick={() => refetch()}>
                 Retry
-              </button>
+              </Button>
             }
           />
         ) : bookings.length === 0 ? (
@@ -205,7 +185,7 @@ export default function BookingsPage() {
                       <td className="px-4 py-3">
                         <StatusMenu
                           value={b.status}
-                          trigger={<span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusColor(b.status)}`}>{b.status}</span>}
+                          trigger={<span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusColor(b.status)}`}>{b.status}</span>}
                           options={BOOKING_TRANSITIONS[b.status] ?? []}
                           onSelect={(val) => statusMutation.mutate({ id: b.id, status: val })}
                           ariaLabel={`Booking status: ${b.status}`}
@@ -226,11 +206,11 @@ export default function BookingsPage() {
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-charcoal">{b.assetnum}</p>
                       <p className="text-xs text-neutral-500 truncate">{b.customer_name}</p>
-                      <p className="text-[11px] text-neutral-400">{b.customer_code}</p>
+                      <p className="text-xs text-neutral-400">{b.customer_code}</p>
                     </div>
                     <StatusMenu
                       value={b.status}
-                      trigger={<span className={`inline-block rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${statusColor(b.status)}`}>{b.status}</span>}
+                      trigger={<span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusColor(b.status)}`}>{b.status}</span>}
                       options={BOOKING_TRANSITIONS[b.status] ?? []}
                       onSelect={(val) => statusMutation.mutate({ id: b.id, status: val })}
                       ariaLabel={`Booking status: ${b.status}`}

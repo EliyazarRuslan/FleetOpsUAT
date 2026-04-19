@@ -5,6 +5,9 @@ import { useState, useId } from 'react';
 import PromptDialog from '@/components/ui/PromptDialog';
 import PageHeader from '@/components/ui/PageHeader';
 import PhotoUpload from '@/components/ui/PhotoUpload';
+import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
+import Button from '@/components/ui/button';
 
 interface BreakdownCase {
   id: string;
@@ -130,15 +133,17 @@ export default function RecoveriesPage() {
         title="Breakdown & Recovery"
         description={`${openCases.length} open cases • 15s auto-refresh`}
         actions={
-          <button
+          <Button
+            variant="destructive"
             onClick={() => setShowReport(true)}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+            icon={
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            }
           >
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
             Report Breakdown
-          </button>
+          </Button>
         }
       />
 
@@ -157,38 +162,15 @@ export default function RecoveriesPage() {
             }}
             className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
-            <div>
-              <label htmlFor={recVehicleId} className="label-th">Vehicle Plate *</label>
-              <input id={recVehicleId} type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            </div>
-            <div>
-              <label htmlFor={recSeverityId} className="label-th">Severity</label>
-              <select id={recSeverityId} value={severity} onChange={(e) => setSeverity(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none">
-                <option value="NORMAL">Normal</option>
-                <option value="HIGH">High</option>
-                <option value="CRITICAL">Critical</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor={recLocationId} className="label-th">Location</label>
-              <input id={recLocationId} type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Tuas Checkpoint" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            </div>
-            <div>
-              <label htmlFor={recTowVendorId} className="label-th">Tow Vendor</label>
-              <input id={recTowVendorId} type="text" value={towVendor} onChange={(e) => setTowVendor(e.target.value)} placeholder="e.g. Fast Tow" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            </div>
+            <Input id={recVehicleId} label="Vehicle Plate" required type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" />
+            <Select id={recSeverityId} label="Severity" value={severity} onChange={(e) => setSeverity(e.target.value)} options={[{ label: 'Normal', value: 'NORMAL' }, { label: 'High', value: 'HIGH' }, { label: 'Critical', value: 'CRITICAL' }]} />
+            <Input id={recLocationId} label="Location" type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Tuas Checkpoint" />
+            <Input id={recTowVendorId} label="Tow Vendor" type="text" value={towVendor} onChange={(e) => setTowVendor(e.target.value)} placeholder="e.g. Fast Tow" />
             <div className="sm:col-span-2">
-              <label htmlFor={recSummaryId} className="label-th">What Happened? *</label>
-              <input id={recSummaryId} type="text" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Brief description of the breakdown" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
+              <Input id={recSummaryId} label="What Happened?" required type="text" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Brief description of the breakdown" />
             </div>
-            <div>
-              <label htmlFor={recCustomerNameId} className="label-th">Customer Name</label>
-              <input id={recCustomerNameId} type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="e.g. John Tan" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            </div>
-            <div>
-              <label htmlFor={recCustomerPhoneId} className="label-th">Customer Phone</label>
-              <input id={recCustomerPhoneId} type="text" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="e.g. 91234567" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            </div>
+            <Input id={recCustomerNameId} label="Customer Name" type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="e.g. John Tan" />
+            <Input id={recCustomerPhoneId} label="Customer Phone" type="text" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="e.g. 91234567" />
             <div className="sm:col-span-2 flex items-center gap-4">
               <label htmlFor={recTowRequiredId} className="flex items-center gap-2 text-sm">
                 <input id={recTowRequiredId} type="checkbox" checked={towRequired} onChange={(e) => setTowRequired(e.target.checked)} className="h-4 w-4 rounded border-neutral-300" />
@@ -196,10 +178,10 @@ export default function RecoveriesPage() {
               </label>
             </div>
             <div className="sm:col-span-2 flex gap-2">
-              <button type="submit" disabled={reportMutation.isPending} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50">
+              <Button type="submit" variant="destructive" disabled={reportMutation.isPending}>
                 {reportMutation.isPending ? 'Reporting...' : 'Report Breakdown'}
-              </button>
-              <button type="button" onClick={() => setShowReport(false)} className="rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50">Cancel</button>
+              </Button>
+              <Button variant="outline" onClick={() => setShowReport(false)}>Cancel</Button>
             </div>
             {reportMutation.isError && <p className="col-span-4 text-xs text-red-500">{reportMutation.error.message}</p>}
           </form>
@@ -221,12 +203,9 @@ export default function RecoveriesPage() {
               <p className="text-base font-semibold text-charcoal">All clear</p>
               <p className="mt-1 text-sm text-neutral-500">No active recovery cases. {resolvedCases.length > 0 && `${resolvedCases.length} resolved today.`}</p>
             </div>
-            <button
-              onClick={() => setShowReport(true)}
-              className="mt-2 min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
-            >
+            <Button variant="outline" onClick={() => setShowReport(true)}>
               Report Breakdown
-            </button>
+            </Button>
           </div>
         ) : (
           openCases.map((c) => (
@@ -235,11 +214,11 @@ export default function RecoveriesPage() {
                 <div className="flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-base font-semibold text-charcoal">{c.vehicle.vehicleNumber}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${SEVERITY_COLORS[c.severity]}`}>{c.severity}</span>
-                    {c.urgency === 'URGENT' && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white">URGENT</span>}
-                    {c.towRequired && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] font-semibold text-white">TOW</span>}
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${SEVERITY_COLORS[c.severity]}`}>{c.severity}</span>
+                    {c.urgency === 'URGENT' && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">URGENT</span>}
+                    {c.towRequired && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-xs font-semibold text-white">TOW</span>}
                     {c.recoveryStatus && (
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${RECOVERY_COLORS[c.recoveryStatus]}`}>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RECOVERY_COLORS[c.recoveryStatus]}`}>
                         {c.recoveryStatus}
                       </span>
                     )}
@@ -261,48 +240,50 @@ export default function RecoveriesPage() {
                 <div className="flex shrink-0 flex-wrap gap-2">
                   {/* Recovery progress actions */}
                   {c.recoveryStatus && (RECOVERY_ACTIONS[c.recoveryStatus] ?? []).map((action) => (
-                    <button
+                    <Button
                       key={action.value}
+                      size="compact"
                       onClick={() => updateMutation.mutate({ id: c.id, payload: { recoveryStatus: action.value } })}
-                      className="rounded-lg bg-charcoal px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-800"
                     >
                       {action.label}
-                    </button>
+                    </Button>
                   ))}
 
                   {/* Assign PIC */}
-                  <button
+                  <Button
+                    size="compact"
+                    variant="outline"
                     onClick={() => setPicPrompt({ caseId: c.id })}
-                    className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+                    className="border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
                   >
                     {c.assignedToUser ? 'Reassign PIC' : 'Assign PIC'}
-                  </button>
+                  </Button>
 
                   {/* Assign recovery team */}
                   {c.urgency === 'URGENT' && !c.recoveryTeam && (
-                    <button
-                      onClick={() => setTeamPrompt({ caseId: c.id })}
-                      className="rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-neutral-50"
-                    >
+                    <Button size="compact" variant="outline" onClick={() => setTeamPrompt({ caseId: c.id })}>
                       Assign Team
-                    </button>
+                    </Button>
                   )}
 
                   {/* Send to workshop */}
-                  <button
+                  <Button
+                    size="compact"
+                    variant="outline"
                     onClick={() => setWorkshopPrompt({ caseId: c.id, currentValue: c.workshopName ?? '' })}
-                    className="rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-neutral-50"
                   >
                     → Workshop
-                  </button>
+                  </Button>
 
                   {/* Resolve */}
-                  <button
+                  <Button
+                    size="compact"
+                    variant="outline"
                     onClick={() => updateMutation.mutate({ id: c.id, payload: { status: 'RESOLVED' } })}
-                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                    className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                   >
                     Resolve
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -346,8 +327,8 @@ export default function RecoveriesPage() {
               <div key={c.id} className="card flex items-center gap-4 p-4 opacity-60">
                 <span className="font-semibold text-charcoal text-sm">{c.vehicle.vehicleNumber}</span>
                 <span className="text-xs text-neutral-500 truncate flex-1">{c.summary}</span>
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${SEVERITY_COLORS[c.severity]}`}>{c.severity}</span>
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">RESOLVED</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${SEVERITY_COLORS[c.severity]}`}>{c.severity}</span>
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">RESOLVED</span>
                 <span className="text-xs text-neutral-400">{c.resolvedAt ? new Date(c.resolvedAt).toLocaleDateString('en-SG') : ''}</span>
               </div>
             ))}

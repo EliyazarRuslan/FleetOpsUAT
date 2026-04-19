@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
+import PageHeader from '@/components/ui/PageHeader';
 
 const AIChat = dynamic(() => import('@/components/ai/AIChat'), { ssr: false });
 const AIForecast = dynamic(() => import('@/components/ai/AIForecast'), { ssr: false });
@@ -15,15 +16,12 @@ export default function AIPage() {
 
   return (
     <div className="space-y-6 animate-fade-in page-standard">
-      <div>
-        <p className="label-eyebrow">Admin</p>
-        <h1 className="text-xl font-bold text-charcoal mt-1">AI Insights</h1>
-      </div>
+      <PageHeader eyebrow="Admin" title="AI Insights" />
 
       <div className="flex gap-1 border-b border-neutral-200 overflow-x-auto scrollbar-none -mx-4 px-4 md:mx-0 md:px-0">
         {tabs.map(tab => (
           <button key={tab} onClick={() => setActiveTab(tab)}
-            className={`flex-shrink-0 px-4 py-2.5 text-[15px] font-bold border-b-2 transition-colors ${activeTab === tab ? 'border-primary text-primary' : 'border-transparent text-neutral-500 hover:text-neutral-700'}`}>
+            className={`flex-shrink-0 px-4 py-2.5 text-sm font-bold border-b-2 transition-colors min-h-[44px] ${activeTab === tab ? 'border-primary text-primary' : 'border-transparent text-neutral-500 hover:text-neutral-700'}`}>
             {tab}
           </button>
         ))}

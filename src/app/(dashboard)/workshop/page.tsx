@@ -4,6 +4,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useId } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
+import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
+import Button from '@/components/ui/button';
+import StatusBadge from '@/components/ui/StatusBadge';
 
 interface WorkshopJob {
   id: string;
@@ -124,55 +128,41 @@ export default function WorkshopPage() {
             : `${jobs.length} active jobs`
         }
         actions={
-          <button
-            onClick={() => setShowCreate(true)}
-            className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
-          >
+          <Button onClick={() => setShowCreate(true)}>
             + Check In Vehicle
-          </button>
+          </Button>
         }
       />
 
       {/* Search + filter toolbar */}
       <div className="card p-3 flex flex-col sm:flex-row gap-2">
         <div className="flex-1">
-          <label htmlFor={searchId} className="sr-only">Search</label>
-          <div className="relative">
-            <svg className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-            </svg>
-            <input
-              id={searchId}
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search vehicle, workshop, type, notes…"
-              className="h-10 w-full rounded-xl border border-neutral-200 pl-9 pr-3 text-sm focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-charcoal/10"
-            />
-          </div>
+          <Input
+            id={searchId}
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search vehicle, workshop, type, notes…"
+          />
         </div>
         <div className="sm:w-48">
-          <label htmlFor={statusFilterId} className="sr-only">Status filter</label>
-          <select
+          <Select
             id={statusFilterId}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none"
-          >
-            <option value="">All statuses</option>
-            {availableStatuses.map((s) => (
-              <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>
-            ))}
-          </select>
+            options={[
+              { label: 'All statuses', value: '' },
+              ...availableStatuses.map((s) => ({ label: s.replace(/_/g, ' '), value: s })),
+            ]}
+          />
         </div>
         {(search || statusFilter) && (
-          <button
-            type="button"
+          <Button
+            variant="outline"
             onClick={() => { setSearch(''); setStatusFilter(''); }}
-            className="h-10 rounded-xl border border-neutral-200 px-4 text-xs font-medium text-neutral-600 hover:bg-neutral-50"
           >
             Clear
-          </button>
+          </Button>
         )}
       </div>
 
@@ -192,33 +182,18 @@ export default function WorkshopPage() {
             }}
             className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
-            <div>
-              <label htmlFor={wsVehicleId} className="label-th">Vehicle Plate *</label>
-              <input id={wsVehicleId} type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            </div>
-            <div>
-              <label htmlFor={wsNameId} className="label-th">Workshop Name *</label>
-              <input id={wsNameId} type="text" value={workshopName} onChange={(e) => setWorkshopName(e.target.value)} placeholder="e.g. DPS Pandan" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-            </div>
-            <div>
-              <label htmlFor={wsRepairTypeId} className="label-th">Repair Type</label>
-              <select id={wsRepairTypeId} value={repairType} onChange={(e) => setRepairType(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none">
-                {REPAIR_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-              </select>
-            </div>
-            <div>
-              <label htmlFor={wsMileageId} className="label-th">Mileage In</label>
-              <input id={wsMileageId} type="number" value={mileageIn} onChange={(e) => setMileageIn(e.target.value)} placeholder="e.g. 50000" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-            </div>
+            <Input id={wsVehicleId} label="Vehicle Plate" required type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" />
+            <Input id={wsNameId} label="Workshop Name" required type="text" value={workshopName} onChange={(e) => setWorkshopName(e.target.value)} placeholder="e.g. DPS Pandan" />
+            <Select id={wsRepairTypeId} label="Repair Type" value={repairType} onChange={(e) => setRepairType(e.target.value)} options={REPAIR_TYPES} />
+            <Input id={wsMileageId} label="Mileage In" type="number" value={mileageIn} onChange={(e) => setMileageIn(e.target.value)} placeholder="e.g. 50000" />
             <div className="sm:col-span-2">
-              <label htmlFor={wsNotesId} className="label-th">Notes</label>
-              <input id={wsNotesId} type="text" value={wsNotes} onChange={(e) => setWsNotes(e.target.value)} placeholder="Optional remarks" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
+              <Input id={wsNotesId} label="Notes" type="text" value={wsNotes} onChange={(e) => setWsNotes(e.target.value)} placeholder="Optional remarks" />
             </div>
             <div className="sm:col-span-2 flex gap-2">
-              <button type="submit" disabled={createMutation.isPending} className="rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50">
+              <Button type="submit" disabled={createMutation.isPending}>
                 {createMutation.isPending ? 'Creating...' : 'Check In'}
-              </button>
-              <button type="button" onClick={() => setShowCreate(false)} className="rounded-xl border border-neutral-200 px-4 py-2 text-sm text-neutral-600 hover:bg-neutral-50">Cancel</button>
+              </Button>
+              <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
             </div>
             {createMutation.isError && <p className="col-span-4 text-xs text-red-500">{createMutation.error.message}</p>}
           </form>
@@ -237,12 +212,9 @@ export default function WorkshopPage() {
               title="No matching jobs"
               description="No workshop jobs match your search. Try different terms or clear the filter."
               action={
-                <button
-                  onClick={() => { setSearch(''); setStatusFilter(''); }}
-                  className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
-                >
+                <Button variant="outline" onClick={() => { setSearch(''); setStatusFilter(''); }}>
                   Clear filters
-                </button>
+                </Button>
               }
             />
           ) : (
@@ -251,12 +223,9 @@ export default function WorkshopPage() {
               title="No active workshop jobs"
               description="Check in a vehicle to start tracking workshop progress."
               action={
-                <button
-                  onClick={() => setShowCreate(true)}
-                  className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
-                >
+                <Button variant="outline" onClick={() => setShowCreate(true)}>
                   + Check In Vehicle
-                </button>
+                </Button>
               }
             />
           )
@@ -285,12 +254,12 @@ export default function WorkshopPage() {
                         <p className="text-xs text-neutral-400 truncate max-w-[160px]">{j.vehicle.model}</p>
                       </td>
                       <td className="px-4 py-3 text-neutral-600">{j.workshopName}</td>
-                      <td className="px-4 py-3"><span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-600">{j.repairType.replace(/_/g, ' ')}</span></td>
-                      <td className="px-4 py-3"><span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span></td>
+                      <td className="px-4 py-3"><StatusBadge tone="neutral" size="sm">{j.repairType.replace(/_/g, ' ')}</StatusBadge></td>
+                      <td className="px-4 py-3"><span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span></td>
                       <td className="px-4 py-3"><span className={`text-sm font-medium ${j.daysInWorkshop >= 7 ? 'text-red-600' : j.daysInWorkshop >= 3 ? 'text-amber-600' : 'text-neutral-600'}`}>{j.daysInWorkshop}d</span></td>
                       <td className="px-4 py-3 text-xs text-neutral-500">{j.estimatedReadyAt ? new Date(j.estimatedReadyAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' }) : '—'}</td>
-                      <td className="px-4 py-3 text-xs">{j.quotationAmount ? `$${j.quotationAmount.toLocaleString()}` : '—'}{j.quotationStatus && <span className={`ml-1 rounded px-1 py-0.5 text-[10px] ${j.quotationStatus === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' : j.quotationStatus === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>{j.quotationStatus}</span>}</td>
-                      <td className="px-4 py-3">{(STATUS_TRANSITIONS[j.status] ?? []).length > 0 && <select aria-label="Change status" className="h-10 rounded-lg border border-neutral-200 bg-white px-2 text-xs text-charcoal focus:border-charcoal focus:outline-none" value="" onChange={(e) => { if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } }); }}><option value="" disabled>Action...</option>{(STATUS_TRANSITIONS[j.status] ?? []).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>}</td>
+                      <td className="px-4 py-3 text-xs">{j.quotationAmount ? `$${j.quotationAmount.toLocaleString()}` : '—'}{j.quotationStatus && <span className={`ml-1 rounded px-1 py-0.5 text-xs ${j.quotationStatus === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' : j.quotationStatus === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>{j.quotationStatus}</span>}</td>
+                      <td className="px-4 py-3">{(STATUS_TRANSITIONS[j.status] ?? []).length > 0 && <Select aria-label="Change status" value="" onChange={(e) => { if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } }); }} options={[{ label: 'Action...', value: '' }, ...(STATUS_TRANSITIONS[j.status] ?? []).map((t) => ({ label: t.label, value: t.value }))]} />}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -306,7 +275,7 @@ export default function WorkshopPage() {
                       <p className="font-semibold text-charcoal">{j.vehicle.vehicleNumber}</p>
                       <p className="text-xs text-neutral-500 truncate">{j.vehicle.model}</p>
                     </div>
-                    <span className={`shrink-0 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span>
+                    <span className={`shrink-0 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span>
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
                     <span>{j.workshopName}</span>
@@ -317,7 +286,7 @@ export default function WorkshopPage() {
                   {(STATUS_TRANSITIONS[j.status] ?? []).length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-1">
                       {(STATUS_TRANSITIONS[j.status] ?? []).map((t) => (
-                        <button key={t.value} onClick={() => updateMutation.mutate({ id: j.id, payload: { status: t.value } })} className="min-h-[36px] rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-neutral-50">{t.label}</button>
+                        <Button key={t.value} variant="outline" size="sm" onClick={() => updateMutation.mutate({ id: j.id, payload: { status: t.value } })}>{t.label}</Button>
                       ))}
                     </div>
                   )}

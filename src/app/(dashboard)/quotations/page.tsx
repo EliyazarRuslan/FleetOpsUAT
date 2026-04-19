@@ -7,6 +7,13 @@ import Modal from '@/components/ui/modal';
 import FAB from '@/components/ui/fab';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import PageHeader from '@/components/ui/PageHeader';
+import Button from '@/components/ui/button';
+import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
+import Field from '@/components/ui/Field';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { toast } from '@/components/ui/Toast';
 
 interface QuotationItem {
   id?: number;
@@ -79,19 +86,36 @@ export default function QuotationsPage() {
     return () => { clearInterval(interval); currentController?.abort(); };
   }, [fetchQuotations]);
 
-  const handleApproveReject = async (id: number, action: 'approve' | 'reject') => {
+  const [rejectDialog, setRejectDialog] = useState<{ id: number } | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+
+  const handleApprove = async (id: number) => {
     setActionError(null);
-    const reason = action === 'reject' ? window.prompt('Rejection reason:') : null;
-    if (action === 'reject' && reason === null) return;
     try {
       const res = await fetch(`/api/quotations/${id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, reason }),
+        body: JSON.stringify({ action: 'approve', reason: null }),
       });
-      if (res.ok) fetchQuotations();
-      else setActionError(`Failed to ${action} quotation`);
-    } catch { setActionError(`Error ${action}ing quotation`); }
+      if (res.ok) { toast.success('Quotation approved'); fetchQuotations(); }
+      else { toast.error('Failed to approve quotation'); setActionError('Failed to approve quotation'); }
+    } catch { toast.error('Error approving quotation'); setActionError('Error approving quotation'); }
+  };
+
+  const handleRejectConfirm = async () => {
+    if (!rejectDialog) return;
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/quotations/${rejectDialog.id}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reject', reason: rejectReason }),
+      });
+      if (res.ok) { toast.success('Quotation rejected'); fetchQuotations(); }
+      else { toast.error('Failed to reject quotation'); setActionError('Failed to reject quotation'); }
+    } catch { toast.error('Error rejecting quotation'); setActionError('Error rejecting quotation'); }
+    setRejectDialog(null);
+    setRejectReason('');
   };
 
   const stats = {
@@ -103,16 +127,16 @@ export default function QuotationsPage() {
 
   return (
     <div className="space-y-5 animate-fade-in page-standard">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="label-eyebrow">Finance</p>
-          <h1 className="text-xl font-bold text-charcoal mt-1">Quotations</h1>
-          <p className="text-[15px] font-medium text-neutral-400 mt-0.5">{pagination.total} quotation{pagination.total !== 1 ? 's' : ''}</p>
-        </div>
-        <button onClick={() => setShowCreate(true)} className="hidden md:inline-flex px-4 py-2 text-[13px] bg-charcoal text-white rounded-lg hover:bg-charcoal-light transition-colors font-medium">
-          New Quotation
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Finance"
+        title="Quotations"
+        description={`${pagination.total} quotation${pagination.total !== 1 ? 's' : ''}`}
+        actions={
+          <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
+            New Quotation
+          </Button>
+        }
+      />
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard title="Total" value={stats.total} icon="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" color="blue" />
@@ -122,20 +146,24 @@ export default function QuotationsPage() {
       </div>
 
       {actionError && (
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-red-50 border border-red-200 rounded-xl text-[14px] font-medium text-red-700">
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-red-50 border border-red-200 rounded-xl text-sm font-medium text-red-700">
           <span>{actionError}</span>
-          <button onClick={() => setActionError(null)} className="shrink-0 text-red-400 hover:text-red-600 transition-colors">
+          <Button variant="ghost" size="compact" onClick={() => setActionError(null)} className="shrink-0 text-red-400 hover:text-red-600">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
+          </Button>
         </div>
       )}
 
       <div className="flex overflow-x-auto gap-2 pb-1 scrollbar-none">
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-          className="shrink-0 px-4 py-2 text-[15px] font-medium bg-white border border-neutral-200/80 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all appearance-none cursor-pointer">
-          <option value="">All Statuses</option>
-          {STATUSES.map(s => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
-        </select>
+        <Select
+          value={statusFilter}
+          onChange={e => setStatusFilter(e.target.value)}
+          options={[
+            { label: 'All Statuses', value: '' },
+            ...STATUSES.map(s => ({ label: s.charAt(0).toUpperCase() + s.slice(1), value: s })),
+          ]}
+          className="shrink-0 w-48"
+        />
       </div>
 
       {loading ? <SkeletonTable rows={8} cols={9} /> : (
@@ -171,14 +199,14 @@ export default function QuotationsPage() {
                       <div className="flex gap-1.5">
                         {['draft', 'sent'].includes(q.status) && (
                           <>
-                            <button onClick={() => handleApproveReject(q.id, 'approve')}
-                              className="px-2.5 py-1 text-[12px] font-bold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors">
+                            <Button variant="ghost" size="compact" onClick={() => handleApprove(q.id)}
+                              className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
                               Approve
-                            </button>
-                            <button onClick={() => handleApproveReject(q.id, 'reject')}
-                              className="px-2.5 py-1 text-[12px] font-bold rounded-lg bg-red-50 text-red-700 hover:bg-red-100 transition-colors">
+                            </Button>
+                            <Button variant="ghost" size="compact" onClick={() => setRejectDialog({ id: q.id })}
+                              className="bg-red-50 text-red-700 hover:bg-red-100">
                               Reject
-                            </button>
+                            </Button>
                           </>
                         )}
                       </div>
@@ -225,14 +253,14 @@ export default function QuotationsPage() {
                   </div>
                   {['draft', 'sent'].includes(q.status) && (
                     <div className="mt-3 flex gap-2 border-t border-neutral-100 pt-3">
-                      <button onClick={() => handleApproveReject(q.id, 'approve')}
-                        className="flex-1 py-2 text-[13px] font-bold rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors">
+                      <Button variant="ghost" size="sm" onClick={() => handleApprove(q.id)}
+                        className="flex-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
                         Approve
-                      </button>
-                      <button onClick={() => handleApproveReject(q.id, 'reject')}
-                        className="flex-1 py-2 text-[13px] font-bold rounded-xl bg-red-50 text-red-700 hover:bg-red-100 transition-colors">
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => setRejectDialog({ id: q.id })}
+                        className="flex-1 bg-red-50 text-red-700 hover:bg-red-100">
                         Reject
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -243,6 +271,16 @@ export default function QuotationsPage() {
       )}
 
       <FAB label="New Quotation" onClick={() => setShowCreate(true)} />
+
+      <ConfirmDialog
+        open={!!rejectDialog}
+        onClose={() => { setRejectDialog(null); setRejectReason(''); }}
+        onConfirm={handleRejectConfirm}
+        title="Reject Quotation"
+        description="Please provide a reason for rejecting this quotation."
+        confirmLabel="Reject"
+        variant="danger"
+      />
 
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="New Quotation" size="xl">
         <CreateQuotationForm onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); fetchQuotations(); }} />
@@ -294,76 +332,54 @@ function CreateQuotationForm({ onClose, onCreated }: { onClose: () => void; onCr
     setSubmitting(false);
   };
 
-  const inputClass = 'w-full mt-1.5 px-3.5 py-2.5 text-[15px] font-medium border border-neutral-200/80 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary/40 focus:outline-none transition-all bg-neutral-50/50 focus:bg-white';
-  const labelClass = 'text-[13px] font-bold text-neutral-500 uppercase tracking-wider';
-
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className={labelClass}>Customer Name</label>
-          <input required value={form.customer_name} onChange={e => setForm({ ...form, customer_name: e.target.value })} className={inputClass} />
-        </div>
-        <div>
-          <label className={labelClass}>Customer Code</label>
-          <input value={form.customer_code} onChange={e => setForm({ ...form, customer_code: e.target.value })} className={inputClass} />
-        </div>
+        <Input label="Customer Name" required value={form.customer_name} onChange={e => setForm({ ...form, customer_name: e.target.value })} />
+        <Input label="Customer Code" value={form.customer_code} onChange={e => setForm({ ...form, customer_code: e.target.value })} />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className={labelClass}>Vehicle Reg No</label>
-          <input value={form.vehicle_regno} onChange={e => setForm({ ...form, vehicle_regno: e.target.value })} className={inputClass} />
-        </div>
-        <div>
-          <label className={labelClass}>Work Order #</label>
-          <input value={form.wo_num} onChange={e => setForm({ ...form, wo_num: e.target.value })} className={inputClass} />
-        </div>
+        <Input label="Vehicle Reg No" value={form.vehicle_regno} onChange={e => setForm({ ...form, vehicle_regno: e.target.value })} />
+        <Input label="Work Order #" value={form.wo_num} onChange={e => setForm({ ...form, wo_num: e.target.value })} />
       </div>
-      <div>
-        <label className={labelClass}>Valid Until</label>
-        <input type="date" value={form.valid_until} onChange={e => setForm({ ...form, valid_until: e.target.value })} className={inputClass} />
-      </div>
+      <Input label="Valid Until" type="date" value={form.valid_until} onChange={e => setForm({ ...form, valid_until: e.target.value })} />
 
       {/* Line Items */}
       <div className="border-t border-neutral-100 pt-4">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-[14px] font-bold text-neutral-700">Line Items</h3>
-          <button type="button" onClick={addItem}
-            className="px-3 py-1.5 text-[13px] font-bold text-primary hover:text-primary-dark hover:bg-primary/5 rounded-lg transition-colors">
+          <Button type="button" variant="ghost" size="compact" onClick={addItem}>
             + Add Item
-          </button>
+          </Button>
         </div>
         <div className="space-y-3">
           {items.map((item, i) => (
             <div key={i} className="grid grid-cols-12 gap-2 items-end bg-neutral-50/80 rounded-xl p-3">
               <div className="col-span-12 sm:col-span-2">
-                <label className="text-[11px] font-bold text-neutral-400 uppercase">Type</label>
-                <select value={item.item_type} onChange={e => updateItem(i, 'item_type', e.target.value)}
-                  className="w-full mt-1 px-2.5 py-2 text-[14px] font-medium border border-neutral-200/80 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary/40 focus:outline-none bg-white">
-                  <option value="labor">Labor</option>
-                  <option value="material">Material</option>
-                  <option value="service">Service</option>
-                  <option value="other">Other</option>
-                </select>
+                <Select
+                  label="Type"
+                  value={item.item_type}
+                  onChange={e => updateItem(i, 'item_type', e.target.value)}
+                  options={[
+                    { label: 'Labor', value: 'labor' },
+                    { label: 'Material', value: 'material' },
+                    { label: 'Service', value: 'service' },
+                    { label: 'Other', value: 'other' },
+                  ]}
+                />
               </div>
               <div className="col-span-12 sm:col-span-4">
-                <label className="text-[11px] font-bold text-neutral-400 uppercase">Description</label>
-                <input required value={item.description} onChange={e => updateItem(i, 'description', e.target.value)}
-                  className="w-full mt-1 px-2.5 py-2 text-[14px] font-medium border border-neutral-200/80 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary/40 focus:outline-none bg-white" />
+                <Input label="Description" required value={item.description} onChange={e => updateItem(i, 'description', e.target.value)} />
               </div>
               <div className="col-span-4 sm:col-span-2">
-                <label className="text-[11px] font-bold text-neutral-400 uppercase">Qty</label>
-                <input type="number" min="0.01" step="0.01" required value={item.quantity} onChange={e => updateItem(i, 'quantity', parseFloat(e.target.value) || 0)}
-                  className="w-full mt-1 px-2.5 py-2 text-[14px] font-medium border border-neutral-200/80 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary/40 focus:outline-none bg-white" />
+                <Input label="Qty" type="number" min="0.01" step="0.01" required value={item.quantity} onChange={e => updateItem(i, 'quantity', parseFloat(e.target.value) || 0)} />
               </div>
               <div className="col-span-5 sm:col-span-2">
-                <label className="text-[11px] font-bold text-neutral-400 uppercase">Unit Price</label>
-                <input type="number" min="0" step="0.01" required value={item.unit_price} onChange={e => updateItem(i, 'unit_price', parseFloat(e.target.value) || 0)}
-                  className="w-full mt-1 px-2.5 py-2 text-[14px] font-medium border border-neutral-200/80 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary/40 focus:outline-none bg-white" />
+                <Input label="Unit Price" type="number" min="0" step="0.01" required value={item.unit_price} onChange={e => updateItem(i, 'unit_price', parseFloat(e.target.value) || 0)} />
               </div>
               <div className="col-span-2 sm:col-span-1 text-right">
-                <p className="text-[11px] font-bold text-neutral-400 uppercase">Total</p>
-                <p className="mt-1 py-2 text-[14px] font-bold text-neutral-700">{formatCurrency(item.quantity * item.unit_price)}</p>
+                <p className="text-xs font-bold text-neutral-400 uppercase">Total</p>
+                <p className="mt-1 py-2 text-sm font-bold text-neutral-700">{formatCurrency(item.quantity * item.unit_price)}</p>
               </div>
               <div className="col-span-1 flex items-end justify-center">
                 <button type="button" onClick={() => removeItem(i)} disabled={items.length <= 1}
@@ -385,21 +401,20 @@ function CreateQuotationForm({ onClose, onCreated }: { onClose: () => void; onCr
         </div>
       </div>
 
-      <div>
-        <label className={labelClass}>Notes</label>
+      <Field label="Notes">
         <textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} rows={2}
-          className="w-full mt-1.5 px-3.5 py-2.5 text-[15px] font-medium border border-neutral-200/80 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary/40 focus:outline-none transition-all resize-none bg-neutral-50/50 focus:bg-white" />
-      </div>
+          className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 min-h-[44px] placeholder:text-neutral-400 transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal resize-none" />
+      </Field>
 
       {formError && (
         <p className="text-[13px] font-medium text-red-600">{formError}</p>
       )}
 
       <div className="flex gap-3 justify-end pt-3 border-t border-neutral-100">
-        <button type="button" onClick={onClose} className="px-5 py-2.5 text-[15px] border border-neutral-200/80 rounded-xl hover:bg-neutral-50 hover:border-neutral-300 transition-all font-bold text-neutral-600">Cancel</button>
-        <button type="submit" disabled={submitting} className="px-4 py-2 text-[13px] bg-charcoal text-white rounded-lg hover:bg-charcoal-light transition-colors font-medium disabled:opacity-50">
+        <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+        <Button type="submit" loading={submitting}>
           {submitting ? 'Creating...' : 'Create Quotation'}
-        </button>
+        </Button>
       </div>
     </form>
   );

@@ -6,6 +6,7 @@ import { useJobUpdate } from '@/hooks/useJobMutation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusMenu from '@/components/ui/StatusMenu';
+import Input from '@/components/ui/Input';
 
 interface DriverJob {
   id: string;
@@ -75,12 +76,11 @@ export default function TrafficPage() {
         title="Driver Assignment Board"
         description={traffic ? `${traffic.summary.totalDrivers} drivers • ${traffic.summary.totalJobs} jobs` : 'Loading…'}
         actions={
-          <input
+          <Input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
             aria-label="Select date"
-            className="h-10 rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none"
           />
         }
       />
@@ -90,21 +90,21 @@ export default function TrafficPage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="card p-4 text-center">
             <p className="text-2xl font-semibold text-charcoal">{traffic.summary.totalJobs}</p>
-            <p className="text-[11px] font-semibold uppercase text-neutral-400">Total Jobs</p>
+            <p className="text-xs font-semibold uppercase text-neutral-400">Total Jobs</p>
           </div>
           <div className="card p-4 text-center">
             <p className="text-2xl font-semibold text-charcoal">{traffic.summary.totalDrivers}</p>
-            <p className="text-[11px] font-semibold uppercase text-neutral-400">Active Drivers</p>
+            <p className="text-xs font-semibold uppercase text-neutral-400">Active Drivers</p>
           </div>
           <div className="card p-4 text-center">
             <p className="text-2xl font-semibold text-emerald-600">{traffic.summary.completedCount}</p>
-            <p className="text-[11px] font-semibold uppercase text-neutral-400">Completed</p>
+            <p className="text-xs font-semibold uppercase text-neutral-400">Completed</p>
           </div>
           <div className="card p-4 text-center">
             <p className={`text-2xl font-semibold ${traffic.summary.unassignedCount > 0 ? 'text-red-600' : 'text-neutral-400'}`}>
               {traffic.summary.unassignedCount}
             </p>
-            <p className="text-[11px] font-semibold uppercase text-neutral-400">Unassigned</p>
+            <p className="text-xs font-semibold uppercase text-neutral-400">Unassigned</p>
           </div>
         </div>
       )}
@@ -118,7 +118,7 @@ export default function TrafficPage() {
               <div key={j.id} className="flex items-center gap-3 text-xs text-red-600">
                 <span className="font-medium">{j.vehicle}</span>
                 <span>{j.title}</span>
-                <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px]">{j.jobType.replace(/_/g, ' ')}</span>
+                <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs">{j.jobType.replace(/_/g, ' ')}</span>
               </div>
             ))}
           </div>
@@ -152,9 +152,9 @@ export default function TrafficPage() {
                     </div>
                   </div>
                   <div className="flex gap-1.5">
-                    {driver.pending > 0 && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-neutral-600">{driver.pending} pending</span>}
-                    {driver.inProgress > 0 && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-700">{driver.inProgress} active</span>}
-                    {driver.completed > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">{driver.completed} done</span>}
+                    {driver.pending > 0 && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-600">{driver.pending} pending</span>}
+                    {driver.inProgress > 0 && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700">{driver.inProgress} active</span>}
+                    {driver.completed > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">{driver.completed} done</span>}
                   </div>
                 </div>
 
@@ -170,15 +170,15 @@ export default function TrafficPage() {
                       <span className="text-xs font-medium text-neutral-500 w-12">{j.time}</span>
                       <span className="text-xs font-medium text-charcoal truncate flex-1">{j.vehicle}</span>
                       {j.driverType && (
-                        <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${DRIVER_TYPE_COLORS[j.driverType] ?? 'bg-neutral-100 text-neutral-500'}`}>
+                        <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${DRIVER_TYPE_COLORS[j.driverType] ?? 'bg-neutral-100 text-neutral-500'}`}>
                           {j.driverType.replace(/_/g, ' ')}
                         </span>
                       )}
-                      <span className="rounded bg-neutral-200 px-1.5 py-0.5 text-[10px] text-neutral-500">{j.jobType.replace(/_/g, ' ')}</span>
+                      <span className="rounded bg-neutral-200 px-1.5 py-0.5 text-xs text-neutral-500">{j.jobType.replace(/_/g, ' ')}</span>
                       <StatusMenu
                         value={j.status}
                         trigger={
-                          <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>
+                          <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>
                             {j.status.replace(/_/g, ' ')}
                           </span>
                         }

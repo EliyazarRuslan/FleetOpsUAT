@@ -7,6 +7,13 @@ import Modal from '@/components/ui/modal';
 import FAB from '@/components/ui/fab';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { formatCurrency } from '@/lib/utils';
+import PageHeader from '@/components/ui/PageHeader';
+import Button from '@/components/ui/button';
+import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
+import Field from '@/components/ui/Field';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { toast } from '@/components/ui/Toast';
 
 interface Incentive {
   id: number;
@@ -109,16 +116,16 @@ export default function IncentivesPage() {
 
   return (
     <div className="space-y-5 animate-fade-in page-standard">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="label-eyebrow">Finance</p>
-          <h1 className="text-xl font-bold text-charcoal mt-1">Incentives</h1>
-          <p className="text-[15px] font-medium text-neutral-400 mt-0.5">{pagination.total} record{pagination.total !== 1 ? 's' : ''}</p>
-        </div>
-        <button onClick={() => setShowCreate(true)} className="hidden md:inline-flex px-4 py-2 text-[13px] bg-charcoal text-white rounded-lg hover:bg-charcoal-light transition-colors font-medium">
-          New Incentive
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Finance"
+        title="Incentives"
+        description={`${pagination.total} record${pagination.total !== 1 ? 's' : ''}`}
+        actions={
+          <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
+            New Incentive
+          </Button>
+        }
+      />
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <StatCard title="Pending CCE" value={stats.pendingCce} icon="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" color="yellow" />
@@ -127,36 +134,34 @@ export default function IncentivesPage() {
       </div>
 
       {actionError && (
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-red-50 border border-red-200 rounded-xl text-[14px] font-medium text-red-700">
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-red-50 border border-red-200 rounded-xl text-sm font-medium text-red-700">
           <span>{actionError}</span>
-          <button onClick={() => setActionError(null)} className="shrink-0 text-red-400 hover:text-red-600 transition-colors">
+          <Button variant="ghost" size="compact" onClick={() => setActionError(null)} className="shrink-0 text-red-400 hover:text-red-600">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
+          </Button>
         </div>
       )}
 
-      {confirmAction && (
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[14px] font-medium text-amber-800">
-          <span>Mark this incentive as &quot;{confirmAction.status}&quot;?</span>
-          <div className="flex gap-2 shrink-0">
-            <button onClick={() => setConfirmAction(null)}
-              className="px-3 py-1 text-[13px] font-bold rounded-lg bg-white border border-amber-200 text-amber-700 hover:bg-amber-100 transition-colors">
-              No
-            </button>
-            <button onClick={executeStatusUpdate}
-              className="px-3 py-1 text-[13px] font-bold rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition-colors">
-              Yes
-            </button>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={!!confirmAction}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={executeStatusUpdate}
+        title="Update Incentive Status"
+        description={confirmAction ? `Mark this incentive as "${confirmAction.status}"?` : ''}
+        confirmLabel="Yes, update"
+        variant="warning"
+      />
 
       <div className="flex overflow-x-auto gap-2 pb-1 scrollbar-none">
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-          className="shrink-0 px-4 py-2 text-[15px] font-medium bg-white border border-neutral-200/80 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all appearance-none cursor-pointer">
-          <option value="">All Statuses</option>
-          {STATUSES.map(s => <option key={s} value={s}>{formatStatus(s)}</option>)}
-        </select>
+        <Select
+          value={statusFilter}
+          onChange={e => setStatusFilter(e.target.value)}
+          options={[
+            { label: 'All Statuses', value: '' },
+            ...STATUSES.map(s => ({ label: formatStatus(s), value: s })),
+          ]}
+          className="shrink-0 w-48"
+        />
       </div>
 
       {loading ? <SkeletonTable rows={8} cols={7} /> : (
@@ -188,21 +193,21 @@ export default function IncentivesPage() {
                       <div className="flex gap-1.5">
                         {inc.status === 'pending_cce' && (
                           <>
-                            <button onClick={() => requestStatusUpdate(inc.id, 'approved')}
-                              className="px-2.5 py-1 text-[12px] font-bold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors">
+                            <Button variant="ghost" size="compact" onClick={() => requestStatusUpdate(inc.id, 'approved')}
+                              className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
                               Approve
-                            </button>
-                            <button onClick={() => requestStatusUpdate(inc.id, 'rejected')}
-                              className="px-2.5 py-1 text-[12px] font-bold rounded-lg bg-red-50 text-red-700 hover:bg-red-100 transition-colors">
+                            </Button>
+                            <Button variant="ghost" size="compact" onClick={() => requestStatusUpdate(inc.id, 'rejected')}
+                              className="bg-red-50 text-red-700 hover:bg-red-100">
                               Reject
-                            </button>
+                            </Button>
                           </>
                         )}
                         {inc.status === 'approved' && (
-                          <button onClick={() => requestStatusUpdate(inc.id, 'paid')}
-                            className="px-2.5 py-1 text-[12px] font-bold rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors">
+                          <Button variant="ghost" size="compact" onClick={() => requestStatusUpdate(inc.id, 'paid')}
+                            className="bg-blue-50 text-blue-700 hover:bg-blue-100">
                             Mark Paid
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </td>
@@ -244,22 +249,22 @@ export default function IncentivesPage() {
                   </div>
                   {inc.status === 'pending_cce' && (
                     <div className="mt-3 flex gap-2 border-t border-neutral-100 pt-3">
-                      <button onClick={() => requestStatusUpdate(inc.id, 'approved')}
-                        className="flex-1 py-2 text-[13px] font-bold rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors">
+                      <Button variant="ghost" size="sm" onClick={() => requestStatusUpdate(inc.id, 'approved')}
+                        className="flex-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
                         Approve
-                      </button>
-                      <button onClick={() => requestStatusUpdate(inc.id, 'rejected')}
-                        className="flex-1 py-2 text-[13px] font-bold rounded-xl bg-red-50 text-red-700 hover:bg-red-100 transition-colors">
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => requestStatusUpdate(inc.id, 'rejected')}
+                        className="flex-1 bg-red-50 text-red-700 hover:bg-red-100">
                         Reject
-                      </button>
+                      </Button>
                     </div>
                   )}
                   {inc.status === 'approved' && (
                     <div className="mt-3 border-t border-neutral-100 pt-3">
-                      <button onClick={() => requestStatusUpdate(inc.id, 'paid')}
-                        className="w-full py-2 text-[13px] font-bold rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors">
+                      <Button variant="ghost" size="sm" onClick={() => requestStatusUpdate(inc.id, 'paid')}
+                        className="w-full bg-blue-50 text-blue-700 hover:bg-blue-100">
                         Mark Paid
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -305,62 +310,39 @@ function CreateIncentiveForm({ onClose, onCreated }: { onClose: () => void; onCr
     setSubmitting(false);
   };
 
-  const inputClass = 'w-full mt-1.5 px-3.5 py-2.5 text-[15px] font-medium border border-neutral-200/80 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary/40 focus:outline-none transition-all bg-neutral-50/50 focus:bg-white';
-  const labelClass = 'text-[13px] font-bold text-neutral-500 uppercase tracking-wider';
-
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className={labelClass}>User Name</label>
-          <input required value={form.user_name} onChange={e => setForm({ ...form, user_name: e.target.value })} className={inputClass} />
-        </div>
-        <div>
-          <label className={labelClass}>User ID</label>
-          <input type="number" value={form.user_id} onChange={e => setForm({ ...form, user_id: e.target.value })} className={inputClass} />
-        </div>
+        <Input label="User Name" required value={form.user_name} onChange={e => setForm({ ...form, user_name: e.target.value })} />
+        <Input label="User ID" type="number" value={form.user_id} onChange={e => setForm({ ...form, user_id: e.target.value })} />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className={labelClass}>Type</label>
-          <select value={form.incentive_type} onChange={e => setForm({ ...form, incentive_type: e.target.value })}
-            className={inputClass}>
-            {INCENTIVE_TYPES.map(t => <option key={t} value={t}>{t === 'ccr' ? 'CCR' : t.charAt(0).toUpperCase() + t.slice(1)}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className={labelClass}>Amount (SGD)</label>
-          <input type="number" step="0.01" required value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} className={inputClass} />
-        </div>
+        <Select
+          label="Type"
+          value={form.incentive_type}
+          onChange={e => setForm({ ...form, incentive_type: e.target.value })}
+          options={INCENTIVE_TYPES.map(t => ({ label: t === 'ccr' ? 'CCR' : t.charAt(0).toUpperCase() + t.slice(1), value: t }))}
+        />
+        <Input label="Amount (SGD)" type="number" step="0.01" required value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label className={labelClass}>Work Order #</label>
-          <input value={form.wo_num} onChange={e => setForm({ ...form, wo_num: e.target.value })} className={inputClass} />
-        </div>
-        <div>
-          <label className={labelClass}>Period (YYYY-MM)</label>
-          <input type="month" value={form.period_month} onChange={e => setForm({ ...form, period_month: e.target.value })} className={inputClass} />
-        </div>
+        <Input label="Work Order #" value={form.wo_num} onChange={e => setForm({ ...form, wo_num: e.target.value })} />
+        <Input label="Period (YYYY-MM)" type="month" value={form.period_month} onChange={e => setForm({ ...form, period_month: e.target.value })} />
       </div>
-      <div>
-        <label className={labelClass}>Description</label>
-        <input value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} className={inputClass} />
-      </div>
-      <div>
-        <label className={labelClass}>Notes</label>
+      <Input label="Description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+      <Field label="Notes">
         <textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} rows={2}
-          className="w-full mt-1.5 px-3.5 py-2.5 text-[15px] font-medium border border-neutral-200/80 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary/40 focus:outline-none transition-all resize-none bg-neutral-50/50 focus:bg-white" />
-      </div>
+          className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 min-h-[44px] placeholder:text-neutral-400 transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal resize-none" />
+      </Field>
       {formError && (
-        <p className="text-[13px] font-medium text-red-600">{formError}</p>
+        <p className="text-xs font-medium text-red-600">{formError}</p>
       )}
 
       <div className="flex gap-3 justify-end pt-3 border-t border-neutral-100">
-        <button type="button" onClick={onClose} className="px-5 py-2.5 text-[15px] border border-neutral-200/80 rounded-xl hover:bg-neutral-50 hover:border-neutral-300 transition-all font-bold text-neutral-600">Cancel</button>
-        <button type="submit" disabled={submitting} className="px-4 py-2 text-[13px] bg-charcoal text-white rounded-lg hover:bg-charcoal-light transition-colors font-medium disabled:opacity-50">
+        <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+        <Button type="submit" loading={submitting}>
           {submitting ? 'Creating...' : 'Create Incentive'}
-        </button>
+        </Button>
       </div>
     </form>
   );

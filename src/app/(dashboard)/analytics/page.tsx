@@ -145,7 +145,7 @@ export default function AnalyticsPage() {
       {/* Charts row */}
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="card p-6">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Fleet</p>
+          <p className="label-eyebrow">Fleet</p>
           <h2 className="mt-1 text-lg font-semibold text-charcoal">Vehicles by type</h2>
           <div className="mt-5">
             <BarList items={analytics.vehiclesByType.map((v) => ({ label: v.type, count: v.count }))} />
@@ -153,7 +153,7 @@ export default function AnalyticsPage() {
         </div>
 
         <div className="card p-6">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Operations</p>
+          <p className="label-eyebrow">Operations</p>
           <h2 className="mt-1 text-lg font-semibold text-charcoal">Jobs by type</h2>
           <div className="mt-5">
             <BarList items={analytics.jobsByType.map((j) => ({ label: j.type, count: j.count }))} />
@@ -161,7 +161,7 @@ export default function AnalyticsPage() {
         </div>
 
         <div className="card p-6">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Pipeline</p>
+          <p className="label-eyebrow">Pipeline</p>
           <h2 className="mt-1 text-lg font-semibold text-charcoal">Jobs by status</h2>
           <div className="mt-5">
             <BarList
@@ -172,7 +172,7 @@ export default function AnalyticsPage() {
         </div>
 
         <div className="card p-6">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Fleet Health</p>
+          <p className="label-eyebrow">Fleet Health</p>
           <h2 className="mt-1 text-lg font-semibold text-charcoal">Vehicle status distribution</h2>
           <div className="mt-5">
             <BarList
@@ -184,7 +184,7 @@ export default function AnalyticsPage() {
 
         {analytics.servicingOverdue.length > 0 && (
           <div className="card p-6">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Servicing</p>
+            <p className="label-eyebrow">Servicing</p>
             <h2 className="mt-1 text-lg font-semibold text-charcoal">Servicing alert levels</h2>
             <div className="mt-5">
               <BarList

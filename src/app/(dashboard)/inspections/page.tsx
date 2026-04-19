@@ -7,8 +7,8 @@ import ResponsiveTable from '@/components/ui/responsive-table';
 import FAB from '@/components/ui/fab';
 import Badge from '@/components/ui/badge';
 import Button from '@/components/ui/button';
-import Input from '@/components/ui/input';
-import Select from '@/components/ui/select';
+import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
 import Modal from '@/components/ui/modal';
 import { formatDate } from '@/lib/utils';
 

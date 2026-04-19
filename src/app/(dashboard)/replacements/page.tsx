@@ -4,6 +4,9 @@ import { useState, useCallback, Fragment } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { formatDate } from '@/lib/utils';
+import PageHeader from '@/components/ui/PageHeader';
+import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
 
 interface ReplacementVehicle {
   id: string;
@@ -116,7 +119,7 @@ function EditArea({ value, field, id, onSave }: { value: string; field: string; 
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">{label}</span>
+      <span className="text-xs font-bold text-neutral-400 uppercase tracking-wider">{label}</span>
       <div className="mt-0.5 text-xs text-neutral-700">{children}</div>
     </div>
   );
@@ -185,12 +188,11 @@ export default function ReplacementPoolPage() {
         </div>
       )}
 
-      {/* Header */}
-      <div>
-        <p className="label-eyebrow">Replacement Pool</p>
-        <h1 className="text-xl font-bold text-charcoal mt-1">Vehicle Availability</h1>
-        <p className="text-sm text-neutral-500 mt-0.5">{vehicles.length} vehicles</p>
-      </div>
+      <PageHeader
+        eyebrow="Replacement Pool"
+        title="Vehicle Availability"
+        description={`${vehicles.length} vehicles`}
+      />
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
@@ -202,8 +204,8 @@ export default function ReplacementPoolPage() {
           { label: 'Reserved', value: stats.reserved, color: 'text-blue-600' },
           { label: 'Short Term', value: stats.shortTerm, color: 'text-orange-600' },
         ].map((st) => (
-          <div key={st.label} className="card-industrial p-3 text-center">
-            <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">{st.label}</p>
+          <div key={st.label} className="card p-3 text-center">
+            <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider">{st.label}</p>
             <p className={`text-2xl font-bold ${st.color}`}>{st.value}</p>
           </div>
         ))}
@@ -212,26 +214,25 @@ export default function ReplacementPoolPage() {
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex-1 min-w-[200px]">
-          <input
+          <Input
             type="text"
             placeholder="Search vehicle, model, customer, remarks..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-10 w-full rounded-xl border border-neutral-200 bg-white px-4 text-sm placeholder:text-neutral-400 focus:border-charcoal focus:outline-none"
           />
         </div>
-        <select
+        <Select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-10 rounded-xl border border-neutral-200 bg-white px-3 text-sm focus:border-charcoal focus:outline-none"
-        >
-          <option value="">All statuses</option>
-          {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
-        </select>
+          options={[
+            { label: 'All statuses', value: '' },
+            ...STATUS_OPTIONS.map((opt) => ({ label: opt, value: opt })),
+          ]}
+        />
       </div>
 
       {/* Table */}
-      <div className="card-industrial overflow-hidden">
+      <div className="card overflow-hidden">
         {isLoading ? (
           <div className="flex items-center justify-center py-20">
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
@@ -275,7 +276,7 @@ export default function ReplacementPoolPage() {
                                 ) : null}
                               </button>
                             ) : (
-                              <span className="text-[10px] text-neutral-400" title={`Already assigned to ${v.replacementFor}`}>
+                              <span className="text-xs text-neutral-400" title={`Already assigned to ${v.replacementFor}`}>
                                 <svg className="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
                               </span>
                             )}
@@ -293,7 +294,7 @@ export default function ReplacementPoolPage() {
                           <select
                             value={v.status}
                             onChange={(e) => handleSave(v.id, 'status', e.target.value)}
-                            className={`h-6 rounded-lg border-0 px-2 text-[10px] font-semibold focus:outline-none ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}
+                            className={`h-6 rounded-lg border-0 px-2 text-xs font-semibold focus:outline-none ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}
                           >
                             {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                           </select>
@@ -324,12 +325,12 @@ export default function ReplacementPoolPage() {
                                 <span className="text-xs text-neutral-500">{s(v.makeModel)}</span>
                                 <span className="text-xs text-neutral-400">|</span>
                                 <span className="text-xs text-neutral-500">{s(v.colour)}</span>
-                                <span className={`ml-auto inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}>{v.status}</span>
+                                <span className={`ml-auto inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}>{v.status}</span>
                               </div>
 
                               {/* Remarks (prominent) */}
                               <div className="mb-4 p-3 rounded-lg bg-neutral-50 border border-neutral-100">
-                                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Remarks</span>
+                                <span className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Remarks</span>
                                 <div className="mt-1">
                                   <EditArea value={s(v.remarks)} field="remarks" id={v.id} onSave={handleSave} />
                                 </div>
@@ -361,7 +362,7 @@ export default function ReplacementPoolPage() {
 
                               {/* Replacement / Rental details */}
                               <div className="mt-4 pt-3 border-t border-neutral-100">
-                                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">Replacement & Rental</span>
+                                <span className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Replacement & Rental</span>
                                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-3 mt-2">
                                   <FieldRow label="Reason"><EditCell value={s(v.replacementReason)} field="replacementReason" id={v.id} onSave={handleSave} /></FieldRow>
                                   <FieldRow label="Reservation Date"><span className="text-xs">{v.reservationDate ? formatDate(v.reservationDate) : '—'}</span></FieldRow>

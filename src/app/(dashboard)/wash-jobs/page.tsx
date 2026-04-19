@@ -5,6 +5,8 @@ import { useState, useId } from 'react';
 import { useJobUpdate } from '@/hooks/useJobMutation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
+import Input from '@/components/ui/Input';
+import Button from '@/components/ui/button';
 
 interface WashJob {
   id: string;
@@ -67,12 +69,9 @@ export default function WashJobsPage() {
         title="Vehicle wash tracking"
         description={`${pending.length} pending • ${active.length} in progress • ${completed.length} completed`}
         actions={
-          <button
-            onClick={() => setShowCreate(true)}
-            className="min-h-[40px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
-          >
+          <Button onClick={() => setShowCreate(true)}>
             + Schedule Wash
-          </button>
+          </Button>
         }
       />
 
@@ -87,25 +86,16 @@ export default function WashJobsPage() {
             className="mt-4 space-y-3"
           >
             <div className="grid gap-3 sm:grid-cols-3">
-              <div>
-                <label htmlFor={washVehicleId} className="label-th">Vehicle Plate *</label>
-                <input id={washVehicleId} type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-              </div>
-              <div>
-                <label htmlFor={washVendorId} className="label-th">Wash Vendor *</label>
-                <input id={washVendorId} type="text" value={washVendor} onChange={(e) => setWashVendor(e.target.value)} placeholder="e.g. AutoSpa" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" required />
-              </div>
-              <div>
-                <label htmlFor={washNotesId} className="label-th">Notes</label>
-                <input id={washNotesId} type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional remarks" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none" />
-              </div>
+              <Input id={washVehicleId} label="Vehicle Plate" required type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" />
+              <Input id={washVendorId} label="Wash Vendor" required type="text" value={washVendor} onChange={(e) => setWashVendor(e.target.value)} placeholder="e.g. AutoSpa" />
+              <Input id={washNotesId} label="Notes" type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional remarks" />
             </div>
             {createMutation.isError && <p className="text-xs text-red-600">{createMutation.error.message}</p>}
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-              <button type="button" onClick={() => setShowCreate(false)} className="min-h-[40px] rounded-xl border border-neutral-200 px-4 text-sm text-neutral-600 hover:bg-neutral-50">Cancel</button>
-              <button type="submit" disabled={createMutation.isPending} className="min-h-[40px] rounded-xl bg-charcoal px-4 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50">
+              <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
+              <Button type="submit" disabled={createMutation.isPending}>
                 {createMutation.isPending ? 'Creating...' : 'Schedule Wash'}
-              </button>
+              </Button>
             </div>
           </form>
         </div>
@@ -119,12 +109,9 @@ export default function WashJobsPage() {
             title="No wash jobs yet"
             description="Schedule a wash to start tracking vehicles heading to vendors."
             action={
-              <button
-                onClick={() => setShowCreate(true)}
-                className="min-h-[40px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50"
-              >
+              <Button variant="outline" onClick={() => setShowCreate(true)}>
                 + Schedule Wash
-              </button>
+              </Button>
             }
           />
         ) : (
@@ -151,10 +138,10 @@ export default function WashJobsPage() {
                       <td className="px-4 py-3 text-neutral-600">{j.washVendor ?? '—'}</td>
                       <td className="px-4 py-3 text-xs text-neutral-500 max-w-[200px] truncate">{j.notes ?? '—'}</td>
                       <td className="px-4 py-3 text-xs text-neutral-500">{new Date(j.createdAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</td>
-                      <td className="px-4 py-3"><span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span></td>
+                      <td className="px-4 py-3"><span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span></td>
                       <td className="px-4 py-3">
-                        {j.status === 'PENDING' && <button onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="min-h-[36px] rounded-lg bg-sky-100 px-3 py-1.5 text-xs font-medium text-sky-700 hover:bg-sky-200">Start</button>}
-                        {j.status === 'IN_PROGRESS' && <button onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="min-h-[36px] rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-200">Complete</button>}
+                        {j.status === 'PENDING' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="bg-sky-100 text-sky-700 border-sky-200 hover:bg-sky-200">Start</Button>}
+                        {j.status === 'IN_PROGRESS' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-200">Complete</Button>}
                       </td>
                     </tr>
                   ))}
@@ -170,14 +157,14 @@ export default function WashJobsPage() {
                       <p className="font-semibold text-charcoal">{j.sourceVehicle?.vehicleNumber ?? '—'}</p>
                       <p className="text-xs text-neutral-500 truncate">{j.sourceVehicle?.model}</p>
                     </div>
-                    <span className={`shrink-0 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span>
+                    <span className={`shrink-0 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span>
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
                     {j.washVendor && <span>{j.washVendor}</span>}
                     <span>{new Date(j.createdAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</span>
                   </div>
-                  {j.status === 'PENDING' && <button onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="min-h-[36px] rounded-lg bg-sky-100 px-3 py-1.5 text-xs font-medium text-sky-700 hover:bg-sky-200">Start</button>}
-                  {j.status === 'IN_PROGRESS' && <button onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="min-h-[36px] rounded-lg bg-emerald-100 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-200">Complete</button>}
+                  {j.status === 'PENDING' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="bg-sky-100 text-sky-700 border-sky-200 hover:bg-sky-200">Start</Button>}
+                  {j.status === 'IN_PROGRESS' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-200">Complete</Button>}
                 </div>
               ))}
             </div>
