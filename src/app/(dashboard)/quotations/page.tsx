@@ -10,8 +10,8 @@ import { formatCurrency, formatDate } from '@/lib/utils';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import Textarea from '@/components/ui/textarea';
 import Select from '@/components/ui/Select';
-import Field from '@/components/ui/Field';
 import Dialog from '@/components/ui/Dialog';
 import { toast } from '@/components/ui/Toast';
 
@@ -278,18 +278,15 @@ export default function QuotationsPage() {
             <h3 className="text-base font-semibold text-charcoal">Reject Quotation</h3>
             <p className="mt-1 text-sm text-neutral-500">Please provide a reason for rejecting this quotation.</p>
           </div>
-          <div>
-            <label htmlFor="reject-reason" className="label-th">Reason *</label>
-            <textarea
-              id="reject-reason"
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="Why is this quotation being rejected?"
-              rows={3}
-              required
-              className="mt-1 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
-            />
-          </div>
+          <Textarea
+            id="reject-reason"
+            label="Reason"
+            required
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="Why is this quotation being rejected?"
+            rows={3}
+          />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => { setRejectDialog(null); setRejectReason(''); }}>Cancel</Button>
             <Button variant="destructive" onClick={handleRejectConfirm} disabled={!rejectReason.trim()}>Reject</Button>
@@ -416,10 +413,7 @@ function CreateQuotationForm({ onClose, onCreated }: { onClose: () => void; onCr
         </div>
       </div>
 
-      <Field label="Notes">
-        <textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} rows={2}
-          className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 min-h-[44px] placeholder:text-neutral-400 transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal resize-none" />
-      </Field>
+      <Textarea label="Notes" rows={3} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="Additional notes..." />
 
       {formError && (
         <p className="text-[13px] font-medium text-red-600">{formError}</p>

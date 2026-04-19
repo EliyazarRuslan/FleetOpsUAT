@@ -6,6 +6,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusMenu from '@/components/ui/StatusMenu';
 import Input from '@/components/ui/Input';
+import Textarea from '@/components/ui/textarea';
 import Button from '@/components/ui/Button';
 
 interface Booking {
@@ -123,8 +124,8 @@ export default function BookingsPage() {
             <Input label="Daily Rate ($)" type="number" step="0.01" value={dailyRate} onChange={(e) => setDailyRate(e.target.value)} placeholder="e.g. 100" />
             <Input label="Start Date" required type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
             <Input label="End Date" required type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-            <div className="sm:col-span-2">
-              <Input label="Notes" type="text" value={bookingNotes} onChange={(e) => setBookingNotes(e.target.value)} placeholder="Optional notes..." />
+            <div className="sm:col-span-2 lg:col-span-4">
+              <Textarea label="Notes" rows={3} value={bookingNotes} onChange={(e) => setBookingNotes(e.target.value)} placeholder="Additional booking notes..." />
             </div>
             <div className="sm:col-span-2 lg:col-span-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>

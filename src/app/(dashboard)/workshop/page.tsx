@@ -5,6 +5,7 @@ import { useState, useId } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import Input from '@/components/ui/Input';
+import Textarea from '@/components/ui/textarea';
 import Select from '@/components/ui/Select';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -180,14 +181,14 @@ export default function WorkshopPage() {
                 notes: wsNotes || undefined,
               });
             }}
-            className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+            className="mt-4 grid gap-3 grid-cols-1 sm:grid-cols-2"
           >
             <Input id={wsVehicleId} label="Vehicle Plate" required type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" />
             <Input id={wsNameId} label="Workshop Name" required type="text" value={workshopName} onChange={(e) => setWorkshopName(e.target.value)} placeholder="e.g. DPS Pandan" />
             <Select id={wsRepairTypeId} label="Repair Type" value={repairType} onChange={(e) => setRepairType(e.target.value)} options={REPAIR_TYPES} />
             <Input id={wsMileageId} label="Mileage In" type="number" value={mileageIn} onChange={(e) => setMileageIn(e.target.value)} placeholder="e.g. 50000" />
             <div className="sm:col-span-2">
-              <Input id={wsNotesId} label="Notes" type="text" value={wsNotes} onChange={(e) => setWsNotes(e.target.value)} placeholder="Optional remarks" />
+              <Textarea id={wsNotesId} label="Notes" rows={3} value={wsNotes} onChange={(e) => setWsNotes(e.target.value)} placeholder="Optional remarks..." />
             </div>
             <div className="sm:col-span-2 flex gap-2">
               <Button type="submit" disabled={createMutation.isPending}>

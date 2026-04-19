@@ -172,8 +172,8 @@ export default function RecoveriesPage() {
             <Input id={recCustomerNameId} label="Customer Name" type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="e.g. John Tan" />
             <Input id={recCustomerPhoneId} label="Customer Phone" type="text" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="e.g. 91234567" />
             <div className="sm:col-span-2 flex items-center gap-4">
-              <label htmlFor={recTowRequiredId} className="flex items-center gap-2 text-sm">
-                <input id={recTowRequiredId} type="checkbox" checked={towRequired} onChange={(e) => setTowRequired(e.target.checked)} className="h-4 w-4 rounded border-neutral-300" />
+              <label htmlFor={recTowRequiredId} className="min-h-[44px] flex items-center gap-3 cursor-pointer text-sm font-medium text-neutral-700 select-none">
+                <input id={recTowRequiredId} type="checkbox" checked={towRequired} onChange={(e) => setTowRequired(e.target.checked)} className="h-5 w-5 rounded border-neutral-300 accent-charcoal cursor-pointer" />
                 Tow required
               </label>
             </div>
@@ -237,53 +237,87 @@ export default function RecoveriesPage() {
                   </div>
                 </div>
 
-                <div className="flex shrink-0 flex-wrap gap-2">
-                  {/* Recovery progress actions */}
-                  {c.recoveryStatus && (RECOVERY_ACTIONS[c.recoveryStatus] ?? []).map((action) => (
-                    <Button
-                      key={action.value}
-                      size="compact"
-                      onClick={() => updateMutation.mutate({ id: c.id, payload: { recoveryStatus: action.value } })}
-                    >
-                      {action.label}
-                    </Button>
-                  ))}
-
-                  {/* Assign PIC */}
-                  <Button
-                    size="compact"
-                    variant="outline"
-                    onClick={() => setPicPrompt({ caseId: c.id })}
-                    className="border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
-                  >
-                    {c.assignedToUser ? 'Reassign PIC' : 'Assign PIC'}
-                  </Button>
-
-                  {/* Assign recovery team */}
-                  {c.urgency === 'URGENT' && !c.recoveryTeam && (
-                    <Button size="compact" variant="outline" onClick={() => setTeamPrompt({ caseId: c.id })}>
+                <div className="flex shrink-0 items-center gap-2">
+                  {/* Primary CTA — context-aware next action */}
+                  {c.urgency === 'URGENT' && !c.recoveryTeam ? (
+                    <Button size="compact" onClick={() => setTeamPrompt({ caseId: c.id })}>
                       Assign Team
+                    </Button>
+                  ) : !c.assignedToUser && !c.assignedCce ? (
+                    <Button size="compact" onClick={() => setPicPrompt({ caseId: c.id })}>
+                      Assign PIC
+                    </Button>
+                  ) : c.recoveryStatus && (RECOVERY_ACTIONS[c.recoveryStatus] ?? []).length > 0 ? (
+                    <Button
+                      size="compact"
+                      onClick={() => {
+                        const action = (RECOVERY_ACTIONS[c.recoveryStatus!] ?? [])[0];
+                        if (action) updateMutation.mutate({ id: c.id, payload: { recoveryStatus: action.value } });
+                      }}
+                    >
+                      {(RECOVERY_ACTIONS[c.recoveryStatus] ?? [])[0]?.label ?? 'Progress'}
+                    </Button>
+                  ) : (
+                    <Button
+                      size="compact"
+                      onClick={() => setWorkshopPrompt({ caseId: c.id, currentValue: c.workshopName ?? '' })}
+                    >
+                      → Workshop
                     </Button>
                   )}
 
-                  {/* Send to workshop */}
-                  <Button
-                    size="compact"
-                    variant="outline"
-                    onClick={() => setWorkshopPrompt({ caseId: c.id, currentValue: c.workshopName ?? '' })}
-                  >
-                    → Workshop
-                  </Button>
-
-                  {/* Resolve */}
-                  <Button
-                    size="compact"
-                    variant="outline"
-                    onClick={() => updateMutation.mutate({ id: c.id, payload: { status: 'RESOLVED' } })}
-                    className="border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                  >
-                    Resolve
-                  </Button>
+                  {/* More Actions dropdown */}
+                  <details className="relative">
+                    <summary className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-500 hover:bg-neutral-50 hover:border-neutral-300 transition-colors list-none [&::-webkit-details-marker]:hidden">
+                      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 12.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 18.75a.75.75 0 110-1.5.75.75 0 010 1.5z" />
+                      </svg>
+                    </summary>
+                    <div className="absolute right-0 top-full z-20 mt-1 w-48 rounded-xl border border-neutral-200 bg-white py-1 shadow-lg">
+                      {/* Recovery progress actions (if not already primary CTA) */}
+                      {c.recoveryStatus && (RECOVERY_ACTIONS[c.recoveryStatus] ?? []).map((action) => (
+                        <button
+                          key={action.value}
+                          type="button"
+                          className="w-full px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-50 transition-colors"
+                          onClick={() => updateMutation.mutate({ id: c.id, payload: { recoveryStatus: action.value } })}
+                        >
+                          {action.label}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        className="w-full px-3 py-2 text-left text-sm text-indigo-700 hover:bg-indigo-50 transition-colors"
+                        onClick={() => setPicPrompt({ caseId: c.id })}
+                      >
+                        {c.assignedToUser ? 'Reassign PIC' : 'Assign PIC'}
+                      </button>
+                      {c.urgency === 'URGENT' && !c.recoveryTeam && (
+                        <button
+                          type="button"
+                          className="w-full px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-50 transition-colors"
+                          onClick={() => setTeamPrompt({ caseId: c.id })}
+                        >
+                          Assign Team
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="w-full px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-50 transition-colors"
+                        onClick={() => setWorkshopPrompt({ caseId: c.id, currentValue: c.workshopName ?? '' })}
+                      >
+                        → Workshop
+                      </button>
+                      <div className="my-1 border-t border-neutral-100" />
+                      <button
+                        type="button"
+                        className="w-full px-3 py-2 text-left text-sm text-emerald-700 hover:bg-emerald-50 transition-colors"
+                        onClick={() => updateMutation.mutate({ id: c.id, payload: { status: 'RESOLVED' } })}
+                      >
+                        Resolve
+                      </button>
+                    </div>
+                  </details>
                 </div>
               </div>
 

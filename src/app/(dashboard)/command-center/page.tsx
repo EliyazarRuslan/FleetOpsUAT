@@ -276,6 +276,7 @@ export default function CommandCenterPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [addingSlot, setAddingSlot] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [createModalSlot, setCreateModalSlot] = useState<string | undefined>(undefined);
 
   const queryParams = new URLSearchParams({
     date,
@@ -351,14 +352,37 @@ export default function CommandCenterPage() {
   return (
     <div className="page-container space-y-3 animate-fade-in">
       {/* ── HEADER BAR ── */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl bg-charcoal px-5 py-4 text-white">
-        <h1 className="text-xl font-bold">Detailing Planner</h1>
+      <div className="rounded-2xl bg-charcoal px-5 py-4 text-white space-y-3">
+        {/* Row 1: Title + date nav + create */}
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-xl font-bold mr-auto">Detailing Planner</h1>
 
-        {/* Date nav */}
-        <div className="flex items-center gap-2">
-          <button onClick={prevDay} className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20" aria-label="Previous day">
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+          <div className="flex items-center gap-1.5">
+            <button onClick={prevDay} className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20" aria-label="Previous day">
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+            </button>
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold text-white border-none focus:outline-none focus:ring-2 focus:ring-white/30 [color-scheme:dark]"
+            />
+            <button onClick={nextDay} className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20" aria-label="Next day">
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+            </button>
+          </div>
+
+          <button
+            onClick={() => { setCreateModalSlot(undefined); setShowCreateModal(true); }}
+            className="h-8 flex items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-charcoal hover:bg-primary-hover transition-colors"
+          >
+            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+            Add Job
           </button>
+        </div>
+
+        {/* Row 2: Quick date chips + PIC filter + search */}
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => { const d = new Date(); d.setDate(d.getDate() - 1); setDate(d.toISOString().slice(0, 10)); }}
             className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === (() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); })() ? 'bg-white/20 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white'}`}
@@ -377,32 +401,13 @@ export default function CommandCenterPage() {
           >
             Tomorrow
           </button>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold text-white border-none focus:outline-none focus:ring-2 focus:ring-white/30 [color-scheme:dark]"
-          />
-          <button onClick={nextDay} className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20" aria-label="Next day">
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
-          </button>
-        </div>
 
-        {/* Filters & stats */}
-        <div className="flex items-center gap-3">
           {detail && detail.pics.length > 0 && (
             <select value={picFilter} onChange={(e) => setPicFilter(e.target.value)} className="h-8 rounded-lg bg-white/10 px-2 text-xs text-white border-none focus:outline-none focus:ring-2 focus:ring-white/30 [color-scheme:dark]">
               <option value="">All PICs</option>
               {detail.pics.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
           )}
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="h-8 flex items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-charcoal hover:bg-primary-hover transition-colors"
-          >
-            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-            Add Job
-          </button>
         </div>
       </div>
 
@@ -473,7 +478,7 @@ export default function CommandCenterPage() {
                 <svg className={`h-4 w-4 transition-transform ${isCollapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
                 </svg>
-                <h2 className="text-sm font-bold">{sm.label}</h2>
+                <h2 className="text-sm font-bold tracking-wide">{sm.label}</h2>
               </div>
               <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${sm.maxSlots && jobs.length >= sm.maxSlots ? 'bg-red-500 text-white' : 'bg-white/20'}`}>
                 {sm.maxSlots ? `${jobs.length}/${sm.maxSlots}` : jobs.length}
@@ -491,13 +496,16 @@ export default function CommandCenterPage() {
                   <div className="border border-t-0 border-neutral-200 rounded-b-xl overflow-hidden bg-white">
                     {/* ── Mobile card view ── */}
                     <div className="md:hidden divide-y divide-neutral-100">
-                      {addingSlot === sm.key && (
-                        <div className="px-4 py-3 bg-emerald-50/60">
-                          <div className="flex flex-wrap items-end gap-3">
-                            <button onClick={() => setAddingSlot(null)} className="text-xs text-neutral-500 hover:text-charcoal">Use desktop for inline add</button>
-                          </div>
-                        </div>
-                      )}
+                      {/* Mobile add job button */}
+                      <div className="px-4 py-2 bg-neutral-50/60 flex justify-end">
+                        <button
+                          onClick={() => { setCreateModalSlot(sm.key); setShowCreateModal(true); }}
+                          className="flex items-center gap-1.5 rounded-lg bg-charcoal px-3 py-1.5 text-xs font-semibold text-white hover:bg-neutral-700 transition-colors"
+                        >
+                          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                          Add Job
+                        </button>
+                      </div>
                       {jobs.map((j) => (
                         <button
                           key={j.id}
@@ -564,7 +572,7 @@ export default function CommandCenterPage() {
                                 <td className="px-3 py-2">
                                   <span className="flex items-center gap-1.5">
                                     <svg className={`h-3 w-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                                    <span className="font-bold text-charcoal">{s(j.vehicleNumber) || '—'}</span>
+                                    <span className="text-sm font-semibold text-charcoal">{s(j.vehicleNumber) || '—'}</span>
                                   </span>
                                 </td>
                                 <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
@@ -579,7 +587,7 @@ export default function CommandCenterPage() {
                                   </select>
                                 </td>
                                 <td className="px-3 py-2 text-neutral-600 max-w-[180px] truncate" title={s(j.company)}>{s(j.company) || '—'}</td>
-                                <td className="px-3 py-2 text-neutral-600 max-w-[180px] truncate" title={s(j.jobScope)}>{s(j.jobScope) || '—'}</td>
+                                <td className="px-3 py-2 text-sm text-neutral-600 max-w-[180px] truncate" title={s(j.jobScope)}>{s(j.jobScope) || '—'}</td>
                                 <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                                   <PicCell value={s(j.jobPic)} pics={detail?.pics ?? []} jobId={j.id} onSave={handleSave} />
                                 </td>
@@ -735,8 +743,9 @@ export default function CommandCenterPage() {
         <CreateJobModal
           date={date}
           pics={detail?.pics ?? []}
-          onClose={() => setShowCreateModal(false)}
-          onCreated={() => { setShowCreateModal(false); queryClient.invalidateQueries({ queryKey: ['detailing'] }); }}
+          initialSlot={createModalSlot}
+          onClose={() => { setShowCreateModal(false); setCreateModalSlot(undefined); }}
+          onCreated={() => { setShowCreateModal(false); setCreateModalSlot(undefined); queryClient.invalidateQueries({ queryKey: ['detailing'] }); }}
         />
       )}
     </div>
@@ -744,8 +753,8 @@ export default function CommandCenterPage() {
 }
 
 // ── Create Job Modal ──────────────────────────────────────
-function CreateJobModal({ date, pics, onClose, onCreated }: { date: string; pics: string[]; onClose: () => void; onCreated: () => void }) {
-  const [form, setForm] = useState<Record<string, string>>({ timeSlot: '0930', status: 'PENDING' });
+function CreateJobModal({ date, pics, onClose, onCreated, initialSlot }: { date: string; pics: string[]; onClose: () => void; onCreated: () => void; initialSlot?: string }) {
+  const [form, setForm] = useState<Record<string, string>>({ timeSlot: initialSlot || '0930', status: 'PENDING' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const backdropRef = useRef<HTMLDivElement>(null);

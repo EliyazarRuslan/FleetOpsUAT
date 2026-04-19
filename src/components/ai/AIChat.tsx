@@ -75,8 +75,8 @@ export default function AIChat() {
   ];
 
   return (
-    <div className="flex flex-col h-[calc(100vh-220px)] md:h-[calc(100vh-280px)]">
-      <div className="flex-1 overflow-y-auto space-y-4 pb-4">
+    <div className="flex flex-col flex-1 min-h-0">
+      <div className="flex-1 overflow-y-auto min-h-0 space-y-4 pb-4">
         {messages.length === 0 && (
           <div className="text-center py-12">
             <svg className="w-12 h-12 mx-auto text-neutral-300 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
