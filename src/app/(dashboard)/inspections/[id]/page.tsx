@@ -421,30 +421,38 @@ function PassFailToggle({
   return (
     <div className="flex items-center justify-between py-3 border-b border-neutral-100 last:border-0">
       <span className="text-[15px] font-semibold text-neutral-700">{label}</span>
-      <div className="flex gap-2">
+      <div className="flex gap-2" role="group" aria-label={`${label} pass or fail`}>
         <button
           type="button"
           disabled={disabled}
           onClick={() => onChange('pass')}
-          className={`px-4 py-2 text-[14px] rounded-lg font-bold transition-colors touch-manipulation ${
+          aria-pressed={value === 'pass'}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-[14px] rounded-lg font-bold transition-colors touch-manipulation border ${
             value === 'pass'
-              ? 'bg-green-100 text-green-800 ring-2 ring-green-300'
-              : 'bg-neutral-100 text-neutral-500 hover:bg-neutral-200'
+              ? 'bg-green-100 text-green-800 border-green-400 ring-2 ring-green-300'
+              : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
           } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
-          Pass
+          <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          PASS
         </button>
         <button
           type="button"
           disabled={disabled}
           onClick={() => onChange('fail')}
-          className={`px-4 py-2 text-[14px] rounded-lg font-bold transition-colors touch-manipulation ${
+          aria-pressed={value === 'fail'}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-[14px] rounded-lg font-bold transition-colors touch-manipulation border ${
             value === 'fail'
-              ? 'bg-red-100 text-red-800 ring-2 ring-red-300'
-              : 'bg-neutral-100 text-neutral-500 hover:bg-neutral-200'
+              ? 'bg-red-100 text-red-800 border-red-400 ring-2 ring-red-300'
+              : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
           } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
-          Fail
+          <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+          FAIL
         </button>
       </div>
     </div>
