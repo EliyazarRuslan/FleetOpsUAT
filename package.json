@@ -2,6 +2,9 @@
   "name": "fleetops-command-center",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "dev": "next dev -p 4000 --webpack",
     "socket": "tsx server.ts",
