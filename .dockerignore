@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+*.md
+docs/
+tests/
+test-results/
+tmp-audit-screens/
+storage/
+.env*
+!.env.example
+.omc/
+.claude/
