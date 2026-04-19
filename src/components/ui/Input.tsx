@@ -23,7 +23,7 @@ export default function Input({
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       {label && (
-        <label htmlFor={inputId} className="text-xs font-medium text-neutral-500 uppercase tracking-wider">
+        <label htmlFor={inputId} className="label-th">
           {label}
           {required && <span className="ml-1 text-red-500">*</span>}
         </label>
@@ -32,9 +32,10 @@ export default function Input({
         id={inputId}
         required={required}
         className={cn(
-          'w-full rounded-xl border px-4 py-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 transition-all duration-200 bg-neutral-50/50',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal focus:bg-white',
-          error ? 'border-red-400 focus-visible:border-red-400' : 'border-neutral-200/80',
+          'w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 min-h-[44px]',
+          'placeholder:text-neutral-400 transition-all duration-200',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
+          error ? 'border-red-400' : '',
         )}
         {...rest}
       />

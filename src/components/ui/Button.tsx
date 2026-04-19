@@ -8,7 +8,7 @@ type Variant = 'primary' | 'secondary' | 'destructive' | 'ghost' | 'outline' | '
 
 interface ButtonProps {
   variant?: Variant;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'compact';
   loading?: boolean;
   disabled?: boolean;
   icon?: React.ReactNode;
@@ -29,9 +29,10 @@ const variantClasses: Record<Variant, string> = {
 };
 
 const sizeClasses: Record<NonNullable<ButtonProps['size']>, string> = {
-  sm: 'px-3 py-1.5 text-[12px]',
-  md: 'px-4 py-2 text-[13px]',
-  lg: 'px-6 py-2.5 text-[13px]',
+  compact: 'h-8 px-3 text-xs',
+  sm: 'px-3 py-1.5 text-[12px] min-h-[44px] sm:min-h-0',
+  md: 'px-4 py-2 text-[13px] min-h-[44px] sm:min-h-0',
+  lg: 'px-6 py-2.5 text-[13px] min-h-[44px] sm:min-h-0',
 };
 
 export default function Button({
@@ -53,7 +54,7 @@ export default function Button({
       onClick={onClick}
       disabled={isDisabled}
       className={cn(
-        'inline-flex items-center gap-2 rounded-lg font-medium transition-all duration-200',
+        'inline-flex items-center gap-2 rounded-xl font-medium transition-all duration-200',
         variant !== 'link' && sizeClasses[size],
         variantClasses[variant],
         isDisabled && 'opacity-50 cursor-not-allowed pointer-events-none',

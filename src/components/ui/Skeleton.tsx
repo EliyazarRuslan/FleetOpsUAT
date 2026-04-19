@@ -6,15 +6,21 @@ interface SkeletonProps {
   className?: string;
 }
 
-/** Animated placeholder block — use for content that's about to load */
+/**
+ * Animated placeholder block using CSS background-position animation.
+ * Uses the `.skeleton` class from globals.css for consistent animation.
+ * Radius matches the card/input radius system (16px default, configurable via className).
+ */
 export function Skeleton({ className }: SkeletonProps) {
   return (
     <div
       aria-hidden
-      className={cn('animate-pulse rounded-md bg-neutral-200/70', className)}
+      className={cn('skeleton', className)}
     />
   );
 }
+
+/* ---------- Compound skeletons ---------- */
 
 interface TableSkeletonProps {
   rows?: number;
@@ -57,25 +63,25 @@ export function CardSkeleton({ count = 4 }: CardSkeletonProps) {
 
 export function SkeletonCard() {
   return (
-    <div className="card-industrial p-5 space-y-3">
-      <div className="skeleton h-2.5 w-20 rounded-md" />
-      <div className="skeleton h-7 w-14 rounded-md" />
-      <div className="skeleton h-2.5 w-28 rounded-md" />
+    <div className="card p-5 space-y-3">
+      <Skeleton className="h-2.5 w-20" />
+      <Skeleton className="h-7 w-14" />
+      <Skeleton className="h-2.5 w-28" />
     </div>
   );
 }
 
 export function SkeletonTable({ rows = 5, cols = 6 }: { rows?: number; cols?: number }) {
   return (
-    <div className="card-industrial overflow-hidden">
+    <div className="card overflow-hidden">
       <div className="p-5 border-b border-neutral-100">
-        <div className="skeleton h-4 w-40 rounded-md" />
+        <Skeleton className="h-4 w-40" />
       </div>
       <table className="w-full">
         <thead>
           <tr className="border-b border-neutral-100">
             {Array.from({ length: cols }).map((_, i) => (
-              <th key={i} className="px-5 py-3"><div className="skeleton h-2.5 w-16 rounded-md" /></th>
+              <th key={i} className="px-5 py-3"><Skeleton className="h-2.5 w-16" /></th>
             ))}
           </tr>
         </thead>
@@ -83,7 +89,7 @@ export function SkeletonTable({ rows = 5, cols = 6 }: { rows?: number; cols?: nu
           {Array.from({ length: rows }).map((_, r) => (
             <tr key={r} className="border-b border-neutral-50">
               {Array.from({ length: cols }).map((_, c) => (
-                <td key={c} className="px-5 py-3"><div className="skeleton h-3 w-20 rounded-md" /></td>
+                <td key={c} className="px-5 py-3"><Skeleton className="h-3 w-20" /></td>
               ))}
             </tr>
           ))}
@@ -95,9 +101,9 @@ export function SkeletonTable({ rows = 5, cols = 6 }: { rows?: number; cols?: nu
 
 export function SkeletonChart() {
   return (
-    <div className="card-industrial p-5">
-      <div className="skeleton h-3.5 w-36 mb-5 rounded-md" />
-      <div className="skeleton h-60 w-full rounded-xl" />
+    <div className="card p-5">
+      <Skeleton className="h-3.5 w-36 mb-5" />
+      <Skeleton className="h-60 w-full rounded-xl" />
     </div>
   );
 }

@@ -43,10 +43,10 @@ export default function StatCard({ title, label, value, subtitle, detail, icon, 
   // Rich card (gbcr style) when icon + color present
   if (icon && color) {
     return (
-      <div className="card-industrial p-5 group relative overflow-hidden">
+      <div className="card p-5 group relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-primary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-400" />
         <div className="flex items-start justify-between mb-3">
-          <p className="text-[12px] font-bold text-neutral-400 uppercase tracking-[0.12em] leading-tight">{heading}</p>
+          <p className="label-th leading-tight">{heading}</p>
           <div className={`w-9 h-9 ${colorMap[color] ?? 'bg-primary'} rounded-lg flex items-center justify-center opacity-90 group-hover:opacity-100 transition-opacity`}>
             <svg className="w-[18px] h-[18px] text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={icon} />
@@ -76,7 +76,7 @@ export default function StatCard({ title, label, value, subtitle, detail, icon, 
       <p className="label-eyebrow">{heading}</p>
       <div className="mt-2 flex items-end justify-between gap-2">
         <span className="text-2xl sm:text-3xl font-semibold text-charcoal">{typeof value === 'number' ? value.toLocaleString() : value}</span>
-        {sub && <span className="text-right text-[11px] text-neutral-500 leading-tight">{sub}</span>}
+        {sub && <span className="text-right text-xs text-neutral-500 leading-tight">{sub}</span>}
       </div>
     </>
   );

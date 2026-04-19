@@ -21,11 +21,11 @@ export default function Textarea({
   const textareaId = id ?? (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
 
   return (
-    <div className={cn('flex flex-col gap-1', className)}>
+    <div className={cn('flex flex-col gap-1.5', className)}>
       {label && (
         <label
           htmlFor={textareaId}
-          className="text-sm font-medium text-neutral-700"
+          className="label-th"
         >
           {label}
           {required && <span className="ml-1 text-red-500">*</span>}
@@ -36,11 +36,10 @@ export default function Textarea({
         rows={rows}
         required={required}
         className={cn(
-          'w-full rounded-lg border px-4 py-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 transition-colors resize-y',
-          'focus:outline-none focus:ring-2 focus:ring-primary-light focus:border-primary',
-          error
-            ? 'border-red-500 focus:border-red-500 focus:ring-red-200'
-            : 'border-neutral-300',
+          'w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 min-h-[44px]',
+          'placeholder:text-neutral-400 transition-colors resize-y',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
+          error ? 'border-red-400' : '',
         )}
         {...rest}
       />

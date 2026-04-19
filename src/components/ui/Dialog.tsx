@@ -4,17 +4,32 @@ import { useEffect, useRef, useCallback } from 'react';
 import { cn } from '@/lib/utils';
 
 type DialogVariant = 'modal' | 'drawer-right' | 'drawer-left' | 'sheet-bottom';
+type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
+
+const sizeClasses: Record<DialogSize, string> = {
+  sm: 'max-w-md',
+  md: 'max-w-lg',
+  lg: 'max-w-2xl',
+  xl: 'max-w-4xl',
+  full: 'max-w-6xl',
+};
 
 interface DialogProps {
   isOpen: boolean;
   onClose: () => void;
   variant?: DialogVariant;
+  /** Controls max-width of the modal panel */
+  size?: DialogSize;
   ariaLabel?: string;
   ariaLabelledBy?: string;
   children: React.ReactNode;
   className?: string;
   /** Disable backdrop click to close (for forms with unsaved data) */
   blockBackdropClose?: boolean;
+  /** Standardized header slot — rendered at the top with border-b */
+  header?: React.ReactNode;
+  /** Standardized footer slot — rendered at the bottom with border-t */
+  footer?: React.ReactNode;
 }
 
 const FOCUSABLE_SELECTOR = [
@@ -46,11 +61,14 @@ export default function Dialog({
   isOpen,
   onClose,
   variant = 'modal',
+  size,
   ariaLabel,
   ariaLabelledBy,
   children,
   className,
   blockBackdropClose,
+  header,
+  footer,
 }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousActive = useRef<HTMLElement | null>(null);
@@ -149,12 +167,14 @@ export default function Dialog({
     variant === 'sheet-bottom' && 'sm:items-center sm:justify-center sm:p-4 items-end',
   );
 
+  const modalMaxW = size ? sizeClasses[size] : 'max-w-lg';
+
   const panelDefaultCls = cn(
     'relative bg-white shadow-2xl flex flex-col',
-    variant === 'modal' && 'w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl',
+    variant === 'modal' && `w-full ${modalMaxW} max-h-[90dvh] overflow-y-auto rounded-2xl`,
     variant === 'drawer-right' && 'h-full w-full sm:max-w-md overflow-y-auto',
     variant === 'drawer-left' && 'h-full w-full sm:max-w-xs overflow-y-auto',
-    variant === 'sheet-bottom' && 'w-full sm:max-w-lg sm:max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl mt-auto sm:mt-0',
+    variant === 'sheet-bottom' && `w-full sm:${modalMaxW} sm:max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl mt-auto sm:mt-0`,
   );
 
   return (
@@ -170,7 +190,31 @@ export default function Dialog({
           className={cn(panelDefaultCls, className)}
           onClick={(e) => e.stopPropagation()}
         >
-          {children}
+          {header && (
+            <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-neutral-100 shrink-0">
+              <div className="min-w-0 flex-1">{header}</div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="shrink-0 text-neutral-400 hover:text-neutral-600 transition-colors p-1 rounded-lg hover:bg-neutral-100"
+                aria-label="Close"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          )}
+          {header || footer ? (
+            <div className="flex-1 overflow-y-auto">{children}</div>
+          ) : (
+            children
+          )}
+          {footer && (
+            <div className="shrink-0 border-t border-neutral-100 px-6 py-4">
+              {footer}
+            </div>
+          )}
         </div>
       </div>
     </>

@@ -1,0 +1,174 @@
+'use client';
+
+import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { cn } from '@/lib/utils';
+
+/* ---------- Toast item types ---------- */
+
+type ToastVariant = 'success' | 'error' | 'warning' | 'info';
+
+interface ToastItem {
+  id: string;
+  message: string;
+  variant: ToastVariant;
+  duration: number;
+  exiting?: boolean;
+}
+
+const variantClasses: Record<ToastVariant, string> = {
+  success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+  error: 'bg-red-50 border-red-200 text-red-800',
+  warning: 'bg-amber-50 border-amber-200 text-amber-800',
+  info: 'bg-blue-50 border-blue-200 text-blue-800',
+};
+
+const variantIcons: Record<ToastVariant, React.ReactNode> = {
+  success: (
+    <svg className="w-5 h-5 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+    </svg>
+  ),
+  error: (
+    <svg className="w-5 h-5 text-red-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+    </svg>
+  ),
+  warning: (
+    <svg className="w-5 h-5 text-amber-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+    </svg>
+  ),
+  info: (
+    <svg className="w-5 h-5 text-blue-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
+    </svg>
+  ),
+};
+
+/* ---------- Global toast state (module-level singleton) ---------- */
+
+type ToastListener = (toasts: ToastItem[]) => void;
+
+let toasts: ToastItem[] = [];
+let listeners: ToastListener[] = [];
+let idCounter = 0;
+
+function emit() {
+  for (const fn of listeners) fn([...toasts]);
+}
+
+function subscribe(fn: ToastListener) {
+  listeners.push(fn);
+  return () => {
+    listeners = listeners.filter((l) => l !== fn);
+  };
+}
+
+/** Show a toast notification. Call from any client component. */
+export function toast(
+  message: string,
+  variant: ToastVariant = 'info',
+  duration = 3000,
+) {
+  const id = `toast-${++idCounter}`;
+  toasts = [...toasts, { id, message, variant, duration }];
+  emit();
+  return id;
+}
+
+/** Convenience helpers */
+toast.success = (msg: string, duration?: number) => toast(msg, 'success', duration);
+toast.error = (msg: string, duration?: number) => toast(msg, 'error', duration);
+toast.warning = (msg: string, duration?: number) => toast(msg, 'warning', duration);
+toast.info = (msg: string, duration?: number) => toast(msg, 'info', duration);
+
+function removeToast(id: string) {
+  toasts = toasts.filter((t) => t.id !== id);
+  emit();
+}
+
+function markExiting(id: string) {
+  toasts = toasts.map((t) => (t.id === id ? { ...t, exiting: true } : t));
+  emit();
+}
+
+/* ---------- Toast container component ---------- */
+
+/**
+ * Render once in your root layout (e.g. inside RootLayout body).
+ * Toasts appear in the bottom-right corner.
+ */
+export default function ToastContainer() {
+  const [items, setItems] = useState<ToastItem[]>([]);
+  const [mounted, setMounted] = useState(false);
+  const timersRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
+
+  useEffect(() => {
+    setMounted(true);
+    return subscribe(setItems);
+  }, []);
+
+  const dismiss = useCallback((id: string) => {
+    markExiting(id);
+    setTimeout(() => removeToast(id), 300);
+  }, []);
+
+  // Auto-dismiss timers
+  useEffect(() => {
+    for (const item of items) {
+      if (!item.exiting && !timersRef.current.has(item.id)) {
+        const timer = setTimeout(() => {
+          dismiss(item.id);
+          timersRef.current.delete(item.id);
+        }, item.duration);
+        timersRef.current.set(item.id, timer);
+      }
+    }
+
+    // Clean up timers for removed items
+    for (const [id, timer] of timersRef.current) {
+      if (!items.find((i) => i.id === id)) {
+        clearTimeout(timer);
+        timersRef.current.delete(id);
+      }
+    }
+  }, [items, dismiss]);
+
+  if (!mounted || items.length === 0) return null;
+
+  return createPortal(
+    <div
+      className="fixed bottom-4 right-4 z-[70] flex flex-col-reverse gap-2 max-w-sm w-full pointer-events-none"
+      aria-live="polite"
+      aria-label="Notifications"
+    >
+      {items.map((item) => (
+        <div
+          key={item.id}
+          className={cn(
+            'pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg',
+            'transition-all duration-300',
+            item.exiting ? 'toast-exit opacity-0' : 'toast-enter',
+            variantClasses[item.variant],
+          )}
+          role="alert"
+        >
+          {variantIcons[item.variant]}
+          <p className="text-sm font-medium flex-1 min-w-0">{item.message}</p>
+          <button
+            type="button"
+            onClick={() => dismiss(item.id)}
+            className="shrink-0 opacity-60 hover:opacity-100 transition-opacity"
+            aria-label="Dismiss"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      ))}
+    </div>,
+    document.body,
+  );
+}

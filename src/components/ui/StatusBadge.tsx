@@ -2,8 +2,8 @@
 
 import { cn } from '@/lib/utils';
 
-/* ---- Status-based rendering (gbcr style) ---- */
-const statusConfig: Record<string, { bg: string; text: string; dot: string }> = {
+/* ---- Status → color config (exported for reuse) ---- */
+export const statusConfig: Record<string, { bg: string; text: string; dot: string }> = {
   'HIRED OUT': { bg: 'bg-emerald-50', text: 'text-emerald-800', dot: 'bg-emerald-600' },
   'NOT READY': { bg: 'bg-red-50', text: 'text-red-800', dot: 'bg-red-600' },
   'IDLE': { bg: 'bg-amber-50', text: 'text-amber-800', dot: 'bg-amber-600' },
@@ -29,12 +29,13 @@ const statusConfig: Record<string, { bg: string; text: string; dot: string }> = 
   'PAID': { bg: 'bg-emerald-50', text: 'text-emerald-800', dot: 'bg-emerald-600' },
   'REDEEMED': { bg: 'bg-emerald-50', text: 'text-emerald-800', dot: 'bg-emerald-600' },
 };
-const defaultConfig = { bg: 'bg-neutral-100', text: 'text-neutral-600', dot: 'bg-neutral-500' };
+
+export const defaultStatusConfig = { bg: 'bg-neutral-100', text: 'text-neutral-600', dot: 'bg-neutral-500' };
 
 /* ---- Tone-based rendering (fleetops style) ---- */
-type StatusTone = 'emerald' | 'sky' | 'amber' | 'orange' | 'red' | 'indigo' | 'violet' | 'neutral';
+export type StatusTone = 'emerald' | 'sky' | 'amber' | 'orange' | 'red' | 'indigo' | 'violet' | 'neutral';
 
-const TONE_CLASSES: Record<StatusTone, string> = {
+export const TONE_CLASSES: Record<StatusTone, string> = {
   emerald: 'bg-emerald-100 text-emerald-700',
   sky: 'bg-sky-100 text-sky-700',
   amber: 'bg-amber-100 text-amber-700',
@@ -45,10 +46,24 @@ const TONE_CLASSES: Record<StatusTone, string> = {
   neutral: 'bg-neutral-100 text-neutral-600',
 };
 
+/* ---- Pulsing statuses ---- */
+const PULSING_STATUSES = new Set(['ACTIVE', 'HIRED OUT']);
+
+/* ---- Size config ---- */
+const STATUS_SIZE_CLS: Record<'sm' | 'md', { badge: string; dot: string }> = {
+  sm: { badge: 'px-2 py-1 text-xs', dot: 'w-1.5 h-1.5' },
+  md: { badge: 'px-3 py-1.5 text-xs', dot: 'w-2 h-2' },
+};
+
+const TONE_SIZE_CLS: Record<'sm' | 'md', string> = {
+  sm: 'px-2 py-0.5 text-xs',
+  md: 'px-2.5 py-0.5 text-xs',
+};
+
 export interface StatusBadgeProps {
-  /** gbcr mode — auto-renders status string with dot + color */
+  /** gbcr mode -- auto-renders status string with dot + color */
   status?: string;
-  /** fleetops mode — explicit color tone with custom children */
+  /** fleetops mode -- explicit color tone with custom children */
   tone?: StatusTone;
   size?: 'sm' | 'md';
   children?: React.ReactNode;
@@ -58,22 +73,22 @@ export interface StatusBadgeProps {
 export default function StatusBadge({ status, tone = 'neutral', size = 'md', children, className }: StatusBadgeProps) {
   // gbcr auto-status mode
   if (status != null) {
-    const config = statusConfig[status] ?? defaultConfig;
+    const config = statusConfig[status] ?? defaultStatusConfig;
+    const sz = STATUS_SIZE_CLS[size];
     return (
       <span className={cn(
-        'inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider',
-        config.bg, config.text, className,
+        'inline-flex items-center gap-2 rounded-lg font-bold uppercase tracking-wider',
+        sz.badge, config.bg, config.text, className,
       )}>
-        <span className={cn('w-2 h-2 rounded-full', config.dot, (status === 'ACTIVE' || status === 'HIRED OUT') && 'pulse-dot')} />
+        <span className={cn('rounded-full', sz.dot, config.dot, PULSING_STATUSES.has(status) && 'pulse-dot')} />
         {status}
       </span>
     );
   }
 
   // fleetops tone + children mode
-  const sizeCls = size === 'sm' ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-0.5 text-[11px]';
   return (
-    <span className={cn('inline-block rounded-full font-semibold', TONE_CLASSES[tone], sizeCls, className)}>
+    <span className={cn('inline-block rounded-full font-semibold', TONE_CLASSES[tone], TONE_SIZE_CLS[size], className)}>
       {children}
     </span>
   );

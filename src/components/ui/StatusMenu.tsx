@@ -89,7 +89,7 @@ export default function StatusMenu({
 
   if (isLoading) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-semibold text-neutral-500">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold text-neutral-500">
         <span className="h-3 w-3 animate-spin rounded-full border border-neutral-400 border-t-transparent" />
         Saving…
       </span>
