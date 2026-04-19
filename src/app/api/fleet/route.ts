@@ -19,25 +19,29 @@ export async function GET(request: NextRequest) {
     const offset = (page - 1) * limit;
 
     const pool = await getReadPool();
-    const req = pool.request();
 
+    // Build filter conditions with fixed parameter names
+    // Both data and count queries share the same names
     const conditions: string[] = [];
-    let paramIdx = 0;
+    interface FilterParam {
+      name: string;
+      type: typeof sql.VarChar;
+      size: number;
+      value: string;
+    }
+    const filterParams: FilterParam[] = [];
 
     if (search) {
-      const p = `search${paramIdx++}`;
-      req.input(p, sql.VarChar(100), `%${search}%`);
-      conditions.push(`(vehicle_no LIKE @${p} OR model LIKE @${p} OR customer_name LIKE @${p} OR cce_customer LIKE @${p})`);
+      filterParams.push({ name: 'pSearch', type: sql.VarChar, size: 100, value: `%${search}%` });
+      conditions.push(`(vehicle_no LIKE @pSearch OR model LIKE @pSearch OR customer_name LIKE @pSearch OR cce_customer LIKE @pSearch)`);
     }
     if (vehicleType) {
-      const p = `vtype${paramIdx++}`;
-      req.input(p, sql.VarChar(50), vehicleType);
-      conditions.push(`vehicle_type = @${p}`);
+      filterParams.push({ name: 'pVtype', type: sql.VarChar, size: 50, value: vehicleType });
+      conditions.push(`vehicle_type = @pVtype`);
     }
     if (cce) {
-      const p = `cce${paramIdx++}`;
-      req.input(p, sql.VarChar(100), `%${cce}%`);
-      conditions.push(`cce_customer LIKE @${p}`);
+      filterParams.push({ name: 'pCce', type: sql.VarChar, size: 100, value: `%${cce}%` });
+      conditions.push(`cce_customer LIKE @pCce`);
     }
     if (overdueFilter === 'servicing') {
       conditions.push(`servicing_overdue IN ('3.Servicing Due', '4.Overdue')`);
@@ -45,12 +49,13 @@ export async function GET(request: NextRequest) {
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
-    // Count + paginated data in parallel
+    // Apply shared filter params to both requests
+    const req = pool.request();
     const countReq = pool.request();
-    // Re-add params to count request
-    if (search) countReq.input('search0', sql.VarChar(100), `%${search}%`);
-    if (vehicleType) countReq.input('vtype1', sql.VarChar(50), vehicleType);
-    if (cce) countReq.input('cce2', sql.VarChar(100), `%${cce}%`);
+    for (const fp of filterParams) {
+      req.input(fp.name, fp.type(fp.size), fp.value);
+      countReq.input(fp.name, fp.type(fp.size), fp.value);
+    }
 
     const [dataResult, countResult] = await Promise.all([
       req.query(`

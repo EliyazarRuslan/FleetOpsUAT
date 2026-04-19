@@ -26,7 +26,7 @@ export async function GET(
       return new NextResponse(buffer, {
         headers: {
           'Content-Type': photo.mimeType,
-          'Cache-Control': 'public, max-age=86400',
+          'Cache-Control': 'private, max-age=3600, must-revalidate',
           'Content-Length': String(buffer.length),
         },
       });

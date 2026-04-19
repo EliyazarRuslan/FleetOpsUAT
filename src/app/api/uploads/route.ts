@@ -14,9 +14,12 @@ export async function POST(request: NextRequest) {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
+    const ALLOWED_CATEGORIES = ['general', 'vehicle', 'breakdown', 'workshop', 'inspection', 'photos'];
+
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
-    const category = formData.get('category') as string || 'general';
+    const rawCategory = (formData.get('category') as string) || 'general';
+    const category = ALLOWED_CATEGORIES.includes(rawCategory) ? rawCategory : 'general';
     const vehicleId = formData.get('vehicleId') as string | null;
     const breakdownCaseId = formData.get('breakdownCaseId') as string | null;
     const workshopJobId = formData.get('workshopJobId') as string | null;

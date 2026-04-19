@@ -22,9 +22,11 @@ async function loadPermissions(): Promise<Map<string, boolean>> {
 /**
  * Check if a role can edit a specific field in a module.
  * Returns true if:
- * - No permission entry exists (default: allowed)
+ * - Role is super_admin (bypass all checks)
  * - Permission entry exists and can_edit = true
- * Returns false only if permission entry exists and can_edit = false
+ * Returns false if:
+ * - No permission entry exists (deny by default)
+ * - Permission entry exists and can_edit = false
  */
 export async function canEditField(role: string, module: string, fieldName: string): Promise<boolean> {
   // super_admin can always edit
@@ -33,8 +35,8 @@ export async function canEditField(role: string, module: string, fieldName: stri
   const perms = await loadPermissions();
   const key = `${role}::${module}::${fieldName}`;
 
-  // If no explicit permission set, default to allowed
-  if (!perms.has(key)) return true;
+  // If no explicit permission set, deny by default
+  if (!perms.has(key)) return false;
 
   return perms.get(key) === true;
 }
@@ -58,10 +60,10 @@ export async function filterEditableFields(
   for (const [key, value] of Object.entries(fields)) {
     if (!fieldMap[key]) continue; // not a valid field
     const permKey = `${role}::${module}::${key}`;
-    if (perms.has(permKey) && !perms.get(permKey)) {
-      denied.push(key);
-    } else {
+    if (perms.has(permKey) && perms.get(permKey)) {
       allowed[key] = value;
+    } else {
+      denied.push(key);
     }
   }
 

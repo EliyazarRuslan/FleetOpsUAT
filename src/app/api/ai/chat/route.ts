@@ -1,9 +1,21 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getMaxPool } from '@/lib/maxdb';
 import { fetchGbcrFleetSummary } from '@/lib/fleet-stats';
+import { getUserFromRequest } from '@/lib/auth';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { z } from 'zod';
 import OpenAI from 'openai';
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY || '' });
+
+const messageSchema = z.object({
+  role: z.enum(['user', 'assistant', 'system']),
+  content: z.string().min(1).max(4000),
+});
+
+const requestSchema = z.object({
+  messages: z.array(messageSchema).min(1).max(40),
+});
 
 async function getFleetContext(): Promise<string> {
   try {
@@ -17,7 +29,26 @@ async function getFleetContext(): Promise<string> {
 
 export async function POST(req: NextRequest) {
   try {
-    const { messages } = await req.json();
+    const user = await getUserFromRequest(req);
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+
+    const rl = checkRateLimit(`ai-chat:${user.userId}`);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Rate limit exceeded' },
+        { status: 429, headers: { 'Retry-After': String(Math.ceil(rl.resetIn / 1000)) } },
+      );
+    }
+
+    const body = await req.json().catch(() => null);
+    const parsed = requestSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: 'Invalid request body' }, { status: 400 });
+    }
+
+    const messages = parsed.data.messages;
     const fleetContext = await getFleetContext();
 
     const systemPrompt = `You are an AI assistant for Goldbell Car Rental (GBCR) fleet management platform. You help with fleet analysis, booking optimization, maintenance planning, and cost reduction.
