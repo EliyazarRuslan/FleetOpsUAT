@@ -1,7 +1,10 @@
 'use client';
 
-import { useState, useId, FormEvent } from 'react';
+import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import Input from '@/components/ui/Input';
+import Button from '@/components/ui/button';
+import Field from '@/components/ui/Field';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -9,8 +12,6 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const router = useRouter();
-  const emailId = useId();
-  const passwordId = useId();
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -59,17 +60,14 @@ export default function LoginPage() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
             {error}
           </div>
         )}
 
-        <div>
-          <label htmlFor={emailId} className="mb-1 block text-sm font-medium text-neutral-600">
-            Email
-          </label>
-          <input
-            id={emailId}
+        <Field label="Email" htmlFor="login-email" required>
+          <Input
+            id="login-email"
             name="email"
             type="email"
             autoComplete="username"
@@ -77,17 +75,13 @@ export default function LoginPage() {
             maxLength={255}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full min-h-[44px] rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm text-charcoal outline-none transition-colors placeholder:text-neutral-300 focus-visible:border-charcoal focus-visible:ring-2 focus-visible:ring-charcoal"
             placeholder="you@goldbell.com"
           />
-        </div>
+        </Field>
 
-        <div>
-          <label htmlFor={passwordId} className="mb-1 block text-sm font-medium text-neutral-600">
-            Password
-          </label>
-          <input
-            id={passwordId}
+        <Field label="Password" htmlFor="login-password" required>
+          <Input
+            id="login-password"
             name="password"
             type="password"
             autoComplete="current-password"
@@ -95,22 +89,17 @@ export default function LoginPage() {
             maxLength={128}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full min-h-[44px] rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm text-charcoal outline-none transition-colors placeholder:text-neutral-300 focus-visible:border-charcoal focus-visible:ring-2 focus-visible:ring-charcoal"
             placeholder="Enter your password"
           />
-        </div>
+        </Field>
 
-        <button
+        <Button
           type="submit"
-          disabled={loading}
-          className="flex w-full min-h-[44px] items-center justify-center rounded-xl bg-charcoal px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-charcoal/90 disabled:opacity-50"
+          loading={loading}
+          className="w-full justify-center"
         >
-          {loading ? (
-            <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-          ) : (
-            'Sign In'
-          )}
-        </button>
+          Sign In
+        </Button>
       </form>
     </div>
   );

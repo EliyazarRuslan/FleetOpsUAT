@@ -31,7 +31,7 @@ export default function ServicingBadge({ level, daysUntilDue }: ServicingBadgePr
 
   return (
     <span
-      className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${style}`}
+      className={`inline-block rounded-full px-2 py-0.5 text-xs ${style}`}
       title={title}
     >
       {label}

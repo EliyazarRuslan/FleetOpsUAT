@@ -153,7 +153,7 @@ function MobileCard({
         </svg>
         <span className="font-bold text-charcoal text-sm truncate">{titleValue}</span>
         {statusBadge && (
-          <span className={`ml-auto inline-block shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${statusBadge.cls}`}>
+          <span className={`ml-auto inline-block shrink-0 rounded-md px-1.5 py-0.5 text-xs font-semibold ${statusBadge.cls}`}>
             {statusBadge.text}
           </span>
         )}
@@ -170,7 +170,7 @@ function MobileCard({
             if (col.editable && item.id && onSave) {
               return (
                 <div key={col.key} className="flex items-start gap-2">
-                  <span className="text-[11px] text-neutral-400 w-24 shrink-0 pt-0.5">
+                  <span className="text-xs text-neutral-400 w-24 shrink-0 pt-0.5">
                     {col.label}
                     <span className="ml-0.5 text-amber-500" title="Editable">*</span>
                   </span>
@@ -184,7 +184,7 @@ function MobileCard({
             // Read-only field
             const text = col.format ? col.format(val) : String(val ?? '—');
             return (
-              <div key={col.key} className="flex items-start gap-2 text-[11px]">
+              <div key={col.key} className="flex items-start gap-2 text-xs">
                 <span className="text-neutral-400 w-24 shrink-0">{col.label}</span>
                 <span className="text-neutral-700 flex-1 min-w-0">
                   {badge ? (
@@ -301,7 +301,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
           onChange={(e) => setSearch(e.target.value)}
           className="flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs outline-none focus:border-charcoal focus:ring-1 focus:ring-charcoal/20"
         />
-        <span className="text-[11px] text-neutral-500 whitespace-nowrap">
+        <span className="text-xs text-neutral-500 whitespace-nowrap">
           {items.length}{search ? ` / ${allItems.length}` : ''} records
           {saving && <span className="ml-2 text-amber-600">Saving...</span>}
         </span>
@@ -348,7 +348,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
                       style={col.maxWidth ? { maxWidth: col.maxWidth } : undefined}
                     >
                       {badge ? (
-                        <span className={`inline-block rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${badge.cls}`}>
+                        <span className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-semibold ${badge.cls}`}>
                           {badge.text}
                         </span>
                       ) : (

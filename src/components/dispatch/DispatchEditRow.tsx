@@ -40,7 +40,7 @@ export default function DispatchEditRow({ job }: DispatchEditRowProps) {
   return (
     <div className="grid gap-4 px-6 py-4 md:grid-cols-[88px_1.2fr_1fr_120px]">
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-400">Slot</p>
+        <p className="label-eyebrow">Slot</p>
         <p className="mt-1 text-lg font-semibold text-charcoal">{job.window}</p>
       </div>
       <div>
@@ -48,7 +48,7 @@ export default function DispatchEditRow({ job }: DispatchEditRowProps) {
         <p className="mt-1 text-sm text-neutral-500">{job.vehicle} • {job.customer}</p>
       </div>
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-neutral-400">PIC</p>
+        <p className="label-eyebrow">PIC</p>
         <div className="mt-1">
           <InlineEditCell
             mode="text"

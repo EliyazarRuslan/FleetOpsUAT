@@ -26,7 +26,7 @@ export default function Sidebar({ userRole, collapsed }: SidebarProps) {
 
       {!collapsed && (
         <div className="border-t border-white/5 px-5 py-3">
-          <p className="text-[11px] text-white/40 font-medium">FleetOps</p>
+          <p className="text-xs text-white/50 font-medium">FleetOps</p>
         </div>
       )}
     </aside>

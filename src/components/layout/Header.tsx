@@ -3,6 +3,7 @@
 import { useRouter, usePathname } from 'next/navigation';
 import { useState } from 'react';
 import MobileNav from './MobileNav';
+import { NAV_ITEMS } from './NavItems';
 import type { Role } from '@/types/auth';
 
 interface HeaderProps {
@@ -15,32 +16,14 @@ interface HeaderProps {
   onToggleSidebar?: () => void;
 }
 
-const ROUTE_TITLES: Record<string, string> = {
-  '/command-center': 'Command Center',
-  '/fleet': 'Fleet',
-  '/customers': 'Customers',
-  '/bookings': 'Bookings',
-  '/inspections': 'Inspections',
-  '/traffic': 'Traffic',
-  '/workshop': 'Workshop',
-  '/wash-jobs': 'Wash Jobs',
-  '/recoveries': 'Recoveries',
-  '/ai': 'AI Insights',
-  '/replacements': 'Replacement Pool',
-  '/quotations': 'Quotations',
-  '/incentives': 'Incentives',
-  '/analytics': 'Analytics',
-  '/settings': 'Settings',
-};
-
 export default function Header({ user, sidebarCollapsed, onToggleSidebar }: HeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
-  const title = Object.entries(ROUTE_TITLES)
-    .sort(([a], [b]) => b.length - a.length)
-    .find(([path]) => pathname.startsWith(path))?.[1] ?? 'FleetOps';
+  const title = [...NAV_ITEMS]
+    .sort((a, b) => b.href.length - a.href.length)
+    .find((item) => pathname.startsWith(item.href))?.label ?? 'FleetOps';
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' });
@@ -94,12 +77,12 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
             aria-expanded={menuOpen}
             className="flex min-h-[40px] items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-neutral-50"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-charcoal text-[11px] font-bold text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-charcoal text-xs font-bold text-white">
               {initials}
             </div>
             <div className="hidden sm:block text-left">
               <p className="text-[13px] font-semibold text-charcoal">{user.full_name}</p>
-              <p className="text-[11px] text-neutral-400">{roleLabel}</p>
+              <p className="text-xs text-neutral-400">{roleLabel}</p>
             </div>
           </button>
 

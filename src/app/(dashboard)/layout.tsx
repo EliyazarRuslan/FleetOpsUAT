@@ -7,6 +7,7 @@ import Header from '@/components/layout/Header';
 import QueryProvider from '@/components/providers/QueryProvider';
 import SocketListener from '@/components/providers/SocketListener';
 import ChatBubble from '@/components/chat/ChatBubble';
+import ToastContainer from '@/components/ui/Toast';
 import type { Role } from '@/types/auth';
 
 interface UserData {
@@ -90,6 +91,7 @@ export default function DashboardLayout({
         </div>
       </div>
       <ChatBubble />
+      <ToastContainer />
     </QueryProvider>
   );
 }

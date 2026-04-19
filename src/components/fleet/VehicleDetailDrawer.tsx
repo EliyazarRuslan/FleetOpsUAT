@@ -35,7 +35,7 @@ export default function VehicleDetailDrawer({ vehicleId, onClose }: VehicleDetai
         {/* Header */}
         <div className="flex items-center justify-between border-b border-neutral-100 px-6 py-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Vehicle Detail</p>
+            <p className="label-eyebrow">Vehicle Detail</p>
             {vehicle && (
               <h2 className="mt-1 text-xl font-semibold text-charcoal">{vehicle.vehicleNumber}</h2>
             )}
@@ -64,12 +64,12 @@ export default function VehicleDetailDrawer({ vehicleId, onClose }: VehicleDetai
               <p className="text-sm font-medium text-charcoal">{vehicle.model}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {vehicle.vehicleType && (
-                  <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                  <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">
                     {vehicle.vehicleType}
                   </span>
                 )}
                 {vehicle.vehicleClass && (
-                  <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
+                  <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-xs font-medium text-neutral-600">
                     {vehicle.vehicleClass}
                   </span>
                 )}
@@ -78,7 +78,7 @@ export default function VehicleDetailDrawer({ vehicleId, onClose }: VehicleDetai
 
             {/* Status */}
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-400">Current Status</p>
+              <p className="label-eyebrow">Current Status</p>
               <div className="mt-2 flex items-center gap-3">
                 <StatusDropdown
                   vehicleId={vehicle.id}
@@ -97,7 +97,7 @@ export default function VehicleDetailDrawer({ vehicleId, onClose }: VehicleDetai
 
             {/* Editable Fields */}
             <div className="space-y-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-400">Details</p>
+              <p className="label-eyebrow">Details</p>
 
               <div className="grid grid-cols-1 sm:grid-cols-[100px_1fr] sm:items-center gap-y-2 text-sm">
                 <span className="text-neutral-400">CCE Owner</span>
@@ -141,7 +141,7 @@ export default function VehicleDetailDrawer({ vehicleId, onClose }: VehicleDetai
             {/* Active Breakdowns */}
             {vehicle.breakdownCases?.length > 0 && (
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-red-500">Open Breakdowns</p>
+                <p className="label-eyebrow text-red-500">Open Breakdowns</p>
                 {vehicle.breakdownCases.map((b: { id: string; summary: string; severity: string; reportedAt: string }) => (
                   <div key={b.id} className="mt-2 rounded-xl border border-red-100 bg-red-50 p-3">
                     <p className="text-sm font-medium text-red-700">{b.summary}</p>
@@ -155,7 +155,7 @@ export default function VehicleDetailDrawer({ vehicleId, onClose }: VehicleDetai
 
             {/* Photo Upload */}
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-400">Photos</p>
+              <p className="label-eyebrow">Photos</p>
               <div className="mt-2">
                 <PhotoUpload
                   vehicleId={vehicle.id}
@@ -167,7 +167,7 @@ export default function VehicleDetailDrawer({ vehicleId, onClose }: VehicleDetai
 
             {/* Event Timeline */}
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-neutral-400">Activity Log</p>
+              <p className="label-eyebrow">Activity Log</p>
               <div className="mt-2 space-y-2">
                 {(vehicle.vehicleEvents ?? []).slice(0, 10).map((e: { id: string; eventSummary: string; occurredAt: string; actorUser?: { fullName: string } }) => (
                   <div key={e.id} className="flex items-start gap-2 text-xs">

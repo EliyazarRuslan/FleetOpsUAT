@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { FLEET_TABS } from './TabConfig';
 
@@ -17,8 +18,15 @@ const BADGE_STYLES = {
 };
 
 export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: FleetTabBarProps) {
+  const activeRef = useRef<HTMLButtonElement>(null);
+
+  // Scroll active tab into view on mobile
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }, [activeTab]);
+
   return (
-    <div className="flex gap-0.5 overflow-x-auto rounded-xl bg-neutral-100 p-1">
+    <div className="flex flex-nowrap gap-0.5 overflow-x-auto scrollbar-none rounded-xl bg-neutral-100 p-1">
       {FLEET_TABS.map((tab) => {
         const isActive = activeTab === tab.id;
         const count = badgeCounts?.[tab.id];
@@ -27,6 +35,7 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
         return (
           <button
             key={tab.id}
+            ref={isActive ? activeRef : undefined}
             onClick={() => onTabChange(tab.id)}
             className={cn(
               'shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition-all whitespace-nowrap',
@@ -38,7 +47,7 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
             {tab.label}
             {badgeText && (
               <span className={cn(
-                'ml-1.5 inline-block min-w-[18px] rounded-md px-1 py-0 text-center text-[11px] font-bold',
+                'ml-1.5 inline-block min-w-[18px] rounded-md px-1 py-0 text-center text-xs font-bold',
                 BADGE_STYLES[tab.badgeType ?? 'count'],
               )}>
                 {tab.id === 'overdue-summary' ? (

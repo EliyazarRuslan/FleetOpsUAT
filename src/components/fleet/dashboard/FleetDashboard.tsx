@@ -47,9 +47,9 @@ function KpiCard({ label, value, sub, color = 'charcoal' }: { label: string; val
   };
   return (
     <div className="rounded-xl border border-neutral-200 bg-white p-4 space-y-1">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">{label}</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400">{label}</p>
       <p className={`text-2xl font-bold ${colorMap[color] || colorMap.charcoal}`}>{value}</p>
-      {sub && <p className="text-[10px] text-neutral-500">{sub}</p>}
+      {sub && <p className="text-xs text-neutral-500">{sub}</p>}
     </div>
   );
 }
@@ -61,7 +61,7 @@ function AlertBar({ label, levels }: { label: string; levels: { name: string; va
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-charcoal">{label}</span>
-        <span className="text-[11px] text-neutral-500">{total} total</span>
+        <span className="text-xs text-neutral-500">{total} total</span>
       </div>
       <div className="flex h-5 w-full overflow-hidden rounded-full bg-neutral-100">
         {levels.map((l) => {
@@ -70,7 +70,7 @@ function AlertBar({ label, levels }: { label: string; levels: { name: string; va
           return (
             <div
               key={l.name}
-              className="relative flex items-center justify-center text-[11px] font-bold text-white"
+              className="relative flex items-center justify-center text-xs font-bold text-white"
               style={{ width: `${pct}%`, backgroundColor: l.color, minWidth: l.value > 0 ? 24 : 0 }}
               title={`${l.name}: ${l.value}`}
             >
@@ -81,7 +81,7 @@ function AlertBar({ label, levels }: { label: string; levels: { name: string; va
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-0.5">
         {levels.map((l) => (
-          <span key={l.name} className="flex items-center gap-1 text-[10px] text-neutral-500">
+          <span key={l.name} className="flex items-center gap-1 text-xs text-neutral-500">
             <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: l.color }} />
             {l.name} ({l.value})
           </span>
@@ -246,27 +246,27 @@ export default function FleetDashboard() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           <div className="text-center">
             <p className="text-2xl font-bold text-charcoal">{kpis.accidents.total}</p>
-            <p className="text-[10px] text-neutral-500">Total Cases</p>
+            <p className="text-xs text-neutral-500">Total Cases</p>
           </div>
           <div className="text-center">
             <p className="text-2xl font-bold text-red-600">{kpis.accidents.active}</p>
-            <p className="text-[10px] text-neutral-500">Active / Open</p>
+            <p className="text-xs text-neutral-500">Active / Open</p>
           </div>
           <div className="text-center">
             <p className="text-2xl font-bold text-blue-600">{kpis.accidents.recoverable}</p>
-            <p className="text-[10px] text-neutral-500">Recoverable</p>
+            <p className="text-xs text-neutral-500">Recoverable</p>
           </div>
           <div className="text-center">
             <p className="text-2xl font-bold text-amber-600">{kpis.accidents.nonClaimable}</p>
-            <p className="text-[10px] text-neutral-500">Non-Claimable</p>
+            <p className="text-xs text-neutral-500">Non-Claimable</p>
           </div>
           <div className="text-center">
             <p className="text-2xl font-bold text-charcoal">{kpis.accidents.avgDaysInWs}</p>
-            <p className="text-[10px] text-neutral-500">Avg Days in WS</p>
+            <p className="text-xs text-neutral-500">Avg Days in WS</p>
           </div>
           <div className="text-center">
             <p className="text-2xl font-bold text-red-600">{kpis.accidents.longStay}</p>
-            <p className="text-[10px] text-neutral-500">&gt;30 Days in WS</p>
+            <p className="text-xs text-neutral-500">&gt;30 Days in WS</p>
           </div>
         </div>
       </div>

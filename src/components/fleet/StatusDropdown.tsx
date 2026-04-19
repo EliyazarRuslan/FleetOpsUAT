@@ -64,7 +64,7 @@ export default function StatusDropdown({ vehicleId, currentStatus, allowedTransi
   }
 
   const triggerBadge = (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${colorClass}`}>
+    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${colorClass}`}>
       {label}
     </span>
   );
@@ -81,7 +81,7 @@ export default function StatusDropdown({ vehicleId, currentStatus, allowedTransi
       />
 
       {statusMutation.isError && (
-        <p className="mt-1 text-[10px] text-red-500" role="alert">{statusMutation.error.message}</p>
+        <p className="mt-1 text-xs text-red-500" role="alert">{statusMutation.error.message}</p>
       )}
 
       <Dialog

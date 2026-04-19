@@ -16,7 +16,7 @@ export default function DaysOutBadge({ daysOut }: DaysOutBadgeProps) {
 
   return (
     <span
-      className={`inline-block rounded-full px-2 py-0.5 text-[11px] ${colorClass}`}
+      className={`inline-block rounded-full px-2 py-0.5 text-xs ${colorClass}`}
       title={`${daysOut} days out`}
     >
       {daysOut}d

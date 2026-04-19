@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useId } from 'react';
 import { useJobCreate } from '@/hooks/useJobMutation';
 import Dialog from '@/components/ui/Dialog';
+import Field from '@/components/ui/Field';
 
 const JOB_TYPE_OPTIONS = [
   { value: 'OPEN_RENTAL', label: 'Open Rental' },
@@ -135,7 +136,7 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
   const labelCls = "label-th";
 
   return (
-    <Dialog isOpen={isOpen} onClose={onClose} variant="sheet-bottom" ariaLabel="New job">
+    <Dialog isOpen={isOpen} onClose={onClose} variant="sheet-bottom" size="lg" ariaLabel="New job">
           <div className="sticky top-0 z-10 flex items-center justify-between border-b border-neutral-100 bg-white px-5 py-4">
             <h2 className="text-lg font-semibold text-charcoal">New Job</h2>
             <button
@@ -150,43 +151,40 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
           </div>
 
           <form id="new-job-form" onSubmit={handleSubmit} className="flex-1 space-y-4 px-5 py-5">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div>
-                <label htmlFor={jobTypeId} className={labelCls}>Job Type</label>
-                <select id={jobTypeId} value={jobType} onChange={(e) => setJobType(e.target.value)} className={`mt-1 ${inputCls}`}>
+            <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Job Type" htmlFor={jobTypeId}>
+                <select id={jobTypeId} value={jobType} onChange={(e) => setJobType(e.target.value)} className={inputCls}>
                   {JOB_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
-              </div>
-              <div>
-                <label htmlFor={priorityId} className={labelCls}>Priority</label>
-                <select id={priorityId} value={priority} onChange={(e) => setPriority(e.target.value)} className={`mt-1 ${inputCls}`}>
+              </Field>
+              <Field label="Priority" htmlFor={priorityId}>
+                <select id={priorityId} value={priority} onChange={(e) => setPriority(e.target.value)} className={inputCls}>
                   {PRIORITY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
-              </div>
-              <div>
-                <label htmlFor={driverTypeId} className={labelCls}>Driver Type</label>
-                <select id={driverTypeId} value={driverType} onChange={(e) => setDriverType(e.target.value)} className={`mt-1 ${inputCls}`}>
+              </Field>
+              <Field label="Driver Type" htmlFor={driverTypeId}>
+                <select id={driverTypeId} value={driverType} onChange={(e) => setDriverType(e.target.value)} className={inputCls}>
                   {DRIVER_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
-              </div>
+              </Field>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor={titleId} className={labelCls}>Title</label>
-                <input id={titleId} type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Job description…" className={`mt-1 ${inputCls}`} />
-              </div>
+            <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
+              <Field label="Title" htmlFor={titleId}>
+                <input id={titleId} type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Job description…" className={inputCls} />
+              </Field>
               <div ref={customerRef} className="relative">
-                <label htmlFor={customerId} className={labelCls}>Customer / Company</label>
-                <input
-                  id={customerId}
-                  type="text"
-                  value={customer || customerSearch}
-                  onChange={(e) => { setCustomer(''); setCustomerSearch(e.target.value); setShowCustomerDropdown(true); }}
-                  onFocus={() => customerSearch.length >= 2 && setShowCustomerDropdown(true)}
-                  placeholder="Search customer…"
-                  className={`mt-1 ${inputCls}`}
-                />
+                <Field label="Customer / Company" htmlFor={customerId}>
+                  <input
+                    id={customerId}
+                    type="text"
+                    value={customer || customerSearch}
+                    onChange={(e) => { setCustomer(''); setCustomerSearch(e.target.value); setShowCustomerDropdown(true); }}
+                    onFocus={() => customerSearch.length >= 2 && setShowCustomerDropdown(true)}
+                    placeholder="Search customer…"
+                    className={inputCls}
+                  />
+                </Field>
                 {showCustomerDropdown && customerResults.length > 0 && (
                   <div className="absolute z-50 mt-1 w-full rounded-xl border border-neutral-200 bg-white shadow-lg max-h-48 overflow-y-auto">
                     {customerResults.map((c) => (
@@ -205,26 +203,22 @@ export default function NewJobModal({ isOpen, onClose }: NewJobModalProps) {
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor={vehicleNumberId} className={labelCls}>Vehicle Number</label>
-                <input id={vehicleNumberId} type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className={`mt-1 ${inputCls}`} />
-              </div>
-              <div>
-                <label htmlFor={replacementVehicleId} className={labelCls}>Replacement Vehicle</label>
-                <input id={replacementVehicleId} type="text" value={replacementVehicle} onChange={(e) => setReplacementVehicle(e.target.value.toUpperCase())} placeholder="Optional" className={`mt-1 ${inputCls}`} />
-              </div>
+            <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
+              <Field label="Vehicle Number" htmlFor={vehicleNumberId}>
+                <input id={vehicleNumberId} type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className={inputCls} />
+              </Field>
+              <Field label="Replacement Vehicle" htmlFor={replacementVehicleId}>
+                <input id={replacementVehicleId} type="text" value={replacementVehicle} onChange={(e) => setReplacementVehicle(e.target.value.toUpperCase())} placeholder="Optional" className={inputCls} />
+              </Field>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor={scheduledTimeId} className={labelCls}>Scheduled Time</label>
-                <input id={scheduledTimeId} type="time" value={time} onChange={(e) => setTime(e.target.value)} className={`mt-1 ${inputCls}`} />
-              </div>
-              <div>
-                <label htmlFor={picId} className={labelCls}>PIC / Coordinator</label>
-                <input id={picId} type="text" value={pic} onChange={(e) => setPic(e.target.value)} placeholder="e.g. Jackson" className={`mt-1 ${inputCls}`} />
-              </div>
+            <div className="grid gap-3 grid-cols-1 sm:grid-cols-2">
+              <Field label="Scheduled Time" htmlFor={scheduledTimeId}>
+                <input id={scheduledTimeId} type="time" value={time} onChange={(e) => setTime(e.target.value)} className={inputCls} />
+              </Field>
+              <Field label="PIC / Coordinator" htmlFor={picId}>
+                <input id={picId} type="text" value={pic} onChange={(e) => setPic(e.target.value)} placeholder="e.g. Jackson" className={inputCls} />
+              </Field>
             </div>
 
             {createJob.isError && (

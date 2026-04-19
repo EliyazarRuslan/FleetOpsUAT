@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Button from '@/components/ui/button';
 
 type Step = 'photos' | 'checklist' | 'damages' | 'signatures' | 'submit';
 
@@ -55,20 +56,23 @@ export default function MobileInspectionForm({ children }: MobileInspectionFormP
       {/* Navigation buttons */}
       <div className="flex gap-3 pt-4 border-t border-neutral-100 mt-4">
         {!isFirst && (
-          <button
+          <Button
+            variant="outline"
+            size="lg"
             onClick={() => setCurrentStep((s) => s - 1)}
-            className="flex-1 py-3 rounded-xl border border-neutral-300 text-neutral-600 text-sm font-medium active:scale-95 transition-transform"
+            className="flex-1 active:scale-95 transition-transform"
           >
             Back
-          </button>
+          </Button>
         )}
         {!isLast && (
-          <button
+          <Button
+            size="lg"
             onClick={() => setCurrentStep((s) => s + 1)}
-            className="flex-1 py-3 rounded-xl bg-primary text-white text-sm font-medium active:scale-95 transition-transform"
+            className="flex-1 active:scale-95 transition-transform"
           >
             Next
-          </button>
+          </Button>
         )}
         {isLast && (
           // The submit action for the final step is expected to be provided via the children prop.

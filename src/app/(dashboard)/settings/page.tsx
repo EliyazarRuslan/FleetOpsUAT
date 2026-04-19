@@ -3,6 +3,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { toast } from '@/components/ui/Toast';
 
 // ── Types ──────────────────────────────────────────────────
 interface UserRow {
@@ -65,11 +67,11 @@ export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState('users');
 
   return (
-    <div className="flex gap-0 h-[calc(100dvh-4rem)] animate-fade-in">
+    <div className="flex gap-0 min-h-0 animate-fade-in">
       {/* Settings sidebar */}
       <nav className="hidden md:flex w-56 shrink-0 flex-col border-r border-neutral-100 bg-white py-4">
         <div className="px-4 mb-4">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-primary">Settings</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-primary">Settings</p>
         </div>
         <div className="space-y-0.5 px-2">
           {SETTINGS_NAV.map((item) => {
@@ -212,7 +214,7 @@ function UsersSection() {
                       <td className="px-4 py-2.5 font-semibold text-charcoal">{u.full_name}</td>
                       <td className="px-4 py-2.5 text-neutral-600">{u.email}</td>
                       <td className="px-4 py-2.5">
-                        <select value={u.role} onChange={(e) => updateUser.mutate({ id: u.id, payload: { role: e.target.value } })} className="h-7 rounded-md border border-neutral-200 bg-white px-1.5 text-[11px]">
+                        <select value={u.role} onChange={(e) => updateUser.mutate({ id: u.id, payload: { role: e.target.value } })} className="h-9 sm:h-7 rounded-md border border-neutral-200 bg-white px-1.5 text-xs">
                           {ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
                         </select>
                       </td>
@@ -221,7 +223,7 @@ function UsersSection() {
                           onClick={() => setStatusTarget(u)}
                           disabled={currentUserId === u.id}
                           title={currentUserId === u.id ? 'You cannot change your own status' : u.status === 'active' ? 'Deactivate user' : 'Reactivate user'}
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-60 ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}
+                          className={`rounded-full px-2 py-0.5 text-xs font-semibold transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-60 ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}
                         >
                           {u.status}
                         </button>
@@ -247,15 +249,15 @@ function UsersSection() {
                       <p className="font-semibold text-charcoal text-sm">{u.full_name}</p>
                       <p className="text-xs text-neutral-500 truncate">{u.email}</p>
                     </div>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
                       {u.status}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 mt-1.5">
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${ROLE_COLORS[u.role] ?? 'bg-neutral-100 text-neutral-600'}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ROLE_COLORS[u.role] ?? 'bg-neutral-100 text-neutral-600'}`}>
                       {u.role.replace(/_/g, ' ')}
                     </span>
-                    <span className="text-[11px] text-neutral-400">
+                    <span className="text-xs text-neutral-400">
                       {u.last_login_at ? new Date(u.last_login_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never logged in'}
                     </span>
                   </div>
@@ -314,7 +316,7 @@ function UsersSection() {
                 >
                   {editingUser.status === 'active' ? 'Deactivate User' : 'Reactivate User'}
                 </button>
-                {currentUserId === editingUser.id && <p className="text-[11px] text-neutral-400 mt-1">You cannot change your own status</p>}
+                {currentUserId === editingUser.id && <p className="text-xs text-neutral-400 mt-1">You cannot change your own status</p>}
               </div>
 
               <div className="pt-2 space-y-1 text-xs text-neutral-500">
@@ -395,12 +397,12 @@ function DeactivateUserDialog({
 
           <div className="mt-4 rounded-lg bg-neutral-50 p-3">
             <p className="text-xs font-semibold text-charcoal">{target.full_name}</p>
-            <p className="text-[11px] text-neutral-500">{target.email}</p>
-            <p className="mt-1 text-[11px] text-neutral-500">Role: {target.role.replace(/_/g, ' ')}</p>
+            <p className="text-xs text-neutral-500">{target.email}</p>
+            <p className="mt-1 text-xs text-neutral-500">Role: {target.role.replace(/_/g, ' ')}</p>
           </div>
 
           {error && (
-            <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-700">
+            <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
               {error}
             </p>
           )}
@@ -456,7 +458,33 @@ function ModuleAccessSection() {
         <h2 className="text-lg font-semibold text-charcoal">Module Access</h2>
         <p className="text-xs text-neutral-500 mt-1">Control which roles can access each module</p>
       </div>
-      <div className="card p-0 overflow-x-auto">
+      {/* Mobile card view */}
+      <div className="md:hidden space-y-3">
+        {ROLES.map((r) => (
+          <div key={r} className="card p-4">
+            <p className="text-sm font-semibold text-charcoal capitalize mb-3">{r.replace(/_/g, ' ')}</p>
+            <div className="flex flex-wrap gap-2">
+              {MODULES.map((m) => {
+                const hasAccess = accessMatrix[r]?.[m] ?? false;
+                return (
+                  <button
+                    key={m}
+                    onClick={() => toggleModule.mutate({ role: r, module: m, hasAccess: !hasAccess })}
+                    role="switch"
+                    aria-checked={hasAccess}
+                    className={`rounded-lg px-3 py-2 text-xs font-medium transition-colors ${hasAccess ? 'bg-emerald-100 text-emerald-700' : 'bg-neutral-100 text-neutral-400'}`}
+                  >
+                    {m.slice(1).replace(/-/g, ' ')}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop table view */}
+      <div className="card p-0 overflow-x-auto hidden md:block">
         <table className="w-full text-xs">
           <thead>
             <tr className="bg-neutral-50/80">
@@ -505,7 +533,7 @@ function SystemSection() {
             </div>
             <div>
               <p className="text-sm font-semibold text-charcoal">FleetOps Command Center</p>
-              <p className="text-[11px] text-neutral-500">v0.1.0</p>
+              <p className="text-xs text-neutral-500">v0.1.0</p>
             </div>
           </div>
           <div className="space-y-1.5 text-xs text-neutral-600">
@@ -522,11 +550,11 @@ function SystemSection() {
             </div>
             <div>
               <p className="text-sm font-semibold text-charcoal">GBCR_Platform</p>
-              <p className="text-[11px] text-neutral-500">MSSQL Database</p>
+              <p className="text-xs text-neutral-500">MSSQL Database</p>
             </div>
           </div>
           <div className="space-y-1.5 text-xs text-neutral-600">
-            <div className="flex justify-between"><span className="text-neutral-400">Server</span><span className="font-mono text-[11px]">GBITR01V</span></div>
+            <div className="flex justify-between"><span className="text-neutral-400">Server</span><span className="font-mono text-xs">GBITR01V</span></div>
             <div className="flex justify-between"><span className="text-neutral-400">User</span><span>ReadUser</span></div>
             <div className="flex justify-between"><span className="text-neutral-400">Encrypt</span><span>Off</span></div>
           </div>
@@ -539,7 +567,7 @@ function SystemSection() {
             </div>
             <div>
               <p className="text-sm font-semibold text-charcoal">Real-time</p>
-              <p className="text-[11px] text-neutral-500">Socket.io</p>
+              <p className="text-xs text-neutral-500">Socket.io</p>
             </div>
           </div>
           <div className="space-y-1.5 text-xs text-neutral-600">
@@ -557,6 +585,7 @@ function SystemSection() {
 function DataSyncSection() {
   const [syncing, setSyncing] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const [confirmWipeOpen, setConfirmWipeOpen] = useState(false);
 
   const runWorkshopBackfill = async () => {
     setSyncing('workshop-backfill');
@@ -566,16 +595,20 @@ function DataSyncSection() {
       const payload = await res.json();
       if (!res.ok || !payload.success) throw new Error(payload.error ?? 'Failed');
       const { scanned, created, updated, skipped, errors } = payload.data;
-      setResult(`Scanned ${scanned} • Created ${created} • Updated ${updated} • Skipped ${skipped}${errors.length ? ` • Errors ${errors.length}` : ''}`);
+      const msg = `Scanned ${scanned} • Created ${created} • Updated ${updated} • Skipped ${skipped}${errors.length ? ` • Errors ${errors.length}` : ''}`;
+      setResult(msg);
+      toast.success(msg);
     } catch (err) {
-      setResult(err instanceof Error ? err.message : 'Backfill failed');
+      const msg = err instanceof Error ? err.message : 'Backfill failed';
+      setResult(msg);
+      toast.error(msg);
     } finally {
       setSyncing(null);
     }
   };
 
   const runWorkshopWipeResync = async () => {
-    if (!window.confirm('This will DELETE all existing workshop jobs and rebuild them from the detailing table. This cannot be undone. Continue?')) return;
+    setConfirmWipeOpen(false);
     setSyncing('workshop-wipe');
     setResult(null);
     try {
@@ -588,9 +621,13 @@ function DataSyncSection() {
       if (!syncRes.ok || !syncPayload.success) throw new Error(syncPayload.error ?? 'Resync failed');
 
       const { scanned, created, skipped, errors } = syncPayload.data;
-      setResult(`Deleted ${resetPayload.data.deleted} • Scanned ${scanned} • Created ${created} • Skipped ${skipped}${errors.length ? ` • Errors ${errors.length}` : ''}`);
+      const msg = `Deleted ${resetPayload.data.deleted} • Scanned ${scanned} • Created ${created} • Skipped ${skipped}${errors.length ? ` • Errors ${errors.length}` : ''}`;
+      setResult(msg);
+      toast.success(msg);
     } catch (err) {
-      setResult(err instanceof Error ? err.message : 'Wipe & resync failed');
+      const msg = err instanceof Error ? err.message : 'Wipe & resync failed';
+      setResult(msg);
+      toast.error(msg);
     } finally {
       setSyncing(null);
     }
@@ -611,21 +648,21 @@ function DataSyncSection() {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-charcoal">Backfill Workshop from Detailing</p>
-          <p className="text-[11px] text-neutral-600 mt-0.5">
+          <p className="text-xs text-neutral-600 mt-0.5">
             Scan all detailing jobs with &ldquo;Send To Workshop&rdquo; set and create matching Workshop jobs. Safe to re-run.
           </p>
           <div className="mt-3 flex gap-2">
             <button
               disabled={syncing !== null}
               onClick={runWorkshopBackfill}
-              className="h-8 rounded-lg bg-charcoal px-3 text-[11px] font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
+              className="h-8 rounded-lg bg-charcoal px-3 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
             >
               {syncing === 'workshop-backfill' ? 'Running…' : 'Run Backfill'}
             </button>
             <button
               disabled={syncing !== null}
-              onClick={runWorkshopWipeResync}
-              className="h-8 rounded-lg border border-red-300 bg-red-50 px-3 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+              onClick={() => setConfirmWipeOpen(true)}
+              className="h-8 rounded-lg border border-red-300 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
             >
               {syncing === 'workshop-wipe' ? 'Wiping…' : 'Wipe & Resync'}
             </button>
@@ -645,11 +682,11 @@ function DataSyncSection() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-charcoal">{item.label}</p>
-              <p className="text-[11px] text-neutral-500 mt-0.5">{item.desc}</p>
+              <p className="text-xs text-neutral-500 mt-0.5">{item.desc}</p>
               <button
                 disabled={syncing === item.id}
                 onClick={async () => { setSyncing(item.id); setResult(null); setTimeout(() => { setSyncing(null); setResult(`${item.label} sync completed`); }, 2000); }}
-                className="mt-3 h-8 rounded-lg border border-neutral-200 px-3 text-[11px] font-medium text-charcoal hover:bg-neutral-50 disabled:opacity-50"
+                className="mt-3 h-8 rounded-lg border border-neutral-200 px-3 text-xs font-medium text-charcoal hover:bg-neutral-50 disabled:opacity-50"
               >
                 {syncing === item.id ? 'Syncing...' : 'Run Import'}
               </button>
@@ -658,6 +695,16 @@ function DataSyncSection() {
         ))}
       </div>
       {result && <p className="text-xs text-emerald-600 bg-emerald-50 rounded-lg px-3 py-2">{result}</p>}
+
+      <ConfirmDialog
+        open={confirmWipeOpen}
+        onClose={() => setConfirmWipeOpen(false)}
+        onConfirm={runWorkshopWipeResync}
+        title="Wipe & Resync Workshop?"
+        description="This will DELETE all existing workshop jobs and rebuild them from the detailing table. This cannot be undone."
+        confirmLabel="Wipe & Resync"
+        variant="danger"
+      />
     </div>
   );
 }
@@ -721,7 +768,7 @@ function FieldPermissionsSection() {
       {selectedRole !== 'super_admin' && FIELD_MODULES.map((mod) => (
         <div key={mod.module} className="card overflow-hidden p-0">
           <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-            <h3 className="text-[11px] font-bold text-charcoal">{mod.label}</h3>
+            <h3 className="text-xs font-bold text-charcoal">{mod.label}</h3>
           </div>
           <div className="px-4 py-3">
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
@@ -737,7 +784,7 @@ function FieldPermissionsSection() {
                     onClick={() => toggleMutation.mutate({ role: selectedRole, module: mod.module, fieldName: field.key, canEdit: !isAllowed })}
                     className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${isAllowed ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'}`}
                   >
-                    <span className={`h-4 w-4 rounded flex items-center justify-center text-[10px] font-bold ${isAllowed ? 'bg-emerald-500 text-white' : 'bg-red-400 text-white'}`}>
+                    <span className={`h-4 w-4 rounded flex items-center justify-center text-xs font-bold ${isAllowed ? 'bg-emerald-500 text-white' : 'bg-red-400 text-white'}`}>
                       {isAllowed ? '✓' : '✗'}
                     </span>
                     {field.label}
@@ -785,7 +832,7 @@ function AuditLogSection() {
           <option value="">All modules</option>
           {['fleet-listing', 'accidents', 'vep', 'obu', 'my-vep', 'vehicle-keys', 'car-track', 'avp', 'recalls', 'cce-assignment', 'fmp', 'lta', 'detailing'].map(m => <option key={m} value={m}>{m}</option>)}
         </select>
-        <span className="text-[11px] text-neutral-400">{meta.total.toLocaleString()} entries</span>
+        <span className="text-xs text-neutral-400">{meta.total.toLocaleString()} entries</span>
       </div>
 
       <div className="card overflow-hidden p-0">
@@ -798,32 +845,60 @@ function AuditLogSection() {
             <p className="mt-1 text-xs text-neutral-400">Changes will appear here as users edit data</p>
           </div>
         ) : (
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="bg-neutral-50/80">
-                <th className="px-3 py-2 text-left label-th">Time</th>
-                <th className="px-3 py-2 text-left label-th">User</th>
-                <th className="px-3 py-2 text-left label-th">Action</th>
-                <th className="px-3 py-2 text-left label-th">Module</th>
-                <th className="px-3 py-2 text-left label-th">Record</th>
-                <th className="px-3 py-2 text-left label-th">Field</th>
-                <th className="px-3 py-2 text-left label-th">New Value</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
+          <>
+            {/* Mobile stacked entry list */}
+            <div className="md:hidden divide-y divide-neutral-100">
               {logs.map((log) => (
-                <tr key={String(log.id)} className="hover:bg-neutral-50/50">
-                  <td className="px-3 py-2 text-neutral-500 whitespace-nowrap">{new Date(String(log.created_at)).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
-                  <td className="px-3 py-2 font-medium text-charcoal">{String(log.user_name)}</td>
-                  <td className="px-3 py-2"><span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${ACTION_COLOR[String(log.action)] || 'bg-neutral-100'}`}>{String(log.action)}</span></td>
-                  <td className="px-3 py-2 text-neutral-600">{String(log.module)}</td>
-                  <td className="px-3 py-2 text-neutral-500 font-mono text-[10px] max-w-[120px] truncate" title={String(log.record_id)}>{String(log.record_id).substring(0, 16)}</td>
-                  <td className="px-3 py-2 text-neutral-600">{String(log.field_name || '—')}</td>
-                  <td className="px-3 py-2 text-neutral-700 max-w-[200px] truncate" title={String(log.new_value || '')}>{String(log.new_value || '—')}</td>
-                </tr>
+                <div key={String(log.id)} className="px-4 py-3 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-charcoal">{String(log.user_name)}</span>
+                    <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${ACTION_COLOR[String(log.action)] || 'bg-neutral-100'}`}>{String(log.action)}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-neutral-500">
+                    <span>{String(log.module)}</span>
+                    {String(log.field_name) && String(log.field_name) !== '—' && (
+                      <>
+                        <span className="text-neutral-300">/</span>
+                        <span>{String(log.field_name)}</span>
+                      </>
+                    )}
+                  </div>
+                  {String(log.new_value) && String(log.new_value) !== '—' && (
+                    <p className="text-xs text-neutral-700 truncate" title={String(log.new_value)}>{String(log.new_value)}</p>
+                  )}
+                  <p className="text-xs text-neutral-400">{new Date(String(log.created_at)).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+
+            {/* Desktop table */}
+            <table className="hidden md:table w-full text-xs">
+              <thead>
+                <tr className="bg-neutral-50/80">
+                  <th className="px-3 py-2 text-left label-th">Time</th>
+                  <th className="px-3 py-2 text-left label-th">User</th>
+                  <th className="px-3 py-2 text-left label-th">Action</th>
+                  <th className="px-3 py-2 text-left label-th">Module</th>
+                  <th className="px-3 py-2 text-left label-th">Record</th>
+                  <th className="px-3 py-2 text-left label-th">Field</th>
+                  <th className="px-3 py-2 text-left label-th">New Value</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {logs.map((log) => (
+                  <tr key={String(log.id)} className="hover:bg-neutral-50/50">
+                    <td className="px-3 py-2 text-neutral-500 whitespace-nowrap">{new Date(String(log.created_at)).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                    <td className="px-3 py-2 font-medium text-charcoal">{String(log.user_name)}</td>
+                    <td className="px-3 py-2"><span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${ACTION_COLOR[String(log.action)] || 'bg-neutral-100'}`}>{String(log.action)}</span></td>
+                    <td className="px-3 py-2 text-neutral-600">{String(log.module)}</td>
+                    <td className="px-3 py-2 text-neutral-500 font-mono text-xs max-w-[120px] truncate" title={String(log.record_id)}>{String(log.record_id).substring(0, 16)}</td>
+                    <td className="px-3 py-2 text-neutral-600">{String(log.field_name || '—')}</td>
+                    <td className="px-3 py-2 text-neutral-700 max-w-[200px] truncate" title={String(log.new_value || '')}>{String(log.new_value || '—')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
         )}
       </div>
 
@@ -958,7 +1033,7 @@ function PickupRunnersSection() {
                   <td className="px-4 py-2.5 text-right">
                     <button
                       onClick={() => setConfirmRemove(r)}
-                      className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100"
+                      className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
                     >
                       Remove
                     </button>

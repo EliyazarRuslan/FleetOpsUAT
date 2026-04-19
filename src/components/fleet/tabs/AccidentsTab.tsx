@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useCallback, useRef, useEffect, Fragment } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
+import Button from '@/components/ui/button';
 
 interface AccidentRow { id: string; [key: string]: unknown; }
 interface AccidentResponse { success: boolean; data: AccidentRow[]; }
@@ -50,7 +51,7 @@ function EditArea({ value, rowId, field, onSave }: { value: string; rowId: strin
 function InfoCell({ label, value }: { label: string; value: unknown }) {
   const v = String(value ?? '');
   if (!v) return null;
-  return <div><span className="text-[11px] text-neutral-500">{label}</span><p className="text-xs text-neutral-700 mt-0.5 whitespace-pre-wrap break-words">{v}</p></div>;
+  return <div><span className="text-xs text-neutral-500">{label}</span><p className="text-xs text-neutral-700 mt-0.5 whitespace-pre-wrap break-words">{v}</p></div>;
 }
 
 export default function AccidentsTab() {
@@ -112,11 +113,11 @@ export default function AccidentsTab() {
       {/* Search + Add */}
       <div className="flex items-center gap-2 border-b border-neutral-100 px-4 py-2">
         <input type="text" placeholder="Search vehicle, CCE, customer..." value={search} onChange={(e) => setSearch(e.target.value)} className="flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs outline-none focus:border-charcoal" />
-        <button onClick={() => setShowAdd(true)} className="h-8 flex items-center gap-1.5 shrink-0 rounded-lg bg-charcoal px-3 text-xs font-medium text-white hover:bg-neutral-800">
-          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+        <Button size="compact" onClick={() => setShowAdd(true)}
+          icon={<svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>}>
           Add Accident
-        </button>
-        <span className="text-[11px] text-neutral-500 whitespace-nowrap">{items.length} records{mutation.isPending && ' • Saving...'}</span>
+        </Button>
+        <span className="text-xs text-neutral-500 whitespace-nowrap">{items.length} records{mutation.isPending && ' • Saving...'}</span>
       </div>
 
       {/* Add Form */}
@@ -145,7 +146,7 @@ export default function AccidentsTab() {
                 <span className="flex items-center gap-2">
                   <svg className={`h-3 w-3 text-white/60 transition-transform ${isCollapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                   <span className="text-xs font-bold text-white">{sec.shortName}</span>
-                  <span className="text-[11px] text-white/50">{sec.rows.length}</span>
+                  <span className="text-xs text-white/50">{sec.rows.length}</span>
                 </span>
               </td>
             </tr>
@@ -163,14 +164,14 @@ export default function AccidentsTab() {
                             <td className="px-3 py-2 text-neutral-600 font-mono">{s(r.accidentNo)}</td>
                             <td className="px-3 py-2 text-neutral-700 font-medium">{s(r.cce)}</td>
                             <td className="px-3 py-2">
-                              <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${s(r.claimType) === 'R' ? 'bg-blue-100 text-blue-700' : s(r.claimType) === 'TP' ? 'bg-amber-100 text-amber-700' : s(r.claimType).includes('NC') ? 'bg-red-100 text-red-700' : 'bg-neutral-100 text-neutral-600'}`}>{s(r.claimType) || '—'}</span>
+                              <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${s(r.claimType) === 'R' ? 'bg-blue-100 text-blue-700' : s(r.claimType) === 'TP' ? 'bg-amber-100 text-amber-700' : s(r.claimType).includes('NC') ? 'bg-red-100 text-red-700' : 'bg-neutral-100 text-neutral-600'}`}>{s(r.claimType) || '—'}</span>
                             </td>
                             <td className="px-3 py-2 text-neutral-600 max-w-[200px] truncate" title={s(r.description)}>{s(r.description) || '—'}</td>
                             <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
                               <select
                                 value={s(r.section)}
                                 onChange={(e) => handleSave(r.id, 'section', e.target.value)}
-                                className="h-7 w-full rounded-md border border-neutral-200 bg-white px-1 text-[10px] focus:border-charcoal focus:outline-none"
+                                className="h-7 w-full rounded-md border border-neutral-200 bg-white px-1 text-xs focus:border-charcoal focus:outline-none"
                               >
                                 {SECTIONS.map((sec) => <option key={sec} value={sec}>{SECTION_SHORT[sec] || sec}</option>)}
                               </select>
@@ -187,63 +188,63 @@ export default function AccidentsTab() {
                                     <span className="text-xs text-neutral-400">|</span>
                                     <span className="text-xs text-neutral-500">{s(r.customer)}</span>
                                     {s(r.daysInWs) && <span className={`ml-auto text-xs font-mono font-bold ${parseInt(s(r.daysInWs)) < 0 ? 'text-red-600' : 'text-neutral-600'}`}>{s(r.daysInWs)} days in WS</span>}
-                                    {s(r.mxStatus) && <span className="rounded px-2 py-0.5 text-[11px] font-semibold bg-blue-100 text-blue-700">{s(r.mxStatus)}</span>}
+                                    {s(r.mxStatus) && <span className="rounded px-2 py-0.5 text-xs font-semibold bg-blue-100 text-blue-700">{s(r.mxStatus)}</span>}
                                   </div>
                                   <div className="grid gap-4 lg:grid-cols-2">
                                     <div className="space-y-4">
                                       <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Accident Details</h4></div>
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-bold text-charcoal">Accident Details</h4></div>
                                         <div className="px-4 py-3 grid grid-cols-2 gap-3">
                                           <InfoCell label="Date of Accident" value={r.dateOfAccident} />
                                           <InfoCell label="Reporting Date" value={r.reportingDate} />
                                           <InfoCell label="Order ID" value={r.orderId} />
-                                          <div><span className="text-[11px] text-neutral-500">Claim Type</span><div className="mt-0.5"><EditCell value={s(r.claimType)} rowId={r.id} field="claimType" onSave={handleSave} /></div></div>
-                                          <div className="col-span-2"><span className="text-[11px] text-neutral-500">Description</span><div className="mt-0.5"><EditArea value={s(r.description)} rowId={r.id} field="description" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">Claim Type</span><div className="mt-0.5"><EditCell value={s(r.claimType)} rowId={r.id} field="claimType" onSave={handleSave} /></div></div>
+                                          <div className="col-span-2"><span className="text-xs text-neutral-500">Description</span><div className="mt-0.5"><EditArea value={s(r.description)} rowId={r.id} field="description" onSave={handleSave} /></div></div>
                                         </div>
                                       </div>
                                       <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Workshop & Repair</h4></div>
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-bold text-charcoal">Workshop & Repair</h4></div>
                                         <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                                          <div><span className="text-[11px] text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(r.workshop)} rowId={r.id} field="workshop" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(r.workshop)} rowId={r.id} field="workshop" onSave={handleSave} /></div></div>
                                           <InfoCell label="Days in Workshop" value={r.daysInWs} />
                                           <InfoCell label="Date in Workshop" value={r.dateInWs} />
                                           <InfoCell label="Date Return" value={r.dateReturn} />
-                                          <div className="col-span-2"><span className="text-[11px] text-neutral-500">Reason Long Repair</span><div className="mt-0.5"><EditArea value={s(r.reasonLongRepair)} rowId={r.id} field="reasonLongRepair" onSave={handleSave} /></div></div>
+                                          <div className="col-span-2"><span className="text-xs text-neutral-500">Reason Long Repair</span><div className="mt-0.5"><EditArea value={s(r.reasonLongRepair)} rowId={r.id} field="reasonLongRepair" onSave={handleSave} /></div></div>
                                         </div>
                                       </div>
                                       <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Action & Remarks</h4></div>
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-bold text-charcoal">Action & Remarks</h4></div>
                                         <div className="px-4 py-3 space-y-3">
-                                          <div><span className="text-[11px] text-neutral-500">Action / Follow Up</span><div className="mt-0.5"><EditArea value={s(r.actionFollowUp)} rowId={r.id} field="actionFollowUp" onSave={handleSave} /></div></div>
-                                          <div><span className="text-[11px] text-neutral-500">Remarks</span><div className="mt-0.5"><EditArea value={s(r.remarks)} rowId={r.id} field="remarks" onSave={handleSave} /></div></div>
-                                          <div><span className="text-[11px] text-neutral-500">Repair Remarks</span><div className="mt-0.5"><EditArea value={s(r.repairRemarks)} rowId={r.id} field="repairRemarks" onSave={handleSave} /></div></div>
-                                          <div><span className="text-[11px] text-neutral-500">MX Status</span><div className="mt-0.5"><EditCell value={s(r.mxStatus)} rowId={r.id} field="mxStatus" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">Action / Follow Up</span><div className="mt-0.5"><EditArea value={s(r.actionFollowUp)} rowId={r.id} field="actionFollowUp" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">Remarks</span><div className="mt-0.5"><EditArea value={s(r.remarks)} rowId={r.id} field="remarks" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">Repair Remarks</span><div className="mt-0.5"><EditArea value={s(r.repairRemarks)} rowId={r.id} field="repairRemarks" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">MX Status</span><div className="mt-0.5"><EditCell value={s(r.mxStatus)} rowId={r.id} field="mxStatus" onSave={handleSave} /></div></div>
                                         </div>
                                       </div>
                                     </div>
                                     <div className="space-y-4">
                                       <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Financial & Excess</h4></div>
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-bold text-charcoal">Financial & Excess</h4></div>
                                         <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                                          <div><span className="text-[11px] text-neutral-500">Excess Billed</span><div className="mt-0.5"><EditCell value={s(r.excessAmount)} rowId={r.id} field="excessAmount" onSave={handleSave} /></div></div>
-                                          <div><span className="text-[11px] text-neutral-500">CX Invoice</span><div className="mt-0.5"><EditCell value={s(r.cxInvoiceNo)} rowId={r.id} field="cxInvoiceNo" onSave={handleSave} /></div></div>
-                                          <div><span className="text-[11px] text-neutral-500">TM Excess</span><div className="mt-0.5"><EditCell value={s(r.tmExcess)} rowId={r.id} field="tmExcess" onSave={handleSave} /></div></div>
-                                          <div><span className="text-[11px] text-neutral-500">OD Excess</span><div className="mt-0.5"><EditCell value={s(r.customerOdExcess)} rowId={r.id} field="customerOdExcess" onSave={handleSave} /></div></div>
-                                          <div><span className="text-[11px] text-neutral-500">TP Excess</span><div className="mt-0.5"><EditCell value={s(r.customerTpExcess)} rowId={r.id} field="customerTpExcess" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">Excess Billed</span><div className="mt-0.5"><EditCell value={s(r.excessAmount)} rowId={r.id} field="excessAmount" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">CX Invoice</span><div className="mt-0.5"><EditCell value={s(r.cxInvoiceNo)} rowId={r.id} field="cxInvoiceNo" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">TM Excess</span><div className="mt-0.5"><EditCell value={s(r.tmExcess)} rowId={r.id} field="tmExcess" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">OD Excess</span><div className="mt-0.5"><EditCell value={s(r.customerOdExcess)} rowId={r.id} field="customerOdExcess" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">TP Excess</span><div className="mt-0.5"><EditCell value={s(r.customerTpExcess)} rowId={r.id} field="customerTpExcess" onSave={handleSave} /></div></div>
                                           <InfoCell label="MX OD Excess" value={r.mxOdExcess} />
                                           <InfoCell label="MX TP Excess" value={r.mxTpExcess} />
                                         </div>
                                       </div>
                                       <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">TP Claim</h4></div>
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-bold text-charcoal">TP Claim</h4></div>
                                         <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                                          <div><span className="text-[11px] text-neutral-500">TP Insurance</span><div className="mt-0.5"><EditCell value={s(r.tpInsurance)} rowId={r.id} field="tpInsurance" onSave={handleSave} /></div></div>
-                                          <div><span className="text-[11px] text-neutral-500">Surveyor Day</span><div className="mt-0.5"><EditCell value={s(r.surveyorGivenDay)} rowId={r.id} field="surveyorGivenDay" onSave={handleSave} /></div></div>
-                                          <div className="col-span-2"><span className="text-[11px] text-neutral-500">Towing Claim TP</span><div className="mt-0.5"><EditCell value={s(r.towingClaimTp)} rowId={r.id} field="towingClaimTp" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">TP Insurance</span><div className="mt-0.5"><EditCell value={s(r.tpInsurance)} rowId={r.id} field="tpInsurance" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">Surveyor Day</span><div className="mt-0.5"><EditCell value={s(r.surveyorGivenDay)} rowId={r.id} field="surveyorGivenDay" onSave={handleSave} /></div></div>
+                                          <div className="col-span-2"><span className="text-xs text-neutral-500">Towing Claim TP</span><div className="mt-0.5"><EditCell value={s(r.towingClaimTp)} rowId={r.id} field="towingClaimTp" onSave={handleSave} /></div></div>
                                         </div>
                                       </div>
                                       <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-[11px] font-bold text-charcoal">Vehicle & Customer</h4></div>
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-bold text-charcoal">Vehicle & Customer</h4></div>
                                         <div className="px-4 py-3 grid grid-cols-2 gap-3">
                                           <InfoCell label="Customer" value={r.customer} />
                                           <InfoCell label="Current Customer" value={r.currentCustomer} />
@@ -298,7 +299,7 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
       <form onSubmit={handleSubmit} className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-charcoal">Add Accident Case</h3>
-          <button type="button" onClick={onClose} className="text-xs text-neutral-400 hover:text-neutral-600">Cancel</button>
+          <Button type="button" variant="ghost" size="compact" onClick={onClose}>Cancel</Button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div><label className="label-th">Vehicle Number *</label><input value={form.vehicleNumber || ''} onChange={(e) => set('vehicleNumber', e.target.value.toUpperCase())} className={`mt-1 ${inputCls}`} required /></div>
@@ -313,8 +314,8 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
         <div><label className="label-th">Remarks</label><textarea value={form.remarks || ''} onChange={(e) => set('remarks', e.target.value)} rows={2} className="mt-1 w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y" /></div>
         {error && <p className="text-xs text-red-600">{error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="h-8 rounded-lg border border-neutral-200 px-3 text-xs text-neutral-600 hover:bg-neutral-50">Cancel</button>
-          <button type="submit" disabled={submitting} className="h-8 rounded-lg bg-charcoal px-4 text-xs font-medium text-white disabled:opacity-50">{submitting ? 'Creating...' : 'Add Accident'}</button>
+          <Button type="button" variant="outline" size="compact" onClick={onClose}>Cancel</Button>
+          <Button type="submit" size="compact" loading={submitting}>{submitting ? 'Creating...' : 'Add Accident'}</Button>
         </div>
       </form>
     </div>

@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import Spinner from '@/components/ui/spinner';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 
 interface PhotoCaptureProps {
   photoType: string;
@@ -50,6 +51,7 @@ export default function PhotoCapture({
   const [preview, setPreview] = useState<string | null>(existingUrl || null);
   const [error, setError] = useState('');
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -82,11 +84,15 @@ export default function PhotoCapture({
     }
   };
 
-  const handleDelete = async (e: React.MouseEvent) => {
+  const handleDeleteClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!existingPhotoId) return;
-    if (!window.confirm('Delete this photo?')) return;
+    setConfirmDeleteOpen(true);
+  };
 
+  const handleDeleteConfirm = async () => {
+    if (!existingPhotoId) return;
+    setConfirmDeleteOpen(false);
     setDeleting(true);
     try {
       const res = await fetch(`/api/inspections/${inspectionId}/photos?photoId=${existingPhotoId}`, {
@@ -143,7 +149,7 @@ export default function PhotoCapture({
                 </div>
                 {/* Delete button */}
                 <button
-                  onClick={handleDelete}
+                  onClick={handleDeleteClick}
                   className="absolute top-1 right-1 w-7 h-7 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
                   title="Delete photo"
                 >
@@ -181,6 +187,15 @@ export default function PhotoCapture({
       {lightboxOpen && preview && (
         <Lightbox src={preview} alt={label} onClose={() => setLightboxOpen(false)} />
       )}
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={handleDeleteConfirm}
+        title="Delete this photo?"
+        description="This action cannot be undone."
+        confirmLabel="Delete"
+        variant="danger"
+      />
     </div>
   );
 }

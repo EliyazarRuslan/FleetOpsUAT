@@ -31,7 +31,7 @@ export default function MobileNav({ userRole, isOpen, onClose }: MobileNavProps)
           </div>
           <button
             onClick={onClose}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-white/60 hover:bg-white/5 hover:text-white"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-white/60 hover:bg-white/5 hover:text-white"
             aria-label="Close navigation"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>

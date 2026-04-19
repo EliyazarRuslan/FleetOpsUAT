@@ -117,7 +117,7 @@ export default function ChatBubble() {
           {/* Header */}
           <div className="flex items-center justify-between border-b border-neutral-100 bg-neutral-50 px-4 py-3">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-primary">FleetOps</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-primary">FleetOps</p>
               <p className="text-sm font-semibold text-charcoal">Assistant</p>
             </div>
             <div className="flex items-center gap-1">
@@ -125,7 +125,7 @@ export default function ChatBubble() {
                 type="button"
                 onClick={clearHistory}
                 disabled={messages.length === 0}
-                className="rounded-md px-2 py-1 text-[11px] font-medium text-neutral-500 hover:bg-neutral-100 disabled:opacity-40"
+                className="rounded-md px-2 py-1 text-xs font-medium text-neutral-500 hover:bg-neutral-100 disabled:opacity-40"
                 title="Clear history"
               >
                 Clear
@@ -224,7 +224,7 @@ export default function ChatBubble() {
                 </svg>
               </button>
             </div>
-            <p className="mt-1 text-[10px] text-neutral-400">Enter to send · Shift+Enter new line</p>
+            <p className="mt-1 text-xs text-neutral-400">Enter to send · Shift+Enter new line</p>
           </div>
         </div>
       )}

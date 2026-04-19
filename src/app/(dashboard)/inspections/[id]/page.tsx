@@ -7,8 +7,8 @@ import Link from 'next/link';
 import Badge from '@/components/ui/badge';
 import Button from '@/components/ui/button';
 import Card from '@/components/ui/card';
-import Input from '@/components/ui/input';
-import Select from '@/components/ui/select';
+import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
 import Spinner from '@/components/ui/spinner';
 import PhotoCapture from '@/components/inspection/PhotoCapture';
@@ -16,6 +16,7 @@ import SignatureCanvas from '@/components/inspection/SignatureCanvas';
 import StarRating from '@/components/inspection/StarRating';
 import VehicleDiagram from '@/components/inspection/VehicleDiagram';
 import MobileInspectionForm from '@/components/inspection/MobileInspectionForm';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { formatDate } from '@/lib/utils';
 
 // --- Types ---
@@ -556,6 +557,7 @@ function DamagesSection({
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [form, setForm] = useState({
     diagram_view: 'top' as string,
     diagram_x: 0.5,
@@ -592,8 +594,10 @@ function DamagesSection({
     }
   };
 
-  const handleDelete = async (damageId: number) => {
-    if (!window.confirm('Delete this damage record?')) return;
+  const handleDeleteConfirm = async () => {
+    if (confirmDeleteId == null) return;
+    const damageId = confirmDeleteId;
+    setConfirmDeleteId(null);
     setDeleting(damageId);
     try {
       const res = await fetch(`/api/inspections/${inspectionId}/damages/${damageId}`, { method: 'DELETE' });
@@ -695,7 +699,7 @@ function DamagesSection({
                   {d.description && <p className="text-[14px] font-medium text-neutral-600 ml-8">{d.description}</p>}
                 </div>
                 {isEditable && (
-                  <button onClick={() => handleDelete(d.id)} disabled={deleting === d.id}
+                  <button onClick={() => setConfirmDeleteId(d.id)} disabled={deleting === d.id}
                     className="ml-3 p-2 text-neutral-400 hover:text-red-600 transition-colors touch-manipulation shrink-0">
                     {deleting === d.id ? <Spinner size="sm" /> : (
                       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -709,6 +713,15 @@ function DamagesSection({
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={confirmDeleteId != null}
+        onClose={() => setConfirmDeleteId(null)}
+        onConfirm={handleDeleteConfirm}
+        title="Delete this damage record?"
+        description="This action cannot be undone."
+        confirmLabel="Delete"
+        variant="danger"
+      />
     </Card>
   );
 }

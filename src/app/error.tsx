@@ -26,7 +26,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
           {error.message || 'An unexpected error occurred. Please try again.'}
         </p>
         {error.digest && (
-          <p className="mt-2 text-[11px] text-neutral-400 font-mono">Ref: {error.digest}</p>
+          <p className="mt-2 text-xs text-neutral-400 font-mono">Ref: {error.digest}</p>
         )}
         <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-center gap-2">
           <Link

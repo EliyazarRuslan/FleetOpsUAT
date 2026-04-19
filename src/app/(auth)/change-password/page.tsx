@@ -2,6 +2,9 @@
 
 import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import Input from '@/components/ui/Input';
+import Button from '@/components/ui/button';
+import Field from '@/components/ui/Field';
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -49,8 +52,6 @@ export default function ChangePasswordPage() {
     router.push('/login');
   }
 
-  const inputCls = 'w-full min-h-[44px] rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-sm text-charcoal placeholder:text-neutral-300 focus:border-charcoal focus:ring-1 focus:ring-charcoal focus:outline-none';
-
   return (
     <div className="w-full animate-fade-in">
       <div className="mb-8 lg:mb-10">
@@ -71,24 +72,21 @@ export default function ChangePasswordPage() {
           </div>
         )}
 
-        <div>
-          <label htmlFor="current" className="mb-1 block text-sm font-medium text-neutral-600">Current password</label>
-          <input
-            id="current"
+        <Field label="Current password" htmlFor="cp-current" required>
+          <Input
+            id="cp-current"
             type="password"
             autoComplete="current-password"
             required
             maxLength={128}
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
-            className={inputCls}
           />
-        </div>
+        </Field>
 
-        <div>
-          <label htmlFor="new" className="mb-1 block text-sm font-medium text-neutral-600">New password</label>
-          <input
-            id="new"
+        <Field label="New password" htmlFor="cp-new" required>
+          <Input
+            id="cp-new"
             type="password"
             autoComplete="new-password"
             required
@@ -96,15 +94,13 @@ export default function ChangePasswordPage() {
             maxLength={128}
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            className={inputCls}
             placeholder="At least 8 characters"
           />
-        </div>
+        </Field>
 
-        <div>
-          <label htmlFor="confirm" className="mb-1 block text-sm font-medium text-neutral-600">Confirm new password</label>
-          <input
-            id="confirm"
+        <Field label="Confirm new password" htmlFor="cp-confirm" required>
+          <Input
+            id="cp-confirm"
             type="password"
             autoComplete="new-password"
             required
@@ -112,29 +108,24 @@ export default function ChangePasswordPage() {
             maxLength={128}
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
-            className={inputCls}
           />
-        </div>
+        </Field>
 
-        <button
+        <Button
           type="submit"
-          disabled={loading}
-          className="flex w-full min-h-[44px] items-center justify-center rounded-xl bg-charcoal px-4 py-2.5 text-sm font-semibold text-white hover:bg-charcoal/90 disabled:opacity-50"
+          loading={loading}
+          className="w-full justify-center"
         >
-          {loading ? (
-            <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-          ) : (
-            'Change password'
-          )}
-        </button>
+          Change password
+        </Button>
 
-        <button
-          type="button"
+        <Button
+          variant="link"
           onClick={handleLogout}
           className="mx-auto block text-xs text-neutral-400 hover:text-neutral-600"
         >
           Sign out instead
-        </button>
+        </Button>
       </form>
     </div>
   );

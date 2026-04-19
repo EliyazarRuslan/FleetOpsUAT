@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useRef, useEffect, Fragment } from 'react';
+import { toast } from '@/components/ui/Toast';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 // ── Types ──────────────────────────────────────────────────
@@ -98,9 +99,9 @@ function EditCell({ value, jobId, field, onSave }: { value: string; jobId: strin
   const [draft, setDraft] = useState(value);
   const commit = useCallback(() => { if (draft.trim() !== value.trim()) onSave(jobId, field, draft.trim()); setEditing(false); }, [draft, value, jobId, field, onSave]);
   if (!editing) return (
-    <span className="cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-xs" onClick={() => { setDraft(value); setEditing(true); }} title="Click to edit">
+    <button type="button" aria-label={`Edit ${field}`} className="cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-xs text-left" onClick={() => { setDraft(value); setEditing(true); }} title="Click to edit">
       {value || <span className="text-neutral-300">—</span>}
-    </span>
+    </button>
   );
   return <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
 }
@@ -110,9 +111,9 @@ function EditArea({ value, jobId, field, onSave }: { value: string; jobId: strin
   const [draft, setDraft] = useState(value);
   const commit = useCallback(() => { if (draft.trim() !== value.trim()) onSave(jobId, field, draft.trim()); setEditing(false); }, [draft, value, jobId, field, onSave]);
   if (!editing) return (
-    <div className="cursor-pointer rounded px-1 py-0.5 text-xs text-neutral-700 whitespace-pre-wrap break-words min-h-[1.2rem] hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 transition-colors" onClick={() => { setDraft(value); setEditing(true); }} title="Click to edit">
+    <button type="button" aria-label={`Edit ${field}`} className="cursor-pointer rounded px-1 py-0.5 text-xs text-neutral-700 whitespace-pre-wrap break-words min-h-[1.2rem] hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 transition-colors text-left w-full" onClick={() => { setDraft(value); setEditing(true); }} title="Click to edit">
       {value || <span className="text-neutral-300 italic">—</span>}
-    </div>
+    </button>
   );
   return <textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} rows={3} className="w-full rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400 resize-y" />;
 }
@@ -146,7 +147,7 @@ function PickupByCell({ value, runners, jobId, onSave }: { value: string; runner
         setEditing(false);
       }}
       onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
-      className="h-7 rounded-md border border-amber-300 bg-amber-50 px-1.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+      className="h-9 sm:h-7 rounded-md border border-amber-300 bg-amber-50 px-1.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
     >
       <option value="">— unassigned —</option>
       {options.map((p) => <option key={p} value={p}>{p}</option>)}
@@ -183,7 +184,7 @@ function PicCell({ value, pics, jobId, onSave }: { value: string; pics: string[]
         setEditing(false);
       }}
       onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
-      className="h-7 rounded-md border border-amber-300 bg-amber-50 px-1.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+      className="h-9 sm:h-7 rounded-md border border-amber-300 bg-amber-50 px-1.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
     >
       <option value="">— unassigned —</option>
       {options.map((p) => <option key={p} value={p}>{p}</option>)}
@@ -194,7 +195,7 @@ function PicCell({ value, pics, jobId, onSave }: { value: string; pics: string[]
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">{label}</span>
+      <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">{label}</span>
       <div className="mt-0.5">{children}</div>
     </div>
   );
@@ -226,7 +227,7 @@ function NewJobForm({ date, timeSlot, currentCount, maxSlots, onClose, onCreated
         return;
       }
       if (data?.data?.movedToWaitlist) {
-        alert(`Slot is full. Job has been automatically moved to Wait List.`);
+        toast('Slot is full. Job has been automatically moved to Wait List.');
       }
       onCreated();
       onClose();
@@ -239,25 +240,25 @@ function NewJobForm({ date, timeSlot, currentCount, maxSlots, onClose, onCreated
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="label-th block mb-1">Vehicle Number</label>
-            <input autoFocus value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)} className="h-7 w-32 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
+            <input autoFocus value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)} className="h-9 sm:h-7 w-32 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
           </div>
           <div>
             <label className="label-th block mb-1">Company</label>
-            <input value={company} onChange={(e) => setCompany(e.target.value)} className="h-7 w-40 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
+            <input value={company} onChange={(e) => setCompany(e.target.value)} className="h-9 sm:h-7 w-40 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
           </div>
           <div>
             <label className="label-th block mb-1">Job Scope</label>
-            <input value={jobScope} onChange={(e) => setJobScope(e.target.value)} className="h-7 w-40 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
+            <input value={jobScope} onChange={(e) => setJobScope(e.target.value)} className="h-9 sm:h-7 w-40 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
           </div>
           <div>
             <label className="label-th block mb-1">PIC</label>
-            <input value={jobPic} onChange={(e) => setJobPic(e.target.value)} className="h-7 w-24 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
+            <input value={jobPic} onChange={(e) => setJobPic(e.target.value)} className="h-9 sm:h-7 w-24 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
           </div>
-          <button onClick={save} disabled={saving || !vehicleNumber.trim()} className="h-7 rounded-lg bg-charcoal px-4 text-xs font-semibold text-white hover:bg-neutral-700 disabled:opacity-40">
+          <button onClick={save} disabled={saving || !vehicleNumber.trim()} className="h-9 sm:h-7 rounded-lg bg-charcoal px-4 text-xs font-semibold text-white hover:bg-neutral-700 disabled:opacity-40">
             {saving ? 'Saving...' : 'Add'}
           </button>
-          <button onClick={onClose} className="h-7 rounded-lg border border-neutral-200 bg-white px-3 text-xs text-neutral-600 hover:bg-neutral-50">Cancel</button>
-          {maxSlots && <span className="text-[10px] text-neutral-400">{currentCount}/{maxSlots} slots used</span>}
+          <button onClick={onClose} className="h-9 sm:h-7 rounded-lg border border-neutral-200 bg-white px-3 text-xs text-neutral-600 hover:bg-neutral-50">Cancel</button>
+          {maxSlots && <span className="text-xs text-neutral-400">{currentCount}/{maxSlots} slots used</span>}
           {error && <span className="text-xs text-red-600 font-semibold">{error}</span>}
         </div>
       </td>
@@ -347,7 +348,7 @@ export default function CommandCenterPage() {
   function toggleCollapse(key: string) { setCollapsed((prev) => ({ ...prev, [key]: !prev[key] })); }
 
   return (
-    <div className="space-y-3 animate-fade-in">
+    <div className="page-container space-y-3 animate-fade-in">
       {/* ── HEADER BAR ── */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl bg-charcoal px-5 py-4 text-white">
         <h1 className="text-xl font-bold">Detailing Planner</h1>
@@ -409,22 +410,22 @@ export default function CommandCenterPage() {
         <div className="flex gap-2 overflow-x-auto pb-1">
           <div className="shrink-0 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-center min-w-[100px]">
             <div className="text-xl font-bold text-charcoal">{summary.total}</div>
-            <div className="text-[10px] uppercase tracking-widest text-neutral-400">Total Jobs</div>
+            <div className="text-xs uppercase tracking-widest text-neutral-400">Total Jobs</div>
           </div>
           <div className="shrink-0 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-center min-w-[100px]">
             <div className="text-xl font-bold text-charcoal">{summary.picCount}</div>
-            <div className="text-[10px] uppercase tracking-widest text-neutral-400">PICs</div>
+            <div className="text-xs uppercase tracking-widest text-neutral-400">PICs</div>
           </div>
           <div className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-2 text-center min-w-[100px]">
             <div className="text-xl font-bold text-emerald-700">{completionPct}%</div>
-            <div className="text-[10px] uppercase tracking-widest text-emerald-600">Ready</div>
+            <div className="text-xs uppercase tracking-widest text-emerald-600">Ready</div>
           </div>
           {detail && SLOT_META.map((sm) => {
             const count = (detail.slots[sm.key] ?? []).length;
             return (
               <div key={sm.key} className="shrink-0 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-center min-w-[80px]">
                 <div className="text-xl font-bold text-charcoal">{count}</div>
-                <div className="text-[10px] uppercase tracking-widest text-neutral-400">{sm.label}</div>
+                <div className="text-xs uppercase tracking-widest text-neutral-400">{sm.label}</div>
               </div>
             );
           })}
@@ -487,7 +488,42 @@ export default function CommandCenterPage() {
                   </div>
                 ) : (
                   <div className="border border-t-0 border-neutral-200 rounded-b-xl overflow-hidden bg-white">
-                    <table className="w-full text-xs">
+                    {/* ── Mobile card view ── */}
+                    <div className="md:hidden divide-y divide-neutral-100">
+                      {addingSlot === sm.key && (
+                        <div className="px-4 py-3 bg-emerald-50/60">
+                          <div className="flex flex-wrap items-end gap-3">
+                            <button onClick={() => setAddingSlot(null)} className="text-xs text-neutral-500 hover:text-charcoal">Use desktop for inline add</button>
+                          </div>
+                        </div>
+                      )}
+                      {jobs.map((j) => (
+                        <button
+                          key={j.id}
+                          type="button"
+                          onClick={() => setExpandedId(expandedId === j.id ? null : j.id)}
+                          className={`w-full text-left px-4 py-3 transition-colors ${TASK_ROW[s(j.taskStatus)] ?? 'hover:bg-neutral-50/50'}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <p className="font-bold text-charcoal text-sm">{s(j.vehicleNumber) || '—'}</p>
+                              <p className="text-xs text-neutral-600 mt-0.5 truncate">{s(j.jobScope) || 'No scope'}</p>
+                            </div>
+                            <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[j.status] ?? 'bg-neutral-100 text-neutral-600'}`}>
+                              {STATUS_LABEL[j.status] ?? j.status.replace(/_/g, ' ')}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-3 mt-2 text-xs text-neutral-500">
+                            {s(j.jobPic) && <span>PIC: <span className="font-medium text-charcoal">{s(j.jobPic)}</span></span>}
+                            {s(j.replacementVehicle) && <span>Repl: <span className="font-medium text-charcoal">{s(j.replacementVehicle)}</span></span>}
+                            {s(j.company) && <span className="truncate">{s(j.company)}</span>}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* ── Desktop table view ── */}
+                    <table className="hidden md:table w-full text-xs">
                       <thead>
                         <tr className="bg-neutral-50/80">
                           <th className="px-3 py-2 text-left label-th w-28">Vehicle</th>
@@ -499,7 +535,7 @@ export default function CommandCenterPage() {
                           <th className="px-3 py-2 text-left label-th">Repl. Vehicle</th>
                           <th className="px-3 py-2 text-left label-th w-24">Status</th>
                           <th className="px-3 py-2 text-right label-th w-8">
-                            <button onClick={() => setAddingSlot(addingSlot === sm.key ? null : sm.key)} className="rounded bg-charcoal text-white px-1.5 py-0.5 text-[10px] font-bold hover:bg-neutral-700" title="Add job">+</button>
+                            <button onClick={() => setAddingSlot(addingSlot === sm.key ? null : sm.key)} className="rounded bg-charcoal text-white px-1.5 py-0.5 text-xs font-bold hover:bg-neutral-700" title="Add job">+</button>
                           </th>
                         </tr>
                       </thead>
@@ -534,7 +570,7 @@ export default function CommandCenterPage() {
                                   <select
                                     value={s(j.taskStatus)}
                                     onChange={(e) => handleSave(j.id, 'taskStatus', e.target.value)}
-                                    className={`h-7 rounded-lg border border-neutral-200 px-1.5 text-[10px] font-semibold focus:border-charcoal focus:outline-none ${TASK_BADGE[s(j.taskStatus)] ?? 'bg-neutral-50 text-neutral-400'}`}
+                                    className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-1.5 text-xs font-semibold focus:border-charcoal focus:outline-none ${TASK_BADGE[s(j.taskStatus)] ?? 'bg-neutral-50 text-neutral-400'}`}
                                   >
                                     {TASK_OPTIONS.map((opt) => (
                                       <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -553,17 +589,17 @@ export default function CommandCenterPage() {
                                   {s(j.replacementVehicle) ? (
                                     <div className="leading-tight">
                                       <span className="font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
-                                      {s(j.replacementVehicleModel) && <span className="block text-[10px] text-neutral-400 truncate max-w-[180px]" title={s(j.replacementVehicleModel)}>{s(j.replacementVehicleModel)}</span>}
-                                      {s(j.rplVehLocation) && <span className="block text-[10px] text-neutral-500">{s(j.rplVehLocation)}</span>}
+                                      {s(j.replacementVehicleModel) && <span className="block text-xs text-neutral-400 truncate max-w-[180px]" title={s(j.replacementVehicleModel)}>{s(j.replacementVehicleModel)}</span>}
+                                      {s(j.rplVehLocation) && <span className="block text-xs text-neutral-500">{s(j.rplVehLocation)}</span>}
                                     </div>
                                   ) : (
-                                    <a href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`} className="text-[10px] text-neutral-400 hover:text-charcoal transition-colors">
+                                    <a href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`} className="text-xs text-neutral-400 hover:text-charcoal transition-colors">
                                       + Assign
                                     </a>
                                   )}
                                 </td>
                                 <td className="px-3 py-2">
-                                  <span className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${STATUS_BADGE[j.status] ?? 'bg-neutral-100 text-neutral-600'}`}>
+                                  <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[j.status] ?? 'bg-neutral-100 text-neutral-600'}`}>
                                     {STATUS_LABEL[j.status] ?? j.status.replace(/_/g, ' ')}
                                   </span>
                                 </td>
@@ -589,13 +625,13 @@ export default function CommandCenterPage() {
                                               type="date"
                                               defaultValue={date}
                                               onChange={(e) => { if (e.target.value && e.target.value !== date) handleSave(j.id, 'jobDate', e.target.value); }}
-                                              className="h-6 border-none bg-transparent text-[11px] text-charcoal focus:outline-none w-28"
+                                              className="h-6 border-none bg-transparent text-xs text-charcoal focus:outline-none w-28"
                                               title="Move to another date"
                                             />
                                             <select
                                               defaultValue={sm.key}
                                               onChange={(e) => { if (e.target.value !== sm.key) handleSave(j.id, 'timeSlot', e.target.value); }}
-                                              className="h-6 border-none bg-transparent text-[11px] text-charcoal focus:outline-none"
+                                              className="h-6 border-none bg-transparent text-xs text-charcoal focus:outline-none"
                                               title="Move to another time slot"
                                             >
                                               {SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
@@ -605,7 +641,7 @@ export default function CommandCenterPage() {
                                           <select
                                             value={j.status}
                                             onChange={(e) => handleSave(j.id, 'status', e.target.value)}
-                                            className={`h-7 rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${STATUS_BADGE[j.status] ?? ''}`}
+                                            className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${STATUS_BADGE[j.status] ?? ''}`}
                                           >
                                             {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                                           </select>
@@ -617,7 +653,7 @@ export default function CommandCenterPage() {
                                         {/* Left: Job Details */}
                                         <div className="rounded-lg border border-neutral-200 overflow-hidden">
                                           <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-                                            <h4 className="text-[11px] font-bold text-charcoal">Job Details</h4>
+                                            <h4 className="text-xs font-bold text-charcoal">Job Details</h4>
                                           </div>
                                           <div className="px-4 py-3 grid grid-cols-2 gap-3">
                                             <FieldRow label="Job Type"><EditCell value={s(j.jobType)} jobId={j.id} field="jobType" onSave={handleSave} /></FieldRow>
@@ -630,7 +666,7 @@ export default function CommandCenterPage() {
                                               <FieldRow label="Address"><EditCell value={s(j.address)} jobId={j.id} field="address" onSave={handleSave} /></FieldRow>
                                             </div>
                                             <div className="col-span-2">
-                                              <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Job Scope</span>
+                                              <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Job Scope</span>
                                               <div className="mt-0.5"><EditArea value={s(j.jobScope)} jobId={j.id} field="jobScope" onSave={handleSave} /></div>
                                             </div>
                                             <FieldRow label="Send To Workshop"><EditCell value={s(j.sendToWorkshop)} jobId={j.id} field="sendToWorkshop" onSave={handleSave} /></FieldRow>
@@ -642,14 +678,14 @@ export default function CommandCenterPage() {
                                         {/* Right: Vehicle & Notes */}
                                         <div className="rounded-lg border border-neutral-200 overflow-hidden">
                                           <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-                                            <h4 className="text-[11px] font-bold text-charcoal">Vehicle & Notes</h4>
+                                            <h4 className="text-xs font-bold text-charcoal">Vehicle & Notes</h4>
                                           </div>
                                           <div className="px-4 py-3 grid grid-cols-2 gap-3">
                                             <FieldRow label="Replacement Vehicle"><EditCell value={s(j.replacementVehicle)} jobId={j.id} field="replacementVehicle" onSave={handleSave} /></FieldRow>
                                             <FieldRow label="Repl. Model">
                                               <span className="flex items-center gap-2">
                                                 <span className="text-xs text-neutral-700">{s(j.replacementVehicleModel) || <span className="text-neutral-300">—</span>}</span>
-                                                <a href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`} className="inline-flex items-center gap-1 rounded-md bg-charcoal px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-neutral-700 transition-colors whitespace-nowrap" title="Assign replacement for this vehicle">
+                                                <a href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`} className="inline-flex items-center gap-1 rounded-md bg-charcoal px-2 py-0.5 text-xs font-semibold text-white hover:bg-neutral-700 transition-colors whitespace-nowrap" title="Assign replacement for this vehicle">
                                                   <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>
                                                   Assign
                                                 </a>
@@ -660,7 +696,7 @@ export default function CommandCenterPage() {
                                             <FieldRow label="User Email"><EditCell value={s(j.userEmail)} jobId={j.id} field="userEmail" onSave={handleSave} /></FieldRow>
                                             <FieldRow label="Detail ID"><EditCell value={s(j.detailId)} jobId={j.id} field="detailId" onSave={handleSave} /></FieldRow>
                                             <div className="col-span-2">
-                                              <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Detail Link</span>
+                                              <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Detail Link</span>
                                               <div className="mt-0.5">
                                                 {s(j.detailLink) ? (
                                                   <a href={s(j.detailLink)} target="_blank" rel="noopener noreferrer" className="text-xs text-sky-600 underline hover:text-sky-800 break-all">{s(j.detailLink)}</a>
@@ -670,7 +706,7 @@ export default function CommandCenterPage() {
                                               </div>
                                             </div>
                                             <div className="col-span-2">
-                                              <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Remarks</span>
+                                              <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Remarks</span>
                                               <div className="mt-0.5"><EditArea value={s(j.remarks)} jobId={j.id} field="remarks" onSave={handleSave} /></div>
                                             </div>
                                           </div>
@@ -748,43 +784,43 @@ function CreateJobModal({ date, pics, onClose, onCreated }: { date: string; pics
         </div>
 
         <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div><label className={labelCls}>Time Slot</label><select value={form.timeSlot} onChange={(e) => set('timeSlot', e.target.value)} className={inputCls}>{SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></div>
             <div><label className={labelCls}>Job Type</label><input value={form.jobType || ''} onChange={(e) => set('jobType', e.target.value)} placeholder="e.g. Open Rental" className={inputCls} /></div>
             <div><label className={labelCls}>Job PIC</label><input value={form.jobPic || ''} onChange={(e) => set('jobPic', e.target.value)} placeholder="e.g. Jackson" list="pic-list" className={inputCls} /><datalist id="pic-list">{pics.map((p) => <option key={p} value={p} />)}</datalist></div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label className={labelCls}>Vehicle Number *</label><input value={form.vehicleNumber || ''} onChange={(e) => set('vehicleNumber', e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className={inputCls} required /></div>
             <div><label className={labelCls}>Replacement Vehicle</label><input value={form.replacementVehicle || ''} onChange={(e) => set('replacementVehicle', e.target.value.toUpperCase())} placeholder="Optional" className={inputCls} /></div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div><label className={labelCls}>Company</label><input value={form.company || ''} onChange={(e) => set('company', e.target.value)} className={inputCls} /></div>
             <div><label className={labelCls}>Username (Driver)</label><input value={form.username || ''} onChange={(e) => set('username', e.target.value)} className={inputCls} /></div>
             <div><label className={labelCls}>Contact Number</label><input value={form.contactNumber || ''} onChange={(e) => set('contactNumber', e.target.value)} className={inputCls} /></div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div><label className={labelCls}>Vehicle Model</label><input value={form.vehicleModel || ''} onChange={(e) => set('vehicleModel', e.target.value)} className={inputCls} /></div>
             <div><label className={labelCls}>Replacement Model</label><input value={form.replacementVehicleModel || ''} onChange={(e) => set('replacementVehicleModel', e.target.value)} className={inputCls} /></div>
             <div><label className={labelCls}>Back-To-Back</label><input value={form.backToBack || ''} onChange={(e) => set('backToBack', e.target.value)} className={inputCls} /></div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label className={labelCls}>Job Time</label><input value={form.jobTime || ''} onChange={(e) => set('jobTime', e.target.value)} placeholder="e.g. 0930hrs" className={inputCls} /></div>
             <div><label className={labelCls}>Address</label><input value={form.address || ''} onChange={(e) => set('address', e.target.value)} className={inputCls} /></div>
           </div>
 
           <div><label className={labelCls}>Job Scope</label><textarea value={form.jobScope || ''} onChange={(e) => set('jobScope', e.target.value)} rows={2} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y" /></div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div><label className={labelCls}>Send to Workshop</label><input value={form.sendToWorkshop || ''} onChange={(e) => set('sendToWorkshop', e.target.value)} className={inputCls} /></div>
             <div><label className={labelCls}>Pick Up By</label><input value={form.pickUpBy || ''} onChange={(e) => set('pickUpBy', e.target.value)} className={inputCls} /></div>
             <div><label className={labelCls}>Return By</label><input value={form.retBy || ''} onChange={(e) => set('retBy', e.target.value)} className={inputCls} /></div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div><label className={labelCls}>Rpl Veh Location</label><input value={form.rplVehLocation || ''} onChange={(e) => set('rplVehLocation', e.target.value)} className={inputCls} /></div>
             <div><label className={labelCls}>User Email</label><input value={form.userEmail || ''} onChange={(e) => set('userEmail', e.target.value)} type="email" className={inputCls} /></div>
             <div><label className={labelCls}>Pitstop Order ID</label><input value={form.pitstopOrderId || ''} onChange={(e) => set('pitstopOrderId', e.target.value)} className={inputCls} /></div>

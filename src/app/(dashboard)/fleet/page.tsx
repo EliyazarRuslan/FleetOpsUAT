@@ -13,9 +13,14 @@ export default function FleetPage() {
   const [activeTab, setActiveTab] = useState('overdue-summary');
 
   return (
-    <div className="animate-fade-in">
+    <div className="page-container animate-fade-in">
+      <PageHeader
+        eyebrow="Fleet"
+        title="Vehicle Fleet"
+        description="Manage vehicles, inspections, servicing, and compliance across your fleet."
+      />
 
-      <div className="sticky top-0 z-10 -mx-4 sm:-mx-6 px-4 sm:px-6 bg-surface pt-0 pb-3">
+      <div className="sticky top-0 z-10 bg-surface pt-0 pb-3">
         <FleetTabBar activeTab={activeTab} onTabChange={setActiveTab} />
       </div>
 
