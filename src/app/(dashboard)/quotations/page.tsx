@@ -8,11 +8,11 @@ import FAB from '@/components/ui/fab';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import PageHeader from '@/components/ui/PageHeader';
-import Button from '@/components/ui/button';
+import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Field from '@/components/ui/Field';
-import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Dialog from '@/components/ui/Dialog';
 import { toast } from '@/components/ui/Toast';
 
 interface QuotationItem {
@@ -272,15 +272,30 @@ export default function QuotationsPage() {
 
       <FAB label="New Quotation" onClick={() => setShowCreate(true)} />
 
-      <ConfirmDialog
-        open={!!rejectDialog}
-        onClose={() => { setRejectDialog(null); setRejectReason(''); }}
-        onConfirm={handleRejectConfirm}
-        title="Reject Quotation"
-        description="Please provide a reason for rejecting this quotation."
-        confirmLabel="Reject"
-        variant="danger"
-      />
+      <Dialog open={!!rejectDialog} onClose={() => { setRejectDialog(null); setRejectReason(''); }} size="sm">
+        <div className="p-5 space-y-4">
+          <div>
+            <h3 className="text-base font-semibold text-charcoal">Reject Quotation</h3>
+            <p className="mt-1 text-sm text-neutral-500">Please provide a reason for rejecting this quotation.</p>
+          </div>
+          <div>
+            <label htmlFor="reject-reason" className="label-th">Reason *</label>
+            <textarea
+              id="reject-reason"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="Why is this quotation being rejected?"
+              rows={3}
+              required
+              className="mt-1 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => { setRejectDialog(null); setRejectReason(''); }}>Cancel</Button>
+            <Button variant="destructive" onClick={handleRejectConfirm} disabled={!rejectReason.trim()}>Reject</Button>
+          </div>
+        </div>
+      </Dialog>
 
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="New Quotation" size="xl">
         <CreateQuotationForm onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); fetchQuotations(); }} />

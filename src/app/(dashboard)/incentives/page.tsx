@@ -8,7 +8,7 @@ import FAB from '@/components/ui/fab';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { formatCurrency } from '@/lib/utils';
 import PageHeader from '@/components/ui/PageHeader';
-import Button from '@/components/ui/button';
+import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Field from '@/components/ui/Field';

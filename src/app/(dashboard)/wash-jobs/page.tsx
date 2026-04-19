@@ -6,7 +6,7 @@ import { useJobUpdate } from '@/hooks/useJobMutation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import Input from '@/components/ui/Input';
-import Button from '@/components/ui/button';
+import Button from '@/components/ui/Button';
 
 interface WashJob {
   id: string;

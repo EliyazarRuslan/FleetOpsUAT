@@ -7,7 +7,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import PhotoUpload from '@/components/ui/PhotoUpload';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
-import Button from '@/components/ui/button';
+import Button from '@/components/ui/Button';
 
 interface BreakdownCase {
   id: string;

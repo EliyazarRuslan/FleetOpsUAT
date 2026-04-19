@@ -6,7 +6,7 @@ import { Column } from '@/components/ui/data-table';
 import ResponsiveTable from '@/components/ui/responsive-table';
 import FAB from '@/components/ui/fab';
 import Badge from '@/components/ui/badge';
-import Button from '@/components/ui/button';
+import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Modal from '@/components/ui/modal';

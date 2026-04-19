@@ -3,7 +3,7 @@
 import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Input from '@/components/ui/Input';
-import Button from '@/components/ui/button';
+import Button from '@/components/ui/Button';
 import Field from '@/components/ui/Field';
 
 export default function LoginPage() {

@@ -5,7 +5,7 @@ import { useState, Fragment } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
-import Button from '@/components/ui/button';
+import Button from '@/components/ui/Button';
 
 interface Customer {
   id: string;

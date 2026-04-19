@@ -6,7 +6,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusMenu from '@/components/ui/StatusMenu';
 import Input from '@/components/ui/Input';
-import Button from '@/components/ui/button';
+import Button from '@/components/ui/Button';
 
 interface Booking {
   id: string;
@@ -94,7 +94,9 @@ export default function BookingsPage() {
         eyebrow="Bookings"
         title="Rental bookings"
         description={`${bookings.length} bookings`}
-        actions={null}
+        actions={
+          <Button onClick={() => setShowCreate(true)}>+ New Booking</Button>
+        }
       />
 
       {showCreate && (

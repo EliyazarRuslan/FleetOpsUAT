@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import Badge from '@/components/ui/badge';
-import Button from '@/components/ui/button';
+import Button from '@/components/ui/Button';
 import Card from '@/components/ui/card';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
