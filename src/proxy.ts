@@ -6,6 +6,8 @@ const PUBLIC_PATHS = new Set([
   '/login',
   '/api/auth/login',
   '/api/auth/logout',
+  '/api/auth/sso',
+  '/api/auth/sso/callback',
 ]);
 
 // Server-side role enforcement — routes only accessible to specific roles

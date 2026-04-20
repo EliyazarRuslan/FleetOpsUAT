@@ -130,7 +130,7 @@ FleetOps Command Center is a **full-stack fleet management operations platform**
             ▼                    ▼                        ▼
 ┌───────────────────────────────────────────┐  ┌──────────────────────────┐
 │        Next.js 16 (App Router)            │  │   Socket.io Server       │
-│        Port 4000                          │  │   Port 3002              │
+│        Port 4010                          │  │   Port 3002              │
 │                                           │  │                          │
 │  ┌─────────────────────────────────────┐  │  │  Events:                 │
 │  │  API Routes (src/app/api/)          │  │  │  • breakdown:new         │
@@ -848,7 +848,7 @@ FleetOps currently reads Maximo data **indirectly** via Microsoft Fabric:
 
 | Component | Runs On | Port |
 |-----------|---------|------|
-| Next.js App | Node.js process | 4000 |
+| Next.js App | Node.js process | 4010 |
 | Socket.io Server | Node.js process | 3002 |
 | MS SQL Server | `GBITR01V.goldbell.com.sg` | 1433 |
 | Microsoft Fabric | Azure cloud | HTTPS |
@@ -861,7 +861,7 @@ FleetOps currently reads Maximo data **indirectly** via Microsoft Fabric:
 npm run dev:all
 
 # Or separately
-npx next dev -p 4000        # Next.js
+npx next dev -p 4010        # Next.js
 npx tsx server.ts            # Socket.io
 
 # Production

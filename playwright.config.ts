@@ -3,12 +3,12 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './tests/e2e',
   use: {
-    baseURL: 'http://localhost:4000',
+    baseURL: 'http://localhost:4010',
     headless: true,
   },
   webServer: {
     command: 'npm run dev',
-    url: 'http://localhost:4000',
+    url: 'http://localhost:4010',
     reuseExistingServer: true,
     timeout: 120_000,
   },

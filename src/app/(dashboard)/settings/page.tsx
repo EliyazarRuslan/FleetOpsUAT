@@ -545,7 +545,7 @@ function SystemSection() {
           <div className="space-y-1.5 text-xs text-neutral-600">
             <div className="flex justify-between"><span className="text-neutral-400">Framework</span><span>Next.js 16</span></div>
             <div className="flex justify-between"><span className="text-neutral-400">ORM</span><span>Prisma 7</span></div>
-            <div className="flex justify-between"><span className="text-neutral-400">Port</span><span>4000</span></div>
+            <div className="flex justify-between"><span className="text-neutral-400">Port</span><span>4010</span></div>
           </div>
         </div>
 

@@ -41,6 +41,6 @@ COPY --from=deps /app/node_modules/tedious ./node_modules/tedious
 
 USER nextjs
 
-EXPOSE 4000 3002
+EXPOSE 4010 3002
 
 CMD ["node", "server.js"]

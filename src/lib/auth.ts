@@ -50,7 +50,7 @@ export function setTokenCookie(
 ): NextResponse {
   response.cookies.set(COOKIE_NAME, token, {
     httpOnly: true,
-    sameSite: 'strict',
+    sameSite: 'lax', // lax required for SSO redirect chain from Microsoft
     secure: process.env.NODE_ENV === 'production',
     maxAge: COOKIE_MAX_AGE,
     path: '/',

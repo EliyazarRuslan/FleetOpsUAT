@@ -1,10 +1,17 @@
 'use client';
 
-import { useState, FormEvent } from 'react';
+import { useState, useEffect, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Field from '@/components/ui/Field';
+
+const SSO_ERROR_MESSAGES: Record<string, string> = {
+  sso_denied: 'Sign-in was cancelled.',
+  sso_error: 'SSO sign-in failed. Please try again.',
+  sso_no_email: 'No email returned from Microsoft. Contact your administrator.',
+  sso_account_inactive: 'Your account is inactive. Contact your administrator.',
+};
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -12,7 +19,21 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [ssoLoading, setSsoLoading] = useState(false);
   const router = useRouter();
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const errParam = new URLSearchParams(window.location.search).get('error');
+    if (errParam && SSO_ERROR_MESSAGES[errParam]) {
+      setError(SSO_ERROR_MESSAGES[errParam]);
+    }
+  }, []);
+
+  function handleSso() {
+    setSsoLoading(true);
+    window.location.href = '/api/auth/sso';
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -59,13 +80,34 @@ export default function LoginPage() {
         <p className="mt-2 text-sm text-neutral-500">Use your Goldbell credentials to continue.</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {error && (
-          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-            {error}
-          </div>
-        )}
+      {error && (
+        <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          {error}
+        </div>
+      )}
 
+      <button
+        type="button"
+        onClick={handleSso}
+        disabled={ssoLoading || loading}
+        className="mb-4 flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-charcoal shadow-sm transition-colors hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <svg className="h-4 w-4" viewBox="0 0 21 21" aria-hidden="true">
+          <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+          <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+          <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+          <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+        </svg>
+        {ssoLoading ? 'Redirecting…' : 'Sign in with Microsoft'}
+      </button>
+
+      <div className="mb-4 flex items-center gap-3 text-xs uppercase tracking-wider text-neutral-400">
+        <span className="h-px flex-1 bg-neutral-200" />
+        <span>or</span>
+        <span className="h-px flex-1 bg-neutral-200" />
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-4">
         <Field label="Email" htmlFor="login-email" required>
           <Input
             id="login-email"

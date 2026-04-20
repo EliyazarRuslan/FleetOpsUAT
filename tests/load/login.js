@@ -30,7 +30,7 @@ export const options = {
   },
 };
 
-const BASE_URL = __ENV.BASE_URL || "http://localhost:4000";
+const BASE_URL = __ENV.BASE_URL || "http://localhost:4010";
 
 export default function () {
   const payload = JSON.stringify({
