@@ -170,6 +170,7 @@ export default function QuotationsPage() {
         <>
           {/* Desktop table */}
           <div className="hidden md:block bg-white rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03]">
+            <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-neutral-100 bg-neutral-50/80">
@@ -225,6 +226,7 @@ export default function QuotationsPage() {
                 )}
               </tbody>
             </table>
+            </div>
           </div>
 
           {/* Mobile: card list */}

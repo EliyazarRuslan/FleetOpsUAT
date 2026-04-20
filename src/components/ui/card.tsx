@@ -1,34 +1,70 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 
+export type CardVariant = 'default' | 'flat';
+export type CardPadding = 'none' | 'sm' | 'md' | 'lg';
+
 interface CardProps {
+  variant?: CardVariant;
+  // Optional header fields — retained for backward compatibility.
   title?: string;
   description?: string;
   actions?: React.ReactNode;
-  padding?: 'none' | 'sm' | 'md' | 'lg';
+  // Padding applied to the body region. Defaults to `p-4` when omitted.
+  padding?: CardPadding;
   children: React.ReactNode;
   className?: string;
+  onClick?: () => void;
 }
 
-const paddingClasses: Record<NonNullable<CardProps['padding']>, string> = {
+const paddingClasses: Record<CardPadding, string> = {
   none: '',
-  sm: 'p-4',
+  sm: 'p-3',
   md: 'p-5',
   lg: 'p-6',
 };
 
 export default function Card({
+  variant = 'default',
   title,
   description,
   actions,
-  padding = 'md',
+  padding,
   children,
   className,
+  onClick,
 }: CardProps) {
-  const hasHeader = title || description || actions;
+  const hasHeader = Boolean(title || description || actions);
+  const bodyPaddingClass = padding
+    ? paddingClasses[padding]
+    : hasHeader
+    ? paddingClasses.md
+    : 'p-4';
+
+  const interactive = typeof onClick === 'function';
+  const baseClass = variant === 'flat' ? 'card-flat' : 'card';
 
   return (
-    <div className={cn('card', className)}>
+    <div
+      className={cn(
+        baseClass,
+        interactive && 'cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-charcoal)] focus-visible:outline-offset-2',
+        className,
+      )}
+      onClick={onClick}
+      role={interactive ? 'button' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      onKeyDown={
+        interactive
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onClick?.();
+              }
+            }
+          : undefined
+      }
+    >
       {hasHeader && (
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-neutral-100">
           <div className="min-w-0">
@@ -42,7 +78,7 @@ export default function Card({
           {actions && <div className="shrink-0">{actions}</div>}
         </div>
       )}
-      <div className={paddingClasses[padding]}>{children}</div>
+      <div className={bodyPaddingClass}>{children}</div>
     </div>
   );
 }

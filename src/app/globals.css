@@ -163,7 +163,7 @@ body {
   background: linear-gradient(90deg, #e1e3ea 25%, #f0f1f5 50%, #e1e3ea 75%);
   background-size: 200% 100%;
   animation: skeleton 1.5s ease-in-out infinite;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 /* === SURFACES === */
@@ -178,7 +178,7 @@ body {
 .card-industrial {
   background: white;
   border: 1px solid rgba(0,0,0,0.10);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 1px 2px rgba(0,0,0,0.03), 0 4px 12px rgba(0,0,0,0.02);
   transition: box-shadow 0.4s ease, border-color 0.4s ease;
 }
@@ -192,7 +192,7 @@ body {
 .card-flat {
   background: white;
   border: 1px solid rgba(0,0,0,0.10);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   transition: border-color 0.4s ease;
 }
 .card-flat:hover {
@@ -262,9 +262,9 @@ tr.table-row-hover:hover { background-color: rgba(248, 249, 251, 0.8); }
   bottom: 0;
   left: 0;
   width: 48px;
-  height: 3px;
+  height: 4px;
   background: var(--color-primary);
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
 }
 
 /* Typography utility classes — kill text-[11px]/tracking-[0.xxem] repetition */
@@ -302,6 +302,12 @@ tr.table-row-hover:hover { background-color: rgba(248, 249, 251, 0.8); }
 
 .text-tabular { font-variant-numeric: tabular-nums; }
 
+.state-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 /* Prevent iOS auto-zoom */
 @media (max-width: 767px) {
   input, select, textarea { font-size: 16px !important; }
@@ -310,7 +316,7 @@ tr.table-row-hover:hover { background-color: rgba(248, 249, 251, 0.8); }
 /* Scrollbar */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #c8cbd5; border-radius: 10px; }
+::-webkit-scrollbar-thumb { background: #c8cbd5; border-radius: var(--radius-sm); }
 ::-webkit-scrollbar-thumb:hover { background: #8e93a3; }
 
 /* Scrollbar hide */

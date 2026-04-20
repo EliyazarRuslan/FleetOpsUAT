@@ -1,36 +1,54 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 
+export type BadgeVariant =
+  | 'neutral'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'info'
+  // Legacy aliases preserved for existing consumers.
+  | 'default'
+  | 'destructive';
+
+export type BadgeSize = 'sm' | 'md';
+
 interface BadgeProps {
-  variant?: 'default' | 'success' | 'warning' | 'destructive' | 'info';
-  size?: 'sm' | 'md';
+  variant?: BadgeVariant;
+  size?: BadgeSize;
   children: React.ReactNode;
+  className?: string;
 }
 
-const variantClasses: Record<NonNullable<BadgeProps['variant']>, string> = {
-  default: 'bg-neutral-100 text-neutral-600',
-  success: 'bg-emerald-50 text-emerald-700',
-  warning: 'bg-amber-50 text-amber-700',
-  destructive: 'bg-red-50 text-red-700',
-  info: 'bg-blue-50 text-blue-700',
+const variantClasses: Record<BadgeVariant, string> = {
+  neutral: 'bg-neutral-100 text-neutral-700',
+  success: 'bg-green-100 text-green-800',
+  warning: 'bg-amber-100 text-amber-800',
+  danger: 'bg-red-100 text-red-800',
+  info: 'bg-blue-100 text-blue-800',
+  // Legacy variant aliases map to the new palette.
+  default: 'bg-neutral-100 text-neutral-700',
+  destructive: 'bg-red-100 text-red-800',
 };
 
-const sizeClasses: Record<NonNullable<BadgeProps['size']>, string> = {
-  sm: 'px-2 py-0.5 text-xs',
-  md: 'px-2.5 py-1 text-xs',
+const sizeClasses: Record<BadgeSize, string> = {
+  sm: 'text-xs',
+  md: 'text-sm px-2.5 py-1',
 };
 
 export default function Badge({
-  variant = 'default',
+  variant = 'neutral',
   size = 'sm',
   children,
+  className,
 }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-md font-semibold uppercase tracking-wider',
+        'badge',
         variantClasses[variant],
         sizeClasses[size],
+        className,
       )}
     >
       {children}

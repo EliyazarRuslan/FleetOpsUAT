@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Button from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
 
 // ── Types ──────────────────────────────────────────────────
@@ -187,8 +188,8 @@ function UsersSection() {
             <div><label className="label-th">Role *</label><select value={role} onChange={(e) => setRole(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs">{ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}</select></div>
             <div><label className="label-th">Password *</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} className="mt-1 h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20" required /></div>
             <div className="sm:col-span-2 lg:col-span-4 flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowAddUser(false)} className="h-9 rounded-lg border border-neutral-200 px-4 text-xs text-neutral-600 hover:bg-neutral-50">Cancel</button>
-              <button type="submit" disabled={createUser.isPending} className="h-9 rounded-lg bg-charcoal px-4 text-xs font-medium text-white disabled:opacity-50">{createUser.isPending ? 'Creating...' : 'Create User'}</button>
+              <Button type="button" variant="outline" onClick={() => setShowAddUser(false)}>Cancel</Button>
+              <Button type="submit" disabled={createUser.isPending} loading={createUser.isPending}>Create User</Button>
             </div>
             {createUser.isError && <p className="col-span-full text-xs text-red-600">{createUser.error.message}</p>}
           </form>
@@ -414,14 +415,14 @@ function DeactivateUserDialog({
           )}
 
           <div className="mt-5 flex justify-end gap-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={onClose}
               disabled={isPending}
-              className="h-9 rounded-lg border border-neutral-200 px-4 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
             >
               Cancel
-            </button>
+            </Button>
             <button
               type="button"
               onClick={() => onConfirm(nextStatus)}
@@ -1002,13 +1003,13 @@ function PickupRunnersSection() {
             maxLength={100}
             className="flex-1 h-9 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
           />
-          <button
+          <Button
             type="submit"
             disabled={createRunner.isPending || newName.trim().length === 0}
-            className="h-9 rounded-lg bg-charcoal px-4 text-xs font-semibold text-white hover:bg-neutral-800 disabled:opacity-50"
+            loading={createRunner.isPending}
           >
             {createRunner.isPending ? 'Adding…' : '+ Add'}
-          </button>
+          </Button>
         </div>
         {createRunner.isError && (
           <p className="mt-2 text-xs text-red-600">{createRunner.error.message}</p>
@@ -1068,20 +1069,21 @@ function PickupRunnersSection() {
               <p className="mt-3 text-xs text-red-600">{removeRunner.error?.message}</p>
             )}
             <div className="mt-5 flex justify-end gap-2">
-              <button
+              <Button
+                variant="outline"
                 onClick={() => setConfirmRemove(null)}
                 disabled={removeRunner.isPending}
-                className="h-9 rounded-lg border border-neutral-200 px-4 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="destructive"
                 onClick={() => removeRunner.mutate(confirmRemove.id)}
                 disabled={removeRunner.isPending}
-                className="h-9 rounded-lg bg-red-600 px-4 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                loading={removeRunner.isPending}
               >
                 {removeRunner.isPending ? 'Removing…' : 'Remove'}
-              </button>
+              </Button>
             </div>
           </div>
         )}

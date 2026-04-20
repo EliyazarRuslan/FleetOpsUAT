@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useRef, useEffect, Fragment } from 'react';
 import { toast } from '@/components/ui/Toast';
+import Button from '@/components/ui/Button';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 // ── Types ──────────────────────────────────────────────────
@@ -254,10 +255,10 @@ function NewJobForm({ date, timeSlot, currentCount, maxSlots, onClose, onCreated
             <label className="label-th block mb-1">PIC</label>
             <input value={jobPic} onChange={(e) => setJobPic(e.target.value)} className="h-9 sm:h-7 w-24 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
           </div>
-          <button onClick={save} disabled={saving || !vehicleNumber.trim()} className="h-9 sm:h-7 rounded-lg bg-charcoal px-4 text-xs font-semibold text-white hover:bg-neutral-700 disabled:opacity-40">
+          <Button onClick={save} disabled={saving || !vehicleNumber.trim()} loading={saving}>
             {saving ? 'Saving...' : 'Add'}
-          </button>
-          <button onClick={onClose} className="h-9 sm:h-7 rounded-lg border border-neutral-200 bg-white px-3 text-xs text-neutral-600 hover:bg-neutral-50">Cancel</button>
+          </Button>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
           {maxSlots && <span className="text-xs text-neutral-400">{currentCount}/{maxSlots} slots used</span>}
           {error && <span className="text-xs text-red-600 font-semibold">{error}</span>}
         </div>
@@ -843,8 +844,8 @@ function CreateJobModal({ date, pics, onClose, onCreated, initialSlot }: { date:
           {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
 
           <div className="flex justify-end gap-2 pt-2 border-t border-neutral-100">
-            <button type="button" onClick={onClose} className="h-9 rounded-lg border border-neutral-200 px-4 text-xs font-medium text-neutral-600 hover:bg-neutral-50">Cancel</button>
-            <button type="submit" disabled={submitting} className="h-9 rounded-lg bg-charcoal px-4 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50">{submitting ? 'Creating...' : 'Create Job'}</button>
+            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+            <Button type="submit" disabled={submitting} loading={submitting}>{submitting ? 'Creating...' : 'Create Job'}</Button>
           </div>
         </form>
       </div>
