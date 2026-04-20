@@ -634,13 +634,13 @@ export default function CommandCenterPage() {
                                               type="date"
                                               defaultValue={date}
                                               onChange={(e) => { if (e.target.value && e.target.value !== date) handleSave(j.id, 'jobDate', e.target.value); }}
-                                              className="h-6 border-none bg-transparent text-xs text-charcoal focus:outline-none w-28"
+                                              className="h-6 border-none bg-transparent text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 rounded w-28"
                                               title="Move to another date"
                                             />
                                             <select
                                               defaultValue={sm.key}
                                               onChange={(e) => { if (e.target.value !== sm.key) handleSave(j.id, 'timeSlot', e.target.value); }}
-                                              className="h-6 border-none bg-transparent text-xs text-charcoal focus:outline-none"
+                                              className="h-6 border-none bg-transparent text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 rounded"
                                               title="Move to another time slot"
                                             >
                                               {SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}

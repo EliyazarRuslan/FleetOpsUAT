@@ -294,7 +294,7 @@ export default function ReplacementPoolPage() {
                           <select
                             value={v.status}
                             onChange={(e) => handleSave(v.id, 'status', e.target.value)}
-                            className={`h-6 rounded-lg border-0 px-2 text-xs font-semibold focus:outline-none ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}
+                            className={`h-6 rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}
                           >
                             {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                           </select>
