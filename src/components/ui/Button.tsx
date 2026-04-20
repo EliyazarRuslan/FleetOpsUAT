@@ -55,6 +55,7 @@ export default function Button({
       disabled={isDisabled}
       className={cn(
         'inline-flex items-center gap-2 rounded-xl font-medium transition-all duration-200',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-2',
         variant !== 'link' && sizeClasses[size],
         variantClasses[variant],
         isDisabled && 'opacity-50 cursor-not-allowed pointer-events-none',
