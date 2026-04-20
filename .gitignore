@@ -53,3 +53,7 @@ next-env.d.ts
 
 # tool state
 .superpowers/
+
+# migration source data (contains customer PII — do not commit)
+/docs/Google Sheets/
+/docs/*.docx
