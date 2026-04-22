@@ -38,7 +38,7 @@ export default function FleetPage() {
               { key: 'daysLeft', label: 'Days Left' },
               { key: 'svcDaysLeft', label: 'SVC Days' },
               { key: 'roadTaxExpiry', label: 'Road Tax Expiry', editable: true },
-              { key: 'remarks', label: 'Remarks', editable: true },
+              { key: 'remarks', label: 'Inspection OpenDate / Remarks', editable: true },
             ]}
           />
         )}

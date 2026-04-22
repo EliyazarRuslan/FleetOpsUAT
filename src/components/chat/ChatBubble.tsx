@@ -88,13 +88,17 @@ export default function ChatBubble() {
 
   return (
     <>
-      {/* Floating trigger */}
+      {/* Floating trigger — respects iOS safe-area insets */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? 'Close assistant' : 'Open assistant'}
         aria-expanded={open}
-        className="fixed bottom-5 right-5 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-charcoal text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-2"
+        style={{
+          bottom: 'max(1rem, env(safe-area-inset-bottom))',
+          right: 'max(1rem, env(safe-area-inset-right))',
+        }}
+        className="fixed z-40 flex h-12 w-12 items-center justify-center rounded-full bg-charcoal text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-2"
       >
         {open ? (
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -107,12 +111,13 @@ export default function ChatBubble() {
         )}
       </button>
 
-      {/* Chat panel */}
+      {/* Chat panel — bottom sheet on mobile, floating panel at sm+ */}
       {open && (
         <div
           role="dialog"
           aria-label="FleetOps assistant"
-          className="fixed bottom-20 right-5 z-40 flex h-[32rem] max-h-[calc(100dvh-6rem)] w-[calc(100vw-2.5rem)] max-w-md flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl sm:w-96"
+          className="fixed inset-x-0 bottom-0 z-40 flex h-[80dvh] max-h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-20 sm:right-5 sm:h-[32rem] sm:max-h-[calc(100dvh-6rem)] sm:w-96 sm:rounded-2xl"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-neutral-100 bg-neutral-50 px-4 py-3">

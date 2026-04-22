@@ -1,0 +1,437 @@
+'use client';
+
+import React, { Fragment, useCallback, useState } from 'react';
+import { cn } from '@/lib/utils';
+import Button from './Button';
+import EmptyState from './EmptyState';
+import SkeletonRow from './SkeletonRow';
+import SkeletonCard from './SkeletonCard';
+
+/* ------------------------------------------------------------------ *
+ * Types
+ * ------------------------------------------------------------------ */
+
+export type SortDirection = 'asc' | 'desc';
+
+export interface SortState {
+  key: string;
+  direction: SortDirection;
+}
+
+export interface ResponsiveColumn<T> {
+  /** Stable key — used for React keys, sort identity, and a11y scope. */
+  key: string;
+  header: string;
+  cell: (row: T) => React.ReactNode;
+  /** Tailwind width hint for desktop columns, e.g. `"w-24"`. */
+  widthClass?: string;
+  /** Tailwind alignment hint applied to both `<th>` and `<td>`, e.g. `"text-right"`. */
+  alignClass?: string;
+  /** Drop this column at the md breakpoint (visible at lg+ only). */
+  hideOnMd?: boolean;
+  /** Opt-in sortable column — emits `onSortChange` callback, does not re-sort data itself. */
+  sortable?: boolean;
+}
+
+export interface ResponsiveTableExpandable<T> {
+  content: (row: T) => React.ReactNode;
+  /** Row key to pre-expand on first mount (uncontrolled). */
+  defaultExpandedKey?: string;
+}
+
+export interface ResponsiveTableProps<T> {
+  data: T[];
+  columns: ResponsiveColumn<T>[];
+  rowKey: (row: T) => string;
+  /** Mobile (<md) renderer — called for each row under a <div className="md:hidden"> stack. */
+  mobileCard: (row: T) => React.ReactNode;
+  onRowClick?: (row: T) => void;
+  expandable?: ResponsiveTableExpandable<T>;
+  /** Rendered when `data` is empty and not loading/erroring. Falls back to EmptyState. */
+  empty?: React.ReactNode;
+  loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+  className?: string;
+  /** Alternate row background on desktop. */
+  zebra?: boolean;
+  /** Controlled sort state (v2 — host owns the data ordering). */
+  sort?: SortState | null;
+  onSortChange?: (next: SortState | null) => void;
+  /** Override the default "No records found" empty-state title. */
+  emptyTitle?: string;
+  emptyDescription?: React.ReactNode;
+}
+
+/* ------------------------------------------------------------------ *
+ * Icons
+ * ------------------------------------------------------------------ */
+
+function ChevronRightIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      className={cn('h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform', className)}
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+    </svg>
+  );
+}
+
+function SortIcon({ state }: { state: 'asc' | 'desc' | 'none' }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 12 12"
+      className="ml-1 h-3 w-3"
+    >
+      <path
+        d="M6 2.5L9 6H3L6 2.5Z"
+        className={state === 'asc' ? 'fill-neutral-700' : 'fill-neutral-300'}
+      />
+      <path
+        d="M6 9.5L3 6H9L6 9.5Z"
+        className={state === 'desc' ? 'fill-neutral-700' : 'fill-neutral-300'}
+      />
+    </svg>
+  );
+}
+
+function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col items-center justify-center gap-3 rounded-xl border border-red-100 bg-red-50/60 px-6 py-10 text-center"
+    >
+      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100 text-red-600">
+        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 3h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+        </svg>
+      </div>
+      <div>
+        <p className="text-sm font-semibold text-charcoal">Failed to load</p>
+        <p className="mt-0.5 text-xs text-neutral-500">{message}</p>
+      </div>
+      {onRetry && (
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          Retry
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Helpers
+ * ------------------------------------------------------------------ */
+
+/** Responsive-visibility class for a column at the md vs lg breakpoint. */
+function colVisibilityClass(col: ResponsiveColumn<unknown>): string {
+  // Hidden on sm (the table itself is hidden there), visible md and up by default,
+  // but dropped at md when `hideOnMd` is set.
+  return col.hideOnMd ? 'hidden lg:table-cell' : 'table-cell';
+}
+
+/** Count of columns visible at md (used for `colSpan` on expanded rows at md). */
+function countVisibleAtMd<T>(columns: ResponsiveColumn<T>[]): number {
+  return columns.reduce((n, c) => n + (c.hideOnMd ? 0 : 1), 0);
+}
+
+/* ------------------------------------------------------------------ *
+ * Component
+ * ------------------------------------------------------------------ */
+
+export default function ResponsiveTable<T>({
+  data,
+  columns,
+  rowKey,
+  mobileCard,
+  onRowClick,
+  expandable,
+  empty,
+  loading = false,
+  error = null,
+  onRetry,
+  className,
+  zebra = false,
+  sort = null,
+  onSortChange,
+  emptyTitle = 'No records found',
+  emptyDescription,
+}: ResponsiveTableProps<T>) {
+  const [expandedKey, setExpandedKey] = useState<string | null>(
+    expandable?.defaultExpandedKey ?? null,
+  );
+
+  const toggleExpanded = useCallback(
+    (key: string) => setExpandedKey((curr) => (curr === key ? null : key)),
+    [],
+  );
+
+  const totalCols = columns.length + (expandable ? 1 : 0);
+  const mdVisibleCols = countVisibleAtMd(columns) + (expandable ? 1 : 0);
+
+  const handleSort = useCallback(
+    (col: ResponsiveColumn<T>) => {
+      if (!col.sortable || !onSortChange) return;
+      if (!sort || sort.key !== col.key) {
+        onSortChange({ key: col.key, direction: 'asc' });
+        return;
+      }
+      if (sort.direction === 'asc') {
+        onSortChange({ key: col.key, direction: 'desc' });
+        return;
+      }
+      onSortChange(null);
+    },
+    [sort, onSortChange],
+  );
+
+  /* ------------------------------ *
+   * Error branch
+   * ------------------------------ */
+  if (error) {
+    return (
+      <div className={cn('w-full', className)}>
+        <ErrorCard message={error} onRetry={onRetry} />
+      </div>
+    );
+  }
+
+  /* ------------------------------ *
+   * Loading branch
+   * ------------------------------ */
+  if (loading) {
+    const skeletonColWidths = columns.map((c) => c.widthClass);
+    return (
+      <div className={cn('w-full', className)}>
+        {/* Mobile skeletons */}
+        <div className="space-y-3 md:hidden">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <SkeletonCard key={i} />
+          ))}
+        </div>
+
+        {/* Desktop / md+ skeleton table */}
+        <div className="hidden overflow-hidden rounded-xl border border-neutral-200 bg-white md:block">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-neutral-100 bg-neutral-50/80">
+                {expandable && <th className="w-8 px-3 py-3" aria-hidden />}
+                {columns.map((col) => (
+                  <th
+                    key={col.key}
+                    scope="col"
+                    className={cn(
+                      'label-th px-4 py-3 text-left',
+                      col.widthClass,
+                      col.alignClass,
+                      colVisibilityClass(col as ResponsiveColumn<unknown>),
+                    )}
+                  >
+                    {col.header}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: 5 }).map((_, i) => (
+                <SkeletonRow
+                  key={i}
+                  cols={totalCols}
+                  colWidths={expandable ? ['w-4', ...skeletonColWidths] : skeletonColWidths}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  /* ------------------------------ *
+   * Empty branch
+   * ------------------------------ */
+  if (data.length === 0) {
+    return (
+      <div className={cn('w-full', className)}>
+        {empty ?? <EmptyState title={emptyTitle} description={emptyDescription} />}
+      </div>
+    );
+  }
+
+  /* ------------------------------ *
+   * Data branch
+   * ------------------------------ */
+  return (
+    <div className={cn('w-full', className)}>
+      {/* ── Mobile (<md): card stack ── */}
+      <div className="divide-y divide-neutral-100 rounded-xl border border-neutral-200 bg-white md:hidden">
+        {data.map((row) => {
+          const key = rowKey(row);
+          const isExpanded = expandable && expandedKey === key;
+          const clickable = Boolean(onRowClick) || Boolean(expandable);
+
+          const handleMobileClick = () => {
+            if (expandable) toggleExpanded(key);
+            else if (onRowClick) onRowClick(row);
+          };
+
+          return (
+            <div key={key}>
+              <div
+                role={clickable ? 'button' : undefined}
+                tabIndex={clickable ? 0 : undefined}
+                aria-expanded={expandable ? Boolean(isExpanded) : undefined}
+                onClick={clickable ? handleMobileClick : undefined}
+                onKeyDown={
+                  clickable
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleMobileClick();
+                        }
+                      }
+                    : undefined
+                }
+                className={cn(
+                  'px-4 py-3',
+                  clickable && 'cursor-pointer transition-colors active:bg-neutral-50',
+                  isExpanded && 'bg-amber-50/40',
+                )}
+              >
+                <div className="flex items-start gap-3">
+                  {expandable && (
+                    <ChevronRightIcon className={cn('mt-1', isExpanded && 'rotate-90')} />
+                  )}
+                  <div className="min-w-0 flex-1">{mobileCard(row)}</div>
+                </div>
+              </div>
+              {isExpanded && expandable && (
+                <div className="border-t border-neutral-100 bg-white px-4 py-4">
+                  {expandable.content(row)}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* ── md+: single table; per-cell visibility drops `hideOnMd` cols at md ── */}
+      <div className="hidden overflow-hidden rounded-xl border border-neutral-200 bg-white md:block">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="sticky top-0 z-10 bg-neutral-50/80 backdrop-blur-sm">
+              <tr className="border-b border-neutral-200">
+                {expandable && <th className="w-8 px-3 py-3" aria-hidden />}
+                {columns.map((col) => {
+                  const sortState: 'asc' | 'desc' | 'none' =
+                    sort && sort.key === col.key ? sort.direction : 'none';
+                  const clickable = col.sortable && Boolean(onSortChange);
+                  return (
+                    <th
+                      key={col.key}
+                      scope="col"
+                      aria-sort={
+                        col.sortable
+                          ? sortState === 'asc'
+                            ? 'ascending'
+                            : sortState === 'desc'
+                              ? 'descending'
+                              : 'none'
+                          : undefined
+                      }
+                      onClick={clickable ? () => handleSort(col) : undefined}
+                      className={cn(
+                        'label-th px-4 py-3 text-left',
+                        col.widthClass,
+                        col.alignClass,
+                        colVisibilityClass(col as ResponsiveColumn<unknown>),
+                        clickable && 'cursor-pointer select-none hover:text-neutral-700',
+                      )}
+                    >
+                      <span className="inline-flex items-center">
+                        {col.header}
+                        {col.sortable && <SortIcon state={sortState} />}
+                      </span>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-100">
+              {data.map((row, rowIdx) => {
+                const key = rowKey(row);
+                const isExpanded = expandable && expandedKey === key;
+                const clickable = Boolean(onRowClick) || Boolean(expandable);
+
+                const handleRowClick = () => {
+                  if (expandable) toggleExpanded(key);
+                  else if (onRowClick) onRowClick(row);
+                };
+
+                return (
+                  <Fragment key={key}>
+                    <tr
+                      onClick={clickable ? handleRowClick : undefined}
+                      className={cn(
+                        'transition-colors',
+                        clickable && 'cursor-pointer hover:bg-neutral-50/60',
+                        isExpanded && 'bg-amber-50/40',
+                        zebra && !isExpanded && rowIdx % 2 === 1 && 'bg-neutral-50/40',
+                      )}
+                    >
+                      {expandable && (
+                        <td className="w-8 px-3 py-2.5 align-top">
+                          <ChevronRightIcon className={cn(isExpanded && 'rotate-90')} />
+                        </td>
+                      )}
+                      {columns.map((col) => (
+                        <td
+                          key={col.key}
+                          className={cn(
+                            'px-4 py-2.5 text-neutral-700 align-middle',
+                            col.widthClass,
+                            col.alignClass,
+                            colVisibilityClass(col as ResponsiveColumn<unknown>),
+                          )}
+                        >
+                          {col.cell(row)}
+                        </td>
+                      ))}
+                    </tr>
+                    {isExpanded && expandable && (
+                      <tr className="bg-white">
+                        {/* colSpan needs to match md vs lg visible count. Use
+                            the md count; extra cells at lg collapse harmlessly
+                            because the expanded <td> is the only cell. */}
+                        <td
+                          colSpan={totalCols}
+                          className="p-0"
+                        >
+                          {/* Inner wrapper uses correct lg colSpan via a real
+                              nested layout — we render a single full-width
+                              block and let the browser span naturally. */}
+                          <div
+                            data-md-colspan={mdVisibleCols}
+                            className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5"
+                          >
+                            {expandable.content(row)}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

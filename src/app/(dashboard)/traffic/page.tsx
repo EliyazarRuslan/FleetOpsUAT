@@ -7,6 +7,8 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusMenu from '@/components/ui/StatusMenu';
 import Input from '@/components/ui/Input';
+import Button from '@/components/ui/Button';
+import LoadingBlock from '@/components/ui/LoadingBlock';
 
 interface DriverJob {
   id: string;
@@ -58,13 +60,26 @@ export default function TrafficPage() {
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const updateJob = useJobUpdate();
 
-  const { data, isLoading } = useQuery<{ success: boolean; data: TrafficData }>({
+  const { data, isPending, isError, error, refetch } = useQuery<{ success: boolean; data: TrafficData }>({
     queryKey: ['traffic', date],
     queryFn: async () => {
       const res = await fetch(`/api/traffic?date=${date}`);
-      return res.json();
+      let json: { success?: boolean; data?: TrafficData; error?: string } = {};
+      try {
+        json = await res.json();
+      } catch {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      if (!res.ok || !json.success || !json.data) {
+        throw new Error(json.error ?? `HTTP ${res.status}`);
+      }
+      return json as { success: boolean; data: TrafficData };
     },
     refetchInterval: 30_000,
+    retry: 1,
+    retryDelay: 1000,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
 
   const traffic = data?.data;
@@ -74,7 +89,13 @@ export default function TrafficPage() {
       <PageHeader
         eyebrow="Traffic"
         title="Driver Assignment Board"
-        description={traffic ? `${traffic.summary.totalDrivers} drivers • ${traffic.summary.totalJobs} jobs` : 'Loading…'}
+        description={
+          traffic
+            ? `${traffic.summary.totalDrivers} drivers • ${traffic.summary.totalJobs} jobs`
+            : isError
+              ? 'Couldn\u2019t load board'
+              : 'Loading\u2026'
+        }
         actions={
           <Input
             type="date"
@@ -126,10 +147,15 @@ export default function TrafficPage() {
       )}
 
       {/* Driver cards */}
-      {isLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
-        </div>
+      {isPending ? (
+        <LoadingBlock loading onRetry={() => refetch()} className="py-20" />
+      ) : isError ? (
+        <EmptyState
+          tone="error"
+          title="Couldn't load traffic board"
+          description={error instanceof Error ? error.message : 'The traffic service returned an error.'}
+          action={<Button variant="secondary" onClick={() => refetch()}>Retry</Button>}
+        />
       ) : !traffic || traffic.drivers.length === 0 ? (
         <EmptyState title="No driver assignments" description="No jobs scheduled for this date. Create jobs from the Command Center." />
       ) : (

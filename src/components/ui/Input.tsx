@@ -1,13 +1,26 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 
+type ControlSize = 'sm' | 'md' | 'lg' | 'compact';
+
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
   hint?: string;
   required?: boolean;
   className?: string;
+  inputSize?: ControlSize;
 }
+
+// Unified height scale — matches Button/Select/Textarea.
+// compact: 28px (inline table cells only)
+// sm: 32px, md: 36px (default), lg: 40px
+const sizeClasses: Record<ControlSize, string> = {
+  compact: 'h-7 px-2.5 text-xs',
+  sm: 'h-8 px-3 text-xs',
+  md: 'h-9 px-3 text-sm',
+  lg: 'h-10 px-3.5 text-sm',
+};
 
 export default function Input({
   label,
@@ -16,6 +29,7 @@ export default function Input({
   required,
   className,
   id,
+  inputSize = 'md',
   ...rest
 }: InputProps) {
   const inputId = id ?? (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
@@ -32,9 +46,10 @@ export default function Input({
         id={inputId}
         required={required}
         className={cn(
-          'w-full rounded-md border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 min-h-[44px]',
+          'w-full rounded-lg border border-neutral-200 bg-white text-neutral-900',
           'placeholder:text-neutral-400 transition-all duration-200',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+          sizeClasses[inputSize],
           error ? 'border-red-400' : '',
         )}
         {...rest}

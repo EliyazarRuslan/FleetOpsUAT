@@ -5,10 +5,11 @@ import { cn } from '@/lib/utils';
 import Spinner from './spinner';
 
 type Variant = 'primary' | 'secondary' | 'destructive' | 'ghost' | 'outline' | 'danger' | 'link';
+type Size = 'sm' | 'md' | 'lg' | 'compact';
 
 interface ButtonProps {
   variant?: Variant;
-  size?: 'sm' | 'md' | 'lg' | 'compact';
+  size?: Size;
   loading?: boolean;
   disabled?: boolean;
   icon?: React.ReactNode;
@@ -28,11 +29,14 @@ const variantClasses: Record<Variant, string> = {
   link: 'text-charcoal underline-offset-2 hover:underline px-0 py-0',
 };
 
-const sizeClasses: Record<NonNullable<ButtonProps['size']>, string> = {
-  compact: 'h-8 px-3 text-xs',
-  sm: 'px-3 py-1.5 text-[12px] min-h-[44px] sm:min-h-0',
-  md: 'px-4 py-2 text-[13px] min-h-[44px] sm:min-h-0',
-  lg: 'px-6 py-2.5 text-[13px] min-h-[44px] sm:min-h-0',
+// Unified height system across interactive controls.
+// compact: 28px (inline table cells only)
+// sm: 32px, md: 36px (default), lg: 40px
+const sizeClasses: Record<Size, string> = {
+  compact: 'h-7 px-2.5 text-xs',
+  sm: 'h-8 px-3 text-xs',
+  md: 'h-9 px-4 text-sm',
+  lg: 'h-10 px-5 text-sm',
 };
 
 export default function Button({
@@ -54,8 +58,8 @@ export default function Button({
       onClick={onClick}
       disabled={isDisabled}
       className={cn(
-        'inline-flex items-center gap-2 rounded-xl font-medium transition-all duration-200',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-2',
+        'inline-flex items-center gap-2 rounded-lg font-medium transition-all duration-200',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
         variant !== 'link' && sizeClasses[size],
         variantClasses[variant],
         isDisabled && 'opacity-50 cursor-not-allowed pointer-events-none',

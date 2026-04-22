@@ -213,6 +213,11 @@ export default function CustomersPage() {
                       {c.phone && <span>{c.phone}</span>}
                       {c.email && <span className="truncate">{c.email}</span>}
                     </div>
+                    {c.assetRegistrationNos && (
+                      <p className="mt-1.5 text-[11px] font-mono text-neutral-500 truncate" title={c.assetRegistrationNos}>
+                        <span className="text-neutral-400 font-sans">Reg:</span> {c.assetRegistrationNos}
+                      </p>
+                    )}
                   </button>
                   {isExpanded && (
                     <div className="border-t border-neutral-200 bg-white px-4 py-4 space-y-3">
@@ -267,7 +272,7 @@ export default function CustomersPage() {
                             <span className="font-semibold text-charcoal">{c.name || '—'}</span>
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-xs text-neutral-600 max-w-[240px] truncate" title={c.assetRegistrationNos || ''}>{c.assetRegistrationNos || '—'}</td>
+                        <td className="px-4 py-2.5 font-mono text-xs text-neutral-600 max-w-[140px] truncate" title={c.assetRegistrationNos || ''}>{c.assetRegistrationNos || '—'}</td>
                         <td className="px-4 py-2.5 font-mono text-xs text-neutral-500">{c.code}</td>
                         <td className="px-4 py-2.5">
                           <span className="inline-block rounded-md bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">{c.agreementCount}</span>

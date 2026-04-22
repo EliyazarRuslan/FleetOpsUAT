@@ -1,19 +1,30 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 
+type ControlSize = 'sm' | 'md' | 'lg' | 'compact';
+
 interface SelectOption {
   label: string;
   value: string;
 }
 
-interface SelectProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'children'> {
+interface SelectProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'children' | 'size'> {
   label?: string;
   options: SelectOption[];
   error?: string;
   placeholder?: string;
   required?: boolean;
   className?: string;
+  selectSize?: ControlSize;
 }
+
+// Unified height scale — matches Button/Input/Textarea.
+const sizeClasses: Record<ControlSize, string> = {
+  compact: 'h-7 px-2.5 text-xs',
+  sm: 'h-8 px-3 text-xs',
+  md: 'h-9 px-3 text-sm',
+  lg: 'h-10 px-3.5 text-sm',
+};
 
 export default function Select({
   label,
@@ -23,6 +34,7 @@ export default function Select({
   required,
   className,
   id,
+  selectSize = 'md',
   ...rest
 }: SelectProps) {
   const selectId = id ?? (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
@@ -39,9 +51,10 @@ export default function Select({
         id={selectId}
         required={required}
         className={cn(
-          'w-full rounded-md border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 min-h-[44px]',
+          'w-full rounded-lg border border-neutral-200 bg-white text-neutral-900',
           'transition-colors appearance-none',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+          sizeClasses[selectSize],
           error ? 'border-red-400' : '',
         )}
         {...rest}

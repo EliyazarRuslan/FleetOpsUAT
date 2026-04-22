@@ -7,6 +7,9 @@ import { formatDate } from '@/lib/utils';
 import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
+import Button from '@/components/ui/Button';
+import EmptyState from '@/components/ui/EmptyState';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 interface ReplacementVehicle {
   id: string;
@@ -72,6 +75,12 @@ const STATUS_OPTIONS = ['Available', 'Workshop', 'Replacement', 'Pending Close R
 
 function s(v: unknown): string { return v != null ? String(v) : ''; }
 
+function daysOutClass(days: number): string {
+  if (days >= 7) return 'text-red-600';
+  if (days >= 3) return 'text-amber-600';
+  return 'text-neutral-600';
+}
+
 function EditCell({ value, field, id, onSave }: { value: string; field: string; id: string; onSave: (id: string, key: string, val: string) => void }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -88,7 +97,7 @@ function EditCell({ value, field, id, onSave }: { value: string; field: string; 
     );
   }
   return (
-    <span className="cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block" onClick={() => setEditing(true)} title="Click to edit">
+    <span className="cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full" onClick={() => setEditing(true)} title="Click to edit">
       {value || <span className="text-neutral-300">—</span>}
     </span>
   );
@@ -118,9 +127,109 @@ function EditArea({ value, field, id, onSave }: { value: string; field: string; 
 
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div>
+    <div className="min-w-0">
       <span className="text-xs font-bold text-neutral-400 uppercase tracking-wider">{label}</span>
-      <div className="mt-0.5 text-xs text-neutral-700">{children}</div>
+      <div className="mt-0.5 text-xs text-neutral-700 min-w-0 break-words">{children}</div>
+    </div>
+  );
+}
+
+/** Shared expanded-detail body — reused across mobile card, md table, lg table. */
+function ExpandedDetail({ v, onSave }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void }) {
+  return (
+    <div className="border-t border-neutral-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-4 pb-3 border-b border-neutral-100">
+        <span className="text-sm font-bold text-charcoal">{v.vehicle}</span>
+        <span className="text-xs text-neutral-500 truncate max-w-full">{s(v.makeModel)}</span>
+        {v.colour && (
+          <>
+            <span className="text-xs text-neutral-400 hidden sm:inline">|</span>
+            <span className="text-xs text-neutral-500">{s(v.colour)}</span>
+          </>
+        )}
+        <span className={`sm:ml-auto inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}>{v.status}</span>
+      </div>
+
+      {/* Remarks (prominent) */}
+      <div className="mb-4 p-3 rounded-lg bg-neutral-50 border border-neutral-100">
+        <span className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Remarks</span>
+        <div className="mt-1">
+          <EditArea value={s(v.remarks)} field="remarks" id={v.id} onSave={onSave} />
+        </div>
+      </div>
+
+      {/* Detail grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3">
+        <FieldRow label="Allocation"><EditCell value={s(v.allocation)} field="allocation" id={v.id} onSave={onSave} /></FieldRow>
+        <FieldRow label="OBU Unit"><span className="text-xs">{s(v.obuUnit) || '—'}</span></FieldRow>
+        <FieldRow label="Colour"><span className="text-xs">{s(v.colour) || '—'}</span></FieldRow>
+        <FieldRow label="VEP Install"><span className="text-xs">{s(v.vepInstall) || '—'}</span></FieldRow>
+        <FieldRow label="Date Out"><span className="text-xs">{v.dateOut ? formatDate(v.dateOut) : '—'}</span></FieldRow>
+        <FieldRow label="Days Out">
+          {v.daysOut != null ? (
+            <span className={`text-xs font-semibold ${v.daysOut >= 7 ? 'text-red-600' : v.daysOut >= 3 ? 'text-amber-600' : ''}`}>{v.daysOut} days</span>
+          ) : <span className="text-xs">—</span>}
+        </FieldRow>
+        <FieldRow label="Return Date"><span className="text-xs">{v.dateReadyToReturn ? formatDate(v.dateReadyToReturn) : '—'}</span></FieldRow>
+        <FieldRow label="Car Park"><EditCell value={s(v.carParkLocation)} field="carParkLocation" id={v.id} onSave={onSave} /></FieldRow>
+        <FieldRow label="Car Park (Driver)"><EditCell value={s(v.carParkDriver)} field="carParkDriver" id={v.id} onSave={onSave} /></FieldRow>
+        <FieldRow label="In-Car Camera"><EditCell value={s(v.inCarCamera)} field="inCarCamera" id={v.id} onSave={onSave} /></FieldRow>
+        <FieldRow label="Ownership"><EditCell value={s(v.ownership)} field="ownership" id={v.id} onSave={onSave} /></FieldRow>
+        <FieldRow label="Mileage"><EditCell value={s(v.mileage)} field="mileage" id={v.id} onSave={onSave} /></FieldRow>
+        <FieldRow label="Location"><EditCell value={s(v.location)} field="location" id={v.id} onSave={onSave} /></FieldRow>
+        <FieldRow label="Customer"><EditCell value={s(v.customer)} field="customer" id={v.id} onSave={onSave} /></FieldRow>
+        <FieldRow label="LE"><EditCell value={s(v.le)} field="le" id={v.id} onSave={onSave} /></FieldRow>
+        <FieldRow label="New Remarks"><EditCell value={s(v.newRemarks)} field="newRemarks" id={v.id} onSave={onSave} /></FieldRow>
+      </div>
+
+      {/* Replacement / Rental details */}
+      <div className="mt-4 pt-3 border-t border-neutral-100">
+        <span className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Replacement &amp; Rental</span>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3 mt-2">
+          <FieldRow label="Reason"><EditCell value={s(v.replacementReason)} field="replacementReason" id={v.id} onSave={onSave} /></FieldRow>
+          <FieldRow label="Reservation Date"><span className="text-xs">{v.reservationDate ? formatDate(v.reservationDate) : '—'}</span></FieldRow>
+          <FieldRow label="Test Drive Date"><EditCell value={s(v.testDriveDate)} field="testDriveDate" id={v.id} onSave={onSave} /></FieldRow>
+          <FieldRow label="Roll-out Date"><span className="text-xs">{v.rollOutDate ? formatDate(v.rollOutDate) : '—'}</span></FieldRow>
+          <FieldRow label="Rental (Short Term)"><EditCell value={s(v.rentalPeriodSt)} field="rentalPeriodSt" id={v.id} onSave={onSave} /></FieldRow>
+          <FieldRow label="Rental (Long Term)"><EditCell value={s(v.rentalPeriodLt)} field="rentalPeriodLt" id={v.id} onSave={onSave} /></FieldRow>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Skeleton for the vehicles list — used across mobile/table viewports. */
+function LoadingSkeleton() {
+  return (
+    <div>
+      {/* Desktop skeleton */}
+      <div className="hidden md:block p-4 space-y-3">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-4">
+            <Skeleton className="h-4 w-20 rounded" />
+            <Skeleton className="h-4 w-24 rounded" />
+            <Skeleton className="h-4 flex-1 rounded" />
+            <Skeleton className="h-4 w-24 rounded" />
+            <Skeleton className="h-4 w-12 rounded" />
+            <Skeleton className="h-4 w-24 rounded" />
+          </div>
+        ))}
+      </div>
+      {/* Mobile skeleton */}
+      <div className="md:hidden divide-y divide-neutral-100">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="p-4 space-y-2">
+            <div className="flex items-start justify-between gap-3">
+              <Skeleton className="h-4 w-24 rounded" />
+              <Skeleton className="h-4 w-20 rounded" />
+            </div>
+            <Skeleton className="h-3 w-40 rounded" />
+            <Skeleton className="h-3 w-28 rounded" />
+            <Skeleton className="h-9 w-full rounded-xl mt-2" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -134,7 +243,7 @@ export default function ReplacementPoolPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
-  const { data, isLoading } = useQuery<{ success: boolean; data: ReplacementVehicle[]; stats: Stats }>({
+  const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: ReplacementVehicle[]; stats: Stats }>({
     queryKey: ['replacements', statusFilter, search],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -177,14 +286,15 @@ export default function ReplacementPoolPage() {
     <div className="space-y-4 animate-fade-in">
       {/* Assign banner */}
       {assignVehicle && (
-        <div className="flex items-center justify-between rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <svg className="w-5 h-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-            <span className="text-sm font-semibold text-amber-800">
-              Assigning replacement for <span className="font-bold">{assignVehicle}</span> — click the checkbox to assign
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
+          <div className="flex items-start sm:items-center gap-2 min-w-0">
+            <svg className="w-5 h-5 text-amber-600 shrink-0 mt-0.5 sm:mt-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            <span className="text-sm font-semibold text-amber-800 min-w-0 break-words">
+              Assigning replacement for <span className="font-bold">{assignVehicle}</span>
+              <span className="hidden sm:inline"> — tap a vehicle row to assign</span>
             </span>
           </div>
-          <a href="/replacements" className="text-xs text-amber-600 hover:text-amber-800 font-semibold">Cancel</a>
+          <a href="/replacements" className="text-xs text-amber-600 hover:text-amber-800 font-semibold shrink-0">Cancel</a>
         </div>
       )}
 
@@ -204,16 +314,16 @@ export default function ReplacementPoolPage() {
           { label: 'Reserved', value: stats.reserved, color: 'text-blue-600' },
           { label: 'Short Term', value: stats.shortTerm, color: 'text-orange-600' },
         ].map((st) => (
-          <div key={st.label} className="card p-3 text-center">
-            <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider">{st.label}</p>
+          <div key={st.label} className="card p-3 text-center min-w-0">
+            <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider truncate">{st.label}</p>
             <p className={`text-2xl font-bold ${st.color}`}>{st.value}</p>
           </div>
         ))}
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex-1 min-w-[200px]">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
+        <div className="flex-1 min-w-0 sm:min-w-[200px]">
           <Input
             type="text"
             placeholder="Search vehicle, model, customer, remarks..."
@@ -231,27 +341,40 @@ export default function ReplacementPoolPage() {
         />
       </div>
 
-      {/* Table */}
-      <div className="card overflow-hidden">
-        {isLoading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+      {/* List */}
+      {isError ? (
+        <EmptyState
+          tone="error"
+          title="Couldn't load replacement pool"
+          description="The replacements service returned an error. Check your connection and try again."
+          action={<Button variant="secondary" onClick={() => refetch()}>Retry</Button>}
+        />
+      ) : isLoading ? (
+        <div className="card overflow-hidden">
+          <LoadingSkeleton />
+        </div>
+      ) : vehicles.length === 0 ? (
+        <EmptyState
+          title="No vehicles match your filters"
+          description="Try clearing the search or selecting a different status."
+        />
+      ) : (
+        <div className="card overflow-hidden">
+          {/* Full table — lg+ */}
+          <div className="hidden lg:block">
+            <table className="w-full text-xs table-fixed">
               <thead>
                 <tr className="bg-neutral-50/80 border-b border-neutral-200">
                   {assignVehicle && <th className="px-3 py-2.5 w-10" />}
                   <th className="px-3 py-2.5 text-left label-th w-24">Allocation</th>
-                  <th className="px-3 py-2.5 text-left label-th w-24">Vehicle</th>
-                  <th className="px-3 py-2.5 text-left label-th">Make & Model</th>
-                  <th className="px-3 py-2.5 text-left label-th w-20">Status</th>
+                  <th className="px-3 py-2.5 text-left label-th w-28">Vehicle</th>
+                  <th className="px-3 py-2.5 text-left label-th">Make &amp; Model</th>
+                  <th className="px-3 py-2.5 text-left label-th w-44">Status</th>
                   <th className="px-3 py-2.5 text-left label-th w-24">Date Out</th>
                   <th className="px-3 py-2.5 text-right label-th w-16">Days</th>
-                  <th className="px-3 py-2.5 text-left label-th w-24">Replacement For</th>
-                  <th className="px-3 py-2.5 text-left label-th w-20">Car Park</th>
-                  <th className="px-3 py-2.5 text-left label-th w-28">Customer</th>
+                  <th className="px-3 py-2.5 text-left label-th w-32">Replacement For</th>
+                  <th className="px-3 py-2.5 text-left label-th w-24">Car Park</th>
+                  <th className="px-3 py-2.5 text-left label-th w-32">Customer</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -264,7 +387,7 @@ export default function ReplacementPoolPage() {
                         onClick={() => setExpandedId(isExpanded ? null : v.id)}
                       >
                         {assignVehicle && (
-                          <td className="px-3 py-2.5 text-center" onClick={(e) => e.stopPropagation()}>
+                          <td className="px-3 py-2.5 text-center align-middle" onClick={(e) => e.stopPropagation()}>
                             {!v.replacementFor ? (
                               <button
                                 onClick={() => handleAssign(v.id)}
@@ -282,97 +405,42 @@ export default function ReplacementPoolPage() {
                             )}
                           </td>
                         )}
-                        <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{s(v.allocation) || '—'}</td>
+                        <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.allocation) || '—'}</td>
                         <td className="px-3 py-2.5">
-                          <span className="flex items-center gap-1.5">
+                          <span className="flex items-center gap-1.5 min-w-0">
                             <svg className={`h-3 w-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                            <span className="font-bold text-charcoal">{v.vehicle}</span>
+                            <span className="font-bold text-charcoal truncate">{v.vehicle}</span>
                           </span>
                         </td>
-                        <td className="px-3 py-2.5 text-neutral-600 max-w-[250px] truncate" title={s(v.makeModel)}>{s(v.makeModel) || '—'}</td>
+                        <td className="px-3 py-2.5 text-neutral-600 truncate" title={s(v.makeModel)}>{s(v.makeModel) || '—'}</td>
                         <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                           <select
                             value={v.status}
                             onChange={(e) => handleSave(v.id, 'status', e.target.value)}
-                            className={`h-6 rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}
+                            className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}
                           >
                             {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                           </select>
                         </td>
                         <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.dateOut ? formatDate(v.dateOut) : '—'}</td>
-                        <td className="px-3 py-2.5 text-right">
+                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
                           {v.daysOut != null ? (
-                            <span className={`font-semibold ${v.daysOut >= 7 ? 'text-red-600' : v.daysOut >= 3 ? 'text-amber-600' : 'text-neutral-600'}`}>
+                            <span className={`font-semibold ${daysOutClass(v.daysOut)}`}>
                               {v.daysOut}d
                             </span>
                           ) : '—'}
                         </td>
-                        <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                        <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
                           <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} />
                         </td>
-                        <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{s(v.carParkLocation) || '—'}</td>
-                        <td className="px-3 py-2.5 text-neutral-600 max-w-[150px] truncate" title={s(v.customer)}>{s(v.customer) || '—'}</td>
+                        <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.carParkLocation) || '—'}</td>
+                        <td className="px-3 py-2.5 text-neutral-600 truncate" title={s(v.customer)}>{s(v.customer) || '—'}</td>
                       </tr>
 
-                      {/* Expanded detail */}
                       {isExpanded && (
                         <tr>
                           <td colSpan={assignVehicle ? 10 : 9} className="p-0" onClick={(e) => e.stopPropagation()}>
-                            <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
-                              {/* Header */}
-                              <div className="flex items-center gap-3 mb-4 pb-3 border-b border-neutral-100">
-                                <span className="text-sm font-bold text-charcoal">{v.vehicle}</span>
-                                <span className="text-xs text-neutral-500">{s(v.makeModel)}</span>
-                                <span className="text-xs text-neutral-400">|</span>
-                                <span className="text-xs text-neutral-500">{s(v.colour)}</span>
-                                <span className={`ml-auto inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}>{v.status}</span>
-                              </div>
-
-                              {/* Remarks (prominent) */}
-                              <div className="mb-4 p-3 rounded-lg bg-neutral-50 border border-neutral-100">
-                                <span className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Remarks</span>
-                                <div className="mt-1">
-                                  <EditArea value={s(v.remarks)} field="remarks" id={v.id} onSave={handleSave} />
-                                </div>
-                              </div>
-
-                              {/* Detail grid */}
-                              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-3">
-                                <FieldRow label="Allocation"><EditCell value={s(v.allocation)} field="allocation" id={v.id} onSave={handleSave} /></FieldRow>
-                                <FieldRow label="OBU Unit"><span className="text-xs">{s(v.obuUnit) || '—'}</span></FieldRow>
-                                <FieldRow label="Colour"><span className="text-xs">{s(v.colour) || '—'}</span></FieldRow>
-                                <FieldRow label="VEP Install"><span className="text-xs">{s(v.vepInstall) || '—'}</span></FieldRow>
-                                <FieldRow label="Date Out"><span className="text-xs">{v.dateOut ? formatDate(v.dateOut) : '—'}</span></FieldRow>
-                                <FieldRow label="Days Out">
-                                  {v.daysOut != null ? (
-                                    <span className={`text-xs font-semibold ${v.daysOut >= 7 ? 'text-red-600' : v.daysOut >= 3 ? 'text-amber-600' : ''}`}>{v.daysOut} days</span>
-                                  ) : <span className="text-xs">—</span>}
-                                </FieldRow>
-                                <FieldRow label="Return Date"><span className="text-xs">{v.dateReadyToReturn ? formatDate(v.dateReadyToReturn) : '—'}</span></FieldRow>
-                                <FieldRow label="Car Park"><EditCell value={s(v.carParkLocation)} field="carParkLocation" id={v.id} onSave={handleSave} /></FieldRow>
-                                <FieldRow label="Car Park (Driver)"><EditCell value={s(v.carParkDriver)} field="carParkDriver" id={v.id} onSave={handleSave} /></FieldRow>
-                                <FieldRow label="In-Car Camera"><EditCell value={s(v.inCarCamera)} field="inCarCamera" id={v.id} onSave={handleSave} /></FieldRow>
-                                <FieldRow label="Ownership"><EditCell value={s(v.ownership)} field="ownership" id={v.id} onSave={handleSave} /></FieldRow>
-                                <FieldRow label="Mileage"><EditCell value={s(v.mileage)} field="mileage" id={v.id} onSave={handleSave} /></FieldRow>
-                                <FieldRow label="Location"><EditCell value={s(v.location)} field="location" id={v.id} onSave={handleSave} /></FieldRow>
-                                <FieldRow label="Customer"><EditCell value={s(v.customer)} field="customer" id={v.id} onSave={handleSave} /></FieldRow>
-                                <FieldRow label="LE"><EditCell value={s(v.le)} field="le" id={v.id} onSave={handleSave} /></FieldRow>
-                                <FieldRow label="New Remarks"><EditCell value={s(v.newRemarks)} field="newRemarks" id={v.id} onSave={handleSave} /></FieldRow>
-                              </div>
-
-                              {/* Replacement / Rental details */}
-                              <div className="mt-4 pt-3 border-t border-neutral-100">
-                                <span className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Replacement & Rental</span>
-                                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-3 mt-2">
-                                  <FieldRow label="Reason"><EditCell value={s(v.replacementReason)} field="replacementReason" id={v.id} onSave={handleSave} /></FieldRow>
-                                  <FieldRow label="Reservation Date"><span className="text-xs">{v.reservationDate ? formatDate(v.reservationDate) : '—'}</span></FieldRow>
-                                  <FieldRow label="Test Drive Date"><EditCell value={s(v.testDriveDate)} field="testDriveDate" id={v.id} onSave={handleSave} /></FieldRow>
-                                  <FieldRow label="Roll-out Date"><span className="text-xs">{v.rollOutDate ? formatDate(v.rollOutDate) : '—'}</span></FieldRow>
-                                  <FieldRow label="Rental (Short Term)"><EditCell value={s(v.rentalPeriodSt)} field="rentalPeriodSt" id={v.id} onSave={handleSave} /></FieldRow>
-                                  <FieldRow label="Rental (Long Term)"><EditCell value={s(v.rentalPeriodLt)} field="rentalPeriodLt" id={v.id} onSave={handleSave} /></FieldRow>
-                                </div>
-                              </div>
-                            </div>
+                            <ExpandedDetail v={v} onSave={handleSave} />
                           </td>
                         </tr>
                       )}
@@ -382,11 +450,180 @@ export default function ReplacementPoolPage() {
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+
+          {/* Compact table — md to lg */}
+          <div className="hidden md:block lg:hidden">
+            <table className="w-full text-xs table-fixed">
+              <thead>
+                <tr className="bg-neutral-50/80 border-b border-neutral-200">
+                  {assignVehicle && <th className="px-3 py-2.5 w-10" />}
+                  <th className="px-3 py-2.5 text-left label-th w-28">Vehicle</th>
+                  <th className="px-3 py-2.5 text-left label-th w-44">Status</th>
+                  <th className="px-3 py-2.5 text-right label-th w-16">Days</th>
+                  <th className="px-3 py-2.5 text-left label-th">Replacement For</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {vehicles.map((v) => {
+                  const isExpanded = expandedId === v.id;
+                  return (
+                    <Fragment key={v.id}>
+                      <tr
+                        className={`cursor-pointer transition-colors ${STATUS_ROW[v.status] ?? ''} ${isExpanded ? 'bg-neutral-50' : 'hover:bg-neutral-50/50'}`}
+                        onClick={() => setExpandedId(isExpanded ? null : v.id)}
+                      >
+                        {assignVehicle && (
+                          <td className="px-3 py-2.5 text-center align-middle" onClick={(e) => e.stopPropagation()}>
+                            {!v.replacementFor ? (
+                              <button
+                                onClick={() => handleAssign(v.id)}
+                                className="w-5 h-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center"
+                                title={`Assign ${assignVehicle} to ${v.vehicle}`}
+                              >
+                                {mutation.isPending && mutation.variables?.id === v.id ? (
+                                  <div className="w-3 h-3 animate-spin rounded-full border border-charcoal border-t-transparent" />
+                                ) : null}
+                              </button>
+                            ) : (
+                              <span className="text-xs text-neutral-400" title={`Already assigned to ${v.replacementFor}`}>
+                                <svg className="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+                              </span>
+                            )}
+                          </td>
+                        )}
+                        <td className="px-3 py-2.5">
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            <svg className={`h-3 w-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                            <span className="font-bold text-charcoal truncate">{v.vehicle}</span>
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                          <select
+                            value={v.status}
+                            onChange={(e) => handleSave(v.id, 'status', e.target.value)}
+                            className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}
+                          >
+                            {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+                          </select>
+                        </td>
+                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                          {v.daysOut != null ? (
+                            <span className={`font-semibold ${daysOutClass(v.daysOut)}`}>
+                              {v.daysOut}d
+                            </span>
+                          ) : '—'}
+                        </td>
+                        <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
+                          <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} />
+                        </td>
+                      </tr>
+
+                      {isExpanded && (
+                        <tr>
+                          <td colSpan={assignVehicle ? 5 : 4} className="p-0" onClick={(e) => e.stopPropagation()}>
+                            <ExpandedDetail v={v} onSave={handleSave} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile cards — below md */}
+          <div className="md:hidden divide-y divide-neutral-100">
+            {vehicles.map((v) => {
+              const isExpanded = expandedId === v.id;
+              const isAssigning = mutation.isPending && mutation.variables?.id === v.id;
+              const canAssign = Boolean(assignVehicle) && !v.replacementFor;
+              const alreadyAssigned = Boolean(assignVehicle) && Boolean(v.replacementFor);
+
+              return (
+                <div key={v.id} className={`${STATUS_ROW[v.status] ?? ''}`}>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedId(isExpanded ? null : v.id)}
+                    className="w-full text-left px-4 py-3 flex flex-col gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-[-2px]"
+                    aria-expanded={isExpanded}
+                  >
+                    {/* Top row: vehicle + status */}
+                    <div className="flex items-start justify-between gap-3 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <svg className={`h-3 w-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                        <span className="font-bold text-sm text-charcoal truncate">{v.vehicle}</span>
+                      </div>
+                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold shrink-0 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}>
+                        {v.status}
+                      </span>
+                    </div>
+
+                    {/* Model line */}
+                    {v.makeModel && (
+                      <p className="text-xs text-neutral-600 truncate">{s(v.makeModel)}</p>
+                    )}
+
+                    {/* Secondary: assigned-to + date */}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500 min-w-0">
+                      {v.replacementFor && (
+                        <span className="min-w-0 truncate">
+                          <span className="text-neutral-400">For:</span>{' '}
+                          <span className="text-neutral-700 font-medium">{s(v.replacementFor)}</span>
+                        </span>
+                      )}
+                      {v.dateOut && (
+                        <span className="whitespace-nowrap">
+                          <span className="text-neutral-400">Out:</span>{' '}
+                          {formatDate(v.dateOut)}
+                        </span>
+                      )}
+                      {v.daysOut != null && (
+                        <span className={`font-semibold whitespace-nowrap ${daysOutClass(v.daysOut)}`}>
+                          {v.daysOut}d
+                        </span>
+                      )}
+                      {v.customer && (
+                        <span className="min-w-0 truncate">
+                          <span className="text-neutral-400">Cust:</span>{' '}
+                          <span className="text-neutral-700">{s(v.customer)}</span>
+                        </span>
+                      )}
+                    </div>
+                  </button>
+
+                  {/* Primary action (assign-mode only) */}
+                  {assignVehicle && (
+                    <div className="px-4 pb-3">
+                      {canAssign ? (
+                        <Button
+                          variant="primary"
+                          size="md"
+                          loading={isAssigning}
+                          onClick={() => handleAssign(v.id)}
+                          className="w-full justify-center"
+                        >
+                          Assign {assignVehicle} → {v.vehicle}
+                        </Button>
+                      ) : alreadyAssigned ? (
+                        <div className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2 text-xs font-semibold text-emerald-700">
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+                          Already assigned to {v.replacementFor}
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
+
+                  {isExpanded && <ExpandedDetail v={v} onSave={handleSave} />}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {mutation.isPending && (
-        <div className="fixed bottom-4 right-4 bg-charcoal text-white text-xs px-3 py-2 rounded-lg shadow-lg animate-fade-in">
+        <div className="fixed bottom-4 right-4 bg-charcoal text-white text-xs px-3 py-2 rounded-lg shadow-lg animate-fade-in z-50">
           Saving...
         </div>
       )}

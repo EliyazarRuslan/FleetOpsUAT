@@ -28,6 +28,8 @@ const colorMap: Record<string, string> = {
   orange: 'bg-primary',
 };
 
+// Card tones map to the status-token palette for consistency with StatusBadge.
+// Uses 50-level tints for large surfaces; StatusBadge uses 100-level for pills.
 const TONE_CLASSES: Record<string, string> = {
   neutral: 'border-neutral-100',
   ready: 'border-emerald-200 bg-emerald-50/50',
@@ -36,11 +38,23 @@ const TONE_CLASSES: Record<string, string> = {
   info: 'border-sky-200 bg-sky-50/50',
 };
 
-export default function StatCard({ title, label, value, subtitle, detail, icon, color, tone = 'neutral', trend, onClick }: StatCardProps) {
+export default function StatCard({
+  title,
+  label,
+  value,
+  subtitle,
+  detail,
+  icon,
+  color,
+  tone = 'neutral',
+  trend,
+  onClick,
+}: StatCardProps) {
   const heading = title ?? label ?? '';
   const sub = subtitle ?? detail;
 
-  // Rich card (gbcr style) when icon + color present
+  // Rich card (gbcr style) when icon + color present — uses the shared `.card`
+  // surface helper, which is already `rounded-xl` per the design token scale.
   if (icon && color) {
     return (
       <div className="card p-5 group relative overflow-hidden">
@@ -53,10 +67,10 @@ export default function StatCard({ title, label, value, subtitle, detail, icon, 
             </svg>
           </div>
         </div>
-        <p className="text-[28px] md:text-[42px] font-bold text-neutral-900 tracking-tight leading-none">{value}</p>
-        {sub && <p className="text-[13px] font-medium text-neutral-400 mt-2">{sub}</p>}
+        <p className="text-3xl md:text-4xl font-bold text-neutral-900 tracking-tight leading-none">{value}</p>
+        {sub && <p className="text-sm font-medium text-neutral-400 mt-2">{sub}</p>}
         {trend && (
-          <p className={`text-[13px] font-bold mt-2 ${trend.value >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>
+          <p className={cn('text-sm font-bold mt-2', trend.value >= 0 ? 'text-emerald-700' : 'text-red-700')}>
             {trend.value >= 0 ? '+' : ''}{trend.value}% {trend.label}
           </p>
         )}
@@ -64,11 +78,11 @@ export default function StatCard({ title, label, value, subtitle, detail, icon, 
     );
   }
 
-  // Simple card (fleetops style)
+  // Simple card (fleetops style) — large surface uses rounded-2xl per token scale.
   const Cls = cn(
-    'rounded-xl border bg-white p-4 sm:p-5 transition-colors',
+    'rounded-2xl border bg-white p-4 sm:p-5 transition-colors',
     TONE_CLASSES[tone],
-    onClick && 'cursor-pointer hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
+    onClick && 'cursor-pointer hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
   );
 
   const body = (

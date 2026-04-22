@@ -54,6 +54,7 @@ const SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
   { key: '1330', label: '1330 - 1400', maxSlots: 7 },
   { key: 'RETURNS', label: 'Returns' },
   { key: 'WAITLIST', label: 'Wait List' },
+  { key: 'BREAKDOWN', label: 'Breakdown' },
 ];
 
 const STATUS_OPTIONS = [
@@ -156,40 +157,12 @@ function PickupByCell({ value, runners, jobId, onSave }: { value: string; runner
   );
 }
 
-function PicCell({ value, pics, jobId, onSave }: { value: string; pics: string[]; jobId: string; onSave: (id: string, key: string, val: string) => void }) {
-  const [editing, setEditing] = useState(false);
-  const options = Array.from(new Set([...pics, value].filter(Boolean)));
-
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); setEditing(true); }}
-        className="rounded-md bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700 hover:bg-amber-50 hover:ring-1 hover:ring-amber-300 transition-colors"
-        title="Click to reassign PIC"
-      >
-        {value || <span className="text-neutral-400">— assign —</span>}
-      </button>
-    );
-  }
-
+function PicCell({ value }: { value: string }) {
+  // PIC fixed at creation from the logged-in user's account — no reassignment.
   return (
-    <select
-      autoFocus
-      value={value}
-      onClick={(e) => e.stopPropagation()}
-      onBlur={() => setEditing(false)}
-      onChange={(e) => {
-        const next = e.target.value;
-        if (next !== value) onSave(jobId, 'jobPic', next);
-        setEditing(false);
-      }}
-      onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
-      className="h-9 sm:h-7 rounded-md border border-amber-300 bg-amber-50 px-1.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
-    >
-      <option value="">— unassigned —</option>
-      {options.map((p) => <option key={p} value={p}>{p}</option>)}
-    </select>
+    <span className="inline-block rounded-md bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
+      {value || <span className="text-neutral-400">—</span>}
+    </span>
   );
 }
 
@@ -203,11 +176,24 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
 }
 
 // ── New job inline form ────────────────────────────────────
+function useCurrentUserName(): string {
+  const { data } = useQuery<{ success: boolean; user?: { full_name?: string; email?: string } }>({
+    queryKey: ['auth-me'],
+    queryFn: async () => {
+      const res = await fetch('/api/auth/me');
+      if (!res.ok) throw new Error('Failed');
+      return res.json();
+    },
+    staleTime: 5 * 60_000,
+  });
+  return data?.user?.full_name || data?.user?.email || '';
+}
+
 function NewJobForm({ date, timeSlot, currentCount, maxSlots, onClose, onCreated }: { date: string; timeSlot: string; currentCount: number; maxSlots?: number; onClose: () => void; onCreated: () => void }) {
   const [vehicleNumber, setVehicleNumber] = useState('');
   const [company, setCompany] = useState('');
   const [jobScope, setJobScope] = useState('');
-  const [jobPic, setJobPic] = useState('');
+  const jobPic = useCurrentUserName();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -239,21 +225,21 @@ function NewJobForm({ date, timeSlot, currentCount, maxSlots, onClose, onCreated
     <tr className="bg-emerald-50/60">
       <td colSpan={9} className="px-4 py-3">
         <div className="flex flex-wrap items-end gap-3">
-          <div>
+          <div className="min-w-0 flex-1 basis-32">
             <label className="label-th block mb-1">Vehicle Number</label>
-            <input autoFocus value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)} className="h-9 sm:h-7 w-32 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
+            <input autoFocus value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)} className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
           </div>
-          <div>
+          <div className="min-w-0 flex-1 basis-40">
             <label className="label-th block mb-1">Company</label>
-            <input value={company} onChange={(e) => setCompany(e.target.value)} className="h-9 sm:h-7 w-40 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
+            <input value={company} onChange={(e) => setCompany(e.target.value)} className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
           </div>
-          <div>
+          <div className="min-w-0 flex-1 basis-40">
             <label className="label-th block mb-1">Job Scope</label>
-            <input value={jobScope} onChange={(e) => setJobScope(e.target.value)} className="h-9 sm:h-7 w-40 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
+            <input value={jobScope} onChange={(e) => setJobScope(e.target.value)} className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
           </div>
-          <div>
+          <div className="min-w-0 flex-1 basis-32">
             <label className="label-th block mb-1">PIC</label>
-            <input value={jobPic} onChange={(e) => setJobPic(e.target.value)} className="h-9 sm:h-7 w-24 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
+            <input value={jobPic} readOnly className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-neutral-50 px-2 text-xs text-neutral-600 focus:outline-none" />
           </div>
           <Button onClick={save} disabled={saving || !vehicleNumber.trim()} loading={saving}>
             {saving ? 'Saving...' : 'Add'}
@@ -353,8 +339,8 @@ export default function CommandCenterPage() {
   return (
     <div className="page-container space-y-3 animate-fade-in">
       {/* ── HEADER BAR ── */}
-      <div className="rounded-2xl bg-charcoal px-5 py-4 text-white space-y-3">
-        {/* Row 1: Title + date nav + create */}
+      <div className="rounded-2xl bg-charcoal px-4 sm:px-5 py-4 text-white space-y-3">
+        {/* Mobile row 1 (<sm): Title + date nav. Desktop (md+): full row with Add Job */}
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-bold mr-auto">Detailing Planner</h1>
 
@@ -366,23 +352,24 @@ export default function CommandCenterPage() {
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold text-white border-none focus:outline-none focus:ring-2 focus:ring-white/30 [color-scheme:dark]"
+              className="min-w-0 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold text-white border-none focus:outline-none focus:ring-2 focus:ring-white/30 [color-scheme:dark]"
             />
             <button onClick={nextDay} className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20" aria-label="Next day">
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
             </button>
           </div>
 
+          {/* Add Job — visible on md+ only; mobile shows it in row 2 */}
           <button
             onClick={() => { setCreateModalSlot(undefined); setShowCreateModal(true); }}
-            className="h-8 flex items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-charcoal hover:bg-primary-hover transition-colors"
+            className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-charcoal hover:bg-primary-hover transition-colors"
           >
             <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
             Add Job
           </button>
         </div>
 
-        {/* Row 2: Quick date chips + PIC filter + search */}
+        {/* Row 2: Quick date chips + PIC filter (+ Add Job on <sm) */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => { const d = new Date(); d.setDate(d.getDate() - 1); setDate(d.toISOString().slice(0, 10)); }}
@@ -409,55 +396,102 @@ export default function CommandCenterPage() {
               {detail.pics.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
           )}
+
+          {/* Add Job on <sm — pushed to right of row 2 */}
+          <button
+            onClick={() => { setCreateModalSlot(undefined); setShowCreateModal(true); }}
+            className="sm:hidden ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-charcoal hover:bg-primary-hover transition-colors"
+          >
+            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+            Add Job
+          </button>
         </div>
       </div>
 
       {/* ── SUMMARY STRIP ── */}
       {summary && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          <div className="shrink-0 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-center min-w-[100px]">
-            <div className="text-xl font-bold text-charcoal">{summary.total}</div>
-            <div className="text-xs uppercase tracking-widest text-neutral-400">Total Jobs</div>
+        <>
+          {/* Mobile: 2-col grid */}
+          <div className="grid grid-cols-2 gap-2 md:hidden">
+            <div className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-center">
+              <div className="text-lg font-bold text-charcoal leading-tight">{summary.total}</div>
+              <div className="text-[10px] uppercase tracking-widest text-neutral-400">Total Jobs</div>
+            </div>
+            <div className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-center">
+              <div className="text-lg font-bold text-charcoal leading-tight">{summary.picCount}</div>
+              <div className="text-[10px] uppercase tracking-widest text-neutral-400">PICs</div>
+            </div>
+            <div className="col-span-2 rounded-xl border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-center">
+              <div className="text-lg font-bold text-emerald-700 leading-tight">{completionPct}%</div>
+              <div className="text-[10px] uppercase tracking-widest text-emerald-600">Ready</div>
+            </div>
+            {detail && SLOT_META.map((sm) => {
+              const count = (detail.slots[sm.key] ?? []).length;
+              return (
+                <div key={sm.key} className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-center">
+                  <div className="text-lg font-bold text-charcoal leading-tight">{count}</div>
+                  <div className="text-[10px] uppercase tracking-widest text-neutral-400 truncate">{sm.label}</div>
+                </div>
+              );
+            })}
+            {mutation.isPending && <span className="col-span-2 text-center text-xs text-neutral-400 animate-pulse">Saving...</span>}
           </div>
-          <div className="shrink-0 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-center min-w-[100px]">
-            <div className="text-xl font-bold text-charcoal">{summary.picCount}</div>
-            <div className="text-xs uppercase tracking-widest text-neutral-400">PICs</div>
-          </div>
-          <div className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-2 text-center min-w-[100px]">
-            <div className="text-xl font-bold text-emerald-700">{completionPct}%</div>
-            <div className="text-xs uppercase tracking-widest text-emerald-600">Ready</div>
-          </div>
-          {detail && SLOT_META.map((sm) => {
-            const count = (detail.slots[sm.key] ?? []).length;
-            return (
-              <div key={sm.key} className="shrink-0 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-center min-w-[80px]">
-                <div className="text-xl font-bold text-charcoal">{count}</div>
-                <div className="text-xs uppercase tracking-widest text-neutral-400">{sm.label}</div>
+
+          {/* md+: horizontal rail with right-edge gradient fade */}
+          <div className="hidden md:block relative">
+            <div className="flex gap-2 overflow-x-auto pb-1 pr-8">
+              <div className="shrink-0 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-center min-w-[100px]">
+                <div className="text-xl font-bold text-charcoal">{summary.total}</div>
+                <div className="text-xs uppercase tracking-widest text-neutral-400">Total Jobs</div>
               </div>
-            );
-          })}
-          {mutation.isPending && <span className="self-center text-xs text-neutral-400 animate-pulse">Saving...</span>}
-        </div>
+              <div className="shrink-0 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-center min-w-[100px]">
+                <div className="text-xl font-bold text-charcoal">{summary.picCount}</div>
+                <div className="text-xs uppercase tracking-widest text-neutral-400">PICs</div>
+              </div>
+              <div className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-2 text-center min-w-[100px]">
+                <div className="text-xl font-bold text-emerald-700">{completionPct}%</div>
+                <div className="text-xs uppercase tracking-widest text-emerald-600">Ready</div>
+              </div>
+              {detail && SLOT_META.map((sm) => {
+                const count = (detail.slots[sm.key] ?? []).length;
+                return (
+                  <div key={sm.key} className="shrink-0 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-center min-w-[80px]">
+                    <div className="text-xl font-bold text-charcoal">{count}</div>
+                    <div className="text-xs uppercase tracking-widest text-neutral-400">{sm.label}</div>
+                  </div>
+                );
+              })}
+              {mutation.isPending && <span className="self-center text-xs text-neutral-400 animate-pulse">Saving...</span>}
+            </div>
+            {/* Right-edge fade hints at overflow */}
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-neutral-50 to-transparent" />
+          </div>
+        </>
       )}
 
       {/* ── SEARCH BAR ── */}
-      <input
-        type="text"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search vehicle, company, scope, driver..."
-        className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
-      />
+      <div className="relative">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search vehicle, company, scope, driver..."
+          className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 pr-9 text-xs focus:border-charcoal focus:outline-none"
+        />
+        {isLoading && (
+          <div className="absolute inset-y-0 right-2 flex items-center" role="status" aria-busy="true" aria-label="Loading">
+            <div className="h-4 w-4 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+          </div>
+        )}
+      </div>
 
-      {/* ── LOADING / ERROR ── */}
-      {isLoading && (
-        <div className="flex items-center justify-center py-20" role="status" aria-busy="true">
-          <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
-        </div>
-      )}
+      {/* ── ERROR BANNER ── */}
       {isError && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          Failed to load detailing data. Check connection.
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 flex items-start gap-2">
+          <svg className="h-4 w-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+          </svg>
+          <span>Failed to load detailing data. Check your connection and try again.</span>
         </div>
       )}
 
@@ -507,42 +541,133 @@ export default function CommandCenterPage() {
                           Add Job
                         </button>
                       </div>
-                      {jobs.map((j) => (
-                        <button
-                          key={j.id}
-                          type="button"
-                          onClick={() => setExpandedId(expandedId === j.id ? null : j.id)}
-                          className={`w-full text-left px-4 py-3 transition-colors ${TASK_ROW[s(j.taskStatus)] ?? 'hover:bg-neutral-50/50'}`}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0 flex-1">
-                              <p className="font-bold text-charcoal text-sm">{s(j.vehicleNumber) || '—'}</p>
-                              <p className="text-xs text-neutral-600 mt-0.5 truncate">{s(j.jobScope) || 'No scope'}</p>
-                            </div>
-                            <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[j.status] ?? 'bg-neutral-100 text-neutral-600'}`}>
-                              {STATUS_LABEL[j.status] ?? j.status.replace(/_/g, ' ')}
-                            </span>
+                      {jobs.map((j) => {
+                        const isExpanded = expandedId === j.id;
+                        return (
+                          <div key={j.id}>
+                            <button
+                              type="button"
+                              onClick={() => setExpandedId(isExpanded ? null : j.id)}
+                              aria-expanded={isExpanded}
+                              className={`w-full text-left px-4 py-3 transition-colors ${TASK_ROW[s(j.taskStatus)] ?? 'hover:bg-neutral-50/50'}`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <p className="font-bold text-charcoal text-sm">{s(j.vehicleNumber) || '—'}</p>
+                                    {s(j.taskStatus) && (
+                                      <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${TASK_BADGE[s(j.taskStatus)] ?? 'bg-neutral-100 text-neutral-500'}`}>
+                                        {s(j.taskStatus) === 'DONE' ? 'Done' : 'To Do'}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-xs text-neutral-500 mt-0.5 truncate">
+                                    {s(j.company) || '—'}
+                                    {s(j.jobPic) && <span className="text-neutral-400"> · PIC {s(j.jobPic)}</span>}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[j.status] ?? 'bg-neutral-100 text-neutral-600'}`}>
+                                    {STATUS_LABEL[j.status] ?? j.status.replace(/_/g, ' ')}
+                                  </span>
+                                  <svg className={`h-4 w-4 text-neutral-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                                </div>
+                              </div>
+                              {(s(j.pickUpBy) || s(j.replacementVehicle)) && (
+                                <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                                  {s(j.pickUpBy) && (
+                                    <span className="inline-block rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-700">
+                                      Pickup: {s(j.pickUpBy)}
+                                    </span>
+                                  )}
+                                  {s(j.replacementVehicle) && (
+                                    <span className="inline-block rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700 border border-sky-100">
+                                      Repl: {s(j.replacementVehicle)}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </button>
+
+                            {isExpanded && (
+                              <div className="bg-neutral-50/60 border-t border-neutral-100 px-4 py-3 space-y-3">
+                                <div className="grid grid-cols-2 gap-3 text-xs">
+                                  <FieldRow label="Task">
+                                    <select
+                                      value={s(j.taskStatus)}
+                                      onChange={(e) => handleSave(j.id, 'taskStatus', e.target.value)}
+                                      className={`h-9 w-full rounded-lg border border-neutral-200 px-1.5 text-xs font-semibold focus:border-charcoal focus:outline-none ${TASK_BADGE[s(j.taskStatus)] ?? 'bg-neutral-50 text-neutral-400'}`}
+                                    >
+                                      {TASK_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                      ))}
+                                    </select>
+                                  </FieldRow>
+                                  <FieldRow label="Status">
+                                    <select
+                                      value={j.status}
+                                      onChange={(e) => handleSave(j.id, 'status', e.target.value)}
+                                      className={`h-9 w-full rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${STATUS_BADGE[j.status] ?? ''}`}
+                                    >
+                                      {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                                    </select>
+                                  </FieldRow>
+                                  <FieldRow label="Pick Up By">
+                                    <PickupByCell value={s(j.pickUpBy)} runners={runners} jobId={j.id} onSave={handleSave} />
+                                  </FieldRow>
+                                  <FieldRow label="Replacement">
+                                    {s(j.replacementVehicle) ? (
+                                      <span className="text-xs font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                                    ) : (
+                                      <a href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`} className="text-xs text-neutral-500 hover:text-charcoal underline">+ Assign</a>
+                                    )}
+                                  </FieldRow>
+                                  <div className="col-span-2">
+                                    <FieldRow label="Job Scope">
+                                      <EditArea value={s(j.jobScope)} jobId={j.id} field="jobScope" onSave={handleSave} />
+                                    </FieldRow>
+                                  </div>
+                                  <FieldRow label="Vehicle Model">
+                                    <EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" onSave={handleSave} />
+                                  </FieldRow>
+                                  <FieldRow label="Job Time">
+                                    <EditCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} />
+                                  </FieldRow>
+                                  <FieldRow label="Username">
+                                    <EditCell value={s(j.username)} jobId={j.id} field="username" onSave={handleSave} />
+                                  </FieldRow>
+                                  <FieldRow label="Contact">
+                                    <EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" onSave={handleSave} />
+                                  </FieldRow>
+                                  <div className="col-span-2">
+                                    <FieldRow label="Address">
+                                      <EditCell value={s(j.address)} jobId={j.id} field="address" onSave={handleSave} />
+                                    </FieldRow>
+                                  </div>
+                                  <div className="col-span-2">
+                                    <FieldRow label="Remarks">
+                                      <EditArea value={s(j.remarks)} jobId={j.id} field="remarks" onSave={handleSave} />
+                                    </FieldRow>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
                           </div>
-                          <div className="flex items-center gap-3 mt-2 text-xs text-neutral-500">
-                            {s(j.jobPic) && <span>PIC: <span className="font-medium text-charcoal">{s(j.jobPic)}</span></span>}
-                            {s(j.replacementVehicle) && <span>Repl: <span className="font-medium text-charcoal">{s(j.replacementVehicle)}</span></span>}
-                            {s(j.company) && <span className="truncate">{s(j.company)}</span>}
-                          </div>
-                        </button>
-                      ))}
+                        );
+                      })}
                     </div>
 
-                    {/* ── Desktop table view ── */}
+                    {/* ── Desktop table view (md+) ── */}
                     <table className="hidden md:table w-full text-xs">
                       <thead>
                         <tr className="bg-neutral-50/80">
                           <th className="px-3 py-2 text-left label-th w-28">Vehicle</th>
                           <th className="px-3 py-2 text-left label-th w-20">Task</th>
                           <th className="px-3 py-2 text-left label-th">Company</th>
-                          <th className="px-3 py-2 text-left label-th">Job Scope</th>
+                          <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Job Scope</th>
                           <th className="px-3 py-2 text-left label-th">PIC</th>
-                          <th className="px-3 py-2 text-left label-th">Pick Up By</th>
-                          <th className="px-3 py-2 text-left label-th">Repl. Vehicle</th>
+                          <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Pick Up By</th>
+                          <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Repl. Vehicle</th>
                           <th className="px-3 py-2 text-left label-th w-24">Status</th>
                           <th className="px-3 py-2 text-right label-th w-8">
                             <button onClick={() => setAddingSlot(addingSlot === sm.key ? null : sm.key)} className="rounded bg-charcoal text-white px-1.5 py-0.5 text-xs font-bold hover:bg-neutral-700" title="Add job">+</button>
@@ -588,14 +713,14 @@ export default function CommandCenterPage() {
                                   </select>
                                 </td>
                                 <td className="px-3 py-2 text-neutral-600 max-w-[180px] truncate" title={s(j.company)}>{s(j.company) || '—'}</td>
-                                <td className="px-3 py-2 text-sm text-neutral-600 max-w-[180px] truncate" title={s(j.jobScope)}>{s(j.jobScope) || '—'}</td>
+                                <td className="hidden lg:table-cell px-3 py-2 text-sm text-neutral-600 max-w-[180px] truncate" title={s(j.jobScope)}>{s(j.jobScope) || '—'}</td>
                                 <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                                  <PicCell value={s(j.jobPic)} pics={detail?.pics ?? []} jobId={j.id} onSave={handleSave} />
+                                  <PicCell value={s(j.jobPic)} />
                                 </td>
-                                <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                                <td className="hidden lg:table-cell px-3 py-2" onClick={(e) => e.stopPropagation()}>
                                   <PickupByCell value={s(j.pickUpBy)} runners={runners} jobId={j.id} onSave={handleSave} />
                                 </td>
-                                <td className="px-3 py-2">
+                                <td className="hidden lg:table-cell px-3 py-2">
                                   {s(j.replacementVehicle) ? (
                                     <div className="leading-tight">
                                       <span className="font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
@@ -760,11 +885,19 @@ export default function CommandCenterPage() {
 }
 
 // ── Create Job Modal ──────────────────────────────────────
-function CreateJobModal({ date, pics, onClose, onCreated, initialSlot }: { date: string; pics: string[]; onClose: () => void; onCreated: () => void; initialSlot?: string }) {
+function CreateJobModal({ date, pics: _pics, onClose, onCreated, initialSlot }: { date: string; pics: string[]; onClose: () => void; onCreated: () => void; initialSlot?: string }) {
+  const currentUserName = useCurrentUserName();
   const [form, setForm] = useState<Record<string, string>>({ timeSlot: initialSlot || '0930', status: 'PENDING' });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const backdropRef = useRef<HTMLDivElement>(null);
+
+  // Auto-fill Job PIC once the current user's name is available.
+  useEffect(() => {
+    if (currentUserName && !form.jobPic) {
+      setForm((f) => ({ ...f, jobPic: currentUserName }));
+    }
+  }, [currentUserName, form.jobPic]);
 
   const set = (key: string, val: string) => setForm((f) => ({ ...f, [key]: val }));
   const inputCls = "h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none";
@@ -791,20 +924,28 @@ function CreateJobModal({ date, pics, onClose, onCreated, initialSlot }: { date:
   }
 
   return (
-    <div ref={backdropRef} className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-16 overflow-y-auto" onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}>
-      <div className="w-full max-w-2xl rounded-xl bg-white shadow-2xl animate-fade-in mx-4 mb-8">
-        <div className="flex items-center justify-between border-b border-neutral-100 px-6 py-4">
-          <h2 className="text-lg font-semibold text-charcoal">Add New Job — {new Date(date + 'T00:00:00').toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}</h2>
-          <button onClick={onClose} className="h-9 w-9 flex items-center justify-center rounded-lg hover:bg-neutral-100 text-neutral-400">
+    <div
+      ref={backdropRef}
+      className="fixed inset-0 z-50 flex items-end sm:items-start justify-center bg-black/40 sm:pt-16 overflow-y-auto"
+      onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
+    >
+      <div className="w-full max-w-2xl bg-white shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 max-h-[90vh] overflow-y-auto">
+        {/* Mobile bottom-sheet grabber */}
+        <div className="sm:hidden flex justify-center pt-2 pb-1">
+          <span className="block h-1 w-10 rounded-full bg-neutral-300" />
+        </div>
+        <div className="flex items-center justify-between border-b border-neutral-100 px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-white z-10">
+          <h2 className="text-base sm:text-lg font-semibold text-charcoal truncate pr-2">Add New Job — {new Date(date + 'T00:00:00').toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}</h2>
+          <button onClick={onClose} aria-label="Close" className="h-9 w-9 shrink-0 flex items-center justify-center rounded-lg hover:bg-neutral-100 text-neutral-400">
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
+        <form onSubmit={handleSubmit} className="px-4 sm:px-6 py-4 sm:py-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div><label className={labelCls}>Time Slot</label><select value={form.timeSlot} onChange={(e) => set('timeSlot', e.target.value)} className={inputCls}>{SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></div>
             <div><label className={labelCls}>Job Type</label><input value={form.jobType || ''} onChange={(e) => set('jobType', e.target.value)} placeholder="e.g. Open Rental" className={inputCls} /></div>
-            <div><label className={labelCls}>Job PIC</label><input value={form.jobPic || ''} onChange={(e) => set('jobPic', e.target.value)} placeholder="e.g. Jackson" list="pic-list" className={inputCls} /><datalist id="pic-list">{pics.map((p) => <option key={p} value={p} />)}</datalist></div>
+            <div><label className={labelCls}>Job PIC</label><input value={form.jobPic || ''} readOnly className={`${inputCls} bg-neutral-50 text-neutral-600`} placeholder="Auto-assigned from login" /></div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -933,56 +1074,95 @@ function BreakdownJobsSection({ collapsed, onToggle }: { collapsed: boolean; onT
           ) : rows.length === 0 ? (
             <div className="px-4 py-6 text-center text-xs text-neutral-400 italic">No open breakdowns</div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="bg-neutral-50/80">
-                    <th className="px-3 py-2 text-left label-th">Vehicle</th>
-                    <th className="px-3 py-2 text-left label-th">Model</th>
-                    <th className="px-3 py-2 text-left label-th">Urgency</th>
-                    <th className="px-3 py-2 text-left label-th">Customer</th>
-                    <th className="px-3 py-2 text-left label-th">Phone</th>
-                    <th className="px-3 py-2 text-left label-th">Location</th>
-                    <th className="px-3 py-2 text-left label-th">Reported</th>
-                    <th className="px-3 py-2 text-left label-th">Summary</th>
-                    <th className="px-3 py-2 text-left label-th">Workshop</th>
-                    <th className="px-3 py-2 text-left label-th">Tow</th>
-                    <th className="px-3 py-2 text-left label-th">CCE</th>
-                    <th className="px-3 py-2 text-left label-th">Assigned</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {rows.map((b) => (
-                    <tr key={b.id} className="hover:bg-neutral-50/50 transition-colors">
-                      <td className="px-3 py-2 font-semibold text-charcoal">{b.vehicle?.vehicleNumber || '—'}</td>
-                      <td className="px-3 py-2 text-neutral-600 max-w-[160px] truncate" title={b.vehicle?.model || ''}>{b.vehicle?.model || '—'}</td>
-                      <td className="px-3 py-2">
-                        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${urgencyTone(b.urgency, b.severity)}`}>
-                          {b.urgency || b.severity}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-neutral-600 max-w-[160px] truncate" title={b.customerName || ''}>{b.customerName || '—'}</td>
-                      <td className="px-3 py-2 font-mono text-neutral-600">{b.customerPhone || '—'}</td>
-                      <td className="px-3 py-2 text-neutral-600 max-w-[160px] truncate" title={b.location || ''}>{b.location || '—'}</td>
-                      <td className="px-3 py-2 text-neutral-500 whitespace-nowrap">
-                        {fmtTime(b.reportedAt)}
-                        <span className="ml-1 text-neutral-400">({b.minutesSinceReport}m)</span>
-                      </td>
-                      <td className="px-3 py-2 text-neutral-700 max-w-[260px] truncate" title={b.summary}>{b.summary}</td>
-                      <td className="px-3 py-2 text-neutral-600 max-w-[140px] truncate" title={b.workshopName || ''}>{b.workshopName || '—'}</td>
-                      <td className="px-3 py-2">
-                        {b.towRequired ? (
-                          <span className="inline-block rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">Yes</span>
-                        ) : '—'}
-                        {b.towVendor && <span className="ml-1 text-neutral-500">{b.towVendor}</span>}
-                      </td>
-                      <td className="px-3 py-2 text-neutral-600">{b.assignedCce || b.vehicle?.cceOwner || '—'}</td>
-                      <td className="px-3 py-2 text-neutral-600">{b.assignedToUser?.fullName || '—'}</td>
+            <>
+              {/* Mobile card view */}
+              <div className="md:hidden divide-y divide-neutral-100">
+                {rows.map((b) => (
+                  <div key={b.id} className="px-4 py-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="font-bold text-charcoal text-sm">{b.vehicle?.vehicleNumber || '—'}</p>
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${urgencyTone(b.urgency, b.severity)}`}>
+                            {b.urgency || b.severity}
+                          </span>
+                          {b.towRequired && (
+                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">Tow</span>
+                          )}
+                        </div>
+                        {b.vehicle?.model && (
+                          <p className="text-xs text-neutral-500 mt-0.5 truncate">{b.vehicle.model}</p>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-[11px] text-neutral-400 whitespace-nowrap">
+                        {b.minutesSinceReport}m
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs text-neutral-700 line-clamp-2">{b.summary}</p>
+                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-neutral-500">
+                      {b.customerName && <span>{b.customerName}</span>}
+                      {b.customerPhone && <span className="font-mono">{b.customerPhone}</span>}
+                      {b.location && <span className="truncate">{b.location}</span>}
+                      {b.workshopName && <span>WS: {b.workshopName}</span>}
+                      {(b.assignedCce || b.vehicle?.cceOwner) && <span>CCE: {b.assignedCce || b.vehicle?.cceOwner}</span>}
+                      {b.assignedToUser?.fullName && <span>Assigned: {b.assignedToUser.fullName}</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop table view (md+): progressively reveal columns */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-neutral-50/80">
+                      <th className="px-3 py-2 text-left label-th">Vehicle</th>
+                      <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Model</th>
+                      <th className="px-3 py-2 text-left label-th">Urgency</th>
+                      <th className="px-3 py-2 text-left label-th">Customer</th>
+                      <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Phone</th>
+                      <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Location</th>
+                      <th className="px-3 py-2 text-left label-th">Reported</th>
+                      <th className="px-3 py-2 text-left label-th">Summary</th>
+                      <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Workshop</th>
+                      <th className="px-3 py-2 text-left label-th">Tow</th>
+                      <th className="hidden lg:table-cell px-3 py-2 text-left label-th">CCE</th>
+                      <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Assigned</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100">
+                    {rows.map((b) => (
+                      <tr key={b.id} className="hover:bg-neutral-50/50 transition-colors">
+                        <td className="px-3 py-2 font-semibold text-charcoal">{b.vehicle?.vehicleNumber || '—'}</td>
+                        <td className="hidden lg:table-cell px-3 py-2 text-neutral-600 max-w-[160px] truncate" title={b.vehicle?.model || ''}>{b.vehicle?.model || '—'}</td>
+                        <td className="px-3 py-2">
+                          <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${urgencyTone(b.urgency, b.severity)}`}>
+                            {b.urgency || b.severity}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-neutral-600 max-w-[160px] truncate" title={b.customerName || ''}>{b.customerName || '—'}</td>
+                        <td className="hidden lg:table-cell px-3 py-2 font-mono text-neutral-600">{b.customerPhone || '—'}</td>
+                        <td className="hidden lg:table-cell px-3 py-2 text-neutral-600 max-w-[160px] truncate" title={b.location || ''}>{b.location || '—'}</td>
+                        <td className="px-3 py-2 text-neutral-500 whitespace-nowrap">
+                          {fmtTime(b.reportedAt)}
+                          <span className="ml-1 text-neutral-400">({b.minutesSinceReport}m)</span>
+                        </td>
+                        <td className="px-3 py-2 text-neutral-700 max-w-[260px] truncate" title={b.summary}>{b.summary}</td>
+                        <td className="hidden lg:table-cell px-3 py-2 text-neutral-600 max-w-[140px] truncate" title={b.workshopName || ''}>{b.workshopName || '—'}</td>
+                        <td className="px-3 py-2">
+                          {b.towRequired ? (
+                            <span className="inline-block rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">Yes</span>
+                          ) : '—'}
+                          {b.towVendor && <span className="ml-1 text-neutral-500">{b.towVendor}</span>}
+                        </td>
+                        <td className="hidden lg:table-cell px-3 py-2 text-neutral-600">{b.assignedCce || b.vehicle?.cceOwner || '—'}</td>
+                        <td className="hidden lg:table-cell px-3 py-2 text-neutral-600">{b.assignedToUser?.fullName || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}

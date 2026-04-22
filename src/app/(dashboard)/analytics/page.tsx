@@ -128,35 +128,69 @@ function ExportDropdown() {
 }
 
 export default function AnalyticsPage() {
-  const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: AnalyticsData; error?: string }>({
+  const { data, isPending, isError, error, refetch } = useQuery<{ success: boolean; data: AnalyticsData; error?: string }>({
     queryKey: ['analytics'],
     queryFn: async () => {
       const res = await fetch('/api/analytics');
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
-      return json;
+      let json: { success?: boolean; data?: AnalyticsData; error?: string } = {};
+      try {
+        json = await res.json();
+      } catch {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      if (!res.ok || !json.success || !json.data) throw new Error(json.error ?? `HTTP ${res.status}`);
+      return json as { success: boolean; data: AnalyticsData; error?: string };
     },
     retry: 1,
+    retryDelay: 1000,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
 
   const analytics = data?.data;
+  const [slow, setSlow] = useState(false);
 
-  if (isLoading) {
+  useEffect(() => {
+    if (!isPending) {
+      setSlow(false);
+      return;
+    }
+    const t = window.setTimeout(() => setSlow(true), 12_000);
+    return () => window.clearTimeout(t);
+  }, [isPending]);
+
+  if (isPending) {
     return (
       <div className="space-y-6">
         <div className="h-8 w-48 animate-pulse rounded-md bg-neutral-200/70" aria-hidden />
         <CardSkeleton count={4} />
+        {slow && (
+          <div className="flex flex-col items-center gap-2 pt-4 text-center">
+            <p className="text-xs text-neutral-500">Still loading…</p>
+            <Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button>
+          </div>
+        )}
       </div>
     );
   }
 
-  if (isError || !analytics) {
+  if (isError) {
     return (
       <EmptyState
         tone="error"
         title="Couldn't load analytics"
         description={error instanceof Error ? error.message : 'The analytics service returned an error.'}
         action={<Button variant="secondary" onClick={() => refetch()}>Retry</Button>}
+      />
+    );
+  }
+
+  if (!analytics) {
+    return (
+      <EmptyState
+        title="No analytics data"
+        description="The analytics service returned no data for this account."
+        action={<Button variant="secondary" onClick={() => refetch()}>Refresh</Button>}
       />
     );
   }

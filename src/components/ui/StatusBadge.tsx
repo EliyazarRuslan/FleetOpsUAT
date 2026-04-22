@@ -2,93 +2,164 @@
 
 import { cn } from '@/lib/utils';
 
-/* ---- Status → color config (exported for reuse) ---- */
-export const statusConfig: Record<string, { bg: string; text: string; dot: string }> = {
-  'HIRED OUT': { bg: 'bg-emerald-50', text: 'text-emerald-800', dot: 'bg-emerald-600' },
-  'NOT READY': { bg: 'bg-red-50', text: 'text-red-800', dot: 'bg-red-600' },
-  'IDLE': { bg: 'bg-amber-50', text: 'text-amber-800', dot: 'bg-amber-600' },
-  'BOOKED': { bg: 'bg-blue-50', text: 'text-blue-800', dot: 'bg-blue-600' },
-  'IN SERVICE': { bg: 'bg-violet-50', text: 'text-violet-800', dot: 'bg-violet-600' },
-  'DECOMMISSIONED': { bg: 'bg-neutral-100', text: 'text-neutral-600', dot: 'bg-neutral-500' },
-  'ACTIVE': { bg: 'bg-emerald-50', text: 'text-emerald-800', dot: 'bg-emerald-600' },
-  'PENDING': { bg: 'bg-amber-50', text: 'text-amber-800', dot: 'bg-amber-600' },
-  'CONFIRMED': { bg: 'bg-blue-50', text: 'text-blue-800', dot: 'bg-blue-600' },
-  'COMPLETED': { bg: 'bg-neutral-100', text: 'text-neutral-600', dot: 'bg-neutral-500' },
-  'CANCELLED': { bg: 'bg-red-50', text: 'text-red-800', dot: 'bg-red-600' },
-  'REPORTED': { bg: 'bg-amber-50', text: 'text-amber-800', dot: 'bg-amber-600' },
-  'ASSIGNED': { bg: 'bg-blue-50', text: 'text-blue-800', dot: 'bg-blue-600' },
-  'EN ROUTE': { bg: 'bg-indigo-50', text: 'text-indigo-800', dot: 'bg-indigo-600' },
-  'ON SITE': { bg: 'bg-violet-50', text: 'text-violet-800', dot: 'bg-violet-600' },
-  'RESOLVED': { bg: 'bg-emerald-50', text: 'text-emerald-800', dot: 'bg-emerald-600' },
-  'DRAFT': { bg: 'bg-neutral-100', text: 'text-neutral-600', dot: 'bg-neutral-500' },
-  'SENT': { bg: 'bg-blue-50', text: 'text-blue-800', dot: 'bg-blue-600' },
-  'APPROVED': { bg: 'bg-emerald-50', text: 'text-emerald-800', dot: 'bg-emerald-600' },
-  'REJECTED': { bg: 'bg-red-50', text: 'text-red-800', dot: 'bg-red-600' },
-  'EXPIRED': { bg: 'bg-neutral-100', text: 'text-neutral-600', dot: 'bg-neutral-500' },
-  'PENDING_CCE': { bg: 'bg-amber-50', text: 'text-amber-800', dot: 'bg-amber-600' },
-  'PAID': { bg: 'bg-emerald-50', text: 'text-emerald-800', dot: 'bg-emerald-600' },
-  'REDEEMED': { bg: 'bg-emerald-50', text: 'text-emerald-800', dot: 'bg-emerald-600' },
+/* ----------------------------------------------------------------------------
+ * Semantic tones — single source of truth. Backed by CSS custom properties
+ * defined in globals.css (`--status-*-bg` / `--status-*-fg`). Any new status
+ * color must map to one of these five tones; color-specific aliases below
+ * exist only to preserve backwards compatibility with existing callers.
+ * -------------------------------------------------------------------------- */
+export type SemanticTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+
+const SEMANTIC_TONE_CLASSES: Record<SemanticTone, string> = {
+  success: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
+  warning: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
+  danger: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
+  info: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
+  neutral: 'bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)]',
 };
 
-export const defaultStatusConfig = { bg: 'bg-neutral-100', text: 'text-neutral-600', dot: 'bg-neutral-500' };
+/* ----------------------------------------------------------------------------
+ * Backwards-compatible tone aliases. Older callers pass color-named tones
+ * (`emerald | sky | amber | ...`); we fold them onto the five semantic tones
+ * so the rendered palette is consistent without breaking the public API.
+ * -------------------------------------------------------------------------- */
+export type StatusTone =
+  | SemanticTone
+  // legacy color-named aliases
+  | 'emerald'
+  | 'sky'
+  | 'amber'
+  | 'orange'
+  | 'red'
+  | 'indigo'
+  | 'violet';
 
-/* ---- Tone-based rendering (fleetops style) ---- */
-export type StatusTone = 'emerald' | 'sky' | 'amber' | 'orange' | 'red' | 'indigo' | 'violet' | 'neutral';
-
-export const TONE_CLASSES: Record<StatusTone, string> = {
-  emerald: 'bg-emerald-100 text-emerald-700',
-  sky: 'bg-sky-100 text-sky-700',
-  amber: 'bg-amber-100 text-amber-700',
-  orange: 'bg-orange-100 text-orange-700',
-  red: 'bg-red-100 text-red-700',
-  indigo: 'bg-indigo-100 text-indigo-700',
-  violet: 'bg-violet-100 text-violet-700',
-  neutral: 'bg-neutral-100 text-neutral-600',
+const TONE_ALIAS: Record<StatusTone, SemanticTone> = {
+  success: 'success',
+  warning: 'warning',
+  danger: 'danger',
+  info: 'info',
+  neutral: 'neutral',
+  emerald: 'success',
+  sky: 'info',
+  amber: 'warning',
+  orange: 'warning',
+  red: 'danger',
+  indigo: 'info',
+  violet: 'info',
 };
 
-/* ---- Pulsing statuses ---- */
+/* ----------------------------------------------------------------------------
+ * `status` → semantic tone mapping. Replaces the previous scattered
+ * bg/text/dot config object. Unknown statuses fall back to `neutral`.
+ * -------------------------------------------------------------------------- */
+const STATUS_TONE_MAP: Record<string, SemanticTone> = {
+  'HIRED OUT': 'success',
+  'NOT READY': 'danger',
+  'IDLE': 'warning',
+  'BOOKED': 'info',
+  'IN SERVICE': 'info',
+  'DECOMMISSIONED': 'neutral',
+  'ACTIVE': 'success',
+  'PENDING': 'warning',
+  'CONFIRMED': 'info',
+  'COMPLETED': 'neutral',
+  'CANCELLED': 'danger',
+  'REPORTED': 'warning',
+  'ASSIGNED': 'info',
+  'EN ROUTE': 'info',
+  'ON SITE': 'info',
+  'RESOLVED': 'success',
+  'DRAFT': 'neutral',
+  'SENT': 'info',
+  'APPROVED': 'success',
+  'REJECTED': 'danger',
+  'EXPIRED': 'neutral',
+  'PENDING_CCE': 'warning',
+  'PAID': 'success',
+  'REDEEMED': 'success',
+};
+
 const PULSING_STATUSES = new Set(['ACTIVE', 'HIRED OUT']);
 
-/* ---- Size config ---- */
-const STATUS_SIZE_CLS: Record<'sm' | 'md', { badge: string; dot: string }> = {
-  sm: { badge: 'px-2 py-1 text-xs', dot: 'w-1.5 h-1.5' },
-  md: { badge: 'px-3 py-1.5 text-xs', dot: 'w-2 h-2' },
+/* ----------------------------------------------------------------------------
+ * Pill size scale — aligned with the design-system height tokens.
+ *   sm: 20px tall, padding 2 (8px),   text-xs
+ *   md: 24px tall, padding 2.5 (10px), text-xs
+ * -------------------------------------------------------------------------- */
+const SIZE_CLASSES: Record<'sm' | 'md', string> = {
+  sm: 'h-5 px-2 text-xs',
+  md: 'h-6 px-2.5 text-xs',
 };
 
-const TONE_SIZE_CLS: Record<'sm' | 'md', string> = {
-  sm: 'px-2 py-0.5 text-xs',
-  md: 'px-2.5 py-0.5 text-xs',
+const DOT_SIZE: Record<'sm' | 'md', string> = {
+  sm: 'w-1.5 h-1.5',
+  md: 'w-2 h-2',
 };
+
+/* ----------------------------------------------------------------------------
+ * Public re-exports kept for backwards compatibility with callers that
+ * imported `statusConfig`, `defaultStatusConfig`, or `TONE_CLASSES` directly.
+ * These now resolve to semantic tones under the hood.
+ * -------------------------------------------------------------------------- */
+export const statusConfig: Record<string, { tone: SemanticTone }> = Object.fromEntries(
+  Object.entries(STATUS_TONE_MAP).map(([k, v]) => [k, { tone: v }]),
+);
+export const defaultStatusConfig = { tone: 'neutral' as const };
+export const TONE_CLASSES = SEMANTIC_TONE_CLASSES;
 
 export interface StatusBadgeProps {
-  /** gbcr mode -- auto-renders status string with dot + color */
+  /** Auto-render a known status string with a dot + semantic tone. */
   status?: string;
-  /** fleetops mode -- explicit color tone with custom children */
+  /** Explicit semantic tone (preferred) or legacy color alias. */
   tone?: StatusTone;
   size?: 'sm' | 'md';
   children?: React.ReactNode;
   className?: string;
 }
 
-export default function StatusBadge({ status, tone = 'neutral', size = 'md', children, className }: StatusBadgeProps) {
-  // gbcr auto-status mode
+export default function StatusBadge({
+  status,
+  tone = 'neutral',
+  size = 'md',
+  children,
+  className,
+}: StatusBadgeProps) {
+  // status-driven mode: auto dot + tone lookup
   if (status != null) {
-    const config = statusConfig[status] ?? defaultStatusConfig;
-    const sz = STATUS_SIZE_CLS[size];
+    const semanticTone = STATUS_TONE_MAP[status] ?? 'neutral';
     return (
-      <span className={cn(
-        'inline-flex items-center gap-2 rounded-lg font-bold uppercase tracking-wider',
-        sz.badge, config.bg, config.text, className,
-      )}>
-        <span className={cn('rounded-full', sz.dot, config.dot, PULSING_STATUSES.has(status) && 'pulse-dot')} />
+      <span
+        className={cn(
+          'inline-flex items-center gap-2 rounded-full font-semibold uppercase tracking-wider',
+          SIZE_CLASSES[size],
+          SEMANTIC_TONE_CLASSES[semanticTone],
+          className,
+        )}
+      >
+        <span
+          className={cn(
+            'rounded-full bg-current opacity-70',
+            DOT_SIZE[size],
+            PULSING_STATUSES.has(status) && 'pulse-dot',
+          )}
+        />
         {status}
       </span>
     );
   }
 
-  // fleetops tone + children mode
+  // tone + children mode
+  const semanticTone = TONE_ALIAS[tone] ?? 'neutral';
   return (
-    <span className={cn('inline-block rounded-full font-semibold', TONE_CLASSES[tone], TONE_SIZE_CLS[size], className)}>
+    <span
+      className={cn(
+        'inline-flex items-center rounded-full font-semibold',
+        SIZE_CLASSES[size],
+        SEMANTIC_TONE_CLASSES[semanticTone],
+        className,
+      )}
+    >
       {children}
     </span>
   );

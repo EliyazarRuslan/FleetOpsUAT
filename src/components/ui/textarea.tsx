@@ -36,9 +36,11 @@ export default function Textarea({
         rows={rows}
         required={required}
         className={cn(
-          'w-full rounded-md border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 min-h-[44px]',
+          // Textarea is multi-line — row height is driven by `rows`, but per-line text size
+          // and horizontal padding match the md (36px) control token for visual parity.
+          'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900',
           'placeholder:text-neutral-400 transition-colors resize-y',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
           error ? 'border-red-400' : '',
         )}
         {...rest}

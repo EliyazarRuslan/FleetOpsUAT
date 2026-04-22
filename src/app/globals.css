@@ -52,6 +52,19 @@
 
 :root {
   --mobile-nav-height: 4rem;
+
+  /* Status tones — single source of truth for badges / pills / semantic surfaces.
+     Light theme only for now. Values mirror Tailwind's default palette (emerald/amber/red/sky/neutral). */
+  --status-success-bg: #d1fae5; /* emerald-100 */
+  --status-success-fg: #047857; /* emerald-700 */
+  --status-warning-bg: #fef3c7; /* amber-100 */
+  --status-warning-fg: #b45309; /* amber-700 */
+  --status-danger-bg: #fee2e2;  /* red-100 */
+  --status-danger-fg: #b91c1c;  /* red-700 */
+  --status-info-bg: #e0f2fe;    /* sky-100 */
+  --status-info-fg: #0369a1;    /* sky-700 */
+  --status-neutral-bg: #f5f5f5; /* neutral-100 */
+  --status-neutral-fg: #525252; /* neutral-600 */
 }
 
 /* Content width rails — apply per route for max-width containment */

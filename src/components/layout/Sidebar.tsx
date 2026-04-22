@@ -10,7 +10,7 @@ interface SidebarProps {
 
 export default function Sidebar({ userRole, collapsed }: SidebarProps) {
   return (
-    <aside className={`hidden md:flex flex-col bg-sidebar-bg text-white shrink-0 transition-all duration-200 ${collapsed ? 'w-16' : 'w-56'}`}>
+    <aside className={`hidden lg:flex flex-col bg-sidebar-bg text-white shrink-0 transition-all duration-200 ${collapsed ? 'w-16' : 'w-56'}`}>
       <div className={`flex h-16 items-center border-b border-white/5 ${collapsed ? 'justify-center px-2' : 'gap-3 px-5'}`}>
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/20 shrink-0">
           <svg className="h-4 w-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>

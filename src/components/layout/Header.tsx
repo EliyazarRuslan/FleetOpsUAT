@@ -41,23 +41,26 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
 
   return (
     <>
-      <header className="flex h-16 items-center justify-between border-b border-neutral-100 bg-white px-4 sm:px-6">
+      <header
+        className="flex h-16 items-center justify-between border-b border-neutral-100 bg-white px-4 sm:px-6"
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+      >
         <div className="flex items-center gap-3">
-          {/* Mobile nav toggle */}
+          {/* Mobile/tablet nav toggle (hidden at lg+) */}
           <button
             onClick={() => setNavOpen(true)}
-            className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100"
+            className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100"
             aria-label="Open navigation"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          {/* Desktop sidebar toggle */}
+          {/* Desktop sidebar collapse toggle (lg+ only, matches persistent sidebar) */}
           {onToggleSidebar && (
             <button
               onClick={onToggleSidebar}
-              className="hidden md:inline-flex h-9 w-9 items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100 transition-colors"
+              className="hidden lg:inline-flex h-9 w-9 items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100 transition-colors"
               aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >

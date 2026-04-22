@@ -13,6 +13,7 @@ import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
 import Select from '@/components/ui/Select';
 import Dialog from '@/components/ui/Dialog';
+import EmptyState from '@/components/ui/EmptyState';
 import { toast } from '@/components/ui/Toast';
 
 interface QuotationItem {
@@ -48,24 +49,40 @@ const STATUSES = ['draft', 'sent', 'approved', 'rejected', 'expired'];
 export default function QuotationsPage() {
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [slowLoad, setSlowLoad] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [pagination, setPagination] = useState({ page: 1, total: 0, pages: 0 });
   const [actionError, setActionError] = useState<string | null>(null);
 
   const fetchQuotations = useCallback((showLoading = true, signal?: AbortSignal) => {
-    if (showLoading) setLoading(true);
+    if (showLoading) {
+      setLoading(true);
+      setLoadError(null);
+    }
     const params = new URLSearchParams();
     if (statusFilter) params.set('status', statusFilter);
     params.set('page', String(pagination.page));
     fetch(`/api/quotations?${params}`, signal ? { signal } : undefined)
-      .then(r => r.json())
+      .then(async r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then(data => {
         setQuotations(data.quotations || []);
         if (data.pagination) setPagination(data.pagination);
+        setLoadError(null);
         setLoading(false);
       })
-      .catch(err => { if (err.name !== 'AbortError') setLoading(false); });
+      .catch(err => {
+        if (err?.name === 'AbortError') return;
+        if (showLoading) {
+          setLoadError(err instanceof Error ? err.message : 'Failed to load quotations');
+          setLoading(false);
+        }
+        // If this was a background poll, keep current data but surface a subtle action error
+      });
   }, [pagination.page, statusFilter]);
 
   useEffect(() => {
@@ -85,6 +102,15 @@ export default function QuotationsPage() {
     }, 15000);
     return () => { clearInterval(interval); currentController?.abort(); };
   }, [fetchQuotations]);
+
+  useEffect(() => {
+    if (!loading) {
+      setSlowLoad(false);
+      return;
+    }
+    const t = window.setTimeout(() => setSlowLoad(true), 12_000);
+    return () => window.clearTimeout(t);
+  }, [loading]);
 
   const [rejectDialog, setRejectDialog] = useState<{ id: number } | null>(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -166,7 +192,24 @@ export default function QuotationsPage() {
         />
       </div>
 
-      {loading ? <SkeletonTable rows={8} cols={9} /> : (
+      {loading ? (
+        <div className="space-y-3">
+          <SkeletonTable rows={8} cols={9} />
+          {slowLoad && (
+            <div className="flex flex-col items-center gap-2 pt-2 text-center">
+              <p className="text-xs text-neutral-500">Still loading…</p>
+              <Button variant="outline" size="sm" onClick={() => fetchQuotations(true)}>Retry</Button>
+            </div>
+          )}
+        </div>
+      ) : loadError ? (
+        <EmptyState
+          tone="error"
+          title="Couldn't load quotations"
+          description={loadError}
+          action={<Button variant="secondary" onClick={() => fetchQuotations(true)}>Retry</Button>}
+        />
+      ) : (
         <>
           {/* Desktop table */}
           <div className="hidden md:block bg-white rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03]">

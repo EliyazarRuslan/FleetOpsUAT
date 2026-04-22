@@ -1,0 +1,55 @@
+'use client';
+
+import React from 'react';
+import { cn } from '@/lib/utils';
+
+interface SkeletonRowProps {
+  cols: number;
+  /** Optional per-column width hint classes (e.g. ['w-24','flex-1','w-20']). */
+  colWidths?: Array<string | undefined>;
+  className?: string;
+  /** Render as a real `<tr>` for use inside a `<table>` body. Defaults to true. */
+  asTableRow?: boolean;
+}
+
+/**
+ * Shimmer placeholder for a table row. Uses the global `.skeleton` class
+ * from globals.css for a consistent wave animation.
+ *
+ * When `asTableRow` is false, renders a flex row you can drop into any list.
+ */
+export default function SkeletonRow({
+  cols,
+  colWidths,
+  className,
+  asTableRow = true,
+}: SkeletonRowProps) {
+  const cells = Array.from({ length: cols });
+
+  if (asTableRow) {
+    return (
+      <tr aria-hidden className={cn('border-b border-neutral-50 last:border-b-0', className)}>
+        {cells.map((_, i) => {
+          const width = colWidths?.[i] ?? (i === 0 ? 'w-24' : i === cols - 1 ? 'w-16' : 'w-full max-w-[12rem]');
+          return (
+            <td key={i} className="px-4 py-3">
+              <div className={cn('skeleton h-3.5', width)} />
+            </td>
+          );
+        })}
+      </tr>
+    );
+  }
+
+  return (
+    <div
+      aria-hidden
+      className={cn('flex items-center gap-4 px-4 py-3 border-b border-neutral-50 last:border-b-0', className)}
+    >
+      {cells.map((_, i) => {
+        const width = colWidths?.[i] ?? (i === 0 ? 'w-24' : i === cols - 1 ? 'w-16' : 'flex-1');
+        return <div key={i} className={cn('skeleton h-3.5', width)} />;
+      })}
+    </div>
+  );
+}

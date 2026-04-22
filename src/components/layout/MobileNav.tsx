@@ -12,7 +12,7 @@ interface MobileNavProps {
 
 export default function MobileNav({ userRole, isOpen, onClose }: MobileNavProps) {
   return (
-    <div className="md:hidden">
+    <div className="lg:hidden">
       <Dialog
         isOpen={isOpen}
         onClose={onClose}

@@ -83,11 +83,17 @@ export default function DashboardLayout({
   return (
     <QueryProvider>
       <SocketListener />
-      <div className="flex h-[100dvh] overflow-hidden">
+      <div
+        className="flex h-[100dvh] overflow-hidden"
+        style={{
+          paddingLeft: 'env(safe-area-inset-left)',
+          paddingRight: 'env(safe-area-inset-right)',
+        }}
+      >
         <Sidebar userRole={user.role} collapsed={sidebarCollapsed} />
         <div className="flex flex-1 flex-col overflow-hidden">
           <Header user={user} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed((c) => !c)} />
-          <main className="flex-1 overflow-y-auto p-4 sm:p-6">{children}</main>
+          <main className="flex-1 overflow-y-auto p-4 pb-20 sm:p-6 sm:pb-20 lg:pb-6">{children}</main>
         </div>
       </div>
       <ChatBubble />

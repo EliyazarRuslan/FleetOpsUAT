@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Sora, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 
@@ -20,6 +20,12 @@ export const metadata: Metadata = {
   title: 'FleetOps Command Center',
   description: 'Fleet management command center — Goldbell',
   robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({

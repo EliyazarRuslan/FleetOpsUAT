@@ -8,6 +8,7 @@ import StatusMenu from '@/components/ui/StatusMenu';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
 import Button from '@/components/ui/Button';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 interface Booking {
   id: string;
@@ -96,9 +97,14 @@ export default function BookingsPage() {
         title="Rental bookings"
         description={`${bookings.length} bookings`}
         actions={
-          <Button onClick={() => setShowCreate(true)}>+ New Booking</Button>
+          <Button className="hidden sm:inline-flex" onClick={() => setShowCreate(true)}>+ New Booking</Button>
         }
       />
+
+      {/* Mobile primary CTA — full width, sticks just under the header */}
+      <div className="sm:hidden sticky top-[env(safe-area-inset-top,0px)] z-10 -mx-4 px-4 py-2 bg-white/90 backdrop-blur border-b border-neutral-100">
+        <Button className="flex w-full justify-center" onClick={() => setShowCreate(true)}>+ New Booking</Button>
+      </div>
 
       {showCreate && (
         <div className="card p-5">
@@ -136,11 +142,52 @@ export default function BookingsPage() {
         </div>
       )}
 
+      {isError && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          <div className="min-w-0">
+            <p className="font-semibold">Couldn&apos;t load bookings</p>
+            <p className="mt-0.5 text-xs text-red-600/80">The bookings service is unavailable.</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button>
+        </div>
+      )}
+
       <div className="card overflow-hidden p-0">
         {isLoading ? (
-          <div className="flex items-center justify-center py-20" role="status" aria-busy="true">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
-          </div>
+          <>
+            {/* Desktop table skeleton */}
+            <div className="hidden md:block" role="status" aria-busy="true" aria-label="Loading bookings">
+              <div className="divide-y divide-neutral-100">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-4 px-4 py-3">
+                    <Skeleton className="h-4 w-20" />
+                    <Skeleton className="h-4 flex-1" />
+                    <Skeleton className="hidden lg:block h-4 w-24" />
+                    <Skeleton className="h-4 w-16" />
+                    <Skeleton className="h-4 w-16" />
+                  </div>
+                ))}
+              </div>
+            </div>
+            {/* Mobile card skeleton */}
+            <div className="md:hidden divide-y divide-neutral-100" role="status" aria-busy="true" aria-label="Loading bookings">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="px-4 py-3 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <Skeleton className="h-4 w-24" />
+                      <Skeleton className="h-3 w-32" />
+                    </div>
+                    <Skeleton className="h-5 w-16 rounded-full" />
+                  </div>
+                  <Skeleton className="h-3 w-3/4" />
+                </div>
+              ))}
+            </div>
+          </>
         ) : isError ? (
           <EmptyState
             tone="error"
@@ -156,7 +203,7 @@ export default function BookingsPage() {
           <EmptyState title="No bookings yet" description="Bookings from GBCR Platform will appear here once created." />
         ) : (
           <>
-            {/* Desktop */}
+            {/* Desktop / tablet table — compact at md, full at lg */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -164,27 +211,27 @@ export default function BookingsPage() {
                     <th className="px-4 py-3 text-left label-th">Vehicle</th>
                     <th className="px-4 py-3 text-left label-th">Customer</th>
                     <th className="px-4 py-3 text-left label-th">Period</th>
-                    <th className="px-4 py-3 text-left label-th">Rate</th>
+                    <th className="hidden lg:table-cell px-4 py-3 text-left label-th">Rate</th>
                     <th className="px-4 py-3 text-left label-th">Total</th>
                     <th className="px-4 py-3 text-left label-th">Status</th>
-                    <th className="px-4 py-3 text-left label-th">Notes</th>
+                    <th className="hidden lg:table-cell px-4 py-3 text-left label-th">Notes</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {bookings.map((b) => (
                     <tr key={b.id} className="hover:bg-neutral-50/50 transition-colors">
                       <td className="px-4 py-3 font-semibold text-charcoal">{b.assetnum}</td>
-                      <td className="px-4 py-3 text-neutral-600">
-                        <div className="font-medium">{b.customer_name}</div>
-                        <div className="text-xs text-neutral-400">{b.customer_code}</div>
+                      <td className="px-4 py-3 text-neutral-600 max-w-[180px] lg:max-w-none">
+                        <div className="font-medium truncate">{b.customer_name}</div>
+                        <div className="text-xs text-neutral-400 truncate">{b.customer_code}</div>
                       </td>
-                      <td className="px-4 py-3 text-neutral-500 text-xs">
+                      <td className="px-4 py-3 text-neutral-500 text-xs whitespace-nowrap">
                         {new Date(b.start_date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}
                         {' — '}
                         {new Date(b.end_date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </td>
-                      <td className="px-4 py-3 text-neutral-600">{b.daily_rate ? `$${b.daily_rate}/day` : '—'}</td>
-                      <td className="px-4 py-3 font-medium text-charcoal">{b.total_amount ? `$${b.total_amount.toLocaleString()}` : '—'}</td>
+                      <td className="hidden lg:table-cell px-4 py-3 text-neutral-600 whitespace-nowrap">{b.daily_rate ? `$${b.daily_rate}/day` : '—'}</td>
+                      <td className="px-4 py-3 font-medium text-charcoal whitespace-nowrap">{b.total_amount ? `$${b.total_amount.toLocaleString()}` : '—'}</td>
                       <td className="px-4 py-3">
                         <StatusMenu
                           value={b.status}
@@ -194,7 +241,7 @@ export default function BookingsPage() {
                           ariaLabel={`Booking status: ${b.status}`}
                         />
                       </td>
-                      <td className="px-4 py-3 text-neutral-500 max-w-[200px] truncate text-xs">{b.notes ?? '—'}</td>
+                      <td className="hidden lg:table-cell px-4 py-3 text-neutral-500 max-w-[200px] truncate text-xs">{b.notes ?? '—'}</td>
                     </tr>
                   ))}
                 </tbody>

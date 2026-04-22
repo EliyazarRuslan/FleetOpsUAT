@@ -5,6 +5,7 @@ import { useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Button from '@/components/ui/Button';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/Toast';
 
 // ── Types ──────────────────────────────────────────────────
@@ -66,11 +67,15 @@ const SETTINGS_NAV = [
 // ── Main page ──────────────────────────────────────────────
 export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState('users');
+  const activeItem = SETTINGS_NAV.find((i) => i.id === activeSection) ?? SETTINGS_NAV[0];
 
   return (
-    <div className="flex flex-col md:flex-row md:gap-0 min-h-0 animate-fade-in">
-      {/* Settings sidebar — desktop only */}
-      <nav className="hidden md:flex w-56 shrink-0 flex-col border-r border-neutral-100 bg-white py-4">
+    <div className="flex flex-col lg:flex-row lg:gap-0 min-h-0 animate-fade-in">
+      {/* Desktop sidebar — lg+ */}
+      <nav
+        aria-label="Settings sections"
+        className="hidden lg:flex w-56 shrink-0 flex-col border-r border-neutral-100 bg-white py-4"
+      >
         <div className="px-4 mb-4">
           <p className="text-xs font-bold uppercase tracking-wider text-primary">Settings</p>
         </div>
@@ -81,6 +86,7 @@ export default function SettingsPage() {
               <button
                 key={item.id}
                 onClick={() => setActiveSection(item.id)}
+                aria-current={isActive ? 'page' : undefined}
                 className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-colors ${isActive ? 'bg-neutral-100 text-charcoal' : 'text-neutral-500 hover:bg-neutral-50 hover:text-charcoal'}`}
               >
                 <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -93,27 +99,68 @@ export default function SettingsPage() {
         </div>
       </nav>
 
-      {/* Mobile section tabs — horizontal scrollable bar */}
-      <div className="md:hidden flex overflow-x-auto border-b border-neutral-100 bg-white px-2 py-2 gap-1.5 shrink-0 sticky top-0 z-10 scrollbar-none -webkit-overflow-scrolling-touch">
-        {SETTINGS_NAV.map((item) => {
-          const isActive = activeSection === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => setActiveSection(item.id)}
-              className={`shrink-0 flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${isActive ? 'bg-charcoal text-white' : 'text-neutral-500 hover:bg-neutral-100'}`}
-            >
-              <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
-              </svg>
-              {item.label}
-            </button>
-          );
-        })}
+      {/* Tablet (md–lg) — horizontal snap-scroll tab bar with edge fade */}
+      <div
+        className="hidden md:block lg:hidden sticky top-0 z-10 border-b border-neutral-100 bg-white"
+      >
+        <div className="relative">
+          <div
+            role="tablist"
+            aria-label="Settings sections"
+            className="flex gap-1.5 overflow-x-auto snap-x snap-mandatory px-3 py-2 scrollbar-none"
+            style={{ WebkitOverflowScrolling: 'touch' }}
+          >
+            {SETTINGS_NAV.map((item) => {
+              const isActive = activeSection === item.id;
+              return (
+                <button
+                  key={item.id}
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveSection(item.id)}
+                  className={`snap-start shrink-0 flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors ${isActive ? 'bg-charcoal text-white' : 'text-neutral-500 hover:bg-neutral-100'}`}
+                >
+                  <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
+                  </svg>
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+          {/* Edge fades */}
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-white to-transparent" aria-hidden />
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-white to-transparent" aria-hidden />
+        </div>
+      </div>
+
+      {/* Mobile (<md) — dropdown selector */}
+      <div className="md:hidden sticky top-0 z-10 border-b border-neutral-100 bg-white px-4 py-3">
+        <label htmlFor="settings-section" className="label-th block mb-1">Section</label>
+        <div className="relative">
+          <select
+            id="settings-section"
+            value={activeSection}
+            onChange={(e) => setActiveSection(e.target.value)}
+            className="w-full appearance-none rounded-lg border border-neutral-200 bg-white px-3 py-2.5 pr-9 text-sm font-medium text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+          >
+            {SETTINGS_NAV.map((item) => (
+              <option key={item.id} value={item.id}>{item.label}</option>
+            ))}
+          </select>
+          <svg
+            aria-hidden
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+            fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          </svg>
+        </div>
+        <p className="sr-only" aria-live="polite">Showing {activeItem.label}</p>
       </div>
 
       {/* Content area */}
-      <div className="flex-1 min-w-0 p-4 sm:p-6 md:pt-0 md:overflow-y-auto">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:pt-0 lg:overflow-y-auto">
         {activeSection === 'users' && <UsersSection />}
         {activeSection === 'module-access' && <ModuleAccessSection />}
         {activeSection === 'system' && <SystemSection />}
@@ -121,6 +168,64 @@ export default function SettingsPage() {
         {activeSection === 'pickup-runners' && <PickupRunnersSection />}
         {activeSection === 'field-permissions' && <FieldPermissionsSection />}
         {activeSection === 'audit-log' && <AuditLogSection />}
+      </div>
+    </div>
+  );
+}
+
+// ── Shared helpers ─────────────────────────────────────────
+function ErrorBanner({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700"
+    >
+      <svg className="h-4 w-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+      </svg>
+      <div className="flex-1 min-w-0">
+        <p className="font-semibold text-red-800">Something went wrong</p>
+        <p className="mt-0.5 break-words">{message}</p>
+      </div>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="shrink-0 rounded-md border border-red-300 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
+        >
+          Retry
+        </button>
+      )}
+    </div>
+  );
+}
+
+function TableRowSkeleton({ cols = 5 }: { cols?: number }) {
+  return (
+    <div className="flex items-center gap-4 px-4 py-3 border-b border-neutral-100 last:border-0">
+      {Array.from({ length: cols }).map((_, i) => (
+        <Skeleton
+          key={i}
+          className={`h-4 ${i === 0 ? 'w-32' : i === 1 ? 'flex-1 min-w-0' : 'w-20'}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+function MobileCardSkeleton() {
+  return (
+    <div className="px-4 py-3 border-b border-neutral-100 last:border-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex-1 min-w-0 space-y-1.5">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-3 w-28" />
+        </div>
+        <Skeleton className="h-5 w-14 rounded-full" />
+      </div>
+      <div className="mt-2 flex items-center gap-2">
+        <Skeleton className="h-4 w-20 rounded-full" />
+        <Skeleton className="h-3 w-24" />
       </div>
     </div>
   );
@@ -144,7 +249,7 @@ function UsersSection() {
   });
   const currentUserId = meData?.data?.id;
 
-  const { data, isLoading, isError } = useQuery<{ success: boolean; data: UserRow[]; error?: string }>({
+  const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: UserRow[]; error?: string }>({
     queryKey: ['settings-users'],
     queryFn: async () => { const res = await fetch('/api/settings/users'); return res.json(); },
   });
@@ -169,24 +274,37 @@ function UsersSection() {
 
   const users = data?.data ?? [];
 
+  const errorMsg = isError
+    ? (error instanceof Error ? error.message : 'Failed to load users')
+    : data?.error ?? null;
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="text-lg font-semibold text-charcoal">User Management</h2>
           <p className="text-xs text-neutral-500 mt-1">{users.length} users registered</p>
         </div>
-        <button onClick={() => setShowAddUser(true)} className="h-9 rounded-lg bg-charcoal px-4 text-xs font-medium text-white hover:bg-neutral-800">+ Add User</button>
+        <button
+          onClick={() => setShowAddUser(true)}
+          className="h-9 shrink-0 rounded-lg bg-charcoal px-4 text-xs font-medium text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
+        >
+          + Add User
+        </button>
       </div>
+
+      {errorMsg && !isLoading && (
+        <ErrorBanner message={errorMsg} onRetry={() => refetch()} />
+      )}
 
       {showAddUser && (
         <div className="card p-5">
           <h3 className="text-sm font-semibold text-charcoal">Add New User</h3>
           <form onSubmit={(e) => { e.preventDefault(); createUser.mutate({ email, fullName, role, password }); }} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div><label className="label-th">Email *</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20" required /></div>
-            <div><label className="label-th">Full Name *</label><input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20" required /></div>
-            <div><label className="label-th">Role *</label><select value={role} onChange={(e) => setRole(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs">{ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}</select></div>
-            <div><label className="label-th">Password *</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} className="mt-1 h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20" required /></div>
+            <div className="min-w-0"><label className="label-th">Email *</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 h-9 w-full min-w-0 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20" required /></div>
+            <div className="min-w-0"><label className="label-th">Full Name *</label><input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="mt-1 h-9 w-full min-w-0 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20" required /></div>
+            <div className="min-w-0"><label className="label-th">Role *</label><select value={role} onChange={(e) => setRole(e.target.value)} className="mt-1 h-9 w-full min-w-0 rounded-lg border border-neutral-200 px-3 text-xs">{ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}</select></div>
+            <div className="min-w-0"><label className="label-th">Password *</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} className="mt-1 h-9 w-full min-w-0 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20" required /></div>
             <div className="sm:col-span-2 lg:col-span-4 flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setShowAddUser(false)}>Cancel</Button>
               <Button type="submit" disabled={createUser.isPending} loading={createUser.isPending}>Create User</Button>
@@ -198,10 +316,19 @@ function UsersSection() {
 
       <div className="card overflow-hidden p-0">
         {isLoading ? (
-          <div className="flex items-center justify-center py-16"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>
-        ) : isError || data?.error ? (
-          <div className="px-6 py-12 text-center text-sm text-red-500">{data?.error ?? 'Access denied'}</div>
-        ) : (
+          <>
+            <div className="hidden md:block" aria-busy="true" aria-label="Loading users">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <TableRowSkeleton key={i} cols={5} />
+              ))}
+            </div>
+            <div className="md:hidden" aria-busy="true" aria-label="Loading users">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <MobileCardSkeleton key={i} />
+              ))}
+            </div>
+          </>
+        ) : errorMsg ? null : (
           <>
             {/* Desktop / Tablet table */}
             <div className="hidden md:block overflow-x-auto">
@@ -260,11 +387,11 @@ function UsersSection() {
                       {u.status}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 mt-1.5">
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ROLE_COLORS[u.role] ?? 'bg-neutral-100 text-neutral-600'}`}>
+                  <div className="flex items-center gap-2 mt-1.5 min-w-0">
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${ROLE_COLORS[u.role] ?? 'bg-neutral-100 text-neutral-600'}`}>
                       {u.role.replace(/_/g, ' ')}
                     </span>
-                    <span className="text-xs text-neutral-400">
+                    <span className="text-xs text-neutral-400 truncate min-w-0">
                       {u.last_login_at ? new Date(u.last_login_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never logged in'}
                     </span>
                   </div>
@@ -658,18 +785,18 @@ function DataSyncSection() {
           <p className="text-xs text-neutral-600 mt-0.5">
             Scan all detailing jobs with &ldquo;Send To Workshop&rdquo; set and create matching Workshop jobs. Safe to re-run.
           </p>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <button
               disabled={syncing !== null}
               onClick={runWorkshopBackfill}
-              className="h-8 rounded-lg bg-charcoal px-3 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
+              className="h-8 rounded-lg bg-charcoal px-3 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
             >
               {syncing === 'workshop-backfill' ? 'Running…' : 'Run Backfill'}
             </button>
             <button
               disabled={syncing !== null}
               onClick={() => setConfirmWipeOpen(true)}
-              className="h-8 rounded-lg border border-red-300 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+              className="h-8 rounded-lg border border-red-300 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
             >
               {syncing === 'workshop-wipe' ? 'Wiping…' : 'Wipe & Resync'}
             </button>
@@ -764,12 +891,17 @@ function FieldPermissionsSection() {
         <p className="text-xs text-neutral-500 mt-1">Control which roles can edit which fields. Unchecked = read-only for that role.</p>
       </div>
 
-      <div className="flex items-center gap-3">
-        <label className="label-th">Role</label>
-        <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)} className="h-8 rounded-lg border border-neutral-200 px-3 text-xs">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <label htmlFor="field-perm-role" className="label-th shrink-0">Role</label>
+        <select
+          id="field-perm-role"
+          value={selectedRole}
+          onChange={(e) => setSelectedRole(e.target.value)}
+          className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none rounded-lg border border-neutral-200 px-3 text-xs"
+        >
           {ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
         </select>
-        {selectedRole === 'super_admin' && <span className="text-xs text-emerald-600 font-medium">Super Admin can edit all fields</span>}
+        {selectedRole === 'super_admin' && <span className="text-xs text-emerald-600 font-medium basis-full sm:basis-auto">Super Admin can edit all fields</span>}
       </div>
 
       {selectedRole !== 'super_admin' && FIELD_MODULES.map((mod) => (
@@ -816,13 +948,14 @@ function AuditLogSection() {
   if (search) params.set('q', search);
   if (moduleFilter) params.set('module', moduleFilter);
 
-  const { data, isLoading } = useQuery<{ success: boolean; data: Record<string, unknown>[]; meta: { total: number; page: number; totalPages: number } }>({
+  const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: Record<string, unknown>[]; meta: { total: number; page: number; totalPages: number } }>({
     queryKey: ['audit-log', search, moduleFilter, page],
     queryFn: async () => { const res = await fetch(`/api/audit?${params}`); return res.json(); },
   });
 
   const logs = data?.data ?? [];
   const meta = data?.meta ?? { total: 0, page: 1, totalPages: 0 };
+  const errorMsg = isError ? (error instanceof Error ? error.message : 'Failed to load audit log') : null;
 
   const ACTION_COLOR: Record<string, string> = { CREATE: 'bg-emerald-100 text-emerald-700', UPDATE: 'bg-amber-100 text-amber-700', DELETE: 'bg-red-100 text-red-700' };
 
@@ -833,19 +966,44 @@ function AuditLogSection() {
         <p className="text-xs text-neutral-500 mt-1">Track all data changes by user</p>
       </div>
 
-      <div className="flex items-center gap-2">
-        <input type="text" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search user, record, field..." className="flex-1 h-8 rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none" />
-        <select value={moduleFilter} onChange={(e) => { setModuleFilter(e.target.value); setPage(1); }} className="h-8 rounded-lg border border-neutral-200 px-2 text-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+          placeholder="Search user, record, field..."
+          className="flex-1 min-w-0 h-9 sm:h-8 rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none"
+        />
+        <select
+          value={moduleFilter}
+          onChange={(e) => { setModuleFilter(e.target.value); setPage(1); }}
+          className="h-9 sm:h-8 w-full sm:w-auto min-w-0 rounded-lg border border-neutral-200 px-2 text-xs"
+        >
           <option value="">All modules</option>
           {['fleet-listing', 'accidents', 'vep', 'obu', 'my-vep', 'vehicle-keys', 'car-track', 'avp', 'recalls', 'cce-assignment', 'fmp', 'lta', 'detailing'].map(m => <option key={m} value={m}>{m}</option>)}
         </select>
-        <span className="text-xs text-neutral-400">{meta.total.toLocaleString()} entries</span>
+        <span className="text-xs text-neutral-400 shrink-0">{meta.total.toLocaleString()} entries</span>
       </div>
+
+      {errorMsg && !isLoading && (
+        <ErrorBanner message={errorMsg} onRetry={() => refetch()} />
+      )}
 
       <div className="card overflow-hidden p-0">
         {isLoading ? (
-          <div className="flex items-center justify-center py-12"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>
-        ) : logs.length === 0 ? (
+          <>
+            <div className="hidden md:block" aria-busy="true" aria-label="Loading audit entries">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <TableRowSkeleton key={i} cols={6} />
+              ))}
+            </div>
+            <div className="md:hidden" aria-busy="true" aria-label="Loading audit entries">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <MobileCardSkeleton key={i} />
+              ))}
+            </div>
+          </>
+        ) : errorMsg ? null : logs.length === 0 ? (
           <div className="p-8 text-center">
             <svg className="h-10 w-10 text-neutral-300 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
             <p className="mt-2 text-sm text-neutral-500">No audit entries yet</p>
@@ -878,44 +1036,46 @@ function AuditLogSection() {
               ))}
             </div>
 
-            {/* Desktop table */}
-            <table className="hidden md:table w-full text-xs">
-              <thead>
-                <tr className="bg-neutral-50/80">
-                  <th className="px-3 py-2 text-left label-th">Time</th>
-                  <th className="px-3 py-2 text-left label-th">User</th>
-                  <th className="px-3 py-2 text-left label-th">Action</th>
-                  <th className="px-3 py-2 text-left label-th">Module</th>
-                  <th className="px-3 py-2 text-left label-th">Record</th>
-                  <th className="px-3 py-2 text-left label-th">Field</th>
-                  <th className="px-3 py-2 text-left label-th">New Value</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100">
-                {logs.map((log) => (
-                  <tr key={String(log.id)} className="hover:bg-neutral-50/50">
-                    <td className="px-3 py-2 text-neutral-500 whitespace-nowrap">{new Date(String(log.created_at)).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
-                    <td className="px-3 py-2 font-medium text-charcoal">{String(log.user_name)}</td>
-                    <td className="px-3 py-2"><span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${ACTION_COLOR[String(log.action)] || 'bg-neutral-100'}`}>{String(log.action)}</span></td>
-                    <td className="px-3 py-2 text-neutral-600">{String(log.module)}</td>
-                    <td className="px-3 py-2 text-neutral-500 font-mono text-xs max-w-[120px] truncate" title={String(log.record_id)}>{String(log.record_id).substring(0, 16)}</td>
-                    <td className="px-3 py-2 text-neutral-600">{String(log.field_name || '—')}</td>
-                    <td className="px-3 py-2 text-neutral-700 max-w-[200px] truncate" title={String(log.new_value || '')}>{String(log.new_value || '—')}</td>
+            {/* Desktop / Tablet table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-neutral-50/80">
+                    <th className="px-3 py-2 text-left label-th whitespace-nowrap">Time</th>
+                    <th className="px-3 py-2 text-left label-th whitespace-nowrap">User</th>
+                    <th className="px-3 py-2 text-left label-th whitespace-nowrap">Action</th>
+                    <th className="px-3 py-2 text-left label-th whitespace-nowrap">Module</th>
+                    <th className="px-3 py-2 text-left label-th whitespace-nowrap">Record</th>
+                    <th className="px-3 py-2 text-left label-th whitespace-nowrap">Field</th>
+                    <th className="px-3 py-2 text-left label-th whitespace-nowrap">New Value</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {logs.map((log) => (
+                    <tr key={String(log.id)} className="hover:bg-neutral-50/50">
+                      <td className="px-3 py-2 text-neutral-500 whitespace-nowrap">{new Date(String(log.created_at)).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                      <td className="px-3 py-2 font-medium text-charcoal whitespace-nowrap">{String(log.user_name)}</td>
+                      <td className="px-3 py-2"><span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${ACTION_COLOR[String(log.action)] || 'bg-neutral-100'}`}>{String(log.action)}</span></td>
+                      <td className="px-3 py-2 text-neutral-600 whitespace-nowrap">{String(log.module)}</td>
+                      <td className="px-3 py-2 text-neutral-500 font-mono text-xs max-w-[120px] truncate" title={String(log.record_id)}>{String(log.record_id).substring(0, 16)}</td>
+                      <td className="px-3 py-2 text-neutral-600 whitespace-nowrap">{String(log.field_name || '—')}</td>
+                      <td className="px-3 py-2 text-neutral-700 max-w-[200px] truncate" title={String(log.new_value || '')}>{String(log.new_value || '—')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </div>
 
       {meta.totalPages > 1 && (
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-neutral-500">{((page - 1) * 50) + 1}–{Math.min(page * 50, meta.total)} of {meta.total}</p>
           <div className="flex items-center gap-2">
-            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs disabled:opacity-40 hover:bg-neutral-50">Prev</button>
+            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal">Prev</button>
             <span className="text-xs text-neutral-500">{page}/{meta.totalPages}</span>
-            <button onClick={() => setPage(p => Math.min(meta.totalPages, p + 1))} disabled={page >= meta.totalPages} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs disabled:opacity-40 hover:bg-neutral-50">Next</button>
+            <button onClick={() => setPage(p => Math.min(meta.totalPages, p + 1))} disabled={page >= meta.totalPages} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal">Next</button>
           </div>
         </div>
       )}
@@ -935,7 +1095,7 @@ function PickupRunnersSection() {
   const [newName, setNewName] = useState('');
   const [confirmRemove, setConfirmRemove] = useState<RunnerRow | null>(null);
 
-  const { data, isLoading, isError } = useQuery<{ success: boolean; data: RunnerRow[]; error?: string }>({
+  const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: RunnerRow[]; error?: string }>({
     queryKey: ['pickup-runners'],
     queryFn: async () => {
       const res = await fetch('/api/settings/pickup-runners');
@@ -974,6 +1134,9 @@ function PickupRunnersSection() {
   });
 
   const runners = data?.data ?? [];
+  const errorMsg = isError
+    ? (error instanceof Error ? error.message : 'Failed to load runners')
+    : data?.error ?? null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -991,9 +1154,13 @@ function PickupRunnersSection() {
         </p>
       </div>
 
+      {errorMsg && !isLoading && (
+        <ErrorBanner message={errorMsg} onRetry={() => refetch()} />
+      )}
+
       <form onSubmit={handleSubmit} className="card p-4">
         <label htmlFor="runner-new" className="label-th block mb-1">Add runner</label>
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2">
           <input
             id="runner-new"
             type="text"
@@ -1001,7 +1168,7 @@ function PickupRunnersSection() {
             onChange={(e) => setNewName(e.target.value)}
             placeholder="e.g. Kumar"
             maxLength={100}
-            className="flex-1 h-9 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+            className="flex-1 min-w-0 h-9 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
           />
           <Button
             type="submit"
@@ -1018,37 +1185,57 @@ function PickupRunnersSection() {
 
       <div className="card overflow-hidden p-0">
         {isLoading ? (
-          <div className="flex items-center justify-center py-16">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+          <div aria-busy="true" aria-label="Loading runners">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <TableRowSkeleton key={i} cols={2} />
+            ))}
           </div>
-        ) : isError || data?.error ? (
-          <div className="px-6 py-12 text-center text-sm text-red-500">{data?.error ?? 'Failed to load'}</div>
-        ) : runners.length === 0 ? (
+        ) : errorMsg ? null : runners.length === 0 ? (
           <div className="px-6 py-12 text-center text-sm text-neutral-400">No runners yet. Add one above.</div>
         ) : (
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="bg-neutral-50/80">
-                <th className="px-4 py-3 text-left label-th">Name</th>
-                <th className="px-4 py-3 text-right label-th w-24">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
+          <>
+            {/* Mobile list (<md) */}
+            <ul className="md:hidden divide-y divide-neutral-100">
               {runners.map((r) => (
-                <tr key={r.id} className="hover:bg-neutral-50/50">
-                  <td className="px-4 py-2.5 font-semibold text-charcoal">{r.name}</td>
-                  <td className="px-4 py-2.5 text-right">
-                    <button
-                      onClick={() => setConfirmRemove(r)}
-                      className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
-                    >
-                      Remove
-                    </button>
-                  </td>
-                </tr>
+                <li key={r.id} className="flex items-center gap-3 px-4 py-3">
+                  <span className="flex-1 min-w-0 truncate text-sm font-semibold text-charcoal">{r.name}</span>
+                  <button
+                    onClick={() => setConfirmRemove(r)}
+                    className="shrink-0 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
+                  >
+                    Remove
+                  </button>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+
+            {/* Desktop / tablet table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-neutral-50/80">
+                    <th className="px-4 py-3 text-left label-th">Name</th>
+                    <th className="px-4 py-3 text-right label-th w-24">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {runners.map((r) => (
+                    <tr key={r.id} className="hover:bg-neutral-50/50">
+                      <td className="px-4 py-2.5 font-semibold text-charcoal">{r.name}</td>
+                      <td className="px-4 py-2.5 text-right">
+                        <button
+                          onClick={() => setConfirmRemove(r)}
+                          className="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

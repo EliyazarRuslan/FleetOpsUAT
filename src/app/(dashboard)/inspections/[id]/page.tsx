@@ -11,6 +11,7 @@ import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
 import Spinner from '@/components/ui/spinner';
+import EmptyState from '@/components/ui/EmptyState';
 import PhotoCapture from '@/components/inspection/PhotoCapture';
 import SignatureCanvas from '@/components/inspection/SignatureCanvas';
 import StarRating from '@/components/inspection/StarRating';
@@ -153,8 +154,12 @@ export default function InspectionDetailPage() {
   const params = useParams();
   const id = Number(params.id);
 
+  // Explicit load state machine. Prevents spinner-forever bugs by
+  // distinguishing error, 404, timeout, and success from the initial
+  // loading state. Never overlap spinner with a terminal state.
+  type LoadStatus = 'loading' | 'success' | 'error' | 'notFound' | 'timeout';
   const [data, setData] = useState<InspectionData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<LoadStatus>('loading');
   const [error, setError] = useState('');
   const [activeSection, setActiveSection] = useState('photos');
   const [submitting, setSubmitting] = useState(false);
@@ -166,24 +171,78 @@ export default function InspectionDetailPage() {
   const saveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const pendingUpdatesRef = useRef<Partial<InspectionData>>({});
 
+  // Track the in-flight fetch so Retry can cancel a stuck request
+  // and the soft-timeout handler can surface a timeout UI without
+  // leaving the underlying fetch dangling.
+  const abortRef = useRef<AbortController | null>(null);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+
   const fetchData = useCallback(async () => {
+    // Cancel any previous attempt before starting a new one.
+    if (abortRef.current) abortRef.current.abort();
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setStatus('loading');
+    setError('');
+
+    // Soft 10s timeout: if the fetch hasn't resolved, show the
+    // timeout UI and abort the network request so the browser
+    // stops waiting on an unresponsive endpoint.
+    timeoutRef.current = setTimeout(() => {
+      controller.abort();
+      setStatus('timeout');
+    }, 10_000);
+
+    if (!Number.isFinite(id) || id <= 0) {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      setStatus('notFound');
+      return;
+    }
+
     try {
-      const res = await fetch(`/api/inspections/${id}`);
-      const json = await res.json();
-      if (json.success) {
-        setData(json.data);
-      } else {
-        setError('Failed to load inspection');
+      const res = await fetch(`/api/inspections/${id}`, { signal: controller.signal });
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+
+      if (res.status === 404) {
+        setStatus('notFound');
+        return;
       }
-    } catch {
-      setError('Network error');
-    } finally {
-      setLoading(false);
+      if (!res.ok) {
+        setError(`Request failed (${res.status})`);
+        setStatus('error');
+        return;
+      }
+      const json = await res.json();
+      if (!json?.success) {
+        setError(json?.error || 'Failed to load inspection');
+        setStatus('error');
+        return;
+      }
+      if (!json.data) {
+        setStatus('notFound');
+        return;
+      }
+      setData(json.data);
+      setStatus('success');
+    } catch (err: unknown) {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      // AbortError is expected when the soft-timeout fires or when
+      // a new fetch supersedes this one — don't clobber that state.
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setError(err instanceof Error ? err.message : 'Network error');
+      setStatus('error');
     }
   }, [id]);
 
   useEffect(() => {
     fetchData();
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
   }, [fetchData]);
 
   // Auto-save checklist fields (debounced). Accumulate all pending
@@ -240,23 +299,98 @@ export default function InspectionDetailPage() {
     }
   };
 
-  // --- Loading / Error states ---
-  if (loading) {
+  // --- Loading / Error / 404 / Timeout / Empty states ---
+  if (status === 'loading') {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div className="flex items-center justify-center h-64" role="status" aria-label="Loading inspection">
         <Spinner size="lg" />
       </div>
     );
   }
 
-  if (error || !data) {
+  if (status === 'timeout') {
     return (
-      <div className="text-center py-12">
-        <p className="text-[15px] font-medium text-neutral-500 mb-4">{error || 'Inspection not found'}</p>
-        <Link href="/inspections" className="text-primary hover:underline">
-          Back to Inspections
-        </Link>
-      </div>
+      <EmptyState
+        tone="error"
+        title="This is taking longer than expected"
+        description="The server didn't respond in time. Check your connection and try again."
+        action={
+          <div className="flex gap-2 justify-center">
+            <Link href="/inspections">
+              <Button variant="ghost" size="sm">Back to Inspections</Button>
+            </Link>
+            <Button size="sm" onClick={() => fetchData()}>Retry</Button>
+          </div>
+        }
+      />
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <EmptyState
+        tone="error"
+        title="Failed to load inspection"
+        description={error || 'Something went wrong while loading this inspection.'}
+        action={
+          <div className="flex gap-2 justify-center">
+            <Link href="/inspections">
+              <Button variant="ghost" size="sm">Back to Inspections</Button>
+            </Link>
+            <Button size="sm" onClick={() => fetchData()}>Retry</Button>
+          </div>
+        }
+      />
+    );
+  }
+
+  if (status === 'notFound' || !data) {
+    return (
+      <EmptyState
+        title="Inspection not found"
+        description="This inspection may have been deleted or the link is invalid."
+        action={
+          <Link href="/inspections">
+            <Button size="sm">Back to Inspections</Button>
+          </Link>
+        }
+      />
+    );
+  }
+
+  // Data loaded but contains no meaningful fields — surface a placeholder
+  // instead of rendering an empty inspection shell.
+  const hasAnyFieldValue =
+    data.photos.length > 0 ||
+    data.damages.length > 0 ||
+    !!data.exterior_condition ||
+    !!data.interior_condition ||
+    !!data.functionality_check ||
+    !!data.tire_condition ||
+    !!data.safety_equipment ||
+    data.cleanliness_interior != null ||
+    data.cleanliness_exterior != null ||
+    !!data.smell_condition ||
+    !!data.fuel_level ||
+    data.mileage_reading != null ||
+    !!data.overall_notes ||
+    !!data.inspector_signature ||
+    !!data.customer_signature;
+
+  const isEmptyInspection =
+    !data.vehicle_assetnum && !data.vehicle_regno && !data.inspection_type && !hasAnyFieldValue;
+
+  if (isEmptyInspection) {
+    return (
+      <EmptyState
+        title="No inspection data yet"
+        description="This inspection record has no fields filled in."
+        action={
+          <Link href="/inspections">
+            <Button size="sm">Back to Inspections</Button>
+          </Link>
+        }
+      />
     );
   }
 
