@@ -19,6 +19,7 @@ interface Customer {
   earliestStart: string | null;
   latestEnd: string | null;
   salesman: string | null;
+  assetRegistrationNos: string | null;
 }
 
 interface Agreement {
@@ -42,10 +43,17 @@ interface Agreement {
   thirdPartyDamage: number | null;
   thirdPartyExcess: number | null;
   ownDamageExcess: number | null;
+  malaysiaExcess: number | null;
+  windscreenExcess: number | null;
   airsideInsurance: string | null;
   collisionDamage: string | null;
   personalAccidentInsurance: string | null;
   gstRate: number | null;
+  vehicleModel: string | null;
+  vehicleType: string | null;
+  vehicleClass: string | null;
+  vehicleLocation: string | null;
+  assetRegistrationNo: string | null;
 }
 
 function fmtDate(v: string | null) {
@@ -84,7 +92,21 @@ function AgreementDetail({ code }: { code: string }) {
               {a.billCycle && <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-xs font-semibold text-indigo-700">{a.billCycle}</span>}
             </div>
           </div>
-          <div className="px-4 py-3">
+          <div className="px-4 py-3 space-y-3">
+            {/* Vehicle Information */}
+            {(a.assetNum || a.assetRegistrationNo || a.vehicleModel || a.vehicleType || a.vehicleClass || a.vehicleLocation) && (
+              <div className="rounded-md border border-neutral-200 bg-neutral-50/50 px-3 py-2">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-neutral-500 mb-1.5">Vehicle Information</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-6 gap-y-2 text-xs">
+                  <div><span className="text-xs text-neutral-500">Vehicle No</span><p className="text-charcoal mt-0.5 font-mono font-semibold">{a.assetNum || '—'}</p></div>
+                  <div><span className="text-xs text-neutral-500">Reg No</span><p className="text-charcoal mt-0.5 font-mono font-semibold">{a.assetRegistrationNo || '—'}</p></div>
+                  <div><span className="text-xs text-neutral-500">Model</span><p className="text-charcoal mt-0.5">{a.vehicleModel || '—'}</p></div>
+                  <div><span className="text-xs text-neutral-500">Type</span><p className="text-charcoal mt-0.5">{a.vehicleType || '—'}</p></div>
+                  <div><span className="text-xs text-neutral-500">Class</span><p className="text-charcoal mt-0.5">{a.vehicleClass || '—'}</p></div>
+                  <div><span className="text-xs text-neutral-500">Location</span><p className="text-charcoal mt-0.5">{a.vehicleLocation || '—'}</p></div>
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-2 text-xs">
               {/* Billing */}
               <div><span className="text-xs text-neutral-500">Period of Hire</span><p className="text-charcoal mt-0.5">{a.periodOfHire ? `${a.periodOfHire} months` : '—'}</p></div>
@@ -104,12 +126,13 @@ function AgreementDetail({ code }: { code: string }) {
               <div><span className="text-xs text-neutral-500">3rd Party Damage</span><p className="text-charcoal mt-0.5">{fmtMoney(a.thirdPartyDamage)}</p></div>
               <div><span className="text-xs text-neutral-500">3rd Party Excess</span><p className="text-charcoal mt-0.5">{fmtMoney(a.thirdPartyExcess)}</p></div>
               <div><span className="text-xs text-neutral-500">Own Damage Excess</span><p className="text-charcoal mt-0.5 font-semibold">{fmtMoney(a.ownDamageExcess)}</p></div>
+              <div><span className="text-xs text-neutral-500">Malaysia Excess</span><p className="text-charcoal mt-0.5">{fmtMoney(a.malaysiaExcess)}</p></div>
+              <div><span className="text-xs text-neutral-500">Windscreen Excess</span><p className="text-charcoal mt-0.5">{fmtMoney(a.windscreenExcess)}</p></div>
               <div><span className="text-xs text-neutral-500">Airside Insurance</span><p className="text-charcoal mt-0.5">{a.airsideInsurance || '—'}</p></div>
               <div><span className="text-xs text-neutral-500">Collision Damage</span><p className="text-charcoal mt-0.5">{a.collisionDamage || '—'}</p></div>
               <div><span className="text-xs text-neutral-500">Personal Accident</span><p className="text-charcoal mt-0.5">{a.personalAccidentInsurance || '—'}</p></div>
               {/* Meta */}
-              {a.assetNum && <div><span className="text-xs text-neutral-500">Asset</span><p className="text-charcoal mt-0.5 font-mono">{a.assetNum}</p></div>}
-              {a.salesman && <div><span className="text-xs text-neutral-500">Salesman</span><p className="text-charcoal mt-0.5">{a.salesman}</p></div>}
+              {a.salesman && <div><span className="text-xs text-neutral-500">Salesperson</span><p className="text-charcoal mt-0.5">{a.salesman}</p></div>}
             </div>
           </div>
         </div>
@@ -194,7 +217,7 @@ export default function CustomersPage() {
                   {isExpanded && (
                     <div className="border-t border-neutral-200 bg-white px-4 py-4 space-y-3">
                       <div className="grid grid-cols-2 gap-3 text-xs">
-                        <div><span className="text-neutral-500">Salesman</span><p className="text-charcoal mt-0.5">{c.salesman || '—'}</p></div>
+                        <div><span className="text-neutral-500">Salesperson</span><p className="text-charcoal mt-0.5">{c.salesman || '—'}</p></div>
                         <div><span className="text-neutral-500">Agreements</span><p className="text-charcoal mt-0.5 font-semibold">{c.agreementCount}</p></div>
                         <div><span className="text-neutral-500">First Contract</span><p className="text-charcoal mt-0.5">{fmtDate(c.earliestStart)}</p></div>
                         <div><span className="text-neutral-500">Latest End</span><p className="text-charcoal mt-0.5">{fmtDate(c.latestEnd)}</p></div>
@@ -221,9 +244,10 @@ export default function CustomersPage() {
               <thead>
                 <tr className="bg-neutral-50/80">
                   <th className="px-4 py-3 text-left label-th">Customer Name</th>
+                  <th className="px-4 py-3 text-left label-th">Reg No</th>
                   <th className="px-4 py-3 text-left label-th">Code</th>
                   <th className="px-4 py-3 text-left label-th">Agreements</th>
-                  <th className="px-4 py-3 text-left label-th">Salesman</th>
+                  <th className="px-4 py-3 text-left label-th">Salesperson</th>
                   <th className="px-4 py-3 text-left label-th">Contract End</th>
                 </tr>
               </thead>
@@ -243,6 +267,7 @@ export default function CustomersPage() {
                             <span className="font-semibold text-charcoal">{c.name || '—'}</span>
                           </span>
                         </td>
+                        <td className="px-4 py-2.5 font-mono text-xs text-neutral-600 max-w-[240px] truncate" title={c.assetRegistrationNos || ''}>{c.assetRegistrationNos || '—'}</td>
                         <td className="px-4 py-2.5 font-mono text-xs text-neutral-500">{c.code}</td>
                         <td className="px-4 py-2.5">
                           <span className="inline-block rounded-md bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">{c.agreementCount}</span>
@@ -253,7 +278,7 @@ export default function CustomersPage() {
 
                       {isExpanded && (
                         <tr>
-                          <td colSpan={5} className="p-0">
+                          <td colSpan={6} className="p-0">
                             <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
                               <div className="grid gap-4 lg:grid-cols-3">
                                 {/* Customer Info — 1 col */}
@@ -267,7 +292,7 @@ export default function CustomersPage() {
                                     <div><span className="text-xs text-neutral-500">Address</span><p className="text-neutral-700 mt-0.5">{c.address || '—'}</p></div>
                                     <div><span className="text-xs text-neutral-500">Phone</span><p className="text-neutral-700 mt-0.5">{c.phone || '—'}</p></div>
                                     <div><span className="text-xs text-neutral-500">Email</span><p className="text-neutral-700 mt-0.5">{c.email || '—'}</p></div>
-                                    <div><span className="text-xs text-neutral-500">Salesman</span><p className="text-neutral-700 mt-0.5">{c.salesman || '—'}</p></div>
+                                    <div><span className="text-xs text-neutral-500">Salesperson</span><p className="text-neutral-700 mt-0.5">{c.salesman || '—'}</p></div>
                                     <div><span className="text-xs text-neutral-500">First Contract</span><p className="text-neutral-700 mt-0.5">{fmtDate(c.earliestStart)}</p></div>
                                     <div><span className="text-xs text-neutral-500">Latest End</span><p className="text-neutral-700 mt-0.5">{fmtDate(c.latestEnd)}</p></div>
                                   </div>

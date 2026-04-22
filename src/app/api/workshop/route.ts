@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { db } from '@/server/db';
+import { getPool, sql } from '@/lib/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { z } from 'zod';
 
@@ -182,7 +183,11 @@ export async function PATCH(request: NextRequest) {
     // Validate status transition
     if (parsed.data.status) {
       const allowed = WS_STATUS_TRANSITIONS[existing.status] ?? [];
-      if (!allowed.includes(parsed.data.status)) {
+      // Allow direct CHECK_IN/PENDING → COMPLETED for ACCIDENT_REPAIR (quick close from Accidents flow).
+      const isAccidentFastClose = parsed.data.status === 'COMPLETED'
+        && existing.repairType === 'ACCIDENT_REPAIR'
+        && ['CHECK_IN', 'PENDING', 'ONGOING', 'ADDITIONAL_QUOTE'].includes(existing.status);
+      if (!allowed.includes(parsed.data.status) && !isAccidentFastClose) {
         return NextResponse.json(
           { success: false, error: `Cannot transition from ${existing.status} to ${parsed.data.status}` },
           { status: 400 },
@@ -205,6 +210,27 @@ export async function PATCH(request: NextRequest) {
         actorUserId: user.userId,
         notes: `Workshop completed: ${existing.workshopName}`,
       }).catch(() => {});
+
+      // For accident repairs, flip matching fc_accident_cases.section to
+      // 'Repair Completed' so the case flows into the Repair Completed module.
+      if (existing.repairType === 'ACCIDENT_REPAIR') {
+        try {
+          const vehicle = await db.vehicle.findUnique({ where: { id: existing.vehicleId }, select: { vehicleNumber: true } });
+          const vn = vehicle?.vehicleNumber;
+          if (vn) {
+            const pool = await getPool();
+            await pool.request()
+              .input('vn', sql.VarChar(50), vn)
+              .query(`
+                UPDATE fc_accident_cases
+                SET section = 'Repair Completed', updated_at = GETDATE()
+                WHERE vehicle_number = @vn AND (section IS NULL OR section <> 'Repair Completed')
+              `);
+          }
+        } catch (err) {
+          console.warn('Accident case section sync failed:', err);
+        }
+      }
     }
 
     return NextResponse.json({ success: true, data: updated });

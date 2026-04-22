@@ -160,8 +160,11 @@ export default function InspectionDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
-  // Debounce timer ref
+  // Debounce timer + pending updates buffer. Without buffering, rapid
+  // field clicks would overwrite each other because each autoSave call
+  // clears the previous timer with a new single-field payload.
   const saveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const pendingUpdatesRef = useRef<Partial<InspectionData>>({});
 
   const fetchData = useCallback(async () => {
     try {
@@ -183,16 +186,22 @@ export default function InspectionDetailPage() {
     fetchData();
   }, [fetchData]);
 
-  // Auto-save checklist fields (debounced)
+  // Auto-save checklist fields (debounced). Accumulate all pending
+  // updates in a ref so rapid field changes flush together instead of
+  // clobbering each other when the debounce timer resets.
   const autoSave = useCallback(
     (updates: Partial<InspectionData>) => {
+      pendingUpdatesRef.current = { ...pendingUpdatesRef.current, ...updates };
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(async () => {
+        const payload = pendingUpdatesRef.current;
+        pendingUpdatesRef.current = {};
+        if (Object.keys(payload).length === 0) return;
         try {
           await fetch(`/api/inspections/${id}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(updates),
+            body: JSON.stringify(payload),
           });
         } catch {
           // Silently fail - data persists locally
@@ -202,12 +211,15 @@ export default function InspectionDetailPage() {
     [id]
   );
 
-  const updateField = <K extends keyof InspectionData>(field: K, value: InspectionData[K]) => {
-    if (!data) return;
-    const updated = { ...data, [field]: value };
-    setData(updated);
-    autoSave({ [field]: value });
-  };
+  // Functional setter avoids stale-closure bugs when users click rapidly
+  // (e.g. toggling multiple checklist items before React re-renders).
+  const updateField = useCallback(
+    <K extends keyof InspectionData>(field: K, value: InspectionData[K]) => {
+      setData((prev) => (prev ? { ...prev, [field]: value } : prev));
+      autoSave({ [field]: value });
+    },
+    [autoSave],
+  );
 
   // --- Submit ---
   const handleSubmit = async () => {

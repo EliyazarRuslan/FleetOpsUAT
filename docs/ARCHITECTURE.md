@@ -969,6 +969,44 @@ PUBLIC_API_RATE_LIMIT_PER_MINUTE=60
 
 ---
 
+## Mobile App Integration
+
+FleetOps ships a companion Android app (`mobile/`, package `com.goldbell.fleetops`) that drives the breakdown-activation workflow from the field. It authenticates against a separate `MobileUser` table (isolated from the web `users` table) and exchanges a long-lived JWT with the backend. Push is delivered via Firebase Cloud Messaging from the web breakdown flow to every registered device whose email matches the assignee.
+
+New backend surface (all live under `/api/mobile/*`):
+
+| Endpoint                                             | Purpose                                          |
+| ---------------------------------------------------- | ------------------------------------------------ |
+| `POST /api/mobile/auth/login`                        | Email/password → 30-day mobile JWT               |
+| `POST /api/mobile/devices/register`                  | Upsert FCM token per `(mobileUserId, deviceId)`  |
+| `GET /api/mobile/assignments`                        | Open breakdowns for the caller's matching web user |
+| `POST /api/mobile/breakdown-reports`                 | 27-field Jotform-derived breakdown report (idempotent via `clientReportId`) |
+| `POST /api/mobile/breakdown-reports/{id}/photos`     | Attach a photo (multipart, ≤10 MB)               |
+
+Supporting modules:
+
+- `src/lib/mobile-auth.ts` — mobile-scoped JWT signer/verifier (`MOBILE_JWT_SECRET`, falls back to `JWT_SECRET`).
+- `src/server/fcm.ts` — lazy firebase-admin bridge; no-op when creds or package are missing.
+- `src/app/api/breakdowns/route.ts` — after a new breakdown is persisted, pushes `breakdown.assigned` to the assignee's devices in a fire-and-forget block.
+
+New Prisma models: `MobileUser`, `MobileDevice`, `BreakdownReport`, `BreakdownReportPhoto` (see `prisma/schema.prisma`).
+
+Detailed references:
+
+- [`docs/MOBILE_APP.md`](./MOBILE_APP.md) — Android app overview, build steps, auth / push / offline flows, the full 27-field Jotform ↔ Android ↔ DB mapping table.
+- [`docs/FCM_SETUP.md`](./FCM_SETUP.md) — Firebase project creation, Android registration, service-account provisioning, backend env wiring, verification, and troubleshooting.
+- [`docs/MOBILE_API.md`](./MOBILE_API.md) — request/response contract for all five mobile endpoints with examples and error codes.
+
+New environment variables (see [Appendix](#15-appendix-environment-variables)):
+
+```env
+MOBILE_JWT_SECRET=
+FCM_SERVICE_ACCOUNT_JSON=
+FCM_SERVICE_ACCOUNT_PATH=
+```
+
+---
+
 ## Document History
 
 | Version | Date | Author | Changes |

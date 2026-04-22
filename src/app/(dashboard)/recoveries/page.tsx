@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, useId } from 'react';
+import { useState, useId, useEffect } from 'react';
 import PromptDialog from '@/components/ui/PromptDialog';
 import PageHeader from '@/components/ui/PageHeader';
 import PhotoUpload from '@/components/ui/PhotoUpload';
@@ -75,6 +75,8 @@ export default function RecoveriesPage() {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [towVendor, setTowVendor] = useState('');
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupWarn, setLookupWarn] = useState('');
   const queryClient = useQueryClient();
   const recVehicleId = useId();
   const recSeverityId = useId();
@@ -93,6 +95,33 @@ export default function RecoveriesPage() {
     },
     refetchInterval: 15_000,
   });
+
+  // Auto-populate Customer Name from /api/fleet/vehicle-lookup when plate changes.
+  useEffect(() => {
+    if (!showReport) return;
+    const vn = vehicleNumber.trim();
+    if (!vn) { setLookupWarn(''); setLookupLoading(false); return; }
+    let cancelled = false;
+    setLookupLoading(true);
+    setLookupWarn('');
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/fleet/vehicle-lookup?vehicleNumber=${encodeURIComponent(vn)}`);
+        const json = await res.json();
+        if (cancelled) return;
+        if (json?.success && json.data?.customer) {
+          setCustomerName(json.data.customer);
+        } else {
+          setLookupWarn('No customer found — you can enter manually.');
+        }
+      } catch {
+        if (!cancelled) setLookupWarn('Lookup failed — enter manually.');
+      } finally {
+        if (!cancelled) setLookupLoading(false);
+      }
+    }, 400);
+    return () => { cancelled = true; clearTimeout(t); setLookupLoading(false); };
+  }, [vehicleNumber, showReport]);
 
   const reportMutation = useMutation({
     mutationFn: async (payload: Record<string, unknown>) => {
@@ -162,14 +191,20 @@ export default function RecoveriesPage() {
             }}
             className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
           >
-            <Input id={recVehicleId} label="Vehicle Plate" required type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" />
+            <div>
+              <Input id={recVehicleId} label="Vehicle Plate" required type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" />
+              {lookupLoading && <p className="mt-1 text-xs text-neutral-500 flex items-center gap-1"><span className="h-3 w-3 animate-spin rounded-full border-2 border-neutral-400 border-t-transparent" /> Looking up…</p>}
+            </div>
             <Select id={recSeverityId} label="Severity" value={severity} onChange={(e) => setSeverity(e.target.value)} options={[{ label: 'Normal', value: 'NORMAL' }, { label: 'High', value: 'HIGH' }, { label: 'Critical', value: 'CRITICAL' }]} />
             <Input id={recLocationId} label="Location" type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Tuas Checkpoint" />
             <Input id={recTowVendorId} label="Tow Vendor" type="text" value={towVendor} onChange={(e) => setTowVendor(e.target.value)} placeholder="e.g. Fast Tow" />
             <div className="sm:col-span-2">
               <Input id={recSummaryId} label="What Happened?" required type="text" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Brief description of the breakdown" />
             </div>
-            <Input id={recCustomerNameId} label="Customer Name" type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="e.g. John Tan" />
+            <div>
+              <Input id={recCustomerNameId} label="Customer Name" type="text" value={customerName} readOnly placeholder={vehicleNumber ? 'Auto-populated from plate' : 'Enter vehicle plate first'} />
+              {lookupWarn && <p className="mt-1 text-xs text-amber-600">{lookupWarn}</p>}
+            </div>
             <Input id={recCustomerPhoneId} label="Customer Phone" type="text" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="e.g. 91234567" />
             <div className="sm:col-span-2 flex items-center gap-4">
               <label htmlFor={recTowRequiredId} className="min-h-[44px] flex items-center gap-3 cursor-pointer text-sm font-medium text-neutral-700 select-none">

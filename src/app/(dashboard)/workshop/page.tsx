@@ -45,6 +45,21 @@ const STATUS_TRANSITIONS: Record<string, { value: string; label: string }[]> = {
   ADDITIONAL_QUOTE: [{ value: 'ONGOING', label: 'Resume Repair' }],
 };
 
+// For ACCIDENT_REPAIR jobs, expose a direct "Repair Completed" action at any
+// active status — on transition to COMPLETED the workshop PATCH also flips the
+// matching accident case section to 'Repair Completed'.
+function transitionsFor(job: WorkshopJob): { value: string; label: string }[] {
+  const base = STATUS_TRANSITIONS[job.status] ?? [];
+  if (job.repairType === 'ACCIDENT_REPAIR' && ['CHECK_IN', 'PENDING', 'ONGOING', 'ADDITIONAL_QUOTE'].includes(job.status)) {
+    const hasCompleted = base.some((t) => t.value === 'COMPLETED');
+    const extra = hasCompleted ? [] : [{ value: 'COMPLETED', label: 'Repair Completed' }];
+    // Also rename the default 'Mark Complete' → 'Repair Completed' for accident repairs
+    const relabeled = base.map((t) => t.value === 'COMPLETED' ? { ...t, label: 'Repair Completed' } : t);
+    return [...relabeled, ...extra];
+  }
+  return base;
+}
+
 const REPAIR_TYPES = [
   { value: 'SERVICING', label: 'Servicing' },
   { value: 'ACCIDENT_REPAIR', label: 'Accident Repair' },
@@ -260,7 +275,7 @@ export default function WorkshopPage() {
                       <td className="px-4 py-3"><span className={`text-sm font-medium ${j.daysInWorkshop >= 7 ? 'text-red-600' : j.daysInWorkshop >= 3 ? 'text-amber-600' : 'text-neutral-600'}`}>{j.daysInWorkshop}d</span></td>
                       <td className="px-4 py-3 text-xs text-neutral-500">{j.estimatedReadyAt ? new Date(j.estimatedReadyAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' }) : '—'}</td>
                       <td className="px-4 py-3 text-xs">{j.quotationAmount ? `$${j.quotationAmount.toLocaleString()}` : '—'}{j.quotationStatus && <span className={`ml-1 rounded px-1 py-0.5 text-xs ${j.quotationStatus === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' : j.quotationStatus === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>{j.quotationStatus}</span>}</td>
-                      <td className="px-4 py-3">{(STATUS_TRANSITIONS[j.status] ?? []).length > 0 && <Select aria-label="Change status" value="" onChange={(e) => { if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } }); }} options={[{ label: 'Action...', value: '' }, ...(STATUS_TRANSITIONS[j.status] ?? []).map((t) => ({ label: t.label, value: t.value }))]} />}</td>
+                      <td className="px-4 py-3">{(() => { const ts = transitionsFor(j); return ts.length > 0 && <Select aria-label="Change status" value="" onChange={(e) => { if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } }); }} options={[{ label: 'Action...', value: '' }, ...ts.map((t) => ({ label: t.label, value: t.value }))]} />; })()}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -284,13 +299,13 @@ export default function WorkshopPage() {
                     <span className={j.daysInWorkshop >= 7 ? 'text-red-600 font-medium' : j.daysInWorkshop >= 3 ? 'text-amber-600' : ''}>{j.daysInWorkshop}d</span>
                     {j.quotationAmount && <span>${j.quotationAmount.toLocaleString()}</span>}
                   </div>
-                  {(STATUS_TRANSITIONS[j.status] ?? []).length > 0 && (
+                  {(() => { const ts = transitionsFor(j); return ts.length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-1">
-                      {(STATUS_TRANSITIONS[j.status] ?? []).map((t) => (
+                      {ts.map((t) => (
                         <Button key={t.value} variant="outline" size="sm" onClick={() => updateMutation.mutate({ id: j.id, payload: { status: t.value } })}>{t.label}</Button>
                       ))}
                     </div>
-                  )}
+                  ); })()}
                 </div>
               ))}
             </div>

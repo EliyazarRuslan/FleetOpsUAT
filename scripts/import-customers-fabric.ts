@@ -105,6 +105,17 @@ async function main() {
   // Connect to local DB
   const local = await getLocalPool();
 
+  // Ensure new agreement columns exist (idempotent).
+  await local.request().batch(`
+    IF COL_LENGTH('fc_agreements', 'malaysia_excess') IS NULL
+      ALTER TABLE fc_agreements ADD malaysia_excess DECIMAL(12, 2) NULL;
+    IF COL_LENGTH('fc_agreements', 'windscreen_excess') IS NULL
+      ALTER TABLE fc_agreements ADD windscreen_excess DECIMAL(12, 2) NULL;
+    IF COL_LENGTH('fc_agreements', 'asset_registration_no') IS NULL
+      ALTER TABLE fc_agreements ADD asset_registration_no NVARCHAR(50) NULL;
+  `);
+  console.log('   Schema check: fc_agreements columns ready (excess + asset_registration_no)');
+
   // Clear and insert
   await local.request().query('DELETE FROM fc_customers');
   console.log('   Cleared existing customers');
@@ -135,10 +146,16 @@ async function main() {
 
   // ── Import individual agreements ───────────────────────────────────
   console.log('\n   Querying individual agreements...');
+
+  // Pull latest gb_cavehicles revision per agreement (canum = agreement).
+  // Columns gb_malayexcess / gb_windexcess are varchar → TRY_CAST to decimal.
+  // Also populate asset_num from v.vehiclenum since pluspagreement.assetnum
+  // is always NULL for GBCR ACTIVE.
   const agrResult = await fabric.request().query(`
     SELECT
       a.agreement, a.customer, a.status, a.startdate, a.enddate,
-      a.gb_salesmancode AS salesman, a.assetnum,
+      a.gb_salesmancode AS salesman,
+      COALESCE(NULLIF(a.assetnum, ''), v.vehiclenum) AS assetnum,
       a.billcycle, a.gb_numberofterms AS period_of_hire,
       a.gb_unitrate AS unit_rate, a.gb_rentalamount AS rental_amount,
       a.gb_depositamount AS deposit_amount, a.gb_advbillcount AS advance_bill_count,
@@ -148,6 +165,9 @@ async function main() {
       a.gb_creditnote AS credit_note,
       a.gb_3ppdinsure AS third_party_damage, a.gb_3ppdinsureexcess AS third_party_excess,
       a.gb_owndamageexcess AS own_damage_excess,
+      TRY_CAST(v.gb_malayexcess AS DECIMAL(12,2)) AS malaysia_excess,
+      TRY_CAST(v.gb_windexcess AS DECIMAL(12,2)) AS windscreen_excess,
+      v.gb_assetregistrationno AS asset_registration_no,
       a.gb_airsideinsurance AS airside_insurance,
       a.gb_collisondamage AS collision_damage,
       a.gb_personaccidentinsure AS personal_accident_insurance,
@@ -155,6 +175,12 @@ async function main() {
       c.name AS customer_name
     FROM dbo.pluspagreement a
     LEFT JOIN dbo.pluspcustomer c ON c.customer = a.customer AND c.gb_siteid = 'GBCR'
+    OUTER APPLY (
+      SELECT TOP 1 vehiclenum, gb_malayexcess, gb_windexcess, gb_assetregistrationno
+      FROM dbo.gb_cavehicles
+      WHERE canum = a.agreement
+      ORDER BY carevisionnum DESC
+    ) v
     WHERE a.gb_entity = 'GBCR' AND a.status = 'ACTIVE'
       AND a.gb_salesmancode IS NOT NULL AND a.gb_salesmancode != ''
       AND a.enddate IS NOT NULL
@@ -177,11 +203,11 @@ async function main() {
       };
       const num = (v: unknown) => (v !== null && v !== undefined ? String(v) : 'NULL');
       const dt = (v: unknown) => (v ? `'${new Date(v as string).toISOString()}'` : 'NULL');
-      return `(${esc(cuid())}, ${esc(a.agreement)}, ${esc(a.customer)}, ${esc(a.customer_name)}, ${esc(a.status)}, ${dt(a.startdate)}, ${dt(a.enddate)}, ${esc(a.salesman)}, ${esc(a.assetnum)}, ${esc(a.billcycle)}, ${num(a.period_of_hire)}, ${num(a.unit_rate)}, ${num(a.rental_amount)}, ${num(a.deposit_amount)}, ${num(a.advance_bill_count)}, ${dt(a.last_bill_date)}, ${esc(a.transport_charges)}, ${num(a.liquidated_damage)}, ${esc(a.delivery_order_no)}, ${esc(a.customer_po_no)}, ${esc(a.credit_note)}, ${num(a.third_party_damage)}, ${num(a.third_party_excess)}, ${num(a.own_damage_excess)}, ${esc(a.airside_insurance)}, ${esc(a.collision_damage)}, ${esc(a.personal_accident_insurance)}, ${num(a.gst_rate)}, GETDATE())`;
+      return `(${esc(cuid())}, ${esc(a.agreement)}, ${esc(a.customer)}, ${esc(a.customer_name)}, ${esc(a.status)}, ${dt(a.startdate)}, ${dt(a.enddate)}, ${esc(a.salesman)}, ${esc(a.assetnum)}, ${esc(a.billcycle)}, ${num(a.period_of_hire)}, ${num(a.unit_rate)}, ${num(a.rental_amount)}, ${num(a.deposit_amount)}, ${num(a.advance_bill_count)}, ${dt(a.last_bill_date)}, ${esc(a.transport_charges)}, ${num(a.liquidated_damage)}, ${esc(a.delivery_order_no)}, ${esc(a.customer_po_no)}, ${esc(a.credit_note)}, ${num(a.third_party_damage)}, ${num(a.third_party_excess)}, ${num(a.own_damage_excess)}, ${num(a.malaysia_excess)}, ${num(a.windscreen_excess)}, ${esc(a.asset_registration_no)}, ${esc(a.airside_insurance)}, ${esc(a.collision_damage)}, ${esc(a.personal_accident_insurance)}, ${num(a.gst_rate)}, GETDATE())`;
     }).join(',\n');
 
     await local.request().query(`
-      INSERT INTO fc_agreements (id, agreement, customer_code, customer_name, status, startdate, enddate, salesman, asset_num, bill_cycle, period_of_hire, unit_rate, rental_amount, deposit_amount, advance_bill_count, last_bill_date, transport_charges, liquidated_damage, delivery_order_no, customer_po_no, credit_note, third_party_damage, third_party_excess, own_damage_excess, airside_insurance, collision_damage, personal_accident_insurance, gst_rate, created_at)
+      INSERT INTO fc_agreements (id, agreement, customer_code, customer_name, status, startdate, enddate, salesman, asset_num, bill_cycle, period_of_hire, unit_rate, rental_amount, deposit_amount, advance_bill_count, last_bill_date, transport_charges, liquidated_damage, delivery_order_no, customer_po_no, credit_note, third_party_damage, third_party_excess, own_damage_excess, malaysia_excess, windscreen_excess, asset_registration_no, airside_insurance, collision_damage, personal_accident_insurance, gst_rate, created_at)
       VALUES ${values}
     `);
     agrInserted += batch.length;

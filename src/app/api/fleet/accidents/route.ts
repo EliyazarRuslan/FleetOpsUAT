@@ -56,6 +56,8 @@ export async function GET(request: NextRequest) {
       mxAccExcessCustomer: r.mx_acc_excess_customer,
       mxOdExcess: r.mx_od_excess,
       mxTpExcess: r.mx_tp_excess,
+      malaysiaExcess: r.malaysia_excess,
+      windscreenExcess: r.windscreen_excess,
     }));
 
     return NextResponse.json({ success: true, data });
@@ -85,7 +87,25 @@ const EDITABLE_FIELDS: Record<string, string> = {
   customerOdExcess: 'customer_od_excess',
   customerTpExcess: 'customer_tp_excess',
   section: 'section',
+  // Fields captured on create from vehicle lookup
+  salesperson: 'sale_code',
+  customer: 'current_customer',
+  customerCode: 'customer',
+  thirdPartyExcess: 'customer_tp_excess',
+  odExcess: 'customer_od_excess',
+  malaysiaExcess: 'malaysia_excess',
+  windscreenExcess: 'windscreen_excess',
 };
+
+// Numeric columns — POST will parse these values to numbers and insert NULL on parse failure.
+const NUMERIC_COLUMNS = new Set<string>([
+  'customer_tp_excess',
+  'customer_od_excess',
+  'malaysia_excess',
+  'windscreen_excess',
+  'tm_excess',
+  'excess_amount',
+]);
 
 export async function PATCH(request: NextRequest) {
   try {
@@ -95,6 +115,9 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     const { id, ...rawFields } = body;
     if (!id) return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 });
+
+    // Capture incoming section value (used below to trigger workshop_jobs side effect)
+    const incomingSection = rawFields.section != null ? String(rawFields.section) : undefined;
 
     // Filter fields by role permissions
     const { allowed: fields, denied } = await filterEditableFields(user.role, 'accidents', rawFields, EDITABLE_FIELDS);
@@ -153,6 +176,55 @@ export async function PATCH(request: NextRequest) {
         .query(`UPDATE fc_fleet_listing SET accident_repair = @val, updated_at = GETDATE() WHERE vehicle_no = @vn`);
     }
 
+    // Side effect: when an accident moves to 'In Workshop', ensure a workshop_jobs row exists
+    // so the case surfaces in the Workshop dashboard. Non-blocking on failure.
+    if (incomingSection === 'In Workshop' && updated?.vehicle_number) {
+      try {
+        const vnForWs = String(updated.vehicle_number);
+        const workshopNameRaw = updated.workshop != null ? String(updated.workshop).trim() : '';
+        const workshopName = workshopNameRaw.length > 0 ? workshopNameRaw : 'Unassigned';
+        const mxAccidentNo = updated.mx_accident_no != null ? String(updated.mx_accident_no) : '';
+        const notes = `Moved from Accidents — case ${mxAccidentNo || id}`;
+
+        // Resolve vehicle_id from vehicle_number
+        const vehLookup = await pool.request()
+          .input('vn', sql.VarChar(50), vnForWs)
+          .query('SELECT id FROM vehicles WHERE vehicle_number = @vn');
+        const vehicleId = vehLookup.recordset[0]?.id;
+
+        if (vehicleId) {
+          // Skip if there's already an open workshop_job for this vehicle (CHECK_IN or ONGOING)
+          const existing = await pool.request()
+            .input('vid', sql.VarChar(100), vehicleId)
+            .query(`
+              SELECT TOP 1 id FROM workshop_jobs
+              WHERE vehicle_id = @vid AND status IN ('CHECK_IN', 'ONGOING')
+            `);
+
+          if (!existing.recordset[0]) {
+            const wsJobId = `c${Date.now().toString(36)}${require('crypto').randomBytes(8).toString('hex')}`;
+            await pool.request()
+              .input('id', sql.VarChar(100), wsJobId)
+              .input('vid', sql.VarChar(100), vehicleId)
+              .input('wsName', sql.NVarChar(255), workshopName)
+              .input('repair', sql.NVarChar(50), 'ACCIDENT_REPAIR')
+              .input('status', sql.NVarChar(32), 'CHECK_IN')
+              .input('notes', sql.NVarChar(1000), notes)
+              .query(`
+                INSERT INTO workshop_jobs
+                  (id, vehicle_id, workshop_name, repair_type, status, notes,
+                   created_at, updated_at, checked_in_at)
+                VALUES
+                  (@id, @vid, @wsName, @repair, @status, @notes,
+                   GETDATE(), GETDATE(), GETDATE())
+              `);
+          }
+        }
+      } catch (err) {
+        console.warn('Workshop job creation failed:', err);
+      }
+    }
+
     return NextResponse.json({ success: true, data: updated });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
@@ -169,6 +241,19 @@ export async function POST(request: NextRequest) {
     if (!vehicleNumber) return NextResponse.json({ success: false, error: 'vehicleNumber required' }, { status: 400 });
 
     const pool = await getPool();
+
+    // Idempotently ensure new excess columns exist. Failure here should not block inserts.
+    try {
+      await pool.request().batch(`
+        IF COL_LENGTH('fc_accident_cases', 'malaysia_excess') IS NULL
+          ALTER TABLE fc_accident_cases ADD malaysia_excess DECIMAL(12, 2) NULL;
+        IF COL_LENGTH('fc_accident_cases', 'windscreen_excess') IS NULL
+          ALTER TABLE fc_accident_cases ADD windscreen_excess DECIMAL(12, 2) NULL;
+      `);
+    } catch (e) {
+      console.warn('ALTER fc_accident_cases skipped:', e);
+    }
+
     const id = `c${Date.now().toString(36)}${require('crypto').randomBytes(8).toString('hex')}`;
 
     const columns = ['id', 'vehicle_number', 'section'];
@@ -187,14 +272,33 @@ export async function POST(request: NextRequest) {
       req.input('vid', sql.VarChar(100), vehResult.recordset[0].id);
     }
 
+    // Track which DB columns we have already bound so duplicates in the
+    // payload (e.g. thirdPartyExcess and customerTpExcess both mapping to
+    // customer_tp_excess) don't produce duplicate SQL columns.
+    const usedColumns = new Set<string>(columns);
+
     let pi = 0;
     for (const [key, value] of Object.entries(fields)) {
       const col = EDITABLE_FIELDS[key];
-      if (!col || !value) continue;
+      if (!col) continue;
+      if (usedColumns.has(col)) continue;
+      if (value === undefined || value === null || value === '') continue;
+
       const p = `p${pi++}`;
       columns.push(col);
       values.push(`@${p}`);
-      req.input(p, sql.NVarChar, String(value));
+      usedColumns.add(col);
+
+      if (NUMERIC_COLUMNS.has(col)) {
+        const parsed = typeof value === 'number' ? value : Number(String(value).replace(/[$,\s]/g, ''));
+        if (Number.isFinite(parsed)) {
+          req.input(p, sql.Decimal(12, 2), parsed);
+        } else {
+          req.input(p, sql.Decimal(12, 2), null);
+        }
+      } else {
+        req.input(p, sql.NVarChar, String(value));
+      }
     }
 
     await req.query(`INSERT INTO fc_accident_cases (${columns.join(', ')}) VALUES (${values.join(', ')})`);

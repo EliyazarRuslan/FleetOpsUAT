@@ -32,7 +32,7 @@ export default function Input({
         id={inputId}
         required={required}
         className={cn(
-          'w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 min-h-[44px]',
+          'w-full rounded-md border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 min-h-[44px]',
           'placeholder:text-neutral-400 transition-all duration-200',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
           error ? 'border-red-400' : '',

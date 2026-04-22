@@ -26,13 +26,20 @@ export async function GET(request: NextRequest) {
     const countReq = pool.request();
     if (search) countReq.input('q', sql.VarChar(100), `%${search}%`);
 
+    const whereCust = where ? where.replace(/customer_name|customer_code/g, (m) => `c.${m}`) : '';
     const [result, countResult] = await Promise.all([
       req.query(`
-        SELECT id, customer_code, customer_name, address, phone, company_phone, email,
-               agreement_count, earliest_start, latest_end, agreements, salesman
-        FROM fc_customers
-        ${where}
-        ORDER BY customer_name
+        SELECT c.id, c.customer_code, c.customer_name, c.address, c.phone, c.company_phone, c.email,
+               c.agreement_count, c.earliest_start, c.latest_end, c.agreements, c.salesman,
+               r.reg_nos AS asset_registration_nos
+        FROM fc_customers c
+        OUTER APPLY (
+          SELECT STRING_AGG(asset_registration_no, ', ') WITHIN GROUP (ORDER BY asset_registration_no) AS reg_nos
+          FROM fc_agreements
+          WHERE customer_code = c.customer_code AND asset_registration_no IS NOT NULL AND asset_registration_no <> ''
+        ) r
+        ${whereCust}
+        ORDER BY c.customer_name
         OFFSET ${offset} ROWS FETCH NEXT ${limit} ROWS ONLY
       `),
       countReq.query(`SELECT COUNT(*) AS total FROM fc_customers ${where}`),
@@ -52,6 +59,7 @@ export async function GET(request: NextRequest) {
       earliestStart: r.earliest_start,
       latestEnd: r.latest_end,
       salesman: r.salesman,
+      assetRegistrationNos: r.asset_registration_nos,
     }));
 
     return NextResponse.json({ success: true, data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } });

@@ -15,15 +15,21 @@ export async function GET(
     const result = await pool.request()
       .input('code', sql.VarChar(50), code)
       .query(`
-        SELECT agreement, status, startdate, enddate, salesman, asset_num,
-               bill_cycle, period_of_hire, unit_rate, rental_amount, deposit_amount,
-               advance_bill_count, last_bill_date, transport_charges, liquidated_damage,
-               delivery_order_no, customer_po_no, credit_note,
-               third_party_damage, third_party_excess, own_damage_excess,
-               airside_insurance, collision_damage, personal_accident_insurance, gst_rate
-        FROM fc_agreements
-        WHERE customer_code = @code
-        ORDER BY agreement
+        SELECT a.agreement, a.status, a.startdate, a.enddate, a.salesman, a.asset_num,
+               a.bill_cycle, a.period_of_hire, a.unit_rate, a.rental_amount, a.deposit_amount,
+               a.advance_bill_count, a.last_bill_date, a.transport_charges, a.liquidated_damage,
+               a.delivery_order_no, a.customer_po_no, a.credit_note,
+               a.third_party_damage, a.third_party_excess, a.own_damage_excess,
+               a.malaysia_excess, a.windscreen_excess, a.asset_registration_no,
+               a.airside_insurance, a.collision_damage, a.personal_accident_insurance, a.gst_rate,
+               v.model        AS vehicle_model,
+               v.vehicle_type AS vehicle_type,
+               v.vehicle_class AS vehicle_class,
+               v.location     AS vehicle_location
+        FROM fc_agreements a
+        LEFT JOIN vehicles v ON v.vehicle_number = a.asset_num
+        WHERE a.customer_code = @code
+        ORDER BY a.agreement
       `);
 
     const data = result.recordset.map((r: Record<string, unknown>) => ({
@@ -48,10 +54,17 @@ export async function GET(
       thirdPartyDamage: r.third_party_damage,
       thirdPartyExcess: r.third_party_excess,
       ownDamageExcess: r.own_damage_excess,
+      malaysiaExcess: r.malaysia_excess,
+      windscreenExcess: r.windscreen_excess,
+      assetRegistrationNo: r.asset_registration_no,
       airsideInsurance: r.airside_insurance,
       collisionDamage: r.collision_damage,
       personalAccidentInsurance: r.personal_accident_insurance,
       gstRate: r.gst_rate,
+      vehicleModel: r.vehicle_model,
+      vehicleType: r.vehicle_type,
+      vehicleClass: r.vehicle_class,
+      vehicleLocation: r.vehicle_location,
     }));
 
     return NextResponse.json({ success: true, data });

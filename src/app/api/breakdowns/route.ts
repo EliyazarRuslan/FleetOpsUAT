@@ -138,6 +138,24 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    // Fan out a mobile push to the assignee (non-blocking, silent on failure).
+    if (user?.userId) {
+      try {
+        const { sendPushToUser } = await import('@/server/fcm');
+        await sendPushToUser(user.userId, {
+          title: `${resolvedUrgency ?? 'Breakdown'}: ${vehicleNumber}`,
+          body: summary,
+          data: {
+            type: 'breakdown.assigned',
+            breakdownCaseId: breakdown.id,
+            urgency: String(resolvedUrgency ?? ''),
+          },
+        });
+      } catch (err) {
+        console.warn('FCM push failed:', err);
+      }
+    }
+
     // Push real-time event
     pushBreakdownNew({ id: breakdown.id, vehicleNumber, severity, urgency: resolvedUrgency });
 

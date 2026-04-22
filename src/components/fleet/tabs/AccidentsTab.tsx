@@ -17,6 +17,8 @@ const SECTIONS = [
   'REPAIR DONE PENDING FOR BILLING',
   '- TO CHECK / BILL UPON CLOSE RENTAL -',
   'Repudiate Case TO CHECK / BILL UPON CLOSE RENTAL -',
+  'In Workshop',
+  'Repair Completed',
 ];
 
 const SECTION_SHORT: Record<string, string> = {
@@ -26,6 +28,8 @@ const SECTION_SHORT: Record<string, string> = {
   'REPAIR DONE PENDING FOR BILLING': 'Repair Done — Pending Billing',
   '- TO CHECK / BILL UPON CLOSE RENTAL -': 'Check / Bill on Close Rental',
   'Repudiate Case TO CHECK / BILL UPON CLOSE RENTAL -': 'Repudiate Case',
+  'In Workshop': 'In Workshop',
+  'Repair Completed': 'Repair Completed',
 };
 
 function EditCell({ value, rowId, field, onSave }: { value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void }) {
@@ -87,10 +91,17 @@ export default function AccidentsTab() {
 
   const handleSave = useCallback((id: string, key: string, value: string) => { mutation.mutate({ id, key, value }); }, [mutation]);
 
+  const handleSectionChange = useCallback((row: AccidentRow, value: string) => {
+    // Section mutation. When value === 'In Workshop', the PATCH /api/fleet/accidents
+    // server-side side-effect creates a workshop_jobs row (with duplicate guard).
+    handleSave(row.id, 'section', value);
+  }, [handleSave]);
+
   const allItems = data?.data ?? [];
+  const visibleItems = allItems.filter((r) => s(r.section) !== 'Repair Completed');
   const items = search.trim()
-    ? allItems.filter((r) => ['vehicleNumber', 'accidentNo', 'cce', 'customer', 'description', 'workshop'].some((k) => s(r[k]).toLowerCase().includes(search.toLowerCase())))
-    : allItems;
+    ? visibleItems.filter((r) => ['vehicleNumber', 'accidentNo', 'cce', 'customer', 'description', 'workshop'].some((k) => s(r[k]).toLowerCase().includes(search.toLowerCase())))
+    : visibleItems;
 
   // Group by section
   const grouped: { name: string; shortName: string; rows: typeof items }[] = [];
@@ -170,7 +181,7 @@ export default function AccidentsTab() {
                             <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
                               <select
                                 value={s(r.section)}
-                                onChange={(e) => handleSave(r.id, 'section', e.target.value)}
+                                onChange={(e) => { void handleSectionChange(r, e.target.value); }}
                                 className="h-7 w-full rounded-md border border-neutral-200 bg-white px-1 text-xs focus:border-charcoal focus:outline-none"
                               >
                                 {SECTIONS.map((sec) => <option key={sec} value={sec}>{SECTION_SHORT[sec] || sec}</option>)}
@@ -231,6 +242,8 @@ export default function AccidentsTab() {
                                           <div><span className="text-xs text-neutral-500">TM Excess</span><div className="mt-0.5"><EditCell value={s(r.tmExcess)} rowId={r.id} field="tmExcess" onSave={handleSave} /></div></div>
                                           <div><span className="text-xs text-neutral-500">OD Excess</span><div className="mt-0.5"><EditCell value={s(r.customerOdExcess)} rowId={r.id} field="customerOdExcess" onSave={handleSave} /></div></div>
                                           <div><span className="text-xs text-neutral-500">TP Excess</span><div className="mt-0.5"><EditCell value={s(r.customerTpExcess)} rowId={r.id} field="customerTpExcess" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">Malaysia Excess</span><div className="mt-0.5"><EditCell value={s(r.malaysiaExcess)} rowId={r.id} field="malaysiaExcess" onSave={handleSave} /></div></div>
+                                          <div><span className="text-xs text-neutral-500">Windscreen Excess</span><div className="mt-0.5"><EditCell value={s(r.windscreenExcess)} rowId={r.id} field="windscreenExcess" onSave={handleSave} /></div></div>
                                           <InfoCell label="MX OD Excess" value={r.mxOdExcess} />
                                           <InfoCell label="MX TP Excess" value={r.mxTpExcess} />
                                         </div>
@@ -275,23 +288,156 @@ export default function AccidentsTab() {
 }
 
 // ── Add Accident Form ──────────────────────────────────────
+
+interface VehicleLookupData {
+  cce: string | null;
+  salesperson: string | null;
+  customer: string | null;
+  customerCode: string | null;
+  thirdPartyExcess: number | null;
+  odExcess: number | null;
+  malaysiaExcess: number | null;
+  windscreenExcess: number | null;
+}
+
+interface VehicleLookupResponse {
+  success: boolean;
+  data?: VehicleLookupData;
+  error?: string;
+}
+
+function formatCurrency(n: number | null | undefined): string {
+  if (n === null || n === undefined) return '—';
+  const num = typeof n === 'number' ? n : Number(n);
+  if (!Number.isFinite(num)) return '—';
+  return `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
 function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const [form, setForm] = useState<Record<string, string>>({ section: 'Active Backlog' });
+  const [vehicleNumber, setVehicleNumber] = useState('');
+  const [cce, setCce] = useState('');
+  const [lookup, setLookup] = useState<VehicleLookupData | null>(null);
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupWarning, setLookupWarning] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+
   const inputCls = "h-8 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none";
+  const readOnlyCls = `${inputCls} bg-neutral-100 text-neutral-600 cursor-not-allowed`;
+
+  // Debounced auto-lookup — runs when the user pauses typing in Vehicle Number.
+  useEffect(() => {
+    const vn = vehicleNumber.trim();
+    if (!vn) {
+      // Cleared — wipe any prior lookup state.
+      setLookup(null);
+      setLookupWarning(null);
+      setLookupLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLookupLoading(true);
+      setLookupWarning(null);
+      try {
+        const res = await fetch(`/api/fleet/vehicle-lookup?vehicleNumber=${encodeURIComponent(vn)}`);
+        if (cancelled) return;
+        if (!res.ok) {
+          setLookup(null);
+          setLookupWarning('No vehicle data found — you can still submit.');
+          return;
+        }
+        const json: VehicleLookupResponse = await res.json();
+        if (cancelled) return;
+        if (json.success && json.data) {
+          setLookup(json.data);
+          // Only auto-fill CCE when the user hasn't already typed one.
+          setCce(prev => (prev.trim() === '' && json.data?.cce ? String(json.data.cce) : prev));
+        } else {
+          setLookup(null);
+          setLookupWarning('No vehicle data found — you can still submit.');
+        }
+      } catch {
+        if (cancelled) return;
+        setLookup(null);
+        setLookupWarning('No vehicle data found — you can still submit.');
+      } finally {
+        if (!cancelled) setLookupLoading(false);
+      }
+    }, 400);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [vehicleNumber]);
+
+  const triggerLookupNow = useCallback(async () => {
+    const vn = vehicleNumber.trim();
+    if (!vn) return;
+    setLookupLoading(true);
+    setLookupWarning(null);
+    try {
+      const res = await fetch(`/api/fleet/vehicle-lookup?vehicleNumber=${encodeURIComponent(vn)}`);
+      if (!res.ok) {
+        setLookup(null);
+        setLookupWarning('No vehicle data found — you can still submit.');
+        return;
+      }
+      const json: VehicleLookupResponse = await res.json();
+      if (json.success && json.data) {
+        setLookup(json.data);
+        setCce(prev => (prev.trim() === '' && json.data?.cce ? String(json.data.cce) : prev));
+      } else {
+        setLookup(null);
+        setLookupWarning('No vehicle data found — you can still submit.');
+      }
+    } catch {
+      setLookup(null);
+      setLookupWarning('No vehicle data found — you can still submit.');
+    } finally {
+      setLookupLoading(false);
+    }
+  }, [vehicleNumber]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.vehicleNumber) { setError('Vehicle number required'); return; }
+    const vn = vehicleNumber.trim();
+    if (!vn) { setError('Vehicle number required'); return; }
     setSubmitting(true); setError('');
+
+    const parseNum = (v: number | null | undefined): number | null => {
+      if (v === null || v === undefined) return null;
+      const n = typeof v === 'number' ? v : Number(v);
+      return Number.isFinite(n) ? n : null;
+    };
+
+    const payload = {
+      vehicleNumber: vn,
+      cce: cce.trim() || null,
+      salesperson: lookup?.salesperson ?? null,
+      customer: lookup?.customer ?? null,
+      customerCode: lookup?.customerCode ?? null,
+      thirdPartyExcess: parseNum(lookup?.thirdPartyExcess ?? null),
+      odExcess: parseNum(lookup?.odExcess ?? null),
+      malaysiaExcess: parseNum(lookup?.malaysiaExcess ?? null),
+      windscreenExcess: parseNum(lookup?.windscreenExcess ?? null),
+    };
+
     try {
-      const res = await fetch('/api/fleet/accidents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
+      const res = await fetch('/api/fleet/accidents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
       if (!res.ok) { const d = await res.json(); throw new Error(d.error || 'Failed'); }
       onCreated();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Failed'); }
-    finally { setSubmitting(false); }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -301,18 +447,111 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
           <h3 className="text-sm font-semibold text-charcoal">Add Accident Case</h3>
           <Button type="button" variant="ghost" size="compact" onClick={onClose}>Cancel</Button>
         </div>
+
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div><label className="label-th">Vehicle Number *</label><input value={form.vehicleNumber || ''} onChange={(e) => set('vehicleNumber', e.target.value.toUpperCase())} className={`mt-1 ${inputCls}`} required /></div>
-          <div><label className="label-th">Section</label><select value={form.section} onChange={(e) => set('section', e.target.value)} className={`mt-1 ${inputCls}`}>{SECTIONS.map(sec => <option key={sec} value={sec}>{SECTION_SHORT[sec]}</option>)}</select></div>
-          <div><label className="label-th">CCE</label><input value={form.cce || ''} onChange={(e) => set('cce', e.target.value)} className={`mt-1 ${inputCls}`} /></div>
-          <div><label className="label-th">Claim Type</label><input value={form.claimType || ''} onChange={(e) => set('claimType', e.target.value)} placeholder="R / TP / OD" className={`mt-1 ${inputCls}`} /></div>
+          {/* 1. Vehicle Number — editable, required */}
+          <div>
+            <label className="label-th">Vehicle Number *</label>
+            <div className="relative">
+              <input
+                value={vehicleNumber}
+                onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())}
+                onBlur={triggerLookupNow}
+                className={`mt-1 ${inputCls} ${lookupLoading ? 'pr-7' : ''}`}
+                required
+                autoComplete="off"
+              />
+              {lookupLoading && (
+                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 mt-[2px]">
+                  <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-neutral-400 border-t-transparent" aria-label="Looking up vehicle" />
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* 2. CCE — editable, auto-filled */}
+          <div>
+            <label className="label-th">CCE</label>
+            <input
+              value={cce}
+              onChange={(e) => setCce(e.target.value)}
+              className={`mt-1 ${inputCls}`}
+              autoComplete="off"
+            />
+          </div>
+
+          {/* 3. Salesperson — read-only */}
+          <div>
+            <label className="label-th">Salesperson</label>
+            <input
+              value={lookup?.salesperson ?? ''}
+              readOnly
+              className={`mt-1 ${readOnlyCls}`}
+              tabIndex={-1}
+            />
+          </div>
+
+          {/* 4. Customer — read-only */}
+          <div>
+            <label className="label-th">Customer</label>
+            <input
+              value={lookup?.customer ?? ''}
+              readOnly
+              className={`mt-1 ${readOnlyCls}`}
+              tabIndex={-1}
+            />
+          </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div><label className="label-th">Description</label><input value={form.description || ''} onChange={(e) => set('description', e.target.value)} className={`mt-1 ${inputCls}`} /></div>
-          <div><label className="label-th">Workshop</label><input value={form.workshop || ''} onChange={(e) => set('workshop', e.target.value)} className={`mt-1 ${inputCls}`} /></div>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {/* 5. 3rd Party Excess — read-only currency */}
+          <div>
+            <label className="label-th">3rd Party Excess</label>
+            <input
+              value={formatCurrency(lookup?.thirdPartyExcess ?? null)}
+              readOnly
+              className={`mt-1 ${readOnlyCls}`}
+              tabIndex={-1}
+            />
+          </div>
+
+          {/* 6. OD Excess — read-only currency */}
+          <div>
+            <label className="label-th">OD Excess</label>
+            <input
+              value={formatCurrency(lookup?.odExcess ?? null)}
+              readOnly
+              className={`mt-1 ${readOnlyCls}`}
+              tabIndex={-1}
+            />
+          </div>
+
+          {/* 7. Malaysia Excess — read-only currency */}
+          <div>
+            <label className="label-th">Malaysia Excess</label>
+            <input
+              value={formatCurrency(lookup?.malaysiaExcess ?? null)}
+              readOnly
+              className={`mt-1 ${readOnlyCls}`}
+              tabIndex={-1}
+            />
+          </div>
+
+          {/* 8. Windscreen Excess — read-only currency */}
+          <div>
+            <label className="label-th">Windscreen Excess</label>
+            <input
+              value={formatCurrency(lookup?.windscreenExcess ?? null)}
+              readOnly
+              className={`mt-1 ${readOnlyCls}`}
+              tabIndex={-1}
+            />
+          </div>
         </div>
-        <div><label className="label-th">Remarks</label><textarea value={form.remarks || ''} onChange={(e) => set('remarks', e.target.value)} rows={2} className="mt-1 w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y" /></div>
+
+        {lookupWarning && <p className="text-xs text-amber-700">{lookupWarning}</p>}
         {error && <p className="text-xs text-red-600">{error}</p>}
+
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" size="compact" onClick={onClose}>Cancel</Button>
           <Button type="submit" size="compact" loading={submitting}>{submitting ? 'Creating...' : 'Add Accident'}</Button>

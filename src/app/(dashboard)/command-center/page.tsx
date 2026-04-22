@@ -739,6 +739,12 @@ export default function CommandCenterPage() {
         );
       })}
 
+      {/* ── BREAKDOWN JOBS SECTION ── */}
+      <BreakdownJobsSection
+        collapsed={!!collapsed['BREAKDOWNS']}
+        onToggle={() => toggleCollapse('BREAKDOWNS')}
+      />
+
       {/* ── CREATE JOB MODAL ── */}
       {showCreateModal && (
         <CreateJobModal
@@ -849,6 +855,137 @@ function CreateJobModal({ date, pics, onClose, onCreated, initialSlot }: { date:
           </div>
         </form>
       </div>
+    </div>
+  );
+}
+
+// ── Breakdown Jobs Section ──────────────────────────────────
+interface BreakdownRow {
+  id: string;
+  status: string;
+  severity: string;
+  summary: string;
+  location: string | null;
+  towRequired: boolean;
+  workshopName: string | null;
+  reportedAt: string;
+  urgency: string | null;
+  recoveryStatus: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  towVendor: string | null;
+  claimType: string | null;
+  assignedCce: string | null;
+  minutesSinceReport: number;
+  vehicle: { vehicleNumber: string; model: string; cceOwner: string | null } | null;
+  reportedByUser: { fullName: string } | null;
+  assignedToUser: { fullName: string } | null;
+}
+
+function BreakdownJobsSection({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const { data, isLoading } = useQuery<{ success: boolean; data: BreakdownRow[] }>({
+    queryKey: ['breakdowns-open'],
+    queryFn: async () => {
+      const res = await fetch('/api/breakdowns?status=OPEN');
+      if (!res.ok) throw new Error('Failed');
+      return res.json();
+    },
+    refetchInterval: 30_000,
+  });
+
+  const rows = data?.data ?? [];
+
+  function fmtTime(iso: string): string {
+    try { return new Date(iso).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return iso; }
+  }
+
+  function urgencyTone(u: string | null, sev: string): string {
+    if (u === 'URGENT' || sev === 'CRITICAL') return 'bg-red-100 text-red-700';
+    if (sev === 'HIGH') return 'bg-amber-100 text-amber-700';
+    return 'bg-neutral-100 text-neutral-600';
+  }
+
+  return (
+    <div>
+      <button
+        onClick={onToggle}
+        aria-expanded={!collapsed}
+        aria-controls="breakdown-jobs-panel"
+        className={`flex w-full items-center justify-between gap-3 rounded-t-xl bg-charcoal px-4 py-2.5 text-white ${collapsed ? 'rounded-b-xl' : ''}`}
+      >
+        <div className="flex items-center gap-3">
+          <svg className={`h-4 w-4 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+          </svg>
+          <h2 className="text-sm font-bold tracking-wide">Breakdown Jobs</h2>
+        </div>
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${rows.length > 0 ? 'bg-red-500 text-white' : 'bg-white/20'}`}>
+          {isLoading ? '…' : rows.length}
+        </span>
+      </button>
+
+      {!collapsed && (
+        <div id="breakdown-jobs-panel" className="rounded-b-xl border border-t-0 border-neutral-200 bg-white">
+          {isLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="px-4 py-6 text-center text-xs text-neutral-400 italic">No open breakdowns</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-neutral-50/80">
+                    <th className="px-3 py-2 text-left label-th">Vehicle</th>
+                    <th className="px-3 py-2 text-left label-th">Model</th>
+                    <th className="px-3 py-2 text-left label-th">Urgency</th>
+                    <th className="px-3 py-2 text-left label-th">Customer</th>
+                    <th className="px-3 py-2 text-left label-th">Phone</th>
+                    <th className="px-3 py-2 text-left label-th">Location</th>
+                    <th className="px-3 py-2 text-left label-th">Reported</th>
+                    <th className="px-3 py-2 text-left label-th">Summary</th>
+                    <th className="px-3 py-2 text-left label-th">Workshop</th>
+                    <th className="px-3 py-2 text-left label-th">Tow</th>
+                    <th className="px-3 py-2 text-left label-th">CCE</th>
+                    <th className="px-3 py-2 text-left label-th">Assigned</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {rows.map((b) => (
+                    <tr key={b.id} className="hover:bg-neutral-50/50 transition-colors">
+                      <td className="px-3 py-2 font-semibold text-charcoal">{b.vehicle?.vehicleNumber || '—'}</td>
+                      <td className="px-3 py-2 text-neutral-600 max-w-[160px] truncate" title={b.vehicle?.model || ''}>{b.vehicle?.model || '—'}</td>
+                      <td className="px-3 py-2">
+                        <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${urgencyTone(b.urgency, b.severity)}`}>
+                          {b.urgency || b.severity}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-neutral-600 max-w-[160px] truncate" title={b.customerName || ''}>{b.customerName || '—'}</td>
+                      <td className="px-3 py-2 font-mono text-neutral-600">{b.customerPhone || '—'}</td>
+                      <td className="px-3 py-2 text-neutral-600 max-w-[160px] truncate" title={b.location || ''}>{b.location || '—'}</td>
+                      <td className="px-3 py-2 text-neutral-500 whitespace-nowrap">
+                        {fmtTime(b.reportedAt)}
+                        <span className="ml-1 text-neutral-400">({b.minutesSinceReport}m)</span>
+                      </td>
+                      <td className="px-3 py-2 text-neutral-700 max-w-[260px] truncate" title={b.summary}>{b.summary}</td>
+                      <td className="px-3 py-2 text-neutral-600 max-w-[140px] truncate" title={b.workshopName || ''}>{b.workshopName || '—'}</td>
+                      <td className="px-3 py-2">
+                        {b.towRequired ? (
+                          <span className="inline-block rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">Yes</span>
+                        ) : '—'}
+                        {b.towVendor && <span className="ml-1 text-neutral-500">{b.towVendor}</span>}
+                      </td>
+                      <td className="px-3 py-2 text-neutral-600">{b.assignedCce || b.vehicle?.cceOwner || '—'}</td>
+                      <td className="px-3 py-2 text-neutral-600">{b.assignedToUser?.fullName || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

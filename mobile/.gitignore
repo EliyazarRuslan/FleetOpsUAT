@@ -1,0 +1,32 @@
+# Android / Gradle / IntelliJ
+*.iml
+.gradle/
+.kotlin/
+local.properties
+.idea/
+build/
+captures/
+
+# Generated APKs / bundles
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# NDK
+.cxx/
+
+# Native / JNI
+obj/
+
+# Keystores (never commit)
+*.jks
+*.keystore
+
+# Firebase — real config is environment-specific.
+# Keep the .example in the repo, ignore the real one.
+app/google-services.json
+
+# OS cruft
+.DS_Store
+Thumbs.db

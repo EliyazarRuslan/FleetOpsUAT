@@ -216,7 +216,7 @@ export default function FleetListingTab() {
                   <th className="px-3 py-2 text-left label-th">Model</th>
                   <th className="px-3 py-2 text-left label-th">CCE</th>
                   <th className="px-3 py-2 text-left label-th">Backup</th>
-                  <th className="px-3 py-2 text-left label-th">Salesman</th>
+                  <th className="px-3 py-2 text-left label-th">Salesperson</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">

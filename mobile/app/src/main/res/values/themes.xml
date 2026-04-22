@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Host theme used by the manifest; Compose owns the actual color/typography.
+      Parented to a NoActionBar Material Light theme so the Compose Scaffold can
+      draw its own top app bar without fighting a default framework one.
+    -->
+    <style name="Theme.FleetOps" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

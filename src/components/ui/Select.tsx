@@ -39,7 +39,7 @@ export default function Select({
         id={selectId}
         required={required}
         className={cn(
-          'w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 min-h-[44px]',
+          'w-full rounded-md border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 min-h-[44px]',
           'transition-colors appearance-none',
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal',
           error ? 'border-red-400' : '',

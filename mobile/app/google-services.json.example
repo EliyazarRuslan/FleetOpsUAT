@@ -1,0 +1,29 @@
+{
+  "__comment": "THIS IS A PLACEHOLDER. Do not commit the real file.",
+  "__instructions": [
+    "1. Open Firebase Console -> Project Settings -> Your apps -> Add Android app.",
+    "2. Use package name: com.goldbell.fleetops",
+    "3. Download the generated google-services.json.",
+    "4. Place it at mobile/app/google-services.json (same directory as this file).",
+    "5. The real file is gitignored via mobile/.gitignore.",
+    "6. Firebase Cloud Messaging is the only service required for v1."
+  ],
+  "project_info": {
+    "project_id": "REPLACE_ME",
+    "project_number": "REPLACE_ME",
+    "storage_bucket": "REPLACE_ME.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "REPLACE_ME",
+        "android_client_info": {
+          "package_name": "com.goldbell.fleetops"
+        }
+      },
+      "api_key": [
+        { "current_key": "REPLACE_ME" }
+      ]
+    }
+  ]
+}

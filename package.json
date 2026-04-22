@@ -27,6 +27,7 @@
     "@types/mssql": "^9.1.11",
     "bcryptjs": "^3.0.3",
     "dotenv": "^17.4.1",
+    "firebase-admin": "^13.8.0",
     "jose": "^6.2.2",
     "mssql": "^12.2.1",
     "next": "16.2.3",
