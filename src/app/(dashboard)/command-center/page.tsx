@@ -271,7 +271,7 @@ export default function CommandCenterPage() {
     ...(search && { q: search }),
   }).toString();
 
-  const { data, isLoading, isError } = useQuery<DetailingResponse>({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery<DetailingResponse>({
     queryKey: ['detailing', date, picFilter, search],
     queryFn: async () => {
       const res = await fetch(`/api/detailing?${queryParams}`);
@@ -469,35 +469,61 @@ export default function CommandCenterPage() {
         </>
       )}
 
-      {/* ── SEARCH BAR ── */}
-      <div className="relative">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search vehicle, company, scope, driver..."
-          className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 pr-9 text-xs focus:border-charcoal focus:outline-none"
-        />
-        {isLoading && (
-          <div className="absolute inset-y-0 right-2 flex items-center" role="status" aria-busy="true" aria-label="Loading">
-            <div className="h-4 w-4 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+      {/* ── SEARCH BAR + INLINE STATUS ── */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[200px]">
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search vehicle, company, scope, driver..."
+              className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 pr-9 text-xs focus:border-charcoal focus:outline-none"
+            />
+            {isLoading && (
+              <div className="absolute inset-y-0 right-2 flex items-center" role="status" aria-busy="true" aria-label="Loading">
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+              </div>
+            )}
+          </div>
+
+          {/* Compact inline error pill — toolbar-level, not page-dominant */}
+          {isError && (
+            <div
+              role="alert"
+              className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50/70 px-3 py-1 text-[13px] text-red-700"
+            >
+              <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+              </svg>
+              <span>Couldn’t load detailing data.</span>
+              <button
+                type="button"
+                onClick={() => refetch()}
+                disabled={isFetching}
+                className="font-semibold underline underline-offset-2 hover:text-red-800 disabled:opacity-60"
+              >
+                {isFetching ? 'Retrying…' : 'Retry'}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Slim top progress bar — initial load only */}
+        {isLoading && !detail && (
+          <div
+            role="status"
+            aria-label="Loading detailing data"
+            className="h-0.5 w-full overflow-hidden rounded-full bg-neutral-100"
+          >
+            <div className="h-full w-1/3 animate-pulse rounded-full bg-charcoal/60" />
           </div>
         )}
       </div>
 
-      {/* ── ERROR BANNER ── */}
-      {isError && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 flex items-start gap-2">
-          <svg className="h-4 w-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-          </svg>
-          <span>Failed to load detailing data. Check your connection and try again.</span>
-        </div>
-      )}
-
       {/* ── TIME SLOT SECTIONS ── */}
-      {detail && SLOT_META.map((sm) => {
-        const jobs = detail.slots[sm.key] ?? [];
+      {SLOT_META.map((sm) => {
+        const jobs = detail?.slots[sm.key] ?? [];
         const isCollapsed = !!collapsed[sm.key];
 
         return (
@@ -522,10 +548,27 @@ export default function CommandCenterPage() {
 
             {!isCollapsed && (
               <div id={`slot-panel-${sm.key}`}>
-                {jobs.length === 0 && addingSlot !== sm.key ? (
-                  <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white px-4 py-6 text-center text-sm text-neutral-400">
-                    No jobs in this slot
-                    <button onClick={() => setAddingSlot(sm.key)} className="ml-2 text-charcoal font-semibold hover:underline">+ Add</button>
+                {!detail && isLoading ? (
+                  <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white px-4 py-3 space-y-2">
+                    <div className="skeleton h-4 w-3/4" />
+                    <div className="skeleton h-4 w-1/2" />
+                  </div>
+                ) : !detail && isError ? (
+                  <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white px-4 py-4 text-center text-[13px] text-neutral-500">
+                    <span className="text-red-600">Failed to load</span>
+                    <button
+                      type="button"
+                      onClick={() => refetch()}
+                      disabled={isFetching}
+                      className="ml-2 font-semibold text-charcoal underline underline-offset-2 hover:text-neutral-700 disabled:opacity-60"
+                    >
+                      {isFetching ? 'Retrying…' : 'Retry'}
+                    </button>
+                  </div>
+                ) : jobs.length === 0 && addingSlot !== sm.key ? (
+                  <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white px-4 py-6 text-center text-sm italic text-neutral-400">
+                    No jobs in this slot — click + to add
+                    <button onClick={() => setAddingSlot(sm.key)} className="ml-2 not-italic text-charcoal font-semibold hover:underline">+ Add</button>
                   </div>
                 ) : (
                   <div className="border border-t-0 border-neutral-200 rounded-b-xl overflow-hidden bg-white">

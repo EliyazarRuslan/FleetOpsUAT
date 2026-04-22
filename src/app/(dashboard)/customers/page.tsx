@@ -171,8 +171,8 @@ export default function CustomersPage() {
       />
 
       <div className="card overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-neutral-100 px-4 py-3">
-          <div className="flex-1">
+        <div className="flex flex-col gap-2 border-b border-neutral-100 px-4 py-3 sm:flex-row sm:items-center">
+          <div className="flex-1 min-w-0">
             <Input
               type="text"
               value={search}
@@ -180,7 +180,7 @@ export default function CustomersPage() {
               placeholder="Search customer name or code..."
             />
           </div>
-          <span className="text-xs text-neutral-400 whitespace-nowrap">{meta.total.toLocaleString()} customers</span>
+          <span className="text-xs text-neutral-400 whitespace-nowrap sm:ml-auto">{meta.total.toLocaleString()} customers</span>
         </div>
 
         {isLoading ? (

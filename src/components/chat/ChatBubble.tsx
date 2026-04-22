@@ -116,7 +116,7 @@ export default function ChatBubble() {
         <div
           role="dialog"
           aria-label="FleetOps assistant"
-          className="fixed inset-x-0 bottom-0 z-40 flex h-[80dvh] max-h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-20 sm:right-5 sm:h-[32rem] sm:max-h-[calc(100dvh-6rem)] sm:w-96 sm:rounded-2xl"
+          className="fixed inset-x-0 bottom-0 z-50 flex h-[80dvh] max-h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-20 sm:right-5 sm:h-[32rem] sm:max-h-[calc(100dvh-6rem)] sm:w-96 sm:rounded-2xl"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
           {/* Header */}

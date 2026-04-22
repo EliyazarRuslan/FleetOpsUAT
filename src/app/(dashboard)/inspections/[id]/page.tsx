@@ -300,61 +300,79 @@ export default function InspectionDetailPage() {
   };
 
   // --- Loading / Error / 404 / Timeout / Empty states ---
+  // Render terminal-ish states as centered cards with icon + description +
+  // action so the user always has a clear next step — never a bare spinner.
   if (status === 'loading') {
     return (
-      <div className="flex items-center justify-center h-64" role="status" aria-label="Loading inspection">
-        <Spinner size="lg" />
+      <div
+        className="card mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-6 py-10 text-center"
+        role="status"
+        aria-label="Loading inspection"
+      >
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100">
+          <Spinner size="md" />
+        </div>
+        <div>
+          <p className="text-base font-semibold text-charcoal">Loading inspection…</p>
+          <p className="mt-1 text-sm text-neutral-500">Fetching photos, checks, and signatures.</p>
+        </div>
       </div>
     );
   }
 
   if (status === 'timeout') {
     return (
-      <EmptyState
-        tone="error"
-        title="This is taking longer than expected"
-        description="The server didn't respond in time. Check your connection and try again."
-        action={
-          <div className="flex gap-2 justify-center">
-            <Link href="/inspections">
-              <Button variant="ghost" size="sm">Back to Inspections</Button>
-            </Link>
-            <Button size="sm" onClick={() => fetchData()}>Retry</Button>
-          </div>
-        }
-      />
+      <div className="mx-auto max-w-md">
+        <EmptyState
+          tone="error"
+          title="This is taking longer than expected"
+          description="The server didn't respond in time. Check your connection and try again."
+          action={
+            <div className="flex flex-wrap gap-2 justify-center">
+              <Link href="/inspections">
+                <Button variant="ghost" size="sm">Back to Inspections</Button>
+              </Link>
+              <Button size="sm" onClick={() => fetchData()}>Retry</Button>
+            </div>
+          }
+        />
+      </div>
     );
   }
 
   if (status === 'error') {
     return (
-      <EmptyState
-        tone="error"
-        title="Failed to load inspection"
-        description={error || 'Something went wrong while loading this inspection.'}
-        action={
-          <div className="flex gap-2 justify-center">
-            <Link href="/inspections">
-              <Button variant="ghost" size="sm">Back to Inspections</Button>
-            </Link>
-            <Button size="sm" onClick={() => fetchData()}>Retry</Button>
-          </div>
-        }
-      />
+      <div className="mx-auto max-w-md">
+        <EmptyState
+          tone="error"
+          title="Failed to load inspection"
+          description={error || 'Something went wrong while loading this inspection.'}
+          action={
+            <div className="flex flex-wrap gap-2 justify-center">
+              <Link href="/inspections">
+                <Button variant="ghost" size="sm">Back to Inspections</Button>
+              </Link>
+              <Button size="sm" onClick={() => fetchData()}>Retry</Button>
+            </div>
+          }
+        />
+      </div>
     );
   }
 
   if (status === 'notFound' || !data) {
     return (
-      <EmptyState
-        title="Inspection not found"
-        description="This inspection may have been deleted or the link is invalid."
-        action={
-          <Link href="/inspections">
-            <Button size="sm">Back to Inspections</Button>
-          </Link>
-        }
-      />
+      <div className="mx-auto max-w-md">
+        <EmptyState
+          title="Inspection not found"
+          description="This inspection may have been deleted or the link is invalid."
+          action={
+            <Link href="/inspections">
+              <Button size="sm">Back to Inspections</Button>
+            </Link>
+          }
+        />
+      </div>
     );
   }
 
@@ -382,15 +400,17 @@ export default function InspectionDetailPage() {
 
   if (isEmptyInspection) {
     return (
-      <EmptyState
-        title="No inspection data yet"
-        description="This inspection record has no fields filled in."
-        action={
-          <Link href="/inspections">
-            <Button size="sm">Back to Inspections</Button>
-          </Link>
-        }
-      />
+      <div className="mx-auto max-w-md">
+        <EmptyState
+          title="No inspection data yet"
+          description="This inspection record has no fields filled in."
+          action={
+            <Link href="/inspections">
+              <Button size="sm">Back to Inspections</Button>
+            </Link>
+          }
+        />
+      </div>
     );
   }
 
@@ -406,20 +426,24 @@ export default function InspectionDetailPage() {
 
   return (
     <div className="space-y-4 animate-fade-in max-w-5xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1">
+      {/* Header — stack vertically on mobile so the primary action is always
+          reachable without horizontal scroll. Text wraps via flex-wrap and
+          min-w-0 to prevent overflow on small screens. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 space-y-1">
           <Link
             href="/inspections"
-            className="inline-flex items-center gap-1 text-[13px] font-medium text-neutral-500 hover:text-primary transition-colors"
+            className="inline-flex items-center gap-1 text-sm font-medium text-neutral-500 hover:text-primary transition-colors"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
             Back to Inspections
           </Link>
-          <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-2xl font-bold text-neutral-900">Inspection #{data.id}</h1>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-xl sm:text-2xl font-bold text-neutral-900">
+              Inspection #{data.id}
+            </h1>
             <Badge variant={typeBadgeVariant[data.inspection_type] || 'default'}>
               {typeLabels[data.inspection_type] || data.inspection_type}
             </Badge>
@@ -427,7 +451,7 @@ export default function InspectionDetailPage() {
               {statusLabels[data.status] || data.status}
             </Badge>
           </div>
-          <p className="text-[14px] font-medium text-neutral-500">
+          <p className="text-sm font-medium text-neutral-500 break-words">
             Vehicle: <span className="font-semibold text-neutral-700">{data.vehicle_assetnum}</span>
             {data.vehicle_regno && (
               <> &middot; <span className="font-semibold text-neutral-700">{data.vehicle_regno}</span></>
@@ -438,7 +462,11 @@ export default function InspectionDetailPage() {
           </p>
         </div>
         {isEditable && data.status === 'in_progress' && (
-          <Button onClick={handleSubmit} loading={submitting}>
+          <Button
+            onClick={handleSubmit}
+            loading={submitting}
+            className="w-full sm:w-auto shrink-0"
+          >
             Submit Inspection
           </Button>
         )}
@@ -450,7 +478,7 @@ export default function InspectionDetailPage() {
           <button
             key={s.id}
             onClick={() => setActiveSection(s.id)}
-            className={`flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-[14px] font-bold whitespace-nowrap transition-colors touch-manipulation ${
+            className={`flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-bold whitespace-nowrap transition-colors touch-manipulation ${
               activeSection === s.id
                 ? 'bg-primary text-white'
                 : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
@@ -566,14 +594,14 @@ function PassFailToggle({
 }) {
   return (
     <div className="flex items-center justify-between py-3 border-b border-neutral-100 last:border-0">
-      <span className="text-[15px] font-semibold text-neutral-700">{label}</span>
+      <span className="text-sm font-semibold text-neutral-700">{label}</span>
       <div className="flex gap-2" role="group" aria-label={`${label} pass or fail`}>
         <button
           type="button"
           disabled={disabled}
           onClick={() => onChange('pass')}
           aria-pressed={value === 'pass'}
-          className={`inline-flex items-center gap-1.5 px-4 py-2 text-[14px] rounded-lg font-bold transition-colors touch-manipulation border ${
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-lg font-bold transition-colors touch-manipulation border ${
             value === 'pass'
               ? 'bg-green-100 text-green-800 border-green-400 ring-2 ring-green-300'
               : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
@@ -589,7 +617,7 @@ function PassFailToggle({
           disabled={disabled}
           onClick={() => onChange('fail')}
           aria-pressed={value === 'fail'}
-          className={`inline-flex items-center gap-1.5 px-4 py-2 text-[14px] rounded-lg font-bold transition-colors touch-manipulation border ${
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-lg font-bold transition-colors touch-manipulation border ${
             value === 'fail'
               ? 'bg-red-100 text-red-800 border-red-400 ring-2 ring-red-300'
               : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
@@ -796,7 +824,7 @@ function DamagesSection({
         {/* Damage Form (shown after tapping on diagram) */}
         {showForm && isEditable && (
           <div className="p-4 bg-amber-50 rounded-lg border border-amber-200 space-y-4 animate-fade-in">
-            <p className="text-[14px] font-semibold text-amber-800">
+            <p className="text-sm font-semibold text-amber-800">
               Mark damage at position ({form.diagram_x.toFixed(2)}, {form.diagram_y.toFixed(2)}) on {form.diagram_view} view
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -827,7 +855,7 @@ function DamagesSection({
                 onChange={(e) => setForm({ ...form, is_pre_existing: e.target.checked })}
                 className="w-5 h-5 rounded border-neutral-300 text-primary focus:ring-primary"
               />
-              <span className="text-[14px] font-medium text-neutral-700">Pre-existing damage</span>
+              <span className="text-sm font-medium text-neutral-700">Pre-existing damage</span>
             </label>
             <div className="flex gap-2 justify-end">
               <Button size="sm" variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button>
@@ -839,18 +867,18 @@ function DamagesSection({
         {/* Damage List */}
         {data.damages.length > 0 && (
           <div className="space-y-3">
-            <h4 className="text-[14px] font-bold text-neutral-700">Recorded Damages</h4>
+            <h4 className="text-sm font-bold text-neutral-700">Recorded Damages</h4>
             {data.damages.map((d, i) => (
-              <div key={d.id} className="flex items-start justify-between p-3 bg-white border border-neutral-200 rounded-lg">
+              <div key={d.id} className="flex items-start justify-between p-3 bg-white border border-neutral-200 rounded-xl">
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="w-6 h-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-bold shrink-0">{i + 1}</span>
-                    <span className="text-[14px] font-semibold text-neutral-900 capitalize">{d.damage_type.replace('_', ' ')}</span>
-                    <span className={`inline-flex px-2 py-0.5 rounded-full text-[12px] font-bold ${severityColor[d.severity] || 'bg-neutral-100 text-neutral-700'}`}>{d.severity}</span>
-                    <span className="text-[12px] font-medium text-neutral-400 capitalize">{d.diagram_view} view</span>
+                    <span className="text-sm font-semibold text-neutral-900 capitalize">{d.damage_type.replace('_', ' ')}</span>
+                    <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-bold ${severityColor[d.severity] || 'bg-neutral-100 text-neutral-700'}`}>{d.severity}</span>
+                    <span className="text-xs font-medium text-neutral-400 capitalize">{d.diagram_view} view</span>
                     {d.is_pre_existing && <Badge variant="warning" size="sm">Pre-existing</Badge>}
                   </div>
-                  {d.description && <p className="text-[14px] font-medium text-neutral-600 ml-8">{d.description}</p>}
+                  {d.description && <p className="text-sm font-medium text-neutral-600 ml-8 break-words">{d.description}</p>}
                 </div>
                 {isEditable && (
                   <button onClick={() => setConfirmDeleteId(d.id)} disabled={deleting === d.id}
@@ -989,7 +1017,7 @@ function SubmitSection({
   if (!isEditable) {
     return (
       <Card title="Inspection Submitted">
-        <p className="text-[15px] font-medium text-neutral-500">
+        <p className="text-sm font-medium text-neutral-500">
           This inspection has been submitted and is no longer editable.
           Current status: <Badge variant={statusBadgeVariant[data.status] || 'default'}>{statusLabels[data.status] || data.status}</Badge>
         </p>
@@ -1003,9 +1031,9 @@ function SubmitSection({
         <div className="space-y-2">
           {completionItems.map((item) => (
             <div key={item.label} className="flex items-center justify-between py-2 border-b border-neutral-100 last:border-0">
-              <span className="text-[14px] font-medium text-neutral-700">{item.label}</span>
+              <span className="text-sm font-medium text-neutral-700">{item.label}</span>
               <div className="flex items-center gap-2">
-                <span className={`text-[14px] font-semibold ${item.ok ? 'text-green-700' : 'text-amber-600'}`}>
+                <span className={`text-sm font-semibold ${item.ok ? 'text-green-700' : 'text-amber-600'}`}>
                   {item.value}
                 </span>
                 {item.ok ? (
@@ -1023,13 +1051,13 @@ function SubmitSection({
         </div>
 
         {!canSubmit && (
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-[14px] font-medium text-amber-700">
+          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm font-medium text-amber-700">
             Please record the mileage reading before submitting.
           </div>
         )}
 
         {submitError && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-[14px] font-medium text-red-700">
+          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm font-medium text-red-700">
             {submitError}
           </div>
         )}

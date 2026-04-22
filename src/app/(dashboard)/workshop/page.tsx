@@ -9,6 +9,8 @@ import Textarea from '@/components/ui/textarea';
 import Select from '@/components/ui/Select';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
+import SkeletonRow from '@/components/ui/SkeletonRow';
+import SkeletonCard from '@/components/ui/SkeletonCard';
 
 interface WorkshopJob {
   id: string;
@@ -87,7 +89,7 @@ export default function WorkshopPage() {
   const wsNotesId = useId();
 
   const trimmedSearch = search.trim();
-  const { data, isLoading } = useQuery<{ success: boolean; data: WorkshopJob[] }>({
+  const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: WorkshopJob[] }>({
     queryKey: ['workshop', trimmedSearch, statusFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -97,8 +99,15 @@ export default function WorkshopPage() {
       if (trimmedSearch) params.set('includeCompleted', '1');
       const qs = params.toString();
       const res = await fetch(`/api/workshop${qs ? '?' + qs : ''}`);
+      if (!res.ok) {
+        throw new Error(`Failed to load workshop jobs (${res.status})`);
+      }
       return res.json();
     },
+    retry: 1,
+    retryDelay: 1000,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
 
   const createMutation = useMutation({
@@ -216,35 +225,74 @@ export default function WorkshopPage() {
         </div>
       )}
 
+      {isError ? (
+        <div className="space-y-3">
+          <EmptyState
+            tone="error"
+            title="Failed to load workshop jobs"
+            description={error instanceof Error ? error.message : 'Something went wrong while loading workshop jobs.'}
+          />
+          <div className="flex justify-center">
+            <Button onClick={() => refetch()}>Retry</Button>
+          </div>
+        </div>
+      ) : !isLoading && jobs.length === 0 ? (
+        isFiltering ? (
+          <EmptyState
+            tone="neutral"
+            title="No jobs match your filters"
+            description="Clear filters to see all workshop jobs."
+            action={
+              <Button variant="outline" onClick={() => { setSearch(''); setStatusFilter(''); }}>
+                Clear filters
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            title="No workshop jobs"
+            description="Check in a vehicle to create one."
+            action={
+              <Button variant="outline" onClick={() => setShowCreate(true)}>
+                + Check In Vehicle
+              </Button>
+            }
+          />
+        )
+      ) : (
       <div className="card overflow-hidden p-0">
         {isLoading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
-          </div>
-        ) : jobs.length === 0 ? (
-          isFiltering ? (
-            <EmptyState
-              tone="neutral"
-              title="No matching jobs"
-              description="No workshop jobs match your search. Try different terms or clear the filter."
-              action={
-                <Button variant="outline" onClick={() => { setSearch(''); setStatusFilter(''); }}>
-                  Clear filters
-                </Button>
-              }
-            />
-          ) : (
-            <EmptyState
-              tone="success"
-              title="No active workshop jobs"
-              description="Check in a vehicle to start tracking workshop progress."
-              action={
-                <Button variant="outline" onClick={() => setShowCreate(true)}>
-                  + Check In Vehicle
-                </Button>
-              }
-            />
-          )
+          <>
+            {/* Desktop skeleton table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-neutral-100 bg-neutral-50/50">
+                    <th className="px-4 py-3 text-left label-th">Vehicle</th>
+                    <th className="px-4 py-3 text-left label-th">Workshop</th>
+                    <th className="px-4 py-3 text-left label-th">Type</th>
+                    <th className="px-4 py-3 text-left label-th">Status</th>
+                    <th className="px-4 py-3 text-left label-th">Days In</th>
+                    <th className="px-4 py-3 text-left label-th">Est. Ready</th>
+                    <th className="px-4 py-3 text-left label-th">Quote</th>
+                    <th className="px-4 py-3 text-left label-th">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <SkeletonRow key={i} cols={8} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile skeleton cards */}
+            <div className="md:hidden p-3 space-y-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <SkeletonCard key={i} />
+              ))}
+            </div>
+          </>
         ) : (
           <>
             {/* Desktop table */}
@@ -312,6 +360,7 @@ export default function WorkshopPage() {
           </>
         )}
       </div>
+      )}
     </div>
   );
 }

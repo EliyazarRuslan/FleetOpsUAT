@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import { Column } from '@/components/ui/data-table';
 import ResponsiveTable from '@/components/ui/responsive-table';
 import FAB from '@/components/ui/fab';
@@ -10,6 +11,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Modal from '@/components/ui/modal';
+import EmptyState from '@/components/ui/EmptyState';
 import { formatDate } from '@/lib/utils';
 
 interface Inspection {
@@ -81,68 +83,71 @@ const statusLabels: Record<string, string> = {
   disputed: 'Disputed',
 };
 
+interface InspectionsResponse {
+  success: boolean;
+  data: {
+    inspections: Inspection[];
+    pagination: PaginationData;
+  };
+  error?: string;
+}
+
 export default function InspectionsPage() {
   const router = useRouter();
-  const [inspections, setInspections] = useState<Inspection[]>([]);
-  const [pagination, setPagination] = useState<PaginationData>({ page: 1, pageSize: 20, total: 0, totalPages: 0 });
-  const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
 
-  // Filters
+  // Filters — draft values are what the user is typing; applied values drive the query.
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [appliedType, setAppliedType] = useState('');
+  const [appliedStatus, setAppliedStatus] = useState('');
   const [page, setPage] = useState(1);
 
-  const fetchInspections = useCallback(async (p = page, showLoading = true, signal?: AbortSignal) => {
-    if (showLoading) setLoading(true);
-    try {
+  const hasActiveFilters = Boolean(appliedSearch || appliedType || appliedStatus);
+
+  const { data, isLoading, isError, error, refetch } = useQuery<InspectionsResponse, Error>({
+    queryKey: ['inspections', { page, appliedSearch, appliedType, appliedStatus }],
+    queryFn: async () => {
       const params = new URLSearchParams();
-      params.set('page', String(p));
+      params.set('page', String(page));
       params.set('pageSize', '20');
-      if (search) params.set('vehicle', search);
-      if (typeFilter) params.set('type', typeFilter);
-      if (statusFilter) params.set('status', statusFilter);
+      if (appliedSearch) params.set('vehicle', appliedSearch);
+      if (appliedType) params.set('type', appliedType);
+      if (appliedStatus) params.set('status', appliedStatus);
 
-      const res = await fetch(`/api/inspections?${params}`, signal ? { signal } : undefined);
-      const json = await res.json();
-      if (json.success) {
-        setInspections(json.data.inspections);
-        setPagination(json.data.pagination);
-      }
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') return;
-      // silently fail
-    } finally {
-      setLoading(false);
-    }
-  }, [page, search, statusFilter, typeFilter]);
+      const res = await fetch(`/api/inspections?${params}`);
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      const json: InspectionsResponse = await res.json();
+      if (!json.success) throw new Error(json.error || 'Failed to load inspections');
+      return json;
+    },
+    retry: 1,
+    retryDelay: 1000,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    refetchInterval: 10_000,
+  });
 
-  useEffect(() => {
-    const controller = new AbortController();
-    queueMicrotask(() => {
-      fetchInspections(page, true, controller.signal);
-    });
-    return () => controller.abort();
-  }, [fetchInspections, page]);
-
-  // Auto-refresh every 10 seconds
-  useEffect(() => {
-    let currentController: AbortController | null = null;
-    const interval = setInterval(() => {
-      currentController?.abort();
-      currentController = new AbortController();
-      fetchInspections(page, false, currentController.signal);
-    }, 10000);
-    return () => {
-      clearInterval(interval);
-      currentController?.abort();
-    };
-  }, [fetchInspections, page]);
+  const inspections = data?.data.inspections ?? [];
+  const pagination = data?.data.pagination ?? { page: 1, pageSize: 20, total: 0, totalPages: 0 };
 
   const handleSearch = () => {
+    setAppliedSearch(search);
+    setAppliedType(typeFilter);
+    setAppliedStatus(statusFilter);
     setPage(1);
-    fetchInspections(1);
+  };
+
+  const handleClearFilters = () => {
+    setSearch('');
+    setTypeFilter('');
+    setStatusFilter('');
+    setAppliedSearch('');
+    setAppliedType('');
+    setAppliedStatus('');
+    setPage(1);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -252,42 +257,65 @@ export default function InspectionsPage() {
         </div>
       </div>
 
-      {/* Table */}
-      <ResponsiveTable<Inspection>
-        columns={columns}
-        data={inspections}
-        loading={loading}
-        emptyMessage="No inspections found. Create your first inspection to get started."
-        pagination={{
-          page: pagination.page,
-          pageSize: pagination.pageSize,
-          total: pagination.total,
-          onPageChange: (p) => setPage(p),
-        }}
-        onRowClick={(row) => router.push(`/inspections/${row.id}`)}
-        mobileCard={(row) => (
-          <div className="rounded-2xl">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="font-bold text-primary text-sm">#{row.id}</p>
-                <p className="text-xs font-medium text-neutral-500 mt-0.5">{row.vehicle_regno || row.vehicle_assetnum}</p>
+      {/* Table / Error / Empty surfaces */}
+      {isError ? (
+        <EmptyState
+          tone="error"
+          title="Failed to load inspections"
+          description={error?.message}
+          action={<Button onClick={() => refetch()}>Retry</Button>}
+        />
+      ) : !isLoading && inspections.length === 0 ? (
+        <EmptyState
+          title="No inspections"
+          description={
+            hasActiveFilters
+              ? 'No inspections match the current filters. Try clearing them to see all inspections.'
+              : 'No inspections yet. Create your first inspection to get started.'
+          }
+          action={
+            hasActiveFilters ? (
+              <Button variant="outline" onClick={handleClearFilters}>Clear filters</Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <ResponsiveTable<Inspection>
+          columns={columns}
+          data={inspections}
+          loading={isLoading}
+          emptyMessage="No inspections found."
+          pagination={{
+            page: pagination.page,
+            pageSize: pagination.pageSize,
+            total: pagination.total,
+            onPageChange: (p) => setPage(p),
+          }}
+          onRowClick={(row) => router.push(`/inspections/${row.id}`)}
+          mobileCard={(row) => (
+            <div className="rounded-2xl">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-bold text-primary text-sm">#{row.id}</p>
+                  <p className="text-xs font-medium text-neutral-500 mt-0.5">{row.vehicle_regno || row.vehicle_assetnum}</p>
+                </div>
+                <Badge variant={statusBadgeVariant[row.status] || 'default'}>
+                  {statusLabels[row.status] || row.status}
+                </Badge>
               </div>
-              <Badge variant={statusBadgeVariant[row.status] || 'default'}>
-                {statusLabels[row.status] || row.status}
-              </Badge>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Badge variant={typeBadgeVariant[row.inspection_type] || 'default'}>
+                  {typeLabels[row.inspection_type] || row.inspection_type}
+                </Badge>
+                <span className="text-xs font-medium text-neutral-500">{formatDate(row.inspection_date)}</span>
+              </div>
+              {row.inspector_name && (
+                <p className="text-xs font-bold text-neutral-400 mt-1">Inspector: {row.inspector_name}</p>
+              )}
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Badge variant={typeBadgeVariant[row.inspection_type] || 'default'}>
-                {typeLabels[row.inspection_type] || row.inspection_type}
-              </Badge>
-              <span className="text-xs font-medium text-neutral-500">{formatDate(row.inspection_date)}</span>
-            </div>
-            {row.inspector_name && (
-              <p className="text-xs font-bold text-neutral-400 mt-1">Inspector: {row.inspector_name}</p>
-            )}
-          </div>
-        )}
-      />
+          )}
+        />
+      )}
 
       {/* FAB for mobile */}
       <FAB label="New Inspection" onClick={() => setShowCreate(true)} />

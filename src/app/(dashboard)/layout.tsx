@@ -93,7 +93,15 @@ export default function DashboardLayout({
         <Sidebar userRole={user.role} collapsed={sidebarCollapsed} />
         <div className="flex flex-1 flex-col overflow-hidden">
           <Header user={user} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed((c) => !c)} />
-          <main className="flex-1 overflow-y-auto p-4 pb-20 sm:p-6 sm:pb-20 lg:pb-6">{children}</main>
+          <main
+            className="flex-1 overflow-y-auto p-4 sm:p-6"
+            style={{
+              paddingBottom:
+                'calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px))',
+            }}
+          >
+            {children}
+          </main>
         </div>
       </div>
       <ChatBubble />

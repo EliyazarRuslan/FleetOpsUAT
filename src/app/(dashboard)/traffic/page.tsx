@@ -8,7 +8,6 @@ import EmptyState from '@/components/ui/EmptyState';
 import StatusMenu from '@/components/ui/StatusMenu';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
-import LoadingBlock from '@/components/ui/LoadingBlock';
 
 interface DriverJob {
   id: string;
@@ -106,8 +105,8 @@ export default function TrafficPage() {
         }
       />
 
-      {/* Summary */}
-      {traffic && (
+      {/* Summary — render skeletons on first load so the page isn't spinner-dominant */}
+      {traffic ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="card p-4 text-center">
             <p className="text-2xl font-semibold text-charcoal">{traffic.summary.totalJobs}</p>
@@ -128,7 +127,16 @@ export default function TrafficPage() {
             <p className="text-xs font-semibold uppercase text-neutral-400">Unassigned</p>
           </div>
         </div>
-      )}
+      ) : isPending ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-hidden>
+          {(['Total Jobs', 'Active Drivers', 'Completed', 'Unassigned'] as const).map((label) => (
+            <div key={label} className="card p-4 text-center">
+              <div className="mx-auto h-7 w-10 animate-pulse rounded bg-neutral-100" />
+              <p className="mt-2 text-xs font-semibold uppercase text-neutral-400">{label}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {/* Unassigned alert */}
       {traffic && traffic.unassigned.length > 0 && (
@@ -148,7 +156,31 @@ export default function TrafficPage() {
 
       {/* Driver cards */}
       {isPending ? (
-        <LoadingBlock loading onRetry={() => refetch()} className="py-20" />
+        <div className="grid gap-4 lg:grid-cols-2" role="status" aria-busy="true" aria-label="Loading driver assignments">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="card p-5" aria-hidden>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 animate-pulse rounded-full bg-neutral-100" />
+                  <div className="space-y-2">
+                    <div className="h-3 w-32 animate-pulse rounded bg-neutral-100" />
+                    <div className="h-2.5 w-20 animate-pulse rounded bg-neutral-100" />
+                  </div>
+                </div>
+                <div className="hidden gap-1.5 sm:flex">
+                  <div className="h-5 w-14 animate-pulse rounded-full bg-neutral-100" />
+                  <div className="h-5 w-14 animate-pulse rounded-full bg-neutral-100" />
+                </div>
+              </div>
+              <div className="mt-3 h-1.5 animate-pulse rounded-full bg-neutral-100" />
+              <div className="mt-3 space-y-1.5">
+                {[0, 1, 2].map((r) => (
+                  <div key={r} className="h-8 animate-pulse rounded-lg bg-neutral-50" />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
       ) : isError ? (
         <EmptyState
           tone="error"

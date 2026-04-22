@@ -20,7 +20,7 @@ export default function FleetPage() {
         description="Manage vehicles, inspections, servicing, and compliance across your fleet."
       />
 
-      <div className="sticky top-0 z-10 bg-surface pt-0 pb-3">
+      <div className="pb-3">
         <FleetTabBar activeTab={activeTab} onTabChange={setActiveTab} />
       </div>
 

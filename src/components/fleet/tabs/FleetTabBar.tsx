@@ -17,7 +17,7 @@ const BADGE_STYLES = {
   chart: 'bg-indigo-500 text-white',
 };
 
-const VISIBLE_COUNT = 6;
+const VISIBLE_COUNT = 3;
 
 export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: FleetTabBarProps) {
   const activeRef = useRef<HTMLButtonElement>(null);
@@ -110,15 +110,19 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
                     : 'text-neutral-500 hover:text-charcoal hover:bg-white/50',
                 )}
               >
-                {activeInOverflow
-                  ? FLEET_TABS.find((t) => t.id === activeTab)?.label ?? 'More'
-                  : 'More'}
-                <svg className={cn('h-3 w-3 transition-transform', moreOpen && 'rotate-180')} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                {activeInOverflow ? (
+                  <span className="inline-block max-w-[8rem] truncate align-bottom">
+                    {FLEET_TABS.find((t) => t.id === activeTab)?.label ?? 'More'}
+                  </span>
+                ) : (
+                  'More'
+                )}
+                <svg className={cn('h-3 w-3 shrink-0 transition-transform', moreOpen && 'rotate-180')} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                 </svg>
               </button>
               {moreOpen && (
-                <div className="absolute right-0 top-full z-50 mt-1 min-w-[180px] rounded-xl border border-neutral-200 bg-white py-1 shadow-lg">
+                <div className="absolute right-0 top-full z-50 mt-1 min-w-[180px] max-w-[min(280px,calc(100vw-2rem))] rounded-xl border border-neutral-200 bg-white py-1 shadow-lg">
                   {overflowTabs.map((tab) => {
                     const isActive = activeTab === tab.id;
                     const count = badgeCounts?.[tab.id];
@@ -132,10 +136,10 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
                           isActive ? 'bg-neutral-100 text-charcoal' : 'text-neutral-600 hover:bg-neutral-50',
                         )}
                       >
-                        {tab.label}
+                        <span className="truncate">{tab.label}</span>
                         {badgeText && (
                           <span className={cn(
-                            'inline-block min-w-[18px] rounded-md px-1 py-0 text-center text-xs font-bold',
+                            'inline-block shrink-0 min-w-[18px] rounded-md px-1 py-0 text-center text-xs font-bold',
                             BADGE_STYLES[tab.badgeType ?? 'count'],
                           )}>
                             {badgeText}

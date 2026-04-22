@@ -11,33 +11,46 @@ const AIAnomalies = dynamic(() => import('@/components/ai/AIAnomalies'), { ssr: 
 
 const tabs = ['Chat', 'Demand Forecast', 'Maintenance', 'Anomalies'];
 
+const tabSubtitles: Record<string, string> = {
+  Chat: 'Ask the assistant about utilization, costs, and bookings.',
+  'Demand Forecast': 'Projected booking demand for the weeks ahead.',
+  Maintenance: 'AI-prioritized service work and part needs.',
+  Anomalies: 'Unusual patterns in fleet operations flagged for review.',
+};
+
 export default function AIPage() {
   const [activeTab, setActiveTab] = useState('Chat');
 
   return (
     <div className="flex flex-col flex-1 min-h-0 animate-fade-in page-container">
-      <PageHeader eyebrow="Admin" title="AI Insights" />
+      <PageHeader eyebrow="Admin" title="AI Insights" className="mb-3 sm:mb-4" />
 
-      <div className="relative min-w-0 mt-6 shrink-0 -mx-4 md:mx-0">
-        <div className="flex gap-1 border-b border-neutral-200 overflow-x-auto snap-x scrollbar-none px-4 pr-8 md:px-0 md:pr-4">
-          {tabs.map(tab => (
-            <button key={tab} onClick={() => setActiveTab(tab)}
-              className={`snap-start flex-shrink-0 px-4 py-2.5 text-sm font-bold border-b-2 transition-colors min-h-[44px] ${activeTab === tab ? 'border-primary text-primary' : 'border-transparent text-neutral-500 hover:text-neutral-700'}`}>
-              {tab}
-            </button>
-          ))}
+      <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-neutral-200 bg-white p-3 sm:border-0 sm:bg-transparent sm:rounded-none sm:p-0">
+        <div className="relative min-w-0 shrink-0 -mx-3 sm:-mx-4 md:mx-0">
+          <div className="flex gap-1 border-b border-neutral-200 overflow-x-auto snap-x scrollbar-none px-3 pr-8 sm:px-4 md:px-0 md:pr-4">
+            {tabs.map(tab => (
+              <button key={tab} onClick={() => setActiveTab(tab)}
+                className={`snap-start flex-shrink-0 px-4 py-2.5 text-sm font-bold border-b-2 transition-colors min-h-[44px] ${activeTab === tab ? 'border-primary text-primary' : 'border-transparent text-neutral-500 hover:text-neutral-700'}`}>
+                {tab}
+              </button>
+            ))}
+          </div>
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent md:hidden"
+          />
         </div>
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent md:hidden"
-        />
-      </div>
 
-      <div className="flex-1 min-h-0 mt-6 flex flex-col">
-        {activeTab === 'Chat' && <AIChat />}
-        {activeTab === 'Demand Forecast' && <AIForecast />}
-        {activeTab === 'Maintenance' && <AIMaintenance />}
-        {activeTab === 'Anomalies' && <AIAnomalies />}
+        <p className="mt-2 text-xs text-neutral-500 sm:text-sm">
+          {tabSubtitles[activeTab]}
+        </p>
+
+        <div className="flex-1 min-h-0 mt-4 sm:mt-6 flex flex-col">
+          {activeTab === 'Chat' && <AIChat />}
+          {activeTab === 'Demand Forecast' && <AIForecast />}
+          {activeTab === 'Maintenance' && <AIMaintenance />}
+          {activeTab === 'Anomalies' && <AIAnomalies />}
+        </div>
       </div>
     </div>
   );
