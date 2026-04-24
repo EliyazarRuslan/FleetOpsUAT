@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
              t.installed_by, t.location, t.sort_status, t.arrange_date,
              t.cash_card_received, v.model
       FROM fc_obu_records t
-      LEFT JOIN vehicles v ON v.id = t.vehicle_id
+      LEFT JOIN fc_fleet_listing v ON v.vehicle_no = t.vehicle_number
       ORDER BY t.id
     `);
 
@@ -91,7 +91,7 @@ export async function PATCH(request: NextRequest) {
                t.installed_by, t.location, t.sort_status, t.arrange_date,
                t.cash_card_received, t.created_at, t.updated_at, v.model
         FROM fc_obu_records t
-        LEFT JOIN vehicles v ON v.id = t.vehicle_id
+        LEFT JOIN fc_fleet_listing v ON v.vehicle_no = t.vehicle_number
         WHERE t.id = @id
       `);
 

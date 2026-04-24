@@ -1,0 +1,248 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { toast } from '@/components/ui/Toast';
+import { generatePin, normalizePhone } from '@/lib/runnerHelpers';
+
+interface Props {
+  jobId: string;
+  vehicleNumber: string | null;
+  defaultName?: string | null;
+  defaultPhone?: string | null;
+  defaultTimeSlot?: string | null;
+  defaultAddress?: string | null;
+  company?: string | null;
+  jobScope?: string | null;
+  onClose: () => void;
+}
+
+interface LinkResponse {
+  success: boolean;
+  data?: { token: string; pin: string; url: string; jobRef?: string };
+  error?: string;
+}
+
+/**
+ * Modal that creates a one-time runner link and opens a pre-filled
+ * WhatsApp handoff message. Mirrors the portal/backdrop pattern used in
+ * PromoteModal (see src/components/command-center/PromoteModal.tsx).
+ */
+export default function SendToRunnerModal({
+  jobId,
+  vehicleNumber,
+  defaultName,
+  defaultPhone,
+  defaultTimeSlot,
+  defaultAddress,
+  company,
+  jobScope,
+  onClose,
+}: Props) {
+  const [runnerName, setRunnerName] = useState<string>(defaultName ?? '');
+  const [runnerPhone, setRunnerPhone] = useState<string>(defaultPhone ?? '');
+  const [pin, setPin] = useState<string>(() => generatePin());
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string>('');
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !submitting) onClose();
+    }
+    document.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [onClose, submitting]);
+
+  const phoneDigits = useMemo(() => normalizePhone(runnerPhone), [runnerPhone]);
+  const pinValid = /^\d{4}$/.test(pin.trim());
+  const nameValid = runnerName.trim().length > 0;
+  const phoneValid = phoneDigits.length >= 8;
+  const canSubmit = nameValid && phoneValid && pinValid && !submitting;
+
+  async function handleSubmit() {
+    if (!canSubmit) return;
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await fetch('/api/runner/link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jobId,
+          runnerName: runnerName.trim(),
+          runnerPhone: runnerPhone.trim(),
+          pin: pin.trim(),
+        }),
+      });
+      const json: LinkResponse = await res.json().catch(() => ({ success: false }));
+      if (!res.ok || !json.success || !json.data) {
+        throw new Error(json.error || 'Could not create runner link');
+      }
+
+      const { url, pin: issuedPin, jobRef } = json.data;
+      const lines = [
+        `GOLDBELL CAR RENTAL - JOB ${jobRef ?? ''}`.trim(),
+        '',
+        `Vehicle: ${vehicleNumber ?? '—'}`,
+        `Time: ${defaultTimeSlot ?? '—'}`,
+        `Address: ${defaultAddress ?? '—'}`,
+        `Customer: ${company ?? '—'}`,
+        `Job: ${jobScope ?? '—'}`,
+        '',
+        `Open task: ${url}`,
+        `PIN: ${issuedPin}`,
+        '(Expires in 48h)',
+      ];
+      const message = lines.join('\n');
+      const waUrl = `https://wa.me/${phoneDigits}?text=${encodeURIComponent(message)}`;
+      // Use a new tab so the CC stays open.
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+
+      toast.success(`Link sent to ${runnerName.trim()}`);
+      onClose();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to send runner link';
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (!mounted) return null;
+
+  const modal = (
+    <div
+      className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-16 pb-8 animate-fade-in backdrop-blur-sm sm:pt-24"
+      onClick={() => (submitting ? undefined : onClose())}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="send-runner-title"
+    >
+      <div
+        className="w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-gb-dark)] px-5 py-4 text-white">
+          <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
+            Send to Runner
+          </p>
+          <h2 id="send-runner-title" className="font-display mt-1 text-xl font-extrabold tracking-tight">
+            {vehicleNumber || 'Job'}
+          </h2>
+        </div>
+
+        <div className="space-y-4 px-5 py-5">
+          <div>
+            <label className="label-section mb-1 block text-[var(--color-gb-ink-soft)]" htmlFor="runner-name">
+              Runner name
+            </label>
+            <input
+              id="runner-name"
+              type="text"
+              value={runnerName}
+              onChange={(e) => setRunnerName(e.target.value)}
+              placeholder="e.g. Ali"
+              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
+              autoComplete="off"
+              disabled={submitting}
+            />
+          </div>
+
+          <div>
+            <label className="label-section mb-1 block text-[var(--color-gb-ink-soft)]" htmlFor="runner-phone">
+              Runner phone
+            </label>
+            <input
+              id="runner-phone"
+              type="tel"
+              inputMode="tel"
+              value={runnerPhone}
+              onChange={(e) => setRunnerPhone(e.target.value)}
+              placeholder="+65 8123 4567"
+              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 font-mono text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
+              autoComplete="off"
+              disabled={submitting}
+            />
+            {runnerPhone && !phoneValid && (
+              <p className="mt-1 text-[11px] text-[var(--color-gb-alert)]">
+                Enter at least 8 digits (country code + number).
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label className="label-section mb-1 block text-[var(--color-gb-ink-soft)]" htmlFor="runner-pin">
+              4-digit PIN
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id="runner-pin"
+                type="text"
+                inputMode="numeric"
+                pattern="\d{4}"
+                maxLength={4}
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                className="interactive h-10 w-28 rounded-md border border-neutral-200 bg-white px-3 font-mono text-lg font-bold tracking-[0.4em] text-charcoal outline-none focus:border-[var(--color-primary)]"
+                autoComplete="off"
+                disabled={submitting}
+              />
+              <button
+                type="button"
+                onClick={() => setPin(generatePin())}
+                disabled={submitting}
+                aria-label={`Regenerate PIN for ${vehicleNumber || 'job'}`}
+                className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
+              >
+                Regenerate
+              </button>
+            </div>
+            <p className="mt-1 text-[11px] text-[var(--color-gb-ink-soft)]">
+              Runner must enter this PIN to verify the link. Shown once, then hashed server-side.
+            </p>
+          </div>
+
+          {error && (
+            <div className="rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]">
+              {error}
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              aria-label={`Cancel sending runner link for ${vehicleNumber || 'job'}`}
+              className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={!canSubmit}
+              aria-label={`Send runner link for ${vehicleNumber || 'job'} via WhatsApp`}
+              className="interactive inline-flex items-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-40"
+            >
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2C6.48 2 2 6.48 2 12c0 1.76.46 3.42 1.27 4.86L2 22l5.26-1.38A9.96 9.96 0 0012 22c5.52 0 10-4.48 10-10S17.52 2 12 2zm5.42 14.18c-.23.66-1.36 1.27-1.9 1.33-.5.07-1.12.1-1.81-.12-.42-.13-.96-.32-1.65-.62-2.91-1.26-4.81-4.19-4.95-4.38-.15-.19-1.18-1.58-1.18-3.01 0-1.43.75-2.13 1.02-2.42.26-.29.58-.36.78-.36h.56c.18 0 .43-.07.67.52.24.58.82 2.01.9 2.16.07.15.12.32.02.52-.1.19-.15.31-.29.48-.14.17-.31.38-.44.51-.14.14-.29.29-.12.57.17.29.73 1.21 1.58 1.95 1.08.95 2 1.25 2.29 1.39.29.14.46.12.64-.07.19-.19.74-.85.94-1.15.19-.29.39-.24.64-.15.26.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.69-.16 1.35z" />
+              </svg>
+              {submitting ? 'Sending…' : 'Send via WhatsApp'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  return createPortal(modal, document.body);
+}

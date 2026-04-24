@@ -6,6 +6,8 @@ import DaysOutBadge from './DaysOutBadge';
 import InlineEditCell from '@/components/ui/InlineEditCell';
 import Dialog from '@/components/ui/Dialog';
 import PhotoUpload from '@/components/ui/PhotoUpload';
+import Spinner from '@/components/ui/spinner';
+import StatusBadge from '@/components/ui/StatusBadge';
 import { useOverrideUpdate } from '@/hooks/useFleetMutation';
 
 interface VehicleDetailDrawerProps {
@@ -43,7 +45,7 @@ export default function VehicleDetailDrawer({ vehicleId, onClose }: VehicleDetai
           <button
             onClick={onClose}
             aria-label="Close"
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-charcoal"
+            className="interactive flex h-10 w-10 items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -53,7 +55,7 @@ export default function VehicleDetailDrawer({ vehicleId, onClose }: VehicleDetai
 
         {isLoading ? (
           <div className="flex flex-1 items-center justify-center">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+            <Spinner size="sm" />
           </div>
         ) : !vehicle ? (
           <div className="flex flex-1 items-center justify-center text-sm text-neutral-400">Vehicle not found</div>
@@ -64,14 +66,10 @@ export default function VehicleDetailDrawer({ vehicleId, onClose }: VehicleDetai
               <p className="text-sm font-medium text-charcoal">{vehicle.model}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {vehicle.vehicleType && (
-                  <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-                    {vehicle.vehicleType}
-                  </span>
+                  <StatusBadge tone="info" size="sm">{vehicle.vehicleType}</StatusBadge>
                 )}
                 {vehicle.vehicleClass && (
-                  <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-xs font-medium text-neutral-600">
-                    {vehicle.vehicleClass}
-                  </span>
+                  <StatusBadge tone="neutral" size="sm">{vehicle.vehicleClass}</StatusBadge>
                 )}
               </div>
             </div>

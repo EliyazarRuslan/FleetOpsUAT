@@ -5,6 +5,7 @@ import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip,
   ResponsiveContainer, Legend,
 } from 'recharts';
+import Spinner from '@/components/ui/spinner';
 
 const STATUS_COLORS: Record<string, string> = {
   AVAILABLE: '#22c55e',
@@ -37,7 +38,19 @@ interface DashboardData {
   };
 }
 
-function KpiCard({ label, value, sub, color = 'charcoal' }: { label: string; value: number | string; sub?: string; color?: string }) {
+function KpiCard({
+  label,
+  value,
+  sub,
+  color = 'charcoal',
+  href,
+}: {
+  label: string;
+  value: number | string;
+  sub?: string;
+  color?: string;
+  href?: string;
+}) {
   const colorMap: Record<string, string> = {
     charcoal: 'text-charcoal',
     red: 'text-red-600',
@@ -45,13 +58,26 @@ function KpiCard({ label, value, sub, color = 'charcoal' }: { label: string; val
     green: 'text-emerald-600',
     blue: 'text-blue-600',
   };
-  return (
-    <div className="rounded-xl border border-neutral-200 bg-white p-4 space-y-1">
-      <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400">{label}</p>
+  const content = (
+    <>
+      <p className="label-th">{label}</p>
       <p className={`text-2xl font-bold ${colorMap[color] || colorMap.charcoal}`}>{value}</p>
       {sub && <p className="text-xs text-neutral-500">{sub}</p>}
-    </div>
+    </>
   );
+  const shared = 'rounded-xl border border-neutral-200 bg-white p-4 space-y-1';
+  if (href) {
+    return (
+      <a
+        href={href}
+        aria-label={`${label} — open filtered list`}
+        className={`${shared} block transition-colors hover:bg-[var(--color-muted-bg)] hover:border-[var(--color-primary)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40`}
+      >
+        {content}
+      </a>
+    );
+  }
+  return <div className={shared}>{content}</div>;
 }
 
 function AlertBar({ label, levels }: { label: string; levels: { name: string; value: number; color: string }[] }) {
@@ -104,7 +130,7 @@ export default function FleetDashboard() {
 
   if (isLoading) return (
     <div className="flex items-center justify-center py-20">
-      <div className="h-6 w-6 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+      <Spinner size="md" />
     </div>
   );
 
@@ -119,12 +145,12 @@ export default function FleetDashboard() {
     <div className="space-y-6 p-4 md:p-6">
       {/* KPI Row */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <KpiCard label="Total Fleet" value={d.totalVehicles.toLocaleString()} />
-        <KpiCard label="Active Accidents" value={kpis.accidents.active} sub={`${kpis.accidents.total} total | ${kpis.accidents.longStay} >30d`} color="red" />
-        <KpiCard label="LTA Overdue" value={kpis.lta.overdue} sub={`${kpis.lta.dueSoon} due soon`} color={kpis.lta.overdue > 0 ? 'red' : 'green'} />
-        <KpiCard label="Servicing Overdue" value={kpis.servicing.overdue} sub={`${kpis.servicing.servicingDue} due | ${kpis.servicing.dueSoon} soon`} color={kpis.servicing.overdue > 0 ? 'red' : 'green'} />
-        <KpiCard label="Recalls Unbooked" value={kpis.recalls.unbooked} sub={`${kpis.recalls.total} total`} color={kpis.recalls.unbooked > 0 ? 'amber' : 'green'} />
-        <KpiCard label="AVP Overdue" value={kpis.avp.overdue} sub={`${kpis.avp.dueSoon} due soon`} color={kpis.avp.overdue > 0 ? 'amber' : 'green'} />
+        <KpiCard label="Total Fleet" value={d.totalVehicles.toLocaleString()} href="/fleet?tab=fleet-listing" />
+        <KpiCard label="Active Accidents" value={kpis.accidents.active} sub={`${kpis.accidents.total} total | ${kpis.accidents.longStay} >30d`} color="red" href="/accidents" />
+        <KpiCard label="LTA Overdue" value={kpis.lta.overdue} sub={`${kpis.lta.dueSoon} due soon`} color={kpis.lta.overdue > 0 ? 'red' : 'green'} href="/fleet?tab=lta-inspection" />
+        <KpiCard label="Servicing Overdue" value={kpis.servicing.overdue} sub={`${kpis.servicing.servicingDue} due | ${kpis.servicing.dueSoon} soon`} color={kpis.servicing.overdue > 0 ? 'red' : 'green'} href="/fleet?tab=fmp-servicing" />
+        <KpiCard label="Recalls Unbooked" value={kpis.recalls.unbooked} sub={`${kpis.recalls.total} total`} color={kpis.recalls.unbooked > 0 ? 'amber' : 'green'} href="/fleet?tab=recalls" />
+        <KpiCard label="AVP Overdue" value={kpis.avp.overdue} sub={`${kpis.avp.dueSoon} due soon`} color={kpis.avp.overdue > 0 ? 'amber' : 'green'} href="/fleet?tab=avp" />
       </div>
 
       {/* Alert Bars */}

@@ -10,6 +10,8 @@ import Select from '@/components/ui/Select';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import Spinner from '@/components/ui/spinner';
+import { toast } from '@/components/ui/Toast';
 
 interface ReplacementVehicle {
   id: string;
@@ -52,17 +54,21 @@ interface Stats {
   shortTerm: number;
 }
 
+// Status → semantic tone background/foreground classes. Consolidated onto the
+// five canonical status tones (see globals.css `--status-*`) so replacement
+// pool statuses inherit the same legibility + brand-cohesive palette as the
+// rest of the app. Specificity beyond the five tones is intentionally dropped.
 const STATUS_COLORS: Record<string, string> = {
-  Available: 'bg-emerald-100 text-emerald-700',
-  Replacement: 'bg-amber-100 text-amber-700',
-  Workshop: 'bg-violet-100 text-violet-700',
-  'Pending Close Rental': 'bg-rose-100 text-rose-700',
-  'Pending QC': 'bg-yellow-100 text-yellow-700',
-  'Reserved For Replacement': 'bg-blue-100 text-blue-700',
-  'Test Drive': 'bg-cyan-100 text-cyan-700',
-  'Short Term': 'bg-orange-100 text-orange-700',
-  'Reserved For Short Term': 'bg-sky-100 text-sky-700',
-  Interim: 'bg-indigo-100 text-indigo-700',
+  Available: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
+  Replacement: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
+  Workshop: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
+  'Pending Close Rental': 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
+  'Pending QC': 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
+  'Reserved For Replacement': 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
+  'Test Drive': 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
+  'Short Term': 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
+  'Reserved For Short Term': 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
+  Interim: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
 };
 
 const STATUS_ROW: Record<string, string> = {
@@ -103,6 +109,85 @@ function EditCell({ value, field, id, onSave }: { value: string; field: string; 
   );
 }
 
+function WashVehicleCheckbox({ vehicleNumber }: { vehicleNumber: string }) {
+  const queryClient = useQueryClient();
+  const [sent, setSent] = useState(false);
+
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/wash-jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          vehicleNumber,
+          washVendor: 'TBA',
+          notes: 'Queued from Replacement Pool',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to queue wash job');
+      return json.data;
+    },
+    onSuccess: () => {
+      setSent(true);
+      queryClient.invalidateQueries({ queryKey: ['wash-jobs'] });
+      toast.success(`${vehicleNumber} queued for wash`);
+    },
+    onError: (err: Error) => {
+      toast.error(err.message);
+    },
+  });
+
+  return (
+    <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-neutral-700" title="Create wash job under Wash Jobs module">
+      <input
+        type="checkbox"
+        checked={sent}
+        disabled={mutation.isPending || sent}
+        onChange={() => {
+          if (!sent && !mutation.isPending) mutation.mutate();
+        }}
+        className="h-4 w-4 rounded border-neutral-300 text-[var(--color-primary)] focus:ring-[var(--color-primary)]/40"
+      />
+      <span className={sent ? 'font-semibold text-[var(--color-primary-dark)]' : ''}>
+        {mutation.isPending ? 'Queuing…' : sent ? 'Queued for wash' : 'Wash Vehicle'}
+      </span>
+    </label>
+  );
+}
+
+function EditDate({ value, field, id, onSave }: { value: string | null; field: string; id: string; onSave: (id: string, key: string, val: string) => void }) {
+  const toISO = (v: string | null) => {
+    if (!v) return '';
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+  };
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(toISO(value));
+  if (editing) {
+    return (
+      <input
+        type="date"
+        autoFocus
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => { if (draft !== toISO(value)) onSave(id, field, draft); setEditing(false); }}
+        onKeyDown={(e) => { if (e.key === 'Enter') { if (draft !== toISO(value)) onSave(id, field, draft); setEditing(false); } if (e.key === 'Escape') { setDraft(toISO(value)); setEditing(false); } }}
+        className="h-6 w-full rounded border border-neutral-300 bg-white px-1.5 text-xs focus:border-charcoal focus:outline-none"
+      />
+    );
+  }
+  return (
+    <span
+      className="cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full"
+      onClick={() => { setDraft(toISO(value)); setEditing(true); }}
+      title="Click to edit date"
+    >
+      {value ? formatDate(value) : <span className="text-neutral-300">—</span>}
+    </span>
+  );
+}
+
 function EditArea({ value, field, id, onSave }: { value: string; field: string; id: string; onSave: (id: string, key: string, val: string) => void }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -128,7 +213,7 @@ function EditArea({ value, field, id, onSave }: { value: string; field: string; 
 function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <span className="text-xs font-bold text-neutral-400 uppercase tracking-wider">{label}</span>
+      <span className="label-section text-neutral-400">{label}</span>
       <div className="mt-0.5 text-xs text-neutral-700 min-w-0 break-words">{children}</div>
     </div>
   );
@@ -153,7 +238,7 @@ function ExpandedDetail({ v, onSave }: { v: ReplacementVehicle; onSave: (id: str
 
       {/* Remarks (prominent) */}
       <div className="mb-4 p-3 rounded-lg bg-neutral-50 border border-neutral-100">
-        <span className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Remarks</span>
+        <span className="label-section text-neutral-400">Remarks</span>
         <div className="mt-1">
           <EditArea value={s(v.remarks)} field="remarks" id={v.id} onSave={onSave} />
         </div>
@@ -165,7 +250,7 @@ function ExpandedDetail({ v, onSave }: { v: ReplacementVehicle; onSave: (id: str
         <FieldRow label="OBU Unit"><span className="text-xs">{s(v.obuUnit) || '—'}</span></FieldRow>
         <FieldRow label="Colour"><span className="text-xs">{s(v.colour) || '—'}</span></FieldRow>
         <FieldRow label="VEP Install"><span className="text-xs">{s(v.vepInstall) || '—'}</span></FieldRow>
-        <FieldRow label="Date Out"><span className="text-xs">{v.dateOut ? formatDate(v.dateOut) : '—'}</span></FieldRow>
+        <FieldRow label="Date Out"><EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={onSave} /></FieldRow>
         <FieldRow label="Days Out">
           {v.daysOut != null ? (
             <span className={`text-xs font-semibold ${v.daysOut >= 7 ? 'text-red-600' : v.daysOut >= 3 ? 'text-amber-600' : ''}`}>{v.daysOut} days</span>
@@ -185,12 +270,13 @@ function ExpandedDetail({ v, onSave }: { v: ReplacementVehicle; onSave: (id: str
 
       {/* Replacement / Rental details */}
       <div className="mt-4 pt-3 border-t border-neutral-100">
-        <span className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Replacement &amp; Rental</span>
+        <span className="label-section text-neutral-400">Replacement &amp; Rental</span>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3 mt-2">
           <FieldRow label="Reason"><EditCell value={s(v.replacementReason)} field="replacementReason" id={v.id} onSave={onSave} /></FieldRow>
           <FieldRow label="Reservation Date"><span className="text-xs">{v.reservationDate ? formatDate(v.reservationDate) : '—'}</span></FieldRow>
           <FieldRow label="Test Drive Date"><EditCell value={s(v.testDriveDate)} field="testDriveDate" id={v.id} onSave={onSave} /></FieldRow>
           <FieldRow label="Roll-out Date"><span className="text-xs">{v.rollOutDate ? formatDate(v.rollOutDate) : '—'}</span></FieldRow>
+          <FieldRow label="Wash"><WashVehicleCheckbox vehicleNumber={v.vehicle} /></FieldRow>
           <FieldRow label="Rental (Short Term)"><EditCell value={s(v.rentalPeriodSt)} field="rentalPeriodSt" id={v.id} onSave={onSave} /></FieldRow>
           <FieldRow label="Rental (Long Term)"><EditCell value={s(v.rentalPeriodLt)} field="rentalPeriodLt" id={v.id} onSave={onSave} /></FieldRow>
         </div>
@@ -315,7 +401,7 @@ export default function ReplacementPoolPage() {
           { label: 'Short Term', value: stats.shortTerm, color: 'text-orange-600' },
         ].map((st) => (
           <div key={st.label} className="card p-3 text-center min-w-0">
-            <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider truncate">{st.label}</p>
+            <p className="label-section text-neutral-400 truncate">{st.label}</p>
             <p className={`text-2xl font-bold ${st.color}`}>{st.value}</p>
           </div>
         ))}
@@ -360,11 +446,11 @@ export default function ReplacementPoolPage() {
         />
       ) : (
         <div className="card overflow-hidden">
-          {/* Full table — lg+ */}
-          <div className="hidden lg:block">
+          {/* Full table — lg+ · gold list-page header band */}
+          <div className="crm-list-table hidden lg:block">
             <table className="w-full text-xs table-fixed">
               <thead>
-                <tr className="bg-neutral-50/80 border-b border-neutral-200">
+                <tr className="border-b border-neutral-200">
                   {assignVehicle && <th className="px-3 py-2.5 w-10" />}
                   <th className="px-3 py-2.5 text-left label-th w-24">Allocation</th>
                   <th className="px-3 py-2.5 text-left label-th w-28">Vehicle</th>
@@ -383,7 +469,7 @@ export default function ReplacementPoolPage() {
                   return (
                     <Fragment key={v.id}>
                       <tr
-                        className={`cursor-pointer transition-colors ${STATUS_ROW[v.status] ?? ''} ${isExpanded ? 'bg-neutral-50' : 'hover:bg-neutral-50/50'}`}
+                        className={`cursor-pointer transition-colors ${STATUS_ROW[v.status] ?? ''} ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
                         onClick={() => setExpandedId(isExpanded ? null : v.id)}
                       >
                         {assignVehicle && (
@@ -395,7 +481,7 @@ export default function ReplacementPoolPage() {
                                 title={`Assign ${assignVehicle} to ${v.vehicle}`}
                               >
                                 {mutation.isPending && mutation.variables?.id === v.id ? (
-                                  <div className="w-3 h-3 animate-spin rounded-full border border-charcoal border-t-transparent" />
+                                  <Spinner size="sm" className="w-3 h-3" />
                                 ) : null}
                               </button>
                             ) : (
@@ -422,7 +508,9 @@ export default function ReplacementPoolPage() {
                             {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                           </select>
                         </td>
-                        <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.dateOut ? formatDate(v.dateOut) : '—'}</td>
+                        <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          <EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={handleSave} />
+                        </td>
                         <td className="px-3 py-2.5 text-right whitespace-nowrap">
                           {v.daysOut != null ? (
                             <span className={`font-semibold ${daysOutClass(v.daysOut)}`}>
@@ -451,11 +539,11 @@ export default function ReplacementPoolPage() {
             </table>
           </div>
 
-          {/* Compact table — md to lg */}
-          <div className="hidden md:block lg:hidden">
+          {/* Compact table — md to lg · gold list-page header band */}
+          <div className="crm-list-table hidden md:block lg:hidden">
             <table className="w-full text-xs table-fixed">
               <thead>
-                <tr className="bg-neutral-50/80 border-b border-neutral-200">
+                <tr className="border-b border-neutral-200">
                   {assignVehicle && <th className="px-3 py-2.5 w-10" />}
                   <th className="px-3 py-2.5 text-left label-th w-28">Vehicle</th>
                   <th className="px-3 py-2.5 text-left label-th w-44">Status</th>
@@ -469,7 +557,7 @@ export default function ReplacementPoolPage() {
                   return (
                     <Fragment key={v.id}>
                       <tr
-                        className={`cursor-pointer transition-colors ${STATUS_ROW[v.status] ?? ''} ${isExpanded ? 'bg-neutral-50' : 'hover:bg-neutral-50/50'}`}
+                        className={`cursor-pointer transition-colors ${STATUS_ROW[v.status] ?? ''} ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
                         onClick={() => setExpandedId(isExpanded ? null : v.id)}
                       >
                         {assignVehicle && (
@@ -481,7 +569,7 @@ export default function ReplacementPoolPage() {
                                 title={`Assign ${assignVehicle} to ${v.vehicle}`}
                               >
                                 {mutation.isPending && mutation.variables?.id === v.id ? (
-                                  <div className="w-3 h-3 animate-spin rounded-full border border-charcoal border-t-transparent" />
+                                  <Spinner size="sm" className="w-3 h-3" />
                                 ) : null}
                               </button>
                             ) : (

@@ -6,6 +6,7 @@ import { useJobUpdate } from '@/hooks/useJobMutation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusMenu from '@/components/ui/StatusMenu';
+import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 
@@ -21,13 +22,6 @@ interface DriverJob {
   driverType: string | null;
   branchCode: string | null;
 }
-
-const DRIVER_TYPE_COLORS: Record<string, string> = {
-  DRIVER: 'bg-indigo-100 text-indigo-700',
-  SELF_DRIVE: 'bg-teal-100 text-teal-700',
-  TOW: 'bg-red-100 text-red-700',
-  WORKSHOP_STAFF: 'bg-orange-100 text-orange-700',
-};
 
 interface Driver {
   name: string;
@@ -47,12 +41,12 @@ interface TrafficData {
   summary: { totalJobs: number; totalDrivers: number; unassignedCount: number; completedCount: number };
 }
 
-const STATUS_COLORS: Record<string, string> = {
-  PENDING: 'bg-neutral-100 text-neutral-600',
-  IN_PROGRESS: 'bg-sky-100 text-sky-700',
-  COMPLETED: 'bg-emerald-100 text-emerald-700',
-  PENDING_QC: 'bg-amber-100 text-amber-700',
-  CANCELLED: 'bg-red-100 text-red-500',
+const STATUS_TONES: Record<string, StatusTone> = {
+  PENDING: 'neutral',
+  IN_PROGRESS: 'info',
+  COMPLETED: 'success',
+  PENDING_QC: 'warning',
+  CANCELLED: 'danger',
 };
 
 export default function TrafficPage() {
@@ -210,9 +204,9 @@ export default function TrafficPage() {
                     </div>
                   </div>
                   <div className="flex gap-1.5">
-                    {driver.pending > 0 && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-600">{driver.pending} pending</span>}
-                    {driver.inProgress > 0 && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700">{driver.inProgress} active</span>}
-                    {driver.completed > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">{driver.completed} done</span>}
+                    {driver.pending > 0 && <StatusBadge tone="neutral" size="sm">{driver.pending} pending</StatusBadge>}
+                    {driver.inProgress > 0 && <StatusBadge tone="info" size="sm">{driver.inProgress} active</StatusBadge>}
+                    {driver.completed > 0 && <StatusBadge tone="success" size="sm">{driver.completed} done</StatusBadge>}
                   </div>
                 </div>
 
@@ -228,17 +222,15 @@ export default function TrafficPage() {
                       <span className="text-xs font-medium text-neutral-500 w-12">{j.time}</span>
                       <span className="text-xs font-medium text-charcoal truncate flex-1">{j.vehicle}</span>
                       {j.driverType && (
-                        <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${DRIVER_TYPE_COLORS[j.driverType] ?? 'bg-neutral-100 text-neutral-500'}`}>
-                          {j.driverType.replace(/_/g, ' ')}
-                        </span>
+                        <StatusBadge status={j.driverType} size="sm" />
                       )}
-                      <span className="rounded bg-neutral-200 px-1.5 py-0.5 text-xs text-neutral-500">{j.jobType.replace(/_/g, ' ')}</span>
+                      <StatusBadge tone="neutral" size="sm">{j.jobType.replace(/_/g, ' ')}</StatusBadge>
                       <StatusMenu
                         value={j.status}
                         trigger={
-                          <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>
+                          <StatusBadge tone={STATUS_TONES[j.status] ?? 'neutral'} size="sm">
                             {j.status.replace(/_/g, ' ')}
-                          </span>
+                          </StatusBadge>
                         }
                         options={
                           j.status === 'PENDING' ? [{ value: 'IN_PROGRESS', label: 'Start' }]

@@ -22,10 +22,12 @@ export default function StarRating({ value, onChange, label }: StarRatingProps) 
             aria-label={`${star} star${star > 1 ? 's' : ''}`}
           >
             <svg
-              className="w-8 h-8 transition-colors"
+              className={`w-8 h-8 transition-colors ${
+                star <= value ? 'text-primary-dark' : 'text-neutral-300'
+              }`}
               viewBox="0 0 24 24"
-              fill={star <= value ? '#c8a04a' : 'none'}
-              stroke={star <= value ? '#c8a04a' : '#d1d5db'}
+              fill={star <= value ? 'currentColor' : 'none'}
+              stroke="currentColor"
               strokeWidth={1.5}
             >
               <path

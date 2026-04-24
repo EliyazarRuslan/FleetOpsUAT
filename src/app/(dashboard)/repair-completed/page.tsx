@@ -6,6 +6,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
+import Spinner from '@/components/ui/spinner';
 
 interface AccidentRow {
   id: string;
@@ -130,7 +131,7 @@ export default function RepairCompletedPage() {
         </div>
 
         {isLoading ? (
-          <div className="flex items-center justify-center py-16"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>
+          <div className="flex items-center justify-center py-16"><Spinner /></div>
         ) : isError ? (
           <div className="p-4"><EmptyState tone="error" title="Failed to load repair completed cases" /></div>
         ) : rows.length === 0 ? (
@@ -173,11 +174,11 @@ export default function RepairCompletedPage() {
               })}
             </div>
 
-            {/* ── Desktop table view ── */}
-            <div className="hidden md:block overflow-x-auto">
+            {/* ── Desktop table view — gold list-page header band ── */}
+            <div className="crm-list-table hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-neutral-50/80">
+                  <tr>
                     <th className="px-4 py-3 text-left label-th">Vehicle Number</th>
                     <th className="px-4 py-3 text-left label-th">Accident No</th>
                     <th className="px-4 py-3 text-left label-th">CCE</th>
@@ -193,7 +194,7 @@ export default function RepairCompletedPage() {
                     return (
                       <Fragment key={r.id}>
                         <tr
-                          className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`}
+                          className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
                           onClick={() => setExpandedId(isExpanded ? null : r.id)}
                         >
                           <td className="px-4 py-2.5">

@@ -7,6 +7,8 @@ import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
+import StatusBadge from '@/components/ui/StatusBadge';
+import Spinner from '@/components/ui/spinner';
 
 interface WashJob {
   id: string;
@@ -17,13 +19,6 @@ interface WashJob {
   createdAt: string;
   sourceVehicle: { vehicleNumber: string; model: string } | null;
 }
-
-const STATUS_COLORS: Record<string, string> = {
-  PENDING: 'bg-amber-100 text-amber-700',
-  IN_PROGRESS: 'bg-sky-100 text-sky-700',
-  COMPLETED: 'bg-emerald-100 text-emerald-700',
-  CANCELLED: 'bg-neutral-200 text-neutral-500',
-};
 
 export default function WashJobsPage() {
   const [showCreate, setShowCreate] = useState(false);
@@ -103,7 +98,7 @@ export default function WashJobsPage() {
 
       <div className="card overflow-hidden p-0">
         {isLoading ? (
-          <div className="flex items-center justify-center py-20"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>
+          <div className="flex items-center justify-center py-20"><Spinner /></div>
         ) : jobs.length === 0 ? (
           <EmptyState
             title="No wash jobs yet"
@@ -116,10 +111,10 @@ export default function WashJobsPage() {
           />
         ) : (
           <>
-            <div className="hidden md:block overflow-x-auto">
+            <div className="crm-list-table hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-neutral-100 bg-neutral-50/50">
+                  <tr className="border-b border-neutral-100">
                     <th className="px-4 py-3 text-left label-th">Vehicle</th>
                     <th className="px-4 py-3 text-left label-th">Vendor</th>
                     <th className="px-4 py-3 text-left label-th">Notes</th>
@@ -130,7 +125,7 @@ export default function WashJobsPage() {
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {jobs.map((j) => (
-                    <tr key={j.id} className="hover:bg-neutral-50/50 transition-colors">
+                    <tr key={j.id} className="hover:bg-amber-50/30 transition-colors">
                       <td className="px-4 py-3">
                         <p className="font-semibold text-charcoal">{j.sourceVehicle?.vehicleNumber ?? '—'}</p>
                         <p className="text-xs text-neutral-400 truncate max-w-[160px]">{j.sourceVehicle?.model}</p>
@@ -138,7 +133,7 @@ export default function WashJobsPage() {
                       <td className="px-4 py-3 text-neutral-600">{j.washVendor ?? '—'}</td>
                       <td className="px-4 py-3 text-xs text-neutral-500 max-w-[200px] truncate">{j.notes ?? '—'}</td>
                       <td className="px-4 py-3 text-xs text-neutral-500">{new Date(j.createdAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</td>
-                      <td className="px-4 py-3"><span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span></td>
+                      <td className="px-4 py-3"><StatusBadge status={j.status} size="sm" /></td>
                       <td className="px-4 py-3">
                         {j.status === 'PENDING' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="bg-sky-100 text-sky-700 border-sky-200 hover:bg-sky-200">Start</Button>}
                         {j.status === 'IN_PROGRESS' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-200">Complete</Button>}
@@ -157,7 +152,7 @@ export default function WashJobsPage() {
                       <p className="font-semibold text-charcoal">{j.sourceVehicle?.vehicleNumber ?? '—'}</p>
                       <p className="text-xs text-neutral-500 truncate">{j.sourceVehicle?.model}</p>
                     </div>
-                    <span className={`shrink-0 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span>
+                    <StatusBadge status={j.status} size="sm" className="shrink-0" />
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
                     {j.washVendor && <span>{j.washVendor}</span>}

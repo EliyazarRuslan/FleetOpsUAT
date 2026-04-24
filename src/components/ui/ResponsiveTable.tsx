@@ -61,6 +61,32 @@ export interface ResponsiveTableProps<T> {
   /** Override the default "No records found" empty-state title. */
   emptyTitle?: string;
   emptyDescription?: React.ReactNode;
+  /**
+   * Visual variant — controls header band styling.
+   *
+   * - `'list'` (default): full-width list-page treatment. Applies the
+   *   `.crm-list-table` wrapper so the thead uses the GBCR gold header
+   *   band tokens (`--gbcr-table-header-*`).
+   * - `'nested'`: sub-grid treatment for detail pages / drawers. Applies
+   *   the `.subgrid-panel` wrapper so the thead uses the neutral slate
+   *   tokens (`--gbcr-subgrid-thead-*`). Never gold.
+   *
+   * See DESIGN.md §7.
+   */
+  variant?: 'list' | 'nested';
+  /**
+   * Pin the first column to the left edge while the body scrolls horizontally.
+   * Useful when the leading column is the row identity (vehicle plate,
+   * customer name) and the rest of the row is wide enough to scroll.
+   */
+  stickyFirstCol?: boolean;
+  /**
+   * Pin the last column to the right edge. Intended for tables whose final
+   * column is an actions menu that must stay reachable at mid widths.
+   * When left undefined, the component auto-enables sticky-last behavior in
+   * the 900-1280px range via the `.rt-sticky-last-auto` CSS utility.
+   */
+  stickyActionCol?: boolean;
 }
 
 /* ------------------------------------------------------------------ *
@@ -162,7 +188,26 @@ export default function ResponsiveTable<T>({
   onSortChange,
   emptyTitle = 'No records found',
   emptyDescription,
+  variant = 'list',
+  stickyFirstCol = false,
+  stickyActionCol,
 }: ResponsiveTableProps<T>) {
+  // Auto-enable sticky last column at mid widths when caller didn't express
+  // a preference. The CSS utility is media-query-gated so desktop tables are
+  // unaffected. If the caller explicitly opts out (`false`), we skip the
+  // auto-utility too.
+  const stickyLastExplicit = stickyActionCol === true;
+  const stickyLastAuto = stickyActionCol === undefined;
+  const scrollShellClass = cn(
+    'rt-scroll',
+    stickyFirstCol && 'rt-sticky-first',
+    stickyLastExplicit && 'rt-sticky-last',
+    stickyLastAuto && 'rt-sticky-last-auto',
+  );
+  // Map variant → utility class that feeds globals.css thead rules.
+  // - `crm-list-table` → gold band (list pages)
+  // - `subgrid-panel`  → neutral slate (nested sub-grids)
+  const variantClass = variant === 'nested' ? 'subgrid-panel' : 'crm-list-table';
   const [expandedKey, setExpandedKey] = useState<string | null>(
     expandable?.defaultExpandedKey ?? null,
   );
@@ -217,7 +262,13 @@ export default function ResponsiveTable<T>({
         </div>
 
         {/* Desktop / md+ skeleton table */}
-        <div className="hidden overflow-hidden rounded-xl border border-neutral-200 bg-white md:block">
+        <div
+          className={cn(
+            'hidden overflow-hidden rounded-xl border border-neutral-200 bg-white md:block',
+            variantClass,
+          )}
+        >
+          <div className={scrollShellClass}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-neutral-100 bg-neutral-50/80">
@@ -248,6 +299,7 @@ export default function ResponsiveTable<T>({
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     );
@@ -322,10 +374,15 @@ export default function ResponsiveTable<T>({
       </div>
 
       {/* ── md+: single table; per-cell visibility drops `hideOnMd` cols at md ── */}
-      <div className="hidden overflow-hidden rounded-xl border border-neutral-200 bg-white md:block">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10 bg-neutral-50/80 backdrop-blur-sm">
+      <div
+        className={cn(
+          'hidden overflow-hidden rounded-xl border border-neutral-200 bg-white md:block',
+          variantClass,
+        )}
+      >
+        <div className={scrollShellClass}>
+          <table className={cn('w-full text-sm', zebra && 'table-zebra')}>
+            <thead className="sticky top-0 z-10 backdrop-blur-sm">
               <tr className="border-b border-neutral-200">
                 {expandable && <th className="w-8 px-3 py-3" aria-hidden />}
                 {columns.map((col) => {
@@ -364,7 +421,7 @@ export default function ResponsiveTable<T>({
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100">
-              {data.map((row, rowIdx) => {
+              {data.map((row) => {
                 const key = rowKey(row);
                 const isExpanded = expandable && expandedKey === key;
                 const clickable = Boolean(onRowClick) || Boolean(expandable);
@@ -380,9 +437,10 @@ export default function ResponsiveTable<T>({
                       onClick={clickable ? handleRowClick : undefined}
                       className={cn(
                         'transition-colors',
-                        clickable && 'cursor-pointer hover:bg-neutral-50/60',
+                        clickable && (variant === 'list'
+                          ? 'cursor-pointer hover:bg-amber-50/30'
+                          : 'cursor-pointer hover:bg-neutral-50/60'),
                         isExpanded && 'bg-amber-50/40',
-                        zebra && !isExpanded && rowIdx % 2 === 1 && 'bg-neutral-50/40',
                       )}
                     >
                       {expandable && (

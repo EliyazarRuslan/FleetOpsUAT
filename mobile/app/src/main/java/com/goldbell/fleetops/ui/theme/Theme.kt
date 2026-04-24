@@ -4,24 +4,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
-// Light-only color scheme for v1. A dark scheme can be added once design is ready.
+// GBCR CRM Industrial-Luxury palette — gold primary on cream/charcoal.
+// Matches web app's globals.css tokens. See DESIGN.md.
 private val FleetOpsLightColors = lightColorScheme(
-    primary = FleetRed,
-    onPrimary = Surface,
-    primaryContainer = FleetRedContainer,
-    onPrimaryContainer = OnFleetRedContainer,
-    secondary = Ink700,
+    primary = Gold,
+    onPrimary = Charcoal,
+    primaryContainer = GoldSoft,
+    onPrimaryContainer = GoldAccessibleDark,
+    secondary = Charcoal,
     onSecondary = Surface,
-    tertiary = StatusAmber,
+    tertiary = Amber800,
     onTertiary = Surface,
-    background = SurfaceVariant,
-    onBackground = Ink900,
+    background = Cream,
+    onBackground = Charcoal,
     surface = Surface,
-    onSurface = Ink900,
-    surfaceVariant = Ink100,
-    onSurfaceVariant = Ink700,
-    outline = Ink500,
-    error = FleetRedDark,
+    onSurface = Charcoal,
+    surfaceVariant = MutedBg,
+    onSurfaceVariant = Slate600,
+    outline = WarmBorder,
+    error = Red600,
     onError = Surface,
 )
 

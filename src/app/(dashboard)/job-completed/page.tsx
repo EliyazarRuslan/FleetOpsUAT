@@ -1,0 +1,216 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import PageHeader from '@/components/ui/PageHeader';
+import ResponsiveTable, { type ResponsiveColumn } from '@/components/ui/ResponsiveTable';
+import StatusBadge from '@/components/ui/StatusBadge';
+import Input from '@/components/ui/Input';
+import { formatCurrency } from '@/lib/utils';
+
+interface CompletedJob {
+  id: string;
+  jobDate: string | null;
+  timeSlot: string | null;
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+  company: string | null;
+  jobPic: string | null;
+  jobScope: string | null;
+  pickUpBy: string | null;
+  detailId: string | null;
+  taskStatus: string | null;
+  runnerStatus: string | null;
+  completedAt: string | null;
+  submissionId: number | null;
+  tripAllowanceTotal: number | null;
+  claimApprovalStatus: string | null;
+}
+
+const SLOT_LABEL: Record<string, string> = {
+  '0930': '0930 – 1000',
+  '1130': '1130 – 1200',
+  '1330': '1330 – 1400',
+  RETURNS: 'Returns',
+  WAITLIST: 'Wait List',
+};
+
+function formatDate(v: string | null): string {
+  if (!v) return '—';
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return v;
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function formatDateTime(v: string | null): string {
+  if (!v) return '—';
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return v;
+  return d.toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export default function JobCompletedPage() {
+  const [rows, setRows] = useState<CompletedJob[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [total, setTotal] = useState(0);
+  const [search, setSearch] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+
+  const load = useCallback(async (signal?: AbortSignal): Promise<void> => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (search) params.set('q', search);
+      if (from) params.set('from', from);
+      if (to) params.set('to', to);
+      const res = await fetch(`/api/detailing/completed?${params}`, signal ? { signal } : undefined);
+      const json = await res.json();
+      if (json.success) {
+        setRows(json.data);
+        setTotal(json.pagination?.total ?? json.data.length);
+      }
+    } catch (e) {
+      if ((e as { name?: string }).name !== 'AbortError') console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  }, [search, from, to]);
+
+  useEffect(() => {
+    const c = new AbortController();
+    const t = setTimeout(() => void load(c.signal), 200);
+    return () => {
+      clearTimeout(t);
+      c.abort();
+    };
+  }, [load]);
+
+  const columns: ResponsiveColumn<CompletedJob>[] = [
+    {
+      key: 'vehicle',
+      header: 'Vehicle',
+      cell: (r) => (
+        <div>
+          <div className="font-mono text-sm font-bold text-neutral-800">{r.vehicleNumber ?? '—'}</div>
+          <div className="text-xs text-neutral-500">{r.vehicleModel ?? '—'}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'date',
+      header: 'Job date',
+      cell: (r) => (
+        <div className="text-xs">
+          <div className="text-neutral-700">{formatDate(r.jobDate)}</div>
+          <div className="text-neutral-400">{r.timeSlot ? SLOT_LABEL[r.timeSlot] ?? r.timeSlot : '—'}</div>
+        </div>
+      ),
+      hideOnMd: true,
+    },
+    {
+      key: 'customer',
+      header: 'Customer',
+      cell: (r) => (
+        <div className="text-xs">
+          <div className="text-neutral-700">{r.company ?? '—'}</div>
+          <div className="text-neutral-500">PIC: {r.jobPic ?? '—'}</div>
+        </div>
+      ),
+      hideOnMd: true,
+    },
+    {
+      key: 'detail',
+      header: 'Detail #',
+      cell: (r) => (
+        <span className="font-mono text-xs text-neutral-600">{r.detailId ?? '—'}</span>
+      ),
+      hideOnMd: true,
+    },
+    {
+      key: 'runner',
+      header: 'Runner',
+      cell: (r) => (
+        <span className="text-xs text-neutral-600">{r.pickUpBy ?? '—'}</span>
+      ),
+      hideOnMd: true,
+    },
+    {
+      key: 'completed',
+      header: 'Completed',
+      cell: (r) => (
+        <span className="font-mono text-[11px] text-neutral-500">{formatDateTime(r.completedAt)}</span>
+      ),
+    },
+  ];
+
+  const mobileCard = (r: CompletedJob) => (
+    <div>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="font-mono text-sm font-bold text-neutral-900">{r.vehicleNumber ?? '—'}</p>
+          <p className="mt-0.5 text-xs text-neutral-500">{r.company ?? '—'}</p>
+          <p className="mt-0.5 text-[11px] text-neutral-400">
+            {formatDate(r.jobDate)} · {r.timeSlot ? SLOT_LABEL[r.timeSlot] ?? r.timeSlot : ''}
+          </p>
+        </div>
+        {r.claimApprovalStatus && <StatusBadge status={r.claimApprovalStatus} />}
+      </div>
+      <div className="mt-2 flex items-center justify-between">
+        <span className="text-xs text-neutral-500">Runner: {r.pickUpBy ?? '—'}</span>
+        {r.tripAllowanceTotal != null && (
+          <span className="font-mono text-sm font-bold text-neutral-900">
+            {formatCurrency(r.tripAllowanceTotal)}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-5 animate-fade-in page-container-fluid">
+      <PageHeader
+        eyebrow="Operations"
+        title="Job Completed"
+        description={`${total} record${total !== 1 ? 's' : ''} · Detailing jobs marked Completed`}
+      />
+
+      <div className="flex flex-wrap gap-2">
+        <Input
+          placeholder="Search vehicle / customer / detail #"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full sm:w-72"
+        />
+        <Input
+          type="date"
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+          className="w-full sm:w-40"
+          placeholder="From"
+        />
+        <Input
+          type="date"
+          value={to}
+          onChange={(e) => setTo(e.target.value)}
+          className="w-full sm:w-40"
+          placeholder="To"
+        />
+      </div>
+
+      <ResponsiveTable<CompletedJob>
+        data={rows}
+        columns={columns}
+        rowKey={(r) => r.id}
+        mobileCard={mobileCard}
+        loading={loading}
+        emptyTitle="No completed jobs"
+        variant="list"
+      />
+    </div>
+  );
+}

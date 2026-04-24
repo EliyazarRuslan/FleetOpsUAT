@@ -1,15 +1,17 @@
 'use client';
 
+import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
+
 interface ServicingBadgeProps {
   level: string | null;
   daysUntilDue?: number | null;
 }
 
-const LEVEL_STYLES: Record<string, string> = {
-  NOT_DUE: 'bg-emerald-100 text-emerald-700',
-  DUE_SOON: 'bg-yellow-100 text-yellow-700',
-  SERVICING_DUE: 'bg-orange-100 text-orange-700',
-  OVERDUE: 'bg-red-100 text-red-700 font-semibold',
+const LEVEL_TONE: Record<string, StatusTone> = {
+  NOT_DUE: 'success',
+  DUE_SOON: 'warning',
+  SERVICING_DUE: 'warning',
+  OVERDUE: 'danger',
 };
 
 const LEVEL_LABELS: Record<string, string> = {
@@ -22,7 +24,7 @@ const LEVEL_LABELS: Record<string, string> = {
 export default function ServicingBadge({ level, daysUntilDue }: ServicingBadgeProps) {
   if (!level) return null;
 
-  const style = LEVEL_STYLES[level] ?? 'bg-neutral-100 text-neutral-500';
+  const tone = LEVEL_TONE[level] ?? 'neutral';
   const label = LEVEL_LABELS[level] ?? level;
 
   const title = daysUntilDue !== null && daysUntilDue !== undefined
@@ -30,11 +32,8 @@ export default function ServicingBadge({ level, daysUntilDue }: ServicingBadgePr
     : label;
 
   return (
-    <span
-      className={`inline-block rounded-full px-2 py-0.5 text-xs ${style}`}
-      title={title}
-    >
-      {label}
-    </span>
+    <StatusBadge tone={tone} size="sm" className={level === 'OVERDUE' ? 'font-semibold' : undefined}>
+      <span title={title}>{label}</span>
+    </StatusBadge>
   );
 }

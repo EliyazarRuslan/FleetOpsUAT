@@ -16,31 +16,52 @@ interface ToastItem {
   exiting?: boolean;
 }
 
-const variantClasses: Record<ToastVariant, string> = {
-  success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
-  error: 'bg-red-50 border-red-200 text-red-800',
-  warning: 'bg-amber-50 border-amber-200 text-amber-800',
-  info: 'bg-blue-50 border-blue-200 text-blue-800',
+/**
+ * Toast visuals are driven by `--status-*-bg` / `--status-*-fg` CSS vars defined
+ * in globals.css `:root`, so a theme change in tokens propagates here without
+ * code changes. Avoid hardcoded Tailwind color utilities on the toast surface.
+ */
+const variantStyles: Record<ToastVariant, { background: string; color: string; borderColor: string }> = {
+  success: {
+    background: 'var(--status-success-bg)',
+    color: 'var(--status-success-fg)',
+    borderColor: 'var(--status-success-fg)',
+  },
+  error: {
+    background: 'var(--status-danger-bg)',
+    color: 'var(--status-danger-fg)',
+    borderColor: 'var(--status-danger-fg)',
+  },
+  warning: {
+    background: 'var(--status-warning-bg)',
+    color: 'var(--status-warning-fg)',
+    borderColor: 'var(--status-warning-fg)',
+  },
+  info: {
+    background: 'var(--status-info-bg)',
+    color: 'var(--status-info-fg)',
+    borderColor: 'var(--status-info-fg)',
+  },
 };
 
 const variantIcons: Record<ToastVariant, React.ReactNode> = {
   success: (
-    <svg className="w-5 h-5 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
     </svg>
   ),
   error: (
-    <svg className="w-5 h-5 text-red-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
     </svg>
   ),
   warning: (
-    <svg className="w-5 h-5 text-amber-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
     </svg>
   ),
   info: (
-    <svg className="w-5 h-5 text-blue-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
     </svg>
   ),
@@ -97,7 +118,7 @@ function markExiting(id: string) {
 
 /**
  * Render once in your root layout (e.g. inside RootLayout body).
- * Toasts appear in the bottom-right corner.
+ * Toasts appear in the top-right corner.
  */
 export default function ToastContainer() {
   const [items, setItems] = useState<ToastItem[]>([]);
@@ -139,7 +160,7 @@ export default function ToastContainer() {
 
   return createPortal(
     <div
-      className="fixed bottom-4 right-4 z-[70] flex flex-col-reverse gap-2 max-w-sm w-full pointer-events-none"
+      className="fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-sm w-full pointer-events-none"
       aria-live="polite"
       aria-label="Notifications"
     >
@@ -150,8 +171,12 @@ export default function ToastContainer() {
             'pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg',
             'transition-all duration-300',
             item.exiting ? 'toast-exit opacity-0' : 'toast-enter',
-            variantClasses[item.variant],
           )}
+          style={{
+            background: variantStyles[item.variant].background,
+            color: variantStyles[item.variant].color,
+            borderColor: variantStyles[item.variant].borderColor + '33', // 20% alpha
+          }}
           role="alert"
         >
           {variantIcons[item.variant]}

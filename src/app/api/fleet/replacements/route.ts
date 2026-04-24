@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { logPatchAudit } from '@/server/audit';
 
 const EDITABLE_FIELDS: Record<string, string> = {
   allocation: 'allocation', obuUnit: 'obu_unit', vehicle: 'vehicle',
@@ -30,20 +31,24 @@ export async function GET(request: NextRequest) {
 
     const conditions: string[] = [];
     let pi = 0;
-    if (status) { req.input(`s${pi}`, sql.NVarChar, status); conditions.push(`status = @s${pi}`); pi++; }
+    if (status) { req.input(`s${pi}`, sql.NVarChar, status); conditions.push(`rp.status = @s${pi}`); pi++; }
     if (search) {
       req.input(`q${pi}`, sql.NVarChar, `%${search}%`);
-      conditions.push(`(vehicle LIKE @q${pi} OR make_model LIKE @q${pi} OR allocation LIKE @q${pi} OR customer LIKE @q${pi} OR remarks LIKE @q${pi})`);
+      conditions.push(`(rp.vehicle LIKE @q${pi} OR rp.make_model LIKE @q${pi} OR rp.allocation LIKE @q${pi} OR rp.customer LIKE @q${pi} OR fl.customer_name LIKE @q${pi} OR rp.remarks LIKE @q${pi})`);
     }
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
+    // Join fc_fleet_listing on replacement_for = vehicle_no so the customer column
+    // reflects the fleet vehicle's owner whenever a pool unit is assigned.
     const result = await req.query(`
-      SELECT *,
-        CASE WHEN date_out IS NOT NULL THEN DATEDIFF(day, date_out, GETDATE()) ELSE NULL END AS days_out
-      FROM fc_replacement_pool
+      SELECT rp.*,
+        CASE WHEN rp.date_out IS NOT NULL THEN DATEDIFF(day, rp.date_out, GETDATE()) ELSE NULL END AS days_out,
+        fl.customer_name AS derived_customer
+      FROM fc_replacement_pool rp
+      LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = rp.replacement_for
       ${where}
-      ORDER BY allocation, vehicle
+      ORDER BY rp.allocation, rp.vehicle
     `);
 
     // Get summary stats
@@ -81,7 +86,7 @@ export async function GET(request: NextRequest) {
       location: r.location,
       replacementReason: r.replacement_reason,
       le: r.le,
-      customer: r.customer,
+      customer: r.derived_customer ?? r.customer,
       reservationDate: r.reservation_date,
       testDriveDate: r.test_drive_date,
       rollOutDate: r.roll_out_date,
@@ -105,6 +110,16 @@ export async function PATCH(request: NextRequest) {
     const { id, ...fields } = body;
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
 
+    // Auto-derive status on replacementFor mutation when caller did not specify status.
+    //   replacementFor → non-empty  ⇒  status = 'Replacement'
+    //   replacementFor → empty/null ⇒  status = 'Available'
+    // Explicit `status` in payload always wins to preserve manual overrides.
+    if ('replacementFor' in fields && !('status' in fields)) {
+      const v = fields.replacementFor;
+      const nonEmpty = v != null && String(v).trim() !== '';
+      fields.status = nonEmpty ? 'Replacement' : 'Available';
+    }
+
     const pool = await getPool();
     const req = pool.request();
     req.input('id', sql.NVarChar(100), id);
@@ -123,6 +138,16 @@ export async function PATCH(request: NextRequest) {
     setClauses.push('updated_at = GETDATE()');
 
     await req.query(`UPDATE fc_replacement_pool SET ${setClauses.join(', ')} WHERE id = @id`);
+
+    // Audit log — best-effort, non-blocking.
+    logPatchAudit(
+      user,
+      'replacements',
+      'fc_replacement_pool',
+      id,
+      fields as Record<string, string>,
+      EDITABLE_FIELDS,
+    ).catch((e) => console.error('[replacements PATCH] audit failed:', e));
 
     // When status set to Available, auto-clear replacementFor + sync clear to Command Center
     if (fields.status === 'Available') {

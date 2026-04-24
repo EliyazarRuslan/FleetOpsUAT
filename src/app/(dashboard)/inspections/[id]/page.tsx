@@ -480,7 +480,7 @@ export default function InspectionDetailPage() {
             onClick={() => setActiveSection(s.id)}
             className={`flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-bold whitespace-nowrap transition-colors touch-manipulation ${
               activeSection === s.id
-                ? 'bg-primary text-white'
+                ? 'bg-primary text-charcoal'
                 : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
             }`}
           >

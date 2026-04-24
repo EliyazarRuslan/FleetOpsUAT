@@ -18,24 +18,31 @@ export interface StatCardProps {
   onClick?: () => void;
 }
 
-const colorMap: Record<string, string> = {
-  blue: 'bg-blue-500',
-  green: 'bg-emerald-500',
-  yellow: 'bg-amber-500',
-  red: 'bg-red-500',
-  purple: 'bg-violet-500',
-  indigo: 'bg-indigo-500',
-  orange: 'bg-primary',
+/**
+ * Icon pill color map — GBCR Industrial-Luxury spec:
+ *  - yellow → gold (cream bg + deep-gold accessible text)
+ *  - green  → emerald, orange → amber, red → red, blue → blue
+ *  - purple/indigo kept as accent fallbacks (legacy callers)
+ * Uses status-token §9 tones from DESIGN.md where applicable.
+ */
+const ICON_PILL_CLASSES: Record<NonNullable<StatCardProps['color']>, string> = {
+  yellow: 'bg-[#FAF7F4] text-[#8A5A00]',
+  green: 'bg-emerald-100 text-emerald-700',
+  orange: 'bg-amber-100 text-amber-800',
+  red: 'bg-red-100 text-red-700',
+  blue: 'bg-blue-100 text-blue-700',
+  purple: 'bg-violet-100 text-violet-700',
+  indigo: 'bg-indigo-100 text-indigo-700',
 };
 
-// Card tones map to the status-token palette for consistency with StatusBadge.
-// Uses 50-level tints for large surfaces; StatusBadge uses 100-level for pills.
+// Card tones keep the warm border but layer a subtle status tint. Uses the
+// GBCR warm-border token for neutral to stay on-palette with the card shell.
 const TONE_CLASSES: Record<string, string> = {
-  neutral: 'border-neutral-100',
-  ready: 'border-emerald-200 bg-emerald-50/50',
-  warning: 'border-amber-200 bg-amber-50/50',
-  critical: 'border-red-200 bg-red-50/50',
-  info: 'border-sky-200 bg-sky-50/50',
+  neutral: '',
+  ready: 'bg-emerald-50/40',
+  warning: 'bg-amber-50/40',
+  critical: 'bg-red-50/40',
+  info: 'bg-sky-50/40',
 };
 
 export default function StatCard({
@@ -52,52 +59,84 @@ export default function StatCard({
 }: StatCardProps) {
   const heading = title ?? label ?? '';
   const sub = subtitle ?? detail;
+  const pillClass = color ? ICON_PILL_CLASSES[color] : ICON_PILL_CLASSES.yellow;
 
-  // Rich card (gbcr style) when icon + color present — uses the shared `.card`
-  // surface helper, which is already `rounded-xl` per the design token scale.
+  // Canonical GBCR card shell: rounded-2xl + #E8E0D8 border + white bg + p-5.
+  // Uses the `.crm-card` helper from globals.css as single source of truth.
+  const shellClass = cn(
+    'crm-card transition-colors',
+    TONE_CLASSES[tone],
+    onClick && 'cursor-pointer hover:bg-[#FCFAF7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1C1C1E] focus-visible:ring-offset-1',
+  );
+
+  const displayValue = typeof value === 'number' ? value.toLocaleString() : value;
+
+  // Rich card (gbcr style) — icon + color present
   if (icon && color) {
-    return (
-      <div className="card p-5 group relative overflow-hidden">
-        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-primary/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-400" />
-        <div className="flex items-start justify-between mb-3">
-          <p className="label-th leading-tight">{heading}</p>
-          <div className={`w-9 h-9 ${colorMap[color] ?? 'bg-primary'} rounded-lg flex items-center justify-center opacity-90 group-hover:opacity-100 transition-opacity`}>
-            <svg className="w-[18px] h-[18px] text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    const inner = (
+      <>
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 leading-tight">
+            {heading}
+          </p>
+          <div
+            className={cn(
+              'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+              pillClass,
+            )}
+            aria-hidden
+          >
+            <svg className="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={icon} />
             </svg>
           </div>
         </div>
-        <p className="text-3xl md:text-4xl font-bold text-neutral-900 tracking-tight leading-none">{value}</p>
-        {sub && <p className="text-sm font-medium text-neutral-400 mt-2">{sub}</p>}
+        <p className="mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums text-[#1C1C1E]">
+          {displayValue}
+        </p>
+        {sub && <p className="mt-2 text-sm text-slate-600">{sub}</p>}
         {trend && (
-          <p className={cn('text-sm font-bold mt-2', trend.value >= 0 ? 'text-emerald-700' : 'text-red-700')}>
+          <p className={cn('mt-2 text-sm font-semibold', trend.value >= 0 ? 'text-emerald-700' : 'text-red-700')}>
             {trend.value >= 0 ? '+' : ''}{trend.value}% {trend.label}
           </p>
         )}
-      </div>
+      </>
+    );
+
+    return onClick ? (
+      <button type="button" onClick={onClick} className={cn(shellClass, 'w-full text-left')}>
+        {inner}
+      </button>
+    ) : (
+      <div className={shellClass}>{inner}</div>
     );
   }
 
-  // Simple card (fleetops style) — large surface uses rounded-2xl per token scale.
-  const Cls = cn(
-    'rounded-2xl border bg-white p-4 sm:p-5 transition-colors',
-    TONE_CLASSES[tone],
-    onClick && 'cursor-pointer hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
-  );
-
+  // Simple card (fleetops style — label + value + sub)
   const body = (
     <>
-      <p className="label-eyebrow">{heading}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+        {heading}
+      </p>
       <div className="mt-2 flex items-end justify-between gap-2">
-        <span className="text-2xl sm:text-3xl font-semibold text-charcoal">{typeof value === 'number' ? value.toLocaleString() : value}</span>
-        {sub && <span className="text-right text-xs text-neutral-500 leading-tight">{sub}</span>}
+        <span className="text-3xl font-bold tracking-tight tabular-nums text-[#1C1C1E]">
+          {displayValue}
+        </span>
+        {sub && <span className="text-right text-xs leading-tight text-slate-500">{sub}</span>}
       </div>
+      {trend && (
+        <p className={cn('mt-2 text-sm font-semibold', trend.value >= 0 ? 'text-emerald-700' : 'text-red-700')}>
+          {trend.value >= 0 ? '+' : ''}{trend.value}% {trend.label}
+        </p>
+      )}
     </>
   );
 
   return onClick ? (
-    <button type="button" onClick={onClick} className={cn(Cls, 'text-left w-full')}>{body}</button>
+    <button type="button" onClick={onClick} className={cn(shellClass, 'w-full text-left')}>
+      {body}
+    </button>
   ) : (
-    <div className={Cls}>{body}</div>
+    <div className={shellClass}>{body}</div>
   );
 }

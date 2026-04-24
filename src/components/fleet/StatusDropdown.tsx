@@ -4,17 +4,20 @@ import { useState } from 'react';
 import { useStatusChange } from '@/hooks/useFleetMutation';
 import { STATUS_LABELS } from '@/server/status/transitions';
 import StatusMenu from '@/components/ui/StatusMenu';
+import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
+import Button from '@/components/ui/Button';
 import Dialog from '@/components/ui/Dialog';
 
-const STATUS_COLORS: Record<string, string> = {
-  AVAILABLE: 'bg-emerald-100 text-emerald-700',
-  REPLACEMENT_OUT: 'bg-amber-100 text-amber-700',
-  WORKSHOP: 'bg-red-100 text-red-700',
-  SHORT_TERM: 'bg-sky-100 text-sky-700',
-  PENDING_CLOSE: 'bg-orange-100 text-orange-700',
-  PENDING_QC: 'bg-violet-100 text-violet-700',
-  BREAKDOWN: 'bg-red-200 text-red-800',
-  RESERVED: 'bg-neutral-200 text-neutral-700',
+// Map fleet status codes to semantic tones backed by --status-*-bg/fg tokens.
+const STATUS_TONE: Record<string, StatusTone> = {
+  AVAILABLE: 'success',
+  REPLACEMENT_OUT: 'warning',
+  WORKSHOP: 'danger',
+  SHORT_TERM: 'info',
+  PENDING_CLOSE: 'warning',
+  PENDING_QC: 'info',
+  BREAKDOWN: 'danger',
+  RESERVED: 'neutral',
 };
 
 interface StatusDropdownProps {
@@ -31,7 +34,7 @@ export default function StatusDropdown({ vehicleId, currentStatus, allowedTransi
   const statusMutation = useStatusChange();
 
   const code = currentStatus ?? 'AVAILABLE';
-  const colorClass = STATUS_COLORS[code] ?? 'bg-neutral-100 text-neutral-600';
+  const tone = STATUS_TONE[code] ?? 'neutral';
   const label = STATUS_LABELS[code] ?? code;
 
   const options = (allowedTransitions ?? []).map((opt) => ({ value: opt, label: STATUS_LABELS[opt] ?? opt }));
@@ -64,9 +67,9 @@ export default function StatusDropdown({ vehicleId, currentStatus, allowedTransi
   }
 
   const triggerBadge = (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${colorClass}`}>
-      {label}
-    </span>
+    <StatusBadge tone={tone} size="md">
+      <span className="uppercase tracking-section">{label}</span>
+    </StatusBadge>
   );
 
   return (
@@ -120,19 +123,14 @@ export default function StatusDropdown({ vehicleId, currentStatus, allowedTransi
           </div>
 
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={() => { setShowForm(false); setPendingCode(''); }}
-              className="min-h-[44px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50"
             >
               Cancel
-            </button>
-            <button
-              type="submit"
-              className="min-h-[44px] rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
-            >
-              Confirm
-            </button>
+            </Button>
+            <Button type="submit">Confirm</Button>
           </div>
         </form>
       </Dialog>

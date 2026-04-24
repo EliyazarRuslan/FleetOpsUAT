@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, useId } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import Field from '@/components/ui/Field';
+import Spinner from '@/components/ui/spinner';
+import StatusBadge from '@/components/ui/StatusBadge';
 
 // ── Types ──────────────────────────────────────────────────
 
@@ -193,7 +195,7 @@ export default function SlotChecker({ isOpen, onClose }: SlotCheckerProps) {
             <div className="flex-1 overflow-y-auto">
               {slotsLoading ? (
                 <div className="flex items-center justify-center py-20">
-                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+                  <Spinner size="sm" />
                 </div>
               ) : !slots ? (
                 <div className="px-6 py-12 text-center text-sm text-neutral-400">No data</div>
@@ -204,14 +206,20 @@ export default function SlotChecker({ isOpen, onClose }: SlotCheckerProps) {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-semibold text-charcoal">{slot.label}</span>
-                          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                            slot.totalJobs === 0 ? 'bg-emerald-100 text-emerald-700' :
-                            slot.totalJobs >= 8 ? 'bg-red-100 text-red-700' :
-                            slot.totalJobs >= 5 ? 'bg-amber-100 text-amber-700' :
-                            'bg-sky-100 text-sky-700'
-                          }`}>
+                          <StatusBadge
+                            tone={
+                              slot.totalJobs === 0
+                                ? 'success'
+                                : slot.totalJobs >= 8
+                                ? 'danger'
+                                : slot.totalJobs >= 5
+                                ? 'warning'
+                                : 'info'
+                            }
+                            size="sm"
+                          >
                             {slot.totalJobs === 0 ? 'Open' : `${slot.totalJobs} jobs`}
-                          </span>
+                          </StatusBadge>
                         </div>
                         {slot.unassignedCount > 0 && (
                           <span className="text-xs font-semibold text-red-500">
@@ -292,7 +300,7 @@ export default function SlotChecker({ isOpen, onClose }: SlotCheckerProps) {
 
             <div className="flex-1 overflow-y-auto">
               {availLoading ? (
-                <div className="flex items-center justify-center py-20"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>
+                <div className="flex items-center justify-center py-20"><Spinner size="sm" /></div>
               ) : vehicles.length === 0 ? (
                 <div className="px-6 py-12 text-center text-sm text-neutral-400">No vehicles available</div>
               ) : (
@@ -310,7 +318,7 @@ export default function SlotChecker({ isOpen, onClose }: SlotCheckerProps) {
                         {v.cceOwner && <p>{v.cceOwner}</p>}
                         {v.location && <p className="text-neutral-400">{v.location}</p>}
                       </div>
-                      <span className="inline-block shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">Available</span>
+                      <StatusBadge tone="success" size="sm" className="shrink-0">Available</StatusBadge>
                     </div>
                   ))}
                 </div>

@@ -4,6 +4,7 @@ import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
 import { filterEditableFields } from '@/server/fieldPermissions';
 import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
+import { pushDetailingAdded } from '@/server/events';
 
 export async function GET(request: NextRequest) {
   try {
@@ -19,17 +20,31 @@ export async function GET(request: NextRequest) {
     const req = pool.request();
     req.input('date', sql.VarChar(10), date);
 
-    const conditions = ['job_date = @date'];
+    // Command Center hides jobs already marked COMPLETED —
+    // they move to the "Job Completed" module (/job-completed).
+    const conditions = ['job_date = @date', "(status IS NULL OR status <> 'COMPLETED')"];
     let pi = 0;
     if (pic) { req.input(`pic${pi}`, sql.VarChar(100), `%${pic}%`); conditions.push(`job_pic LIKE @pic${pi}`); pi++; }
     if (search) { req.input(`q${pi}`, sql.VarChar(100), `%${search}%`); conditions.push(`(vehicle_number LIKE @q${pi} OR company LIKE @q${pi} OR job_scope LIKE @q${pi} OR username LIKE @q${pi})`); }
 
     const result = await req.query(`
-      SELECT * FROM fc_detailing_jobs
+      SELECT j.*,
+        ISNULL((
+          SELECT COUNT(*) FROM fc_runner_tokens t
+          WHERE t.job_id = j.id
+            AND t.revoked_at IS NULL
+            AND t.expires_at > SYSUTCDATETIME()
+        ), 0) AS active_runner_count,
+        (
+          SELECT TOP 1 job_ref FROM fc_runner_tokens t
+          WHERE t.job_id = j.id AND t.job_ref IS NOT NULL
+          ORDER BY t.created_at DESC
+        ) AS latest_job_ref
+      FROM fc_detailing_jobs j
       WHERE ${conditions.join(' AND ')}
       ORDER BY
-        CASE time_slot WHEN '0930' THEN 1 WHEN '1130' THEN 2 WHEN '1330' THEN 3 WHEN 'RETURNS' THEN 4 WHEN 'WAITLIST' THEN 5 ELSE 6 END,
-        slot_order
+        CASE j.time_slot WHEN '0930' THEN 1 WHEN '1130' THEN 2 WHEN '1330' THEN 3 WHEN 'RETURNS' THEN 4 WHEN 'WAITLIST' THEN 5 ELSE 6 END,
+        j.slot_order
     `);
 
     // Group by time_slot
@@ -50,6 +65,8 @@ export async function GET(request: NextRequest) {
         jobTiming: r.job_timing, jobCreationDate: r.job_creation_date,
         dateOfActualDetail: r.date_of_actual_detail, status: r.status,
         taskStatus: r.task_status || '',
+        activeRunnerCount: Number(r.active_runner_count ?? 0),
+        latestJobRef: r.latest_job_ref ?? null,
       });
     }
 
@@ -109,6 +126,26 @@ export async function PATCH(request: NextRequest) {
     }
 
     const pool = await getPool();
+
+    // Strict cutoff enforcement — block promotions that would put a job on a
+    // same-day slot the wall clock has already passed.
+    if (fields.timeSlot && SLOT_CUTOFFS_MIN[fields.timeSlot as string] != null) {
+      let jobDate: string | undefined = fields.jobDate as string | undefined;
+      if (!jobDate) {
+        const cur = await pool.request()
+          .input('rid', sql.VarChar(100), id)
+          .query('SELECT job_date FROM fc_detailing_jobs WHERE id = @rid');
+        jobDate = cur.recordset[0]?.job_date;
+      }
+      if (jobDate && isPastCutoff(fields.timeSlot as string, jobDate)) {
+        const label = { '0930': '0930 - 1000', '1130': '1130 - 1200', '1330': '1330 - 1400' }[fields.timeSlot as string];
+        return NextResponse.json(
+          { success: false, error: `Slot ${label} is past today's cutoff — pick a later slot or tomorrow.` },
+          { status: 400 },
+        );
+      }
+    }
+
     const req = pool.request();
     req.input('id', sql.VarChar(100), id);
 
@@ -127,6 +164,16 @@ export async function PATCH(request: NextRequest) {
 
     await req.query(`UPDATE fc_detailing_jobs SET ${setClauses.join(', ')} WHERE id = @id`);
 
+    // Audit log — best-effort, non-blocking.
+    logPatchAudit(
+      user,
+      'detailing',
+      'fc_detailing_jobs',
+      id,
+      fields as Record<string, string>,
+      EDITABLE_FIELDS,
+    ).catch((e) => console.error('[detailing PATCH] audit failed:', e));
+
     // Sync to Workshop if sendToWorkshop or vehicleNumber was touched
     if ('sendToWorkshop' in fields || 'vehicleNumber' in fields) {
       try {
@@ -143,6 +190,25 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
+// Slot cutoff enforcement (current-day only).
+//   0930 slot unavailable after 11:00
+//   1130 slot unavailable after 14:00
+//   1330 slot unavailable after 15:00
+const SLOT_CUTOFFS_MIN: Record<string, number> = {
+  '0930': 11 * 60,
+  '1130': 14 * 60,
+  '1330': 15 * 60,
+};
+function isPastCutoff(slot: string, jobDate: string): boolean {
+  const cutoff = SLOT_CUTOFFS_MIN[slot];
+  if (cutoff == null) return false;
+  const today = new Date().toISOString().slice(0, 10);
+  if (jobDate !== today) return false;
+  const now = new Date();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  return mins >= cutoff;
+}
+
 // POST — create new detailing job
 export async function POST(request: NextRequest) {
   try {
@@ -155,10 +221,42 @@ export async function POST(request: NextRequest) {
 
     const pool = await getPool();
 
-    // Enforce slot limits — auto-redirect to WAITLIST if full
+    // Duplicate-vehicle guard — one open detailing job per vehicle per day.
+    // WAITLIST entries ignore date uniqueness since the list is intentionally cross-day.
+    const vehicleNumber = fields.vehicleNumber ? String(fields.vehicleNumber).trim().toUpperCase() : null;
+    if (vehicleNumber && timeSlot !== 'WAITLIST') {
+      const dup = await pool.request()
+        .input('veh', sql.VarChar(50), vehicleNumber)
+        .input('d', sql.VarChar(10), date)
+        .query(`
+          SELECT TOP 1 id, time_slot, status
+          FROM fc_detailing_jobs
+          WHERE UPPER(LTRIM(RTRIM(vehicle_number))) = @veh
+            AND job_date = @d
+            AND time_slot <> 'WAITLIST'
+            AND (status IS NULL OR status <> 'COMPLETED')
+        `);
+      if (dup.recordset[0]) {
+        const existing = dup.recordset[0];
+        return NextResponse.json(
+          {
+            success: false,
+            error: `${vehicleNumber} already has a detailing job on ${date} (slot ${existing.time_slot}). Duplicate jobs are not allowed.`,
+            code: 'DUPLICATE_JOB',
+            existingId: existing.id,
+          },
+          { status: 409 },
+        );
+      }
+    }
+
+    // Enforce slot limits — auto-redirect to WAITLIST if full OR past cutoff
     const SLOT_LIMITS: Record<string, number> = { '0930': 9, '1130': 9, '1330': 7 };
     let effectiveSlot = timeSlot;
-    const limit = SLOT_LIMITS[timeSlot];
+    if (isPastCutoff(timeSlot, date)) {
+      effectiveSlot = 'WAITLIST';
+    }
+    const limit = SLOT_LIMITS[effectiveSlot];
     if (limit) {
       const countResult = await pool.request()
         .input('d', sql.VarChar(10), date)
@@ -208,6 +306,23 @@ export async function POST(request: NextRequest) {
     }
 
     const movedToWaitlist = effectiveSlot !== timeSlot;
+
+    // Broadcast to all connected clients for top-right toast
+    try {
+      pushDetailingAdded({
+        id,
+        vehicleNumber: (fields as { vehicleNumber?: string }).vehicleNumber ?? null,
+        timeSlot,
+        effectiveSlot,
+        movedToWaitlist,
+        addedBy: user.email,
+        addedById: user.userId,
+        date,
+      });
+    } catch (emitErr) {
+      console.error('[detailing POST] event emit failed:', emitErr);
+    }
+
     return NextResponse.json({ success: true, data: { id, movedToWaitlist, effectiveSlot } }, { status: 201 });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });

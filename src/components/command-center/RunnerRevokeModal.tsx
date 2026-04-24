@@ -1,0 +1,106 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+
+type Mode = 'REASSIGN' | 'CANCEL';
+
+interface RevokeState {
+  job: { id: string; vehicleNumber: string | null };
+  timeSlot: string;
+  mode: Mode;
+}
+
+interface Props {
+  state: RevokeState | null;
+  revoking: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}
+
+export default function RunnerRevokeModal({ state, revoking, onClose, onConfirm }: Props) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!state) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !revoking) onClose();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [state, revoking, onClose]);
+
+  if (!mounted || !state) return null;
+
+  const { job, mode } = state;
+  const eyebrow = mode === 'REASSIGN' ? 'DISPATCH · REASSIGN' : 'DISPATCH · CANCEL';
+  const body =
+    mode === 'REASSIGN'
+      ? 'Active runner link will be revoked. You will be prompted to send a new link to a different runner.'
+      : 'Active runner link will be revoked and the Pick Up By field cleared. Runner will no longer be able to update status.';
+  const primaryLabel = revoking
+    ? 'Working…'
+    : mode === 'REASSIGN'
+      ? 'Revoke + reassign'
+      : 'Revoke + cancel';
+  const primaryCls =
+    mode === 'CANCEL'
+      ? 'bg-red-600 text-white hover:bg-red-700'
+      : 'bg-[var(--color-primary)] text-black hover:bg-[var(--color-primary-dark)]';
+
+  return createPortal(
+    <>
+      <div className="fixed inset-0 z-[60] bg-black/50" onClick={() => (revoking ? undefined : onClose())} aria-hidden />
+      <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto px-4 pt-16 pb-8 sm:pt-24">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-gb-dark)] px-5 py-4 text-white">
+            <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
+              {eyebrow}
+            </p>
+            <h2 className="font-display mt-1 text-xl font-extrabold tracking-tight">
+              {job.vehicleNumber || 'Job'}
+            </h2>
+          </div>
+
+          <div className="px-5 py-5 text-sm text-neutral-600">{body}</div>
+
+          <div className="flex justify-end gap-2 border-t border-neutral-100 px-5 py-3">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={revoking}
+              aria-label={`Keep current runner assignment for ${job.vehicleNumber || 'job'}`}
+              className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
+            >
+              Keep assignment
+            </button>
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={revoking}
+              aria-label={`${primaryLabel} for ${job.vehicleNumber || 'job'}`}
+              className={`interactive rounded-md px-3 py-1.5 text-xs font-bold disabled:opacity-40 ${primaryCls}`}
+            >
+              {primaryLabel}
+            </button>
+          </div>
+        </div>
+      </div>
+    </>,
+    document.body,
+  );
+}

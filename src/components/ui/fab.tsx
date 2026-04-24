@@ -12,7 +12,7 @@ export default function FAB({ onClick, label, icon }: FABProps) {
   return (
     <button
       onClick={onClick}
-      className="md:hidden fixed z-30 right-4 bg-charcoal text-white rounded-xl shadow-lg shadow-black/20 px-5 py-3 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wider active:scale-95 transition-transform"
+      className="md:hidden fixed z-30 right-4 bg-charcoal text-white rounded-xl shadow-lg shadow-black/20 px-5 py-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider active:scale-95 transition-transform"
       style={{ bottom: 'calc(var(--mobile-nav-height) + env(safe-area-inset-bottom) + 1rem)' }}
     >
       {icon || (

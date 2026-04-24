@@ -1,9 +1,10 @@
 'use client';
 
 import { useRouter, usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import MobileNav from './MobileNav';
 import { NAV_ITEMS } from './NavItems';
+import { useOverlay } from '@/components/providers/OverlayProvider';
 import type { Role } from '@/types/auth';
 
 interface HeaderProps {
@@ -19,8 +20,26 @@ interface HeaderProps {
 export default function Header({ user, sidebarCollapsed, onToggleSidebar }: HeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const { activeOverlay, setActiveOverlay } = useOverlay();
   const [menuOpen, setMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+
+  // Close account menu when another overlay takes over
+  useEffect(() => {
+    if (menuOpen && activeOverlay !== 'account') setMenuOpen(false);
+  }, [activeOverlay, menuOpen]);
+
+  const toggleMenu = () => {
+    setMenuOpen((v) => {
+      const next = !v;
+      setActiveOverlay(next ? 'account' : null);
+      return next;
+    });
+  };
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setActiveOverlay(null);
+  };
   const title = [...NAV_ITEMS]
     .sort((a, b) => b.href.length - a.href.length)
     .find((item) => pathname.startsWith(item.href))?.label ?? 'FleetOps';
@@ -42,14 +61,15 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
   return (
     <>
       <header
-        className="flex h-16 items-center justify-between border-b border-neutral-100 bg-white px-4 sm:px-6"
+        className="relative flex h-16 items-center justify-between border-b border-neutral-100 bg-white px-4 sm:px-6"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
+        <span className="absolute bottom-0 left-0 h-[2px] w-full bg-gradient-to-r from-[var(--color-primary)] via-[var(--color-primary)]/30 to-transparent" aria-hidden />
         <div className="flex items-center gap-3">
           {/* Mobile/tablet nav toggle (hidden at lg+) */}
           <button
             onClick={() => setNavOpen(true)}
-            className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100 lg:hidden"
             aria-label="Open navigation"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -69,33 +89,33 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
               </svg>
             </button>
           )}
-          <h2 className="text-base font-semibold text-charcoal">{title}</h2>
+          <h2 className="font-display text-base font-extrabold tracking-tight text-charcoal">{title}</h2>
         </div>
 
         <div className="relative">
           <button
-            onClick={() => setMenuOpen(!menuOpen)}
+            onClick={toggleMenu}
             aria-label="Account menu"
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             className="flex min-h-[40px] items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-neutral-50"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-charcoal text-xs font-bold text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-charcoal text-xs font-bold text-white ring-1 ring-[var(--color-primary)]/40">
               {initials}
             </div>
             <div className="hidden sm:block text-left">
-              <p className="text-[13px] font-semibold text-charcoal">{user.full_name}</p>
+              <p className="text-sm font-semibold text-charcoal">{user.full_name}</p>
               <p className="text-xs text-neutral-400">{roleLabel}</p>
             </div>
           </button>
 
           {menuOpen && (
             <>
-              <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} aria-hidden />
+              <div className="fixed inset-0 z-40" onClick={closeMenu} aria-hidden />
               <div
                 role="menu"
                 aria-label="Account"
-                onKeyDown={(e) => { if (e.key === 'Escape') setMenuOpen(false); }}
+                onKeyDown={(e) => { if (e.key === 'Escape') closeMenu(); }}
                 className="absolute right-0 top-full z-50 mt-1 w-48 rounded-xl border border-neutral-100 bg-white py-1 shadow-lg"
               >
                 <div className="border-b border-neutral-50 px-4 py-2">

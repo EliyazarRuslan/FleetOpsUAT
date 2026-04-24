@@ -7,27 +7,35 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       </div>
 
       {/* Brand side — desktop only */}
-      <div className="relative hidden lg:flex items-center justify-center overflow-hidden bg-charcoal px-10 text-white">
-        <div className="absolute inset-y-0 right-0 w-96 bg-[radial-gradient(circle_at_top_right,rgba(234,179,8,0.22),transparent_60%)]" aria-hidden />
-        <div className="absolute bottom-0 left-0 h-80 w-80 rounded-full bg-white/5 blur-3xl" aria-hidden />
+      <div className="relative hidden lg:flex items-center justify-center overflow-hidden bg-[#1A1A1A] px-10 text-white">
+        <div className="absolute inset-y-0 right-0 w-[32rem] bg-[radial-gradient(circle_at_top_right,rgba(248,179,36,0.25),transparent_55%)]" aria-hidden />
+        <div className="absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-[var(--color-primary)]/5 blur-3xl" aria-hidden />
+        <div className="absolute inset-x-0 top-0 h-[3px] bg-[var(--color-primary)]" aria-hidden />
+        <div className="font-mono absolute bottom-10 left-10 text-xs uppercase tracking-eyebrow text-white/30">
+          Fleet · CMD · 001
+        </div>
 
-        <div className="relative max-w-md space-y-6">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/20">
-            <svg className="h-6 w-6 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6" />
-            </svg>
+        <div className="relative max-w-md space-y-8">
+          <div className="flex items-center gap-3">
+            <span className="font-display flex h-10 w-10 items-center justify-center rounded-sm bg-[var(--color-primary)] text-lg font-black leading-none text-black">
+              GB
+            </span>
+            <div>
+              <p className="text-xs uppercase tracking-eyebrow text-[var(--color-primary)]">Goldbell · Est. 1980</p>
+              <p className="text-sm font-semibold tracking-tight text-white/90">Car Rental · Singapore</p>
+            </div>
           </div>
           <div>
-            <p className="label-eyebrow text-white/45">Goldbell Car Rental</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight">
-              Operations command center for the fleet ops team.
+            <h2 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight">
+              Operations<br />
+              <span className="text-[var(--color-primary)]">command center</span><br />
+              for the fleet.
             </h2>
-            <p className="mt-4 text-sm text-white/60 leading-relaxed">
-              Dispatch, recovery, workshop and servicing in one place. Built to replace the
-              interconnected Excel workflow used across CCE and traffic desks.
+            <div className="mt-6 h-[2px] w-16 bg-[var(--color-primary)]" />
+            <p className="mt-6 text-sm leading-relaxed text-white/60">
+              Dispatch, recovery, workshop and servicing in one place.
             </p>
           </div>
-
         </div>
       </div>
     </div>

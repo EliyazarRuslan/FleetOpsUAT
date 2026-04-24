@@ -141,7 +141,7 @@ export default function AIChat() {
         )}
         {messages.map((msg, i) => (
           <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] md:max-w-[70%] px-4 py-3 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-primary text-white' : 'bg-white border border-neutral-200 text-neutral-700'}`}>
+            <div className={`max-w-[85%] md:max-w-[70%] px-4 py-3 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-primary text-charcoal' : 'bg-white border border-neutral-200 text-neutral-700'}`}>
               <div className="whitespace-pre-wrap">{msg.content}</div>
             </div>
           </div>
@@ -164,7 +164,7 @@ export default function AIChat() {
             className="flex-1 px-4 py-3 text-sm bg-white border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-light"
             disabled={streaming} />
           <button onClick={handleSend} disabled={streaming || !input.trim()}
-            className="px-6 py-3 bg-primary text-white rounded-xl hover:bg-primary-dark disabled:opacity-50 transition-colors">
+            className="interactive px-6 py-3 bg-primary text-charcoal rounded-xl hover:bg-primary-dark disabled:opacity-50">
             Send
           </button>
         </div>

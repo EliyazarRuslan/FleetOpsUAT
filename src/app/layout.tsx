@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Sora, JetBrains_Mono } from 'next/font/google';
+import { Sora, JetBrains_Mono, Archivo } from 'next/font/google';
 import './globals.css';
 
 const sora = Sora({
@@ -13,6 +13,13 @@ const jetbrainsMono = JetBrains_Mono({
   variable: '--font-jetbrains-mono',
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
+  display: 'swap',
+});
+
+const archivo = Archivo({
+  variable: '--font-archivo',
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800', '900'],
   display: 'swap',
 });
 
@@ -36,7 +43,7 @@ export default function RootLayout({
   return (
     <html
       lang="en-GB"
-      className={`${sora.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${sora.variable} ${jetbrainsMono.variable} ${archivo.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

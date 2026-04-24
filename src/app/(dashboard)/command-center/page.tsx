@@ -3,7 +3,25 @@
 import { useState, useCallback, useRef, useEffect, Fragment } from 'react';
 import { toast } from '@/components/ui/Toast';
 import Button from '@/components/ui/Button';
+import StatusBadge from '@/components/ui/StatusBadge';
+import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import CapacityBar from '@/components/command-center/CapacityBar';
+import NeedsYouStrip, {
+  type NeedsYouCategory,
+  jobMatchesNeedsYou,
+} from '@/components/command-center/NeedsYouStrip';
+import BacklogRail from '@/components/command-center/BacklogRail';
+import EditCell from '@/components/command-center/EditCell';
+import EditArea from '@/components/command-center/EditArea';
+import EditSelect from '@/components/command-center/EditSelect';
+import PromoteModal from '@/components/command-center/PromoteModal';
+import KanbanBoard from '@/components/command-center/KanbanBoard';
+import JobExpandModal, { type JobExpandData } from '@/components/command-center/JobExpandModal';
+import SendToRunnerModal from '@/components/command-center/SendToRunnerModal';
+import RunnerTimeline from '@/components/command-center/RunnerTimeline';
+import RunnerRevokeModal from '@/components/command-center/RunnerRevokeModal';
+import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
 
 // ── Types ──────────────────────────────────────────────────
 interface DetailingJob {
@@ -36,6 +54,8 @@ interface DetailingJob {
   dateOfActualDetail: string | null;
   status: string;
   taskStatus: string | null;
+  activeRunnerCount?: number;
+  latestJobRef?: string | null;
 }
 
 interface DetailingResponse {
@@ -52,27 +72,40 @@ const SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
   { key: '0930', label: '0930 - 1000', maxSlots: 9 },
   { key: '1130', label: '1130 - 1200', maxSlots: 9 },
   { key: '1330', label: '1330 - 1400', maxSlots: 7 },
-  { key: 'RETURNS', label: 'Returns' },
+  { key: 'RETURNS', label: 'Rental' },
   { key: 'WAITLIST', label: 'Wait List' },
   { key: 'BREAKDOWN', label: 'Breakdown' },
+];
+
+const TIMED_SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
+  { key: '0930', label: '0930 - 1000', maxSlots: 9 },
+  { key: '1130', label: '1130 - 1200', maxSlots: 9 },
+  { key: '1330', label: '1330 - 1400', maxSlots: 7 },
 ];
 
 const STATUS_OPTIONS = [
   { value: 'PENDING', label: 'Pending' },
   { value: 'IN_PROGRESS', label: 'In Progress' },
-  { value: 'COMPLETED', label: 'Ready' },
+  { value: 'COMPLETED', label: 'Completed' },
 ];
 
 const STATUS_LABEL: Record<string, string> = {
   PENDING: 'Pending',
   IN_PROGRESS: 'In Progress',
-  COMPLETED: 'Ready',
+  COMPLETED: 'Completed',
 };
 
 const STATUS_BADGE: Record<string, string> = {
   PENDING: 'bg-neutral-100 text-neutral-600',
   IN_PROGRESS: 'bg-amber-100 text-amber-700',
   COMPLETED: 'bg-emerald-100 text-emerald-700',
+};
+
+/** Map legacy command-center status keys to semantic StatusBadge tones. */
+const STATUS_TONE: Record<string, 'neutral' | 'warning' | 'success'> = {
+  PENDING: 'neutral',
+  IN_PROGRESS: 'warning',
+  COMPLETED: 'success',
 };
 
 const STATUS_ROW: Record<string, string> = {};
@@ -96,29 +129,7 @@ const TASK_BADGE: Record<string, string> = {
 function s(v: unknown): string { return String(v ?? ''); }
 
 // ── Inline edit helpers ────────────────────────────────────
-function EditCell({ value, jobId, field, onSave }: { value: string; jobId: string; field: string; onSave: (id: string, key: string, val: string) => void }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
-  const commit = useCallback(() => { if (draft.trim() !== value.trim()) onSave(jobId, field, draft.trim()); setEditing(false); }, [draft, value, jobId, field, onSave]);
-  if (!editing) return (
-    <button type="button" aria-label={`Edit ${field}`} className="cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-xs text-left" onClick={() => { setDraft(value); setEditing(true); }} title="Click to edit">
-      {value || <span className="text-neutral-300">—</span>}
-    </button>
-  );
-  return <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
-}
-
-function EditArea({ value, jobId, field, onSave }: { value: string; jobId: string; field: string; onSave: (id: string, key: string, val: string) => void }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
-  const commit = useCallback(() => { if (draft.trim() !== value.trim()) onSave(jobId, field, draft.trim()); setEditing(false); }, [draft, value, jobId, field, onSave]);
-  if (!editing) return (
-    <button type="button" aria-label={`Edit ${field}`} className="cursor-pointer rounded px-1 py-0.5 text-xs text-neutral-700 whitespace-pre-wrap break-words min-h-[1.2rem] hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 transition-colors text-left w-full" onClick={() => { setDraft(value); setEditing(true); }} title="Click to edit">
-      {value || <span className="text-neutral-300 italic">—</span>}
-    </button>
-  );
-  return <textarea autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} rows={3} className="w-full rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400 resize-y" />;
-}
+// EditCell and EditArea are now in src/components/command-center/{EditCell,EditArea}.tsx.
 
 function PickupByCell({ value, runners, jobId, onSave }: { value: string; runners: string[]; jobId: string; onSave: (id: string, key: string, val: string) => void }) {
   const [editing, setEditing] = useState(false);
@@ -129,7 +140,7 @@ function PickupByCell({ value, runners, jobId, onSave }: { value: string; runner
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); setEditing(true); }}
-        className="rounded px-1 -mx-1 text-xs text-neutral-600 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-left"
+        className="interactive inline-block min-w-[1.5rem] -mx-1 rounded px-1 text-left text-xs text-neutral-600 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200"
         title="Click to set Pick Up By"
       >
         {value || <span className="text-neutral-300">—</span>}
@@ -254,8 +265,35 @@ function NewJobForm({ date, timeSlot, currentCount, maxSlots, onClose, onCreated
 }
 
 // ── Main page ──────────────────────────────────────────────
+interface WaitlistJob {
+  id: string;
+  jobDate: string;
+  jobPic: string | null;
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+  replacementVehicle: string | null;
+  company: string | null;
+  jobScope: string | null;
+  status: string;
+  taskStatus: string;
+}
+
 export default function CommandCenterPage() {
   const queryClient = useQueryClient();
+  const getFresh = useFreshRegistry();
+  const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
+  const [sendTarget, setSendTarget] = useState<{ job: DetailingJob; timeSlot: string } | null>(null);
+  const [confirmRevoke, setConfirmRevoke] = useState<{ job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null>(null);
+  const [revoking, setRevoking] = useState(false);
+  const [expandedKanbanJob, setExpandedKanbanJob] = useState<JobExpandData | null>(null);
+  const [view, setView] = useState<'table' | 'kanban'>(() => {
+    if (typeof window === 'undefined') return 'table';
+    return (localStorage.getItem('cc-view') as 'table' | 'kanban') || 'table';
+  });
+  const setViewPersist = (v: 'table' | 'kanban') => {
+    setView(v);
+    try { localStorage.setItem('cc-view', v); } catch {}
+  };
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [picFilter, setPicFilter] = useState('');
   const [search, setSearch] = useState('');
@@ -264,6 +302,7 @@ export default function CommandCenterPage() {
   const [addingSlot, setAddingSlot] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [createModalSlot, setCreateModalSlot] = useState<string | undefined>(undefined);
+  const [needsYouFilter, setNeedsYouFilter] = useState<NeedsYouCategory | null>(null);
 
   const queryParams = new URLSearchParams({
     date,
@@ -278,8 +317,8 @@ export default function CommandCenterPage() {
       if (!res.ok) throw new Error('Failed to load');
       return res.json();
     },
-    refetchInterval: 60_000,
-    staleTime: 10_000,
+    refetchInterval: 15_000,
+    staleTime: 5_000,
   });
 
   const { data: runnersData } = useQuery<{ success: boolean; data: { id: number; name: string }[] }>({
@@ -291,6 +330,45 @@ export default function CommandCenterPage() {
     staleTime: 60_000,
   });
   const runners = runnersData?.data?.map((r) => r.name) ?? [];
+
+  // Wait List — date-less; holds rows across days until promoted.
+  const { data: waitlistData } = useQuery<{ success: boolean; data: WaitlistJob[] }>({
+    queryKey: ['detailing-waitlist'],
+    queryFn: async () => {
+      const res = await fetch('/api/detailing/waitlist');
+      return res.json();
+    },
+    refetchInterval: 60_000,
+    staleTime: 10_000,
+  });
+
+  // Open breakdown count — surfaced in KPI strip.
+  const { data: breakdownsData } = useQuery<{ success: boolean; data: unknown[] }>({
+    queryKey: ['breakdowns-open'],
+    queryFn: async () => {
+      const res = await fetch('/api/breakdowns?status=OPEN');
+      return res.json();
+    },
+    refetchInterval: 30_000,
+    staleTime: 10_000,
+  });
+  const waitlistCount = waitlistData?.data?.length ?? 0;
+  const breakdownCount = breakdownsData?.data?.length ?? 0;
+
+  // Tomorrow's slot occupancy — used by PromoteModal for capacity display.
+  const tomorrowIso = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().slice(0, 10);
+  })();
+  const { data: tomorrowDetail } = useQuery<DetailingResponse>({
+    queryKey: ['detailing', tomorrowIso, '', ''],
+    queryFn: async () => {
+      const res = await fetch(`/api/detailing?date=${tomorrowIso}`);
+      return res.json();
+    },
+    staleTime: 30_000,
+  });
 
   // ── Optimistic PATCH mutation ────────────────────────────
   const mutation = useMutation({
@@ -337,12 +415,18 @@ export default function CommandCenterPage() {
   function toggleCollapse(key: string) { setCollapsed((prev) => ({ ...prev, [key]: !prev[key] })); }
 
   return (
-    <div className="page-container space-y-3 animate-fade-in">
-      {/* ── HEADER BAR ── */}
-      <div className="rounded-2xl bg-charcoal px-4 sm:px-5 py-4 text-white space-y-3">
+    <div className="page-container-fluid space-y-3 animate-fade-in">
+      {/* ── HEADER BAR — Goldbell Classic: dark band + gold 3px underline ── */}
+      <div className="overflow-hidden rounded-md border-b-[3px] border-[var(--color-gb-gold)] bg-[var(--color-gb-dark)] px-4 sm:px-5 py-4 text-white space-y-3">
         {/* Mobile row 1 (<sm): Title + date nav. Desktop (md+): full row with Add Job */}
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-bold mr-auto">Detailing Planner</h1>
+          <div className="mr-auto flex items-center gap-3">
+            <span className="font-display flex h-8 w-8 items-center justify-center rounded-sm bg-[var(--color-gb-gold)] text-xs font-black text-black">GB</span>
+            <div>
+              <p className="text-xs uppercase tracking-eyebrow text-[var(--color-gb-gold)]">Goldbell · Fleet Ops</p>
+              <h1 className="font-display text-xl font-extrabold tracking-tight">Detailing Planner</h1>
+            </div>
+          </div>
 
           <div className="flex items-center gap-1.5">
             <button onClick={prevDay} className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20" aria-label="Previous day">
@@ -359,10 +443,44 @@ export default function CommandCenterPage() {
             </button>
           </div>
 
+          {/* View toggle */}
+          <div className="hidden sm:inline-flex rounded-lg bg-white/10 p-0.5" role="tablist" aria-label="View">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'table'}
+              onClick={() => setViewPersist('table')}
+              className={`interactive inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${
+                view === 'table' ? 'bg-white text-charcoal' : 'text-white/70 hover:text-white'
+              }`}
+              title="Table view"
+            >
+              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+              </svg>
+              Table
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'kanban'}
+              onClick={() => setViewPersist('kanban')}
+              className={`interactive inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${
+                view === 'kanban' ? 'bg-white text-charcoal' : 'text-white/70 hover:text-white'
+              }`}
+              title="Kanban view"
+            >
+              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 4h5v16H4zM10 4h5v10h-5zM16 4h4v7h-4z" />
+              </svg>
+              Kanban
+            </button>
+          </div>
+
           {/* Add Job — visible on md+ only; mobile shows it in row 2 */}
           <button
             onClick={() => { setCreateModalSlot(undefined); setShowCreateModal(true); }}
-            className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-charcoal hover:bg-primary-hover transition-colors"
+            className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--color-gb-gold)] px-3 text-xs font-semibold text-black hover:bg-[var(--color-gb-gold-deep)] transition-colors"
           >
             <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
             Add Job
@@ -400,7 +518,7 @@ export default function CommandCenterPage() {
           {/* Add Job on <sm — pushed to right of row 2 */}
           <button
             onClick={() => { setCreateModalSlot(undefined); setShowCreateModal(true); }}
-            className="sm:hidden ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-charcoal hover:bg-primary-hover transition-colors"
+            className="sm:hidden ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--color-gb-gold)] px-3 text-xs font-semibold text-black hover:bg-[var(--color-gb-gold-deep)] transition-colors"
           >
             <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
             Add Job
@@ -411,62 +529,50 @@ export default function CommandCenterPage() {
       {/* ── SUMMARY STRIP ── */}
       {summary && (
         <>
-          {/* Mobile: 2-col grid */}
-          <div className="grid grid-cols-2 gap-2 md:hidden">
-            <div className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-center">
-              <div className="text-lg font-bold text-charcoal leading-tight">{summary.total}</div>
-              <div className="text-[10px] uppercase tracking-widest text-neutral-400">Total Jobs</div>
-            </div>
-            <div className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-center">
-              <div className="text-lg font-bold text-charcoal leading-tight">{summary.picCount}</div>
-              <div className="text-[10px] uppercase tracking-widest text-neutral-400">PICs</div>
-            </div>
-            <div className="col-span-2 rounded-xl border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-center">
-              <div className="text-lg font-bold text-emerald-700 leading-tight">{completionPct}%</div>
-              <div className="text-[10px] uppercase tracking-widest text-emerald-600">Ready</div>
-            </div>
-            {detail && SLOT_META.map((sm) => {
+          {/* Narrow viewports (<md): responsive grid that expands from 2-up
+              on phones to 3-up on sm. KpiCard labels already truncate, so
+              cells flex without the "Waitlist" label clipping. md+ uses
+              the horizontal rail below. */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 md:hidden">
+            <KpiCard label="Total Jobs" value={summary.total} />
+            <KpiCard label="PICs" value={summary.picCount} />
+            <KpiCard label="Ready" value={`${completionPct}%`} accent className="col-span-2 sm:col-span-1" />
+            {detail && TIMED_SLOT_META.map((sm) => {
               const count = (detail.slots[sm.key] ?? []).length;
-              return (
-                <div key={sm.key} className="rounded-xl border border-neutral-200 bg-white px-3 py-2 text-center">
-                  <div className="text-lg font-bold text-charcoal leading-tight">{count}</div>
-                  <div className="text-[10px] uppercase tracking-widest text-neutral-400 truncate">{sm.label}</div>
-                </div>
-              );
+              return <KpiCard key={sm.key} label={sm.label} value={count} />;
             })}
-            {mutation.isPending && <span className="col-span-2 text-center text-xs text-neutral-400 animate-pulse">Saving...</span>}
+            <KpiCard label="Waitlist" value={waitlistCount} />
+            <KpiCard label="Breakdown" value={breakdownCount} />
+            {mutation.isPending && <span className="col-span-2 sm:col-span-3 text-center text-xs text-[var(--color-gb-ink-soft)] animate-pulse">Saving…</span>}
           </div>
 
           {/* md+: horizontal rail with right-edge gradient fade */}
           <div className="hidden md:block relative">
             <div className="flex gap-2 overflow-x-auto pb-1 pr-8">
-              <div className="shrink-0 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-center min-w-[100px]">
-                <div className="text-xl font-bold text-charcoal">{summary.total}</div>
-                <div className="text-xs uppercase tracking-widest text-neutral-400">Total Jobs</div>
-              </div>
-              <div className="shrink-0 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-center min-w-[100px]">
-                <div className="text-xl font-bold text-charcoal">{summary.picCount}</div>
-                <div className="text-xs uppercase tracking-widest text-neutral-400">PICs</div>
-              </div>
-              <div className="shrink-0 rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-2 text-center min-w-[100px]">
-                <div className="text-xl font-bold text-emerald-700">{completionPct}%</div>
-                <div className="text-xs uppercase tracking-widest text-emerald-600">Ready</div>
-              </div>
-              {detail && SLOT_META.map((sm) => {
+              <KpiCard label="Total Jobs" value={summary.total} size="lg" />
+              <KpiCard label="PICs" value={summary.picCount} size="lg" />
+              <KpiCard label="Ready" value={`${completionPct}%`} accent size="lg" />
+              {detail && TIMED_SLOT_META.map((sm) => {
                 const count = (detail.slots[sm.key] ?? []).length;
-                return (
-                  <div key={sm.key} className="shrink-0 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-center min-w-[80px]">
-                    <div className="text-xl font-bold text-charcoal">{count}</div>
-                    <div className="text-xs uppercase tracking-widest text-neutral-400">{sm.label}</div>
-                  </div>
-                );
+                return <KpiCard key={sm.key} label={sm.label} value={count} size="lg" />;
               })}
-              {mutation.isPending && <span className="self-center text-xs text-neutral-400 animate-pulse">Saving...</span>}
+              <KpiCard label="Wait List" value={waitlistCount} size="lg" />
+              <KpiCard label="Breakdown" value={breakdownCount} size="lg" />
+              {mutation.isPending && <span className="self-center text-xs text-[var(--color-gb-ink-soft)] animate-pulse">Saving…</span>}
             </div>
             {/* Right-edge fade hints at overflow */}
-            <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-neutral-50 to-transparent" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--color-surface)] to-transparent" />
           </div>
         </>
+      )}
+
+      {/* ── NEEDS YOU ALERT STRIP ── */}
+      {detail && (
+        <NeedsYouStrip
+          slots={detail.slots}
+          activeFilter={needsYouFilter}
+          onFilter={setNeedsYouFilter}
+        />
       )}
 
       {/* ── SEARCH BAR + INLINE STATUS ── */}
@@ -489,23 +595,20 @@ export default function CommandCenterPage() {
 
           {/* Compact inline error pill — toolbar-level, not page-dominant */}
           {isError && (
-            <div
-              role="alert"
-              className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50/70 px-3 py-1 text-[13px] text-red-700"
-            >
-              <svg className="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-              </svg>
-              <span>Couldn’t load detailing data.</span>
-              <button
-                type="button"
-                onClick={() => refetch()}
-                disabled={isFetching}
-                className="font-semibold underline underline-offset-2 hover:text-red-800 disabled:opacity-60"
-              >
-                {isFetching ? 'Retrying…' : 'Retry'}
-              </button>
-            </div>
+            <ErrorInlineAlert
+              tone="danger"
+              message="Couldn’t load detailing data."
+              action={
+                <button
+                  type="button"
+                  onClick={() => refetch()}
+                  disabled={isFetching}
+                  className="font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-60"
+                >
+                  {isFetching ? 'Retrying…' : 'Retry'}
+                </button>
+              }
+            />
           )}
         </div>
 
@@ -521,8 +624,174 @@ export default function CommandCenterPage() {
         )}
       </div>
 
-      {/* ── TIME SLOT SECTIONS ── */}
-      {SLOT_META.map((sm) => {
+      {/* ── KANBAN VIEW ── */}
+      {view === 'kanban' && detail && (
+        <KanbanBoard
+          columns={[
+            ...TIMED_SLOT_META.map((sm) => ({
+              key: sm.key,
+              label: sm.label,
+              tone: 'slot' as const,
+              dropKey: sm.key,
+              draggable: true,
+              maxSlots: sm.maxSlots,
+              jobs: (detail.slots[sm.key] ?? []).map((j) => ({
+                id: j.id,
+                vehicleNumber: j.vehicleNumber,
+                company: j.company,
+                jobScope: j.jobScope,
+                jobPic: j.jobPic,
+                status: j.status,
+                taskStatus: j.taskStatus,
+                replacementVehicle: j.replacementVehicle,
+              })),
+            })),
+            {
+              key: 'WAITLIST',
+              label: 'Wait List',
+              tone: 'waitlist' as const,
+              dropKey: 'WAITLIST',
+              draggable: true,
+              jobs: (waitlistData?.data ?? []).map((w) => ({
+                id: w.id,
+                vehicleNumber: w.vehicleNumber,
+                company: w.company,
+                jobScope: w.jobScope,
+                jobPic: w.jobPic,
+                status: w.status,
+                replacementVehicle: w.replacementVehicle,
+              })),
+            },
+            {
+              key: 'RETURNS',
+              label: 'Rental',
+              tone: 'neutral' as const,
+              dropKey: 'RETURNS',
+              draggable: true,
+              jobs: (detail.slots.RETURNS ?? []).map((j) => ({
+                id: j.id,
+                vehicleNumber: j.vehicleNumber,
+                company: j.company,
+                jobScope: j.jobScope,
+                jobPic: j.jobPic,
+                status: j.status,
+                replacementVehicle: j.replacementVehicle,
+              })),
+            },
+            {
+              key: 'BREAKDOWN',
+              label: 'Breakdown',
+              tone: 'breakdown' as const,
+              draggable: false,
+              jobs: ((breakdownsData?.data ?? []) as Array<{
+                id: string;
+                summary?: string | null;
+                urgency?: string | null;
+                severity?: string;
+                assignedCce?: string | null;
+                vehicle?: { vehicleNumber?: string | null; cceOwner?: string | null } | null;
+              }>).map((b) => ({
+                id: b.id,
+                vehicleNumber: b.vehicle?.vehicleNumber ?? null,
+                company: null,
+                jobScope: b.summary ?? null,
+                jobPic: b.assignedCce ?? b.vehicle?.cceOwner ?? null,
+                status: b.urgency || b.severity || 'OPEN',
+              })),
+            },
+          ]}
+          onCardClick={(id) => {
+            // Find job across all detailing sources; breakdown cards open in table.
+            const timedJob = TIMED_SLOT_META
+              .flatMap((sm) => detail.slots[sm.key] ?? [])
+              .find((j) => j.id === id);
+            const returnsJob = (detail.slots.RETURNS ?? []).find((j) => j.id === id);
+            const waitlist = (waitlistData?.data ?? []).find((w) => w.id === id);
+            const source = timedJob ?? returnsJob;
+            if (source) {
+              const slotLabel = TIMED_SLOT_META.find((m) => source && (detail.slots[m.key] ?? []).includes(source))?.label
+                ?? (returnsJob ? 'Rental' : null);
+              setExpandedKanbanJob({
+                id: source.id,
+                vehicleNumber: source.vehicleNumber,
+                vehicleModel: source.vehicleModel,
+                company: source.company,
+                jobScope: source.jobScope,
+                jobPic: source.jobPic,
+                status: source.status,
+                taskStatus: source.taskStatus,
+                replacementVehicle: source.replacementVehicle,
+                replacementVehicleModel: source.replacementVehicleModel,
+                rplVehLocation: source.rplVehLocation,
+                pickUpBy: source.pickUpBy,
+                retBy: source.retBy,
+                remarks: source.remarks,
+                contactNumber: source.contactNumber,
+                username: source.username,
+                address: source.address,
+                sendToWorkshop: source.sendToWorkshop,
+                jobTime: source.jobTime,
+                timeSlotLabel: slotLabel,
+              });
+            } else if (waitlist) {
+              setExpandedKanbanJob({
+                id: waitlist.id,
+                vehicleNumber: waitlist.vehicleNumber,
+                vehicleModel: waitlist.vehicleModel,
+                company: waitlist.company,
+                jobScope: waitlist.jobScope,
+                jobPic: waitlist.jobPic,
+                status: waitlist.status,
+                taskStatus: waitlist.taskStatus,
+                replacementVehicle: waitlist.replacementVehicle,
+                timeSlotLabel: 'Wait List',
+              });
+            } else {
+              // Breakdown — fall back to table expand
+              setExpandedId(id);
+              setViewPersist('table');
+            }
+          }}
+          onMove={async ({ jobId, sourceKey, targetKey }) => {
+            if (sourceKey === targetKey) return;
+            try {
+              const body: Record<string, unknown> = { id: jobId, timeSlot: targetKey };
+              // Timed slots + Returns are today-scoped in the UI — pin jobDate so
+              // moved cards land on today's board, not their original date.
+              if (targetKey === '0930' || targetKey === '1130' || targetKey === '1330' || targetKey === 'RETURNS') {
+                body.jobDate = new Date().toISOString().slice(0, 10);
+              }
+              const res = await fetch('/api/detailing', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+              });
+              const json = await res.json();
+              if (!res.ok || !json.success) throw new Error(json.error || 'Move failed');
+              toast.success(`Moved to ${targetKey === 'WAITLIST' ? 'Wait List' : targetKey === 'RETURNS' ? 'Rental' : targetKey}`);
+              queryClient.invalidateQueries({ queryKey: ['detailing'] });
+              queryClient.invalidateQueries({ queryKey: ['detailing-waitlist'] });
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : 'Move failed');
+            }
+          }}
+        />
+      )}
+
+      {expandedKanbanJob && (
+        <JobExpandModal
+          job={expandedKanbanJob}
+          onClose={() => setExpandedKanbanJob(null)}
+          onEdit={(id) => {
+            setExpandedKanbanJob(null);
+            setExpandedId(id);
+            setViewPersist('table');
+          }}
+        />
+      )}
+
+      {/* ── TABLE / LIST VIEW ── */}
+      {view === 'table' && TIMED_SLOT_META.map((sm) => {
         const jobs = detail?.slots[sm.key] ?? [];
         const isCollapsed = !!collapsed[sm.key];
 
@@ -533,17 +802,18 @@ export default function CommandCenterPage() {
               onClick={() => toggleCollapse(sm.key)}
               aria-expanded={!collapsed[sm.key]}
               aria-controls={`slot-panel-${sm.key}`}
-              className={`flex w-full items-center justify-between gap-3 rounded-t-xl bg-charcoal px-4 py-2.5 text-white ${isCollapsed ? 'rounded-b-xl' : ''}`}
+              className={`flex w-full items-center justify-between gap-3 rounded-t-md bg-[var(--color-gb-dark)] px-4 py-2.5 text-white border-b-[3px] border-[var(--color-gb-gold)] ${isCollapsed ? 'rounded-b-md' : ''}`}
             >
               <div className="flex items-center gap-3">
                 <svg className={`h-4 w-4 transition-transform ${isCollapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
                 </svg>
-                <h2 className="text-sm font-bold tracking-wide">{sm.label}</h2>
+                <span className="font-mono text-xs font-bold uppercase tracking-eyebrow text-[var(--color-gb-gold)]">
+                  {String(TIMED_SLOT_META.findIndex((x) => x.key === sm.key) + 1).padStart(2, '0')}
+                </span>
+                <h2 className="font-display text-sm font-extrabold tracking-tight">{sm.label}</h2>
               </div>
-              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${sm.maxSlots && jobs.length >= sm.maxSlots ? 'bg-red-500 text-white' : 'bg-white/20'}`}>
-                {sm.maxSlots ? `${jobs.length}/${sm.maxSlots}` : jobs.length}
-              </span>
+              <CapacityBar count={jobs.length} max={sm.maxSlots} />
             </button>
 
             {!isCollapsed && (
@@ -554,7 +824,7 @@ export default function CommandCenterPage() {
                     <div className="skeleton h-4 w-1/2" />
                   </div>
                 ) : !detail && isError ? (
-                  <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white px-4 py-4 text-center text-[13px] text-neutral-500">
+                  <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white px-4 py-4 text-center text-sm text-neutral-500">
                     <span className="text-red-600">Failed to load</span>
                     <button
                       type="button"
@@ -586,20 +856,26 @@ export default function CommandCenterPage() {
                       </div>
                       {jobs.map((j) => {
                         const isExpanded = expandedId === j.id;
+                        const isMatch = !needsYouFilter || jobMatchesNeedsYou(j, sm.key, needsYouFilter);
+                        const freshCls = glowClass(getFresh('detailing', j.id));
                         return (
-                          <div key={j.id}>
+                          <div key={j.id} className={freshCls}>
                             <button
                               type="button"
                               onClick={() => setExpandedId(isExpanded ? null : j.id)}
                               aria-expanded={isExpanded}
-                              className={`w-full text-left px-4 py-3 transition-colors ${TASK_ROW[s(j.taskStatus)] ?? 'hover:bg-neutral-50/50'}`}
+                              className={`w-full text-left px-4 py-3 transition-colors ${
+                                needsYouFilter && !isMatch ? 'opacity-30' : ''
+                              } ${
+                                needsYouFilter && isMatch ? 'bg-red-50/40' : ''
+                              } ${TASK_ROW[s(j.taskStatus)] ?? 'hover:bg-neutral-50/50'}`}
                             >
                               <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-2 flex-wrap">
                                     <p className="font-bold text-charcoal text-sm">{s(j.vehicleNumber) || '—'}</p>
                                     {s(j.taskStatus) && (
-                                      <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${TASK_BADGE[s(j.taskStatus)] ?? 'bg-neutral-100 text-neutral-500'}`}>
+                                      <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${TASK_BADGE[s(j.taskStatus)] ?? 'bg-neutral-100 text-neutral-500'}`}>
                                         {s(j.taskStatus) === 'DONE' ? 'Done' : 'To Do'}
                                       </span>
                                     )}
@@ -609,22 +885,22 @@ export default function CommandCenterPage() {
                                     {s(j.jobPic) && <span className="text-neutral-400"> · PIC {s(j.jobPic)}</span>}
                                   </p>
                                 </div>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[j.status] ?? 'bg-neutral-100 text-neutral-600'}`}>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  <StatusBadge tone={STATUS_TONE[j.status] ?? 'neutral'} size="sm">
                                     {STATUS_LABEL[j.status] ?? j.status.replace(/_/g, ' ')}
-                                  </span>
+                                  </StatusBadge>
                                   <svg className={`h-4 w-4 text-neutral-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                                 </div>
                               </div>
                               {(s(j.pickUpBy) || s(j.replacementVehicle)) && (
                                 <div className="flex flex-wrap items-center gap-1.5 mt-2">
                                   {s(j.pickUpBy) && (
-                                    <span className="inline-block rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-700">
+                                    <span className="inline-block rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
                                       Pickup: {s(j.pickUpBy)}
                                     </span>
                                   )}
                                   {s(j.replacementVehicle) && (
-                                    <span className="inline-block rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700 border border-sky-100">
+                                    <span className="inline-block rounded-full border border-sky-100 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700">
                                       Repl: {s(j.replacementVehicle)}
                                     </span>
                                   )}
@@ -656,13 +932,35 @@ export default function CommandCenterPage() {
                                     </select>
                                   </FieldRow>
                                   <FieldRow label="Pick Up By">
-                                    <PickupByCell value={s(j.pickUpBy)} runners={runners} jobId={j.id} onSave={handleSave} />
+                                    <div className="flex items-center gap-1.5">
+                                      <PickupByCell value={s(j.pickUpBy)} runners={runners} jobId={j.id} onSave={handleSave} />
+                                      <button
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); setSendTarget({ job: j, timeSlot: sm.key }); }}
+                                        disabled={!s(j.jobPic)}
+                                        title={s(j.jobPic) ? 'Send runner link via WhatsApp' : 'Assign a PIC before sending'}
+                                        aria-label={`Send runner link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                        className="interactive inline-flex h-7 shrink-0 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
+                                      >
+                                        Send
+                                      </button>
+                                    </div>
                                   </FieldRow>
                                   <FieldRow label="Replacement">
                                     {s(j.replacementVehicle) ? (
                                       <span className="text-xs font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
                                     ) : (
-                                      <a href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`} className="text-xs text-neutral-500 hover:text-charcoal underline">+ Assign</a>
+                                      <a
+                                        href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`}
+                                        className="interactive inline-flex h-6 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+                                        title="Assign replacement vehicle"
+                                        aria-label={`Assign replacement vehicle for ${s(j.vehicleNumber) || 'job'}`}
+                                      >
+                                        <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                        </svg>
+                                        Assign
+                                      </a>
                                     )}
                                   </FieldRow>
                                   <div className="col-span-2">
@@ -692,6 +990,11 @@ export default function CommandCenterPage() {
                                       <EditArea value={s(j.remarks)} jobId={j.id} field="remarks" onSave={handleSave} />
                                     </FieldRow>
                                   </div>
+                                  <div className="col-span-2">
+                                    <FieldRow label="Runner Progress">
+                                      <RunnerTimeline jobId={j.id} />
+                                    </FieldRow>
+                                  </div>
                                 </div>
                               </div>
                             )}
@@ -704,16 +1007,16 @@ export default function CommandCenterPage() {
                     <table className="hidden md:table w-full text-xs">
                       <thead>
                         <tr className="bg-neutral-50/80">
-                          <th className="px-3 py-2 text-left label-th w-28">Vehicle</th>
-                          <th className="px-3 py-2 text-left label-th w-20">Task</th>
-                          <th className="px-3 py-2 text-left label-th">Company</th>
-                          <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Job Scope</th>
-                          <th className="px-3 py-2 text-left label-th">PIC</th>
-                          <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Pick Up By</th>
-                          <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Repl. Vehicle</th>
-                          <th className="px-3 py-2 text-left label-th w-24">Status</th>
-                          <th className="px-3 py-2 text-right label-th w-8">
-                            <button onClick={() => setAddingSlot(addingSlot === sm.key ? null : sm.key)} className="rounded bg-charcoal text-white px-1.5 py-0.5 text-xs font-bold hover:bg-neutral-700" title="Add job">+</button>
+                          <th className="label-th w-28 px-3 py-3 text-left">Vehicle</th>
+                          <th className="label-th w-20 px-3 py-3 text-left">Task</th>
+                          <th className="label-th px-3 py-3 text-left">Company</th>
+                          <th className="label-th hidden px-3 py-3 text-left lg:table-cell">Job Scope</th>
+                          <th className="label-th px-3 py-3 text-left">PIC</th>
+                          <th className="label-th hidden px-3 py-3 text-left lg:table-cell">Pick Up By</th>
+                          <th className="label-th hidden px-3 py-3 text-left lg:table-cell">Repl. Vehicle</th>
+                          <th className="label-th w-24 px-3 py-3 text-left">Status</th>
+                          <th className="label-th w-8 px-3 py-3 text-right">
+                            <button onClick={() => setAddingSlot(addingSlot === sm.key ? null : sm.key)} className="rounded bg-charcoal px-1.5 py-0.5 text-xs font-bold text-white hover:bg-neutral-700" title="Add job" aria-label={`Add job to ${sm.label}`}>+</button>
                           </th>
                         </tr>
                       </thead>
@@ -730,21 +1033,25 @@ export default function CommandCenterPage() {
                         )}
                         {jobs.map((j) => {
                           const isExpanded = expandedId === j.id;
+                          const isMatch = !needsYouFilter || jobMatchesNeedsYou(j, sm.key, needsYouFilter);
+                          const freshCls = glowClass(getFresh('detailing', j.id));
                           return (
                             <Fragment key={j.id}>
                               <tr
-                                className={`cursor-pointer transition-colors ${
-                                  TASK_ROW[s(j.taskStatus)] ?? (isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50')
-                                }`}
+                                className={`cursor-pointer transition-colors ${freshCls} ${
+                                  needsYouFilter && !isMatch ? 'opacity-30' : ''
+                                } ${
+                                  needsYouFilter && isMatch ? 'bg-red-50/40' : ''
+                                } ${TASK_ROW[s(j.taskStatus)] ?? (isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50')}`}
                                 onClick={() => setExpandedId(isExpanded ? null : j.id)}
                               >
-                                <td className="px-3 py-2">
+                                <td className="px-3 py-2.5">
                                   <span className="flex items-center gap-1.5">
                                     <svg className={`h-3 w-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                                     <span className="text-sm font-semibold text-charcoal">{s(j.vehicleNumber) || '—'}</span>
                                   </span>
                                 </td>
-                                <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                                <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                                   <select
                                     value={s(j.taskStatus)}
                                     onChange={(e) => handleSave(j.id, 'taskStatus', e.target.value)}
@@ -755,33 +1062,54 @@ export default function CommandCenterPage() {
                                     ))}
                                   </select>
                                 </td>
-                                <td className="px-3 py-2 text-neutral-600 max-w-[180px] truncate" title={s(j.company)}>{s(j.company) || '—'}</td>
-                                <td className="hidden lg:table-cell px-3 py-2 text-sm text-neutral-600 max-w-[180px] truncate" title={s(j.jobScope)}>{s(j.jobScope) || '—'}</td>
-                                <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                                <td className="max-w-[180px] px-3 py-2.5 text-neutral-600" title={s(j.company)} onClick={(e) => e.stopPropagation()}>
+                                  <EditCell value={s(j.company)} jobId={j.id} field="company" onSave={handleSave} />
+                                </td>
+                                <td className="hidden max-w-[180px] truncate px-3 py-2.5 text-sm text-neutral-600 lg:table-cell" title={s(j.jobScope)}>{s(j.jobScope) || '—'}</td>
+                                <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                                   <PicCell value={s(j.jobPic)} />
                                 </td>
-                                <td className="hidden lg:table-cell px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                                <td className="hidden px-3 py-2.5 lg:table-cell" onClick={(e) => e.stopPropagation()}>
                                   <PickupByCell value={s(j.pickUpBy)} runners={runners} jobId={j.id} onSave={handleSave} />
                                 </td>
-                                <td className="hidden lg:table-cell px-3 py-2">
-                                  {s(j.replacementVehicle) ? (
-                                    <div className="leading-tight">
-                                      <span className="font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
-                                      {s(j.replacementVehicleModel) && <span className="block text-xs text-neutral-400 truncate max-w-[180px]" title={s(j.replacementVehicleModel)}>{s(j.replacementVehicleModel)}</span>}
-                                      {s(j.rplVehLocation) && <span className="block text-xs text-neutral-500">{s(j.rplVehLocation)}</span>}
+                                <td className="hidden px-3 py-2.5 lg:table-cell" onClick={(e) => e.stopPropagation()}>
+                                  <div className="flex items-start gap-2">
+                                    <div className="min-w-0 flex-1 leading-tight">
+                                      {s(j.replacementVehicle) ? (
+                                        <>
+                                          <span className="font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                                          {s(j.replacementVehicleModel) && (
+                                            <span className="block max-w-[180px] truncate text-xs text-neutral-400" title={s(j.replacementVehicleModel)}>
+                                              {s(j.replacementVehicleModel)}
+                                            </span>
+                                          )}
+                                          {s(j.rplVehLocation) && (
+                                            <span className="block text-xs text-neutral-500">{s(j.rplVehLocation)}</span>
+                                          )}
+                                        </>
+                                      ) : (
+                                        <span className="text-neutral-300">—</span>
+                                      )}
                                     </div>
-                                  ) : (
-                                    <a href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`} className="text-xs text-neutral-400 hover:text-charcoal transition-colors">
-                                      + Assign
+                                    <a
+                                      href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`}
+                                      className="interactive inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+                                      title="Assign replacement vehicle"
+                                      aria-label={`Assign replacement vehicle for ${s(j.vehicleNumber) || 'job'}`}
+                                    >
+                                      <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                      </svg>
+                                      Assign
                                     </a>
-                                  )}
+                                  </div>
                                 </td>
-                                <td className="px-3 py-2">
-                                  <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[j.status] ?? 'bg-neutral-100 text-neutral-600'}`}>
+                                <td className="px-3 py-2.5">
+                                  <StatusBadge tone={STATUS_TONE[j.status] ?? 'neutral'} size="sm">
                                     {STATUS_LABEL[j.status] ?? j.status.replace(/_/g, ' ')}
-                                  </span>
+                                  </StatusBadge>
                                 </td>
-                                <td className="px-3 py-2" />
+                                <td className="px-3 py-2.5" />
                               </tr>
 
                               {/* ── Expanded detail row ── */}
@@ -848,7 +1176,21 @@ export default function CommandCenterPage() {
                                               <div className="mt-0.5"><EditArea value={s(j.jobScope)} jobId={j.id} field="jobScope" onSave={handleSave} /></div>
                                             </div>
                                             <FieldRow label="Send To Workshop"><EditCell value={s(j.sendToWorkshop)} jobId={j.id} field="sendToWorkshop" onSave={handleSave} /></FieldRow>
-                                            <FieldRow label="Pick Up By"><span className="text-xs text-neutral-700">{s(j.pickUpBy) || <span className="text-neutral-300">—</span>}</span></FieldRow>
+                                            <FieldRow label="Pick Up By">
+                                              <div className="flex items-center gap-2">
+                                                <span className="text-xs text-neutral-700">{s(j.pickUpBy) || <span className="text-neutral-300">—</span>}</span>
+                                                <button
+                                                  type="button"
+                                                  onClick={(e) => { e.stopPropagation(); setSendTarget({ job: j, timeSlot: sm.key }); }}
+                                                  disabled={!s(j.jobPic)}
+                                                  title={s(j.jobPic) ? 'Send runner link via WhatsApp' : 'Assign a PIC before sending'}
+                                                  aria-label={`Send runner link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                                  className="interactive ml-auto inline-flex h-6 shrink-0 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
+                                                >
+                                                  Send
+                                                </button>
+                                              </div>
+                                            </FieldRow>
                                             <FieldRow label="Return By"><EditCell value={s(j.retBy)} jobId={j.id} field="retBy" onSave={handleSave} /></FieldRow>
                                           </div>
                                         </div>
@@ -859,14 +1201,18 @@ export default function CommandCenterPage() {
                                             <h4 className="text-xs font-bold text-charcoal">Vehicle & Notes</h4>
                                           </div>
                                           <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                                            <FieldRow label="Replacement Vehicle"><EditCell value={s(j.replacementVehicle)} jobId={j.id} field="replacementVehicle" onSave={handleSave} /></FieldRow>
+                                            <FieldRow label="Replacement Vehicle">
+                                              <EditSelect
+                                                value={s(j.replacementVehicle)}
+                                                jobId={j.id}
+                                                field="replacementVehicle"
+                                                options={[{ value: 'Yes', label: 'Yes' }, { value: 'No', label: 'No' }]}
+                                                onSave={handleSave}
+                                              />
+                                            </FieldRow>
                                             <FieldRow label="Repl. Model">
-                                              <span className="flex items-center gap-2">
-                                                <span className="text-xs text-neutral-700">{s(j.replacementVehicleModel) || <span className="text-neutral-300">—</span>}</span>
-                                                <a href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`} className="inline-flex items-center gap-1 rounded-md bg-charcoal px-2 py-0.5 text-xs font-semibold text-white hover:bg-neutral-700 transition-colors whitespace-nowrap" title="Assign replacement for this vehicle">
-                                                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>
-                                                  Assign
-                                                </a>
+                                              <span className="text-xs text-neutral-700">
+                                                {s(j.replacementVehicleModel) || <span className="text-neutral-300">—</span>}
                                               </span>
                                             </FieldRow>
                                             <FieldRow label="Back to Back"><EditCell value={s(j.backToBack)} jobId={j.id} field="backToBack" onSave={handleSave} /></FieldRow>
@@ -890,6 +1236,55 @@ export default function CommandCenterPage() {
                                           </div>
                                         </div>
                                       </div>
+
+                                      {/* Runner progress — manager-side view of handoff status */}
+                                      <div className="mt-4 rounded-lg border border-neutral-200 overflow-hidden">
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200 flex items-center justify-between gap-2">
+                                          <div className="flex items-baseline gap-2 min-w-0">
+                                            <h4 className="text-xs font-bold text-charcoal">Runner Progress</h4>
+                                            {j.latestJobRef && (
+                                              <span className="font-mono text-[11px] font-semibold tracking-wider text-neutral-500 truncate">
+                                                · {j.latestJobRef}
+                                              </span>
+                                            )}
+                                          </div>
+                                          <div className="flex items-center gap-1.5">
+                                            <button
+                                              type="button"
+                                              onClick={() => setConfirmRevoke({ job: j, timeSlot: sm.key, mode: 'REASSIGN' })}
+                                              disabled={!(j.activeRunnerCount && j.activeRunnerCount > 0)}
+                                              className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                              title={j.activeRunnerCount ? 'Revoke active link + assign new runner' : 'No active runner link'}
+                                              aria-label={`Reassign runner for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                            >
+                                              Reassign
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => setConfirmRevoke({ job: j, timeSlot: sm.key, mode: 'CANCEL' })}
+                                              disabled={!(j.activeRunnerCount && j.activeRunnerCount > 0)}
+                                              className="interactive inline-flex h-6 items-center rounded-md border border-red-200 bg-red-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+                                              title={j.activeRunnerCount ? 'Revoke link + clear runner assignment' : 'No active runner link'}
+                                              aria-label={`Cancel runner assignment for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                            >
+                                              Cancel
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => setSendTarget({ job: j, timeSlot: sm.key })}
+                                              disabled={!s(j.jobPic)}
+                                              className="interactive inline-flex h-6 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
+                                              title={s(j.jobPic) ? 'Send another runner link' : 'Assign a PIC before sending'}
+                                              aria-label={`Send new runner link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                            >
+                                              Send new link
+                                            </button>
+                                          </div>
+                                        </div>
+                                        <div className="px-4 py-3">
+                                          <RunnerTimeline jobId={j.id} />
+                                        </div>
+                                      </div>
                                     </div>
                                   </td>
                                 </tr>
@@ -907,11 +1302,151 @@ export default function CommandCenterPage() {
         );
       })}
 
-      {/* ── BREAKDOWN JOBS SECTION ── */}
-      <BreakdownJobsSection
-        collapsed={!!collapsed['BREAKDOWNS']}
-        onToggle={() => toggleCollapse('BREAKDOWNS')}
+      {/* ── BACKLOG: WAIT LIST / RENTAL (inline above Breakdown Jobs) ── */}
+      {view === 'table' && detail && (
+        <BacklogRail
+          returns={detail.slots.RETURNS ?? []}
+          waitlist={(waitlistData?.data ?? []).map((w) => ({
+            id: w.id,
+            vehicleNumber: w.vehicleNumber,
+            company: w.company,
+            jobScope: w.jobScope,
+            status: w.status,
+            jobPic: w.jobPic,
+            replacementVehicle: w.replacementVehicle,
+          }))}
+          onJobClick={(id) => setExpandedId(id)}
+          onPromote={(id) => {
+            // Lookup in Wait List first, then in Rental (RETURNS slot).
+            const waitlistJob = (waitlistData?.data ?? []).find((w) => w.id === id);
+            if (waitlistJob) {
+              setPromoteJob(waitlistJob);
+              return;
+            }
+            const rentalJob = (detail.slots.RETURNS ?? []).find((j) => j.id === id);
+            if (rentalJob) {
+              setPromoteJob({
+                id: rentalJob.id,
+                jobDate: date,
+                jobPic: rentalJob.jobPic,
+                vehicleNumber: rentalJob.vehicleNumber,
+                vehicleModel: rentalJob.vehicleModel,
+                replacementVehicle: rentalJob.replacementVehicle,
+                company: rentalJob.company,
+                jobScope: rentalJob.jobScope,
+                status: rentalJob.status,
+                taskStatus: rentalJob.taskStatus ?? '',
+              });
+            }
+          }}
+        />
+      )}
+
+      {promoteJob && (() => {
+        const capacityByDate: Record<string, Record<string, number>> = {};
+        for (const [iso, source] of [
+          [date, detail?.slots] as const,
+          [tomorrowIso, tomorrowDetail?.data?.slots] as const,
+        ]) {
+          if (!source) continue;
+          const remaining: Record<string, number> = {};
+          for (const m of TIMED_SLOT_META) {
+            const used = source[m.key]?.length ?? 0;
+            remaining[m.key] = (m.maxSlots ?? 0) - used;
+          }
+          capacityByDate[iso] = remaining;
+        }
+        return (
+          <PromoteModal
+            vehicleNumber={promoteJob.vehicleNumber}
+            currentDate={(promoteJob.jobDate ?? '').slice(0, 10)}
+            capacityByDate={capacityByDate}
+            slotMeta={TIMED_SLOT_META
+              .filter((m) => m.maxSlots != null)
+              .map((m) => ({ key: m.key, label: m.label, maxSlots: m.maxSlots! }))}
+            onClose={() => setPromoteJob(null)}
+            onConfirm={async (targetDate, targetSlot) => {
+              try {
+                const res = await fetch('/api/detailing', {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    id: promoteJob.id,
+                    timeSlot: targetSlot,
+                    jobDate: targetDate,
+                  }),
+                });
+                const json = await res.json();
+                if (!res.ok || !json.success) throw new Error(json.error || 'Promote failed');
+                const label = TIMED_SLOT_META.find((m) => m.key === targetSlot)?.label ?? targetSlot;
+                toast.success(`Promoted to ${label} · ${targetDate}`);
+                queryClient.invalidateQueries({ queryKey: ['detailing'] });
+                queryClient.invalidateQueries({ queryKey: ['detailing-waitlist'] });
+                setPromoteJob(null);
+              } catch (err) {
+                toast.error(err instanceof Error ? err.message : 'Promote failed');
+              }
+            }}
+          />
+        );
+      })()}
+
+      {sendTarget && (() => {
+        const { job: sj, timeSlot: ts } = sendTarget;
+        const slotLabel = TIMED_SLOT_META.find((m) => m.key === ts)?.label ?? ts;
+        return (
+          <SendToRunnerModal
+            jobId={sj.id}
+            vehicleNumber={sj.vehicleNumber}
+            defaultName={sj.pickUpBy || sj.jobPic}
+            defaultPhone={sj.contactNumber}
+            defaultTimeSlot={slotLabel}
+            defaultAddress={sj.address}
+            company={sj.company}
+            jobScope={sj.jobScope}
+            onClose={() => setSendTarget(null)}
+          />
+        );
+      })()}
+
+      <RunnerRevokeModal
+        state={confirmRevoke}
+        revoking={revoking}
+        onClose={() => setConfirmRevoke(null)}
+        onConfirm={async () => {
+          if (!confirmRevoke) return;
+          const { job: rj, timeSlot: rts, mode } = confirmRevoke;
+          setRevoking(true);
+          try {
+            const res = await fetch('/api/runner/revoke', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ jobId: rj.id, mode }),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.success) throw new Error(json.error || 'Revoke failed');
+            await queryClient.invalidateQueries({ queryKey: ['runner-tokens', rj.id] });
+            await queryClient.invalidateQueries({ queryKey: ['detailing'] });
+            setConfirmRevoke(null);
+            if (mode === 'REASSIGN') {
+              setSendTarget({ job: rj, timeSlot: rts });
+            }
+          } catch (err) {
+            console.error('[revoke]', err);
+            alert(err instanceof Error ? err.message : 'Revoke failed');
+          } finally {
+            setRevoking(false);
+          }
+        }}
       />
+
+      {/* ── BREAKDOWN JOBS SECTION ── */}
+      {view === 'table' && (
+        <BreakdownJobsSection
+          collapsed={!!collapsed['BREAKDOWNS']}
+          onToggle={() => toggleCollapse('BREAKDOWNS')}
+        />
+      )}
 
       {/* ── CREATE JOB MODAL ── */}
       {showCreateModal && (
@@ -927,10 +1462,49 @@ export default function CommandCenterPage() {
   );
 }
 
+// ── Goldbell Classic KPI card ──────────────────────────────
+function KpiCard({
+  label,
+  value,
+  accent = false,
+  size = 'sm',
+  className = '',
+}: {
+  label: string;
+  value: string | number;
+  accent?: boolean;
+  size?: 'sm' | 'lg';
+  className?: string;
+}) {
+  const pad = size === 'lg' ? 'px-4 py-2 min-w-[100px]' : 'px-3 py-2';
+  const valCls = size === 'lg' ? 'text-xl' : 'text-lg';
+  return (
+    <div
+      className={`relative shrink-0 overflow-hidden rounded-md border border-[var(--color-gb-divider)] bg-white ${pad} text-center transition-shadow hover:shadow-sm ${className}`}
+    >
+      <span
+        className={`absolute left-0 top-0 h-full w-[3px] ${accent ? 'bg-[var(--color-gb-gold)]' : 'bg-[var(--color-gb-divider)]'}`}
+      />
+      <div
+        className={`font-display ${valCls} font-extrabold leading-tight tabular-nums ${accent ? 'text-[var(--color-gb-gold-deep)]' : 'text-[var(--color-gb-ink-heading)]'}`}
+      >
+        {value}
+      </div>
+      <div className="truncate text-xs uppercase tracking-section text-[var(--color-gb-ink-soft)]">
+        {label}
+      </div>
+    </div>
+  );
+}
+
 // ── Create Job Modal ──────────────────────────────────────
 function CreateJobModal({ date, pics: _pics, onClose, onCreated, initialSlot }: { date: string; pics: string[]; onClose: () => void; onCreated: () => void; initialSlot?: string }) {
   const currentUserName = useCurrentUserName();
-  const [form, setForm] = useState<Record<string, string>>({ timeSlot: initialSlot || '0930', status: 'PENDING' });
+  const [form, setForm] = useState<Record<string, string>>({
+    timeSlot: initialSlot || '0930',
+    status: 'PENDING',
+    date,
+  });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const backdropRef = useRef<HTMLDivElement>(null);
@@ -945,17 +1519,33 @@ function CreateJobModal({ date, pics: _pics, onClose, onCreated, initialSlot }: 
   const set = (key: string, val: string) => setForm((f) => ({ ...f, [key]: val }));
   const inputCls = "h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none";
   const labelCls = "label-th mb-1 block";
+  const textareaCls = "w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y";
+  const cardCls = "rounded-2xl border border-[#E8E0D8] bg-white p-5";
+  const reqMark = <span className="text-red-500" aria-hidden="true">*</span>;
+
+  // Submit gate — required fields must be non-empty before the primary
+  // button enables. Keeps the happy path scannable without a ValidationMessage
+  // primitive in this pass.
+  const requiredReady =
+    Boolean(form.vehicleNumber?.trim()) &&
+    Boolean(form.jobScope?.trim()) &&
+    Boolean(form.date?.trim()) &&
+    Boolean(form.timeSlot?.trim());
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.vehicleNumber) { setError('Vehicle number required'); return; }
+    if (!form.jobScope) { setError('Job scope required'); return; }
     setSubmitting(true);
     setError('');
     try {
+      // Preserve original payload contract — form.date wins, parent `date`
+      // prop is the fallback for older call sites.
+      const payload = { ...form, date: form.date || date };
       const res = await fetch('/api/detailing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date, ...form }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) { const d = await res.json(); throw new Error(d.error || 'Failed'); }
       onCreated();
@@ -966,76 +1556,240 @@ function CreateJobModal({ date, pics: _pics, onClose, onCreated, initialSlot }: 
     }
   }
 
+  const headerDate = new Date(((form.date || date) + 'T00:00:00')).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+
   return (
     <div
       ref={backdropRef}
       className="fixed inset-0 z-50 flex items-end sm:items-start justify-center bg-black/40 sm:pt-16 overflow-y-auto"
       onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
     >
-      <div className="w-full max-w-2xl bg-white shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 max-h-[90vh] overflow-y-auto">
+      <div className="w-full max-w-2xl bg-white shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden">
         {/* Mobile bottom-sheet grabber */}
-        <div className="sm:hidden flex justify-center pt-2 pb-1">
+        <div className="sm:hidden flex justify-center pt-2 pb-1 shrink-0">
           <span className="block h-1 w-10 rounded-full bg-neutral-300" />
         </div>
-        <div className="flex items-center justify-between border-b border-neutral-100 px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-white z-10">
-          <h2 className="text-base sm:text-lg font-semibold text-charcoal truncate pr-2">Add New Job — {new Date(date + 'T00:00:00').toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}</h2>
-          <button onClick={onClose} aria-label="Close" className="h-9 w-9 shrink-0 flex items-center justify-center rounded-lg hover:bg-neutral-100 text-neutral-400">
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+
+        {/* Sticky header — mirrors the RunnerClaimsTab Dialog header pattern */}
+        <div className="flex items-center justify-between border-b border-neutral-100 px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-white z-10 shrink-0">
+          <h2 className="text-base sm:text-lg font-semibold text-charcoal truncate pr-2">
+            Add New Job — {headerDate}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="h-9 w-9 shrink-0 flex items-center justify-center rounded-lg hover:bg-neutral-100 text-neutral-400"
+          >
+            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="px-4 sm:px-6 py-4 sm:py-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <div><label className={labelCls}>Time Slot</label><select value={form.timeSlot} onChange={(e) => set('timeSlot', e.target.value)} className={inputCls}>{SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></div>
-            <div><label className={labelCls}>Job Type</label><input value={form.jobType || ''} onChange={(e) => set('jobType', e.target.value)} placeholder="e.g. Open Rental" className={inputCls} /></div>
-            <div><label className={labelCls}>Job PIC</label><input value={form.jobPic || ''} readOnly className={`${inputCls} bg-neutral-50 text-neutral-600`} placeholder="Auto-assigned from login" /></div>
+        <form
+          id="create-job-form"
+          onSubmit={handleSubmit}
+          className="flex flex-col min-h-0 flex-1"
+        >
+          {/* Scrollable body — sections scroll, sticky footer stays visible */}
+          <div className="max-h-[80dvh] overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4 bg-[#FAF8F5]">
+
+            {/* ── Vehicle ── */}
+            <section className={cardCls} aria-labelledby="sec-vehicle">
+              <p className="crm-caption">Section</p>
+              <h3 id="sec-vehicle" className="crm-heading mt-1">Vehicle</h3>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls} htmlFor="cj-vehicleNumber">Vehicle Number {reqMark}</label>
+                  <input
+                    id="cj-vehicleNumber"
+                    value={form.vehicleNumber || ''}
+                    onChange={(e) => set('vehicleNumber', e.target.value.toUpperCase())}
+                    placeholder="e.g. SNU8247B"
+                    className={inputCls}
+                    required
+                    aria-required="true"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-vehicleModel">Vehicle Model</label>
+                  <input id="cj-vehicleModel" value={form.vehicleModel || ''} onChange={(e) => set('vehicleModel', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-replacementVehicle">Replacement Vehicle</label>
+                  <input id="cj-replacementVehicle" value={form.replacementVehicle || ''} onChange={(e) => set('replacementVehicle', e.target.value.toUpperCase())} placeholder="Optional" className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-replacementVehicleModel">Replacement Model</label>
+                  <input id="cj-replacementVehicleModel" value={form.replacementVehicleModel || ''} onChange={(e) => set('replacementVehicleModel', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-backToBack">Back-To-Back</label>
+                  <input id="cj-backToBack" value={form.backToBack || ''} onChange={(e) => set('backToBack', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-rplVehLocation">Rpl Veh Location</label>
+                  <input id="cj-rplVehLocation" value={form.rplVehLocation || ''} onChange={(e) => set('rplVehLocation', e.target.value)} className={inputCls} />
+                </div>
+              </div>
+            </section>
+
+            {/* ── Customer ── */}
+            <section className={cardCls} aria-labelledby="sec-customer">
+              <p className="crm-caption">Section</p>
+              <h3 id="sec-customer" className="crm-heading mt-1">Customer</h3>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div>
+                  <label className={labelCls} htmlFor="cj-company">Company</label>
+                  <input id="cj-company" value={form.company || ''} onChange={(e) => set('company', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-username">Username (Driver)</label>
+                  <input id="cj-username" value={form.username || ''} onChange={(e) => set('username', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-contactNumber">Contact Number</label>
+                  <input id="cj-contactNumber" value={form.contactNumber || ''} onChange={(e) => set('contactNumber', e.target.value)} className={inputCls} />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={labelCls} htmlFor="cj-address">Address</label>
+                  <input id="cj-address" value={form.address || ''} onChange={(e) => set('address', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-userEmail">User Email</label>
+                  <input id="cj-userEmail" value={form.userEmail || ''} onChange={(e) => set('userEmail', e.target.value)} type="email" className={inputCls} />
+                </div>
+              </div>
+            </section>
+
+            {/* ── Job Details ── */}
+            <section className={cardCls} aria-labelledby="sec-job-details">
+              <p className="crm-caption">Section</p>
+              <h3 id="sec-job-details" className="crm-heading mt-1">Job Details</h3>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div>
+                  <label className={labelCls} htmlFor="cj-jobType">Job Type</label>
+                  <input id="cj-jobType" value={form.jobType || ''} onChange={(e) => set('jobType', e.target.value)} placeholder="e.g. Open Rental" className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-jobTime">Job Time</label>
+                  <input id="cj-jobTime" value={form.jobTime || ''} onChange={(e) => set('jobTime', e.target.value)} placeholder="e.g. 0930hrs" className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-jobTiming">Job Timing</label>
+                  <input id="cj-jobTiming" value={form.jobTiming || ''} onChange={(e) => set('jobTiming', e.target.value)} placeholder="e.g. AM / PM" className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-detailId">Detail ID</label>
+                  <input id="cj-detailId" value={form.detailId || ''} onChange={(e) => set('detailId', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-pitstopOrderId">Pitstop Order ID</label>
+                  <input id="cj-pitstopOrderId" value={form.pitstopOrderId || ''} onChange={(e) => set('pitstopOrderId', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-status">Status</label>
+                  <select id="cj-status" value={form.status} onChange={(e) => set('status', e.target.value)} className={inputCls}>
+                    {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </div>
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className={labelCls} htmlFor="cj-jobScope">Job Scope {reqMark}</label>
+                  <textarea
+                    id="cj-jobScope"
+                    value={form.jobScope || ''}
+                    onChange={(e) => set('jobScope', e.target.value)}
+                    rows={2}
+                    className={textareaCls}
+                    required
+                    aria-required="true"
+                  />
+                </div>
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className={labelCls} htmlFor="cj-remarks">Remarks</label>
+                  <textarea id="cj-remarks" value={form.remarks || ''} onChange={(e) => set('remarks', e.target.value)} rows={2} className={textareaCls} />
+                </div>
+              </div>
+            </section>
+
+            {/* ── Schedule ── */}
+            <section className={cardCls} aria-labelledby="sec-schedule">
+              <p className="crm-caption">Section</p>
+              <h3 id="sec-schedule" className="crm-heading mt-1">Schedule</h3>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls} htmlFor="cj-date">Date {reqMark}</label>
+                  <input
+                    id="cj-date"
+                    type="date"
+                    value={form.date || ''}
+                    onChange={(e) => set('date', e.target.value)}
+                    className={inputCls}
+                    required
+                    aria-required="true"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-timeSlot">Time Slot {reqMark}</label>
+                  <select
+                    id="cj-timeSlot"
+                    value={form.timeSlot}
+                    onChange={(e) => set('timeSlot', e.target.value)}
+                    className={inputCls}
+                    required
+                    aria-required="true"
+                  >
+                    {SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                  </select>
+                </div>
+              </div>
+            </section>
+
+            {/* ── Assignment ── */}
+            <section className={cardCls} aria-labelledby="sec-assignment">
+              <p className="crm-caption">Section</p>
+              <h3 id="sec-assignment" className="crm-heading mt-1">Assignment</h3>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div>
+                  <label className={labelCls} htmlFor="cj-jobPic">Job PIC</label>
+                  <input
+                    id="cj-jobPic"
+                    value={form.jobPic || ''}
+                    readOnly
+                    className={`${inputCls} bg-neutral-50 text-neutral-600`}
+                    placeholder="Auto-assigned from login"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-pickUpBy">Pick Up By</label>
+                  <input id="cj-pickUpBy" value={form.pickUpBy || ''} onChange={(e) => set('pickUpBy', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-retBy">Return By</label>
+                  <input id="cj-retBy" value={form.retBy || ''} onChange={(e) => set('retBy', e.target.value)} className={inputCls} />
+                </div>
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className={labelCls} htmlFor="cj-sendToWorkshop">Send to Workshop</label>
+                  <input id="cj-sendToWorkshop" value={form.sendToWorkshop || ''} onChange={(e) => set('sendToWorkshop', e.target.value)} className={inputCls} />
+                </div>
+              </div>
+            </section>
+
+            {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div><label className={labelCls}>Vehicle Number *</label><input value={form.vehicleNumber || ''} onChange={(e) => set('vehicleNumber', e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" className={inputCls} required /></div>
-            <div><label className={labelCls}>Replacement Vehicle</label><input value={form.replacementVehicle || ''} onChange={(e) => set('replacementVehicle', e.target.value.toUpperCase())} placeholder="Optional" className={inputCls} /></div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <div><label className={labelCls}>Company</label><input value={form.company || ''} onChange={(e) => set('company', e.target.value)} className={inputCls} /></div>
-            <div><label className={labelCls}>Username (Driver)</label><input value={form.username || ''} onChange={(e) => set('username', e.target.value)} className={inputCls} /></div>
-            <div><label className={labelCls}>Contact Number</label><input value={form.contactNumber || ''} onChange={(e) => set('contactNumber', e.target.value)} className={inputCls} /></div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <div><label className={labelCls}>Vehicle Model</label><input value={form.vehicleModel || ''} onChange={(e) => set('vehicleModel', e.target.value)} className={inputCls} /></div>
-            <div><label className={labelCls}>Replacement Model</label><input value={form.replacementVehicleModel || ''} onChange={(e) => set('replacementVehicleModel', e.target.value)} className={inputCls} /></div>
-            <div><label className={labelCls}>Back-To-Back</label><input value={form.backToBack || ''} onChange={(e) => set('backToBack', e.target.value)} className={inputCls} /></div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div><label className={labelCls}>Job Time</label><input value={form.jobTime || ''} onChange={(e) => set('jobTime', e.target.value)} placeholder="e.g. 0930hrs" className={inputCls} /></div>
-            <div><label className={labelCls}>Address</label><input value={form.address || ''} onChange={(e) => set('address', e.target.value)} className={inputCls} /></div>
-          </div>
-
-          <div><label className={labelCls}>Job Scope</label><textarea value={form.jobScope || ''} onChange={(e) => set('jobScope', e.target.value)} rows={2} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y" /></div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <div><label className={labelCls}>Send to Workshop</label><input value={form.sendToWorkshop || ''} onChange={(e) => set('sendToWorkshop', e.target.value)} className={inputCls} /></div>
-            <div><label className={labelCls}>Pick Up By</label><input value={form.pickUpBy || ''} onChange={(e) => set('pickUpBy', e.target.value)} className={inputCls} /></div>
-            <div><label className={labelCls}>Return By</label><input value={form.retBy || ''} onChange={(e) => set('retBy', e.target.value)} className={inputCls} /></div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <div><label className={labelCls}>Rpl Veh Location</label><input value={form.rplVehLocation || ''} onChange={(e) => set('rplVehLocation', e.target.value)} className={inputCls} /></div>
-            <div><label className={labelCls}>User Email</label><input value={form.userEmail || ''} onChange={(e) => set('userEmail', e.target.value)} type="email" className={inputCls} /></div>
-            <div><label className={labelCls}>Pitstop Order ID</label><input value={form.pitstopOrderId || ''} onChange={(e) => set('pitstopOrderId', e.target.value)} className={inputCls} /></div>
-          </div>
-
-          <div><label className={labelCls}>Remarks</label><textarea value={form.remarks || ''} onChange={(e) => set('remarks', e.target.value)} rows={2} className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y" /></div>
-
-          <div className="w-48"><label className={labelCls}>Status</label><select value={form.status} onChange={(e) => set('status', e.target.value)} className={inputCls}>{STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>
-
-          {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-neutral-100">
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={submitting} loading={submitting}>{submitting ? 'Creating...' : 'Create Job'}</Button>
+          {/* Sticky footer — sibling of scroll container, stays pinned */}
+          <div className="sticky bottom-0 border-t border-[#E8E0D8] bg-white px-5 py-3 flex justify-end gap-2 z-10">
+            <Button type="button" variant="command" onClick={onClose}>Cancel</Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={submitting || !requiredReady}
+              loading={submitting}
+            >
+              {submitting ? 'Creating…' : 'Create job'}
+            </Button>
           </div>
         </form>
       </div>
@@ -1078,6 +1832,7 @@ function BreakdownJobsSection({ collapsed, onToggle }: { collapsed: boolean; onT
   });
 
   const rows = data?.data ?? [];
+  const getFresh = useFreshRegistry();
 
   function fmtTime(iso: string): string {
     try { return new Date(iso).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return iso; }
@@ -1095,7 +1850,7 @@ function BreakdownJobsSection({ collapsed, onToggle }: { collapsed: boolean; onT
         onClick={onToggle}
         aria-expanded={!collapsed}
         aria-controls="breakdown-jobs-panel"
-        className={`flex w-full items-center justify-between gap-3 rounded-t-xl bg-charcoal px-4 py-2.5 text-white ${collapsed ? 'rounded-b-xl' : ''}`}
+        className={`flex w-full items-center justify-between gap-3 rounded-t-xl bg-red-600 px-4 py-2.5 text-white ${collapsed ? 'rounded-b-xl' : ''}`}
       >
         <div className="flex items-center gap-3">
           <svg className={`h-4 w-4 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -1103,7 +1858,7 @@ function BreakdownJobsSection({ collapsed, onToggle }: { collapsed: boolean; onT
           </svg>
           <h2 className="text-sm font-bold tracking-wide">Breakdown Jobs</h2>
         </div>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${rows.length > 0 ? 'bg-red-500 text-white' : 'bg-white/20'}`}>
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${rows.length > 0 ? 'bg-white text-red-700' : 'bg-white/25'}`}>
           {isLoading ? '…' : rows.length}
         </span>
       </button>
@@ -1121,28 +1876,28 @@ function BreakdownJobsSection({ collapsed, onToggle }: { collapsed: boolean; onT
               {/* Mobile card view */}
               <div className="md:hidden divide-y divide-neutral-100">
                 {rows.map((b) => (
-                  <div key={b.id} className="px-4 py-3">
+                  <div key={b.id} className={`px-4 py-3 ${glowClass(getFresh('breakdown', b.id))}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <p className="font-bold text-charcoal text-sm">{b.vehicle?.vehicleNumber || '—'}</p>
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${urgencyTone(b.urgency, b.severity)}`}>
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${urgencyTone(b.urgency, b.severity)}`}>
                             {b.urgency || b.severity}
                           </span>
                           {b.towRequired && (
-                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">Tow</span>
+                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">Tow</span>
                           )}
                         </div>
                         {b.vehicle?.model && (
-                          <p className="text-xs text-neutral-500 mt-0.5 truncate">{b.vehicle.model}</p>
+                          <p className="mt-0.5 truncate text-xs text-neutral-500">{b.vehicle.model}</p>
                         )}
                       </div>
-                      <span className="shrink-0 text-[11px] text-neutral-400 whitespace-nowrap">
+                      <span className="shrink-0 whitespace-nowrap text-xs text-neutral-400">
                         {b.minutesSinceReport}m
                       </span>
                     </div>
-                    <p className="mt-2 text-xs text-neutral-700 line-clamp-2">{b.summary}</p>
-                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-neutral-500">
+                    <p className="mt-2 line-clamp-2 text-xs text-neutral-700">{b.summary}</p>
+                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
                       {b.customerName && <span>{b.customerName}</span>}
                       {b.customerPhone && <span className="font-mono">{b.customerPhone}</span>}
                       {b.location && <span className="truncate">{b.location}</span>}
@@ -1159,47 +1914,47 @@ function BreakdownJobsSection({ collapsed, onToggle }: { collapsed: boolean; onT
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="bg-neutral-50/80">
-                      <th className="px-3 py-2 text-left label-th">Vehicle</th>
-                      <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Model</th>
-                      <th className="px-3 py-2 text-left label-th">Urgency</th>
-                      <th className="px-3 py-2 text-left label-th">Customer</th>
-                      <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Phone</th>
-                      <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Location</th>
-                      <th className="px-3 py-2 text-left label-th">Reported</th>
-                      <th className="px-3 py-2 text-left label-th">Summary</th>
-                      <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Workshop</th>
-                      <th className="px-3 py-2 text-left label-th">Tow</th>
-                      <th className="hidden lg:table-cell px-3 py-2 text-left label-th">CCE</th>
-                      <th className="hidden lg:table-cell px-3 py-2 text-left label-th">Assigned</th>
+                      <th className="label-th px-3 py-3 text-left">Vehicle</th>
+                      <th className="label-th hidden px-3 py-3 text-left lg:table-cell">Model</th>
+                      <th className="label-th px-3 py-3 text-left">Urgency</th>
+                      <th className="label-th px-3 py-3 text-left">Customer</th>
+                      <th className="label-th hidden px-3 py-3 text-left lg:table-cell">Phone</th>
+                      <th className="label-th hidden px-3 py-3 text-left lg:table-cell">Location</th>
+                      <th className="label-th px-3 py-3 text-left">Reported</th>
+                      <th className="label-th px-3 py-3 text-left">Summary</th>
+                      <th className="label-th hidden px-3 py-3 text-left lg:table-cell">Workshop</th>
+                      <th className="label-th px-3 py-3 text-left">Tow</th>
+                      <th className="label-th hidden px-3 py-3 text-left lg:table-cell">CCE</th>
+                      <th className="label-th hidden px-3 py-3 text-left lg:table-cell">Assigned</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-100">
                     {rows.map((b) => (
-                      <tr key={b.id} className="hover:bg-neutral-50/50 transition-colors">
-                        <td className="px-3 py-2 font-semibold text-charcoal">{b.vehicle?.vehicleNumber || '—'}</td>
-                        <td className="hidden lg:table-cell px-3 py-2 text-neutral-600 max-w-[160px] truncate" title={b.vehicle?.model || ''}>{b.vehicle?.model || '—'}</td>
-                        <td className="px-3 py-2">
+                      <tr key={b.id} className={`transition-colors hover:bg-neutral-50/50 ${glowClass(getFresh('breakdown', b.id))}`}>
+                        <td className="px-3 py-2.5 font-semibold text-charcoal">{b.vehicle?.vehicleNumber || '—'}</td>
+                        <td className="hidden max-w-[160px] truncate px-3 py-2.5 text-neutral-600 lg:table-cell" title={b.vehicle?.model || ''}>{b.vehicle?.model || '—'}</td>
+                        <td className="px-3 py-2.5">
                           <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${urgencyTone(b.urgency, b.severity)}`}>
                             {b.urgency || b.severity}
                           </span>
                         </td>
-                        <td className="px-3 py-2 text-neutral-600 max-w-[160px] truncate" title={b.customerName || ''}>{b.customerName || '—'}</td>
-                        <td className="hidden lg:table-cell px-3 py-2 font-mono text-neutral-600">{b.customerPhone || '—'}</td>
-                        <td className="hidden lg:table-cell px-3 py-2 text-neutral-600 max-w-[160px] truncate" title={b.location || ''}>{b.location || '—'}</td>
-                        <td className="px-3 py-2 text-neutral-500 whitespace-nowrap">
+                        <td className="max-w-[160px] truncate px-3 py-2.5 text-neutral-600" title={b.customerName || ''}>{b.customerName || '—'}</td>
+                        <td className="hidden px-3 py-2.5 font-mono text-neutral-600 lg:table-cell">{b.customerPhone || '—'}</td>
+                        <td className="hidden max-w-[160px] truncate px-3 py-2.5 text-neutral-600 lg:table-cell" title={b.location || ''}>{b.location || '—'}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-neutral-500">
                           {fmtTime(b.reportedAt)}
                           <span className="ml-1 text-neutral-400">({b.minutesSinceReport}m)</span>
                         </td>
-                        <td className="px-3 py-2 text-neutral-700 max-w-[260px] truncate" title={b.summary}>{b.summary}</td>
-                        <td className="hidden lg:table-cell px-3 py-2 text-neutral-600 max-w-[140px] truncate" title={b.workshopName || ''}>{b.workshopName || '—'}</td>
-                        <td className="px-3 py-2">
+                        <td className="max-w-[260px] truncate px-3 py-2.5 text-neutral-700" title={b.summary}>{b.summary}</td>
+                        <td className="hidden max-w-[140px] truncate px-3 py-2.5 text-neutral-600 lg:table-cell" title={b.workshopName || ''}>{b.workshopName || '—'}</td>
+                        <td className="px-3 py-2.5">
                           {b.towRequired ? (
                             <span className="inline-block rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">Yes</span>
                           ) : '—'}
                           {b.towVendor && <span className="ml-1 text-neutral-500">{b.towVendor}</span>}
                         </td>
-                        <td className="hidden lg:table-cell px-3 py-2 text-neutral-600">{b.assignedCce || b.vehicle?.cceOwner || '—'}</td>
-                        <td className="hidden lg:table-cell px-3 py-2 text-neutral-600">{b.assignedToUser?.fullName || '—'}</td>
+                        <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell">{b.assignedCce || b.vehicle?.cceOwner || '—'}</td>
+                        <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell">{b.assignedToUser?.fullName || '—'}</td>
                       </tr>
                     ))}
                   </tbody>

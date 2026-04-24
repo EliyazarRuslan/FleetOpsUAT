@@ -6,6 +6,8 @@ import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
+import Spinner from '@/components/ui/spinner';
+import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 
 interface Customer {
   id: string;
@@ -76,7 +78,7 @@ function AgreementDetail({ code }: { code: string }) {
     },
   });
 
-  if (isLoading) return <div className="flex justify-center py-4"><div className="h-4 w-4 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>;
+  if (isLoading) return <div className="flex justify-center py-4"><Spinner size="sm" /></div>;
 
   const agreements = data?.data ?? [];
   if (agreements.length === 0) return <p className="text-xs text-neutral-400 italic py-2">No agreement details available</p>;
@@ -89,14 +91,14 @@ function AgreementDetail({ code }: { code: string }) {
             <h5 className="text-xs font-bold font-mono text-charcoal">{a.agreement}</h5>
             <div className="flex items-center gap-3 text-xs text-neutral-500">
               <span>{fmtDate(a.startDate)} — {fmtDate(a.endDate)}</span>
-              {a.billCycle && <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-xs font-semibold text-indigo-700">{a.billCycle}</span>}
+              {a.billCycle && <span className="rounded bg-[var(--status-info-bg)] px-1.5 py-0.5 text-xs font-semibold text-[var(--status-info-fg)]">{a.billCycle}</span>}
             </div>
           </div>
           <div className="px-4 py-3 space-y-3">
             {/* Vehicle Information */}
             {(a.assetNum || a.assetRegistrationNo || a.vehicleModel || a.vehicleType || a.vehicleClass || a.vehicleLocation) && (
               <div className="rounded-md border border-neutral-200 bg-neutral-50/50 px-3 py-2">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-neutral-500 mb-1.5">Vehicle Information</p>
+                <p className="label-section text-neutral-500 mb-1.5">Vehicle Information</p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-6 gap-y-2 text-xs">
                   <div><span className="text-xs text-neutral-500">Vehicle No</span><p className="text-charcoal mt-0.5 font-mono font-semibold">{a.assetNum || '—'}</p></div>
                   <div><span className="text-xs text-neutral-500">Reg No</span><p className="text-charcoal mt-0.5 font-mono font-semibold">{a.assetRegistrationNo || '—'}</p></div>
@@ -132,7 +134,7 @@ function AgreementDetail({ code }: { code: string }) {
               <div><span className="text-xs text-neutral-500">Collision Damage</span><p className="text-charcoal mt-0.5">{a.collisionDamage || '—'}</p></div>
               <div><span className="text-xs text-neutral-500">Personal Accident</span><p className="text-charcoal mt-0.5">{a.personalAccidentInsurance || '—'}</p></div>
               {/* Meta */}
-              {a.salesman && <div><span className="text-xs text-neutral-500">Salesperson</span><p className="text-charcoal mt-0.5">{a.salesman}</p></div>}
+              {normalizeSalesperson(a.salesman) && <div><span className="text-xs text-neutral-500">Salesperson</span><p className="text-charcoal mt-0.5">{displaySalesperson(a.salesman)}</p></div>}
             </div>
           </div>
         </div>
@@ -184,7 +186,7 @@ export default function CustomersPage() {
         </div>
 
         {isLoading ? (
-          <div className="flex items-center justify-center py-16"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>
+          <div className="flex items-center justify-center py-16"><Spinner /></div>
         ) : isError ? (
           <div className="p-4"><EmptyState tone="error" title="Failed to load customers" /></div>
         ) : customers.length === 0 ? (
@@ -207,14 +209,14 @@ export default function CustomersPage() {
                         <p className="font-bold text-charcoal text-sm">{c.name || '—'}</p>
                         <p className="text-xs font-mono text-neutral-500 mt-0.5">{c.code}</p>
                       </div>
-                      <span className="shrink-0 inline-block rounded-md bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">{c.agreementCount}</span>
+                      <span className="shrink-0 inline-block rounded-md bg-[var(--status-info-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--status-info-fg)]">{c.agreementCount}</span>
                     </div>
                     <div className="flex items-center gap-3 mt-2 text-xs text-neutral-500">
                       {c.phone && <span>{c.phone}</span>}
                       {c.email && <span className="truncate">{c.email}</span>}
                     </div>
                     {c.assetRegistrationNos && (
-                      <p className="mt-1.5 text-[11px] font-mono text-neutral-500 truncate" title={c.assetRegistrationNos}>
+                      <p className="mt-1.5 text-xs font-mono text-neutral-500 truncate" title={c.assetRegistrationNos}>
                         <span className="text-neutral-400 font-sans">Reg:</span> {c.assetRegistrationNos}
                       </p>
                     )}
@@ -222,7 +224,7 @@ export default function CustomersPage() {
                   {isExpanded && (
                     <div className="border-t border-neutral-200 bg-white px-4 py-4 space-y-3">
                       <div className="grid grid-cols-2 gap-3 text-xs">
-                        <div><span className="text-neutral-500">Salesperson</span><p className="text-charcoal mt-0.5">{c.salesman || '—'}</p></div>
+                        <div><span className="text-neutral-500">Salesperson</span><p className="text-charcoal mt-0.5">{displaySalesperson(c.salesman)}</p></div>
                         <div><span className="text-neutral-500">Agreements</span><p className="text-charcoal mt-0.5 font-semibold">{c.agreementCount}</p></div>
                         <div><span className="text-neutral-500">First Contract</span><p className="text-charcoal mt-0.5">{fmtDate(c.earliestStart)}</p></div>
                         <div><span className="text-neutral-500">Latest End</span><p className="text-charcoal mt-0.5">{fmtDate(c.latestEnd)}</p></div>
@@ -243,11 +245,13 @@ export default function CustomersPage() {
             })}
           </div>
 
-          {/* ── Desktop table view ── */}
-          <div className="hidden md:block overflow-x-auto">
+          {/* ── Desktop table view — gold list-page header band.
+               rt-scroll: paints edge shadow when content overflows.
+               rt-sticky-first: pins the Customer Name column at the left. ── */}
+          <div className="crm-list-table hidden md:block rt-scroll rt-sticky-first">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-neutral-50/80">
+                <tr>
                   <th className="px-4 py-3 text-left label-th">Customer Name</th>
                   <th className="px-4 py-3 text-left label-th">Reg No</th>
                   <th className="px-4 py-3 text-left label-th">Code</th>
@@ -263,7 +267,7 @@ export default function CustomersPage() {
                   return (
                     <Fragment key={c.id}>
                       <tr
-                        className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`}
+                        className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
                         onClick={() => { setExpandedId(isExpanded ? null : c.id); setExpandedCode(isExpanded ? null : c.code); }}
                       >
                         <td className="px-4 py-2.5">
@@ -275,9 +279,9 @@ export default function CustomersPage() {
                         <td className="px-4 py-2.5 font-mono text-xs text-neutral-600 max-w-[140px] truncate" title={c.assetRegistrationNos || ''}>{c.assetRegistrationNos || '—'}</td>
                         <td className="px-4 py-2.5 font-mono text-xs text-neutral-500">{c.code}</td>
                         <td className="px-4 py-2.5">
-                          <span className="inline-block rounded-md bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">{c.agreementCount}</span>
+                          <span className="inline-block rounded-md bg-[var(--status-info-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--status-info-fg)]">{c.agreementCount}</span>
                         </td>
-                        <td className="px-4 py-2.5 text-neutral-600">{c.salesman || '—'}</td>
+                        <td className="px-4 py-2.5 text-neutral-600">{displaySalesperson(c.salesman)}</td>
                         <td className="px-4 py-2.5 text-neutral-500 text-xs">{fmtDate(c.latestEnd)}</td>
                       </tr>
 
@@ -297,7 +301,7 @@ export default function CustomersPage() {
                                     <div><span className="text-xs text-neutral-500">Address</span><p className="text-neutral-700 mt-0.5">{c.address || '—'}</p></div>
                                     <div><span className="text-xs text-neutral-500">Phone</span><p className="text-neutral-700 mt-0.5">{c.phone || '—'}</p></div>
                                     <div><span className="text-xs text-neutral-500">Email</span><p className="text-neutral-700 mt-0.5">{c.email || '—'}</p></div>
-                                    <div><span className="text-xs text-neutral-500">Salesperson</span><p className="text-neutral-700 mt-0.5">{c.salesman || '—'}</p></div>
+                                    <div><span className="text-xs text-neutral-500">Salesperson</span><p className="text-neutral-700 mt-0.5">{displaySalesperson(c.salesman)}</p></div>
                                     <div><span className="text-xs text-neutral-500">First Contract</span><p className="text-neutral-700 mt-0.5">{fmtDate(c.earliestStart)}</p></div>
                                     <div><span className="text-xs text-neutral-500">Latest End</span><p className="text-neutral-700 mt-0.5">{fmtDate(c.latestEnd)}</p></div>
                                   </div>

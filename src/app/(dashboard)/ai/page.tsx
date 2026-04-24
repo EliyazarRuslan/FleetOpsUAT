@@ -22,7 +22,7 @@ export default function AIPage() {
   const [activeTab, setActiveTab] = useState('Chat');
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 animate-fade-in page-container">
+    <div className="flex flex-col flex-1 min-h-0 animate-fade-in page-container-fluid">
       <PageHeader eyebrow="Admin" title="AI Insights" className="mb-3 sm:mb-4" />
 
       <div className="flex-1 min-h-0 flex flex-col rounded-xl border border-neutral-200 bg-white p-3 sm:border-0 sm:bg-transparent sm:rounded-none sm:p-0">

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 
 type DialogVariant = 'modal' | 'drawer-right' | 'drawer-left' | 'sheet-bottom';
@@ -72,6 +73,11 @@ export default function Dialog({
 }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousActive = useRef<HTMLElement | null>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Capture previously focused element when opening
   useEffect(() => {
@@ -152,7 +158,7 @@ export default function Dialog({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, handleKeyDown]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !mounted) return null;
 
   const handleBackdrop = () => {
     if (!blockBackdropClose) onClose();
@@ -169,15 +175,19 @@ export default function Dialog({
 
   const modalMaxW = size ? sizeClasses[size] : 'max-w-lg';
 
+  // When header or footer provided, inner content wrapper handles scroll —
+  // panel itself must NOT scroll (else header+footer scroll away).
+  const hasChrome = Boolean(header || footer);
+  const panelOverflow = hasChrome ? 'overflow-hidden' : 'overflow-y-auto';
   const panelDefaultCls = cn(
     'relative bg-white shadow-2xl flex flex-col',
-    variant === 'modal' && `w-full ${modalMaxW} max-h-[90dvh] overflow-y-auto rounded-2xl`,
+    variant === 'modal' && `w-full ${modalMaxW} max-h-[90dvh] ${panelOverflow} rounded-2xl`,
     variant === 'drawer-right' && 'h-full w-full sm:max-w-md overflow-y-auto',
     variant === 'drawer-left' && 'h-full w-full sm:max-w-xs overflow-y-auto',
-    variant === 'sheet-bottom' && `w-full sm:${modalMaxW} sm:max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl mt-auto sm:mt-0`,
+    variant === 'sheet-bottom' && `w-full sm:${modalMaxW} sm:max-h-[90dvh] ${panelOverflow} rounded-t-2xl sm:rounded-2xl mt-auto sm:mt-0`,
   );
 
-  return (
+  return createPortal(
     <>
       <div className="fixed inset-0 z-40 bg-black/30" onClick={handleBackdrop} aria-hidden />
       <div className={containerCls}>
@@ -217,6 +227,7 @@ export default function Dialog({
           )}
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }

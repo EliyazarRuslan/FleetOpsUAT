@@ -6,6 +6,7 @@ import Sidebar from '@/components/layout/Sidebar';
 import Header from '@/components/layout/Header';
 import QueryProvider from '@/components/providers/QueryProvider';
 import SocketListener from '@/components/providers/SocketListener';
+import { OverlayProvider } from '@/components/providers/OverlayProvider';
 import ChatBubble from '@/components/chat/ChatBubble';
 import ToastContainer from '@/components/ui/Toast';
 import type { Role } from '@/types/auth';
@@ -82,30 +83,32 @@ export default function DashboardLayout({
 
   return (
     <QueryProvider>
-      <SocketListener />
-      <div
-        className="flex h-[100dvh] overflow-hidden"
-        style={{
-          paddingLeft: 'env(safe-area-inset-left)',
-          paddingRight: 'env(safe-area-inset-right)',
-        }}
-      >
-        <Sidebar userRole={user.role} collapsed={sidebarCollapsed} />
-        <div className="flex flex-1 flex-col overflow-hidden">
-          <Header user={user} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed((c) => !c)} />
-          <main
-            className="flex-1 overflow-y-auto p-4 sm:p-6"
-            style={{
-              paddingBottom:
-                'calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px))',
-            }}
-          >
-            {children}
-          </main>
+      <OverlayProvider>
+        <SocketListener />
+        <div
+          className="flex h-[100dvh] overflow-hidden"
+          style={{
+            paddingLeft: 'env(safe-area-inset-left)',
+            paddingRight: 'env(safe-area-inset-right)',
+          }}
+        >
+          <Sidebar userRole={user.role} collapsed={sidebarCollapsed} />
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <Header user={user} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed((c) => !c)} />
+            <main
+              className="flex-1 overflow-y-auto p-4 sm:p-6"
+              style={{
+                paddingBottom:
+                  'calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px))',
+              }}
+            >
+              {children}
+            </main>
+          </div>
         </div>
-      </div>
-      <ChatBubble />
-      <ToastContainer />
+        <ChatBubble />
+        <ToastContainer />
+      </OverlayProvider>
     </QueryProvider>
   );
 }

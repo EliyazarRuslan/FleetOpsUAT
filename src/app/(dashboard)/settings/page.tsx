@@ -1,12 +1,15 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
+import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/Toast';
+import SettingsSection from '@/components/settings/SettingsSection';
 
 // ── Types ──────────────────────────────────────────────────
 interface UserRow {
@@ -26,20 +29,25 @@ interface MeResponse {
   data?: { id: number; email: string; role: string };
 }
 
-const ROLE_COLORS: Record<string, string> = {
-  super_admin: 'bg-red-100 text-red-700',
-  branch_manager: 'bg-indigo-100 text-indigo-700',
-  customer_service: 'bg-sky-100 text-sky-700',
-  rental_officer: 'bg-teal-100 text-teal-700',
-  traffic_controller: 'bg-amber-100 text-amber-700',
-  workshop_staff: 'bg-orange-100 text-orange-700',
-  recovery_team: 'bg-red-100 text-red-600',
-  inspector: 'bg-violet-100 text-violet-700',
-  driver: 'bg-neutral-200 text-neutral-600',
-  finance: 'bg-emerald-100 text-emerald-700',
-  wash_vendor: 'bg-cyan-100 text-cyan-700',
-  cce: 'bg-pink-100 text-pink-700',
+// Map each role to a StatusBadge semantic tone so role badges draw from the
+// design-system palette (globals.css --status-* tokens) instead of Tailwind
+// color utilities. Roles collapse into the 5 canonical tones (ISS-041).
+const ROLE_TONE: Record<string, StatusTone> = {
+  super_admin: 'danger',
+  branch_manager: 'info',
+  customer_service: 'info',
+  rental_officer: 'success',
+  traffic_controller: 'warning',
+  workshop_staff: 'warning',
+  recovery_team: 'danger',
+  inspector: 'info',
+  driver: 'neutral',
+  finance: 'success',
+  wash_vendor: 'info',
+  cce: 'info',
 };
+
+const roleTone = (role: string): StatusTone => ROLE_TONE[role] ?? 'neutral';
 
 const ROLES = [
   'super_admin', 'branch_manager', 'customer_service', 'rental_officer',
@@ -54,12 +62,21 @@ const MODULES = [
 ];
 
 // ── Settings nav items ─────────────────────────────────────
-const SETTINGS_NAV = [
+interface SettingsNavItem {
+  id: string;
+  label: string;
+  icon: string;
+  /** If set, the item is only shown when the current user has this role. */
+  role?: string;
+}
+
+const SETTINGS_NAV: SettingsNavItem[] = [
   { id: 'users', label: 'Users', icon: 'M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z' },
   { id: 'module-access', label: 'Module Access', icon: 'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z' },
   { id: 'system', label: 'System Info', icon: 'M11.42 15.17l-5.384-3.1A2 2 0 003 14.07V17a2 2 0 002 2h14a2 2 0 002-2v-2.93a2 2 0 00-3.036-2l-5.384 3.1a2 2 0 01-2.16 0z' },
   { id: 'data-sync', label: 'Data Sync', icon: 'M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182' },
   { id: 'pickup-runners', label: 'Pick Up Runners', icon: 'M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6' },
+  { id: 'salespersons', label: 'Salespersons', icon: 'M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z', role: 'super_admin' },
   { id: 'field-permissions', label: 'Field Permissions', icon: 'M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z' },
   { id: 'audit-log', label: 'Audit Log', icon: 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z' },
 ];
@@ -67,7 +84,24 @@ const SETTINGS_NAV = [
 // ── Main page ──────────────────────────────────────────────
 export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState('users');
-  const activeItem = SETTINGS_NAV.find((i) => i.id === activeSection) ?? SETTINGS_NAV[0];
+
+  // Read the current user's role once at the top level so nav items with a
+  // `role` restriction (e.g. Salespersons → super_admin) can be filtered out
+  // for lower-privilege users. The whole /settings route is already super_admin
+  // only in the proxy, but this keeps the UI honest if that ever relaxes.
+  const { data: meData } = useQuery<MeResponse>({
+    queryKey: ['auth-me'],
+    queryFn: async () => { const res = await fetch('/api/auth/me'); return res.json(); },
+    staleTime: 5 * 60 * 1000,
+  });
+  const currentRole = meData?.data?.role;
+
+  const visibleNav = useMemo(
+    () => SETTINGS_NAV.filter((item) => !item.role || item.role === currentRole),
+    [currentRole],
+  );
+  const activeItem =
+    visibleNav.find((i) => i.id === activeSection) ?? visibleNav[0] ?? SETTINGS_NAV[0];
 
   return (
     <div className="flex flex-col lg:flex-row lg:gap-0 min-h-0 animate-fade-in">
@@ -77,17 +111,17 @@ export default function SettingsPage() {
         className="hidden lg:flex w-56 shrink-0 flex-col border-r border-neutral-100 bg-white py-4"
       >
         <div className="px-4 mb-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-primary">Settings</p>
+          <p className="label-eyebrow text-[var(--color-primary-dark)]">Settings</p>
         </div>
         <div className="space-y-0.5 px-2">
-          {SETTINGS_NAV.map((item) => {
+          {visibleNav.map((item) => {
             const isActive = activeSection === item.id;
             return (
               <button
                 key={item.id}
                 onClick={() => setActiveSection(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-colors ${isActive ? 'bg-neutral-100 text-charcoal' : 'text-neutral-500 hover:bg-neutral-50 hover:text-charcoal'}`}
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${isActive ? 'bg-neutral-100 text-charcoal' : 'text-neutral-500 hover:bg-neutral-50 hover:text-charcoal'}`}
               >
                 <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
@@ -107,10 +141,10 @@ export default function SettingsPage() {
           <div
             role="tablist"
             aria-label="Settings sections"
-            className="flex gap-1.5 overflow-x-auto snap-x snap-mandatory px-3 py-2 scrollbar-none"
+            className="tab-rail-scroll flex gap-1.5 snap-x snap-mandatory px-3 py-2 scrollbar-none"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
-            {SETTINGS_NAV.map((item) => {
+            {visibleNav.map((item) => {
               const isActive = activeSection === item.id;
               return (
                 <button
@@ -144,7 +178,7 @@ export default function SettingsPage() {
             onChange={(e) => setActiveSection(e.target.value)}
             className="w-full appearance-none rounded-lg border border-neutral-200 bg-white px-3 py-2.5 pr-9 text-sm font-medium text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
           >
-            {SETTINGS_NAV.map((item) => (
+            {visibleNav.map((item) => (
               <option key={item.id} value={item.id}>{item.label}</option>
             ))}
           </select>
@@ -166,6 +200,7 @@ export default function SettingsPage() {
         {activeSection === 'system' && <SystemSection />}
         {activeSection === 'data-sync' && <DataSyncSection />}
         {activeSection === 'pickup-runners' && <PickupRunnersSection />}
+        {activeSection === 'salespersons' && currentRole === 'super_admin' && <SalespersonsSection />}
         {activeSection === 'field-permissions' && <FieldPermissionsSection />}
         {activeSection === 'audit-log' && <AuditLogSection />}
       </div>
@@ -279,20 +314,19 @@ function UsersSection() {
     : data?.error ?? null;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-charcoal">User Management</h2>
-          <p className="text-xs text-neutral-500 mt-1">{users.length} users registered</p>
-        </div>
+    <SettingsSection
+      eyebrow="Team"
+      title="User Management"
+      description={`${users.length} users registered`}
+      actions={
         <button
           onClick={() => setShowAddUser(true)}
           className="h-9 shrink-0 rounded-lg bg-charcoal px-4 text-xs font-medium text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
         >
           + Add User
         </button>
-      </div>
-
+      }
+    >
       {errorMsg && !isLoading && (
         <ErrorBanner message={errorMsg} onRetry={() => refetch()} />
       )}
@@ -388,9 +422,9 @@ function UsersSection() {
                     </span>
                   </div>
                   <div className="flex items-center gap-2 mt-1.5 min-w-0">
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${ROLE_COLORS[u.role] ?? 'bg-neutral-100 text-neutral-600'}`}>
+                    <StatusBadge tone={roleTone(u.role)} size="sm" className="shrink-0 capitalize">
                       {u.role.replace(/_/g, ' ')}
-                    </span>
+                    </StatusBadge>
                     <span className="text-xs text-neutral-400 truncate min-w-0">
                       {u.last_login_at ? new Date(u.last_login_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never logged in'}
                     </span>
@@ -475,7 +509,7 @@ function UsersSection() {
         isPending={updateUser.isPending}
         error={updateUser.isError ? updateUser.error?.message : null}
       />
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -587,11 +621,11 @@ function ModuleAccessSection() {
   const accessMatrix = data?.data?.access ?? {};
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold text-charcoal">Module Access</h2>
-        <p className="text-xs text-neutral-500 mt-1">Control which roles can access each module</p>
-      </div>
+    <SettingsSection
+      eyebrow="Access control"
+      title="Module Access"
+      description="Control which roles can access each module"
+    >
       {/* Mobile card view */}
       <div className="md:hidden space-y-3">
         {ROLES.map((r) => (
@@ -650,15 +684,18 @@ function ModuleAccessSection() {
           </tbody>
         </table>
       </div>
-    </div>
+    </SettingsSection>
   );
 }
 
 // ── System Info Section ────────────────────────────────────
 function SystemSection() {
   return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-charcoal">System Information</h2>
+    <SettingsSection
+      eyebrow="Environment"
+      title="System Information"
+      description="Runtime versions, data sources, and realtime transport for this deployment."
+    >
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div className="card p-5">
           <div className="flex items-center gap-3 mb-3">
@@ -711,7 +748,7 @@ function SystemSection() {
           </div>
         </div>
       </div>
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -768,12 +805,11 @@ function DataSyncSection() {
   };
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold text-charcoal">Data Sync</h2>
-        <p className="text-xs text-neutral-500 mt-1">Import and refresh data from external sources</p>
-      </div>
-
+    <SettingsSection
+      eyebrow="Integrations"
+      title="Data Sync"
+      description="Import and refresh data from external sources"
+    >
       <div className="card p-5 flex items-start gap-4 border-amber-200 bg-amber-50/30">
         <div className="h-10 w-10 flex items-center justify-center rounded-lg bg-amber-100 shrink-0">
           <svg className="h-5 w-5 text-amber-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -839,7 +875,7 @@ function DataSyncSection() {
         confirmLabel="Wipe & Resync"
         variant="danger"
       />
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -885,25 +921,25 @@ function FieldPermissionsSection() {
   const rolePerms = perms[selectedRole] ?? {};
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold text-charcoal">Field Permissions</h2>
-        <p className="text-xs text-neutral-500 mt-1">Control which roles can edit which fields. Unchecked = read-only for that role.</p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-        <label htmlFor="field-perm-role" className="label-th shrink-0">Role</label>
-        <select
-          id="field-perm-role"
-          value={selectedRole}
-          onChange={(e) => setSelectedRole(e.target.value)}
-          className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none rounded-lg border border-neutral-200 px-3 text-xs"
-        >
-          {ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
-        </select>
-        {selectedRole === 'super_admin' && <span className="text-xs text-emerald-600 font-medium basis-full sm:basis-auto">Super Admin can edit all fields</span>}
-      </div>
-
+    <SettingsSection
+      eyebrow="Access control"
+      title="Field Permissions"
+      description="Control which roles can edit which fields. Unchecked = read-only for that role."
+      toolbar={
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full">
+          <label htmlFor="field-perm-role" className="label-th shrink-0">Role</label>
+          <select
+            id="field-perm-role"
+            value={selectedRole}
+            onChange={(e) => setSelectedRole(e.target.value)}
+            className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none rounded-lg border border-neutral-200 px-3 text-xs"
+          >
+            {ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+          </select>
+          {selectedRole === 'super_admin' && <span className="text-xs text-emerald-600 font-medium basis-full sm:basis-auto">Super Admin can edit all fields</span>}
+        </div>
+      }
+    >
       {selectedRole !== 'super_admin' && FIELD_MODULES.map((mod) => (
         <div key={mod.module} className="card overflow-hidden p-0">
           <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
@@ -934,7 +970,7 @@ function FieldPermissionsSection() {
           </div>
         </div>
       ))}
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -960,31 +996,31 @@ function AuditLogSection() {
   const ACTION_COLOR: Record<string, string> = { CREATE: 'bg-emerald-100 text-emerald-700', UPDATE: 'bg-amber-100 text-amber-700', DELETE: 'bg-red-100 text-red-700' };
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold text-charcoal">Audit Log</h2>
-        <p className="text-xs text-neutral-500 mt-1">Track all data changes by user</p>
-      </div>
-
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          placeholder="Search user, record, field..."
-          className="flex-1 min-w-0 h-9 sm:h-8 rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none"
-        />
-        <select
-          value={moduleFilter}
-          onChange={(e) => { setModuleFilter(e.target.value); setPage(1); }}
-          className="h-9 sm:h-8 w-full sm:w-auto min-w-0 rounded-lg border border-neutral-200 px-2 text-xs"
-        >
-          <option value="">All modules</option>
-          {['fleet-listing', 'accidents', 'vep', 'obu', 'my-vep', 'vehicle-keys', 'car-track', 'avp', 'recalls', 'cce-assignment', 'fmp', 'lta', 'detailing'].map(m => <option key={m} value={m}>{m}</option>)}
-        </select>
-        <span className="text-xs text-neutral-400 shrink-0">{meta.total.toLocaleString()} entries</span>
-      </div>
-
+    <SettingsSection
+      eyebrow="Activity"
+      title="Audit Log"
+      description="Track all data changes by user"
+      toolbar={
+        <>
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            placeholder="Search user, record, field..."
+            className="flex-1 min-w-0 h-9 sm:h-8 rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none"
+          />
+          <select
+            value={moduleFilter}
+            onChange={(e) => { setModuleFilter(e.target.value); setPage(1); }}
+            className="h-9 sm:h-8 w-full sm:w-auto min-w-0 rounded-lg border border-neutral-200 px-2 text-xs"
+          >
+            <option value="">All modules</option>
+            {['detailing', 'fleet-listing', 'accidents', 'replacements', 'vep', 'obu', 'my-vep', 'vehicle-keys', 'car-track', 'avp', 'recalls', 'cce-assignment', 'fmp', 'lta'].map(m => <option key={m} value={m}>{m}</option>)}
+          </select>
+          <span className="text-xs text-neutral-400 shrink-0">{meta.total.toLocaleString()} entries</span>
+        </>
+      }
+    >
       {errorMsg && !isLoading && (
         <ErrorBanner message={errorMsg} onRetry={() => refetch()} />
       )}
@@ -1079,7 +1115,7 @@ function AuditLogSection() {
           </div>
         </div>
       )}
-    </div>
+    </SettingsSection>
   );
 }
 
@@ -1146,14 +1182,13 @@ function PickupRunnersSection() {
   };
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold text-charcoal">Pick Up Runners</h2>
-        <p className="text-xs text-neutral-500 mt-1">
-          Manage the runner roster used in Command Center &ldquo;Pick Up By&rdquo; column. Remove when staff leave — historical job records are preserved.
-        </p>
-      </div>
-
+    <SettingsSection
+      eyebrow="Roster"
+      title="Pick Up Runners"
+      description={
+        <>Manage the runner roster used in Command Center &ldquo;Pick Up By&rdquo; column. Remove when staff leave — historical job records are preserved.</>
+      }
+    >
       {errorMsg && !isLoading && (
         <ErrorBanner message={errorMsg} onRetry={() => refetch()} />
       )}
@@ -1275,6 +1310,355 @@ function PickupRunnersSection() {
           </div>
         )}
       </Dialog>
-    </div>
+    </SettingsSection>
+  );
+}
+
+// ── Salespersons Section ───────────────────────────────────
+interface SalespersonRow {
+  id: number;
+  name: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface SalespersonsResponse {
+  success: boolean;
+  data?: SalespersonRow[];
+  error?: string;
+}
+
+interface SalespersonMutationResponse {
+  success: boolean;
+  data?: SalespersonRow;
+  error?: string;
+  rowsAffected?: number;
+}
+
+function useSalespersons() {
+  return useQuery<SalespersonsResponse>({
+    queryKey: ['salespersons'],
+    queryFn: async () => {
+      const res = await fetch('/api/salespersons');
+      return res.json();
+    },
+  });
+}
+
+function formatSalespersonDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function SalespersonsSection() {
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState('');
+  const [showAdd, setShowAdd] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editName, setEditName] = useState('');
+
+  const { data, isLoading, isError, error, refetch } = useSalespersons();
+
+  const createMutation = useMutation<SalespersonMutationResponse, Error, string>({
+    mutationFn: async (name: string) => {
+      const res = await fetch('/api/salespersons', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      const payload: SalespersonMutationResponse = await res.json();
+      if (!res.ok || !payload.success) {
+        throw new Error(payload.error ?? 'Failed to create salesperson');
+      }
+      return payload;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['salespersons'] });
+      setShowAdd(false);
+      setNewName('');
+      toast.success('Salesperson created');
+    },
+    onError: (err) => {
+      toast.error(err.message);
+    },
+  });
+
+  const updateMutation = useMutation<
+    SalespersonMutationResponse,
+    Error,
+    { id: number; payload: { name?: string; active?: boolean } }
+  >({
+    mutationFn: async ({ id, payload }) => {
+      const res = await fetch(`/api/salespersons/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const body: SalespersonMutationResponse = await res.json();
+      if (!res.ok || !body.success) {
+        throw new Error(body.error ?? 'Failed to update salesperson');
+      }
+      return body;
+    },
+    onSuccess: (payload, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['salespersons'] });
+      if (variables.payload.name !== undefined) {
+        const rows = payload.rowsAffected ?? 0;
+        if (rows > 0) {
+          toast.success(`Salesperson renamed • ${rows} rows updated in Fleet Listing`);
+        } else {
+          toast.success('Salesperson renamed');
+        }
+        setEditingId(null);
+        setEditName('');
+      } else if (variables.payload.active !== undefined) {
+        toast.success(variables.payload.active ? 'Salesperson reactivated' : 'Salesperson deactivated');
+      }
+    },
+    onError: (err) => {
+      toast.error(err.message);
+    },
+  });
+
+  const errorMsg = isError
+    ? (error instanceof Error ? error.message : 'Failed to load salespersons')
+    : data?.error ?? null;
+
+  const rows = data?.data;
+
+  const filteredRows = useMemo(() => {
+    const source = rows ?? [];
+    const needle = search.trim().toUpperCase();
+    if (!needle) return source;
+    return source.filter((r) => r.name.toUpperCase().includes(needle));
+  }, [rows, search]);
+
+  const rowCount = rows?.length ?? 0;
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newName.trim();
+    if (!trimmed) {
+      toast.error('Name cannot be empty');
+      return;
+    }
+    createMutation.mutate(trimmed);
+  };
+
+  const startEdit = (row: SalespersonRow) => {
+    setEditingId(row.id);
+    setEditName(row.name);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditName('');
+  };
+
+  const saveEdit = (id: number) => {
+    const trimmed = editName.trim();
+    if (!trimmed) {
+      toast.error('Name cannot be empty');
+      return;
+    }
+    updateMutation.mutate({ id, payload: { name: trimmed } });
+  };
+
+  return (
+    <SettingsSection
+      eyebrow="Roster"
+      title="Salespersons"
+      description={
+        <>Master list for the Fleet Listing &ldquo;Salesperson&rdquo; column. Names stored uppercase; renames cascade into Fleet Listing.</>
+      }
+      actions={
+        <Button
+          variant="primary"
+          onClick={() => {
+            setShowAdd((v) => !v);
+            setNewName('');
+          }}
+        >
+          {showAdd ? 'Close' : '+ New Salesperson'}
+        </Button>
+      }
+      toolbar={
+        <div className="w-full sm:max-w-xs">
+          <Input
+            inputSize="sm"
+            placeholder="Search by name"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search salespersons"
+          />
+        </div>
+      }
+    >
+      {errorMsg && !isLoading && (
+        <ErrorBanner message={errorMsg} onRetry={() => refetch()} />
+      )}
+
+      {showAdd && (
+        <form onSubmit={handleCreate} className="card p-4">
+          <label htmlFor="salesperson-new" className="label-th block mb-1">New salesperson</label>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              id="salesperson-new"
+              type="text"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value.toUpperCase())}
+              placeholder="e.g. JANE TAN"
+              maxLength={100}
+              autoFocus
+              className="flex-1 min-w-0 h-9 rounded-lg border border-neutral-200 px-3 text-xs uppercase focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={createMutation.isPending || newName.trim().length === 0}
+              loading={createMutation.isPending}
+            >
+              {createMutation.isPending ? 'Adding…' : 'Create'}
+            </Button>
+            <Button
+              type="button"
+              variant="command"
+              onClick={() => { setShowAdd(false); setNewName(''); }}
+              disabled={createMutation.isPending}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+
+      <div className="card overflow-hidden p-0">
+        {isLoading ? (
+          <div aria-busy="true" aria-label="Loading salespersons">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <TableRowSkeleton key={i} cols={4} />
+            ))}
+          </div>
+        ) : errorMsg ? null : filteredRows.length === 0 ? (
+          <div className="px-6 py-12 text-center text-sm text-neutral-400">
+            {rowCount === 0 ? 'No salespersons yet. Add one above.' : 'No salespersons match that search.'}
+          </div>
+        ) : (
+          <div className="rt-scroll">
+            <table className="crm-list-table w-full text-xs">
+              <thead>
+                <tr>
+                  <th className="px-4 py-3 text-left label-th">Name</th>
+                  <th className="px-4 py-3 text-left label-th w-28">Status</th>
+                  <th className="px-4 py-3 text-left label-th w-32">Created</th>
+                  <th className="px-4 py-3 text-right label-th w-48">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {filteredRows.map((row) => {
+                  const isEditing = editingId === row.id;
+                  return (
+                    <tr key={row.id} className="hover:bg-neutral-50/50">
+                      <td className="px-4 py-2.5 font-semibold text-charcoal uppercase">
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value.toUpperCase())}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') saveEdit(row.id);
+                              if (e.key === 'Escape') cancelEdit();
+                            }}
+                            maxLength={100}
+                            autoFocus
+                            aria-label={`Rename ${row.name}`}
+                            className="h-8 w-full min-w-0 rounded-md border border-neutral-300 bg-white px-2.5 text-xs uppercase focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+                          />
+                        ) : (
+                          row.name
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <StatusBadge
+                          tone={row.active ? 'success' : 'neutral'}
+                          size="sm"
+                        >
+                          {row.active ? 'Active' : 'Inactive'}
+                        </StatusBadge>
+                      </td>
+                      <td className="px-4 py-2.5 text-neutral-500 whitespace-nowrap">
+                        {formatSalespersonDate(row.createdAt)}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div className="flex justify-end gap-1.5">
+                          {isEditing ? (
+                            <>
+                              <Button
+                                size="compact"
+                                variant="primary"
+                                onClick={() => saveEdit(row.id)}
+                                disabled={updateMutation.isPending || editName.trim().length === 0}
+                                loading={updateMutation.isPending && updateMutation.variables?.id === row.id}
+                              >
+                                Save
+                              </Button>
+                              <Button
+                                size="compact"
+                                variant="command"
+                                onClick={cancelEdit}
+                                disabled={updateMutation.isPending}
+                              >
+                                Cancel
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button
+                                size="compact"
+                                variant="command"
+                                onClick={() => startEdit(row)}
+                                disabled={updateMutation.isPending}
+                              >
+                                Edit
+                              </Button>
+                              {row.active ? (
+                                <Button
+                                  size="compact"
+                                  variant="danger"
+                                  onClick={() =>
+                                    updateMutation.mutate({ id: row.id, payload: { active: false } })
+                                  }
+                                  disabled={updateMutation.isPending}
+                                >
+                                  Deactivate
+                                </Button>
+                              ) : (
+                                <Button
+                                  size="compact"
+                                  variant="command"
+                                  onClick={() =>
+                                    updateMutation.mutate({ id: row.id, payload: { active: true } })
+                                  }
+                                  disabled={updateMutation.isPending}
+                                >
+                                  Reactivate
+                                </Button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </SettingsSection>
   );
 }

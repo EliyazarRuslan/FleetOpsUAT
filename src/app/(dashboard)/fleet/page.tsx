@@ -6,14 +6,13 @@ import FleetTabBar from '@/components/fleet/tabs/FleetTabBar';
 import FleetListingTab from '@/components/fleet/tabs/FleetListingTab';
 // LtaInspectionTab replaced by GenericFleetTab with inline editing
 import GenericFleetTab from '@/components/fleet/tabs/GenericFleetTab';
-import AccidentsTab from '@/components/fleet/tabs/AccidentsTab';
 import FleetDashboard from '@/components/fleet/dashboard/FleetDashboard';
 
 export default function FleetPage() {
   const [activeTab, setActiveTab] = useState('overdue-summary');
 
   return (
-    <div className="page-container animate-fade-in">
+    <div className="page-container-fluid animate-fade-in">
       <PageHeader
         eyebrow="Fleet"
         title="Vehicle Fleet"
@@ -42,7 +41,6 @@ export default function FleetPage() {
             ]}
           />
         )}
-        {activeTab === 'accidents' && <AccidentsTab />}
         {activeTab === 'vep' && (
           <GenericFleetTab
             apiUrl="/api/fleet/vep"
@@ -87,22 +85,6 @@ export default function FleetPage() {
               { key: 'vepStatus', label: 'VEP Status', editable: true },
               { key: 'paymentDate', label: 'Payment', editable: true },
               { key: 'expiryDate', label: 'Expiry', editable: true },
-            ]}
-          />
-        )}
-        {activeTab === 'vehicle-keys' && (
-          <GenericFleetTab
-            apiUrl="/api/fleet/vehicle-keys"
-            queryKey="fleet-keys"
-            emptyTitle="No key data"
-            columns={[
-              { key: 'vehicle', label: 'Vehicle' },
-              { key: 'customer', label: 'Customer' },
-              { key: 'remoteKey', label: 'Remote Key', editable: true },
-              { key: 'manualKey', label: 'Manual Key', editable: true },
-              { key: 'digitalKey', label: 'Digital Key', editable: true },
-              { key: 'missingKey', label: 'Missing', editable: true },
-              { key: 'remarks', label: 'Remarks', editable: true },
             ]}
           />
         )}

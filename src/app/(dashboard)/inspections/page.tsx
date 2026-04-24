@@ -280,6 +280,7 @@ export default function InspectionsPage() {
           }
         />
       ) : (
+        <div className="crm-list-table">
         <ResponsiveTable<Inspection>
           columns={columns}
           data={inspections}
@@ -315,6 +316,7 @@ export default function InspectionsPage() {
             </div>
           )}
         />
+        </div>
       )}
 
       {/* FAB for mobile */}

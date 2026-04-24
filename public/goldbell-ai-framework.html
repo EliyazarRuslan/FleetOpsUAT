@@ -1,0 +1,1126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Goldbell AI Mastery Framework</title>
+  <style>
+    :root {
+      --ink: #17202a;
+      --muted: #5b6673;
+      --line: #d8dee6;
+      --paper: #ffffff;
+      --mist: #f5f7fa;
+      --navy: #103b5c;
+      --teal: #007c89;
+      --green: #2e7d32;
+      --amber: #b56a00;
+      --red: #b3261e;
+      --blue: #2354a6;
+      --shadow: 0 18px 48px rgba(21, 34, 50, 0.12);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--mist);
+      line-height: 1.55;
+    }
+
+    a {
+      color: var(--blue);
+    }
+
+    .hero {
+      background:
+        linear-gradient(120deg, rgba(16, 59, 92, 0.94), rgba(0, 124, 137, 0.86)),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='620' viewBox='0 0 1200 620'%3E%3Crect width='1200' height='620' fill='%23103b5c'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.18'%3E%3Cpath d='M70 500 C260 330 390 410 540 260 S870 140 1130 70' stroke-width='4'/%3E%3Cpath d='M20 170 C220 260 380 100 590 210 S870 430 1180 300' stroke-width='3'/%3E%3Cpath d='M210 580 C330 480 480 500 610 390 S850 190 1040 210' stroke-width='3'/%3E%3C/g%3E%3Cg fill='%23ffffff' fill-opacity='.28'%3E%3Ccircle cx='165' cy='420' r='7'/%3E%3Ccircle cx='420' cy='350' r='7'/%3E%3Ccircle cx='610' cy='210' r='7'/%3E%3Ccircle cx='820' cy='165' r='7'/%3E%3Ccircle cx='1010' cy='115' r='7'/%3E%3Ccircle cx='330' cy='190' r='6'/%3E%3Ccircle cx='720' cy='335' r='6'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: cover;
+      color: #ffffff;
+      min-height: 72vh;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 72px;
+      background: linear-gradient(to bottom, rgba(245, 247, 250, 0), var(--mist));
+    }
+
+    .hero-inner,
+    .wrap {
+      width: min(1180px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 1;
+      padding: 64px 0 96px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      border-radius: 999px;
+      padding: 7px 12px;
+    }
+
+    h1 {
+      max-width: 920px;
+      margin: 22px 0 16px;
+      font-size: clamp(2.35rem, 5vw, 5.1rem);
+      line-height: 1.02;
+      letter-spacing: 0;
+    }
+
+    .hero p {
+      max-width: 800px;
+      margin: 0;
+      font-size: clamp(1.05rem, 2vw, 1.28rem);
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 28px;
+    }
+
+    .button,
+    button {
+      border: 1px solid transparent;
+      background: var(--navy);
+      color: #ffffff;
+      min-height: 42px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .button.secondary,
+    button.secondary {
+      background: #ffffff;
+      color: var(--navy);
+      border-color: var(--line);
+    }
+
+    .button.ghost {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    main {
+      margin-top: -40px;
+      position: relative;
+      z-index: 2;
+      padding-bottom: 64px;
+    }
+
+    .section {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: clamp(20px, 3vw, 34px);
+      margin-bottom: 22px;
+    }
+
+    .section.flat {
+      box-shadow: none;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: clamp(1.45rem, 2.6vw, 2rem);
+      line-height: 1.15;
+      letter-spacing: 0;
+    }
+
+    h3 {
+      margin: 0 0 8px;
+      font-size: 1.08rem;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+
+    p {
+      margin: 0 0 12px;
+    }
+
+    .subtle {
+      color: var(--muted);
+      max-width: 760px;
+    }
+
+    .grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .grid.two {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .grid.three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .grid.four {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .item {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px;
+      background: #ffffff;
+      min-height: 100%;
+    }
+
+    .item .tag,
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #e8f3f5;
+      color: #075766;
+      font-weight: 800;
+      font-size: 0.78rem;
+      margin-bottom: 10px;
+    }
+
+    .tag.warn {
+      background: #fff4df;
+      color: #7a4200;
+    }
+
+    .tag.safe {
+      background: #e9f5ea;
+      color: #1f6423;
+    }
+
+    .tabbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+
+    .tabbar button {
+      background: #ffffff;
+      color: var(--ink);
+      border-color: var(--line);
+    }
+
+    .tabbar button.active {
+      background: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+    }
+
+    .recommendation {
+      border-left: 5px solid var(--teal);
+      background: #eef8f9;
+      padding: 16px 18px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tool-table {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .tool-table th,
+    .tool-table td {
+      text-align: left;
+      padding: 13px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    .tool-table th {
+      background: #edf2f7;
+      color: var(--ink);
+      font-size: 0.9rem;
+    }
+
+    .tool-table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .prompt-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    label {
+      display: block;
+      font-weight: 800;
+      margin: 12px 0 6px;
+    }
+
+    input,
+    textarea,
+    select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 11px 12px;
+      font: inherit;
+      color: var(--ink);
+      background: #ffffff;
+    }
+
+    textarea {
+      min-height: 78px;
+      resize: vertical;
+    }
+
+    .output {
+      min-height: 260px;
+      border: 1px solid #b7d7dc;
+      border-radius: 8px;
+      padding: 16px;
+      background: #f7fcfd;
+      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.95rem;
+    }
+
+    .split-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    ul {
+      margin: 10px 0 0;
+      padding-left: 20px;
+    }
+
+    li + li {
+      margin-top: 6px;
+    }
+
+    .quiz-option {
+      display: block;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      margin: 8px 0;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .quiz-option input {
+      width: auto;
+      margin-right: 8px;
+    }
+
+    .result {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 8px;
+      background: #eef8f9;
+      border: 1px solid #b7d7dc;
+      font-weight: 800;
+    }
+
+    details {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px 16px;
+      background: #ffffff;
+    }
+
+    details + details {
+      margin-top: 10px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .footer-band {
+      background: #17202a;
+      color: #ffffff;
+      padding: 28px;
+      border-radius: 8px;
+    }
+
+    .footer-band a {
+      color: #b7edf3;
+    }
+
+    .small {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .footer-band .small {
+      color: rgba(255, 255, 255, 0.75);
+    }
+
+    @media (max-width: 920px) {
+      .grid.two,
+      .grid.three,
+      .grid.four,
+      .prompt-layout,
+      .split-list {
+        grid-template-columns: 1fr;
+      }
+
+      .section-header {
+        display: block;
+      }
+
+      .tool-table {
+        display: block;
+        overflow-x: auto;
+      }
+    }
+
+    @media print {
+      .hero,
+      .hero-actions,
+      button {
+        display: none;
+      }
+
+      main {
+        margin-top: 0;
+      }
+
+      .section {
+        box-shadow: none;
+        break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <span class="eyebrow">Goldbell IT Enablement</span>
+      <h1>Goldbell AI Mastery Framework</h1>
+      <p>Help every staff member use AI as a practical work partner for daily tasks, customer support, meetings, reporting, management, and future-ready learning.</p>
+      <div class="hero-actions" aria-label="Page shortcuts">
+        <a class="button" href="#tool-recommender">Choose AI Tool</a>
+        <a class="button ghost" href="#crit-builder">Build CRIT Prompt</a>
+        <a class="button ghost" href="#risk-check">Risk Checklist</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <h2>AI Is Not Google Search</h2>
+          <p class="subtle">Search gives links. AI helps you think, draft, transform, compare, summarise, simulate, and improve work outputs. The benefit comes from clear prompting and human review.</p>
+        </div>
+        <span class="tag safe">Core message</span>
+      </div>
+      <div class="grid four">
+        <article class="item">
+          <span class="tag">01</span>
+          <h3>Understanding AI</h3>
+          <p>Know what AI can and cannot do. It can support work, but it does not replace staff judgment, accountability, or company policy.</p>
+        </article>
+        <article class="item">
+          <span class="tag">02</span>
+          <h3>AI Fundamentals</h3>
+          <p>Learn prompt structure, verification, privacy basics, and how to ask AI for formats such as checklists, emails, tables, and summaries.</p>
+        </article>
+        <article class="item">
+          <span class="tag">03</span>
+          <h3>Mastering AI</h3>
+          <p>Apply AI to real workflows: customer replies, meeting notes, SOPs, reports, planning, policy review, dashboards, and coaching.</p>
+        </article>
+        <article class="item">
+          <span class="tag">04</span>
+          <h3>Future Proof Yourself</h3>
+          <p>Build a habit of learning with AI, improving your work process, and adapting as AI tools become part of normal business operations.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="tool-recommender">
+      <div class="section-header">
+        <div>
+          <h2>Tool Recommender By Audience</h2>
+          <p class="subtle">Select the staff group to see the recommended tool mix and suggested use cases.</p>
+        </div>
+      </div>
+      <div class="tabbar" role="tablist" aria-label="Audience selector">
+        <button class="active" type="button" data-role="operational">Technicians / Executives / Senior Executives</button>
+        <button type="button" data-role="mid">Mid Management</button>
+        <button type="button" data-role="senior">Senior Management</button>
+        <button type="button" data-role="meetings">Meeting-heavy Staff</button>
+      </div>
+      <div id="roleRecommendation" class="recommendation">
+        <h3>Recommended: ChatGPT first, Gemini if work happens in Google Workspace</h3>
+        <p>Operational and customer-facing staff should use ChatGPT for drafting replies, explaining SOPs, translating, summarising customer issues, and turning rough notes into clear updates. Use Gemini when the work is inside Gmail, Docs, Sheets, Drive, or Meet.</p>
+      </div>
+      <div class="grid three" id="roleUseCases">
+        <article class="item">
+          <span class="tag safe">Customer</span>
+          <h3>Customer Update</h3>
+          <p>Convert workshop or service notes into a polite WhatsApp or email update.</p>
+        </article>
+        <article class="item">
+          <span class="tag safe">Operations</span>
+          <h3>Daily Summary</h3>
+          <p>Summarise job status, pending cases, blockers, and next actions.</p>
+        </article>
+        <article class="item">
+          <span class="tag safe">Learning</span>
+          <h3>SOP Explanation</h3>
+          <p>Ask AI to explain a process in simple terms, then verify against the actual SOP.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <h2>ChatGPT vs Claude vs Gemini</h2>
+          <p class="subtle">The best choice depends on the work pattern. Beginners should start with ChatGPT, then move to Claude for Work as an AI colleague once they understand prompting.</p>
+        </div>
+      </div>
+      <table class="tool-table">
+        <thead>
+          <tr>
+            <th>Tool</th>
+            <th>Best Fit</th>
+            <th>Goldbell Use Cases</th>
+            <th>Important Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>ChatGPT</strong></td>
+            <td>General productivity and beginner-friendly AI use.</td>
+            <td>Email drafts, customer updates, summaries, brainstorming, Excel help, training content, simple analysis.</td>
+            <td>Use business-approved accounts for work. OpenAI states ChatGPT Business and Enterprise data is not used to train models by default.</td>
+          </tr>
+          <tr>
+            <td><strong>Claude for Work</strong></td>
+            <td>Deep document work, management thinking, policy review, and AI co-worker style collaboration.</td>
+            <td>Review long reports, improve SOPs, prepare management papers, compare options, create reusable artifacts.</td>
+            <td>Anthropic states Claude for Work customer data is controlled by the organisation and not used to train generative models.</td>
+          </tr>
+          <tr>
+            <td><strong>Google Gemini</strong></td>
+            <td>Teams that work heavily inside Google Workspace.</td>
+            <td>Gmail drafting, Docs rewriting, Sheets analysis, Slides support, Drive search, Meet notes and follow-ups.</td>
+            <td>Google says qualifying Workspace editions provide enterprise-grade data protections and do not use content for model training outside the domain without permission.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <h2>Claude for Work As Your AI Colleague</h2>
+          <p class="subtle">Claude is strongest when staff already know how to give context and want a partner for deeper thinking, writing, reviewing, and improving work.</p>
+        </div>
+        <span class="tag">Claude CoWork</span>
+      </div>
+      <div class="grid three">
+        <article class="item">
+          <h3>Long Document Review</h3>
+          <p>Upload or paste approved policy, proposal, or report content and ask Claude to find gaps, risks, inconsistencies, and clearer wording.</p>
+        </article>
+        <article class="item">
+          <h3>Management Thinking</h3>
+          <p>Ask Claude to compare options, stress-test a plan, prepare decision papers, or turn rough management notes into structured recommendations.</p>
+        </article>
+        <article class="item">
+          <h3>Reusable Work Artifacts</h3>
+          <p>Claude can create substantial standalone outputs such as guides, checklists, simple HTML tools, diagrams, templates, and training content.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="crit-builder">
+      <div class="section-header">
+        <div>
+          <h2>C-R-I-T Prompt Builder</h2>
+          <p class="subtle">Use Context, Role, Instruction, Target. This changes AI from a search box into a work assistant.</p>
+        </div>
+      </div>
+      <div class="prompt-layout">
+        <div>
+          <label for="promptContext">Context</label>
+          <textarea id="promptContext" placeholder="Example: A customer is asking why their vehicle repair is delayed. Parts arrive tomorrow."></textarea>
+
+          <label for="promptRole">Role</label>
+          <input id="promptRole" type="text" placeholder="Example: customer service advisor">
+
+          <label for="promptInstruction">Instruction</label>
+          <textarea id="promptInstruction" placeholder="Example: draft a polite update message and include next steps"></textarea>
+
+          <label for="promptTarget">Target</label>
+          <input id="promptTarget" type="text" placeholder="Example: short WhatsApp message, professional tone">
+
+          <div class="hero-actions">
+            <button type="button" id="generatePrompt">Generate Prompt</button>
+            <button class="secondary" type="button" id="copyPrompt">Copy Prompt</button>
+          </div>
+        </div>
+        <div>
+          <label for="promptOutput">Generated Prompt</label>
+          <div class="output" id="promptOutput">Fill in the fields, then select Generate Prompt.</div>
+          <p class="small">Tip: Ask AI to state assumptions, ask clarifying questions, and format the answer for the target audience.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <h2>Goldbell Scenario Library</h2>
+          <p class="subtle">Use these as starting points for department workshops and prompt practice.</p>
+        </div>
+      </div>
+      <div class="grid three">
+        <article class="item">
+          <span class="tag">Operations</span>
+          <h3>Customer Complaint Response</h3>
+          <p><strong>Tool:</strong> ChatGPT</p>
+          <p>Turn a rough complaint summary into a professional response, then ask AI to create a follow-up checklist for the staff member.</p>
+        </article>
+        <article class="item">
+          <span class="tag">Workshop</span>
+          <h3>Technician Notes To Summary</h3>
+          <p><strong>Tool:</strong> ChatGPT</p>
+          <p>Convert repair notes into plain English, highlight missing information, and prepare a customer-safe explanation.</p>
+        </article>
+        <article class="item">
+          <span class="tag">Meetings</span>
+          <h3>Meeting Actions</h3>
+          <p><strong>Tool:</strong> Gemini or ChatGPT</p>
+          <p>Summarise discussion points, owners, deadlines, risks, and follow-up emails after internal meetings.</p>
+        </article>
+        <article class="item">
+          <span class="tag">Managers</span>
+          <h3>Weekly Performance Review</h3>
+          <p><strong>Tool:</strong> ChatGPT plus Claude</p>
+          <p>Prepare a weekly team update, identify bottlenecks, and generate coaching points for staff.</p>
+        </article>
+        <article class="item">
+          <span class="tag">Senior Management</span>
+          <h3>Decision Paper</h3>
+          <p><strong>Tool:</strong> Claude for Work</p>
+          <p>Compare options, list assumptions, identify operational risk, and prepare an executive summary.</p>
+        </article>
+        <article class="item">
+          <span class="tag">Personal Productivity</span>
+          <h3>Daily Planning</h3>
+          <p><strong>Tool:</strong> ChatGPT</p>
+          <p>Plan the day, prioritise tasks, create learning plans, and simplify complicated topics for self-development.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="use-case-explorer">
+      <div class="section-header">
+        <div>
+          <h2>Use Case Explorer</h2>
+          <p class="subtle">Encourage staff to build the AI habit in both work and daily life. The more they practise with safe, simple tasks, the more confident they become at work.</p>
+        </div>
+        <span class="tag safe">Practice library</span>
+      </div>
+      <div class="tabbar" role="tablist" aria-label="Use case category selector">
+        <button class="active" type="button" data-use-case="daily">Daily Life</button>
+        <button type="button" data-use-case="operations">Operations</button>
+        <button type="button" data-use-case="excel">Excel & Reports</button>
+        <button type="button" data-use-case="meetingWork">Meetings</button>
+        <button type="button" data-use-case="managerWork">Managers</button>
+      </div>
+      <div id="useCaseExplorer" class="grid three">
+        <article class="item">
+          <span class="tag">ChatGPT</span>
+          <h3>Cooking Recipe</h3>
+          <p>Use AI to suggest meals from ingredients already at home.</p>
+          <p><strong>Prompt:</strong> Context: I have chicken, eggs, rice, and vegetables. Role: Act as a home cooking assistant. Instruction: Suggest 3 simple dinner recipes. Target: Healthy, beginner-friendly, and ready within 30 minutes.</p>
+        </article>
+        <article class="item">
+          <span class="tag">ChatGPT / Gemini</span>
+          <h3>Travel Itinerary</h3>
+          <p>Plan a weekend itinerary with budget, route, food options, and timing.</p>
+          <p><strong>Prompt:</strong> Context: I am planning a 2-day family trip to Kuala Lumpur. Role: Act as a travel planner. Instruction: Build an itinerary. Target: Include timing, transport options, estimated budget, and rainy-day backup.</p>
+        </article>
+        <article class="item">
+          <span class="tag warn">Verify</span>
+          <h3>MRT / Bus Timing</h3>
+          <p>Use AI to plan routes and compare options. Verify live timing in official transport apps, Google Maps, or MyTransport.SG.</p>
+          <p><strong>Prompt:</strong> Context: I need to travel from Jurong East to Changi Airport by 8.30am. Role: Act as a commute planner. Instruction: Suggest MRT and bus route options. Target: Show estimated duration and what I should verify live.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="risk-check">
+      <div class="section-header">
+        <div>
+          <h2>Do, Do Not, And Risk Checklist</h2>
+          <p class="subtle">AI adoption must be practical and controlled. Staff can move faster, but company data and customer trust must stay protected.</p>
+        </div>
+      </div>
+      <div class="split-list">
+        <article class="item">
+          <span class="tag safe">Do</span>
+          <ul>
+            <li>Use company-approved AI tools for work.</li>
+            <li>Use C-R-I-T before asking for output.</li>
+            <li>Remove confidential and personal data unless approved.</li>
+            <li>Ask AI to state assumptions and limitations.</li>
+            <li>Verify important facts before using the answer.</li>
+            <li>Use AI for drafts, not final accountable decisions.</li>
+          </ul>
+        </article>
+        <article class="item">
+          <span class="tag warn">Do Not</span>
+          <ul>
+            <li>Do not paste NRIC, customer data, contracts, passwords, pricing, or confidential internal data into personal AI accounts.</li>
+            <li>Do not assume AI is always correct.</li>
+            <li>Do not upload company files to random AI websites.</li>
+            <li>Do not use AI output directly for legal, HR, safety, finance, or customer-impacting decisions without review.</li>
+            <li>Do not treat AI as only a search engine.</li>
+          </ul>
+        </article>
+      </div>
+      <div class="grid three" style="margin-top: 16px;">
+        <article class="item">
+          <h3>Data Leakage</h3>
+          <p>Confidential or personal information can leave approved systems if staff use personal accounts or unapproved tools.</p>
+        </article>
+        <article class="item">
+          <h3>Hallucination</h3>
+          <p>AI can produce confident but wrong answers. For operations, safety, finance, HR, and customer cases, verify before use.</p>
+        </article>
+        <article class="item">
+          <h3>Over-Reliance</h3>
+          <p>AI supports staff, but people remain responsible for judgment, customer communication, and business decisions.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <h2>Quick Risk Quiz</h2>
+          <p class="subtle">Use this in workshops to confirm staff understand safe AI behaviour.</p>
+        </div>
+      </div>
+      <div class="grid three">
+        <div>
+          <h3>1. A customer email includes NRIC and contract details. What should staff do?</h3>
+          <label class="quiz-option" for="quiz1a"><input type="radio" id="quiz1a" name="quiz1" value="a"> Paste it into a personal AI account.</label>
+          <label class="quiz-option" for="quiz1b"><input type="radio" id="quiz1b" name="quiz1" value="b"> Remove sensitive data or use an approved company AI tool.</label>
+        </div>
+        <div>
+          <h3>2. AI gives an answer about a policy. What is the next step?</h3>
+          <label class="quiz-option" for="quiz2a"><input type="radio" id="quiz2a" name="quiz2" value="a"> Send it immediately because AI sounds confident.</label>
+          <label class="quiz-option" for="quiz2b"><input type="radio" id="quiz2b" name="quiz2" value="b"> Verify against the approved policy or owner.</label>
+        </div>
+        <div>
+          <h3>3. What makes a better AI prompt?</h3>
+          <label class="quiz-option" for="quiz3a"><input type="radio" id="quiz3a" name="quiz3" value="a"> A single keyword such as "reply".</label>
+          <label class="quiz-option" for="quiz3b"><input type="radio" id="quiz3b" name="quiz3" value="b"> Context, role, instruction, and target output.</label>
+        </div>
+      </div>
+      <button type="button" id="checkQuiz">Check Answers</button>
+      <div id="quizResult" class="result" aria-live="polite">Quiz result will appear here.</div>
+    </section>
+
+    <section class="section flat">
+      <div class="section-header">
+        <div>
+          <h2>Rollout Plan For IT</h2>
+          <p class="subtle">A practical 90-day adoption approach for Goldbell staff.</p>
+        </div>
+      </div>
+      <div class="grid three">
+        <article class="item">
+          <span class="tag">Month 1</span>
+          <h3>Awareness</h3>
+          <p>Launch this guide, introduce safe AI rules, run beginner sessions, and explain why AI is not just search.</p>
+        </article>
+        <article class="item">
+          <span class="tag">Month 2</span>
+          <h3>Role-Based Practice</h3>
+          <p>Run separate workshops for operations, executives, managers, and senior management using real Goldbell scenarios.</p>
+        </article>
+        <article class="item">
+          <span class="tag">Month 3</span>
+          <h3>Adoption</h3>
+          <p>Create AI champions, publish prompt templates, track useful use cases, and gather improvement ideas by department.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-header">
+        <div>
+          <h2>References And Governance</h2>
+          <p class="subtle">Use official guidance when creating the internal AI policy and tool approval process.</p>
+        </div>
+      </div>
+      <details open>
+        <summary>Official tool privacy references</summary>
+        <ul>
+          <li><a href="https://openai.com/enterprise-privacy/" target="_blank" rel="noreferrer">OpenAI Enterprise Privacy</a></li>
+          <li><a href="https://privacy.anthropic.com/en/articles/9267385-does-anthropic-act-as-a-data-processor-or-controller" target="_blank" rel="noreferrer">Anthropic Privacy Center: Claude for Work</a></li>
+          <li><a href="https://support.google.com/a/answer/15706919" target="_blank" rel="noreferrer">Google Workspace Generative AI Privacy Hub</a></li>
+        </ul>
+      </details>
+      <details>
+        <summary>Risk and compliance references</summary>
+        <ul>
+          <li><a href="https://www.pdpc.gov.sg/guidelines-and-consultation/2024/02/advisory-guidelines-on-use-of-personal-data-in-ai-recommendation-and-decision-systems" target="_blank" rel="noreferrer">Singapore PDPC Advisory Guidelines on Personal Data in AI</a></li>
+          <li><a href="https://www.nist.gov/itl/ai-risk-management-framework" target="_blank" rel="noreferrer">NIST AI Risk Management Framework</a></li>
+          <li><a href="https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence" target="_blank" rel="noreferrer">NIST Generative AI Profile</a></li>
+        </ul>
+      </details>
+    </section>
+
+    <section class="footer-band">
+      <h2>Need Advice?</h2>
+      <p>Staff who need guidance on AI tools, safe usage, prompt design, or approved work scenarios can contact Goldbell IT Support.</p>
+      <p><strong>Email:</strong> <a href="mailto:ITSupport@goldbell.com.sg">ITSupport@goldbell.com.sg</a></p>
+      <p class="small">Recommended beginner path: start with ChatGPT, learn C-R-I-T prompting, then try Claude for Work as an AI colleague for deeper work.</p>
+    </section>
+  </main>
+
+  <script>
+    const roleData = {
+      operational: {
+        title: "Recommended: ChatGPT first, Gemini if work happens in Google Workspace",
+        body: "Operational and customer-facing staff should use ChatGPT for drafting replies, explaining SOPs, translating, summarising customer issues, and turning rough notes into clear updates. Use Gemini when the work is inside Gmail, Docs, Sheets, Drive, or Meet.",
+        useCases: [
+          ["Customer", "Customer Update", "Convert workshop or service notes into a polite WhatsApp or email update."],
+          ["Operations", "Daily Summary", "Summarise job status, pending cases, blockers, and next actions."],
+          ["Learning", "SOP Explanation", "Ask AI to explain a process in simple terms, then verify against the actual SOP."]
+        ]
+      },
+      mid: {
+        title: "Recommended: ChatGPT plus Claude for Work",
+        body: "Mid Management should use ChatGPT for fast daily productivity and Claude for deeper work such as policy review, process improvement, reports, coaching plans, and management papers.",
+        useCases: [
+          ["Reports", "Weekly Management Summary", "Turn notes and metrics into concise updates with risks and next actions."],
+          ["Process", "Workflow Improvement", "Ask AI to identify bottlenecks, missing controls, and simplification opportunities."],
+          ["People", "Coaching Guide", "Create coaching points, staff briefing notes, and training checklists."]
+        ]
+      },
+      senior: {
+        title: "Recommended: Claude for Work plus ChatGPT",
+        body: "Senior Management and CEO users should use Claude for long-form strategic analysis, decision papers, and risk review. Use ChatGPT for executive summaries, speeches, scenario planning, and communication drafts.",
+        useCases: [
+          ["Strategy", "Decision Paper", "Compare options, assumptions, risks, trade-offs, and recommended decision paths."],
+          ["Leadership", "Executive Communication", "Draft townhall notes, board updates, and leadership messages."],
+          ["Risk", "Scenario Planning", "Explore operational, customer, financial, and people risks across options."]
+        ]
+      },
+      meetings: {
+        title: "Recommended: Gemini for Workspace or ChatGPT",
+        body: "Meeting-heavy staff should use Gemini when meetings, emails, docs, and calendars live in Google Workspace. Use ChatGPT to clean notes, produce action items, draft follow-up emails, and prepare agendas.",
+        useCases: [
+          ["Before", "Agenda Builder", "Create a focused meeting agenda with decision points."],
+          ["During", "Notes To Actions", "Convert meeting notes into owners, deadlines, and follow-up actions."],
+          ["After", "Follow-Up Email", "Draft clear post-meeting updates for stakeholders."]
+        ]
+      }
+    };
+
+    function setRole(role) {
+      const data = roleData[role];
+      const recommendation = document.querySelector("#roleRecommendation");
+      const useCases = document.querySelector("#roleUseCases");
+      recommendation.innerHTML = `<h3>${data.title}</h3><p>${data.body}</p>`;
+      useCases.innerHTML = data.useCases.map(([tag, title, body]) => `
+        <article class="item">
+          <span class="tag safe">${tag}</span>
+          <h3>${title}</h3>
+          <p>${body}</p>
+        </article>
+      `).join("");
+      document.querySelectorAll("[data-role]").forEach((button) => {
+        button.classList.toggle("active", button.dataset.role === role);
+      });
+    }
+
+    document.querySelectorAll("[data-role]").forEach((button) => {
+      button.addEventListener("click", () => setRole(button.dataset.role));
+    });
+
+    const useCaseData = {
+      daily: [
+        {
+          tool: "ChatGPT",
+          title: "Cooking Recipe",
+          body: "Use AI to suggest meals from ingredients already at home.",
+          prompt: "Context: I have chicken, eggs, rice, and vegetables. Role: Act as a home cooking assistant. Instruction: Suggest 3 simple dinner recipes. Target: Healthy, beginner-friendly, and ready within 30 minutes.",
+          note: "Good for building everyday AI confidence."
+        },
+        {
+          tool: "ChatGPT / Gemini",
+          title: "Travel Itinerary",
+          body: "Plan a weekend itinerary with budget, route, food options, and timing.",
+          prompt: "Context: I am planning a 2-day family trip to Kuala Lumpur. Role: Act as a travel planner. Instruction: Build an itinerary. Target: Include timing, transport options, estimated budget, and rainy-day backup.",
+          note: "Verify opening hours, ticket prices, and transport timing."
+        },
+        {
+          tool: "ChatGPT",
+          title: "Daily Plan Recommendation",
+          body: "Turn a busy day into a practical time-blocked schedule.",
+          prompt: "Context: I have work from 9am to 6pm, errands after work, and want 30 minutes for exercise. Role: Act as a productivity coach. Instruction: Plan my day. Target: Give a realistic schedule with priority tasks and buffer time.",
+          note: "Useful for personal productivity and habit building."
+        },
+        {
+          tool: "ChatGPT",
+          title: "Diet Plan",
+          body: "Get meal ideas aligned to goals, preferences, and budget.",
+          prompt: "Context: I want simple lunch ideas with less sugar and more protein. Role: Act as a nutrition planning assistant. Instruction: Suggest a 5-day meal plan. Target: Affordable, easy to prepare, and suitable for office lunch.",
+          note: "Not medical advice. For health conditions, consult a qualified professional."
+        },
+        {
+          tool: "ChatGPT",
+          title: "Workout Plan",
+          body: "Create beginner, intermediate, or low-impact routines.",
+          prompt: "Context: I am a beginner and can exercise 25 minutes, 3 times a week. Role: Act as a fitness coach. Instruction: Build a 4-week workout plan. Target: No gym equipment and include warm-up and safety notes.",
+          note: "Stop if pain occurs and seek medical advice when needed."
+        },
+        {
+          tool: "Gemini / ChatGPT",
+          title: "MRT / Bus Timing",
+          body: "Use AI to plan routes and compare options.",
+          prompt: "Context: I need to travel from Jurong East to Changi Airport by 8.30am. Role: Act as a commute planner. Instruction: Suggest MRT and bus route options. Target: Show estimated duration and what I should verify live.",
+          note: "Verify live timing in official transport apps, Google Maps, or MyTransport.SG."
+        }
+      ],
+      operations: [
+        {
+          tool: "ChatGPT",
+          title: "Customer Reply Draft",
+          body: "Convert rough case notes into a polite customer update.",
+          prompt: "Context: A customer is asking why repair is delayed and parts will arrive tomorrow. Role: Act as a customer service advisor. Instruction: Draft a professional update. Target: Short WhatsApp message with apology, status, and next step.",
+          note: "Remove personal or confidential details before prompting."
+        },
+        {
+          tool: "ChatGPT",
+          title: "Technician Notes Summary",
+          body: "Turn workshop notes into clear, customer-safe language.",
+          prompt: "Context: These are rough technician notes from an inspection. Role: Act as a service operations assistant. Instruction: Summarise the issue, repair action, and pending items. Target: Simple language for customer service staff.",
+          note: "Verify technical accuracy with the technician or SOP."
+        },
+        {
+          tool: "ChatGPT / Claude",
+          title: "SOP Checklist",
+          body: "Convert a process description into step-by-step checks.",
+          prompt: "Context: I have a process for vehicle handover. Role: Act as an operations quality manager. Instruction: Convert this process into a checklist. Target: Include owner, required evidence, and exception handling.",
+          note: "Final SOPs must be approved by process owners."
+        }
+      ],
+      excel: [
+        {
+          tool: "ChatGPT",
+          title: "Excel Analysis",
+          body: "Ask AI to review columns, identify trends, and suggest formulas or pivots.",
+          prompt: "Context: I have monthly vehicle downtime data by branch, vehicle type, and reason code. Role: Act as a business analyst. Instruction: Analyse the data and identify key trends. Target: Provide findings, risks, and recommended Excel pivot tables.",
+          note: "Remove personal or confidential data before upload."
+        },
+        {
+          tool: "ChatGPT / Claude",
+          title: "Convert Excel To Data Driven Report",
+          body: "Turn spreadsheet findings into a data driven report for managers.",
+          prompt: "Context: I have Excel data showing monthly jobs completed, pending jobs, and average turnaround time. Role: Act as a reporting analyst. Instruction: Convert this into a data driven report. Target: Executive summary, key charts, insights, and actions.",
+          note: "Validate totals and formulas before sharing."
+        },
+        {
+          tool: "ChatGPT / Gemini",
+          title: "Dashboard Recommendation",
+          body: "Generate dashboard layout ideas, KPI definitions, and chart suggestions.",
+          prompt: "Context: I need a dashboard for fleet availability, downtime, job ageing, and branch performance. Role: Act as a dashboard designer. Instruction: Recommend dashboard sections and charts. Target: KPI list, chart type, filter options, and management questions answered.",
+          note: "Use approved BI tools and source systems for final dashboards."
+        },
+        {
+          tool: "Gemini",
+          title: "Sheets Formula Help",
+          body: "Use Gemini when data is already in Google Sheets.",
+          prompt: "Context: I have a Google Sheet with branch, date, vehicle status, and downtime days. Role: Act as a spreadsheet expert. Instruction: Suggest formulas to calculate average downtime by branch. Target: Provide formula examples and explain each step.",
+          note: "Check formulas on sample rows before applying widely."
+        }
+      ],
+      meetingWork: [
+        {
+          tool: "Gemini / ChatGPT",
+          title: "Meeting Action Tracker",
+          body: "Turn meeting notes into owners, deadlines, and next steps.",
+          prompt: "Context: These are my meeting notes. Role: Act as a project coordinator. Instruction: Extract decisions, action items, owners, and due dates. Target: Table format with risk and follow-up column.",
+          note: "Confirm unclear owners and dates with attendees."
+        },
+        {
+          tool: "ChatGPT",
+          title: "Follow-Up Email",
+          body: "Draft a concise meeting follow-up email.",
+          prompt: "Context: We discussed vehicle readiness, pending parts, and branch escalations. Role: Act as a professional operations manager. Instruction: Draft a follow-up email. Target: Clear bullets, owners, deadlines, and polite tone.",
+          note: "Review before sending externally."
+        },
+        {
+          tool: "Gemini",
+          title: "Agenda Preparation",
+          body: "Prepare an agenda from email threads, documents, and previous minutes.",
+          prompt: "Context: I need to prepare for a weekly operations meeting. Role: Act as a meeting facilitator. Instruction: Create an agenda using these topics. Target: 45-minute agenda with decisions needed and preparation notes.",
+          note: "Works best when meetings and documents are in Workspace."
+        }
+      ],
+      managerWork: [
+        {
+          tool: "Claude for Work",
+          title: "Management Report Review",
+          body: "Review a draft report for clarity, gaps, and executive usefulness.",
+          prompt: "Context: This is my monthly operations report. Role: Act as a senior management advisor. Instruction: Review the report and identify missing insights. Target: Give improvement suggestions, stronger wording, and risk points.",
+          note: "Best for longer management documents."
+        },
+        {
+          tool: "ChatGPT / Claude",
+          title: "Staff Coaching Plan",
+          body: "Create coaching notes, development plans, and briefing points.",
+          prompt: "Context: A team member needs improvement in customer follow-up and documentation. Role: Act as a people manager coach. Instruction: Build a coaching plan. Target: 30-day plan with behaviours, check-ins, and measurable outcomes.",
+          note: "Do not include sensitive HR data in personal AI accounts."
+        },
+        {
+          tool: "Claude for Work",
+          title: "Decision Paper",
+          body: "Compare options for process, vendor, system, or operating model decisions.",
+          prompt: "Context: We are comparing two options to reduce vehicle downtime. Role: Act as a business strategy advisor. Instruction: Compare the options and recommend a decision. Target: Include assumptions, benefits, risks, cost considerations, and next steps.",
+          note: "Use AI to support decisions, not to make the final decision."
+        }
+      ]
+    };
+
+    function setUseCase(category) {
+      const explorer = document.querySelector("#useCaseExplorer");
+      explorer.innerHTML = useCaseData[category].map((useCase) => `
+        <article class="item">
+          <span class="tag">${useCase.tool}</span>
+          <h3>${useCase.title}</h3>
+          <p>${useCase.body}</p>
+          <p><strong>Prompt:</strong> ${useCase.prompt}</p>
+          <p class="small"><strong>Note:</strong> ${useCase.note}</p>
+        </article>
+      `).join("");
+      document.querySelectorAll("[data-use-case]").forEach((button) => {
+        button.classList.toggle("active", button.dataset.useCase === category);
+      });
+    }
+
+    document.querySelectorAll("[data-use-case]").forEach((button) => {
+      button.addEventListener("click", () => setUseCase(button.dataset.useCase));
+    });
+
+    function valueOf(id) {
+      return document.querySelector(id).value.trim();
+    }
+
+    function generatePrompt() {
+      const context = valueOf("#promptContext") || "[Describe the background and relevant facts]";
+      const role = valueOf("#promptRole") || "[AI role or expert perspective]";
+      const instruction = valueOf("#promptInstruction") || "[Specific task to complete]";
+      const target = valueOf("#promptTarget") || "[Output format, audience, tone, and length]";
+      const prompt = [
+        `Context: ${context}`,
+        "",
+        `Role: Act as a ${role}.`,
+        "",
+        `Instruction: ${instruction}.`,
+        "",
+        `Target: ${target}.`,
+        "",
+        "Before answering, ask clarifying questions if information is missing. State assumptions clearly. Keep the answer suitable for Goldbell business use."
+      ].join("\n");
+      document.querySelector("#promptOutput").textContent = prompt;
+    }
+
+    document.querySelector("#generatePrompt").addEventListener("click", generatePrompt);
+
+    document.querySelector("#copyPrompt").addEventListener("click", async () => {
+      const text = document.querySelector("#promptOutput").textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        document.querySelector("#copyPrompt").textContent = "Copied";
+        window.setTimeout(() => {
+          document.querySelector("#copyPrompt").textContent = "Copy Prompt";
+        }, 1200);
+      } catch {
+        document.querySelector("#copyPrompt").textContent = "Select And Copy";
+      }
+    });
+
+    document.querySelector("#checkQuiz").addEventListener("click", () => {
+      const answers = {
+        quiz1: "b",
+        quiz2: "b",
+        quiz3: "b"
+      };
+      let score = 0;
+      Object.entries(answers).forEach(([name, correct]) => {
+        const selected = document.querySelector(`input[name="${name}"]:checked`);
+        if (selected && selected.value === correct) {
+          score += 1;
+        }
+      });
+      const result = document.querySelector("#quizResult");
+      result.textContent = `${score} / 3 correct. ${score === 3 ? "Good. The staff member understands the core AI safety rules." : "Review the do and do not checklist before using AI for work."}`;
+    });
+  </script>
+</body>
+</html>

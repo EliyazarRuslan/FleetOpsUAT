@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 
 interface MenuOption {
@@ -34,8 +35,39 @@ export default function StatusMenu({
   const [open, setOpen] = useState(false);
   const initialIdx = options.findIndex((o) => o.value === value);
   const [activeIdx, setActiveIdx] = useState(initialIdx >= 0 ? initialIdx : 0);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [mounted, setMounted] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
+
+  useEffect(() => { setMounted(true); }, []);
+
+  // Position the portaled menu flush under the trigger, clamped inside viewport.
+  useLayoutEffect(() => {
+    if (!open || !triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const menuWidth = 200;
+    const margin = 8;
+    // Right-align under trigger by default, then clamp to viewport.
+    let left = rect.right - menuWidth;
+    if (left < margin) left = margin;
+    if (left + menuWidth > window.innerWidth - margin) {
+      left = window.innerWidth - menuWidth - margin;
+    }
+    setPos({ top: rect.bottom + 4, left, width: menuWidth });
+  }, [open]);
+
+  // Close on viewport changes to avoid stale positioning.
+  useEffect(() => {
+    if (!open) return;
+    function close() { setOpen(false); }
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
 
   // Close on outside click
   useEffect(() => {
@@ -118,14 +150,15 @@ export default function StatusMenu({
         </svg>
       </button>
 
-      {open && (
+      {open && mounted && pos && createPortal(
         <ul
           ref={menuRef}
           role="listbox"
           aria-label={ariaLabel ?? 'Status options'}
           tabIndex={-1}
           onKeyDown={handleKey}
-          className="absolute right-0 top-full z-50 mt-1 min-w-[180px] max-w-xs rounded-xl border border-neutral-200 bg-white py-1 shadow-lg"
+          style={{ position: 'fixed', top: pos.top, left: pos.left, width: pos.width }}
+          className="z-[80] rounded-xl border border-neutral-200 bg-white py-1 shadow-lg"
         >
           {options.map((opt, i) => {
             const selected = opt.value === value;
@@ -157,7 +190,8 @@ export default function StatusMenu({
               </li>
             );
           })}
-        </ul>
+        </ul>,
+        document.body,
       )}
     </div>
   );

@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
              t.missing_key, t.remarks,
              v.customer_name AS customer
       FROM fc_vehicle_keys t
-      LEFT JOIN vehicles v ON v.id = t.vehicle_id
+      LEFT JOIN fc_fleet_listing v ON v.vehicle_no = t.vehicle_number
       ORDER BY t.id
     `);
 
@@ -93,7 +93,7 @@ export async function PATCH(request: NextRequest) {
                t.missing_key, t.remarks, t.created_at, t.updated_at,
                v.customer_name AS customer
         FROM fc_vehicle_keys t
-        LEFT JOIN vehicles v ON v.id = t.vehicle_id
+        LEFT JOIN fc_fleet_listing v ON v.vehicle_no = t.vehicle_number
         WHERE t.id = @id
       `);
 

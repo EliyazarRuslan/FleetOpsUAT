@@ -8,6 +8,9 @@ import PhotoUpload from '@/components/ui/PhotoUpload';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Button from '@/components/ui/Button';
+import StatusBadge from '@/components/ui/StatusBadge';
+import Spinner from '@/components/ui/spinner';
+import SendToBreakdownRunnerModal from '@/components/recoveries/SendToBreakdownRunnerModal';
 
 interface BreakdownCase {
   id: string;
@@ -37,19 +40,6 @@ interface BreakdownCase {
   assignedToUser: { fullName: string } | null;
 }
 
-const SEVERITY_COLORS: Record<string, string> = {
-  CRITICAL: 'bg-red-100 text-red-700',
-  HIGH: 'bg-amber-100 text-amber-700',
-  NORMAL: 'bg-sky-100 text-sky-700',
-};
-
-const RECOVERY_COLORS: Record<string, string> = {
-  DISPATCHED: 'bg-amber-100 text-amber-700',
-  ONSITE: 'bg-indigo-100 text-indigo-700',
-  RECOVERED: 'bg-emerald-100 text-emerald-700',
-  CANCELLED: 'bg-neutral-200 text-neutral-500',
-};
-
 const RECOVERY_ACTIONS: Record<string, { value: string; label: string }[]> = {
   DISPATCHED: [{ value: 'ONSITE', label: 'Arrived Onsite' }],
   ONSITE: [{ value: 'RECOVERED', label: 'Vehicle Recovered' }],
@@ -67,6 +57,12 @@ export default function RecoveriesPage() {
   const [teamPrompt, setTeamPrompt] = useState<{ caseId: string } | null>(null);
   const [workshopPrompt, setWorkshopPrompt] = useState<{ caseId: string; currentValue: string } | null>(null);
   const [picPrompt, setPicPrompt] = useState<{ caseId: string } | null>(null);
+  const [runnerLink, setRunnerLink] = useState<{
+    caseId: string;
+    vehicleNumber: string | null;
+    customerName: string | null;
+    severity: string | null;
+  } | null>(null);
   const [vehicleNumber, setVehicleNumber] = useState('');
   const [summary, setSummary] = useState('');
   const [severity, setSeverity] = useState('NORMAL');
@@ -193,7 +189,7 @@ export default function RecoveriesPage() {
           >
             <div>
               <Input id={recVehicleId} label="Vehicle Plate" required type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" />
-              {lookupLoading && <p className="mt-1 text-xs text-neutral-500 flex items-center gap-1"><span className="h-3 w-3 animate-spin rounded-full border-2 border-neutral-400 border-t-transparent" /> Looking up…</p>}
+              {lookupLoading && <p className="mt-1 text-xs text-neutral-500 flex items-center gap-1"><Spinner size="sm" className="h-3 w-3" /> Looking up…</p>}
             </div>
             <Select id={recSeverityId} label="Severity" value={severity} onChange={(e) => setSeverity(e.target.value)} options={[{ label: 'Normal', value: 'NORMAL' }, { label: 'High', value: 'HIGH' }, { label: 'Critical', value: 'CRITICAL' }]} />
             <Input id={recLocationId} label="Location" type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Tuas Checkpoint" />
@@ -226,7 +222,7 @@ export default function RecoveriesPage() {
       {/* Open Cases */}
       <div className="space-y-3">
         {isLoading ? (
-          <div className="flex items-center justify-center py-20"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>
+          <div className="flex items-center justify-center py-20"><Spinner /></div>
         ) : openCases.length === 0 ? (
           <div className="card flex flex-col items-center justify-center gap-3 px-6 py-10 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100">
@@ -249,13 +245,11 @@ export default function RecoveriesPage() {
                 <div className="flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-base font-semibold text-charcoal">{c.vehicle.vehicleNumber}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${SEVERITY_COLORS[c.severity]}`}>{c.severity}</span>
+                    <StatusBadge status={c.severity} size="sm" />
                     {c.urgency === 'URGENT' && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">URGENT</span>}
                     {c.towRequired && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-xs font-semibold text-white">TOW</span>}
                     {c.recoveryStatus && (
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${RECOVERY_COLORS[c.recoveryStatus]}`}>
-                        {c.recoveryStatus}
-                      </span>
+                      <StatusBadge status={c.recoveryStatus} size="sm" />
                     )}
                   </div>
                   <p className="mt-1 text-sm text-neutral-600">{c.summary}</p>
@@ -273,86 +267,20 @@ export default function RecoveriesPage() {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  {/* Primary CTA — context-aware next action */}
-                  {c.urgency === 'URGENT' && !c.recoveryTeam ? (
-                    <Button size="compact" onClick={() => setTeamPrompt({ caseId: c.id })}>
-                      Assign Team
-                    </Button>
-                  ) : !c.assignedToUser && !c.assignedCce ? (
-                    <Button size="compact" onClick={() => setPicPrompt({ caseId: c.id })}>
-                      Assign PIC
-                    </Button>
-                  ) : c.recoveryStatus && (RECOVERY_ACTIONS[c.recoveryStatus] ?? []).length > 0 ? (
-                    <Button
-                      size="compact"
-                      onClick={() => {
-                        const action = (RECOVERY_ACTIONS[c.recoveryStatus!] ?? [])[0];
-                        if (action) updateMutation.mutate({ id: c.id, payload: { recoveryStatus: action.value } });
-                      }}
-                    >
-                      {(RECOVERY_ACTIONS[c.recoveryStatus] ?? [])[0]?.label ?? 'Progress'}
-                    </Button>
-                  ) : (
-                    <Button
-                      size="compact"
-                      onClick={() => setWorkshopPrompt({ caseId: c.id, currentValue: c.workshopName ?? '' })}
-                    >
-                      → Workshop
-                    </Button>
-                  )}
-
-                  {/* More Actions dropdown */}
-                  <details className="relative">
-                    <summary className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-500 hover:bg-neutral-50 hover:border-neutral-300 transition-colors list-none [&::-webkit-details-marker]:hidden">
-                      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 12.75a.75.75 0 110-1.5.75.75 0 010 1.5zM12 18.75a.75.75 0 110-1.5.75.75 0 010 1.5z" />
-                      </svg>
-                    </summary>
-                    <div className="absolute right-0 top-full z-20 mt-1 w-48 rounded-xl border border-neutral-200 bg-white py-1 shadow-lg">
-                      {/* Recovery progress actions (if not already primary CTA) */}
-                      {c.recoveryStatus && (RECOVERY_ACTIONS[c.recoveryStatus] ?? []).map((action) => (
-                        <button
-                          key={action.value}
-                          type="button"
-                          className="w-full px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-50 transition-colors"
-                          onClick={() => updateMutation.mutate({ id: c.id, payload: { recoveryStatus: action.value } })}
-                        >
-                          {action.label}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        className="w-full px-3 py-2 text-left text-sm text-indigo-700 hover:bg-indigo-50 transition-colors"
-                        onClick={() => setPicPrompt({ caseId: c.id })}
-                      >
-                        {c.assignedToUser ? 'Reassign PIC' : 'Assign PIC'}
-                      </button>
-                      {c.urgency === 'URGENT' && !c.recoveryTeam && (
-                        <button
-                          type="button"
-                          className="w-full px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-50 transition-colors"
-                          onClick={() => setTeamPrompt({ caseId: c.id })}
-                        >
-                          Assign Team
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="w-full px-3 py-2 text-left text-sm text-neutral-700 hover:bg-neutral-50 transition-colors"
-                        onClick={() => setWorkshopPrompt({ caseId: c.id, currentValue: c.workshopName ?? '' })}
-                      >
-                        → Workshop
-                      </button>
-                      <div className="my-1 border-t border-neutral-100" />
-                      <button
-                        type="button"
-                        className="w-full px-3 py-2 text-left text-sm text-emerald-700 hover:bg-emerald-50 transition-colors"
-                        onClick={() => updateMutation.mutate({ id: c.id, payload: { status: 'RESOLVED' } })}
-                      >
-                        Resolve
-                      </button>
-                    </div>
-                  </details>
+                  <Button
+                    size="compact"
+                    onClick={() =>
+                      setRunnerLink({
+                        caseId: c.id,
+                        vehicleNumber: c.vehicle.vehicleNumber,
+                        customerName: c.customerName,
+                        severity: c.severity,
+                      })
+                    }
+                    aria-label={`Send runner link for breakdown ${c.vehicle.vehicleNumber}`}
+                  >
+                    Send Runner Link
+                  </Button>
                 </div>
               </div>
 
@@ -396,8 +324,8 @@ export default function RecoveriesPage() {
               <div key={c.id} className="card flex items-center gap-4 p-4 opacity-60">
                 <span className="font-semibold text-charcoal text-sm">{c.vehicle.vehicleNumber}</span>
                 <span className="text-xs text-neutral-500 truncate flex-1">{c.summary}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${SEVERITY_COLORS[c.severity]}`}>{c.severity}</span>
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">RESOLVED</span>
+                <StatusBadge status={c.severity} size="sm" />
+                <StatusBadge status="RESOLVED" size="sm" />
                 <span className="text-xs text-neutral-400">{c.resolvedAt ? new Date(c.resolvedAt).toLocaleDateString('en-SG') : ''}</span>
               </div>
             ))}
@@ -434,6 +362,16 @@ export default function RecoveriesPage() {
           }
         }}
       />
+
+      {runnerLink && (
+        <SendToBreakdownRunnerModal
+          breakdownCaseId={runnerLink.caseId}
+          vehicleNumber={runnerLink.vehicleNumber}
+          customerName={runnerLink.customerName}
+          severity={runnerLink.severity}
+          onClose={() => setRunnerLink(null)}
+        />
+      )}
 
       <PromptDialog
         isOpen={!!workshopPrompt}

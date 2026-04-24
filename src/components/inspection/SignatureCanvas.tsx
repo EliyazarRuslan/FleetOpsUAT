@@ -116,7 +116,7 @@ export default function SignatureCanvas({ onSave, existingSignature }: Signature
         <button
           type="button"
           onClick={clearCanvas}
-          className="px-4 py-2 text-sm border border-neutral-300 rounded-lg hover:bg-neutral-50 transition-colors touch-manipulation"
+          className="interactive px-4 py-2 text-sm border border-neutral-300 rounded-lg hover:bg-neutral-50 touch-manipulation"
         >
           Clear
         </button>
@@ -124,7 +124,7 @@ export default function SignatureCanvas({ onSave, existingSignature }: Signature
           type="button"
           onClick={saveSignature}
           disabled={!hasDrawn}
-          className="px-4 py-2 text-sm bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors touch-manipulation"
+          className="interactive px-4 py-2 text-sm bg-primary text-charcoal rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed touch-manipulation"
         >
           Save Signature
         </button>

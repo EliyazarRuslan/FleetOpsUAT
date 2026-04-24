@@ -28,7 +28,7 @@ export function initSocketServer(): SocketServer {
 
   io = new SocketServer(server, {
     cors: {
-      origin: ['http://localhost:4010', 'http://localhost:3000', 'http://127.0.0.1:4010'],
+      origin: ['http://localhost:4015', 'http://10.10.0.213:4015', 'http://localhost:4010', 'http://localhost:3000', 'http://127.0.0.1:4015', 'http://127.0.0.1:4010'],
       credentials: true,
     },
   });

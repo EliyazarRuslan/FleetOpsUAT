@@ -8,6 +8,7 @@ const PUBLIC_PATHS = new Set([
   '/api/auth/logout',
   '/api/auth/sso',
   '/api/auth/sso/callback',
+  '/design-preview',
 ]);
 
 // Server-side role enforcement — routes only accessible to specific roles
@@ -18,6 +19,7 @@ const ROLE_PROTECTED_PATHS: Record<string, Role[]> = {
   '/workshop': ['super_admin', 'branch_manager', 'workshop_staff'],
   '/wash-jobs': ['super_admin', 'branch_manager', 'wash_vendor'],
   '/recoveries': ['super_admin', 'branch_manager', 'recovery_team'],
+  '/accidents': ['super_admin', 'branch_manager', 'customer_service', 'rental_officer', 'recovery_team', 'cce'],
 };
 
 function isPublicPath(pathname: string): boolean {
@@ -25,6 +27,26 @@ function isPublicPath(pathname: string): boolean {
   if (pathname.startsWith('/_next/')) return true;
   if (pathname.startsWith('/favicon')) return true;
   if (pathname.match(/\.(svg|png|jpg|ico|css|js|woff2?)$/)) return true;
+  // Runner public page (token-gated at client level via PIN) + short-URL redirect
+  if (pathname.startsWith('/r/')) return true;
+  if (pathname.startsWith('/j/')) return true;
+  // Runner API routes that are cookie-gated (rt_<token>) or PIN-gated, not JWT-gated.
+  //   /api/runner/link                → JWT-gated (CCE+ auth)
+  //   /api/runner/tokens              → JWT-gated (CCE+ auth)
+  //   /api/runner/submissions*        → JWT-gated (manager approval UI)
+  //   /api/runner/submission-photos/* → JWT-gated (serve images to managers)
+  //   everything else under /api/runner/* is cookie/PIN protected per-route.
+  if (
+    pathname.startsWith('/api/runner/') &&
+    !pathname.endsWith('/link') &&
+    !pathname.endsWith('/tokens') &&
+    !pathname.endsWith('/revoke') &&
+    !pathname.startsWith('/api/runner/submissions') &&
+    !pathname.startsWith('/api/runner/submission-photos') &&
+    !pathname.startsWith('/api/runner/breakdown-submissions')
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -50,7 +72,7 @@ function addSecurityHeaders(response: NextResponse): void {
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob:",
       "font-src 'self'",
-      "connect-src 'self' ws://localhost:3002 http://localhost:3002",
+      "connect-src 'self' ws://localhost:3002 http://localhost:3002 ws://10.10.0.213:3002 http://10.10.0.213:3002",
       "frame-src 'none'",
       "object-src 'none'",
       "base-uri 'self'",

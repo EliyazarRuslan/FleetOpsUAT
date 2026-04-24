@@ -1,79 +1,206 @@
 'use client';
 
-import React from 'react';
+import React, { forwardRef } from 'react';
 import { cn } from '@/lib/utils';
 import Spinner from './spinner';
 
-type Variant = 'primary' | 'secondary' | 'destructive' | 'ghost' | 'outline' | 'danger' | 'link';
-type Size = 'sm' | 'md' | 'lg' | 'compact';
+/**
+ * GBCR CRM Industrial-Luxury Button.
+ *
+ * Variants:
+ *   primary   -> gold gradient CTA (Save, Create, Confirm)
+ *   command   -> warm outlined secondary (toolbar / utility actions)
+ *   danger    -> destructive actions (Delete, Deactivate)
+ *   warning   -> caution actions (Archive, Pause)
+ *   ghost     -> text-only, inherits command tokens minus background
+ *   link      -> inline underline link style
+ *
+ * Legacy aliases preserved so existing callers keep working:
+ *   accent      -> primary
+ *   outline     -> command
+ *   secondary   -> command
+ *   destructive -> danger
+ *
+ * Spec source: DESIGN.md §3 (Button tokens table).
+ */
 
-interface ButtonProps {
+type CanonicalVariant = 'primary' | 'command' | 'danger' | 'warning' | 'ghost' | 'link';
+type LegacyVariant = 'accent' | 'outline' | 'secondary' | 'destructive';
+type Variant = CanonicalVariant | LegacyVariant;
+
+type Size = 'compact' | 'sm' | 'md' | 'lg';
+
+interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'type'> {
   variant?: Variant;
   size?: Size;
   loading?: boolean;
   disabled?: boolean;
   icon?: React.ReactNode;
-  children: React.ReactNode;
+  emphasize?: boolean;
+  children?: React.ReactNode;
   className?: string;
-  type?: 'button' | 'submit';
-  onClick?: () => void;
+  type?: 'button' | 'submit' | 'reset';
 }
 
-const variantClasses: Record<Variant, string> = {
-  primary: 'bg-charcoal text-white hover:bg-charcoal-light active:bg-charcoal-dark shadow-sm',
-  secondary: 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200/80',
-  destructive: 'bg-red-600 text-white hover:bg-red-700 shadow-sm',
-  danger: 'bg-red-600 text-white hover:bg-red-700 shadow-sm',
-  ghost: 'bg-transparent text-neutral-600 hover:bg-neutral-100',
-  outline: 'border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-neutral-300',
-  link: 'text-charcoal underline-offset-2 hover:underline px-0 py-0',
+// Map legacy variants onto the canonical set. Keeping this as a pure lookup
+// means callers don't break while the design system consolidates.
+const aliasMap: Record<Variant, CanonicalVariant> = {
+  primary: 'primary',
+  accent: 'primary',
+  command: 'command',
+  outline: 'command',
+  secondary: 'command',
+  danger: 'danger',
+  destructive: 'danger',
+  warning: 'warning',
+  ghost: 'ghost',
+  link: 'link',
 };
 
-// Unified height system across interactive controls.
-// compact: 28px (inline table cells only)
-// sm: 32px, md: 36px (default), lg: 40px
+// Tokens pulled verbatim from DESIGN.md §3. Disabled states intentionally
+// share a neutral stone palette across non-primary variants.
+const variantClasses: Record<CanonicalVariant, string> = {
+  primary: cn(
+    // rest
+    'border border-[var(--color-primary)] text-[var(--color-charcoal)] shadow-sm',
+    // hover (inline style handles the base gradient; hover swaps the gradient)
+    'hover:shadow-md hover:[background:linear-gradient(180deg,#F7BC5B_0%,#F6B243_100%)]',
+    // active
+    'active:bg-[var(--color-primary-dark)] active:[background:var(--color-primary-dark)] active:shadow-[inset_0_1px_2px_rgba(0,0,0,0.15)]',
+    // disabled
+    'disabled:bg-stone-200 disabled:[background:#e7e5e4] disabled:border-stone-300 disabled:text-slate-400 disabled:shadow-none',
+  ),
+  command: cn(
+    // rest
+    'border border-[var(--color-warm-border)] bg-[#FDFBF8] text-[#4b4540] shadow-[0_1px_2px_rgba(0,0,0,0.03)]',
+    // hover — warm gold wash
+    'hover:border-[var(--color-primary)] hover:bg-[#FDF3E1] hover:text-[var(--color-primary-dark)] hover:shadow-[0_1px_3px_rgba(245,166,35,0.15)]',
+    // active
+    'active:border-[var(--color-primary-dark)] active:bg-[#F9E8C8] active:text-[#B37A0E] active:shadow-[inset_0_1px_2px_rgba(180,122,14,0.2)]',
+    // disabled
+    'disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400 disabled:shadow-none',
+  ),
+  danger: cn(
+    'border border-[#FECACA] bg-[#FFF5F5] text-[#DC2626]',
+    'hover:border-[#FCA5A5] hover:bg-[#FEE2E2] hover:text-[#B91C1C]',
+    'active:border-[#EF4444] active:bg-[#FECACA] active:text-[#991B1B] active:shadow-[inset_0_1px_2px_rgba(153,27,27,0.2)]',
+    'disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400',
+  ),
+  warning: cn(
+    'border border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]',
+    'hover:border-[#FCD34D] hover:bg-[#FEF3C7] hover:text-[#78350F]',
+    'active:border-[#F59E0B] active:bg-[#FDE68A] active:text-[#713F12] active:shadow-[inset_0_1px_2px_rgba(113,63,18,0.2)]',
+    'disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400',
+  ),
+  // Ghost is command-styled text without the resting background/border — on
+  // hover it adopts the command hover tint so it still feels interactive.
+  ghost: cn(
+    'border border-transparent bg-transparent text-[#4b4540]',
+    'hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-dark)]',
+    'active:bg-[#F9E8C8] active:text-[#B37A0E]',
+    'disabled:bg-transparent disabled:text-stone-400',
+  ),
+  link: cn(
+    'bg-transparent text-[var(--color-charcoal)] underline-offset-2',
+    'hover:underline hover:text-[var(--color-primary-dark)]',
+    'disabled:text-stone-400 disabled:no-underline',
+  ),
+};
+
+// Size tokens. `md` keeps the 44px mobile touch target per DESIGN.md §10,
+// narrowing to 40px on sm+ screens where pointer precision is higher.
+// `compact` is the only size that can legitimately skip the 44px floor —
+// it's scoped to inline table cell actions where rows enforce density.
 const sizeClasses: Record<Size, string> = {
-  compact: 'h-7 px-2.5 text-xs',
-  sm: 'h-8 px-3 text-xs',
-  md: 'h-9 px-4 text-sm',
-  lg: 'h-10 px-5 text-sm',
+  compact: 'h-7 min-h-[28px] px-2.5 text-xs gap-1.5',
+  sm: 'h-8 min-h-[32px] px-3 text-xs gap-1.5',
+  md: 'min-h-[44px] sm:min-h-[40px] h-11 sm:h-10 px-4 text-sm gap-2',
+  lg: 'h-12 min-h-[48px] px-5 text-sm gap-2',
 };
 
-export default function Button({
-  variant = 'primary',
-  size = 'md',
-  loading = false,
-  disabled = false,
-  icon,
-  children,
-  className,
-  type = 'button',
-  onClick,
-}: ButtonProps) {
+// Primary gets its gradient via inline style so the exact token from the
+// design spec stays authoritative; hover/active swaps are handled by
+// Tailwind arbitrary-property utilities above.
+const PRIMARY_GRADIENT = 'linear-gradient(180deg, #F6B243 0%, #F5A623 100%)';
+
+const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = 'primary',
+    size = 'md',
+    loading = false,
+    disabled = false,
+    icon,
+    emphasize = false,
+    children,
+    className,
+    type = 'button',
+    style,
+    ...rest
+  },
+  ref,
+) {
+  const canonical = aliasMap[variant] ?? 'primary';
   const isDisabled = disabled || loading;
+
+  // Emphasize strengthens the resting ring/border on command (or ghost, which
+  // is a command derivative). It must NOT flip ghost back into a fill —
+  // that's explicitly banned by DESIGN.md §3.
+  const emphasizeClass =
+    emphasize && (canonical === 'command' || canonical === 'ghost')
+      ? 'ring-1 ring-[var(--color-warm-border)] ring-offset-0 border-[color:var(--color-primary)]'
+      : '';
+
+  // Only the primary variant carries the inline gradient. When disabled we
+  // drop the gradient so the neutral stone disabled tokens can take over.
+  const primaryStyle: React.CSSProperties | undefined =
+    canonical === 'primary' && !isDisabled ? { background: PRIMARY_GRADIENT } : undefined;
 
   return (
     <button
+      ref={ref}
       type={type}
-      onClick={onClick}
       disabled={isDisabled}
+      aria-busy={loading || undefined}
+      data-variant={canonical}
+      data-size={size}
+      style={{ ...primaryStyle, ...style }}
       className={cn(
-        'inline-flex items-center gap-2 rounded-lg font-medium transition-all duration-200',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
-        variant !== 'link' && sizeClasses[size],
-        variantClasses[variant],
-        isDisabled && 'opacity-50 cursor-not-allowed pointer-events-none',
+        // Base — layout, typography, focus, motion
+        'relative inline-flex items-center justify-center rounded-lg font-medium',
+        'transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-white',
+        // `link` opts out of sizing padding so inline usage stays flush
+        canonical === 'link' ? 'h-auto min-h-0 p-0 text-sm gap-1' : sizeClasses[size],
+        variantClasses[canonical],
+        emphasizeClass,
+        // Disabled is driven by :disabled selectors in the variant classes;
+        // this layer blocks the pointer and prevents the active shadow snap.
+        isDisabled && 'cursor-not-allowed pointer-events-none',
         className,
       )}
+      {...rest}
     >
+      {/* Loading overlay preserves width: the label renders invisible so the
+          button doesn't collapse, and the spinner centers on top. */}
       {loading ? (
-        <Spinner size="sm" />
-      ) : icon ? (
-        <span className="shrink-0">{icon}</span>
-      ) : null}
-      {children}
+        <>
+          <span className="absolute inset-0 flex items-center justify-center">
+            <Spinner size="sm" />
+          </span>
+          <span className="invisible inline-flex items-center gap-2">
+            {icon ? <span className="shrink-0">{icon}</span> : null}
+            {children}
+          </span>
+        </>
+      ) : (
+        <>
+          {icon ? <span className="shrink-0">{icon}</span> : null}
+          {children}
+        </>
+      )}
     </button>
   );
-}
+});
 
-export type { Variant };
+export default Button;
+export type { Variant, Size, ButtonProps };

@@ -2,8 +2,16 @@
 
 import { useState, useEffect } from 'react';
 import { SkeletonTable } from '@/components/ui/Skeleton';
+import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 
 interface Anomaly { type: string; entity: string; severity: string; description: string; value: number; }
+
+const SEVERITY_TONE: Record<string, StatusTone> = {
+  CRITICAL: 'danger',
+  HIGH: 'warning',
+  MEDIUM: 'warning',
+  LOW: 'info',
+};
 
 export default function AIAnomalies() {
   const [anomalies, setAnomalies] = useState<Anomaly[]>([]);
@@ -51,7 +59,9 @@ export default function AIAnomalies() {
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="font-medium text-sm">{a.entity}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${severityColor[a.severity]}`}>{a.severity}</span>
+                  <StatusBadge tone={SEVERITY_TONE[a.severity] ?? 'neutral'} size="sm">
+                    {a.severity}
+                  </StatusBadge>
                   <span className="text-xs text-neutral-400">{a.type.replace(/_/g, ' ')}</span>
                 </div>
                 <p className="text-sm text-neutral-600">{a.description}</p>

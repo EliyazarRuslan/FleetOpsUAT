@@ -3,6 +3,8 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import EmptyState from '@/components/ui/EmptyState';
+import Spinner from '@/components/ui/spinner';
+import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 
 interface ColumnDef {
   key: string;
@@ -12,7 +14,7 @@ interface ColumnDef {
   type?: 'text' | 'number' | 'select';
   options?: string[];
   format?: (val: unknown) => string;
-  badge?: (val: unknown) => { text: string; cls: string } | null;
+  badge?: (val: unknown) => { text: string; tone: StatusTone } | null;
 }
 
 interface GenericFleetTabProps {
@@ -59,16 +61,18 @@ function EditableCell({
   if (!editing) {
     const display = column.format ? column.format(value) : String(value ?? '');
     return (
-      <span
-        className="cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 transition-colors min-w-[2rem] inline-block"
+      <button
+        type="button"
+        className="interactive cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 transition-colors min-w-[2rem] inline-block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
         onClick={() => {
           setDraft(String(value ?? ''));
           setEditing(true);
         }}
+        aria-label={`Edit ${column.label}`}
         title="Click to edit"
       >
         {display || <span className="text-neutral-300 italic">—</span>}
-      </span>
+      </button>
     );
   }
 
@@ -138,7 +142,7 @@ function MobileCard({
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="flex w-full items-center gap-2 text-left"
+        className="interactive flex w-full items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal rounded"
       >
         <svg
           className={`h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform duration-200 ${expanded ? 'rotate-90' : ''}`}
@@ -153,9 +157,9 @@ function MobileCard({
         </svg>
         <span className="font-bold text-charcoal text-sm truncate">{titleValue}</span>
         {statusBadge && (
-          <span className={`ml-auto inline-block shrink-0 rounded-md px-1.5 py-0.5 text-xs font-semibold ${statusBadge.cls}`}>
+          <StatusBadge tone={statusBadge.tone} size="sm" className="ml-auto shrink-0 rounded-md">
             {statusBadge.text}
-          </span>
+          </StatusBadge>
         )}
       </button>
 
@@ -188,7 +192,9 @@ function MobileCard({
                 <span className="text-neutral-400 w-24 shrink-0">{col.label}</span>
                 <span className="text-neutral-700 flex-1 min-w-0">
                   {badge ? (
-                    <span className={`inline-block rounded-md px-1.5 py-0.5 font-semibold ${badge.cls}`}>{badge.text}</span>
+                    <StatusBadge tone={badge.tone} size="sm" className="rounded-md">
+                      {badge.text}
+                    </StatusBadge>
                   ) : (
                     text
                   )}
@@ -274,7 +280,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
   if (isLoading)
     return (
       <div className="flex items-center justify-center py-16">
-        <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+        <Spinner size="sm" />
       </div>
     );
   if (isError)
@@ -307,13 +313,13 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
         </span>
       </div>
 
-      {/* Desktop table */}
-      <div className="hidden md:block overflow-x-auto">
+      {/* Desktop table — gold list-page header band */}
+      <div className="crm-list-table hidden md:block overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
-            <tr className="bg-neutral-50/80">
+            <tr>
               {columns.map((col) => (
-                <th key={col.key} className="px-3 py-2 text-left label-th">
+                <th key={col.key} className="px-3 py-3 text-left label-th">
                   {col.label}
                   {col.editable && <span className="ml-1 text-amber-500" title="Editable">*</span>}
                 </th>
@@ -322,14 +328,14 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
           </thead>
           <tbody className="divide-y divide-neutral-100">
             {items.map((item, i) => (
-              <tr key={String(item.id ?? i)} className="hover:bg-neutral-50/50">
+              <tr key={String(item.id ?? i)} className="hover:bg-amber-50/30">
                 {columns.map((col, j) => {
                   const raw = item[col.key];
                   const badge = col.badge?.(raw);
 
                   if (col.editable && item.id) {
                     return (
-                      <td key={j} className="px-3 py-1.5 text-neutral-600">
+                      <td key={j} className="px-3 py-2 text-neutral-600">
                         <EditableCell
                           value={raw}
                           column={col}
@@ -344,13 +350,13 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
                   return (
                     <td
                       key={j}
-                      className={`px-3 py-2 ${j === 0 ? 'font-bold text-charcoal' : 'text-neutral-600'} ${col.maxWidth ? 'truncate' : ''}`}
+                      className={`px-3 py-2.5 ${j === 0 ? 'font-bold text-charcoal' : 'text-neutral-600'} ${col.maxWidth ? 'truncate' : ''}`}
                       style={col.maxWidth ? { maxWidth: col.maxWidth } : undefined}
                     >
                       {badge ? (
-                        <span className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-semibold ${badge.cls}`}>
+                        <StatusBadge tone={badge.tone} size="sm" className="rounded-md">
                           {badge.text}
-                        </span>
+                        </StatusBadge>
                       ) : (
                         text
                       )}

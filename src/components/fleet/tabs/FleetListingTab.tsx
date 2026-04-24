@@ -3,6 +3,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useCallback, useRef, useEffect, Fragment } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
+import Spinner from '@/components/ui/spinner';
+import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
+import DispatchCell from '@/components/fleet/DispatchCell';
+import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 
 interface FleetVehicle {
   id: string;
@@ -27,7 +31,7 @@ function EditCell({ value, rowId, field, onSave }: { value: string; rowId: strin
   }, [draft, value, rowId, field, onSave]);
 
   if (!editing) return (
-    <button type="button" className="cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-left" onClick={() => { setDraft(value); setEditing(true); }} aria-label={`Edit ${field}`} title="Click to edit">
+    <button type="button" className="interactive cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => { setDraft(value); setEditing(true); }} aria-label={`Edit ${field}`} title="Click to edit">
       {value || <span className="text-neutral-300">—</span>}
     </button>
   );
@@ -57,7 +61,7 @@ function EditDate({ label, value, rowId, field, onSave }: { label: string; value
   if (!editing) return (
     <div>
       <span className="text-xs text-neutral-500">{label}</span>
-      <button type="button" className="mt-0.5 block w-full text-left cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 text-xs text-neutral-700" onClick={() => setEditing(true)} aria-label={`Edit ${field}`} title="Click to edit date">
+      <button type="button" className="interactive mt-0.5 block w-full text-left cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 text-xs text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => setEditing(true)} aria-label={`Edit ${field}`} title="Click to edit date">
         {value || <span className="text-neutral-300">—</span>}
       </button>
     </div>
@@ -94,7 +98,7 @@ function EditArea({ value, rowId, field, onSave }: { value: string; rowId: strin
   }, [draft, value, rowId, field, onSave]);
 
   if (!editing) return (
-    <button type="button" className="cursor-pointer rounded px-1 py-0.5 text-xs text-neutral-700 whitespace-pre-wrap break-words min-h-[1.2rem] w-full text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 transition-colors" onClick={() => { setDraft(value); setEditing(true); }} aria-label={`Edit ${field}`} title="Click to edit">
+    <button type="button" className="interactive cursor-pointer rounded px-1 py-0.5 text-xs text-neutral-700 whitespace-pre-wrap break-words min-h-[1.2rem] w-full text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => { setDraft(value); setEditing(true); }} aria-label={`Edit ${field}`} title="Click to edit">
       {value || <span className="text-neutral-300 italic">—</span>}
     </button>
   );
@@ -107,22 +111,135 @@ function InfoCell({ label, value }: { label: string; value: unknown }) {
   if (!v) return null;
   return (
     <div>
-      <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">{label}</span>
+      <span className="label-th text-neutral-400">{label}</span>
       <p className="text-xs text-neutral-700 mt-0.5 whitespace-pre-wrap break-words">{v}</p>
     </div>
   );
 }
 
-function servicingBadge(level: string | null) {
+function servicingBadge(level: string | null): { text: string; tone: StatusTone } | null {
   if (!level) return null;
-  if (level.includes('4.Overdue')) return { text: 'OVERDUE', cls: 'bg-red-100 text-red-700' };
-  if (level.includes('3.Servicing Due')) return { text: 'SVC DUE', cls: 'bg-orange-100 text-orange-700' };
-  if (level.includes('2.Due Soon')) return { text: 'DUE SOON', cls: 'bg-yellow-100 text-yellow-700' };
-  if (level.includes('1.Not Due')) return { text: 'OK', cls: 'bg-emerald-100 text-emerald-700' };
+  if (level.includes('4.Overdue')) return { text: 'OVERDUE', tone: 'danger' };
+  if (level.includes('3.Servicing Due')) return { text: 'SVC DUE', tone: 'warning' };
+  if (level.includes('2.Due Soon')) return { text: 'DUE SOON', tone: 'warning' };
+  if (level.includes('1.Not Due')) return { text: 'OK', tone: 'success' };
   return null;
 }
 
+// Vehicle-type tone mapping → semantic tone backed by status tokens.
+function vehicleTypeTone(type: string): StatusTone {
+  if (type === 'PV') return 'info';
+  if (type === 'CV') return 'info';
+  return 'neutral';
+}
+
 function s(v: unknown): string { return String(v ?? ''); }
+
+interface KeysCardProps {
+  v: FleetVehicle;
+  onSave: (id: string, key: string, val: string) => void;
+}
+
+function KeysCard({ v, onSave }: KeysCardProps) {
+  const keysTotal = v.keysTotal == null ? null : Number(v.keysTotal);
+  const keysHanded = v.keysHanded == null ? null : Number(v.keysHanded);
+  const onHand = Math.max(0, (keysTotal ?? 0) - (keysHanded ?? 0));
+
+  function toDateInput(iso: unknown): string {
+    if (!iso) return '';
+    const d = new Date(String(iso));
+    if (isNaN(d.getTime())) return '';
+    return d.toISOString().split('T')[0];
+  }
+
+  return (
+    <div className="rounded-lg border border-neutral-200 overflow-hidden">
+      <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200 flex items-center justify-between">
+        <h4 className="text-xs font-bold text-charcoal">Keys</h4>
+        <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-label text-neutral-600">
+          <input
+            type="checkbox"
+            checked={Boolean(v.keysMissing)}
+            onChange={(e) => onSave(String(v.id), 'keysMissing', e.target.checked ? '1' : '0')}
+            className="h-3.5 w-3.5 accent-red-600"
+          />
+          Missing
+        </label>
+      </div>
+      <div className="px-4 py-3 grid grid-cols-2 gap-3">
+        <div>
+          <span className="label-th text-neutral-400">Total Keys</span>
+          <input
+            type="number"
+            min={0}
+            max={10}
+            defaultValue={keysTotal ?? ''}
+            onBlur={(e) => {
+              const n = e.target.value.trim();
+              if (n !== String(keysTotal ?? '')) onSave(String(v.id), 'keysTotal', n);
+            }}
+            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300"
+          />
+        </div>
+        <div>
+          <span className="label-th text-neutral-400">Handed To Customer</span>
+          <input
+            type="number"
+            min={0}
+            max={10}
+            defaultValue={keysHanded ?? ''}
+            onBlur={(e) => {
+              const n = e.target.value.trim();
+              if (n !== String(keysHanded ?? '')) onSave(String(v.id), 'keysHanded', n);
+            }}
+            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300"
+          />
+        </div>
+        <div>
+          <span className="label-th text-neutral-400">On Hand</span>
+          <p className="mt-0.5 text-sm font-bold font-mono text-neutral-800">{onHand}</p>
+        </div>
+        <div />
+        <div>
+          <span className="label-th text-neutral-400">Date Pass Key</span>
+          <input
+            type="date"
+            defaultValue={toDateInput(v.datePassKey)}
+            onBlur={(e) => {
+              const val = e.target.value;
+              if (val !== toDateInput(v.datePassKey)) onSave(String(v.id), 'datePassKey', val);
+            }}
+            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300"
+          />
+        </div>
+        <div>
+          <span className="label-th text-neutral-400">Date Return Key</span>
+          <input
+            type="date"
+            defaultValue={toDateInput(v.dateReturnKey)}
+            onBlur={(e) => {
+              const val = e.target.value;
+              if (val !== toDateInput(v.dateReturnKey)) onSave(String(v.id), 'dateReturnKey', val);
+            }}
+            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300"
+          />
+        </div>
+        <div className="col-span-2">
+          <span className="label-th text-neutral-400">Remarks</span>
+          <textarea
+            rows={2}
+            defaultValue={String(v.keyRemarks ?? '')}
+            onBlur={(e) => {
+              const val = e.target.value;
+              if (val !== String(v.keyRemarks ?? '')) onSave(String(v.id), 'keyRemarks', val);
+            }}
+            className="mt-0.5 block w-full resize-y rounded border border-neutral-200 px-1.5 py-1 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300"
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function FleetListingTab() {
   const queryClient = useQueryClient();
@@ -192,31 +309,32 @@ export default function FleetListingTab() {
           </select>
           <input type="text" value={cceFilter} onChange={(e) => { setCceFilter(e.target.value); setPage(1); }} placeholder="Filter CCE..." className="h-8 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none lg:w-28" />
           {(search || typeFilter || cceFilter || overdueFilter) && (
-            <button onClick={() => { setSearch(''); setTypeFilter(''); setCceFilter(''); setOverdueFilter(''); setPage(1); }} className="h-8 rounded-lg bg-neutral-100 px-3 text-xs font-medium text-neutral-600 hover:bg-neutral-200">Clear</button>
+            <button onClick={() => { setSearch(''); setTypeFilter(''); setCceFilter(''); setOverdueFilter(''); setPage(1); }} className="interactive h-8 rounded-lg bg-neutral-100 px-3 text-xs font-medium text-neutral-600 hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Clear</button>
           )}
           <span className="text-xs text-neutral-500 ml-auto">{meta.total.toLocaleString()} vehicles{mutation.isPending && ' • Saving...'}</span>
         </div>
       </div>
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-16"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>
+        <div className="flex items-center justify-center py-16"><Spinner size="sm" /></div>
       ) : isError ? (
         <div className="px-4 py-8"><EmptyState tone="error" title="Failed to load fleet" /></div>
       ) : vehicles.length === 0 ? (
         <div className="px-4 py-8"><EmptyState title="No vehicles match" description="Adjust filters." /></div>
       ) : (
         <>
-          {/* Desktop / Tablet table */}
-          <div className="hidden md:block overflow-x-auto">
+          {/* Desktop / Tablet table — gold list-page header band */}
+          <div className="crm-list-table hidden md:block overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="bg-neutral-50/80">
-                  <th className="px-3 py-2 text-left label-th w-28">Vehicle</th>
-                  <th className="px-3 py-2 text-left label-th">Customer</th>
-                  <th className="px-3 py-2 text-left label-th">Model</th>
-                  <th className="px-3 py-2 text-left label-th">CCE</th>
-                  <th className="px-3 py-2 text-left label-th">Backup</th>
-                  <th className="px-3 py-2 text-left label-th">Salesperson</th>
+                <tr>
+                  <th className="px-3 py-3 text-left label-th w-28">Vehicle</th>
+                  <th className="px-3 py-3 text-left label-th">Customer</th>
+                  <th className="px-3 py-3 text-left label-th">Model</th>
+                  <th className="px-3 py-3 text-left label-th">CCE</th>
+                  <th className="px-3 py-3 text-left label-th">Backup</th>
+                  <th className="px-3 py-3 text-left label-th">Salesperson</th>
+                  <th className="px-3 py-3 text-left label-th w-56">Dispatch</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -226,24 +344,32 @@ export default function FleetListingTab() {
 
                   return (
                     <Fragment key={v.id}>
-                      <tr className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`} onClick={() => setExpandedId(isExpanded ? null : v.id)}>
-                        <td className="px-3 py-2">
+                      <tr className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`} onClick={() => setExpandedId(isExpanded ? null : v.id)}>
+                        <td className="px-3 py-2.5">
                           <span className="flex items-center gap-1.5">
                             <svg className={`h-3 w-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                             <span className="font-bold text-charcoal">{s(v.vehicleNumber)}</span>
-                            {s(v.vehicleType) && <span className={`rounded-md px-1 py-0.5 text-xs font-semibold ${s(v.vehicleType) === 'PV' ? 'bg-indigo-100 text-indigo-700' : s(v.vehicleType) === 'CV' ? 'bg-teal-100 text-teal-700' : 'bg-neutral-100 text-neutral-600'}`}>{s(v.vehicleType)}</span>}
+                            {s(v.vehicleType) && <StatusBadge tone={vehicleTypeTone(s(v.vehicleType))} size="sm">{s(v.vehicleType)}</StatusBadge>}
                           </span>
                         </td>
-                        <td className="px-3 py-2 text-neutral-600 max-w-[200px] truncate" title={s(v.customerName)}>{s(v.customerName) || '—'}</td>
-                        <td className="px-3 py-2 text-neutral-600 max-w-[200px] truncate" title={s(v.model)}>{s(v.model) || '—'}</td>
-                        <td className="px-3 py-2 text-neutral-700 font-medium">{s(v.cceOwner) || '—'}</td>
-                        <td className="px-3 py-2 text-neutral-500">{s(v.backupCce) || '—'}</td>
-                        <td className="px-3 py-2 text-neutral-500">{s(v.salesman) || '—'}</td>
+                        <td className="px-3 py-2.5 text-neutral-600 max-w-[200px] truncate" title={s(v.customerName)}>{s(v.customerName) || '—'}</td>
+                        <td className="px-3 py-2.5 text-neutral-600 max-w-[200px] truncate" title={s(v.model)}>{s(v.model) || '—'}</td>
+                        <td className="px-3 py-2.5 text-neutral-700 font-medium">{s(v.cceOwner) || '—'}</td>
+                        <td className="px-3 py-2.5 text-neutral-500">{s(v.backupCce) || '—'}</td>
+                        <td className="px-3 py-2.5 text-neutral-500">{displaySalesperson(s(v.salesman))}</td>
+                        <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                          <DispatchCell
+                            vehicleNumber={s(v.vehicleNumber)}
+                            vehicleModel={s(v.model)}
+                            customerName={s(v.customerName)}
+                            cceOwner={s(v.cceOwner)}
+                          />
+                        </td>
                       </tr>
 
                       {isExpanded && (
                         <tr>
-                          <td colSpan={6} className="p-0" onClick={(e) => e.stopPropagation()}>
+                          <td colSpan={7} className="p-0" onClick={(e) => e.stopPropagation()}>
                             <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
                               {/* Header strip with key metrics */}
                               <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
@@ -252,7 +378,7 @@ export default function FleetListingTab() {
                                 <span className="text-xs text-neutral-400">|</span>
                                 <span className="text-xs text-neutral-500">{s(v.customerName)}</span>
                                 <div className="ml-auto flex items-center gap-3">
-                                  {svcBadge && <span className={`rounded px-2 py-0.5 text-xs font-semibold ${svcBadge.cls}`}>{svcBadge.text}</span>}
+                                  {svcBadge && <StatusBadge tone={svcBadge.tone} size="sm">{svcBadge.text}</StatusBadge>}
                                   {s(v.servicingDaysToDue) && <span className={`text-xs font-mono font-bold ${parseInt(s(v.servicingDaysToDue)) < 0 ? 'text-red-600' : 'text-neutral-600'}`}>SVC {s(v.servicingDaysToDue)}d</span>}
                                   {s(v.ltaDaysToDue) && <span className="text-xs font-mono text-neutral-500">LTA {s(v.ltaDaysToDue)}d</span>}
                                   {s(v.avpDaysToDue) && <span className="text-xs font-mono text-neutral-500">AVP {s(v.avpDaysToDue)}d</span>}
@@ -334,18 +460,8 @@ export default function FleetListingTab() {
                                     </div>
                                   </div>
 
-                                  {/* Keys Card */}
-                                  <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                    <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-                                      <h4 className="text-xs font-bold text-charcoal">Keys</h4>
-                                    </div>
-                                    <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                                      <InfoCell label="Remote Key" value={v.keyRemote} />
-                                      <InfoCell label="Manual Key" value={v.keyManual} />
-                                      <InfoCell label="Press Remote" value={v.keyPressRemote} />
-                                      <InfoCell label="Press Manual" value={v.keyPressManual} />
-                                    </div>
-                                  </div>
+                                  {/* Keys Card (revamped) */}
+                                  <KeysCard v={v} onSave={handleSave} />
 
                                   {/* Remarks Card */}
                                   <div className="rounded-lg border border-neutral-200 overflow-hidden">
@@ -389,16 +505,24 @@ export default function FleetListingTab() {
                       <span className="flex items-center gap-1.5">
                         <svg className={`h-3 w-3 text-neutral-400 transition-transform shrink-0 ${expandedId === v.id ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                         <span className="font-bold text-charcoal text-sm">{s(v.vehicleNumber)}</span>
-                        {s(v.vehicleType) && <span className={`rounded-md px-1 py-0.5 text-xs font-semibold ${s(v.vehicleType) === 'PV' ? 'bg-indigo-100 text-indigo-700' : s(v.vehicleType) === 'CV' ? 'bg-teal-100 text-teal-700' : 'bg-neutral-100 text-neutral-600'}`}>{s(v.vehicleType)}</span>}
+                        {s(v.vehicleType) && <StatusBadge tone={vehicleTypeTone(s(v.vehicleType))} size="sm">{s(v.vehicleType)}</StatusBadge>}
                       </span>
                       <p className="text-xs text-neutral-500 truncate mt-0.5">{s(v.customerName) || '—'}</p>
                     </div>
-                    {svcBadge && <span className={`rounded px-2 py-0.5 text-xs font-semibold shrink-0 ${svcBadge.cls}`}>{svcBadge.text}</span>}
+                    {svcBadge && <StatusBadge tone={svcBadge.tone} size="sm" className="shrink-0">{svcBadge.text}</StatusBadge>}
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-neutral-500">
                     {s(v.model) && <span>Model: {s(v.model)}</span>}
                     {s(v.cceOwner) && <span>CCE: {s(v.cceOwner)}</span>}
-                    {s(v.salesman) && <span>Sales: {s(v.salesman)}</span>}
+                    {normalizeSalesperson(s(v.salesman)) && <span>Sales: {displaySalesperson(s(v.salesman))}</span>}
+                  </div>
+                  <div className="pt-1">
+                    <DispatchCell
+                      vehicleNumber={s(v.vehicleNumber)}
+                      vehicleModel={s(v.model)}
+                      customerName={s(v.customerName)}
+                      cceOwner={s(v.cceOwner)}
+                    />
                   </div>
                   {expandedId === v.id && (
                     <div className="pt-3 space-y-4" onClick={(e) => e.stopPropagation()}>
@@ -451,9 +575,9 @@ export default function FleetListingTab() {
             <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-2">
               <p className="text-xs text-neutral-500">{((page - 1) * limit) + 1}–{Math.min(page * limit, meta.total)} of {meta.total.toLocaleString()}</p>
               <div className="flex items-center gap-2">
-                <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50">Prev</button>
+                <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Prev</button>
                 <span className="text-xs text-neutral-500">{page}/{meta.totalPages}</span>
-                <button onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))} disabled={page >= meta.totalPages} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50">Next</button>
+                <button onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))} disabled={page >= meta.totalPages} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Next</button>
               </div>
             </div>
           )}

@@ -1,35 +1,53 @@
 @import "tailwindcss";
 
 @theme {
-  /* Brand palette (ported from gbcr-platform) */
-  --color-primary: #8a6914;
-  --color-primary-light: #a57d1a;
-  --color-primary-dark: #6d5310;
-  --color-primary-50: #faf6eb;
-  --color-primary-100: #f3ead0;
-  --color-primary-hover: #a57d1a;
-  --color-success: #15803d;
-  --color-warning: #a16207;
-  --color-danger: #b91c1c;
-  --color-sidebar: #0e0e10;
-  --color-sidebar-bg: #0e0e10;
-  --color-sidebar-hover: #1a1a1e;
-  --color-sidebar-active: #c8a04a;
-  --color-charcoal: #0e0e10;
-  --color-charcoal-light: #1a1a1e;
-  --color-charcoal-dark: #080809;
-  --color-surface: #f5f5f7;
-  --color-surface-raised: #ffffff;
-  --color-neutral-50: #f8f8fa;
-  --color-neutral-100: #f0f0f4;
-  --color-neutral-200: #e0e0e6;
-  --color-neutral-300: #c0c0ca;
-  --color-neutral-400: #6a6a6a;
-  --color-neutral-500: #3a3a3a;
-  --color-neutral-600: #2a2a2a;
-  --color-neutral-700: #1a1a1a;
-  --color-neutral-800: #111111;
-  --color-neutral-900: #0a0a0a;
+  /* =====================================================================
+     GBCR CRM — Industrial-Luxury design system (pure spec).
+     Source: DESIGN.md. All downstream components must use these tokens.
+     ===================================================================== */
+
+  /* Gold — primary action + value signal */
+  --color-primary: #F5A623;            /* Gold */
+  --color-primary-light: #F6B243;      /* gradient top */
+  --color-primary-dark: #D48E1A;       /* hover / active */
+  --color-primary-50: #FAF7F4;         /* Gold light — pill/badge bg */
+  --color-primary-100: #FDEBC2;        /* subtle gold fill */
+  --color-primary-hover: #D48E1A;
+  --color-primary-accessible: #8A5A00; /* small text/icon on light bg */
+  --color-primary-accessible-hover: #6F4800;
+
+  /* Neutrals — charcoal / cream / warm borders */
+  --color-charcoal: #1C1C1E;
+  --color-charcoal-light: #2A2A2C;
+  --color-charcoal-dark: #0F0F10;
+  --color-cream: #F5F0EB;              /* page background */
+  --color-surface: #F5F0EB;            /* alias: page bg (cream) */
+  --color-surface-raised: #FFFFFF;
+  --color-warm-border: #E8E0D8;
+  --color-muted-bg: #FCFAF7;           /* card hover, alt row */
+
+  /* Neutral ramp — slate-leaning per DESIGN.md */
+  --color-neutral-50:  #FCFAF7;        /* muted bg alias */
+  --color-neutral-100: #F5F0EB;        /* cream alias */
+  --color-neutral-200: #E8E0D8;        /* warm border alias */
+  --color-neutral-300: #CBD5E1;        /* slate-300 */
+  --color-neutral-400: #94A3B8;        /* slate-400 */
+  --color-neutral-500: #64748B;        /* slate-500 — captions */
+  --color-neutral-600: #475569;        /* slate-600 — body */
+  --color-neutral-700: #334155;        /* slate-700 */
+  --color-neutral-800: #1C1C1E;        /* charcoal alias */
+  --color-neutral-900: #0F0F10;
+
+  /* Semantic tones */
+  --color-success: #15803D;            /* emerald-700 */
+  --color-warning: #92400E;            /* amber-800 */
+  --color-danger: #DC2626;             /* red-600 */
+
+  /* Sidebar — charcoal */
+  --color-sidebar: #1C1C1E;
+  --color-sidebar-bg: #1C1C1E;
+  --color-sidebar-hover: #2A2A2C;
+  --color-sidebar-active: #F5A623;
 
   /* Radius scale — 3 values only. Use @rounded-sm/md/lg in components. */
   --radius-sm: 0.5rem;   /* 8px  — badges, pills, tight chips */
@@ -48,6 +66,44 @@
 
   --font-sans: var(--font-sora), 'Sora', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace;
+  --font-display: var(--font-archivo), 'Archivo', ui-sans-serif, system-ui, sans-serif;
+
+  /* Letter-spacing scale — consolidated to 3 canonical tracking values.
+     Generates .tracking-label / .tracking-section / .tracking-eyebrow utilities. */
+  --tracking-label: 0.08em;     /* form labels, table headers */
+  --tracking-section: 0.12em;   /* section labels, badges */
+  --tracking-eyebrow: 0.25em;   /* eyebrow tags, brand marks */
+
+  /* GBCR aliases — legacy `gb-*` names retained so existing class refs
+     don't break while components migrate to canonical tokens above. */
+  --color-gb-gold: #F5A623;
+  --color-gb-gold-deep: #D48E1A;
+  --color-gb-gold-soft: #FAF7F4;
+  --color-gb-ink: #1C1C1E;
+  --color-gb-ink-heading: #1C1C1E;
+  --color-gb-ink-soft: #64748B;
+  --color-gb-surface: #F5F0EB;
+  --color-gb-divider: #E8E0D8;
+  --color-gb-border-mid: #E8E0D8;
+  --color-gb-alert: #DC2626;
+  --color-gb-alert-soft: #FEE2E2;
+  --color-gb-ok: #15803D;
+  --color-gb-ok-soft: #D1FAE5;
+  --color-gb-canvas: #FFFFFF;
+  --color-gb-dark: #1C1C1E;
+  --color-gb-dark-2: #2A2A2C;
+  --color-gb-dark-3: #34343A;
+
+  /* GBCR table header band — list pages (full-width) */
+  --gbcr-table-header-bg: linear-gradient(180deg, #F1DEB8 0%, #E6CF9E 50%, #DBC288 100%);
+  --gbcr-table-header-text: #000000;
+  --gbcr-table-header-border: #B89860;
+
+  /* GBCR nested sub-grid header — neutral, not gold */
+  --gbcr-subgrid-thead-bg: #FCFAF7;
+  --gbcr-subgrid-thead-text: #64748B;
+  --gbcr-subgrid-thead-border: #E8E0D8;
+  --gbcr-subgrid-thead-hover: #F5F0EB;
 }
 
 :root {
@@ -58,18 +114,17 @@
      where the bubble floats over content; collapses to normal page padding at lg+. */
   --floating-bubble-gap: 5.5rem;
 
-  /* Status tones — single source of truth for badges / pills / semantic surfaces.
-     Light theme only for now. Values mirror Tailwind's default palette (emerald/amber/red/sky/neutral). */
-  --status-success-bg: #d1fae5; /* emerald-100 */
+  /* GBCR status tones — per DESIGN.md §9 */
+  --status-success-bg: #D1FAE5; /* emerald-100 */
   --status-success-fg: #047857; /* emerald-700 */
-  --status-warning-bg: #fef3c7; /* amber-100 */
-  --status-warning-fg: #b45309; /* amber-700 */
-  --status-danger-bg: #fee2e2;  /* red-100 */
-  --status-danger-fg: #b91c1c;  /* red-700 */
-  --status-info-bg: #e0f2fe;    /* sky-100 */
-  --status-info-fg: #0369a1;    /* sky-700 */
-  --status-neutral-bg: #f5f5f5; /* neutral-100 */
-  --status-neutral-fg: #525252; /* neutral-600 */
+  --status-warning-bg: #FEF3C7; /* amber-100 */
+  --status-warning-fg: #92400E; /* amber-800 */
+  --status-danger-bg: #FEE2E2;  /* red-100 */
+  --status-danger-fg: #B91C1C;  /* red-700 */
+  --status-info-bg: #DBEAFE;    /* blue-100 */
+  --status-info-fg: #1D4ED8;    /* blue-700 */
+  --status-neutral-bg: #F5F0EB; /* cream */
+  --status-neutral-fg: #64748B; /* slate-500 */
 }
 
 @media (min-width: 1024px) {
@@ -93,13 +148,168 @@ html {
 }
 
 body {
-  background-color: var(--color-surface);
-  color: var(--color-neutral-900);
+  background-color: var(--color-cream);
+  color: var(--color-charcoal);
   font-family: var(--font-sans);
   font-weight: 400;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   letter-spacing: -0.01em;
+}
+
+/* =======================================================================
+   GBCR typography tiers — exactly three sizes per DESIGN.md §4.
+   Use these utility classes to enforce consistency.
+   ======================================================================= */
+.crm-heading { font-size: 1.125rem; font-weight: 600; color: #1C1C1E; }       /* text-lg */
+.crm-heading-lg { font-size: 1.25rem; font-weight: 600; color: #1C1C1E; }     /* text-xl */
+.crm-page-title { font-size: 1.5rem; font-weight: 700; color: #1C1C1E; }      /* text-2xl — page <h1> only */
+.crm-kpi { font-size: 1.875rem; font-weight: 700; color: #1C1C1E; }           /* text-3xl KPI numeric */
+.crm-body { font-size: 0.875rem; color: #475569; }                            /* text-sm slate-600 */
+.crm-caption,
+.crm-caption-text {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #64748B;
+}
+
+/* =======================================================================
+   GBCR card shell — canonical surface per DESIGN.md §6.
+   ======================================================================= */
+.crm-card {
+  border-radius: 1rem;
+  border: 1px solid #E8E0D8;
+  background: #FFFFFF;
+  padding: 1.25rem;
+}
+.crm-item-card {
+  border-radius: 0.75rem;
+  border: 1px solid #E8E0D8;
+  background: #FFFFFF;
+  padding: 0.75rem 1rem;
+  transition: background-color 120ms;
+}
+.crm-item-card:hover { background: #FCFAF7; }
+.crm-counter-badge {
+  border-radius: 9999px;
+  background: #FAF7F4;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #64748B;
+}
+
+/* =======================================================================
+   GBCR table header band — gold for list pages (top-level).
+   Apply `.crm-list-table` on the outer wrapper/Table className.
+   ======================================================================= */
+.crm-list-table thead th,
+.crm-list-table .ant-table-thead > tr > th {
+  background: var(--gbcr-table-header-bg) !important;
+  color: var(--gbcr-table-header-text) !important;
+  border-bottom: 1px solid var(--gbcr-table-header-border) !important;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+/* Neutral header for nested sub-grids (detail pages). */
+.subgrid-panel thead th,
+.subgrid-panel .ant-table-thead > tr > th {
+  background: var(--gbcr-subgrid-thead-bg) !important;
+  color: var(--gbcr-subgrid-thead-text) !important;
+  border-bottom: 1px solid var(--gbcr-subgrid-thead-border) !important;
+}
+.subgrid-panel thead th:hover {
+  background: var(--gbcr-subgrid-thead-hover) !important;
+}
+
+/* =======================================================================
+   Responsive table — horizontal scroll affordance + sticky columns.
+   Used by <ResponsiveTable> (components/ui/ResponsiveTable.tsx) plus any
+   raw <table> that opts in via `.rt-scroll` on the scroll wrapper.
+   The gradient trick below paints soft inner shadows at the left/right
+   edges only when the content actually overflows — `background-attachment:
+   local, local, scroll, scroll` pins the white masks to the content while
+   leaving the shadow gradients fixed to the viewport of the scroller.
+   ======================================================================= */
+.rt-scroll {
+  overflow-x: auto;
+  /* Edge shadows only — the earlier white-mask layers were clobbering the
+     gold thead band when content sat flush. Scroll affordance now relies
+     on the body row fade (see .rt-scroll tbody) + a soft radial shadow
+     that only appears when the viewport is actually scrolled horizontally. */
+  background:
+    radial-gradient(ellipse at left, rgba(28, 28, 30, 0.10), transparent 70%) left center,
+    radial-gradient(ellipse at right, rgba(28, 28, 30, 0.10), transparent 70%) right center;
+  background-repeat: no-repeat;
+  background-size: 18px 100%, 18px 100%;
+  background-attachment: scroll, scroll;
+}
+
+/* Sticky first column — pins the first <th>/<td> against left edge.
+   Full-row (colspanned) cells are intentionally excluded so expansion rows
+   keep their natural flow. */
+/* Sticky first column. Body cells pin with white bg; thead pins with gold band
+   so the list-table header remains visually continuous across the pinned edge. */
+.rt-sticky-first tbody td:first-child:not([colspan]) {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: #FFFFFF;
+  box-shadow: 1px 0 0 var(--color-warm-border);
+}
+.rt-sticky-first thead th:first-child:not([colspan]) {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--gbcr-table-header-bg);
+  box-shadow: 1px 0 0 var(--gbcr-table-header-border);
+}
+.rt-sticky-first tbody tr:hover td:first-child:not([colspan]) { background: #FCFAF7; }
+
+/* Sticky last column — body cells white, thead preserves gold band. */
+.rt-sticky-last tbody td:last-child:not([colspan]) {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background: #FFFFFF;
+  box-shadow: -1px 0 0 var(--color-warm-border);
+}
+.rt-sticky-last thead th:last-child:not([colspan]) {
+  position: sticky;
+  right: 0;
+  z-index: 3;
+  background: var(--gbcr-table-header-bg);
+  box-shadow: -1px 0 0 var(--gbcr-table-header-border);
+}
+.rt-sticky-last tbody tr:hover td:last-child:not([colspan]) { background: #FCFAF7; }
+
+/* Auto sticky last column at mid widths (900-1279px). */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .rt-sticky-last-auto tbody td:last-child:not([colspan]) {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    background: #FFFFFF;
+    box-shadow: -1px 0 0 var(--color-warm-border);
+  }
+  .rt-sticky-last-auto thead th:last-child:not([colspan]) {
+    position: sticky;
+    right: 0;
+    z-index: 3;
+    background: var(--gbcr-table-header-bg);
+    box-shadow: -1px 0 0 var(--gbcr-table-header-border);
+  }
+  .rt-sticky-last-auto tbody tr:hover td:last-child:not([colspan]) { background: #FCFAF7; }
+}
+
+/* Tab-bar horizontal overflow affordance — used by Settings + anywhere a
+   horizontal tab strip can exceed viewport width. */
+.tab-rail-scroll {
+  overflow-x: auto;
+  scrollbar-gutter: stable;
 }
 
 /* === ANIMATIONS === */
@@ -129,8 +339,8 @@ body {
   to { opacity: 1; transform: scale(1); }
 }
 @keyframes glow-pulse {
-  0%, 100% { box-shadow: 0 0 20px rgba(138, 105, 20, 0.15); }
-  50% { box-shadow: 0 0 40px rgba(138, 105, 20, 0.3); }
+  0%, 100% { box-shadow: 0 0 20px rgba(248, 179, 36, 0.15); }
+  50% { box-shadow: 0 0 40px rgba(248, 179, 36, 0.3); }
 }
 @keyframes gradient-shift {
   0% { background-position: 0% 50%; }
@@ -149,6 +359,27 @@ body {
 @keyframes shimmer-bar {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(100%); }
+}
+
+/* Fresh-job glow — three tones: slot (green), waitlist (light blue), breakdown (red).
+   Runs 3 × 2s = 6s total, then row returns to its normal styling. */
+@keyframes glow-slot {
+  0%, 100% { box-shadow: inset 3px 0 0 transparent, 0 0 0 0 rgba(47, 125, 58, 0); background-color: transparent; }
+  50%      { box-shadow: inset 3px 0 0 #2F7D3A, 0 0 18px 2px rgba(47, 125, 58, 0.25); background-color: rgba(232, 245, 233, 0.55); }
+}
+@keyframes glow-waitlist {
+  0%, 100% { box-shadow: inset 3px 0 0 transparent, 0 0 0 0 rgba(14, 165, 233, 0); background-color: transparent; }
+  50%      { box-shadow: inset 3px 0 0 #38BDF8, 0 0 18px 2px rgba(14, 165, 233, 0.28); background-color: rgba(224, 242, 254, 0.60); }
+}
+@keyframes glow-breakdown {
+  0%, 100% { box-shadow: inset 3px 0 0 transparent, 0 0 0 0 rgba(180, 35, 24, 0); background-color: transparent; }
+  50%      { box-shadow: inset 3px 0 0 #B42318, 0 0 20px 3px rgba(180, 35, 24, 0.35); background-color: rgba(254, 226, 226, 0.65); }
+}
+.glow-slot { animation: glow-slot 2s ease-in-out 3; position: relative; z-index: 1; }
+.glow-waitlist { animation: glow-waitlist 2s ease-in-out 3; position: relative; z-index: 1; }
+.glow-breakdown { animation: glow-breakdown 2s ease-in-out 3; position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .glow-slot, .glow-waitlist, .glow-breakdown { animation: none; }
 }
 
 .animate-fade-in { animation: fade-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
@@ -201,26 +432,26 @@ body {
 .card,
 .card-industrial {
   background: white;
-  border: 1px solid rgba(0,0,0,0.10);
+  border: 1px solid rgba(0,0,0,0.08);
   border-radius: var(--radius-lg);
   box-shadow: 0 1px 2px rgba(0,0,0,0.03), 0 4px 12px rgba(0,0,0,0.02);
   transition: box-shadow 0.4s ease, border-color 0.4s ease;
 }
 .card:hover,
 .card-industrial:hover {
-  border-color: rgba(138,105,20,0.25);
-  box-shadow: 0 4px 24px rgba(138,105,20,0.08);
+  border-color: rgba(248,179,36,0.35);
+  box-shadow: 0 4px 24px rgba(248,179,36,0.10);
 }
 
 /* Flat variant — no shadow, border only */
 .card-flat {
   background: white;
-  border: 1px solid rgba(0,0,0,0.10);
+  border: 1px solid rgba(0,0,0,0.08);
   border-radius: var(--radius-lg);
   transition: border-color 0.4s ease;
 }
 .card-flat:hover {
-  border-color: rgba(138,105,20,0.25);
+  border-color: rgba(248,179,36,0.35);
 }
 
 .card-shadow { box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); }
@@ -240,9 +471,27 @@ body {
   outline-offset: 2px;
 }
 
+/* Interactive — smooth transition + double-stroke focus ring for custom clickable
+   elements (edit buttons, status dropdowns, chevron toggles) that do not already
+   get the default button focus treatment. */
+.interactive {
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.interactive:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-canvas, #fff), 0 0 0 4px var(--color-primary);
+  border-radius: var(--radius-sm);
+}
+
 /* Table row hover */
 tr.table-row-hover { transition: background-color 0.15s ease; }
 tr.table-row-hover:hover { background-color: rgba(248, 249, 251, 0.8); }
+
+/* Zebra striping — stronger than bg-neutral-50/40 for scannability on long tables.
+   Apply .table-zebra to the <table> element. */
+.table-zebra tbody tr:nth-child(even) {
+  background-color: rgba(248, 248, 250, 0.55);
+}
 
 /* === SIDEBAR === */
 .sidebar-gradient {
@@ -262,8 +511,8 @@ tr.table-row-hover:hover { background-color: rgba(248, 249, 251, 0.8); }
     -45deg,
     transparent,
     transparent 40px,
-    rgba(138, 105, 20, 0.03) 40px,
-    rgba(138, 105, 20, 0.03) 41px
+    rgba(248, 179, 36, 0.04) 40px,
+    rgba(248, 179, 36, 0.04) 41px
   );
 }
 
@@ -291,26 +540,28 @@ tr.table-row-hover:hover { background-color: rgba(248, 249, 251, 0.8); }
   border-radius: var(--radius-sm);
 }
 
-/* Typography utility classes — kill text-[11px]/tracking-[0.xxem] repetition */
+/* Typography utility classes — kill text-[11px]/tracking-[0.xxem] repetition.
+   Letter-spacing references consolidated --tracking-* tokens so eyebrow / th / section
+   share the same scale as raw .tracking-eyebrow / .tracking-label / .tracking-section utilities. */
 .label-eyebrow {
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.2em;
+  letter-spacing: var(--tracking-eyebrow);
   color: oklch(0.45 0.01 260);
 }
 .label-th {
   font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: var(--tracking-section);
   color: oklch(0.45 0.01 260);
 }
 .label-section {
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-label);
   color: oklch(0.35 0.01 260);
 }
 

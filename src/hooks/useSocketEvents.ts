@@ -1,8 +1,30 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { io, Socket } from 'socket.io-client';
+import { toast } from '@/components/ui/Toast';
+import { markFresh } from '@/hooks/useFreshJobs';
+
+interface DetailingAddedPayload {
+  id: string;
+  vehicleNumber: string | null;
+  timeSlot: string;
+  effectiveSlot: string;
+  movedToWaitlist: boolean;
+  addedBy: string;
+  addedById: number;
+  date: string;
+}
+
+const SLOT_LABEL: Record<string, string> = {
+  '0930': '0930 - 1000',
+  '1130': '1130 - 1200',
+  '1330': '1330 - 1400',
+  RETURNS: 'Returns',
+  WAITLIST: 'Wait List',
+  BREAKDOWN: 'Breakdown',
+};
 
 let socket: Socket | null = null;
 
@@ -33,13 +55,25 @@ function getSocket(): Socket {
  */
 export function useSocketEvents() {
   const queryClient = useQueryClient();
+  const { data: meData } = useQuery<{ success: boolean; data?: { id?: number; email?: string }; user?: { id?: number; email?: string } }>({
+    queryKey: ['auth-me'],
+    queryFn: async () => {
+      const res = await fetch('/api/auth/me');
+      if (!res.ok) throw new Error('Failed');
+      return res.json();
+    },
+    staleTime: 5 * 60_000,
+  });
+  const selfId = meData?.data?.id ?? meData?.user?.id;
 
   useEffect(() => {
     const s = getSocket();
 
-    s.on('breakdown:new', () => {
+    s.on('breakdown:new', (payload: { id?: string }) => {
+      if (payload?.id) markFresh('breakdown', payload.id, 'breakdown');
       queryClient.invalidateQueries({ queryKey: ['command-center'] });
       queryClient.invalidateQueries({ queryKey: ['breakdowns'] });
+      queryClient.invalidateQueries({ queryKey: ['breakdowns-open'] });
     });
 
     s.on('breakdown:updated', () => {
@@ -76,6 +110,33 @@ export function useSocketEvents() {
       queryClient.invalidateQueries({ queryKey: ['fleet'] });
     });
 
+    s.on('detailing:added', (payload: DetailingAddedPayload) => {
+      if (payload?.id) {
+        const tone = payload.effectiveSlot === 'WAITLIST' ? 'waitlist' : 'slot';
+        markFresh('detailing', payload.id, tone);
+      }
+      queryClient.invalidateQueries({ queryKey: ['detailing'] });
+      queryClient.invalidateQueries({ queryKey: ['detailing-waitlist'] });
+      queryClient.invalidateQueries({ queryKey: ['command-center'] });
+
+      // Skip echo for the user who triggered it
+      if (selfId && payload.addedById === selfId) return;
+
+      const vehicle = payload.vehicleNumber || 'New job';
+      const slotLabel = SLOT_LABEL[payload.effectiveSlot] || payload.effectiveSlot;
+      const waitlistSuffix = payload.movedToWaitlist ? ' (slot full — moved to Wait List)' : '';
+      toast.info(
+        `${payload.addedBy} added ${vehicle} → ${slotLabel}${waitlistSuffix}`,
+        4000,
+      );
+    });
+
+    s.on('runner:update', (payload: { jobId: string; token: string; status: string; createdAt: string }) => {
+      queryClient.invalidateQueries({ queryKey: ['runner-tokens', payload.jobId] });
+      queryClient.invalidateQueries({ queryKey: ['runner-tokens'] }); // broader match
+      queryClient.invalidateQueries({ queryKey: ['detailing'] });     // runner_status reflected in main list
+    });
+
     return () => {
       s.off('breakdown:new');
       s.off('breakdown:updated');
@@ -84,6 +145,8 @@ export function useSocketEvents() {
       s.off('job:updated');
       s.off('workshop:updated');
       s.off('fleet:updated');
+      s.off('detailing:added');
+      s.off('runner:update');
     };
-  }, [queryClient]);
+  }, [queryClient, selfId]);
 }

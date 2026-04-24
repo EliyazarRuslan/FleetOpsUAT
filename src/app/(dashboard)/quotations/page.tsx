@@ -152,7 +152,7 @@ export default function QuotationsPage() {
   };
 
   return (
-    <div className="space-y-5 animate-fade-in page-container">
+    <div className="space-y-5 animate-fade-in page-container-fluid">
       <PageHeader
         eyebrow="Finance"
         title="Quotations"
@@ -217,26 +217,26 @@ export default function QuotationsPage() {
         />
       ) : (
         <>
-          {/* Desktop table */}
-          <div className="hidden md:block bg-white rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03]">
+          {/* Desktop table — gold list-page header band */}
+          <div className="crm-list-table hidden md:block bg-white rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03]">
             <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-neutral-100 bg-neutral-50/80">
-                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Ref</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Customer</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Vehicle</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">WO#</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Items</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Total</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Status</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Created</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold text-neutral-400 uppercase tracking-wider">Actions</th>
+                <tr className="border-b border-neutral-100">
+                  <th className="label-th px-4 py-3 text-left">Ref</th>
+                  <th className="label-th px-4 py-3 text-left">Customer</th>
+                  <th className="label-th px-4 py-3 text-left">Vehicle</th>
+                  <th className="label-th px-4 py-3 text-left">WO#</th>
+                  <th className="label-th px-4 py-3 text-left">Items</th>
+                  <th className="label-th px-4 py-3 text-left">Total</th>
+                  <th className="label-th px-4 py-3 text-left">Status</th>
+                  <th className="label-th px-4 py-3 text-left">Created</th>
+                  <th className="label-th px-4 py-3 text-left">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {quotations.map(q => (
-                  <tr key={q.id} className="border-b border-neutral-50 hover:bg-neutral-50/60 transition-colors">
+                  <tr key={q.id} className="border-b border-neutral-50 hover:bg-amber-50/30 transition-colors">
                     <td className="px-4 py-3 font-bold text-primary">{q.quotation_ref}</td>
                     <td className="px-4 py-3 text-neutral-700 font-medium">{q.customer_name || '-'}</td>
                     <td className="px-4 py-3 text-neutral-600">{q.vehicle_regno || '-'}</td>

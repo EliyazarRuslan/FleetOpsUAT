@@ -67,7 +67,7 @@ export default function ResponsiveTable<T extends Record<string, unknown>>({
             ))}
           </div>
         ) : data.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-neutral-200 px-4 py-12 text-center text-[15px] font-medium text-neutral-500">
+          <div className="bg-white rounded-2xl border border-neutral-200 px-4 py-12 text-center text-sm font-medium text-neutral-500">
             {emptyMessage}
           </div>
         ) : (
@@ -92,24 +92,24 @@ export default function ResponsiveTable<T extends Record<string, unknown>>({
         {/* Mobile pagination */}
         {pagination && pagination.total > 0 && (
           <div className="flex items-center justify-between mt-3 px-1">
-            <p className="text-[13px] font-medium text-neutral-500">
+            <p className="text-sm font-medium text-neutral-500">
               {startItem}–{endItem} of {pagination.total}
             </p>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => pagination.onPageChange(pagination.page - 1)}
                 disabled={pagination.page <= 1}
-                className="px-3 py-1.5 text-[13px] font-bold rounded-lg border border-neutral-300 text-neutral-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                className="px-3 py-1.5 text-sm font-bold rounded-lg border border-neutral-300 text-neutral-600 disabled:opacity-30 disabled:cursor-not-allowed"
               >
                 Prev
               </button>
-              <span className="text-[13px] font-medium text-neutral-500">
+              <span className="text-sm font-medium text-neutral-500">
                 {pagination.page}/{totalPages}
               </span>
               <button
                 onClick={() => pagination.onPageChange(pagination.page + 1)}
                 disabled={pagination.page >= totalPages}
-                className="px-3 py-1.5 text-[13px] font-bold rounded-lg border border-neutral-300 text-neutral-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                className="px-3 py-1.5 text-sm font-bold rounded-lg border border-neutral-300 text-neutral-600 disabled:opacity-30 disabled:cursor-not-allowed"
               >
                 Next
               </button>

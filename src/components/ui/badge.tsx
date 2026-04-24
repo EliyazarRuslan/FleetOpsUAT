@@ -31,9 +31,12 @@ const variantClasses: Record<BadgeVariant, string> = {
   destructive: 'bg-red-100 text-red-800',
 };
 
+// Height parity with StatusBadge:
+//   sm → 20px (h-5)  matches StatusBadge `sm`
+//   md → 24px (h-6)  matches StatusBadge `md`
 const sizeClasses: Record<BadgeSize, string> = {
-  sm: 'text-xs',
-  md: 'text-sm px-2.5 py-1',
+  sm: 'h-5 px-2 text-xs',
+  md: 'h-6 px-2.5 text-xs',
 };
 
 export default function Badge({

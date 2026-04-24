@@ -70,14 +70,13 @@ export default function LoginPage() {
   return (
     <div className="w-full animate-fade-in">
       <div className="mb-8 lg:mb-10">
-        <div className="mb-6 flex h-10 w-10 items-center justify-center rounded-xl bg-charcoal lg:hidden">
-          <svg className="h-5 w-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6" />
-          </svg>
+        <div className="font-display mb-6 flex h-10 w-10 items-center justify-center rounded-sm bg-[var(--color-primary)] text-sm font-black text-black lg:hidden">
+          GB
         </div>
-        <p className="label-eyebrow">FleetOps</p>
-        <h1 className="mt-2 text-2xl sm:text-3xl font-semibold tracking-tight text-charcoal">Sign in</h1>
-        <p className="mt-2 text-sm text-neutral-500">Use your Goldbell credentials to continue.</p>
+        <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">Goldbell · FleetOps</p>
+        <h1 className="font-display mt-2 text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--color-neutral-700)]">Sign in</h1>
+        <div className="mt-3 h-[2px] w-12 bg-[var(--color-primary)]" />
+        <p className="mt-4 text-sm text-neutral-500">Use your Goldbell credentials to continue.</p>
       </div>
 
       {error && (
@@ -86,20 +85,23 @@ export default function LoginPage() {
         </div>
       )}
 
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="lg"
         onClick={handleSso}
         disabled={ssoLoading || loading}
-        className="mb-4 flex w-full items-center justify-center gap-3 rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-sm font-medium text-charcoal shadow-sm transition-colors hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-60"
+        icon={
+          <svg className="h-4 w-4" viewBox="0 0 21 21" aria-hidden="true">
+            <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+            <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+            <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+            <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+          </svg>
+        }
+        className="mb-4 w-full justify-center"
       >
-        <svg className="h-4 w-4" viewBox="0 0 21 21" aria-hidden="true">
-          <rect x="1" y="1" width="9" height="9" fill="#f25022" />
-          <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
-          <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
-          <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
-        </svg>
         {ssoLoading ? 'Redirecting…' : 'Sign in with Microsoft'}
-      </button>
+      </Button>
 
       <div className="mb-4 flex items-center gap-3 text-xs uppercase tracking-wider text-neutral-400">
         <span className="h-px flex-1 bg-neutral-200" />
@@ -157,6 +159,8 @@ export default function LoginPage() {
 
         <Button
           type="submit"
+          variant="accent"
+          size="lg"
           loading={loading}
           className="w-full justify-center"
         >

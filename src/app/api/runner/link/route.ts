@@ -1,0 +1,155 @@
+import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+import { getUserFromRequest } from '@/lib/auth';
+import { getPool, sql } from '@/lib/db';
+import { getDb } from '@/server/db';
+import type { Role } from '@/types/auth';
+
+const ALLOWED_ROLES: Role[] = [
+  'super_admin',
+  'branch_manager',
+  'customer_service',
+  'rental_officer',
+  'traffic_controller',
+  'cce',
+];
+
+const linkSchema = z.object({
+  jobId: z.string().min(1).max(100),
+  jobType: z.enum(['DETAILING', 'BREAKDOWN']).default('DETAILING'),
+  runnerName: z.string().max(100).optional(),
+  runnerPhone: z.string().max(32).optional(),
+  pin: z
+    .string()
+    .regex(/^\d{4}$/u, 'PIN must be 4 digits')
+    .optional(),
+});
+
+function generatePin(): string {
+  // 4 digit numeric, leading zeros allowed
+  const n = crypto.randomInt(0, 10_000);
+  return n.toString().padStart(4, '0');
+}
+
+function generateToken(): string {
+  return crypto.randomBytes(32).toString('base64url');
+}
+
+function resolveBaseUrl(): string {
+  const envUrl = process.env.NEXT_PUBLIC_APP_URL;
+  if (envUrl && envUrl.trim().length > 0) {
+    return envUrl.replace(/\/+$/u, '');
+  }
+  return 'https://portal.goldbell.com.sg:4010';
+}
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: 'Not authenticated' },
+        { status: 401 },
+      );
+    }
+    if (!ALLOWED_ROLES.includes(user.role)) {
+      return NextResponse.json(
+        { success: false, error: 'Insufficient permissions' },
+        { status: 403 },
+      );
+    }
+
+    const body = await request.json().catch(() => null);
+    const parsed = linkSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid request' },
+        { status: 400 },
+      );
+    }
+
+    const { jobId, jobType, runnerName, runnerPhone, pin: suppliedPin } = parsed.data;
+
+    const pool = await getPool();
+
+    // Validate job existence + pick the right sequence for the job ref.
+    let seqSql: string;
+    let prefix: string;
+    if (jobType === 'DETAILING') {
+      const jobResult = await pool
+        .request()
+        .input('id', sql.VarChar(100), jobId)
+        .query('SELECT TOP 1 id FROM fc_detailing_jobs WHERE id = @id');
+      if (jobResult.recordset.length === 0) {
+        return NextResponse.json(
+          { success: false, error: 'Detailing job not found' },
+          { status: 404 },
+        );
+      }
+      seqSql = 'SELECT NEXT VALUE FOR seq_crsvc_job_ref AS next';
+      prefix = 'CRSVC';
+    } else {
+      // BREAKDOWN — validate via Prisma.
+      const db = getDb();
+      const brk = await db.breakdownCase.findUnique({
+        where: { id: jobId },
+        select: { id: true },
+      });
+      if (!brk) {
+        return NextResponse.json(
+          { success: false, error: 'Breakdown case not found' },
+          { status: 404 },
+        );
+      }
+      seqSql = 'SELECT NEXT VALUE FOR seq_crbd_job_ref AS next';
+      prefix = 'CRBD';
+    }
+
+    const token = generateToken();
+    const pin = suppliedPin ?? generatePin();
+    const pinHash = await bcrypt.hash(pin, 10);
+
+    const seqResult = await pool.request().query<{ next: number }>(seqSql);
+    const seqNum = seqResult.recordset[0]?.next ?? 1;
+    const jobRef = `${prefix}${String(seqNum).padStart(5, '0')}`;
+
+    await pool
+      .request()
+      .input('token', sql.VarChar(100), token)
+      .input('job_id', sql.NVarChar(100), jobId)
+      .input('job_type', sql.VarChar(20), jobType)
+      .input('runner_name', sql.NVarChar(100), runnerName ?? null)
+      .input('runner_phone', sql.VarChar(32), runnerPhone ?? null)
+      .input('pin_hash', sql.VarChar(100), pinHash)
+      .input('created_by', sql.Int, user.userId)
+      .input('job_ref', sql.VarChar(20), jobRef)
+      .query(`
+        INSERT INTO fc_runner_tokens (
+          token, job_id, job_type, runner_name, runner_phone, pin_hash,
+          created_by, job_ref, created_at, expires_at, submissions
+        )
+        VALUES (
+          @token, @job_id, @job_type, @runner_name, @runner_phone, @pin_hash,
+          @created_by, @job_ref, SYSUTCDATETIME(), DATEADD(HOUR, 48, SYSUTCDATETIME()), 0
+        )
+      `);
+
+    const base = resolveBaseUrl();
+    const url = `${base}/j/${jobRef}`;
+
+    return NextResponse.json({
+      success: true,
+      data: { token, pin, url, jobRef },
+    });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: err instanceof Error ? err.message : 'Failed to create runner link',
+      },
+      { status: 500 },
+    );
+  }
+}

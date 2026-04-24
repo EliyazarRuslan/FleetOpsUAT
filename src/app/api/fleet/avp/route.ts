@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
       SELECT t.id, t.vehicle_number, t.customer, t.avp_due_date, t.days_to_due,
              t.veta_install_date, t.cce, t.action, t.remarks, v.model
       FROM fc_avp_records t
-      LEFT JOIN vehicles v ON v.id = t.vehicle_id
+      LEFT JOIN fc_fleet_listing v ON v.vehicle_no = t.vehicle_number
       ORDER BY t.id
     `);
 
@@ -91,7 +91,7 @@ export async function PATCH(request: NextRequest) {
         SELECT t.id, t.vehicle_number, t.customer, t.avp_due_date, t.days_to_due,
                t.veta_install_date, t.cce, t.action, t.remarks, v.model
         FROM fc_avp_records t
-        LEFT JOIN vehicles v ON v.id = t.vehicle_id
+        LEFT JOIN fc_fleet_listing v ON v.vehicle_no = t.vehicle_number
         WHERE t.id = @id
       `);
 

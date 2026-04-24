@@ -1,0 +1,316 @@
+'use client';
+
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { RUNNER_STATUS_LABEL, type RunnerStatus } from '@/lib/runnerHelpers';
+
+interface TimelineEvent {
+  // API contract from /api/runner/tokens returns snake→camel mapped rows.
+  eventType: string;
+  createdAt: string;
+  status?: RunnerStatus | null;
+  remarks?: string | null;
+  photoUrl?: string | null;
+}
+
+interface RunnerToken {
+  token: string;
+  runnerName: string | null;
+  runnerPhone: string | null;
+  createdAt: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  submissions: number;
+  currentStatus: RunnerStatus | null;
+  events: TimelineEvent[];
+}
+
+interface TokensResponse {
+  success: boolean;
+  data?: RunnerToken[];
+  error?: string;
+}
+
+interface Props {
+  jobId: string;
+}
+
+/**
+ * Manager-side progress feed. Subscribes to the `runner-tokens` query
+ * that Track Echo invalidates when a `runner:update` socket event fires.
+ * Also polls every 15s + on focus as a safety net.
+ */
+export default function RunnerTimeline({ jobId }: Props) {
+  const query = useQuery<TokensResponse>({
+    queryKey: ['runner-tokens', jobId],
+    queryFn: async () => {
+      const res = await fetch(`/api/runner/tokens?jobId=${encodeURIComponent(jobId)}`);
+      if (!res.ok) throw new Error('Failed to load runner tokens');
+      return res.json();
+    },
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
+    staleTime: 5_000,
+  });
+
+  if (query.isLoading) {
+    return <SkeletonRow />;
+  }
+
+  if (query.isError) {
+    return (
+      <div className="rounded-lg border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]">
+        Could not load runner timeline.
+        <button
+          type="button"
+          onClick={() => query.refetch()}
+          className="interactive ml-2 rounded-sm border border-[var(--color-gb-alert)]/40 bg-white px-1.5 py-0.5 font-semibold text-[var(--color-gb-alert)] hover:bg-white/80"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const tokens = query.data?.data ?? [];
+  if (tokens.length === 0) {
+    return <EmptyState />;
+  }
+
+  // Newest first for operator scanning.
+  const sorted = [...tokens].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+
+  return (
+    <div className="space-y-3">
+      {sorted.map((t) => (
+        <TokenCard key={t.token} token={t} />
+      ))}
+    </div>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="rounded-lg border border-dashed border-neutral-200 bg-neutral-50 px-4 py-6 text-center">
+      <p className="font-display text-sm font-semibold text-neutral-500">No runner links sent yet</p>
+      <p className="mt-1 text-[11px] text-neutral-400">
+        Press SEND beside Pick Up By to hand this job to a runner.
+      </p>
+    </div>
+  );
+}
+
+function SkeletonRow() {
+  return (
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50/60 px-4 py-3">
+      <div className="h-3 w-40 animate-pulse rounded bg-neutral-200" />
+      <div className="mt-2 h-2.5 w-24 animate-pulse rounded bg-neutral-200/80" />
+    </div>
+  );
+}
+
+function TokenCard({ token }: { token: RunnerToken }) {
+  const isActive = !token.revokedAt && !isExpired(token.expiresAt);
+  const status = token.currentStatus;
+  const events = [...(token.events ?? [])].sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+  );
+  // Collapsed by default if more than 3 events OR status is DELIVERED.
+  const defaultCollapsed = events.length > 3 || status === 'DELIVERED';
+  const [collapsed, setCollapsed] = useState<boolean>(defaultCollapsed);
+  const latestEvent = events[events.length - 1];
+
+  const headerId = `runner-timeline-header-${token.token}`;
+  const bodyId = `runner-timeline-body-${token.token}`;
+
+  return (
+    <article className="overflow-hidden rounded-lg border border-neutral-200 bg-white">
+      <button
+        type="button"
+        id={headerId}
+        aria-controls={bodyId}
+        aria-expanded={!collapsed}
+        onClick={() => setCollapsed((c) => !c)}
+        className="interactive flex w-full flex-wrap items-center gap-2 border-b border-neutral-100 bg-neutral-50/60 px-3 py-2 text-left hover:bg-neutral-100/60"
+      >
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-sm font-bold tracking-tight text-charcoal truncate">
+            {token.runnerName || 'Unnamed runner'}
+          </p>
+          {token.runnerPhone && (
+            <p className="font-mono text-[11px] text-neutral-500">{token.runnerPhone}</p>
+          )}
+        </div>
+        <StatusPill status={status} active={isActive} />
+        <svg
+          aria-hidden
+          className={`ml-1 h-4 w-4 shrink-0 text-neutral-400 transition-transform ${collapsed ? '' : 'rotate-180'}`}
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2}
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+        </svg>
+      </button>
+
+      <div id={bodyId} role="region" aria-labelledby={headerId}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[11px] text-neutral-500">
+          <MetaPill label="Created">{formatRelative(token.createdAt)}</MetaPill>
+          {token.expiresAt && (
+            <MetaPill label={isExpired(token.expiresAt) ? 'Expired' : 'Expires'}>
+              {formatRelative(token.expiresAt)}
+            </MetaPill>
+          )}
+          {token.revokedAt && (
+            <span className="rounded-sm bg-[var(--color-gb-alert-soft)] px-1.5 py-0.5 font-semibold uppercase tracking-label text-[var(--color-gb-alert)]">
+              Revoked
+            </span>
+          )}
+          <MetaPill label="Updates">{token.submissions}</MetaPill>
+          {collapsed && latestEvent && (
+            <MetaPill label="Latest">
+              {eventLabel(latestEvent)} · {formatRelative(latestEvent.createdAt)}
+            </MetaPill>
+          )}
+        </div>
+
+        {!collapsed && (
+          events.length > 0 ? (
+            <ol className="relative space-y-2 border-t border-neutral-100 px-3 py-3 pl-8">
+              <span
+                aria-hidden="true"
+                className="absolute left-4 top-3 bottom-3 w-px bg-neutral-200"
+              />
+              {events.map((ev, i) => (
+                <TimelineRow key={`${ev.eventType}-${ev.createdAt}-${i}`} event={ev} />
+              ))}
+            </ol>
+          ) : (
+            <div className="px-3 py-3 text-[11px] italic text-neutral-400">
+              Awaiting runner check-in…
+            </div>
+          )
+        )}
+      </div>
+    </article>
+  );
+}
+
+function MetaPill({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-baseline gap-1">
+      <span className="font-semibold uppercase tracking-label text-neutral-400">{label}</span>
+      <span className="font-mono text-neutral-600">{children}</span>
+    </span>
+  );
+}
+
+function StatusPill({ status, active }: { status: RunnerStatus | null; active: boolean }) {
+  if (!active) {
+    return (
+      <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-label text-neutral-600">
+        Inactive
+      </span>
+    );
+  }
+  if (!status) {
+    return (
+      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-label text-neutral-500">
+        Pending
+      </span>
+    );
+  }
+  const tone = STATUS_TONE[status];
+  return (
+    <span
+      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-label ${tone}`}
+    >
+      {RUNNER_STATUS_LABEL[status]}
+    </span>
+  );
+}
+
+const STATUS_TONE: Record<RunnerStatus, string> = {
+  TO_START: 'bg-neutral-100 text-neutral-700',
+  EN_ROUTE: 'bg-sky-100 text-sky-700',
+  PICKED_UP: 'bg-amber-100 text-amber-800',
+  DELIVERED: 'bg-emerald-100 text-emerald-700',
+  ISSUE: 'bg-[var(--color-gb-alert-soft)] text-[var(--color-gb-alert)]',
+};
+
+function TimelineRow({ event }: { event: TimelineEvent }) {
+  const label = eventLabel(event);
+  return (
+    <li className="relative text-xs">
+      <span
+        aria-hidden="true"
+        className="absolute -left-[1.05rem] top-1.5 h-2 w-2 rounded-full bg-[var(--color-primary)] ring-2 ring-white"
+      />
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <span className="font-semibold text-charcoal">{label}</span>
+        {event.remarks && <span className="text-neutral-500">· {event.remarks}</span>}
+      </div>
+      <p className="font-mono text-[10px] uppercase tracking-label text-neutral-400">
+        {formatRelative(event.createdAt)} · {formatAbsolute(event.createdAt)}
+      </p>
+    </li>
+  );
+}
+
+function eventLabel(event: TimelineEvent): string {
+  switch (event.eventType) {
+    case 'VIEWED':
+      return 'Link opened';
+    case 'VERIFIED':
+      return 'PIN verified';
+    case 'STATUS_CHANGE':
+      return event.status
+        ? `Status → ${RUNNER_STATUS_LABEL[event.status] ?? event.status}`
+        : 'Status updated';
+    case 'NOTE':
+      return 'Note added';
+    case 'REVOKED':
+      return 'Link revoked';
+    default:
+      return event.eventType.replace(/_/g, ' ').toLowerCase();
+  }
+}
+
+function isExpired(iso: string | null | undefined): boolean {
+  if (!iso) return false;
+  return new Date(iso).getTime() < Date.now();
+}
+
+function formatAbsolute(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-SG', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function formatRelative(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const diffMs = d.getTime() - Date.now();
+  const abs = Math.abs(diffMs);
+  const units: { limit: number; divisor: number; unit: Intl.RelativeTimeFormatUnit }[] = [
+    { limit: 60_000, divisor: 1_000, unit: 'second' },
+    { limit: 3_600_000, divisor: 60_000, unit: 'minute' },
+    { limit: 86_400_000, divisor: 3_600_000, unit: 'hour' },
+    { limit: 604_800_000, divisor: 86_400_000, unit: 'day' },
+    { limit: 2_629_800_000, divisor: 604_800_000, unit: 'week' },
+    { limit: Infinity, divisor: 2_629_800_000, unit: 'month' },
+  ];
+  const entry = units.find((u) => abs < u.limit);
+  if (!entry) return '';
+  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  return rtf.format(Math.round(diffMs / entry.divisor), entry.unit);
+}

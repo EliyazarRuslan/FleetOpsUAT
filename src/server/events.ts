@@ -32,3 +32,25 @@ export function pushWorkshopUpdated(data: { id: string; vehicleNumber: string; s
 export function pushFleetUpdated(data: { vehicleId: string }) {
   emitEvent('fleet:updated', data);
 }
+
+export function pushDetailingAdded(data: {
+  id: string;
+  vehicleNumber: string | null;
+  timeSlot: string;
+  effectiveSlot: string;
+  movedToWaitlist: boolean;
+  addedBy: string;
+  addedById: number;
+  date: string;
+}) {
+  emitEvent('detailing:added', data);
+}
+
+export function pushRunnerUpdate(data: {
+  jobId: string;
+  token: string;
+  status: string;
+  createdAt: string;
+}) {
+  emitEvent('runner:update', data);
+}

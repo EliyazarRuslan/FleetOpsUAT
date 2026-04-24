@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useOverlay } from '@/components/providers/OverlayProvider';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -11,7 +12,25 @@ const STORAGE_KEY = 'fleetops:chat-history';
 const MAX_HISTORY = 40;
 
 export default function ChatBubble() {
+  const { activeOverlay, setActiveOverlay } = useOverlay();
   const [open, setOpen] = useState(false);
+
+  // Close chat when another overlay becomes active
+  useEffect(() => {
+    if (open && activeOverlay !== 'chat') setOpen(false);
+  }, [activeOverlay, open]);
+
+  const toggleOpen = () => {
+    setOpen((v) => {
+      const next = !v;
+      setActiveOverlay(next ? 'chat' : null);
+      return next;
+    });
+  };
+  const closeChat = () => {
+    setOpen(false);
+    setActiveOverlay(null);
+  };
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -91,7 +110,7 @@ export default function ChatBubble() {
       {/* Floating trigger — respects iOS safe-area insets */}
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggleOpen}
         aria-label={open ? 'Close assistant' : 'Open assistant'}
         aria-expanded={open}
         style={{
@@ -122,7 +141,7 @@ export default function ChatBubble() {
           {/* Header */}
           <div className="flex items-center justify-between border-b border-neutral-100 bg-neutral-50 px-4 py-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-primary">FleetOps</p>
+              <p className="text-xs font-bold uppercase tracking-eyebrow text-primary">FleetOps</p>
               <p className="text-sm font-semibold text-charcoal">Assistant</p>
             </div>
             <div className="flex items-center gap-1">
@@ -130,16 +149,16 @@ export default function ChatBubble() {
                 type="button"
                 onClick={clearHistory}
                 disabled={messages.length === 0}
-                className="rounded-md px-2 py-1 text-xs font-medium text-neutral-500 hover:bg-neutral-100 disabled:opacity-40"
+                className="interactive rounded-md px-2 py-1 text-xs font-medium text-neutral-500 hover:bg-neutral-100 disabled:opacity-40"
                 title="Clear history"
               >
                 Clear
               </button>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={closeChat}
                 aria-label="Close"
-                className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100"
+                className="interactive rounded-md p-1 text-neutral-500 hover:bg-neutral-100"
               >
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -222,7 +241,7 @@ export default function ChatBubble() {
                 onClick={() => void send()}
                 disabled={isSending || input.trim().length === 0}
                 aria-label="Send message"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-charcoal text-white transition-opacity hover:opacity-90 disabled:opacity-40"
+                className="interactive flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-charcoal text-white transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />

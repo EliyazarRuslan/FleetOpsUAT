@@ -4,6 +4,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useCallback, useRef, useEffect, Fragment } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
+import Spinner from '@/components/ui/spinner';
+import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
+import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 
 interface AccidentRow { id: string; [key: string]: unknown; }
 interface AccidentResponse { success: boolean; data: AccidentRow[]; }
@@ -38,7 +41,7 @@ function EditCell({ value, rowId, field, onSave }: { value: string; rowId: strin
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => { if (editing) ref.current?.focus(); }, [editing]);
   const commit = useCallback(() => { if (draft.trim() !== value.trim()) onSave(rowId, field, draft.trim()); setEditing(false); }, [draft, value, rowId, field, onSave]);
-  if (!editing) return <span className="cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-xs" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300">—</span>}</span>;
+  if (!editing) return <button type="button" aria-label={`Edit ${field}`} title="Click to edit" className="interactive cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-xs text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300">—</span>}</button>;
   return <input ref={ref} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
 }
 
@@ -48,7 +51,7 @@ function EditArea({ value, rowId, field, onSave }: { value: string; rowId: strin
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (editing) ref.current?.focus(); }, [editing]);
   const commit = useCallback(() => { if (draft.trim() !== value.trim()) onSave(rowId, field, draft.trim()); setEditing(false); }, [draft, value, rowId, field, onSave]);
-  if (!editing) return <div className="cursor-pointer rounded px-1 py-0.5 text-xs text-neutral-700 whitespace-pre-wrap break-words min-h-[1.2rem] hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300 italic">—</span>}</div>;
+  if (!editing) return <button type="button" aria-label={`Edit ${field}`} title="Click to edit" className="interactive cursor-pointer rounded px-1 py-0.5 text-xs text-neutral-700 whitespace-pre-wrap break-words min-h-[1.2rem] w-full text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300 italic">—</span>}</button>;
   return <textarea ref={ref} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} rows={2} className="w-full rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400 resize-y" />;
 }
 
@@ -56,6 +59,15 @@ function InfoCell({ label, value }: { label: string; value: unknown }) {
   const v = String(value ?? '');
   if (!v) return null;
   return <div><span className="text-xs text-neutral-500">{label}</span><p className="text-xs text-neutral-700 mt-0.5 whitespace-pre-wrap break-words">{v}</p></div>;
+}
+
+// Claim-type → semantic tone mapping. Keeps the decal palette consistent with
+// the global status-token set (StatusBadge backs all callers).
+function claimTypeTone(claim: string): StatusTone {
+  if (claim === 'R') return 'info';
+  if (claim === 'TP') return 'warning';
+  if (claim.includes('NC')) return 'danger';
+  return 'neutral';
 }
 
 export default function AccidentsTab() {
@@ -115,7 +127,7 @@ export default function AccidentsTab() {
     grouped.push({ name, shortName: SECTION_SHORT[name] || name, rows });
   }
 
-  if (isLoading) return <div className="flex items-center justify-center py-16"><div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" /></div>;
+  if (isLoading) return <div className="flex items-center justify-center py-16"><Spinner size="sm" /></div>;
   if (isError) return <div className="p-4"><EmptyState tone="error" title="Failed to load" /></div>;
   if (allItems.length === 0) return <div className="p-4"><EmptyState title="No accident cases" /></div>;
 
@@ -134,17 +146,17 @@ export default function AccidentsTab() {
       {/* Add Form */}
       {showAdd && <AddAccidentForm onClose={() => setShowAdd(false)} onCreated={() => { setShowAdd(false); queryClient.invalidateQueries({ queryKey: ['fleet-accidents'] }); }} />}
 
-      {/* Table with sections */}
-      <div className="overflow-x-auto">
+      {/* Table with sections — gold list-page header band */}
+      <div className="crm-list-table overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
-            <tr className="bg-neutral-50/80">
-              <th className="px-3 py-2 text-left label-th w-28">Vehicle</th>
-              <th className="px-3 py-2 text-left label-th">Acc No</th>
-              <th className="px-3 py-2 text-left label-th">CCE</th>
-              <th className="px-3 py-2 text-left label-th">Claim</th>
-              <th className="px-3 py-2 text-left label-th">Description</th>
-              <th className="px-3 py-2 text-left label-th w-36">Move To</th>
+            <tr>
+              <th className="px-3 py-3 text-left label-th w-28">Vehicle</th>
+              <th className="px-3 py-3 text-left label-th">Acc No</th>
+              <th className="px-3 py-3 text-left label-th">CCE</th>
+              <th className="px-3 py-3 text-left label-th">Claim</th>
+              <th className="px-3 py-3 text-left label-th">Description</th>
+              <th className="px-3 py-3 text-left label-th w-36">Move To</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
@@ -166,22 +178,23 @@ export default function AccidentsTab() {
                       return (
                         <Fragment key={r.id}>
                           <tr className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`} onClick={() => setExpandedId(isExpanded ? null : r.id)}>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2.5">
                               <span className="flex items-center gap-1.5">
                                 <svg className={`h-3 w-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                                 <span className="font-bold text-charcoal">{s(r.vehicleNumber)}</span>
                               </span>
                             </td>
-                            <td className="px-3 py-2 text-neutral-600 font-mono">{s(r.accidentNo)}</td>
-                            <td className="px-3 py-2 text-neutral-700 font-medium">{s(r.cce)}</td>
-                            <td className="px-3 py-2">
-                              <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${s(r.claimType) === 'R' ? 'bg-blue-100 text-blue-700' : s(r.claimType) === 'TP' ? 'bg-amber-100 text-amber-700' : s(r.claimType).includes('NC') ? 'bg-red-100 text-red-700' : 'bg-neutral-100 text-neutral-600'}`}>{s(r.claimType) || '—'}</span>
+                            <td className="px-3 py-2.5 text-neutral-600 font-mono">{s(r.accidentNo)}</td>
+                            <td className="px-3 py-2.5 text-neutral-700 font-medium">{s(r.cce)}</td>
+                            <td className="px-3 py-2.5">
+                              <StatusBadge tone={claimTypeTone(s(r.claimType))} size="sm">{s(r.claimType) || '—'}</StatusBadge>
                             </td>
-                            <td className="px-3 py-2 text-neutral-600 max-w-[200px] truncate" title={s(r.description)}>{s(r.description) || '—'}</td>
-                            <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
+                            <td className="px-3 py-2.5 text-neutral-600 max-w-[200px] truncate" title={s(r.description)}>{s(r.description) || '—'}</td>
+                            <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                               <select
                                 value={s(r.section)}
                                 onChange={(e) => { void handleSectionChange(r, e.target.value); }}
+                                aria-label={`Change section for accident ${s(r.vehicleNumber) || s(r.accidentNo) || 'case'}`}
                                 className="h-7 w-full rounded-md border border-neutral-200 bg-white px-1 text-xs focus:border-charcoal focus:outline-none"
                               >
                                 {SECTIONS.map((sec) => <option key={sec} value={sec}>{SECTION_SHORT[sec] || sec}</option>)}
@@ -199,7 +212,7 @@ export default function AccidentsTab() {
                                     <span className="text-xs text-neutral-400">|</span>
                                     <span className="text-xs text-neutral-500">{s(r.customer)}</span>
                                     {s(r.daysInWs) && <span className={`ml-auto text-xs font-mono font-bold ${parseInt(s(r.daysInWs)) < 0 ? 'text-red-600' : 'text-neutral-600'}`}>{s(r.daysInWs)} days in WS</span>}
-                                    {s(r.mxStatus) && <span className="rounded px-2 py-0.5 text-xs font-semibold bg-blue-100 text-blue-700">{s(r.mxStatus)}</span>}
+                                    {s(r.mxStatus) && <StatusBadge tone="info" size="sm">{s(r.mxStatus)}</StatusBadge>}
                                   </div>
                                   <div className="grid gap-4 lg:grid-cols-2">
                                     <div className="space-y-4">
@@ -416,7 +429,7 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
     const payload = {
       vehicleNumber: vn,
       cce: cce.trim() || null,
-      salesperson: lookup?.salesperson ?? null,
+      salesperson: normalizeSalesperson(lookup?.salesperson) || null,
       customer: lookup?.customer ?? null,
       customerCode: lookup?.customerCode ?? null,
       thirdPartyExcess: parseNum(lookup?.thirdPartyExcess ?? null),
@@ -463,7 +476,7 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
               />
               {lookupLoading && (
                 <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 mt-[2px]">
-                  <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-neutral-400 border-t-transparent" aria-label="Looking up vehicle" />
+                  <Spinner size="sm" className="h-3 w-3" />
                 </span>
               )}
             </div>
@@ -484,7 +497,7 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
           <div>
             <label className="label-th">Salesperson</label>
             <input
-              value={lookup?.salesperson ?? ''}
+              value={normalizeSalesperson(lookup?.salesperson)}
               readOnly
               className={`mt-1 ${readOnlyCls}`}
               tabIndex={-1}

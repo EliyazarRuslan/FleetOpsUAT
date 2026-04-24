@@ -116,6 +116,12 @@ export async function GET(request: NextRequest) {
       keyManual: r.key_manual,
       keyPressRemote: r.key_press_remote,
       keyPressManual: r.key_press_manual,
+      keysTotal: r.keys_total,
+      keysHanded: r.keys_handed,
+      datePassKey: r.date_pass_key,
+      dateReturnKey: r.date_return_key,
+      keyRemarks: r.key_remarks,
+      keysMissing: Boolean(r.keys_missing),
       obuInstallBy: r.obu_install_by,
       servicingDueMonth: r.servicing_due_month,
       servicingDueYear: r.servicing_due_year,
@@ -160,6 +166,12 @@ const EDITABLE_FIELDS: Record<string, string> = {
   ltaDueDate: 'lta_due_date',
   avpDueDate: 'avp_due_date',
   servicingAppBooked: 'servicing_app_booked',
+  keysTotal: 'keys_total',
+  keysHanded: 'keys_handed',
+  datePassKey: 'date_pass_key',
+  dateReturnKey: 'date_return_key',
+  keyRemarks: 'key_remarks',
+  keysMissing: 'keys_missing',
 };
 
 export async function PATCH(request: NextRequest) {
@@ -181,6 +193,11 @@ export async function PATCH(request: NextRequest) {
     const req = pool.request();
     req.input('id', sql.VarChar(100), id);
 
+    // Keys revamp — numeric/date/bit cols need null-on-empty + typed binding.
+    const INT_KEYS = new Set(['keysTotal', 'keysHanded']);
+    const DATE_KEYS = new Set(['datePassKey', 'dateReturnKey']);
+    const BIT_KEYS = new Set(['keysMissing']);
+
     const setClauses: string[] = [];
     let pi = 0;
     for (const [key, value] of Object.entries(fields)) {
@@ -188,7 +205,20 @@ export async function PATCH(request: NextRequest) {
       if (!col) continue;
       const p = `p${pi++}`;
       setClauses.push(`${col} = @${p}`);
-      req.input(p, sql.NVarChar, value == null ? null : String(value));
+
+      const raw = value == null ? null : String(value).trim();
+      const isEmpty = raw === null || raw === '';
+
+      if (INT_KEYS.has(key)) {
+        const n = isEmpty ? null : parseInt(raw, 10);
+        req.input(p, sql.Int, Number.isFinite(n as number) ? (n as number) : null);
+      } else if (DATE_KEYS.has(key)) {
+        req.input(p, sql.Date, isEmpty ? null : raw);
+      } else if (BIT_KEYS.has(key)) {
+        req.input(p, sql.Bit, isEmpty ? 0 : raw === '1' || raw === 'true');
+      } else {
+        req.input(p, sql.NVarChar, isEmpty ? null : raw);
+      }
     }
 
     if (setClauses.length === 0) return NextResponse.json({ success: false, error: 'No valid fields' }, { status: 400 });

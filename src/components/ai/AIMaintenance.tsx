@@ -3,12 +3,20 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { SkeletonTable } from '@/components/ui/Skeleton';
+import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 
 interface MaintenanceItem {
   assetnum: string; gb_regno: string; description: string; status: string;
   score: number;
   factors: { daysSinceService: number; repairFrequency: number; vehicleAge: number; costRatio: number; openWOs: number; };
   recommendation: string;
+}
+
+function scoreTone(score: number): StatusTone {
+  if (score >= 70) return 'danger';
+  if (score >= 50) return 'warning';
+  if (score >= 30) return 'warning';
+  return 'success';
 }
 
 export default function AIMaintenance() {
@@ -18,13 +26,6 @@ export default function AIMaintenance() {
   useEffect(() => { fetch('/api/ai/maintenance').then(r => r.json()).then(d => { setItems(Array.isArray(d) ? d : []); setLoading(false); }).catch(() => setLoading(false)); }, []);
 
   if (loading) return <SkeletonTable rows={10} cols={7} />;
-
-  const getScoreColor = (score: number) => {
-    if (score >= 70) return 'bg-red-100 text-red-800';
-    if (score >= 50) return 'bg-orange-100 text-orange-800';
-    if (score >= 30) return 'bg-yellow-100 text-yellow-800';
-    return 'bg-green-100 text-green-800';
-  };
 
   const getScoreBar = (score: number) => {
     const color = score >= 70 ? 'bg-red-500' : score >= 50 ? 'bg-orange-500' : score >= 30 ? 'bg-yellow-500' : 'bg-green-500';
@@ -57,7 +58,7 @@ export default function AIMaintenance() {
                 <td className="px-4 py-3 truncate max-w-[200px]">{item.description}</td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${getScoreColor(item.score)}`}>{item.score}</span>
+                    <StatusBadge tone={scoreTone(item.score)} size="sm">{item.score}</StatusBadge>
                     {getScoreBar(item.score)}
                   </div>
                 </td>

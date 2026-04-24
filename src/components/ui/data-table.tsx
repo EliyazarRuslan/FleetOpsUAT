@@ -123,7 +123,7 @@ export default function DataTable<T extends Record<string, unknown>>({
                 <th
                   key={col.key}
                   className={cn(
-                    'px-4 py-3 text-left text-[13px] font-bold uppercase tracking-wide text-neutral-500',
+                    'label-th px-4 py-3 text-left',
                     col.sortable && 'cursor-pointer select-none hover:text-neutral-700',
                     col.className,
                   )}

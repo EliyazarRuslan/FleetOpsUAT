@@ -5,6 +5,7 @@ import { useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusMenu from '@/components/ui/StatusMenu';
+import StatusBadge from '@/components/ui/StatusBadge';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
 import Button from '@/components/ui/Button';
@@ -24,15 +25,8 @@ interface Booking {
   created_at: string;
 }
 
-function statusColor(status: string): string {
-  const s = status.toUpperCase();
-  if (s === 'CONFIRMED') return 'bg-emerald-100 text-emerald-700';
-  if (s === 'PENDING') return 'bg-amber-100 text-amber-700';
-  if (s === 'CANCELLED') return 'bg-red-100 text-red-700';
-  if (s === 'COMPLETED') return 'bg-sky-100 text-sky-700';
-  return 'bg-neutral-100 text-neutral-600';
-}
 
+// ── Page ──────────────────────────────────────────────────────
 export default function BookingsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [vehicleNumber, setVehicleNumber] = useState('');
@@ -95,13 +89,13 @@ export default function BookingsPage() {
       <PageHeader
         eyebrow="Bookings"
         title="Rental bookings"
-        description={`${bookings.length} bookings`}
+        description={isLoading ? 'Loading…' : `${bookings.length} booking${bookings.length === 1 ? '' : 's'}`}
         actions={
           <Button className="hidden sm:inline-flex" onClick={() => setShowCreate(true)}>+ New Booking</Button>
         }
       />
 
-      {/* Mobile primary CTA — full width, sticks just under the header */}
+      {/* Mobile primary CTA */}
       <div className="sm:hidden sticky top-[env(safe-area-inset-top,0px)] z-10 -mx-4 px-4 py-2 bg-white/90 backdrop-blur border-b border-neutral-100">
         <Button className="flex w-full justify-center" onClick={() => setShowCreate(true)}>+ New Booking</Button>
       </div>
@@ -143,10 +137,7 @@ export default function BookingsPage() {
       )}
 
       {isError && (
-        <div
-          role="alert"
-          className="flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
+        <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           <div className="min-w-0">
             <p className="font-semibold">Couldn&apos;t load bookings</p>
             <p className="mt-0.5 text-xs text-red-600/80">The bookings service is unavailable.</p>
@@ -158,7 +149,6 @@ export default function BookingsPage() {
       <div className="card overflow-hidden p-0">
         {isLoading ? (
           <>
-            {/* Desktop table skeleton */}
             <div className="hidden md:block" role="status" aria-busy="true" aria-label="Loading bookings">
               <div className="divide-y divide-neutral-100">
                 {Array.from({ length: 6 }).map((_, i) => (
@@ -172,7 +162,6 @@ export default function BookingsPage() {
                 ))}
               </div>
             </div>
-            {/* Mobile card skeleton */}
             <div className="md:hidden divide-y divide-neutral-100" role="status" aria-busy="true" aria-label="Loading bookings">
               {Array.from({ length: 5 }).map((_, i) => (
                 <div key={i} className="px-4 py-3 space-y-2">
@@ -189,25 +178,20 @@ export default function BookingsPage() {
             </div>
           </>
         ) : isError ? (
-          <EmptyState
-            tone="error"
-            title="Couldn't load bookings"
+          <EmptyState tone="error" title="Couldn't load bookings"
             description="The bookings service is unavailable."
-            action={
-              <Button variant="outline" onClick={() => refetch()}>
-                Retry
-              </Button>
-            }
-          />
+            action={<Button variant="outline" onClick={() => refetch()}>Retry</Button>} />
         ) : bookings.length === 0 ? (
           <EmptyState title="No bookings yet" description="Bookings from GBCR Platform will appear here once created." />
         ) : (
           <>
-            {/* Desktop / tablet table — compact at md, full at lg */}
-            <div className="hidden md:block overflow-x-auto">
+            {/* Desktop / tablet table — gold list-page header band.
+                 rt-scroll gives the shell an overflow shadow affordance and
+                 rt-sticky-first pins the vehicle plate column to the left. */}
+            <div className="crm-list-table hidden md:block rt-scroll rt-sticky-first">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-neutral-100 bg-neutral-50/50">
+                  <tr className="border-b border-neutral-100">
                     <th className="px-4 py-3 text-left label-th">Vehicle</th>
                     <th className="px-4 py-3 text-left label-th">Customer</th>
                     <th className="px-4 py-3 text-left label-th">Period</th>
@@ -219,7 +203,7 @@ export default function BookingsPage() {
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {bookings.map((b) => (
-                    <tr key={b.id} className="hover:bg-neutral-50/50 transition-colors">
+                    <tr key={b.id} className="hover:bg-amber-50/30 transition-colors">
                       <td className="px-4 py-3 font-semibold text-charcoal">{b.assetnum}</td>
                       <td className="px-4 py-3 text-neutral-600 max-w-[180px] lg:max-w-none">
                         <div className="font-medium truncate">{b.customer_name}</div>
@@ -235,7 +219,7 @@ export default function BookingsPage() {
                       <td className="px-4 py-3">
                         <StatusMenu
                           value={b.status}
-                          trigger={<span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusColor(b.status)}`}>{b.status}</span>}
+                          trigger={<StatusBadge status={b.status} size="sm" />}
                           options={BOOKING_TRANSITIONS[b.status] ?? []}
                           onSelect={(val) => statusMutation.mutate({ id: b.id, status: val })}
                           ariaLabel={`Booking status: ${b.status}`}
@@ -260,7 +244,7 @@ export default function BookingsPage() {
                     </div>
                     <StatusMenu
                       value={b.status}
-                      trigger={<span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusColor(b.status)}`}>{b.status}</span>}
+                      trigger={<StatusBadge status={b.status} size="sm" />}
                       options={BOOKING_TRANSITIONS[b.status] ?? []}
                       onSelect={(val) => statusMutation.mutate({ id: b.id, status: val })}
                       ariaLabel={`Booking status: ${b.status}`}

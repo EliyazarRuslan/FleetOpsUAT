@@ -5,7 +5,7 @@ import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Modal from '@/components/ui/modal';
 import FAB from '@/components/ui/fab';
-import { SkeletonTable } from '@/components/ui/Skeleton';
+import ResponsiveTable, { type ResponsiveColumn } from '@/components/ui/ResponsiveTable';
 import { formatCurrency } from '@/lib/utils';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
@@ -13,7 +13,8 @@ import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Field from '@/components/ui/Field';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import { toast } from '@/components/ui/Toast';
+import RunnerClaimsTab from '@/components/incentives/RunnerClaimsTab';
+import BreakdownClaimsTab from '@/components/incentives/BreakdownClaimsTab';
 
 interface Incentive {
   id: number;
@@ -37,7 +38,10 @@ interface Incentive {
 const STATUSES = ['pending_cce', 'approved', 'rejected', 'paid'];
 const INCENTIVE_TYPES = ['ccr', 'recovery', 'performance', 'other'];
 
+type Tab = 'incentives' | 'runner_claims' | 'breakdown_claims';
+
 export default function IncentivesPage() {
+  const [activeTab, setActiveTab] = useState<Tab>('incentives');
   const [incentives, setIncentives] = useState<Incentive[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
@@ -114,19 +118,181 @@ export default function IncentivesPage() {
 
   const formatStatus = (s: string) => s.replace(/_/g, ' ').toUpperCase();
 
+  const renderActions = (inc: Incentive) => {
+    if (inc.status === 'pending_cce') {
+      return (
+        <div className="flex gap-1.5">
+          <Button
+            variant="ghost"
+            size="compact"
+            onClick={() => requestStatusUpdate(inc.id, 'approved')}
+            className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+          >
+            Approve
+          </Button>
+          <Button
+            variant="ghost"
+            size="compact"
+            onClick={() => requestStatusUpdate(inc.id, 'rejected')}
+            className="bg-red-50 text-red-700 hover:bg-red-100"
+          >
+            Reject
+          </Button>
+        </div>
+      );
+    }
+    if (inc.status === 'approved') {
+      return (
+        <Button
+          variant="ghost"
+          size="compact"
+          onClick={() => requestStatusUpdate(inc.id, 'paid')}
+          className="bg-blue-50 text-blue-700 hover:bg-blue-100"
+        >
+          Mark Paid
+        </Button>
+      );
+    }
+    return null;
+  };
+
+  const columns: ResponsiveColumn<Incentive>[] = [
+    {
+      key: 'user',
+      header: 'User',
+      cell: (inc) => <span className="font-medium text-neutral-700">{inc.user_name}</span>,
+    },
+    {
+      key: 'type',
+      header: 'Type',
+      cell: (inc) => <span className="text-neutral-600">{formatType(inc.incentive_type)}</span>,
+      hideOnMd: true,
+    },
+    {
+      key: 'wo',
+      header: 'WO#',
+      cell: (inc) => (
+        <span className="font-mono text-xs text-neutral-600">{inc.wo_num || '-'}</span>
+      ),
+      hideOnMd: true,
+    },
+    {
+      key: 'amount',
+      header: 'Amount',
+      cell: (inc) => (
+        <span className="font-semibold text-neutral-700">{formatCurrency(inc.amount)}</span>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (inc) => <StatusBadge status={formatStatus(inc.status)} />,
+    },
+    {
+      key: 'period',
+      header: 'Period',
+      cell: (inc) => (
+        <span className="font-mono text-xs text-neutral-600">{inc.period_month || '-'}</span>
+      ),
+      hideOnMd: true,
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      cell: renderActions,
+    },
+  ];
+
+  const mobileCard = (inc: Incentive) => (
+    <div>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="font-bold text-neutral-900 text-sm">{inc.user_name}</p>
+          <p className="text-xs font-medium text-neutral-500 mt-0.5">
+            {formatType(inc.incentive_type)}
+            {inc.wo_num ? ` | WO: ${inc.wo_num}` : ''}
+          </p>
+        </div>
+        <StatusBadge status={formatStatus(inc.status)} />
+      </div>
+      <div className="mt-2 flex items-center justify-between">
+        <span className="text-sm font-bold text-neutral-900">{formatCurrency(inc.amount)}</span>
+        <span className="text-xs text-neutral-400">{inc.period_month || '-'}</span>
+      </div>
+      {inc.status === 'pending_cce' && (
+        <div className="mt-3 flex gap-2 border-t border-neutral-100 pt-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => requestStatusUpdate(inc.id, 'approved')}
+            className="flex-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+          >
+            Approve
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => requestStatusUpdate(inc.id, 'rejected')}
+            className="flex-1 bg-red-50 text-red-700 hover:bg-red-100"
+          >
+            Reject
+          </Button>
+        </div>
+      )}
+      {inc.status === 'approved' && (
+        <div className="mt-3 border-t border-neutral-100 pt-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => requestStatusUpdate(inc.id, 'paid')}
+            className="w-full bg-blue-50 text-blue-700 hover:bg-blue-100"
+          >
+            Mark Paid
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <div className="space-y-5 animate-fade-in page-container">
+    <div className="space-y-5 animate-fade-in page-container-fluid">
       <PageHeader
         eyebrow="Finance"
         title="Incentives"
-        description={`${pagination.total} record${pagination.total !== 1 ? 's' : ''}`}
+        description={
+          activeTab === 'incentives'
+            ? `${pagination.total} record${pagination.total !== 1 ? 's' : ''}`
+            : activeTab === 'runner_claims'
+              ? 'Runner claim approvals'
+              : 'Breakdown claim approvals'
+        }
         actions={
-          <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
-            New Incentive
-          </Button>
+          activeTab === 'incentives' ? (
+            <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
+              New Incentive
+            </Button>
+          ) : null
         }
       />
 
+      <div className="flex gap-1 border-b border-neutral-200">
+        <TabButton active={activeTab === 'incentives'} onClick={() => setActiveTab('incentives')}>
+          Incentives
+        </TabButton>
+        <TabButton active={activeTab === 'runner_claims'} onClick={() => setActiveTab('runner_claims')}>
+          Runner Claims
+        </TabButton>
+        <TabButton active={activeTab === 'breakdown_claims'} onClick={() => setActiveTab('breakdown_claims')}>
+          Breakdown Claims
+        </TabButton>
+      </div>
+
+      {activeTab === 'runner_claims' ? (
+        <RunnerClaimsTab />
+      ) : activeTab === 'breakdown_claims' ? (
+        <BreakdownClaimsTab />
+      ) : (
+      <>
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <StatCard title="Pending CCE" value={stats.pendingCce} icon="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" color="yellow" />
         <StatCard title="Approved" value={stats.approved} icon="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" color="green" />
@@ -164,122 +330,40 @@ export default function IncentivesPage() {
         />
       </div>
 
-      {loading ? <SkeletonTable rows={8} cols={7} /> : (
-        <>
-          {/* Desktop table */}
-          <div className="hidden md:block bg-white rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03]">
-            <table className="w-full text-[15px]">
-              <thead>
-                <tr className="border-b border-neutral-100 bg-neutral-50/80">
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">User</th>
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">Type</th>
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">WO#</th>
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">Amount</th>
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">Status</th>
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">Period</th>
-                  <th className="px-4 py-3 text-left text-[13px] font-bold text-neutral-400 uppercase tracking-wider">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {incentives.map(inc => (
-                  <tr key={inc.id} className="border-b border-neutral-50 hover:bg-neutral-50/60 transition-colors">
-                    <td className="px-4 py-3 text-neutral-700 font-medium">{inc.user_name}</td>
-                    <td className="px-4 py-3 text-neutral-600">{formatType(inc.incentive_type)}</td>
-                    <td className="px-4 py-3 text-neutral-600 font-mono text-[13px]">{inc.wo_num || '-'}</td>
-                    <td className="px-4 py-3 text-neutral-700 font-semibold">{formatCurrency(inc.amount)}</td>
-                    <td className="px-4 py-3"><StatusBadge status={formatStatus(inc.status)} /></td>
-                    <td className="px-4 py-3 text-neutral-600 font-mono text-[13px]">{inc.period_month || '-'}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-1.5">
-                        {inc.status === 'pending_cce' && (
-                          <>
-                            <Button variant="ghost" size="compact" onClick={() => requestStatusUpdate(inc.id, 'approved')}
-                              className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
-                              Approve
-                            </Button>
-                            <Button variant="ghost" size="compact" onClick={() => requestStatusUpdate(inc.id, 'rejected')}
-                              className="bg-red-50 text-red-700 hover:bg-red-100">
-                              Reject
-                            </Button>
-                          </>
-                        )}
-                        {inc.status === 'approved' && (
-                          <Button variant="ghost" size="compact" onClick={() => requestStatusUpdate(inc.id, 'paid')}
-                            className="bg-blue-50 text-blue-700 hover:bg-blue-100">
-                            Mark Paid
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {incentives.length === 0 && (
-                  <tr><td colSpan={7} className="px-4 py-12 text-center text-neutral-400 text-[15px] font-medium">
-                    <div className="flex flex-col items-center gap-2">
-                      <svg className="w-8 h-8 text-neutral-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      No incentives found.
-                    </div>
-                  </td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile: card list */}
-          <div className="md:hidden space-y-3">
-            {incentives.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-neutral-200 px-4 py-12 text-center text-[15px] font-medium text-neutral-400">
-                No incentives found.
-              </div>
-            ) : (
-              incentives.map(inc => (
-                <div key={inc.id} className="bg-white rounded-2xl border border-neutral-200/80 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-bold text-neutral-900 text-[15px]">{inc.user_name}</p>
-                      <p className="text-[13px] font-medium text-neutral-500 mt-0.5">{formatType(inc.incentive_type)}{inc.wo_num ? ` | WO: ${inc.wo_num}` : ''}</p>
-                    </div>
-                    <StatusBadge status={formatStatus(inc.status)} />
-                  </div>
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="text-[15px] font-bold text-neutral-900">{formatCurrency(inc.amount)}</span>
-                    <span className="text-[12px] text-neutral-400">{inc.period_month || '-'}</span>
-                  </div>
-                  {inc.status === 'pending_cce' && (
-                    <div className="mt-3 flex gap-2 border-t border-neutral-100 pt-3">
-                      <Button variant="ghost" size="sm" onClick={() => requestStatusUpdate(inc.id, 'approved')}
-                        className="flex-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
-                        Approve
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => requestStatusUpdate(inc.id, 'rejected')}
-                        className="flex-1 bg-red-50 text-red-700 hover:bg-red-100">
-                        Reject
-                      </Button>
-                    </div>
-                  )}
-                  {inc.status === 'approved' && (
-                    <div className="mt-3 border-t border-neutral-100 pt-3">
-                      <Button variant="ghost" size="sm" onClick={() => requestStatusUpdate(inc.id, 'paid')}
-                        className="w-full bg-blue-50 text-blue-700 hover:bg-blue-100">
-                        Mark Paid
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-        </>
-      )}
+      <ResponsiveTable<Incentive>
+        data={incentives}
+        columns={columns}
+        rowKey={(inc) => String(inc.id)}
+        mobileCard={mobileCard}
+        loading={loading}
+        emptyTitle="No incentives found"
+        variant="list"
+      />
 
       <FAB label="New Incentive" onClick={() => setShowCreate(true)} />
 
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="New Incentive" size="lg">
         <CreateIncentiveForm onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); fetchIncentives(); }} />
       </Modal>
+      </>
+      )}
     </div>
+  );
+}
+
+function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`interactive -mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+        active
+          ? 'border-[var(--color-primary)] text-[var(--color-neutral-800)]'
+          : 'border-transparent text-neutral-500 hover:text-neutral-700'
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 

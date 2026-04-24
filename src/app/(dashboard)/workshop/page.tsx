@@ -31,15 +31,6 @@ interface WorkshopJob {
   createdBy: { fullName: string } | null;
 }
 
-const STATUS_COLORS: Record<string, string> = {
-  CHECK_IN: 'bg-sky-100 text-sky-700',
-  PENDING: 'bg-amber-100 text-amber-700',
-  ONGOING: 'bg-indigo-100 text-indigo-700',
-  ADDITIONAL_QUOTE: 'bg-orange-100 text-orange-700',
-  COMPLETED: 'bg-emerald-100 text-emerald-700',
-  CANCELLED: 'bg-neutral-200 text-neutral-500',
-};
-
 const STATUS_TRANSITIONS: Record<string, { value: string; label: string }[]> = {
   CHECK_IN: [{ value: 'PENDING', label: 'Pending Parts' }, { value: 'ONGOING', label: 'Start Repair' }],
   PENDING: [{ value: 'ONGOING', label: 'Start Repair' }],
@@ -263,11 +254,11 @@ export default function WorkshopPage() {
       <div className="card overflow-hidden p-0">
         {isLoading ? (
           <>
-            {/* Desktop skeleton table */}
-            <div className="hidden md:block overflow-x-auto">
+            {/* Desktop skeleton table — gold list-page header band */}
+            <div className="crm-list-table hidden md:block rt-scroll rt-sticky-last-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-neutral-100 bg-neutral-50/50">
+                  <tr className="border-b border-neutral-100">
                     <th className="px-4 py-3 text-left label-th">Vehicle</th>
                     <th className="px-4 py-3 text-left label-th">Workshop</th>
                     <th className="px-4 py-3 text-left label-th">Type</th>
@@ -275,7 +266,7 @@ export default function WorkshopPage() {
                     <th className="px-4 py-3 text-left label-th">Days In</th>
                     <th className="px-4 py-3 text-left label-th">Est. Ready</th>
                     <th className="px-4 py-3 text-left label-th">Quote</th>
-                    <th className="px-4 py-3 text-left label-th">Actions</th>
+                    <th className="px-4 py-3 text-left label-th min-w-[140px]">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
@@ -295,11 +286,14 @@ export default function WorkshopPage() {
           </>
         ) : (
           <>
-            {/* Desktop table */}
-            <div className="hidden md:block overflow-x-auto">
+            {/* Desktop table — gold list-page header band.
+                 rt-scroll paints edge shadows when the table overflows;
+                 rt-sticky-last-auto pins the Actions column in the 900-1280px
+                 band so the status Select never scrolls out of reach. */}
+            <div className="crm-list-table hidden md:block rt-scroll rt-sticky-last-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-neutral-100 bg-neutral-50/50">
+                  <tr className="border-b border-neutral-100">
                     <th className="px-4 py-3 text-left label-th">Vehicle</th>
                     <th className="px-4 py-3 text-left label-th">Workshop</th>
                     <th className="px-4 py-3 text-left label-th">Type</th>
@@ -307,23 +301,23 @@ export default function WorkshopPage() {
                     <th className="px-4 py-3 text-left label-th">Days In</th>
                     <th className="px-4 py-3 text-left label-th">Est. Ready</th>
                     <th className="px-4 py-3 text-left label-th">Quote</th>
-                    <th className="px-4 py-3 text-left label-th">Actions</th>
+                    <th className="px-4 py-3 text-left label-th min-w-[140px]">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {jobs.map((j) => (
-                    <tr key={j.id} className="hover:bg-neutral-50/50 transition-colors">
+                    <tr key={j.id} className="hover:bg-amber-50/30 transition-colors">
                       <td className="px-4 py-3">
                         <p className="font-semibold text-charcoal">{j.vehicle.vehicleNumber}</p>
                         <p className="text-xs text-neutral-400 truncate max-w-[160px]">{j.vehicle.model}</p>
                       </td>
                       <td className="px-4 py-3 text-neutral-600">{j.workshopName}</td>
                       <td className="px-4 py-3"><StatusBadge tone="neutral" size="sm">{j.repairType.replace(/_/g, ' ')}</StatusBadge></td>
-                      <td className="px-4 py-3"><span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span></td>
+                      <td className="px-4 py-3"><StatusBadge status={j.status} size="sm" /></td>
                       <td className="px-4 py-3"><span className={`text-sm font-medium ${j.daysInWorkshop >= 7 ? 'text-red-600' : j.daysInWorkshop >= 3 ? 'text-amber-600' : 'text-neutral-600'}`}>{j.daysInWorkshop}d</span></td>
                       <td className="px-4 py-3 text-xs text-neutral-500">{j.estimatedReadyAt ? new Date(j.estimatedReadyAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' }) : '—'}</td>
-                      <td className="px-4 py-3 text-xs">{j.quotationAmount ? `$${j.quotationAmount.toLocaleString()}` : '—'}{j.quotationStatus && <span className={`ml-1 rounded px-1 py-0.5 text-xs ${j.quotationStatus === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' : j.quotationStatus === 'REJECTED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>{j.quotationStatus}</span>}</td>
-                      <td className="px-4 py-3">{(() => { const ts = transitionsFor(j); return ts.length > 0 && <Select aria-label="Change status" value="" onChange={(e) => { if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } }); }} options={[{ label: 'Action...', value: '' }, ...ts.map((t) => ({ label: t.label, value: t.value }))]} />; })()}</td>
+                      <td className="px-4 py-3 text-xs">{j.quotationAmount ? `$${j.quotationAmount.toLocaleString()}` : '—'}{j.quotationStatus && <StatusBadge status={j.quotationStatus} size="sm" className="ml-1" />}</td>
+                      <td className="px-4 py-3 min-w-[140px]">{(() => { const ts = transitionsFor(j); return ts.length > 0 && <Select aria-label={`Change status for workshop job ${j.vehicle.vehicleNumber}`} value="" onChange={(e) => { if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } }); }} options={[{ label: 'Action...', value: '' }, ...ts.map((t) => ({ label: t.label, value: t.value }))]} />; })()}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -339,18 +333,26 @@ export default function WorkshopPage() {
                       <p className="font-semibold text-charcoal">{j.vehicle.vehicleNumber}</p>
                       <p className="text-xs text-neutral-500 truncate">{j.vehicle.model}</p>
                     </div>
-                    <span className={`shrink-0 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[j.status] ?? 'bg-neutral-100'}`}>{j.status.replace(/_/g, ' ')}</span>
+                    <StatusBadge status={j.status} size="sm" className="shrink-0" />
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
                     <span>{j.workshopName}</span>
-                    <span className="rounded-full bg-neutral-100 px-2 py-0.5 font-medium text-neutral-600">{j.repairType.replace(/_/g, ' ')}</span>
+                    <StatusBadge tone="neutral" size="sm">{j.repairType.replace(/_/g, ' ')}</StatusBadge>
                     <span className={j.daysInWorkshop >= 7 ? 'text-red-600 font-medium' : j.daysInWorkshop >= 3 ? 'text-amber-600' : ''}>{j.daysInWorkshop}d</span>
                     {j.quotationAmount && <span>${j.quotationAmount.toLocaleString()}</span>}
                   </div>
                   {(() => { const ts = transitionsFor(j); return ts.length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-1">
                       {ts.map((t) => (
-                        <Button key={t.value} variant="outline" size="sm" onClick={() => updateMutation.mutate({ id: j.id, payload: { status: t.value } })}>{t.label}</Button>
+                        <Button
+                          key={t.value}
+                          variant="outline"
+                          size="sm"
+                          onClick={() => updateMutation.mutate({ id: j.id, payload: { status: t.value } })}
+                          aria-label={`${t.label} for workshop job ${j.vehicle.vehicleNumber}`}
+                        >
+                          {t.label}
+                        </Button>
                       ))}
                     </div>
                   ); })()}
