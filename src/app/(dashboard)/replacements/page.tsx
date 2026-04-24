@@ -12,6 +12,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import Spinner from '@/components/ui/spinner';
 import { toast } from '@/components/ui/Toast';
+import ReplacementHistoryModal from '@/components/replacements/ReplacementHistoryModal';
 
 interface ReplacementVehicle {
   id: string;
@@ -327,6 +328,7 @@ export default function ReplacementPoolPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const queryClient = useQueryClient();
 
   const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: ReplacementVehicle[]; stats: Stats }>({
@@ -388,7 +390,17 @@ export default function ReplacementPoolPage() {
         eyebrow="Replacement Pool"
         title="Vehicle Availability"
         description={`${vehicles.length} vehicles`}
+        actions={
+          <Button variant="secondary" size="md" onClick={() => setHistoryOpen(true)}>
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Replacement History
+          </Button>
+        }
       />
+
+      <ReplacementHistoryModal isOpen={historyOpen} onClose={() => setHistoryOpen(false)} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
