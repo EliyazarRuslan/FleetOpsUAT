@@ -12,6 +12,7 @@ import NeedsYouStrip, {
   jobMatchesNeedsYou,
 } from '@/components/command-center/NeedsYouStrip';
 import BacklogRail from '@/components/command-center/BacklogRail';
+import SlaBreachBanner from '@/components/dashboard/SlaBreachBanner';
 import EditCell from '@/components/command-center/EditCell';
 import EditArea from '@/components/command-center/EditArea';
 import EditSelect from '@/components/command-center/EditSelect';
@@ -416,6 +417,9 @@ export default function CommandCenterPage() {
 
   return (
     <div className="page-container-fluid space-y-3 animate-fade-in">
+      {/* ── SLA BREACH BANNER — only renders when breaches/warnings exist ── */}
+      <SlaBreachBanner />
+
       {/* ── HEADER BAR — Goldbell Classic: dark band + gold 3px underline ── */}
       <div className="overflow-hidden rounded-md border-b-[3px] border-[var(--color-gb-gold)] bg-[var(--color-gb-dark)] px-4 sm:px-5 py-4 text-white space-y-3">
         {/* Mobile row 1 (<sm): Title + date nav. Desktop (md+): full row with Add Job */}

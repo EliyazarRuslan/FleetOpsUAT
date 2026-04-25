@@ -1,0 +1,184 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getUserFromRequest } from '@/lib/auth';
+import { getReadPool, sql } from '@/lib/db';
+
+/**
+ * SLA Breach detector — v0.
+ *
+ * Reads current operational tables (breakdown_cases, fc_detailing_jobs)
+ * directly because fc_job_events is freshly introduced and not yet
+ * populated by producers. Once Phases 2/3 wire appendEvent() into the
+ * mutation paths, this query should migrate to fc_job_events as the
+ * primary source and the per-table queries should become fallback only.
+ *
+ * Rules implemented in v0:
+ *   1. RECOVERY_IDLE        — breakdown reported >30min ago, no recovery
+ *                             dispatched yet. Severity escalates at 60min.
+ *   2. WAITLIST_AGED        — detailing job parked on WAITLIST for >7
+ *                             calendar days. Severity escalates at 14d.
+ *   3. BREAKDOWN_NO_REPL    — open breakdown for a vehicle that has no
+ *                             active fc_replacement_pool assignment.
+ *
+ * Future rules (need event log to query cleanly):
+ *   - WORKSHOP_QUOTE_AGED   — quote_pending event >24h with no approval
+ *   - DETAILING_OVERDUE     — job past slot end + grace, status != COMPLETED
+ *   - VOUCHER_NOT_SENT      — completed >2h, no voucher_sent event
+ */
+
+interface SlaBreach {
+  id: string;
+  type: 'RECOVERY_IDLE' | 'WAITLIST_AGED' | 'BREAKDOWN_NO_REPL';
+  severity: 'warn' | 'breach';
+  vehicleNo: string | null;
+  customer: string | null;
+  thresholdMinutes: number;
+  actualMinutes: number;
+  message: string;
+  href: string;
+}
+
+const RECOVERY_WARN_MIN = 30;
+const RECOVERY_BREACH_MIN = 60;
+const WAITLIST_WARN_DAYS = 7;
+const WAITLIST_BREACH_DAYS = 14;
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const pool = await getReadPool();
+
+    const [recoveryRes, waitlistRes, noReplRes] = await Promise.all([
+      // Rule 1: Recovery idle
+      pool.request().query(`
+        SELECT
+          bc.id,
+          v.vehicle_number AS vehicle_no,
+          bc.customer_name AS customer,
+          DATEDIFF(MINUTE, bc.reported_at, GETDATE()) AS actual_minutes
+        FROM breakdown_cases bc
+        LEFT JOIN vehicles v ON v.id = bc.vehicle_id
+        WHERE bc.status = 'OPEN'
+          AND (bc.recovery_status IS NULL OR bc.recovery_status = 'DISPATCHED')
+          AND DATEDIFF(MINUTE, bc.reported_at, GETDATE()) >= ${RECOVERY_WARN_MIN}
+        ORDER BY bc.reported_at ASC
+      `),
+
+      // Rule 2: Waitlist aged
+      pool.request().query(`
+        SELECT
+          dj.id,
+          dj.vehicle_number AS vehicle_no,
+          dj.company AS customer,
+          DATEDIFF(DAY, dj.job_date, GETDATE()) AS actual_days
+        FROM fc_detailing_jobs dj
+        WHERE dj.time_slot = 'WAITLIST'
+          AND DATEDIFF(DAY, dj.job_date, GETDATE()) >= ${WAITLIST_WARN_DAYS}
+        ORDER BY dj.job_date ASC
+      `),
+
+      // Rule 3: Open breakdown without replacement coverage
+      pool.request().query(`
+        SELECT
+          bc.id,
+          v.vehicle_number AS vehicle_no,
+          bc.customer_name AS customer,
+          DATEDIFF(MINUTE, bc.reported_at, GETDATE()) AS actual_minutes
+        FROM breakdown_cases bc
+        LEFT JOIN vehicles v ON v.id = bc.vehicle_id
+        WHERE bc.status = 'OPEN'
+          AND v.vehicle_number IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM fc_replacement_pool rp
+            WHERE rp.replacement_for = v.vehicle_number
+              AND rp.status = 'Replacement'
+          )
+          AND DATEDIFF(MINUTE, bc.reported_at, GETDATE()) >= ${RECOVERY_WARN_MIN}
+        ORDER BY bc.reported_at ASC
+      `),
+    ]);
+
+    const breaches: SlaBreach[] = [];
+
+    for (const r of recoveryRes.recordset as Array<{
+      id: string;
+      vehicle_no: string | null;
+      customer: string | null;
+      actual_minutes: number;
+    }>) {
+      const sev = r.actual_minutes >= RECOVERY_BREACH_MIN ? 'breach' : 'warn';
+      breaches.push({
+        id: `recovery_idle_${r.id}`,
+        type: 'RECOVERY_IDLE',
+        severity: sev,
+        vehicleNo: r.vehicle_no,
+        customer: r.customer,
+        thresholdMinutes: RECOVERY_WARN_MIN,
+        actualMinutes: r.actual_minutes,
+        message: `Recovery idle ${r.actual_minutes} min — no dispatch yet`,
+        href: `/recoveries`,
+      });
+    }
+
+    for (const r of waitlistRes.recordset as Array<{
+      id: string;
+      vehicle_no: string | null;
+      customer: string | null;
+      actual_days: number;
+    }>) {
+      const sev = r.actual_days >= WAITLIST_BREACH_DAYS ? 'breach' : 'warn';
+      breaches.push({
+        id: `waitlist_aged_${r.id}`,
+        type: 'WAITLIST_AGED',
+        severity: sev,
+        vehicleNo: r.vehicle_no,
+        customer: r.customer,
+        thresholdMinutes: WAITLIST_WARN_DAYS * 1440,
+        actualMinutes: r.actual_days * 1440,
+        message: `Waitlist ${r.actual_days} days — needs slot or close`,
+        href: `/command-center`,
+      });
+    }
+
+    for (const r of noReplRes.recordset as Array<{
+      id: string;
+      vehicle_no: string | null;
+      customer: string | null;
+      actual_minutes: number;
+    }>) {
+      const sev = r.actual_minutes >= RECOVERY_BREACH_MIN ? 'breach' : 'warn';
+      breaches.push({
+        id: `no_repl_${r.id}`,
+        type: 'BREAKDOWN_NO_REPL',
+        severity: sev,
+        vehicleNo: r.vehicle_no,
+        customer: r.customer,
+        thresholdMinutes: RECOVERY_WARN_MIN,
+        actualMinutes: r.actual_minutes,
+        message: 'Open breakdown · no replacement assigned',
+        href: `/replacements?assign=${encodeURIComponent(r.vehicle_no ?? '')}`,
+      });
+    }
+
+    // Sort: breach > warn, then most-aged first.
+    breaches.sort((a, b) => {
+      if (a.severity !== b.severity) return a.severity === 'breach' ? -1 : 1;
+      return b.actualMinutes - a.actualMinutes;
+    });
+
+    const summary = {
+      total: breaches.length,
+      breach: breaches.filter((b) => b.severity === 'breach').length,
+      warn: breaches.filter((b) => b.severity === 'warn').length,
+    };
+
+    return NextResponse.json({ success: true, data: breaches, summary });
+  } catch (err) {
+    console.error('[sla/breaches]', err);
+    return NextResponse.json(
+      { success: false, error: err instanceof Error ? err.message : 'Failed' },
+      { status: 500 },
+    );
+  }
+}
