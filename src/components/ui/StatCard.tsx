@@ -74,11 +74,11 @@ export default function StatCard({
   // Rich card (gbcr style) — icon + color present
   if (icon && color) {
     const inner = (
-      <>
+      <dl className="contents">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 leading-tight">
+          <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 leading-tight">
             {heading}
-          </p>
+          </dt>
           <div
             className={cn(
               'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
@@ -91,52 +91,52 @@ export default function StatCard({
             </svg>
           </div>
         </div>
-        <p className="mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums text-[#1C1C1E]">
+        <dd className="mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums text-[#1C1C1E]">
           {displayValue}
-        </p>
-        {sub && <p className="mt-2 text-sm text-slate-600">{sub}</p>}
+        </dd>
+        {sub && <dd className="mt-2 text-sm text-slate-600">{sub}</dd>}
         {trend && (
-          <p className={cn('mt-2 text-sm font-semibold', trend.value >= 0 ? 'text-emerald-700' : 'text-red-700')}>
+          <dd className={cn('mt-2 text-sm font-semibold', trend.value >= 0 ? 'text-emerald-700' : 'text-red-700')}>
             {trend.value >= 0 ? '+' : ''}{trend.value}% {trend.label}
-          </p>
+          </dd>
         )}
-      </>
+      </dl>
     );
 
     return onClick ? (
-      <button type="button" onClick={onClick} className={cn(shellClass, 'w-full text-left')}>
+      <button type="button" onClick={onClick} className={cn(shellClass, 'w-full text-left')} role="group" aria-label={heading}>
         {inner}
       </button>
     ) : (
-      <div className={shellClass}>{inner}</div>
+      <div className={shellClass} role="group" aria-label={heading}>{inner}</div>
     );
   }
 
   // Simple card (fleetops style — label + value + sub)
   const body = (
-    <>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+    <dl className="contents">
+      <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
         {heading}
-      </p>
+      </dt>
       <div className="mt-2 flex items-end justify-between gap-2">
-        <span className="text-3xl font-bold tracking-tight tabular-nums text-[#1C1C1E]">
+        <dd className="text-3xl font-bold tracking-tight tabular-nums text-[#1C1C1E]">
           {displayValue}
-        </span>
-        {sub && <span className="text-right text-xs leading-tight text-slate-500">{sub}</span>}
+        </dd>
+        {sub && <dd className="text-right text-xs leading-tight text-slate-500">{sub}</dd>}
       </div>
       {trend && (
-        <p className={cn('mt-2 text-sm font-semibold', trend.value >= 0 ? 'text-emerald-700' : 'text-red-700')}>
+        <dd className={cn('mt-2 text-sm font-semibold', trend.value >= 0 ? 'text-emerald-700' : 'text-red-700')}>
           {trend.value >= 0 ? '+' : ''}{trend.value}% {trend.label}
-        </p>
+        </dd>
       )}
-    </>
+    </dl>
   );
 
   return onClick ? (
-    <button type="button" onClick={onClick} className={cn(shellClass, 'w-full text-left')}>
+    <button type="button" onClick={onClick} className={cn(shellClass, 'w-full text-left')} role="group" aria-label={heading}>
       {body}
     </button>
   ) : (
-    <div className={shellClass}>{body}</div>
+    <div className={shellClass} role="group" aria-label={heading}>{body}</div>
   );
 }

@@ -141,6 +141,21 @@ export default function FleetDashboard() {
   const d = data.data;
   const { kpis, charts } = d;
 
+  // a11y summaries for chart figures
+  const statusSummary = charts.statusDistribution.length
+    ? `Vehicle status distribution: ${charts.statusDistribution.map(s => `${s.value} ${s.name.toLowerCase()}`).join(', ')}`
+    : 'Vehicle status distribution: no data';
+  const topModelsSummary = charts.topModels.length
+    ? `Top vehicle models: ${charts.topModels.slice(0, 3).map(m => `${m.name} (${m.count})`).join(', ')}${charts.topModels.length > 3 ? `, plus ${charts.topModels.length - 3} more` : ''}`
+    : 'Top vehicle models: no data';
+  const replacementTotal = charts.replacementPool.reduce((s, p) => s + p.count, 0);
+  const replacementAvgDays = charts.replacementPool.length
+    ? Math.round(charts.replacementPool.reduce((s, p) => s + p.avgDaysOut, 0) / charts.replacementPool.length)
+    : 0;
+  const replacementSummary = charts.replacementPool.length
+    ? `Replacement pool: ${replacementTotal} vehicles out across ${charts.replacementPool.length} statuses, avg ${replacementAvgDays} days out`
+    : 'Replacement pool: no vehicles currently out';
+
   return (
     <div className="space-y-6 p-4 md:p-6">
       {/* KPI Row */}
@@ -200,6 +215,7 @@ export default function FleetDashboard() {
         {/* Status Pie */}
         <div className="rounded-xl border border-neutral-200 bg-white p-4">
           <p className="mb-3 text-xs font-semibold text-charcoal">Vehicle Status Distribution</p>
+          <figure role="img" aria-label={statusSummary}>
           <ResponsiveContainer width="100%" height={240}>
             <PieChart>
               <Pie
@@ -231,11 +247,13 @@ export default function FleetDashboard() {
               <Tooltip />
             </PieChart>
           </ResponsiveContainer>
+          </figure>
         </div>
 
         {/* Top Models Bar */}
         <div className="rounded-xl border border-neutral-200 bg-white p-4">
           <p className="mb-3 text-xs font-semibold text-charcoal">Top 10 Vehicle Models</p>
+          <figure role="img" aria-label={topModelsSummary}>
           <ResponsiveContainer width="100%" height={240}>
             <BarChart data={charts.topModels} layout="vertical" margin={{ left: 10, right: 20 }}>
               <XAxis type="number" tick={{ fontSize: 10 }} />
@@ -244,12 +262,14 @@ export default function FleetDashboard() {
               <Bar dataKey="count" fill="#1e293b" radius={[0, 4, 4, 0]} />
             </BarChart>
           </ResponsiveContainer>
+          </figure>
         </div>
 
         {/* Replacement Pool */}
         <div className="rounded-xl border border-neutral-200 bg-white p-4">
           <p className="mb-3 text-xs font-semibold text-charcoal">Vehicles Out (Replacement Pool)</p>
           {charts.replacementPool.length > 0 ? (
+            <figure role="img" aria-label={replacementSummary}>
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={charts.replacementPool} margin={{ left: 0, right: 20 }}>
                 <XAxis dataKey="status" tick={{ fontSize: 9 }} />
@@ -260,6 +280,7 @@ export default function FleetDashboard() {
                 <Bar dataKey="avgDaysOut" fill="#ef4444" name="Avg Days Out" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
+            </figure>
           ) : (
             <div className="flex h-[240px] items-center justify-center text-xs text-neutral-400">No vehicles currently out</div>
           )}

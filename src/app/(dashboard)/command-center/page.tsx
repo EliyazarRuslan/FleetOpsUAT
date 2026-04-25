@@ -1481,19 +1481,23 @@ function KpiCard({
   const valCls = size === 'lg' ? 'text-xl' : 'text-lg';
   return (
     <div
+      role="group"
+      aria-label={label}
       className={`relative overflow-hidden rounded-md border border-[var(--color-gb-divider)] bg-white ${pad} text-center transition-shadow hover:shadow-sm ${className}`}
     >
       <span
         className={`absolute left-0 top-0 h-full w-[3px] ${accent ? 'bg-[var(--color-gb-gold)]' : 'bg-[var(--color-gb-divider)]'}`}
       />
-      <div
-        className={`font-display ${valCls} font-extrabold leading-tight tabular-nums ${accent ? 'text-[var(--color-gb-gold-deep)]' : 'text-[var(--color-gb-ink-heading)]'}`}
-      >
-        {value}
-      </div>
-      <div className="truncate text-xs uppercase tracking-section text-[var(--color-gb-ink-soft)]">
-        {label}
-      </div>
+      <dl className="contents">
+        <dd
+          className={`font-display ${valCls} font-extrabold leading-tight tabular-nums ${accent ? 'text-[var(--color-gb-gold-deep)]' : 'text-[var(--color-gb-ink-heading)]'}`}
+        >
+          {value}
+        </dd>
+        <dt className="truncate text-xs uppercase tracking-section text-[var(--color-gb-ink-soft)]">
+          {label}
+        </dt>
+      </dl>
     </div>
   );
 }

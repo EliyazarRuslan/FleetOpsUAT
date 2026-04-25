@@ -8,7 +8,16 @@ interface SkeletonRowProps {
   /** Optional per-column width hint classes (e.g. ['w-24','flex-1','w-20']). */
   colWidths?: Array<string | undefined>;
   className?: string;
-  /** Render as a real `<tr>` for use inside a `<table>` body. Defaults to true. */
+  /**
+   * Render mode. Defaults to `'tr'` so existing callers inside `<table>` keep working.
+   * Use `'div'` when dropping into any non-table layout to avoid browser-malformed
+   * `<tr>` outside `<table>`.
+   */
+  as?: 'tr' | 'div';
+  /**
+   * @deprecated Use `as` instead. Kept for back-compat: when explicitly `false`,
+   * behaves like `as='div'`. When unset, `as` wins.
+   */
   asTableRow?: boolean;
 }
 
@@ -16,17 +25,22 @@ interface SkeletonRowProps {
  * Shimmer placeholder for a table row. Uses the global `.skeleton` class
  * from globals.css for a consistent wave animation.
  *
- * When `asTableRow` is false, renders a flex row you can drop into any list.
+ * When `as='div'` (or legacy `asTableRow={false}`), renders a flex row you can
+ * drop into any list without breaking HTML semantics.
  */
 export default function SkeletonRow({
   cols,
   colWidths,
   className,
-  asTableRow = true,
+  as,
+  asTableRow,
 }: SkeletonRowProps) {
   const cells = Array.from({ length: cols });
+  // Resolve final mode: explicit `as` wins; otherwise honor legacy `asTableRow`;
+  // otherwise default to `'tr'` to preserve existing in-table callers.
+  const mode: 'tr' | 'div' = as ?? (asTableRow === false ? 'div' : 'tr');
 
-  if (asTableRow) {
+  if (mode === 'tr') {
     return (
       <tr aria-hidden role="presentation" className={cn('border-b border-neutral-50 last:border-b-0', className)}>
         {cells.map((_, i) => {

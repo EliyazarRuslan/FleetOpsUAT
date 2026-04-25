@@ -6,6 +6,7 @@ import Dialog from '@/components/ui/Dialog';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import PageHeader from '@/components/ui/PageHeader';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -105,14 +106,26 @@ export default function SettingsPage() {
     visibleNav.find((i) => i.id === activeSection) ?? visibleNav[0] ?? SETTINGS_NAV[0];
 
   return (
-    <div className="flex flex-col lg:flex-row lg:gap-0 min-h-0 animate-fade-in">
+    <div className="flex flex-col min-h-0 animate-fade-in">
+      {/* Page-level frame — sits above the sidebar split so Settings reads as
+          a configuration surface, not a stack of unrelated tables. Hidden on
+          mobile where the sticky dropdown carries identity. */}
+      <div className="hidden md:block px-4 sm:px-6 pt-6 pb-4 border-b border-neutral-100 bg-white">
+        <PageHeader
+          eyebrow="Settings"
+          title="Workspace configuration"
+          description="Manage users, roles, rosters, and integrations that power the Command Center."
+        />
+      </div>
+
+      <div className="flex flex-col lg:flex-row lg:gap-0 min-h-0">
       {/* Desktop sidebar — lg+ */}
       <nav
         aria-label="Settings sections"
         className="hidden lg:flex w-56 shrink-0 flex-col border-r border-neutral-100 bg-white py-4"
       >
         <div className="px-4 mb-4">
-          <p className="label-eyebrow text-[var(--color-primary-dark)]">Settings</p>
+          <p className="label-eyebrow text-[var(--color-primary-dark)]">Sections</p>
         </div>
         <div className="space-y-0.5 px-2">
           {visibleNav.map((item) => {
@@ -195,7 +208,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Content area */}
-      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:pt-0 lg:overflow-y-auto">
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:pt-6 lg:overflow-y-auto">
         {activeSection === 'users' && <UsersSection />}
         {activeSection === 'module-access' && <ModuleAccessSection />}
         {activeSection === 'system' && <SystemSection />}
@@ -204,6 +217,7 @@ export default function SettingsPage() {
         {activeSection === 'salespersons' && currentRole === 'super_admin' && <SalespersonsSection />}
         {activeSection === 'field-permissions' && <FieldPermissionsSection />}
         {activeSection === 'audit-log' && <AuditLogSection />}
+      </div>
       </div>
     </div>
   );
@@ -317,15 +331,18 @@ function UsersSection() {
   return (
     <SettingsSection
       eyebrow="Team"
-      title="User Management"
-      description={isLoading && !data ? '— users registered' : errorMsg ? 'Unable to load users' : `${users.length} users registered`}
+      title="Users"
+      description={
+        isLoading && !data
+          ? 'Manage teammates who can sign in to the Command Center.'
+          : errorMsg
+          ? 'Manage teammates who can sign in to the Command Center.'
+          : `Manage teammates who can sign in to the Command Center · ${users.length} ${users.length === 1 ? 'user' : 'users'}`
+      }
       actions={
-        <button
-          onClick={() => setShowAddUser(true)}
-          className="h-9 shrink-0 rounded-lg bg-charcoal px-4 text-xs font-medium text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
-        >
+        <Button onClick={() => setShowAddUser(true)} variant="primary">
           + Add User
-        </button>
+        </Button>
       }
     >
       {errorMsg && !isLoading && (
@@ -635,7 +652,7 @@ function ModuleAccessSection() {
     <SettingsSection
       eyebrow="Access control"
       title="Module Access"
-      description="Control which roles can access each module"
+      description="Control which roles can open which modules. Toggle a cell to grant or revoke access."
     >
       {/* Mobile card view */}
       <div className="md:hidden space-y-3">
@@ -819,7 +836,7 @@ function DataSyncSection() {
     <SettingsSection
       eyebrow="Integrations"
       title="Data Sync"
-      description="Import and refresh data from external sources"
+      description="Import and refresh data from external sources. Most jobs are safe to re-run."
     >
       <div className="card p-5 flex items-start gap-4 border-amber-200 bg-amber-50/30">
         <div className="h-10 w-10 flex items-center justify-center rounded-lg bg-amber-100 shrink-0">
@@ -935,7 +952,7 @@ function FieldPermissionsSection() {
     <SettingsSection
       eyebrow="Access control"
       title="Field Permissions"
-      description="Control which roles can edit which fields. Unchecked = read-only for that role."
+      description="Control which fields each role can edit. Unchecked fields are read-only for the selected role."
       toolbar={
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full">
           <label htmlFor="field-perm-role" className="label-th shrink-0">Role</label>
@@ -1010,7 +1027,7 @@ function AuditLogSection() {
     <SettingsSection
       eyebrow="Activity"
       title="Audit Log"
-      description="Track all data changes by user"
+      description="Track every data change by user, module, and field. Useful for diagnosing edits and compliance reviews."
       toolbar={
         <>
           <input
@@ -1141,6 +1158,7 @@ interface RunnerRow {
 function PickupRunnersSection() {
   const queryClient = useQueryClient();
   const [newName, setNewName] = useState('');
+  const [showAdd, setShowAdd] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<RunnerRow | null>(null);
 
   const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: RunnerRow[]; error?: string }>({
@@ -1165,6 +1183,7 @@ function PickupRunnersSection() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['pickup-runners'] });
       setNewName('');
+      setShowAdd(false);
     },
   });
 
@@ -1196,39 +1215,62 @@ function PickupRunnersSection() {
   return (
     <SettingsSection
       eyebrow="Roster"
-      title="Pick Up Runners"
+      title="Pickup Runners"
       description={
-        <>Manage the runner roster used in Command Center &ldquo;Pick Up By&rdquo; column. Remove when staff leave — historical job records are preserved.</>
+        <>Manage the runners who appear in the Command Center &ldquo;Pick Up By&rdquo; column. Remove when staff leave — historical job records are preserved.</>
+      }
+      actions={
+        <Button
+          variant="primary"
+          onClick={() => {
+            setShowAdd((v) => !v);
+            setNewName('');
+          }}
+        >
+          {showAdd ? 'Close' : '+ Add Runner'}
+        </Button>
       }
     >
       {errorMsg && !isLoading && (
         <ErrorBanner message={errorMsg} onRetry={() => refetch()} />
       )}
 
-      <form onSubmit={handleSubmit} className="card p-4">
-        <label htmlFor="runner-new" className="label-th block mb-1">Add runner</label>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <input
-            id="runner-new"
-            type="text"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="e.g. Kumar"
-            maxLength={100}
-            className="flex-1 min-w-0 h-9 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
-          />
-          <Button
-            type="submit"
-            disabled={createRunner.isPending || newName.trim().length === 0}
-            loading={createRunner.isPending}
-          >
-            {createRunner.isPending ? 'Adding…' : '+ Add'}
-          </Button>
-        </div>
-        {createRunner.isError && (
-          <p className="mt-2 text-xs text-red-600">{createRunner.error.message}</p>
-        )}
-      </form>
+      {showAdd && (
+        <form onSubmit={handleSubmit} className="card p-4">
+          <label htmlFor="runner-new" className="label-th block mb-1">Add runner</label>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              id="runner-new"
+              type="text"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="e.g. Kumar"
+              maxLength={100}
+              autoFocus
+              className="flex-1 min-w-0 h-9 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={createRunner.isPending || newName.trim().length === 0}
+              loading={createRunner.isPending}
+            >
+              {createRunner.isPending ? 'Adding…' : 'Create'}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => { setShowAdd(false); setNewName(''); }}
+              disabled={createRunner.isPending}
+            >
+              Cancel
+            </Button>
+          </div>
+          {createRunner.isError && (
+            <p className="mt-2 text-xs text-red-600">{createRunner.error.message}</p>
+          )}
+        </form>
+      )}
 
       {errorMsg ? null : isLoading && !data ? (
         <div className="card overflow-hidden p-0">
@@ -1491,7 +1533,7 @@ function SalespersonsSection() {
       eyebrow="Roster"
       title="Salespersons"
       description={
-        <>Master list for the Fleet Listing &ldquo;Salesperson&rdquo; column. Names stored uppercase; renames cascade into Fleet Listing.</>
+        <>Manage the master list of salespeople who appear in the Fleet Listing &ldquo;Salesperson&rdquo; column. Names are stored in uppercase and renames cascade across Fleet Listing.</>
       }
       actions={
         <Button

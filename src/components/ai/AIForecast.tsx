@@ -70,10 +70,29 @@ export default function AIForecast() {
     ...data.forecast.months.map((m, i) => ({ month: m, actual: null as number | null, forecast: data.forecast.hires.forecast[i], lower: data.forecast.hires.lower[i], upper: data.forecast.hires.upper[i] })),
   ];
 
+  // a11y summaries for chart figures
+  const woForecastValues = data.forecast.workOrders.forecast;
+  const woAvg = woForecastValues.length ? Math.round(woForecastValues.reduce((s, v) => s + v, 0) / woForecastValues.length) : 0;
+  const woPeak = woForecastValues.length ? Math.max(...woForecastValues) : 0;
+  const woPeakMonth = woForecastValues.length ? data.forecast.months[woForecastValues.indexOf(woPeak)] : '';
+  const woSummary = woForecastValues.length
+    ? `Work order demand forecast over next 6 months: average ${woAvg}, peak ${woPeak} in ${woPeakMonth}`
+    : 'Work order demand forecast: no data';
+
+  const hireForecastValues = data.forecast.hires.forecast;
+  const hireAvg = hireForecastValues.length ? Math.round(hireForecastValues.reduce((s, v) => s + v, 0) / hireForecastValues.length) : 0;
+  const hirePeak = hireForecastValues.length ? Math.max(...hireForecastValues) : 0;
+  const hirePeakMonth = hireForecastValues.length ? data.forecast.months[hireForecastValues.indexOf(hirePeak)] : '';
+  const hireSummary = hireForecastValues.length
+    ? `Hire demand forecast over next 6 months: average ${hireAvg}, peak ${hirePeak} in ${hirePeakMonth}`
+    : 'Hire demand forecast: no data';
+
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-xl border border-neutral-200 p-5">
-        <h3 className="text-sm font-semibold text-neutral-700 mb-4">Work Order Demand Forecast (6-month)</h3>
+        <h3 id="ai-forecast-wo-heading" className="text-sm font-semibold text-neutral-700 mb-4">Work Order Demand Forecast (6-month)</h3>
+        <span id="ai-forecast-wo-summary" className="sr-only">{woSummary}</span>
+        <figure role="img" aria-labelledby="ai-forecast-wo-heading ai-forecast-wo-summary">
         <ResponsiveContainer width="100%" height={320}>
           <AreaChart data={woChartData}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -87,10 +106,13 @@ export default function AIForecast() {
             <Line type="monotone" dataKey="forecast" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 3 }} name="Forecast" connectNulls={false} />
           </AreaChart>
         </ResponsiveContainer>
+        </figure>
       </div>
 
       <div className="bg-white rounded-xl border border-neutral-200 p-5">
-        <h3 className="text-sm font-semibold text-neutral-700 mb-4">Hire Demand Forecast (6-month)</h3>
+        <h3 id="ai-forecast-hire-heading" className="text-sm font-semibold text-neutral-700 mb-4">Hire Demand Forecast (6-month)</h3>
+        <span id="ai-forecast-hire-summary" className="sr-only">{hireSummary}</span>
+        <figure role="img" aria-labelledby="ai-forecast-hire-heading ai-forecast-hire-summary">
         <ResponsiveContainer width="100%" height={320}>
           <LineChart data={hireChartData}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
@@ -102,6 +124,7 @@ export default function AIForecast() {
             <Line type="monotone" dataKey="forecast" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 3 }} name="Forecast" connectNulls={false} />
           </LineChart>
         </ResponsiveContainer>
+        </figure>
       </div>
     </div>
   );

@@ -289,7 +289,7 @@ function ExpandedDetail({ v, onSave }: { v: ReplacementVehicle; onSave: (id: str
 /** Skeleton for the vehicles list — used across mobile/table viewports. */
 function LoadingSkeleton() {
   return (
-    <div>
+    <div role="status" aria-busy="true" aria-label="Loading replacements">
       {/* Desktop skeleton */}
       <div className="hidden md:block p-4 space-y-3">
         {Array.from({ length: 8 }).map((_, i) => (

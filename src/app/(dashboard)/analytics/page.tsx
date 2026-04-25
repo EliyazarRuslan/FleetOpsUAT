@@ -98,8 +98,14 @@ function LineChart({ points }: { points: { date: string; count: number }[] }) {
     try { return new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' }); } catch { return iso; }
   };
 
+  const totalJobs = points.reduce((s, p) => s + p.count, 0);
+  const peakIdx = points.reduce((bestI, p, i, arr) => (p.count > arr[bestI].count ? i : bestI), 0);
+  const peak = points[peakIdx].count;
+  const peakDay = fmtDate(points[peakIdx].date);
+  const lineAriaLabel = `Jobs created over last 30 days, total ${totalJobs}, peak ${peak} on ${peakDay}`;
+
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[180px]" role="img" aria-label="Jobs created over last 30 days">
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[180px]" role="img" aria-label={lineAriaLabel}>
       {/* Horizontal grid */}
       {gridLines.map((g, i) => (
         <g key={i}>
@@ -202,8 +208,26 @@ function HeatGrid({ matrix }: { matrix: number[][] }) {
     return `rgba(${CHART_PRIMARY_RGB}, ${a.toFixed(3)})`;
   };
 
+  // Locate peak cell for the figure's aria-label.
+  let peakVal = 0;
+  let peakD = 0;
+  let peakH = 0;
+  for (let d = 0; d < matrix.length; d++) {
+    const row = matrix[d] ?? [];
+    for (let h = 0; h < row.length; h++) {
+      if (row[h] > peakVal) {
+        peakVal = row[h];
+        peakD = d;
+        peakH = h;
+      }
+    }
+  }
+  const heatAriaLabel = peakVal > 0
+    ? `Jobs by day and hour, peak ${peakVal} on ${days[peakD]} ${String(peakH).padStart(2, '0')}:00`
+    : 'Jobs by day and hour';
+
   return (
-    <div>
+    <figure role="img" aria-label={heatAriaLabel}>
       <div className="grid gap-[2px]" style={{ gridTemplateColumns: 'auto repeat(24, minmax(0, 1fr))' }}>
         {/* Header hour row */}
         <div />
@@ -247,7 +271,7 @@ function HeatGrid({ matrix }: { matrix: number[][] }) {
           More
         </span>
       </div>
-    </div>
+    </figure>
   );
 }
 
@@ -255,19 +279,19 @@ function HeatGrid({ matrix }: { matrix: number[][] }) {
 function BarList({ items, colorFn }: { items: { label: string; count: number }[]; colorFn?: (label: string) => string }) {
   const max = Math.max(...items.map((i) => i.count), 1);
   return (
-    <div className="space-y-2.5">
+    <ul role="list" className="space-y-2.5">
       {items.map((item) => (
-        <div key={item.label}>
-          <div className="flex items-center justify-between text-sm">
-            <span className="font-medium text-charcoal">{item.label.replace(/_/g, ' ')}</span>
-            <span className="text-neutral-500 tabular-nums">{item.count}</span>
-          </div>
+        <li key={item.label}>
+          <dl className="flex items-center justify-between text-sm">
+            <dt className="font-medium text-charcoal">{item.label.replace(/_/g, ' ')}</dt>
+            <dd className="text-neutral-500 tabular-nums">{item.count}</dd>
+          </dl>
           <div className="mt-1 h-2 rounded-full bg-neutral-100 overflow-hidden">
             <div className="h-2 rounded-full transition-all" style={{ width: `${(item.count / max) * 100}%`, background: colorFn ? colorFn(item.label) : CHART.charcoal }} />
           </div>
-        </div>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
