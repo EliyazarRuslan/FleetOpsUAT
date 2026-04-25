@@ -546,9 +546,9 @@ export default function CommandCenterPage() {
             {mutation.isPending && <span className="col-span-2 sm:col-span-3 text-center text-xs text-[var(--color-gb-ink-soft)] animate-pulse">Saving…</span>}
           </div>
 
-          {/* md+: horizontal rail with right-edge gradient fade */}
-          <div className="hidden md:block relative">
-            <div className="flex gap-2 overflow-x-auto pb-1 pr-8">
+          {/* md+: wrap onto multiple rows so dispatchers see every KPI without horizontal scroll */}
+          <div className="hidden md:block">
+            <div className="flex flex-wrap gap-2 pb-1">
               <KpiCard label="Total Jobs" value={summary.total} size="lg" />
               <KpiCard label="PICs" value={summary.picCount} size="lg" />
               <KpiCard label="Ready" value={`${completionPct}%`} accent size="lg" />
@@ -560,8 +560,6 @@ export default function CommandCenterPage() {
               <KpiCard label="Breakdown" value={breakdownCount} size="lg" />
               {mutation.isPending && <span className="self-center text-xs text-[var(--color-gb-ink-soft)] animate-pulse">Saving…</span>}
             </div>
-            {/* Right-edge fade hints at overflow */}
-            <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--color-surface)] to-transparent" />
           </div>
         </>
       )}
@@ -841,7 +839,7 @@ export default function CommandCenterPage() {
                     <button onClick={() => setAddingSlot(sm.key)} className="ml-2 not-italic text-charcoal font-semibold hover:underline">+ Add</button>
                   </div>
                 ) : (
-                  <div className="border border-t-0 border-neutral-200 rounded-b-xl overflow-hidden bg-white">
+                  <div className="border border-t-0 border-neutral-200 rounded-b-xl overflow-x-auto bg-white">
                     {/* ── Mobile card view ── */}
                     <div className="md:hidden divide-y divide-neutral-100">
                       {/* Mobile add job button */}
@@ -1314,6 +1312,7 @@ export default function CommandCenterPage() {
             status: w.status,
             jobPic: w.jobPic,
             replacementVehicle: w.replacementVehicle,
+            waitingSince: w.jobDate,
           }))}
           onJobClick={(id) => setExpandedId(id)}
           onPromote={(id) => {
@@ -1476,11 +1475,13 @@ function KpiCard({
   size?: 'sm' | 'lg';
   className?: string;
 }) {
-  const pad = size === 'lg' ? 'px-4 py-2 min-w-[100px]' : 'px-3 py-2';
+  // size=lg cards live inside a flex-wrap rail (md+); flex-1 + min-w-[100px]
+  // lets them share row width and wrap onto a new line instead of horizontal-scrolling.
+  const pad = size === 'lg' ? 'flex-1 min-w-[100px] basis-[100px] px-4 py-2' : 'px-3 py-2';
   const valCls = size === 'lg' ? 'text-xl' : 'text-lg';
   return (
     <div
-      className={`relative shrink-0 overflow-hidden rounded-md border border-[var(--color-gb-divider)] bg-white ${pad} text-center transition-shadow hover:shadow-sm ${className}`}
+      className={`relative overflow-hidden rounded-md border border-[var(--color-gb-divider)] bg-white ${pad} text-center transition-shadow hover:shadow-sm ${className}`}
     >
       <span
         className={`absolute left-0 top-0 h-full w-[3px] ${accent ? 'bg-[var(--color-gb-gold)]' : 'bg-[var(--color-gb-divider)]'}`}

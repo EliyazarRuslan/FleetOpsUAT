@@ -7,6 +7,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
+import EmptyState from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/Toast';
 import SettingsSection from '@/components/settings/SettingsSection';
@@ -237,7 +238,7 @@ function ErrorBanner({ message, onRetry }: { message: string; onRetry?: () => vo
 
 function TableRowSkeleton({ cols = 5 }: { cols?: number }) {
   return (
-    <div className="flex items-center gap-4 px-4 py-3 border-b border-neutral-100 last:border-0">
+    <div aria-hidden role="presentation" className="flex items-center gap-4 px-4 py-3 border-b border-neutral-100 last:border-0">
       {Array.from({ length: cols }).map((_, i) => (
         <Skeleton
           key={i}
@@ -250,7 +251,7 @@ function TableRowSkeleton({ cols = 5 }: { cols?: number }) {
 
 function MobileCardSkeleton() {
   return (
-    <div className="px-4 py-3 border-b border-neutral-100 last:border-0">
+    <div aria-hidden role="presentation" className="px-4 py-3 border-b border-neutral-100 last:border-0">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0 space-y-1.5">
           <Skeleton className="h-4 w-40" />
@@ -317,7 +318,7 @@ function UsersSection() {
     <SettingsSection
       eyebrow="Team"
       title="User Management"
-      description={`${users.length} users registered`}
+      description={isLoading && !data ? '— users registered' : errorMsg ? 'Unable to load users' : `${users.length} users registered`}
       actions={
         <button
           onClick={() => setShowAddUser(true)}
@@ -348,21 +349,30 @@ function UsersSection() {
         </div>
       )}
 
+      {errorMsg ? null : isLoading && !data ? (
+        <div className="card overflow-hidden p-0">
+          <div className="hidden md:block" aria-busy="true" aria-label="Loading users">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <TableRowSkeleton key={i} cols={5} />
+            ))}
+          </div>
+          <div className="md:hidden" aria-busy="true" aria-label="Loading users">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <MobileCardSkeleton key={i} />
+            ))}
+          </div>
+        </div>
+      ) : users.length === 0 ? (
+        <EmptyState
+          title="No users yet"
+          description="Add your first teammate to get started."
+          action={
+            <Button onClick={() => setShowAddUser(true)}>+ Add User</Button>
+          }
+        />
+      ) : (
       <div className="card overflow-hidden p-0">
-        {isLoading ? (
-          <>
-            <div className="hidden md:block" aria-busy="true" aria-label="Loading users">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <TableRowSkeleton key={i} cols={5} />
-              ))}
-            </div>
-            <div className="md:hidden" aria-busy="true" aria-label="Loading users">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <MobileCardSkeleton key={i} />
-              ))}
-            </div>
-          </>
-        ) : errorMsg ? null : (
+        {(
           <>
             {/* Desktop / Tablet table */}
             <div className="hidden md:block overflow-x-auto">
@@ -435,6 +445,7 @@ function UsersSection() {
           </>
         )}
       </div>
+      )}
 
       {/* Mobile user edit drawer */}
       <Dialog
@@ -1017,7 +1028,7 @@ function AuditLogSection() {
             <option value="">All modules</option>
             {['detailing', 'fleet-listing', 'accidents', 'replacements', 'vep', 'obu', 'my-vep', 'vehicle-keys', 'car-track', 'avp', 'recalls', 'cce-assignment', 'fmp', 'lta'].map(m => <option key={m} value={m}>{m}</option>)}
           </select>
-          <span className="text-xs text-neutral-400 shrink-0">{meta.total.toLocaleString()} entries</span>
+          <span className="text-xs text-neutral-400 shrink-0">{isLoading && !data ? '— entries' : `${meta.total.toLocaleString()} entries`}</span>
         </>
       }
     >
@@ -1025,27 +1036,27 @@ function AuditLogSection() {
         <ErrorBanner message={errorMsg} onRetry={() => refetch()} />
       )}
 
-      <div className="card overflow-hidden p-0">
-        {isLoading ? (
-          <>
-            <div className="hidden md:block" aria-busy="true" aria-label="Loading audit entries">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <TableRowSkeleton key={i} cols={6} />
-              ))}
-            </div>
-            <div className="md:hidden" aria-busy="true" aria-label="Loading audit entries">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <MobileCardSkeleton key={i} />
-              ))}
-            </div>
-          </>
-        ) : errorMsg ? null : logs.length === 0 ? (
-          <div className="p-8 text-center">
-            <svg className="h-10 w-10 text-neutral-300 mx-auto" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}><path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-            <p className="mt-2 text-sm text-neutral-500">No audit entries yet</p>
-            <p className="mt-1 text-xs text-neutral-400">Changes will appear here as users edit data</p>
+      {errorMsg ? null : isLoading && !data ? (
+        <div className="card overflow-hidden p-0">
+          <div className="hidden md:block" aria-busy="true" aria-label="Loading audit entries">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <TableRowSkeleton key={i} cols={6} />
+            ))}
           </div>
-        ) : (
+          <div className="md:hidden" aria-busy="true" aria-label="Loading audit entries">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <MobileCardSkeleton key={i} />
+            ))}
+          </div>
+        </div>
+      ) : logs.length === 0 ? (
+        <EmptyState
+          title={search || moduleFilter ? 'No audit entries match your filters' : 'No audit entries yet'}
+          description={search || moduleFilter ? 'Try clearing the search or selecting a different module.' : 'Changes will appear here as users edit data.'}
+        />
+      ) : (
+      <div className="card overflow-hidden p-0">
+        {(
           <>
             {/* Mobile stacked entry list */}
             <div className="md:hidden divide-y divide-neutral-100">
@@ -1104,6 +1115,7 @@ function AuditLogSection() {
           </>
         )}
       </div>
+      )}
 
       {meta.totalPages > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1218,16 +1230,22 @@ function PickupRunnersSection() {
         )}
       </form>
 
-      <div className="card overflow-hidden p-0">
-        {isLoading ? (
+      {errorMsg ? null : isLoading && !data ? (
+        <div className="card overflow-hidden p-0">
           <div aria-busy="true" aria-label="Loading runners">
             {Array.from({ length: 5 }).map((_, i) => (
               <TableRowSkeleton key={i} cols={2} />
             ))}
           </div>
-        ) : errorMsg ? null : runners.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm text-neutral-400">No runners yet. Add one above.</div>
-        ) : (
+        </div>
+      ) : runners.length === 0 ? (
+        <EmptyState
+          title="No runners yet"
+          description="Add one above to populate the Pick Up By dropdown."
+        />
+      ) : (
+      <div className="card overflow-hidden p-0">
+        {(
           <>
             {/* Mobile list (<md) */}
             <ul className="md:hidden divide-y divide-neutral-100">
@@ -1273,6 +1291,7 @@ function PickupRunnersSection() {
           </>
         )}
       </div>
+      )}
 
       <Dialog
         isOpen={confirmRemove !== null}
@@ -1535,18 +1554,22 @@ function SalespersonsSection() {
         </form>
       )}
 
-      <div className="card overflow-hidden p-0">
-        {isLoading ? (
+      {errorMsg ? null : isLoading && !data ? (
+        <div className="card overflow-hidden p-0">
           <div aria-busy="true" aria-label="Loading salespersons">
             {Array.from({ length: 6 }).map((_, i) => (
               <TableRowSkeleton key={i} cols={4} />
             ))}
           </div>
-        ) : errorMsg ? null : filteredRows.length === 0 ? (
-          <div className="px-6 py-12 text-center text-sm text-neutral-400">
-            {rowCount === 0 ? 'No salespersons yet. Add one above.' : 'No salespersons match that search.'}
-          </div>
-        ) : (
+        </div>
+      ) : filteredRows.length === 0 ? (
+        <EmptyState
+          title={rowCount === 0 ? 'No salespersons yet' : 'No salespersons match your search'}
+          description={rowCount === 0 ? 'Add one above to populate sales attribution.' : 'Try clearing the search.'}
+        />
+      ) : (
+      <div className="card overflow-hidden p-0">
+        {(
           <div className="rt-scroll">
             <table className="crm-list-table w-full text-xs">
               <thead>
@@ -1659,6 +1682,7 @@ function SalespersonsSection() {
           </div>
         )}
       </div>
+      )}
     </SettingsSection>
   );
 }

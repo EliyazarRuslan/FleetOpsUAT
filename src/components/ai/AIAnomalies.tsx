@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
+import EmptyState from '@/components/ui/EmptyState';
+import Button from '@/components/ui/Button';
 
 interface Anomaly { type: string; entity: string; severity: string; description: string; value: number; }
 
@@ -14,11 +16,30 @@ const SEVERITY_TONE: Record<string, StatusTone> = {
 };
 
 export default function AIAnomalies() {
-  const [anomalies, setAnomalies] = useState<Anomaly[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [anomalies, setAnomalies] = useState<Anomaly[] | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isError, setIsError] = useState(false);
   const [typeFilter, setTypeFilter] = useState('');
 
-  useEffect(() => { fetch('/api/ai/anomalies').then(r => r.json()).then(d => { setAnomalies(Array.isArray(d) ? d : []); setLoading(false); }).catch(() => setLoading(false)); }, []);
+  const load = useCallback(() => {
+    setIsLoading(true);
+    setIsError(false);
+    fetch('/api/ai/anomalies')
+      .then(r => {
+        if (!r.ok) throw new Error('Failed');
+        return r.json();
+      })
+      .then(d => {
+        setAnomalies(Array.isArray(d) ? d : []);
+        setIsLoading(false);
+      })
+      .catch(() => {
+        setIsError(true);
+        setIsLoading(false);
+      });
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   const severityColor: Record<string, string> = {
     CRITICAL: 'bg-red-100 text-red-800 border-red-200',
@@ -33,15 +54,30 @@ export default function AIAnomalies() {
     LONG_IDLE: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z',
   };
 
-  const filtered = typeFilter ? anomalies.filter(a => a.type === typeFilter) : anomalies;
-  const types = [...new Set(anomalies.map(a => a.type))];
+  if (isError) {
+    return (
+      <EmptyState
+        tone="error"
+        title="Couldn't load anomalies"
+        description="The anomalies service returned an error. Check your connection and try again."
+        action={<Button variant="secondary" onClick={load}>Retry</Button>}
+      />
+    );
+  }
 
-  if (loading) return <SkeletonTable rows={8} cols={4} />;
+  // Skeleton only on first load with no prior data
+  if (isLoading && anomalies === null) return <SkeletonTable rows={8} cols={4} />;
+
+  const list = anomalies ?? [];
+  const filtered = typeFilter ? list.filter(a => a.type === typeFilter) : list;
+  const types = [...new Set(list.map(a => a.type))];
+  // While first-loading we render '—' instead of '0' for the count.
+  const countLabel = isLoading && anomalies === null ? '—' : `${list.length}`;
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-neutral-500">{anomalies.length} anomalies detected</p>
+        <p className="text-sm text-neutral-500">{countLabel} anomalies detected</p>
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)}
           className="px-3 py-1.5 text-sm bg-white border border-neutral-200 rounded-lg">
           <option value="">All Types</option>
@@ -49,28 +85,34 @@ export default function AIAnomalies() {
         </select>
       </div>
 
-      <div className="space-y-3">
-        {filtered.map((a, i) => (
-          <div key={i} className={`bg-white rounded-xl border p-4 ${severityColor[a.severity] || 'border-neutral-200'}`}>
-            <div className="flex items-start gap-3">
-              <svg className="w-5 h-5 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={typeIcon[a.type] || 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z'} />
-              </svg>
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="font-medium text-sm">{a.entity}</span>
-                  <StatusBadge tone={SEVERITY_TONE[a.severity] ?? 'neutral'} size="sm">
-                    {a.severity}
-                  </StatusBadge>
-                  <span className="text-xs text-neutral-400">{a.type.replace(/_/g, ' ')}</span>
+      {filtered.length === 0 ? (
+        <EmptyState
+          title={list.length === 0 ? 'No anomalies detected' : 'No anomalies match this filter'}
+          description={list.length === 0 ? 'Your fleet is operating within expected ranges.' : 'Try clearing the type filter.'}
+        />
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((a, i) => (
+            <div key={i} className={`bg-white rounded-xl border p-4 ${severityColor[a.severity] || 'border-neutral-200'}`}>
+              <div className="flex items-start gap-3">
+                <svg className="w-5 h-5 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={typeIcon[a.type] || 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z'} />
+                </svg>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="font-medium text-sm">{a.entity}</span>
+                    <StatusBadge tone={SEVERITY_TONE[a.severity] ?? 'neutral'} size="sm">
+                      {a.severity}
+                    </StatusBadge>
+                    <span className="text-xs text-neutral-400">{a.type.replace(/_/g, ' ')}</span>
+                  </div>
+                  <p className="text-sm text-neutral-600">{a.description}</p>
                 </div>
-                <p className="text-sm text-neutral-600">{a.description}</p>
               </div>
             </div>
-          </div>
-        ))}
-        {filtered.length === 0 && <p className="text-center py-8 text-neutral-400">No anomalies detected</p>}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

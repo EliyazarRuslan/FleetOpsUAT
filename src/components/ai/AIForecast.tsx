@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Area, AreaChart } from 'recharts';
 import { SkeletonChart } from '@/components/ui/Skeleton';
+import EmptyState from '@/components/ui/EmptyState';
+import Button from '@/components/ui/Button';
 
 interface ForecastData {
   historical: { woMonths: string[]; woCounts: number[]; hireMonths: string[]; hireCounts: number[] };
@@ -11,12 +13,51 @@ interface ForecastData {
 
 export default function AIForecast() {
   const [data, setData] = useState<ForecastData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isError, setIsError] = useState(false);
 
-  useEffect(() => { fetch('/api/ai/forecast').then(r => r.json()).then(d => { setData(d); setLoading(false); }).catch(() => setLoading(false)); }, []);
+  const load = useCallback(() => {
+    setIsLoading(true);
+    setIsError(false);
+    fetch('/api/ai/forecast')
+      .then(r => {
+        if (!r.ok) throw new Error('Failed');
+        return r.json();
+      })
+      .then(d => {
+        setData(d);
+        setIsLoading(false);
+      })
+      .catch(() => {
+        setIsError(true);
+        setIsLoading(false);
+      });
+  }, []);
 
-  if (loading) return <SkeletonChart />;
-  if (!data) return <p className="text-neutral-400 text-center py-8">Failed to load forecast data</p>;
+  useEffect(() => { load(); }, [load]);
+
+  if (isError) {
+    return (
+      <EmptyState
+        tone="error"
+        title="Couldn't load forecast"
+        description="The forecast service returned an error. Check your connection and try again."
+        action={<Button variant="secondary" onClick={load}>Retry</Button>}
+      />
+    );
+  }
+
+  // Skeleton only on first load with no prior data.
+  if (isLoading && !data) return <SkeletonChart />;
+
+  if (!data) {
+    return (
+      <EmptyState
+        title="No forecast data available"
+        description="There isn't enough history to project demand yet."
+      />
+    );
+  }
 
   // Build chart data for WOs
   const woChartData = [

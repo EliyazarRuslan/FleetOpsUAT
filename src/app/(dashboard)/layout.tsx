@@ -96,7 +96,7 @@ export default function DashboardLayout({
           <div className="flex flex-1 flex-col overflow-hidden">
             <Header user={user} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed((c) => !c)} />
             <main
-              className="flex-1 overflow-y-auto p-4 sm:p-6"
+              className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6"
               style={{
                 paddingBottom:
                   'calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px))',

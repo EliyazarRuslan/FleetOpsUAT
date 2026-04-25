@@ -253,7 +253,7 @@ export default function ResponsiveTable<T>({
   if (loading) {
     const skeletonColWidths = columns.map((c) => c.widthClass);
     return (
-      <div className={cn('w-full', className)}>
+      <div className={cn('w-full', className)} role="status" aria-busy="true" aria-label="Loading">
         {/* Mobile skeletons */}
         <div className="space-y-3 md:hidden">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -261,7 +261,8 @@ export default function ResponsiveTable<T>({
           ))}
         </div>
 
-        {/* Desktop / md+ skeleton table */}
+        {/* Desktop / md+ skeleton table — table itself is decorative so screen
+            readers don't announce the placeholder rows as real data. */}
         <div
           className={cn(
             'hidden overflow-hidden rounded-xl border border-neutral-200 bg-white md:block',
@@ -269,7 +270,7 @@ export default function ResponsiveTable<T>({
           )}
         >
           <div className={scrollShellClass}>
-          <table className="w-full text-sm">
+          <table className="w-full text-sm" aria-hidden role="presentation">
             <thead>
               <tr className="border-b border-neutral-100 bg-neutral-50/80">
                 {expandable && <th className="w-8 px-3 py-3" aria-hidden />}

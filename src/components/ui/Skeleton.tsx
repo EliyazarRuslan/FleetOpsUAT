@@ -73,11 +73,13 @@ export function SkeletonCard() {
 
 export function SkeletonTable({ rows = 5, cols = 6 }: { rows?: number; cols?: number }) {
   return (
-    <div className="card overflow-hidden">
+    <div className="card overflow-hidden" role="status" aria-busy="true" aria-label="Loading">
       <div className="p-5 border-b border-neutral-100">
         <Skeleton className="h-4 w-40" />
       </div>
-      <table className="w-full">
+      {/* Table is decorative — assistive tech should ignore the rows/cells so they
+          aren't announced as real data while the request is still in-flight. */}
+      <table className="w-full" aria-hidden role="presentation">
         <thead>
           <tr className="border-b border-neutral-100">
             {Array.from({ length: cols }).map((_, i) => (

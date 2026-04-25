@@ -1,9 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
+import EmptyState from '@/components/ui/EmptyState';
+import Button from '@/components/ui/Button';
 
 interface MaintenanceItem {
   assetnum: string; gb_regno: string; description: string; status: string;
@@ -20,12 +22,54 @@ function scoreTone(score: number): StatusTone {
 }
 
 export default function AIMaintenance() {
-  const [items, setItems] = useState<MaintenanceItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<MaintenanceItem[] | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isError, setIsError] = useState(false);
 
-  useEffect(() => { fetch('/api/ai/maintenance').then(r => r.json()).then(d => { setItems(Array.isArray(d) ? d : []); setLoading(false); }).catch(() => setLoading(false)); }, []);
+  const load = useCallback(() => {
+    setIsLoading(true);
+    setIsError(false);
+    fetch('/api/ai/maintenance')
+      .then(r => {
+        if (!r.ok) throw new Error('Failed');
+        return r.json();
+      })
+      .then(d => {
+        setItems(Array.isArray(d) ? d : []);
+        setIsLoading(false);
+      })
+      .catch(() => {
+        setIsError(true);
+        setIsLoading(false);
+      });
+  }, []);
 
-  if (loading) return <SkeletonTable rows={10} cols={7} />;
+  useEffect(() => { load(); }, [load]);
+
+  if (isError) {
+    return (
+      <EmptyState
+        tone="error"
+        title="Couldn't load maintenance scores"
+        description="The maintenance service returned an error. Check your connection and try again."
+        action={<Button variant="secondary" onClick={load}>Retry</Button>}
+      />
+    );
+  }
+
+  // Skeleton only on first load with no prior data.
+  if (isLoading && items === null) return <SkeletonTable rows={10} cols={7} />;
+
+  const list = items ?? [];
+
+  if (list.length === 0) {
+    return (
+      <EmptyState
+        title="No maintenance scores available"
+        description="No vehicles currently meet the scoring criteria."
+      />
+    );
+  }
 
   const getScoreBar = (score: number) => {
     const color = score >= 70 ? 'bg-red-500' : score >= 50 ? 'bg-orange-500' : score >= 30 ? 'bg-yellow-500' : 'bg-green-500';
@@ -50,7 +94,7 @@ export default function AIMaintenance() {
             </tr>
           </thead>
           <tbody>
-            {items.map(item => (
+            {list.map(item => (
               <tr key={item.assetnum} className="border-b border-neutral-100 hover:bg-neutral-50">
                 <td className="px-4 py-3">
                   <Link href={`/fleet/${item.assetnum}`} className="text-blue-600 hover:underline font-medium">{item.gb_regno || item.assetnum}</Link>

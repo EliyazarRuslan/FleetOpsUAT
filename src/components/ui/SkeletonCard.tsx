@@ -18,6 +18,7 @@ export default function SkeletonCard({ className, lines = 2 }: SkeletonCardProps
   return (
     <div
       aria-hidden
+      role="presentation"
       className={cn(
         'rounded-xl border border-neutral-200 bg-white p-4 space-y-3',
         className,

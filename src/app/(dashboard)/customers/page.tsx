@@ -7,6 +7,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 
 interface Customer {
@@ -68,8 +69,63 @@ function fmtMoney(v: number | null) {
   return `$${Number(v).toLocaleString('en-SG', { minimumFractionDigits: 2 })}`;
 }
 
+/**
+ * Table-shaped skeleton for the customers directory.
+ * Wrapped with `aria-hidden`/`role="presentation"` on every fake row/cell so
+ * assistive tech does not announce "row 1 of 8, column 1, blank" while data
+ * is still in flight.
+ */
+function CustomersSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Loading customers">
+      {/* Mobile cards */}
+      <div className="md:hidden divide-y divide-neutral-100" aria-hidden role="presentation">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="px-4 py-3 space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-40 rounded" />
+                <Skeleton className="h-3 w-24 rounded" />
+              </div>
+              <Skeleton className="h-5 w-8 rounded-md" />
+            </div>
+            <Skeleton className="h-3 w-32 rounded" />
+          </div>
+        ))}
+      </div>
+      {/* Desktop table */}
+      <div className="crm-list-table hidden md:block">
+        <table className="w-full text-sm" aria-hidden role="presentation">
+          <thead>
+            <tr>
+              <th className="px-4 py-3 text-left label-th">Customer Name</th>
+              <th className="px-4 py-3 text-left label-th">Reg No</th>
+              <th className="px-4 py-3 text-left label-th">Code</th>
+              <th className="px-4 py-3 text-left label-th">Agreements</th>
+              <th className="px-4 py-3 text-left label-th">Salesperson</th>
+              <th className="px-4 py-3 text-left label-th">Contract End</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-100">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <tr key={i}>
+                <td className="px-4 py-2.5"><Skeleton className="h-4 w-44 rounded" /></td>
+                <td className="px-4 py-2.5"><Skeleton className="h-4 w-28 rounded" /></td>
+                <td className="px-4 py-2.5"><Skeleton className="h-4 w-20 rounded" /></td>
+                <td className="px-4 py-2.5"><Skeleton className="h-5 w-8 rounded-md" /></td>
+                <td className="px-4 py-2.5"><Skeleton className="h-4 w-24 rounded" /></td>
+                <td className="px-4 py-2.5"><Skeleton className="h-4 w-20 rounded" /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function AgreementDetail({ code }: { code: string }) {
-  const { data, isLoading } = useQuery<{ success: boolean; data: Agreement[] }>({
+  const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: Agreement[] }>({
     queryKey: ['customer-agreements', code],
     queryFn: async () => {
       const res = await fetch(`/api/customers/${code}/agreements`);
@@ -78,9 +134,21 @@ function AgreementDetail({ code }: { code: string }) {
     },
   });
 
-  if (isLoading) return <div className="flex justify-center py-4"><Spinner size="sm" /></div>;
-
   const agreements = data?.data ?? [];
+
+  if (isError) {
+    return (
+      <EmptyState
+        tone="error"
+        title="Couldn't load agreements"
+        description="The agreements service returned an error. Try again in a moment."
+        action={<Button variant="secondary" onClick={() => refetch()}>Retry</Button>}
+      />
+    );
+  }
+
+  if (isLoading && !data) return <div className="flex justify-center py-4"><Spinner size="sm" /></div>;
+
   if (agreements.length === 0) return <p className="text-xs text-neutral-400 italic py-2">No agreement details available</p>;
 
   return (
@@ -150,7 +218,7 @@ export default function CustomersPage() {
   const [expandedCode, setExpandedCode] = useState<string | null>(null);
   const limit = 100;
 
-  const { data, isLoading, isError } = useQuery<{ success: boolean; data: Customer[]; meta: { total: number; page: number; limit: number; totalPages: number } }>({
+  const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: Customer[]; meta: { total: number; page: number; limit: number; totalPages: number } }>({
     queryKey: ['customers', search, page],
     queryFn: async () => {
       const params = new URLSearchParams({ page: String(page), limit: String(limit) });
@@ -163,13 +231,17 @@ export default function CustomersPage() {
 
   const customers = data?.data ?? [];
   const meta = data?.meta ?? { total: 0, page: 1, limit: 100, totalPages: 0 };
+  // While loading with no prior data, the count is indeterminate — show em-dash
+  // rather than a hardcoded 0. Once data settles, render the real total
+  // (which may legitimately be 0).
+  const totalLabel = isLoading && !data ? '—' : meta.total.toLocaleString();
 
   return (
     <div className="space-y-3 animate-fade-in">
       <PageHeader
         eyebrow="Customers"
         title="Customer directory"
-        description={`${meta.total.toLocaleString()} customers`}
+        description={`${totalLabel} customers`}
       />
 
       <div className="card overflow-hidden">
@@ -182,15 +254,27 @@ export default function CustomersPage() {
               placeholder="Search customer name or code..."
             />
           </div>
-          <span className="text-xs text-neutral-400 whitespace-nowrap sm:ml-auto">{meta.total.toLocaleString()} customers</span>
+          <span className="text-xs text-neutral-400 whitespace-nowrap sm:ml-auto">{totalLabel} customers</span>
         </div>
 
-        {isLoading ? (
-          <div className="flex items-center justify-center py-16"><Spinner /></div>
-        ) : isError ? (
-          <div className="p-4"><EmptyState tone="error" title="Failed to load customers" /></div>
+        {isError ? (
+          <div className="p-4">
+            <EmptyState
+              tone="error"
+              title="Couldn't load customers"
+              description="The customers service returned an error. Check your connection and try again."
+              action={<Button variant="secondary" onClick={() => refetch()}>Retry</Button>}
+            />
+          </div>
+        ) : isLoading && !data ? (
+          <CustomersSkeleton />
         ) : customers.length === 0 ? (
-          <div className="p-4"><EmptyState title="No customers found" description="Try a different search." /></div>
+          <div className="p-4">
+            <EmptyState
+              title="No customers match your filters"
+              description={search ? 'Try clearing the search or using a shorter query.' : 'No customers are registered yet.'}
+            />
+          </div>
         ) : (
           <>
           {/* ── Mobile card view ── */}

@@ -28,11 +28,11 @@ export default function SkeletonRow({
 
   if (asTableRow) {
     return (
-      <tr aria-hidden className={cn('border-b border-neutral-50 last:border-b-0', className)}>
+      <tr aria-hidden role="presentation" className={cn('border-b border-neutral-50 last:border-b-0', className)}>
         {cells.map((_, i) => {
           const width = colWidths?.[i] ?? (i === 0 ? 'w-24' : i === cols - 1 ? 'w-16' : 'w-full max-w-[12rem]');
           return (
-            <td key={i} className="px-4 py-3">
+            <td key={i} className="px-4 py-3" role="presentation">
               <div className={cn('skeleton h-3.5', width)} />
             </td>
           );
@@ -44,6 +44,7 @@ export default function SkeletonRow({
   return (
     <div
       aria-hidden
+      role="presentation"
       className={cn('flex items-center gap-4 px-4 py-3 border-b border-neutral-50 last:border-b-0', className)}
     >
       {cells.map((_, i) => {

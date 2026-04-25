@@ -139,9 +139,13 @@ export default function WorkshopPage() {
         eyebrow="Workshop"
         title="Workshop job tracker"
         description={
-          isFiltering
-            ? `${jobs.length} job${jobs.length === 1 ? '' : 's'} match filter`
-            : `${jobs.length} active jobs`
+          isLoading && !data
+            ? '— jobs'
+            : isError
+              ? 'Unable to load jobs'
+              : isFiltering
+                ? `${jobs.length} job${jobs.length === 1 ? '' : 's'} match filter`
+                : `${jobs.length} active jobs`
         }
         actions={
           <Button onClick={() => setShowCreate(true)}>
@@ -217,17 +221,45 @@ export default function WorkshopPage() {
       )}
 
       {isError ? (
-        <div className="space-y-3">
-          <EmptyState
-            tone="error"
-            title="Failed to load workshop jobs"
-            description={error instanceof Error ? error.message : 'Something went wrong while loading workshop jobs.'}
-          />
-          <div className="flex justify-center">
-            <Button onClick={() => refetch()}>Retry</Button>
+        <EmptyState
+          tone="error"
+          title="Couldn't load workshop jobs"
+          description={error instanceof Error ? error.message : 'Something went wrong while loading workshop jobs.'}
+          action={<Button variant="secondary" onClick={() => refetch()}>Retry</Button>}
+        />
+      ) : isLoading && !data ? (
+        <div className="card overflow-hidden p-0">
+          {/* Desktop skeleton table — gold list-page header band */}
+          <div className="crm-list-table hidden md:block rt-scroll rt-sticky-last-auto">
+            <table className="w-full text-sm" aria-hidden role="presentation">
+              <thead>
+                <tr className="border-b border-neutral-100">
+                  <th className="px-4 py-3 text-left label-th">Vehicle</th>
+                  <th className="px-4 py-3 text-left label-th">Workshop</th>
+                  <th className="px-4 py-3 text-left label-th">Type</th>
+                  <th className="px-4 py-3 text-left label-th">Status</th>
+                  <th className="px-4 py-3 text-left label-th">Days In</th>
+                  <th className="px-4 py-3 text-left label-th">Est. Ready</th>
+                  <th className="px-4 py-3 text-left label-th">Quote</th>
+                  <th className="px-4 py-3 text-left label-th min-w-[140px]">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <SkeletonRow key={i} cols={8} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile skeleton cards */}
+          <div className="md:hidden p-3 space-y-3" aria-hidden role="presentation">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <SkeletonCard key={i} />
+            ))}
           </div>
         </div>
-      ) : !isLoading && jobs.length === 0 ? (
+      ) : jobs.length === 0 ? (
         isFiltering ? (
           <EmptyState
             tone="neutral"
@@ -251,41 +283,7 @@ export default function WorkshopPage() {
           />
         )
       ) : (
-      <div className="card overflow-hidden p-0">
-        {isLoading ? (
-          <>
-            {/* Desktop skeleton table — gold list-page header band */}
-            <div className="crm-list-table hidden md:block rt-scroll rt-sticky-last-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-neutral-100">
-                    <th className="px-4 py-3 text-left label-th">Vehicle</th>
-                    <th className="px-4 py-3 text-left label-th">Workshop</th>
-                    <th className="px-4 py-3 text-left label-th">Type</th>
-                    <th className="px-4 py-3 text-left label-th">Status</th>
-                    <th className="px-4 py-3 text-left label-th">Days In</th>
-                    <th className="px-4 py-3 text-left label-th">Est. Ready</th>
-                    <th className="px-4 py-3 text-left label-th">Quote</th>
-                    <th className="px-4 py-3 text-left label-th min-w-[140px]">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <SkeletonRow key={i} cols={8} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile skeleton cards */}
-            <div className="md:hidden p-3 space-y-3">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <SkeletonCard key={i} />
-              ))}
-            </div>
-          </>
-        ) : (
-          <>
+        <div className="card overflow-hidden p-0">
             {/* Desktop table — gold list-page header band.
                  rt-scroll paints edge shadows when the table overflows;
                  rt-sticky-last-auto pins the Actions column in the 900-1280px
@@ -359,9 +357,7 @@ export default function WorkshopPage() {
                 </div>
               ))}
             </div>
-          </>
-        )}
-      </div>
+        </div>
       )}
     </div>
   );

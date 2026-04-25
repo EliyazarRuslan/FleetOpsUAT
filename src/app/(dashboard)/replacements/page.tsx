@@ -369,6 +369,7 @@ export default function ReplacementPoolPage() {
 
   const vehicles = data?.data ?? [];
   const stats = data?.stats ?? { total: 0, available: 0, replacementOut: 0, workshop: 0, reserved: 0, shortTerm: 0 };
+  const statsLoading = isLoading && !data;
 
   return (
     <div className="space-y-4 animate-fade-in">
@@ -389,7 +390,7 @@ export default function ReplacementPoolPage() {
       <PageHeader
         eyebrow="Replacement Pool"
         title="Vehicle Availability"
-        description={`${vehicles.length} vehicles`}
+        description={statsLoading ? '— vehicles' : isError ? 'Unable to load pool' : `${vehicles.length} vehicles`}
         actions={
           <Button variant="secondary" size="md" onClick={() => setHistoryOpen(true)}>
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
@@ -414,7 +415,7 @@ export default function ReplacementPoolPage() {
         ].map((st) => (
           <div key={st.label} className="card p-3 text-center min-w-0">
             <p className="label-section text-neutral-400 truncate">{st.label}</p>
-            <p className={`text-2xl font-bold ${st.color}`}>{st.value}</p>
+            <p className={`text-2xl font-bold ${statsLoading ? 'text-neutral-300' : st.color}`}>{statsLoading ? '—' : st.value}</p>
           </div>
         ))}
       </div>
