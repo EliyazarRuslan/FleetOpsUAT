@@ -295,7 +295,7 @@ export async function GET(
         success: true,
         data: {
           jobType: 'BREAKDOWN',
-          breakdown: {
+          breakdownCase: {
             id: brk.id,
             vehicleNumber: brk.vehicle?.vehicleNumber ?? null,
             vehicleModel: brk.vehicle?.model ?? null,

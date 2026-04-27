@@ -44,6 +44,7 @@ export default function RootLayout({
     <html
       lang="en-GB"
       className={`${sora.variable} ${jetbrainsMono.variable} ${archivo.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
