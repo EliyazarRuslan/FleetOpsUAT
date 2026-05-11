@@ -8,6 +8,7 @@ export interface FleetTab {
 export const FLEET_TABS: FleetTab[] = [
   { id: 'overdue-summary', label: 'Dashboard', badgeType: 'chart' },
   { id: 'fleet-listing', label: 'Fleet Listing', badgeType: 'count' },
+  { id: 'idle-vehicle', label: 'IDLE Vehicle', badgeType: 'count' },
   { id: 'lta-inspection', label: 'LTA Inspection', badgeType: 'warn' },
   { id: 'vep', label: 'VEP', badgeType: 'count' },
   { id: 'obu', label: 'OBU', badgeType: 'count' },

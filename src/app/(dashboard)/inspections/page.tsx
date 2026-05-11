@@ -94,7 +94,7 @@ interface InspectionsResponse {
 
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- filter draft/applied pairs are independent (draft updates per keystroke, applied on submit); reducer would couple unrelated update timing
 export default function InspectionsPage() {
-  const { push } = useRouter();
+  const router = useRouter();
   // TODO: refactor to useReducer (8 useState — filter draft/applied pairs are related)
   const [showCreate, setShowCreate] = useState(false);
 
@@ -294,7 +294,7 @@ export default function InspectionsPage() {
             total: pagination.total,
             onPageChange: (p) => setPage(p),
           }}
-          onRowClick={(row) => push(`/inspections/${row.id}`)}
+          onRowClick={(row) => router.push(`/inspections/${row.id}`)}
           mobileCard={(row) => (
             <div className="rounded-2xl">
               <div className="flex items-start justify-between gap-2">
@@ -330,7 +330,7 @@ export default function InspectionsPage() {
           onClose={() => setShowCreate(false)}
           onCreated={(id) => {
             setShowCreate(false);
-            push(`/inspections/${id}`);
+            router.push(`/inspections/${id}`);
           }}
         />
       )}

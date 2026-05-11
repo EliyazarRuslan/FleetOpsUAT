@@ -29,7 +29,7 @@ export default function DashboardLayout({
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- loading IS read in render: `if (loading || !user) return <LoadingScreen />`
   const [loading, setLoading] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const { push } = useRouter();
+  const router = useRouter();
 
   // react-doctor-disable-next-line react-doctor/no-fetch-in-effect -- auth gate runs before QueryProvider mounts; cannot use useQuery here
   // react-doctor-disable-next-line react-doctor/nextjs-no-client-fetch-for-server-data -- session cookie + must-change-password redirect requires client-side runtime, not a server component
@@ -42,17 +42,20 @@ export default function DashboardLayout({
       .then((data) => {
         if (data.success) {
           if (data.data.must_change_password) {
-            push('/change-password');
+            // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- auth gate redirect derived from fetched session state; server redirect() unavailable in client useEffect
+            router.push('/change-password');
             return;
           }
           setUser(data.data);
         } else {
-          push('/login');
+          // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- auth gate redirect derived from fetched session state; server redirect() unavailable in client useEffect
+          router.push('/login');
         }
       })
-      .catch(() => push('/login'))
+      // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- auth gate redirect derived from fetched session state; server redirect() unavailable in client useEffect
+      .catch(() => router.push('/login'))
       .finally(() => setLoading(false));
-  }, [push]);
+  }, [router]);
 
   if (loading || !user) {
     return (

@@ -13,6 +13,8 @@ export async function GET(request: NextRequest) {
     const search = url.searchParams.get('q')?.trim() ?? '';
     const vehicleType = url.searchParams.get('type') ?? '';
     const cce = url.searchParams.get('cce') ?? '';
+    const customer = url.searchParams.get('customer')?.trim() ?? '';
+    const excludeCustomer = url.searchParams.get('excludeCustomer')?.trim() ?? '';
     const overdueFilter = url.searchParams.get('overdue') ?? '';
     const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1'));
     const limit = Math.min(200, Math.max(10, parseInt(url.searchParams.get('limit') ?? '100')));
@@ -42,6 +44,14 @@ export async function GET(request: NextRequest) {
     if (cce) {
       filterParams.push({ name: 'pCce', type: sql.VarChar, size: 100, value: `%${cce}%` });
       conditions.push(`cce_customer LIKE @pCce`);
+    }
+    if (customer) {
+      filterParams.push({ name: 'pCustomer', type: sql.VarChar, size: 200, value: customer });
+      conditions.push(`customer_name = @pCustomer`);
+    }
+    if (excludeCustomer) {
+      filterParams.push({ name: 'pExclCustomer', type: sql.VarChar, size: 200, value: excludeCustomer });
+      conditions.push(`(customer_name IS NULL OR customer_name <> @pExclCustomer)`);
     }
     if (overdueFilter === 'servicing') {
       conditions.push(`servicing_overdue IN ('3.Servicing Due', '4.Overdue')`);

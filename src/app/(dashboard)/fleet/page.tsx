@@ -24,7 +24,8 @@ export default function FleetPage() {
       </div>
 
       <div className="card overflow-hidden p-0">
-        {activeTab === 'fleet-listing' && <FleetListingTab />}
+        {activeTab === 'fleet-listing' && <FleetListingTab excludeCustomer="IDLE" />}
+        {activeTab === 'idle-vehicle' && <FleetListingTab customerFilter="IDLE" dispatchMode="idle" />}
         {activeTab === 'lta-inspection' && (
           <GenericFleetTab
             apiUrl="/api/fleet/lta-inspections"

@@ -18,7 +18,7 @@ interface HeaderProps {
 }
 
 export default function Header({ user, sidebarCollapsed, onToggleSidebar }: HeaderProps) {
-  const { push } = useRouter();
+  const router = useRouter();
   const pathname = usePathname();
   const { activeOverlay, setActiveOverlay } = useOverlay();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -47,7 +47,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' });
-    push('/login');
+    router.push('/login');
   }
 
   const initials = user.full_name

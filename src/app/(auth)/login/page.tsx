@@ -22,7 +22,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [ssoLoading, setSsoLoading] = useState(false);
-  const { push } = useRouter();
+  const router = useRouter();
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -57,11 +57,11 @@ export default function LoginPage() {
       }
 
       if (data.data.must_change_password) {
-        push('/change-password');
+        router.push('/change-password');
         return;
       }
 
-      push('/');
+      router.push('/');
     } catch {
       setError('Network error. Please try again.');
     } finally {

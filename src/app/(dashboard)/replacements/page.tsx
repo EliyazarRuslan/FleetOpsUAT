@@ -344,9 +344,13 @@ function LoadingSkeleton() {
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- replacement pool page; helper subcomponents (cards, EmptyState) already extracted, parent owns shared pool data + URL state
 function ReplacementPoolPageInner() {
-  const { get } = useSearchParams();
-  const { replace } = useRouter();
-  const assignVehicle = get('assign');
+  // Web API method bindings (URLSearchParams.get / router.replace) require `this`;
+  // destructuring would throw "Illegal invocation" at runtime.
+  // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
+  const searchParams = useSearchParams();
+  // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- router.replace needs `this` bound
+  const router = useRouter();
+  const assignVehicle = searchParams.get('assign');
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -380,10 +384,10 @@ function ReplacementPoolPageInner() {
     if (!assignVehicle) return;
     mutation.mutate({ id: poolVehicleId, key: 'replacementFor', value: assignVehicle }, {
       onSuccess: () => {
-        replace('/replacements');
+        router.replace('/replacements');
       },
     });
-  }, [assignVehicle, mutation, replace]);
+  }, [assignVehicle, mutation, router]);
 
   const handleSave = useCallback((id: string, key: string, value: string) => {
     mutation.mutate({ id, key, value });

@@ -1,5 +1,8 @@
 {
   "ignore": {
+    "rules": [
+      "react-doctor/react-compiler-destructure-method"
+    ],
     "files": [
       ".presentation-workspace/**",
       "**/node_modules/**"

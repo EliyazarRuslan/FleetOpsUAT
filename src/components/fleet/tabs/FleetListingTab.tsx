@@ -242,9 +242,18 @@ function KeysCard({ v, onSave }: KeysCardProps) {
   );
 }
 
+interface FleetListingTabProps {
+  /** Force a customer_name filter (e.g., "IDLE" for IDLE Vehicle tab). When set, hides customer search hint and forwards as `customer=` API param. */
+  customerFilter?: string;
+  /** Exclude rows with this exact customer_name (e.g., "IDLE" hides unassigned vehicles from the assigned-fleet listing). */
+  excludeCustomer?: string;
+  /** Dispatch button set: 'fleet' (Recovery + Non-Recovery) or 'idle' (Rental only). */
+  dispatchMode?: 'fleet' | 'idle';
+}
+
 // react-doctor-disable-next-line react-doctor/no-giant-component -- fleet listing with search/filters/columns/inline-edit; cohesive table view, sub-components inline
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- filter/pagination/edit slices are independent (search triggers refetch, edit is local row state)
-export default function FleetListingTab() {
+export default function FleetListingTab({ customerFilter, excludeCustomer, dispatchMode = 'fleet' }: FleetListingTabProps = {}) {
   const queryClient = useQueryClient();
   // TODO: refactor to useReducer (6 useState — related filter/pagination state)
   const [search, setSearch] = useState('');
@@ -259,13 +268,15 @@ export default function FleetListingTab() {
     ...(search && { q: search }),
     ...(typeFilter && { type: typeFilter }),
     ...(cceFilter && { cce: cceFilter }),
+    ...(customerFilter && { customer: customerFilter }),
+    ...(excludeCustomer && { excludeCustomer }),
     ...(overdueFilter && { overdue: overdueFilter }),
     page: String(page),
     limit: String(limit),
   }).toString();
 
   const { data, isLoading, isError } = useQuery<FleetResponse>({
-    queryKey: ['fleet-listing', search, typeFilter, cceFilter, overdueFilter, page],
+    queryKey: ['fleet-listing', search, typeFilter, cceFilter, customerFilter ?? '', excludeCustomer ?? '', overdueFilter, page],
     queryFn: async () => {
       const res = await fetch(`/api/fleet?${queryString}`);
       if (!res.ok) throw new Error('Failed');
@@ -281,14 +292,14 @@ export default function FleetListingTab() {
     },
     onMutate: async ({ id, key, value }) => {
       await queryClient.cancelQueries({ queryKey: ['fleet-listing'] });
-      const prev = queryClient.getQueryData(['fleet-listing', search, typeFilter, cceFilter, overdueFilter, page]);
-      queryClient.setQueryData(['fleet-listing', search, typeFilter, cceFilter, overdueFilter, page], (old: FleetResponse | undefined) => {
+      const prev = queryClient.getQueryData(['fleet-listing', search, typeFilter, cceFilter, customerFilter ?? '', excludeCustomer ?? '', overdueFilter, page]);
+      queryClient.setQueryData(['fleet-listing', search, typeFilter, cceFilter, customerFilter ?? '', excludeCustomer ?? '', overdueFilter, page], (old: FleetResponse | undefined) => {
         if (!old) return old;
         return { ...old, data: old.data.map((v) => v.id === id ? { ...v, [key]: value } : v) };
       });
       return { prev };
     },
-    onError: (_e, _v, ctx) => { if (ctx?.prev) queryClient.setQueryData(['fleet-listing', search, typeFilter, cceFilter, overdueFilter, page], ctx.prev); },
+    onError: (_e, _v, ctx) => { if (ctx?.prev) queryClient.setQueryData(['fleet-listing', search, typeFilter, cceFilter, customerFilter ?? '', excludeCustomer ?? '', overdueFilter, page], ctx.prev); },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['fleet-listing'] }),
   });
 
@@ -367,6 +378,7 @@ export default function FleetListingTab() {
                             vehicleModel={s(v.model)}
                             customerName={s(v.customerName)}
                             cceOwner={s(v.cceOwner)}
+                            mode={dispatchMode}
                           />
                         </td>
                       </tr>
@@ -535,6 +547,7 @@ export default function FleetListingTab() {
                       vehicleModel={s(v.model)}
                       customerName={s(v.customerName)}
                       cceOwner={s(v.cceOwner)}
+                      mode={dispatchMode}
                     />
                   </div>
                   {expandedId === v.id && (

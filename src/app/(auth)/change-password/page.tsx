@@ -8,7 +8,7 @@ import Field from '@/components/ui/Field';
 
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- password form has unrelated state shapes (3 password fields, 2 toggles, error, loading); each has distinct UI semantics
 export default function ChangePasswordPage() {
-  const { push } = useRouter();
+  const router = useRouter();
   // TODO: refactor to useReducer (7 useState — password form fields + UI/show toggles)
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -43,7 +43,7 @@ export default function ChangePasswordPage() {
         setError(data.error || 'Failed to change password');
         return;
       }
-      push('/');
+      router.push('/');
     } catch {
       setError('Network error. Please try again.');
     } finally {
@@ -53,7 +53,7 @@ export default function ChangePasswordPage() {
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' });
-    push('/login');
+    router.push('/login');
   }
 
   return (

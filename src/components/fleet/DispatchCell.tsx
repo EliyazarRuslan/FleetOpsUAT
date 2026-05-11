@@ -10,6 +10,11 @@ interface Props {
   vehicleModel?: string;
   customerName?: string;
   cceOwner?: string;
+  /**
+   * 'fleet' (default): Recovery + Non-Recovery dispatch for customer-assigned vehicles.
+   * 'idle': Rental only — IDLE vehicles not yet assigned to a customer.
+   */
+  mode?: 'fleet' | 'idle';
 }
 
 /**
@@ -28,7 +33,7 @@ function pickUrgentSlot(now: Date = new Date()): string {
   return 'WAITLIST';
 }
 
-export default function DispatchCell({ vehicleNumber, vehicleModel, customerName, cceOwner }: Props) {
+export default function DispatchCell({ vehicleNumber, vehicleModel, customerName, cceOwner, mode = 'fleet' }: Props) {
   const [showModal, setShowModal] = useState(false);
   const queryClient = useQueryClient();
 
@@ -149,48 +154,54 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
         onKeyDown={(e) => e.stopPropagation()}
         role="presentation"
       >
-        <button
-          type="button"
-          onClick={(e) => {
-            stop(e);
-            if (pending) return;
-            breakdownMutation.mutate();
-          }}
-          disabled={pending}
-          className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--color-gb-alert)]/40 bg-[var(--color-gb-alert-soft)] px-2 py-1 text-xs font-semibold text-[var(--color-gb-alert)] hover:bg-[var(--color-gb-alert)]/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-gb-alert)]/40"
-          title="Create breakdown case → Recoveries + Command Center"
-        >
-          <span className="size-1.5 rounded-full bg-[var(--color-gb-alert)]" aria-hidden />
-          Recovery
-        </button>
-        <button
-          type="button"
-          onClick={(e) => {
-            stop(e);
-            if (pending) return;
-            setShowModal(true);
-          }}
-          disabled={pending}
-          className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--color-primary)]/40 bg-[var(--color-primary-50)] px-2 py-1 text-xs font-semibold text-[var(--color-primary-dark)] hover:bg-[var(--color-primary)]/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
-          title="Dispatch to Command Center detailing slot"
-        >
-          <span className="size-1.5 rounded-full bg-[var(--color-primary)]" aria-hidden />
-          Non-Recovery
-        </button>
-        <button
-          type="button"
-          onClick={(e) => {
-            stop(e);
-            if (pending) return;
-            rentalMutation.mutate();
-          }}
-          disabled={pending}
-          className="interactive inline-flex items-center gap-1 rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
-          title="Add to Rental backlog in Command Center"
-        >
-          <span className="size-1.5 rounded-full bg-sky-500" aria-hidden />
-          Rental
-        </button>
+        {mode === 'fleet' && (
+          <>
+            <button
+              type="button"
+              onClick={(e) => {
+                stop(e);
+                if (pending) return;
+                breakdownMutation.mutate();
+              }}
+              disabled={pending}
+              className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--color-gb-alert)]/40 bg-[var(--color-gb-alert-soft)] px-2 py-1 text-xs font-semibold text-[var(--color-gb-alert)] hover:bg-[var(--color-gb-alert)]/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-gb-alert)]/40"
+              title="Create breakdown case → Recoveries + Command Center"
+            >
+              <span className="size-1.5 rounded-full bg-[var(--color-gb-alert)]" aria-hidden />
+              Recovery
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                stop(e);
+                if (pending) return;
+                setShowModal(true);
+              }}
+              disabled={pending}
+              className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--color-primary)]/40 bg-[var(--color-primary-50)] px-2 py-1 text-xs font-semibold text-[var(--color-primary-dark)] hover:bg-[var(--color-primary)]/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+              title="Dispatch to Command Center detailing slot"
+            >
+              <span className="size-1.5 rounded-full bg-[var(--color-primary)]" aria-hidden />
+              Non-Recovery
+            </button>
+          </>
+        )}
+        {mode === 'idle' && (
+          <button
+            type="button"
+            onClick={(e) => {
+              stop(e);
+              if (pending) return;
+              rentalMutation.mutate();
+            }}
+            disabled={pending}
+            className="interactive inline-flex items-center gap-1 rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+            title="Add to Rental backlog in Command Center"
+          >
+            <span className="size-1.5 rounded-full bg-sky-500" aria-hidden />
+            Rental
+          </button>
+        )}
       </div>
 
       {showModal && (
