@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import DispatchModal from './DispatchModal';
+import RecoveryTypeModal from './RecoveryTypeModal';
 
 interface Props {
   vehicleNumber: string;
@@ -35,6 +36,7 @@ function pickUrgentSlot(now: Date = new Date()): string {
 
 export default function DispatchCell({ vehicleNumber, vehicleModel, customerName, cceOwner, mode = 'fleet' }: Props) {
   const [showModal, setShowModal] = useState(false);
+  const [showRecoveryTypeModal, setShowRecoveryTypeModal] = useState(false);
   const queryClient = useQueryClient();
 
   // Non-recovery → POST /api/detailing
@@ -109,18 +111,20 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
     },
   });
 
-  // Recovery → POST /api/breakdowns
+  // Recovery → POST /api/breakdowns. Accepts incidentType chosen by CCE.
   const breakdownMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (incidentType: 'ACCIDENT' | 'BREAKDOWN') => {
+      const label = incidentType === 'ACCIDENT' ? 'Accident' : 'Breakdown';
       const res = await fetch('/api/breakdowns', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           vehicleNumber,
-          summary: `Recovery dispatch · ${customerName ?? 'customer'}`,
+          summary: `${label} recovery dispatch · ${customerName ?? 'customer'}`,
           severity: 'HIGH',
           towRequired: true,
           urgency: 'URGENT',
+          incidentType,
           customerName: customerName || undefined,
         }),
       });
@@ -128,12 +132,13 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
       if (!res.ok || !json.success) throw new Error(json.error || 'Failed to create breakdown');
       return json.data;
     },
-    onSuccess: () => {
+    onSuccess: (_data, incidentType) => {
       queryClient.invalidateQueries({ queryKey: ['breakdowns'] });
       queryClient.invalidateQueries({ queryKey: ['breakdowns-open'] });
       queryClient.invalidateQueries({ queryKey: ['command-center'] });
       queryClient.invalidateQueries({ queryKey: ['recoveries'] });
-      toast.success(`${vehicleNumber} → breakdown dispatched to Recoveries`);
+      const label = incidentType === 'ACCIDENT' ? 'accident' : 'breakdown';
+      toast.success(`${vehicleNumber} → ${label} dispatched to Recoveries`);
     },
     onError: (err: Error) => {
       toast.error(err.message);
@@ -161,11 +166,11 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
               onClick={(e) => {
                 stop(e);
                 if (pending) return;
-                breakdownMutation.mutate();
+                setShowRecoveryTypeModal(true);
               }}
               disabled={pending}
               className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--color-gb-alert)]/40 bg-[var(--color-gb-alert-soft)] px-2 py-1 text-xs font-semibold text-[var(--color-gb-alert)] hover:bg-[var(--color-gb-alert)]/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-gb-alert)]/40"
-              title="Create breakdown case → Recoveries + Command Center"
+              title="Pick Accident or Breakdown, then dispatch → Recoveries + Command Center"
             >
               <span className="size-1.5 rounded-full bg-[var(--color-gb-alert)]" aria-hidden />
               Recovery
@@ -211,6 +216,17 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
           onSelect={(urgency) => {
             setShowModal(false);
             detailingMutation.mutate(urgency);
+          }}
+        />
+      )}
+
+      {showRecoveryTypeModal && (
+        <RecoveryTypeModal
+          vehicleNumber={vehicleNumber}
+          onClose={() => setShowRecoveryTypeModal(false)}
+          onSelect={(incidentType) => {
+            setShowRecoveryTypeModal(false);
+            breakdownMutation.mutate(incidentType);
           }}
         />
       )}

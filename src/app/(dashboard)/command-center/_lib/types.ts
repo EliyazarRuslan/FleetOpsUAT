@@ -66,6 +66,7 @@ export interface BreakdownRow {
   towRequired: boolean;
   workshopName: string | null;
   reportedAt: string;
+  incidentType: string | null;
   urgency: string | null;
   recoveryStatus: string | null;
   customerName: string | null;

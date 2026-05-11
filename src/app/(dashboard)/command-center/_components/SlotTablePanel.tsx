@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CapacityBar from '@/components/command-center/CapacityBar';
 import EditCell from '@/components/command-center/EditCell';
@@ -26,6 +26,7 @@ import PickupByCell from './PickupByCell';
 import PicCell from './PicCell';
 import FieldRow from './FieldRow';
 import NewJobForm from './NewJobForm';
+import AssignReplacementModal from './AssignReplacementModal';
 
 interface SlotMeta { key: string; label: string; maxSlots?: number }
 
@@ -89,6 +90,7 @@ export default function SlotTablePanel({
 }: SlotTablePanelProps) {
   const sm = slot;
   const getFresh = useFreshRegistry();
+  const [assignTarget, setAssignTarget] = useState<string | null>(null);
 
   return (
     <div>
@@ -245,9 +247,11 @@ export default function SlotTablePanel({
                               {s(j.replacementVehicle) ? (
                                 <span className="text-xs font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
                               ) : (
-                                <a
-                                  href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`}
-                                  className="interactive inline-flex h-6 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+                                <button
+                                  type="button"
+                                  onClick={() => setAssignTarget(s(j.vehicleNumber))}
+                                  disabled={!s(j.vehicleNumber)}
+                                  className="interactive inline-flex h-6 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
                                   title="Assign replacement vehicle"
                                   aria-label={`Assign replacement vehicle for ${s(j.vehicleNumber) || 'job'}`}
                                 >
@@ -255,7 +259,7 @@ export default function SlotTablePanel({
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                                   </svg>
                                   Assign
-                                </a>
+                                </button>
                               )}
                             </FieldRow>
                             <div className="col-span-2">
@@ -386,9 +390,11 @@ export default function SlotTablePanel({
                                   <span className="text-neutral-300">-</span>
                                 )}
                               </div>
-                              <a
-                                href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`}
-                                className="interactive inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+                              <button
+                                type="button"
+                                onClick={() => setAssignTarget(s(j.vehicleNumber))}
+                                disabled={!s(j.vehicleNumber)}
+                                className="interactive inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
                                 title="Assign replacement vehicle"
                                 aria-label={`Assign replacement vehicle for ${s(j.vehicleNumber) || 'job'}`}
                               >
@@ -396,7 +402,7 @@ export default function SlotTablePanel({
                                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                                 </svg>
                                 Assign
-                              </a>
+                              </button>
                             </div>
                           </td>
                           <td className="px-3 py-2.5">
@@ -592,6 +598,13 @@ export default function SlotTablePanel({
             </div>
           )}
         </div>
+      )}
+
+      {assignTarget && (
+        <AssignReplacementModal
+          sourceVehicleNumber={assignTarget}
+          onClose={() => setAssignTarget(null)}
+        />
       )}
     </div>
   );

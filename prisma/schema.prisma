@@ -254,6 +254,7 @@ model BreakdownCase {
   reportedAt       DateTime  @default(now()) @map("reported_at") @db.DateTime2
   resolvedAt       DateTime? @map("resolved_at") @db.DateTime2
   // Recovery flow fields (Workflow Rev 4)
+  incidentType     String?   @map("incident_type") @db.NVarChar(32) // ACCIDENT / BREAKDOWN
   urgency          String?   @db.NVarChar(32) // URGENT / NON_URGENT
   recoveryTeam     String?   @map("recovery_team") @db.NVarChar(255)
   towVendor        String?   @map("tow_vendor") @db.NVarChar(255)

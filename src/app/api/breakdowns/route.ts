@@ -14,6 +14,7 @@ const createSchema = z.object({
   towRequired: z.boolean().default(false),
   workshopName: z.string().max(255).optional(),
   // Recovery flow fields
+  incidentType: z.enum(['ACCIDENT', 'BREAKDOWN']).optional(),
   urgency: z.enum(['URGENT', 'NON_URGENT']).optional(),
   customerName: z.string().max(255).optional(),
   customerPhone: z.string().max(50).optional(),
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest) {
 
     const {
       vehicleNumber, summary, severity, location, towRequired, workshopName,
-      urgency, customerName, customerPhone, towVendor, claimType,
+      incidentType, urgency, customerName, customerPhone, towVendor, claimType,
     } = parsed.data;
 
     const vehicle = await db.vehicle.findUnique({ where: { vehicleNumber } });
@@ -108,6 +109,7 @@ export async function POST(request: NextRequest) {
           location,
           towRequired,
           workshopName,
+          incidentType: incidentType ?? 'BREAKDOWN',
           urgency: resolvedUrgency,
           recoveryStatus: resolvedUrgency === 'URGENT' ? 'DISPATCHED' : null,
           customerName,

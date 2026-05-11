@@ -19,6 +19,18 @@ function urgencyTone(u: string | null, sev: string): string {
   return 'bg-neutral-100 text-neutral-600';
 }
 
+function incidentTypeTone(t: string | null): string {
+  if (t === 'ACCIDENT') return 'bg-amber-100 text-amber-800 border border-amber-300';
+  if (t === 'BREAKDOWN') return 'bg-red-100 text-red-700 border border-red-300';
+  return 'bg-neutral-100 text-neutral-500 border border-neutral-300';
+}
+
+function incidentTypeLabel(t: string | null): string {
+  if (t === 'ACCIDENT') return 'Accident';
+  if (t === 'BREAKDOWN') return 'Breakdown';
+  return '—';
+}
+
 /**
  * Open-breakdowns panel rendered below the time-slot tables. Shares the
  * `breakdowns-open` query cache with the page-level KPI strip so both stay in
@@ -75,6 +87,9 @@ export default function BreakdownJobsSection({ collapsed, onToggle }: BreakdownJ
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <p className="font-bold text-charcoal text-sm">{b.vehicle?.vehicleNumber || '—'}</p>
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${incidentTypeTone(b.incidentType)}`}>
+                            {incidentTypeLabel(b.incidentType)}
+                          </span>
                           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${urgencyTone(b.urgency, b.severity)}`}>
                             {b.urgency || b.severity}
                           </span>
@@ -110,6 +125,7 @@ export default function BreakdownJobsSection({ collapsed, onToggle }: BreakdownJ
                     <tr className="bg-neutral-50/80">
                       <th className="label-th p-3 text-left">Vehicle</th>
                       <th className="label-th hidden p-3 text-left lg:table-cell">Model</th>
+                      <th className="label-th p-3 text-left">Category</th>
                       <th className="label-th p-3 text-left">Urgency</th>
                       <th className="label-th p-3 text-left">Customer</th>
                       <th className="label-th hidden p-3 text-left lg:table-cell">Phone</th>
@@ -127,6 +143,11 @@ export default function BreakdownJobsSection({ collapsed, onToggle }: BreakdownJ
                       <tr key={b.id} className={`transition-colors hover:bg-neutral-50/50 ${glowClass(getFresh('breakdown', b.id))}`}>
                         <td className="px-3 py-2.5 font-semibold text-charcoal">{b.vehicle?.vehicleNumber || '—'}</td>
                         <td className="hidden max-w-[160px] truncate px-3 py-2.5 text-neutral-600 lg:table-cell" title={b.vehicle?.model || ''}>{b.vehicle?.model || '—'}</td>
+                        <td className="px-3 py-2.5">
+                          <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${incidentTypeTone(b.incidentType)}`}>
+                            {incidentTypeLabel(b.incidentType)}
+                          </span>
+                        </td>
                         <td className="px-3 py-2.5">
                           <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${urgencyTone(b.urgency, b.severity)}`}>
                             {b.urgency || b.severity}
