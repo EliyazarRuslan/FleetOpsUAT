@@ -9,7 +9,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       {/* Brand side — desktop only */}
       <div className="relative hidden lg:flex items-center justify-center overflow-hidden bg-[#1A1A1A] px-10 text-white">
         <div className="absolute inset-y-0 right-0 w-[32rem] bg-[radial-gradient(circle_at_top_right,rgba(248,179,36,0.25),transparent_55%)]" aria-hidden />
-        <div className="absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-[var(--color-primary)]/5 blur-3xl" aria-hidden />
+        <div className="absolute -bottom-24 -left-24 size-96 rounded-full bg-[var(--color-primary)]/5 blur-3xl" aria-hidden />
         <div className="absolute inset-x-0 top-0 h-[3px] bg-[var(--color-primary)]" aria-hidden />
         <div className="font-mono absolute bottom-10 left-10 text-xs uppercase tracking-eyebrow text-white/30">
           Fleet · CMD · 001
@@ -17,7 +17,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
         <div className="relative max-w-md space-y-8">
           <div className="flex items-center gap-3">
-            <span className="font-display flex h-10 w-10 items-center justify-center rounded-sm bg-[var(--color-primary)] text-lg font-black leading-none text-black">
+            <span className="font-display flex size-10 items-center justify-center rounded-sm bg-[var(--color-primary)] text-lg font-black leading-none text-black">
               GB
             </span>
             <div>
@@ -26,7 +26,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             </div>
           </div>
           <div>
-            <h2 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight">
+            <h2 className="font-display text-4xl font-semibold leading-[1.05] tracking-tight">
               Operations<br />
               <span className="text-[var(--color-primary)]">command center</span><br />
               for the fleet.

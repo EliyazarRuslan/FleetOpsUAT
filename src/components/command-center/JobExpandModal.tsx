@@ -38,6 +38,7 @@ interface Props {
  * job card blown up with read-only field grid. Click outside or Esc to close.
  */
 export default function JobExpandModal({ job, onClose, onEdit }: Props) {
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
   const [closing, setClosing] = useState(false);
 
@@ -68,8 +69,11 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
       className={`fixed inset-0 z-[70] flex items-center justify-center p-4 transition-all duration-200 ${
         closing ? 'opacity-0' : 'opacity-100'
       }`}
-      style={{ backdropFilter: 'blur(16px) saturate(140%)', WebkitBackdropFilter: 'blur(16px) saturate(140%)', background: 'rgba(10,10,10,0.45)' }}
+      style={{ backdropFilter: 'blur(8px) saturate(140%)', WebkitBackdropFilter: 'blur(8px) saturate(140%)', background: 'rgba(10,10,10,0.45)' }}
       onClick={startClose}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') startClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="job-expand-title"
@@ -82,16 +86,18 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
           animation: closing ? undefined : 'folder-zoom 260ms cubic-bezier(0.16, 1, 0.3, 1) both',
         }}
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+        role="document"
       >
         {/* Header — dark with gold strip */}
         <div className="relative border-b-[3px] border-[var(--color-primary)] bg-[var(--color-gb-dark)] px-6 py-5 text-white">
           <button
             type="button"
             onClick={startClose}
-            className="interactive absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+            className="interactive absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
             aria-label="Close"
           >
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
@@ -101,7 +107,7 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
           </p>
           <h2
             id="job-expand-title"
-            className="font-display mt-1 text-3xl font-extrabold tracking-tight"
+            className="font-display mt-1 text-3xl font-semibold tracking-tight"
           >
             {job.vehicleNumber || '—'}
           </h2>
@@ -166,7 +172,7 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
               }}
               className="interactive inline-flex items-center gap-1.5 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)]"
             >
-              <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
               </svg>
               Edit in table
@@ -175,6 +181,7 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
         </div>
       </div>
 
+      {/* react-doctor-disable-next-line react-doctor/no-unknown-property -- styled-jsx scoped/global style attributes */}
       <style jsx global>{`
         @keyframes folder-zoom {
           0% { opacity: 0; transform: scale(0.82); filter: blur(2px); }
@@ -208,7 +215,7 @@ function Field({
           multiline ? 'whitespace-pre-wrap' : 'truncate'
         }`}
       >
-        {display || <span className="text-neutral-300">—</span>}
+        {display || <span className="text-neutral-300">-</span>}
       </p>
     </div>
   );

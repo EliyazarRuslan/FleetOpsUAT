@@ -49,6 +49,12 @@ export default function PhotoUpload({
       }
       return (await res.json()).data;
     },
+    // Caller-provided cache keys are invalidated per upload so any list that
+    // depends on photo state refreshes immediately.
+    onSuccess: () => {
+      if (!invalidateKeys) return;
+      for (const key of invalidateKeys) queryClient.invalidateQueries({ queryKey: key });
+    },
   });
 
   function handleFiles(e: React.ChangeEvent<HTMLInputElement>) {
@@ -77,14 +83,12 @@ export default function PhotoUpload({
   }
 
   async function handleUploadAll() {
+    const settled = await Promise.allSettled(pending.map((pf) => upload.mutateAsync(pf)));
     const results: UploadedPhoto[] = [];
-    for (const pf of pending) {
-      try {
-        const result = await upload.mutateAsync(pf);
-        results.push(result);
-        onUploaded?.(result);
-      } catch {
-        // continue with rest
+    for (const r of settled) {
+      if (r.status === 'fulfilled') {
+        results.push(r.value);
+        onUploaded?.(r.value);
       }
     }
     setUploaded((prev) => [...prev, ...results]);
@@ -109,7 +113,7 @@ export default function PhotoUpload({
           className="hidden"
         />
         <div className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border-2 border-dashed border-neutral-300 bg-neutral-50 px-4 py-3 text-sm text-neutral-500 hover:border-neutral-400 hover:bg-neutral-100 transition-colors">
-          <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
+          <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
             <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z" />
           </svg>
@@ -121,8 +125,9 @@ export default function PhotoUpload({
       {uploaded.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {uploaded.map((p) => (
-            <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 rounded-lg overflow-hidden border border-neutral-200">
-              <img src={p.url} alt="" className="h-full w-full object-cover" />
+            <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="block size-16 rounded-lg overflow-hidden border border-neutral-200">
+              {/* eslint-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded thumbnail from arbitrary storage URL; not whitelisted for next/image optimization */}
+              <img src={p.url} alt="" className="size-full object-cover" />
             </a>
           ))}
         </div>
@@ -133,13 +138,17 @@ export default function PhotoUpload({
         <div className="space-y-3">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {pending.map((pf, idx) => (
-              <div key={idx} className="relative rounded-xl border border-neutral-200 bg-white overflow-hidden">
+              <div
+                key={`${pf.file.name}-${pf.file.lastModified}-${pf.file.size}`}
+                className="relative rounded-xl border border-neutral-200 bg-white overflow-hidden"
+              >
+                {/* eslint-disable-next-line react-doctor/nextjs-no-img-element -- blob: URL preview from URL.createObjectURL; cannot be optimized by next/image */}
                 <img src={pf.preview} alt="" className="w-full h-24 object-cover" />
                 <button
                   type="button"
                   onClick={() => removePending(idx)}
                   aria-label="Remove"
-                  className="absolute top-1 right-1 flex h-8 w-8 lg:h-8 lg:w-8 min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 items-center justify-center rounded-full bg-black/60 text-white text-xs hover:bg-black/80"
+                  className="absolute top-1 right-1 flex size-8 lg:size-8 min-h-11 min-w-11 lg:min-h-0 lg:min-w-0 items-center justify-center rounded-full bg-black/60 text-white text-xs hover:bg-black/80"
                 >
                   &times;
                 </button>

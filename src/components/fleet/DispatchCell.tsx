@@ -143,7 +143,12 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
 
   return (
     <>
-      <div className="flex items-center gap-1.5" onClick={stop}>
+      <div
+        className="flex items-center gap-1.5"
+        onClick={stop}
+        onKeyDown={(e) => e.stopPropagation()}
+        role="presentation"
+      >
         <button
           type="button"
           onClick={(e) => {
@@ -155,7 +160,7 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
           className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--color-gb-alert)]/40 bg-[var(--color-gb-alert-soft)] px-2 py-1 text-xs font-semibold text-[var(--color-gb-alert)] hover:bg-[var(--color-gb-alert)]/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-gb-alert)]/40"
           title="Create breakdown case → Recoveries + Command Center"
         >
-          <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-gb-alert)]" aria-hidden />
+          <span className="size-1.5 rounded-full bg-[var(--color-gb-alert)]" aria-hidden />
           Recovery
         </button>
         <button
@@ -169,7 +174,7 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
           className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--color-primary)]/40 bg-[var(--color-primary-50)] px-2 py-1 text-xs font-semibold text-[var(--color-primary-dark)] hover:bg-[var(--color-primary)]/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
           title="Dispatch to Command Center detailing slot"
         >
-          <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-primary)]" aria-hidden />
+          <span className="size-1.5 rounded-full bg-[var(--color-primary)]" aria-hidden />
           Non-Recovery
         </button>
         <button
@@ -183,7 +188,7 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
           className="interactive inline-flex items-center gap-1 rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
           title="Add to Rental backlog in Command Center"
         >
-          <span className="h-1.5 w-1.5 rounded-full bg-sky-500" aria-hidden />
+          <span className="size-1.5 rounded-full bg-sky-500" aria-hidden />
           Rental
         </button>
       </div>

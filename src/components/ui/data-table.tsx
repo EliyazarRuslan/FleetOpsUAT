@@ -88,7 +88,7 @@ export default function DataTable<T extends Record<string, unknown>>({
 
   const sortedData = React.useMemo(() => {
     if (!sortKey || !sortDir) return data;
-    return [...data].sort((a, b) => {
+    return data.toSorted((a, b) => {
       const av = a[sortKey];
       const bv = b[sortKey];
       if (av == null && bv == null) return 0;

@@ -102,5 +102,3 @@ export class AuthError extends Error {
     this.status = status;
   }
 }
-
-export const COOKIE_NAME_EXPORT = COOKIE_NAME;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+// react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is the forecast view's primary content; lazy loading would just delay above-the-fold render with a skeleton flash
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Area, AreaChart } from 'recharts';
 import { SkeletonChart } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
@@ -13,7 +14,9 @@ interface ForecastData {
 
 export default function AIForecast() {
   const [data, setData] = useState<ForecastData | null>(null);
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- isLoading IS read in render: `if (isLoading && !data) return <SkeletonChart />` first-load gate
   const [isLoading, setIsLoading] = useState(true);
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- isError IS read in render: `if (isError) return <EmptyState tone="error" />` error branch
   const [isError, setIsError] = useState(false);
 
   const load = useCallback(() => {
@@ -34,6 +37,8 @@ export default function AIForecast() {
       });
   }, []);
 
+  // load() is a stable useCallback whose state updates drive the loading lifecycle.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
 
   if (isError) {

@@ -40,7 +40,10 @@ const INCENTIVE_TYPES = ['ccr', 'recovery', 'performance', 'other'];
 
 type Tab = 'incentives' | 'runner_claims' | 'breakdown_claims';
 
+// react-doctor-disable-next-line react-doctor/no-giant-component -- tab-host page; each tab is already a separate component; parent owns tab routing + shared filters
+// react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed tab/data/filter/UI concerns; each tab's state is independent
 export default function IncentivesPage() {
+  // TODO: refactor to useReducer (8 useState — mixed tab/data/filter/UI concerns)
   const [activeTab, setActiveTab] = useState<Tab>('incentives');
   const [incentives, setIncentives] = useState<Incentive[]>([]);
   const [loading, setLoading] = useState(true);
@@ -303,7 +306,7 @@ export default function IncentivesPage() {
         <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-red-50 border border-red-200 rounded-xl text-sm font-medium text-red-700">
           <span>{actionError}</span>
           <Button variant="ghost" size="compact" onClick={() => setActionError(null)} className="shrink-0 text-red-400 hover:text-red-600">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+            <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
           </Button>
         </div>
       )}
@@ -397,25 +400,25 @@ function CreateIncentiveForm({ onClose, onCreated }: { onClose: () => void; onCr
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Input label="User Name" required value={form.user_name} onChange={e => setForm({ ...form, user_name: e.target.value })} />
-        <Input label="User ID" type="number" value={form.user_id} onChange={e => setForm({ ...form, user_id: e.target.value })} />
+        <Input label="User Name" required value={form.user_name} onChange={e => setForm(prev => ({ ...prev, user_name: e.target.value }))} />
+        <Input label="User ID" type="number" value={form.user_id} onChange={e => setForm(prev => ({ ...prev, user_id: e.target.value }))} />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Select
           label="Type"
           value={form.incentive_type}
-          onChange={e => setForm({ ...form, incentive_type: e.target.value })}
+          onChange={e => setForm(prev => ({ ...prev, incentive_type: e.target.value }))}
           options={INCENTIVE_TYPES.map(t => ({ label: t === 'ccr' ? 'CCR' : t.charAt(0).toUpperCase() + t.slice(1), value: t }))}
         />
-        <Input label="Amount (SGD)" type="number" step="0.01" required value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} />
+        <Input label="Amount (SGD)" type="number" step="0.01" required value={form.amount} onChange={e => setForm(prev => ({ ...prev, amount: e.target.value }))} />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Input label="Work Order #" value={form.wo_num} onChange={e => setForm({ ...form, wo_num: e.target.value })} />
-        <Input label="Period (YYYY-MM)" type="month" value={form.period_month} onChange={e => setForm({ ...form, period_month: e.target.value })} />
+        <Input label="Work Order #" value={form.wo_num} onChange={e => setForm(prev => ({ ...prev, wo_num: e.target.value }))} />
+        <Input label="Period (YYYY-MM)" type="month" value={form.period_month} onChange={e => setForm(prev => ({ ...prev, period_month: e.target.value }))} />
       </div>
-      <Input label="Description" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+      <Input label="Description" value={form.description} onChange={e => setForm(prev => ({ ...prev, description: e.target.value }))} />
       <Field label="Notes">
-        <textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} rows={2}
+        <textarea value={form.notes} onChange={e => setForm(prev => ({ ...prev, notes: e.target.value }))} rows={2}
           className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm text-neutral-900 min-h-[44px] placeholder:text-neutral-400 transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal resize-none" />
       </Field>
       {formError && (

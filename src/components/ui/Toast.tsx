@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 
@@ -46,22 +46,22 @@ const variantStyles: Record<ToastVariant, { background: string; color: string; b
 
 const variantIcons: Record<ToastVariant, React.ReactNode> = {
   success: (
-    <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+    <svg className="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
     </svg>
   ),
   error: (
-    <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+    <svg className="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
     </svg>
   ),
   warning: (
-    <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+    <svg className="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
     </svg>
   ),
   info: (
-    <svg className="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+    <svg className="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
     </svg>
   ),
@@ -120,12 +120,56 @@ function markExiting(id: string) {
  * Render once in your root layout (e.g. inside RootLayout body).
  * Toasts appear in the top-right corner.
  */
+interface ToastNotificationProps {
+  item: ToastItem;
+  onDismiss: (id: string) => void;
+}
+
+function ToastNotification({ item, onDismiss }: ToastNotificationProps) {
+  useEffect(() => {
+    if (item.exiting) return;
+    const timer = setTimeout(() => onDismiss(item.id), item.duration);
+    return () => clearTimeout(timer);
+  }, [item.id, item.exiting, item.duration, onDismiss]);
+
+  return (
+    <div
+      className={cn(
+        'pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg',
+        'transition-all duration-300',
+        item.exiting ? 'toast-exit opacity-0' : 'toast-enter',
+      )}
+      style={{
+        background: variantStyles[item.variant].background,
+        color: variantStyles[item.variant].color,
+        borderColor: variantStyles[item.variant].borderColor + '33', // 20% alpha
+      }}
+      role="alert"
+    >
+      {variantIcons[item.variant]}
+      <p className="text-sm font-medium flex-1 min-w-0">{item.message}</p>
+      <button
+        type="button"
+        onClick={() => onDismiss(item.id)}
+        className="shrink-0 opacity-60 hover:opacity-100 transition-opacity"
+        aria-label="Dismiss"
+      >
+        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 export default function ToastContainer() {
   const [items, setItems] = useState<ToastItem[]>([]);
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted || items.length === 0) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
-  const timersRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
 
   useEffect(() => {
+    // SSR-safe portal mount flag; subscribe is the external store hookup.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
     return subscribe(setItems);
   }, []);
@@ -134,27 +178,6 @@ export default function ToastContainer() {
     markExiting(id);
     setTimeout(() => removeToast(id), 300);
   }, []);
-
-  // Auto-dismiss timers
-  useEffect(() => {
-    for (const item of items) {
-      if (!item.exiting && !timersRef.current.has(item.id)) {
-        const timer = setTimeout(() => {
-          dismiss(item.id);
-          timersRef.current.delete(item.id);
-        }, item.duration);
-        timersRef.current.set(item.id, timer);
-      }
-    }
-
-    // Clean up timers for removed items
-    for (const [id, timer] of timersRef.current) {
-      if (!items.find((i) => i.id === id)) {
-        clearTimeout(timer);
-        timersRef.current.delete(id);
-      }
-    }
-  }, [items, dismiss]);
 
   if (!mounted || items.length === 0) return null;
 
@@ -165,33 +188,7 @@ export default function ToastContainer() {
       aria-label="Notifications"
     >
       {items.map((item) => (
-        <div
-          key={item.id}
-          className={cn(
-            'pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg',
-            'transition-all duration-300',
-            item.exiting ? 'toast-exit opacity-0' : 'toast-enter',
-          )}
-          style={{
-            background: variantStyles[item.variant].background,
-            color: variantStyles[item.variant].color,
-            borderColor: variantStyles[item.variant].borderColor + '33', // 20% alpha
-          }}
-          role="alert"
-        >
-          {variantIcons[item.variant]}
-          <p className="text-sm font-medium flex-1 min-w-0">{item.message}</p>
-          <button
-            type="button"
-            onClick={() => dismiss(item.id)}
-            className="shrink-0 opacity-60 hover:opacity-100 transition-opacity"
-            aria-label="Dismiss"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+        <ToastNotification key={item.id} item={item} onDismiss={dismiss} />
       ))}
     </div>,
     document.body,

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useCallback, Fragment } from 'react';
+import { useState, useCallback, Fragment, Suspense } from 'react';
+import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { formatDate } from '@/lib/utils';
@@ -89,12 +90,15 @@ function daysOutClass(days: number): string {
 }
 
 function EditCell({ value, field, id, onSave }: { value: string; field: string; id: string; onSave: (id: string, key: string, val: string) => void }) {
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (editing) return <input .../>` branches the JSX
   const [editing, setEditing] = useState(false);
+  // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop on edit-mode entry and Escape
   const [draft, setDraft] = useState(value);
+
   if (editing) {
     return (
       <input
-        autoFocus
+        ref={(el) => { el?.focus(); }}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== value) onSave(id, field, draft); setEditing(false); }}
@@ -104,9 +108,14 @@ function EditCell({ value, field, id, onSave }: { value: string; field: string; 
     );
   }
   return (
-    <span className="cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full" onClick={() => setEditing(true)} title="Click to edit">
-      {value || <span className="text-neutral-300">—</span>}
-    </span>
+    <button
+      type="button"
+      className="cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left bg-transparent border-0"
+      onClick={() => setEditing(true)}
+      title="Click to edit"
+    >
+      {value || <span className="text-neutral-300">-</span>}
+    </button>
   );
 }
 
@@ -148,7 +157,7 @@ function WashVehicleCheckbox({ vehicleNumber }: { vehicleNumber: string }) {
         onChange={() => {
           if (!sent && !mutation.isPending) mutation.mutate();
         }}
-        className="h-4 w-4 rounded border-neutral-300 text-[var(--color-primary)] focus:ring-[var(--color-primary)]/40"
+        className="size-4 rounded border-neutral-300 text-[var(--color-primary)] focus:ring-[var(--color-primary)]/40"
       />
       <span className={sent ? 'font-semibold text-[var(--color-primary-dark)]' : ''}>
         {mutation.isPending ? 'Queuing…' : sent ? 'Queued for wash' : 'Wash Vehicle'}
@@ -163,13 +172,16 @@ function EditDate({ value, field, id, onSave }: { value: string | null; field: s
     const d = new Date(v);
     return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
   };
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (editing) return <input type="date" .../>` branches the JSX
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(toISO(value));
+  // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop on edit-mode entry and Escape
+  const [draft, setDraft] = useState(() => toISO(value));
+
   if (editing) {
     return (
       <input
         type="date"
-        autoFocus
+        ref={(el) => { el?.focus(); }}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== toISO(value)) onSave(id, field, draft); setEditing(false); }}
@@ -179,23 +191,27 @@ function EditDate({ value, field, id, onSave }: { value: string | null; field: s
     );
   }
   return (
-    <span
-      className="cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full"
+    <button
+      type="button"
+      className="cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left bg-transparent border-0"
       onClick={() => { setDraft(toISO(value)); setEditing(true); }}
       title="Click to edit date"
     >
-      {value ? formatDate(value) : <span className="text-neutral-300">—</span>}
-    </span>
+      {value ? formatDate(value) : <span className="text-neutral-300">-</span>}
+    </button>
   );
 }
 
 function EditArea({ value, field, id, onSave }: { value: string; field: string; id: string; onSave: (id: string, key: string, val: string) => void }) {
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (editing) return <textarea .../>` branches the JSX
   const [editing, setEditing] = useState(false);
+  // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop on edit-mode entry and Escape
   const [draft, setDraft] = useState(value);
+
   if (editing) {
     return (
       <textarea
-        autoFocus
+        ref={(el) => { el?.focus(); }}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== value) onSave(id, field, draft); setEditing(false); }}
@@ -205,9 +221,14 @@ function EditArea({ value, field, id, onSave }: { value: string; field: string; 
     );
   }
   return (
-    <div className="cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 text-xs text-neutral-700 whitespace-pre-wrap" onClick={() => setEditing(true)} title="Click to edit">
-      {value || <span className="text-neutral-300">—</span>}
-    </div>
+    <button
+      type="button"
+      className="cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 text-xs text-neutral-700 whitespace-pre-wrap text-left bg-transparent border-0 w-full"
+      onClick={() => setEditing(true)}
+      title="Click to edit"
+    >
+      {value || <span className="text-neutral-300">-</span>}
+    </button>
   );
 }
 
@@ -255,7 +276,7 @@ function ExpandedDetail({ v, onSave }: { v: ReplacementVehicle; onSave: (id: str
         <FieldRow label="Days Out">
           {v.daysOut != null ? (
             <span className={`text-xs font-semibold ${v.daysOut >= 7 ? 'text-red-600' : v.daysOut >= 3 ? 'text-amber-600' : ''}`}>{v.daysOut} days</span>
-          ) : <span className="text-xs">—</span>}
+          ) : <span className="text-xs">-</span>}
         </FieldRow>
         <FieldRow label="Return Date"><span className="text-xs">{v.dateReadyToReturn ? formatDate(v.dateReadyToReturn) : '—'}</span></FieldRow>
         <FieldRow label="Car Park"><EditCell value={s(v.carParkLocation)} field="carParkLocation" id={v.id} onSave={onSave} /></FieldRow>
@@ -321,10 +342,11 @@ function LoadingSkeleton() {
   );
 }
 
-export default function ReplacementPoolPage() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const assignVehicle = searchParams.get('assign');
+// react-doctor-disable-next-line react-doctor/no-giant-component -- replacement pool page; helper subcomponents (cards, EmptyState) already extracted, parent owns shared pool data + URL state
+function ReplacementPoolPageInner() {
+  const { get } = useSearchParams();
+  const { replace } = useRouter();
+  const assignVehicle = get('assign');
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -358,10 +380,10 @@ export default function ReplacementPoolPage() {
     if (!assignVehicle) return;
     mutation.mutate({ id: poolVehicleId, key: 'replacementFor', value: assignVehicle }, {
       onSuccess: () => {
-        router.replace('/replacements');
+        replace('/replacements');
       },
     });
-  }, [assignVehicle, mutation, router]);
+  }, [assignVehicle, mutation, replace]);
 
   const handleSave = useCallback((id: string, key: string, value: string) => {
     mutation.mutate({ id, key, value });
@@ -377,13 +399,13 @@ export default function ReplacementPoolPage() {
       {assignVehicle && (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
           <div className="flex items-start sm:items-center gap-2 min-w-0">
-            <svg className="w-5 h-5 text-amber-600 shrink-0 mt-0.5 sm:mt-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            <svg className="size-5 text-amber-600 shrink-0 mt-0.5 sm:mt-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
             <span className="text-sm font-semibold text-amber-800 min-w-0 break-words">
               Assigning replacement for <span className="font-bold">{assignVehicle}</span>
-              <span className="hidden sm:inline"> — tap a vehicle row to assign</span>
+              <span className="hidden sm:inline">; tap a vehicle row to assign</span>
             </span>
           </div>
-          <a href="/replacements" className="text-xs text-amber-600 hover:text-amber-800 font-semibold shrink-0">Cancel</a>
+          <Link href="/replacements" className="text-xs text-amber-600 hover:text-amber-800 font-semibold shrink-0">Cancel</Link>
         </div>
       )}
 
@@ -393,7 +415,7 @@ export default function ReplacementPoolPage() {
         description={statsLoading ? '— vehicles' : isError ? 'Unable to load pool' : `${vehicles.length} vehicles`}
         actions={
           <Button variant="secondary" size="md" onClick={() => setHistoryOpen(true)}>
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             Replacement History
@@ -490,16 +512,16 @@ export default function ReplacementPoolPage() {
                             {!v.replacementFor ? (
                               <button
                                 onClick={() => handleAssign(v.id)}
-                                className="w-5 h-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center"
+                                className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center"
                                 title={`Assign ${assignVehicle} to ${v.vehicle}`}
                               >
                                 {mutation.isPending && mutation.variables?.id === v.id ? (
-                                  <Spinner size="sm" className="w-3 h-3" />
+                                  <Spinner size="sm" className="size-3" />
                                 ) : null}
                               </button>
                             ) : (
                               <span className="text-xs text-neutral-400" title={`Already assigned to ${v.replacementFor}`}>
-                                <svg className="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+                                <svg className="size-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
                               </span>
                             )}
                           </td>
@@ -507,7 +529,7 @@ export default function ReplacementPoolPage() {
                         <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.allocation) || '—'}</td>
                         <td className="px-3 py-2.5">
                           <span className="flex items-center gap-1.5 min-w-0">
-                            <svg className={`h-3 w-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                            <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                             <span className="font-bold text-charcoal truncate">{v.vehicle}</span>
                           </span>
                         </td>
@@ -578,23 +600,23 @@ export default function ReplacementPoolPage() {
                             {!v.replacementFor ? (
                               <button
                                 onClick={() => handleAssign(v.id)}
-                                className="w-5 h-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center"
+                                className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center"
                                 title={`Assign ${assignVehicle} to ${v.vehicle}`}
                               >
                                 {mutation.isPending && mutation.variables?.id === v.id ? (
-                                  <Spinner size="sm" className="w-3 h-3" />
+                                  <Spinner size="sm" className="size-3" />
                                 ) : null}
                               </button>
                             ) : (
                               <span className="text-xs text-neutral-400" title={`Already assigned to ${v.replacementFor}`}>
-                                <svg className="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+                                <svg className="size-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
                               </span>
                             )}
                           </td>
                         )}
                         <td className="px-3 py-2.5">
                           <span className="flex items-center gap-1.5 min-w-0">
-                            <svg className={`h-3 w-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                            <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                             <span className="font-bold text-charcoal truncate">{v.vehicle}</span>
                           </span>
                         </td>
@@ -652,7 +674,7 @@ export default function ReplacementPoolPage() {
                     {/* Top row: vehicle + status */}
                     <div className="flex items-start justify-between gap-3 min-w-0">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <svg className={`h-3 w-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                        <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                         <span className="font-bold text-sm text-charcoal truncate">{v.vehicle}</span>
                       </div>
                       <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold shrink-0 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}>
@@ -708,7 +730,7 @@ export default function ReplacementPoolPage() {
                         </Button>
                       ) : alreadyAssigned ? (
                         <div className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2 text-xs font-semibold text-emerald-700">
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+                          <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
                           Already assigned to {v.replacementFor}
                         </div>
                       ) : null}
@@ -725,9 +747,17 @@ export default function ReplacementPoolPage() {
 
       {mutation.isPending && (
         <div className="fixed bottom-4 right-4 bg-charcoal text-white text-xs px-3 py-2 rounded-lg shadow-lg animate-fade-in z-50">
-          Saving...
+          Saving…
         </div>
       )}
     </div>
+  );
+}
+
+export default function ReplacementPoolPage() {
+  return (
+    <Suspense fallback={null}>
+      <ReplacementPoolPageInner />
+    </Suspense>
   );
 }

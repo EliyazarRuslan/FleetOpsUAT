@@ -96,7 +96,7 @@ export default function BacklogRail({
             title="Promote to a slot"
             aria-label={`Promote ${job.vehicleNumber || 'rental job'} to a slot`}
           >
-            <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+            <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5m-7 7l7-7 7 7" />
             </svg>
             Promote
@@ -194,10 +194,10 @@ function WaitListSection({
         className={`interactive flex w-full items-center justify-between gap-3 rounded-t-md border-b-[3px] border-[var(--color-gb-gold)] px-4 py-2.5 text-left bg-[var(--color-charcoal)] text-white ${collapsed ? 'rounded-b-md' : ''}`}
       >
         <div className="flex min-w-0 items-center gap-2">
-          <svg className={`h-4 w-4 shrink-0 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+          <svg className={`size-4 shrink-0 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
           </svg>
-          <h3 className="font-display text-sm font-extrabold tracking-tight leading-tight">Wait List</h3>
+          <h3 className="font-display text-sm font-semibold tracking-tight leading-tight">Wait List</h3>
           {counts.critical > 0 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-red-500/95 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white" title="Jobs waiting more than 7 days">
               {counts.critical} critical
@@ -333,7 +333,7 @@ function CriticalGroup({
         className="interactive flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left"
       >
         <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-red-800">
-          <svg className={`h-3 w-3 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+          <svg className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
           Critical · 7+ days
@@ -420,7 +420,7 @@ function WaitJobRow({
               title="Promote to a slot"
               aria-label={`Promote ${job.vehicleNumber || 'job'} to a slot`}
             >
-              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+              <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5m-7 7l7-7 7 7" />
               </svg>
               Promote
@@ -462,11 +462,11 @@ function BacklogSection({
         className={`interactive flex w-full items-center justify-between gap-3 rounded-t-md border-b-[3px] border-[var(--color-gb-gold)] px-4 py-2.5 text-left bg-[var(--color-charcoal)] text-white ${collapsed ? 'rounded-b-md' : ''}`}
       >
         <div className="flex min-w-0 items-center gap-2">
-          <svg className={`h-4 w-4 shrink-0 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+          <svg className={`size-4 shrink-0 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
           </svg>
           <div className="min-w-0">
-            <h3 className="font-display text-sm font-extrabold tracking-tight leading-tight">{title}</h3>
+            <h3 className="font-display text-sm font-semibold tracking-tight leading-tight">{title}</h3>
             {subtitle && <p className="text-xs leading-tight opacity-80">{subtitle}</p>}
           </div>
         </div>
@@ -510,6 +510,7 @@ function BacklogSection({
                       </p>
                     )}
                   </div>
+                  {/* react-doctor-disable-next-line react-doctor/no-render-in-render -- renderAction is a render-prop passed in by the parent; pattern intentionally externalizes per-row action UI so each call site picks its own action set */}
                   <div className="shrink-0">{renderAction(j)}</div>
                 </div>
               </div>

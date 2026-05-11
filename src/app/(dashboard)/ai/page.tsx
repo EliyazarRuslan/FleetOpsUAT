@@ -50,7 +50,7 @@ export default function AIPage() {
   const panelDomId = (id: TabId) => `${tabIdPrefix}-panel-${id}`;
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 animate-fade-in space-y-4 page-container-fluid">
+    <div className="flex flex-col flex-1 min-h-0 animate-fade-in gap-y-4 page-container-fluid">
       <PageHeader
         eyebrow="AI Insights"
         title="Fleet Intelligence"

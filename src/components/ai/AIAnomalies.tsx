@@ -18,6 +18,7 @@ const SEVERITY_TONE: Record<string, StatusTone> = {
 export default function AIAnomalies() {
   const [anomalies, setAnomalies] = useState<Anomaly[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- isError IS read in render: `if (isError) return <EmptyState tone="error" />` error branch
   const [isError, setIsError] = useState(false);
   const [typeFilter, setTypeFilter] = useState('');
 
@@ -39,6 +40,8 @@ export default function AIAnomalies() {
       });
   }, []);
 
+  // load() is a stable useCallback whose state updates drive the loading lifecycle.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
 
   const severityColor: Record<string, string> = {
@@ -92,10 +95,13 @@ export default function AIAnomalies() {
         />
       ) : (
         <div className="space-y-3">
-          {filtered.map((a, i) => (
-            <div key={i} className={`bg-white rounded-xl border p-4 ${severityColor[a.severity] || 'border-neutral-200'}`}>
+          {filtered.map((a) => (
+            <div
+              key={`${a.type}-${a.entity}-${a.value}`}
+              className={`bg-white rounded-xl border p-4 ${severityColor[a.severity] || 'border-neutral-200'}`}
+            >
               <div className="flex items-start gap-3">
-                <svg className="w-5 h-5 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="size-5 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={typeIcon[a.type] || 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z'} />
                 </svg>
                 <div className="flex-1">

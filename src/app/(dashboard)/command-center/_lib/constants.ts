@@ -1,0 +1,60 @@
+// Constants extracted from the command-center page.
+
+export const SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
+  { key: '0930', label: '0930 - 1000', maxSlots: 9 },
+  { key: '1130', label: '1130 - 1200', maxSlots: 9 },
+  { key: '1330', label: '1330 - 1400', maxSlots: 7 },
+  { key: 'RETURNS', label: 'Rental' },
+  { key: 'WAITLIST', label: 'Wait List' },
+  { key: 'BREAKDOWN', label: 'Breakdown' },
+];
+
+export const TIMED_SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
+  { key: '0930', label: '0930 - 1000', maxSlots: 9 },
+  { key: '1130', label: '1130 - 1200', maxSlots: 9 },
+  { key: '1330', label: '1330 - 1400', maxSlots: 7 },
+];
+
+export const STATUS_OPTIONS = [
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'IN_PROGRESS', label: 'In Progress' },
+  { value: 'COMPLETED', label: 'Completed' },
+];
+
+export const STATUS_LABEL: Record<string, string> = {
+  PENDING: 'Pending',
+  IN_PROGRESS: 'In Progress',
+  COMPLETED: 'Completed',
+};
+
+export const STATUS_BADGE: Record<string, string> = {
+  PENDING: 'bg-neutral-100 text-neutral-600',
+  IN_PROGRESS: 'bg-amber-100 text-amber-700',
+  COMPLETED: 'bg-emerald-100 text-emerald-700',
+};
+
+/** Map legacy command-center status keys to semantic StatusBadge tones. */
+export const STATUS_TONE: Record<string, 'neutral' | 'warning' | 'success'> = {
+  PENDING: 'neutral',
+  IN_PROGRESS: 'warning',
+  COMPLETED: 'success',
+};
+
+export const TASK_OPTIONS = [
+  { value: '', label: '—' },
+  { value: 'TO_DO', label: 'To Do' },
+  { value: 'DONE', label: 'Done' },
+];
+
+export const TASK_ROW: Record<string, string> = {
+  TO_DO: 'bg-amber-100/70 hover:bg-amber-100',
+  DONE: 'bg-emerald-100/70 hover:bg-emerald-100',
+};
+
+export const TASK_BADGE: Record<string, string> = {
+  TO_DO: 'bg-amber-100 text-amber-700',
+  DONE: 'bg-emerald-100 text-emerald-700',
+};
+
+/** Coerce arbitrary values to string ('' for null/undefined). */
+export function s(v: unknown): string { return String(v ?? ''); }

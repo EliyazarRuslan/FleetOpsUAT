@@ -63,6 +63,7 @@ export async function changeVehicleStatus(params: StatusChangeParams): Promise<S
   }
 
   // Expire all current statuses
+  // react-doctor-disable-next-line react-doctor/async-parallel -- sequential is required: updateMany must expire previous isCurrent rows before the next create sets a new one, otherwise we violate the single-current-status invariant
   await db.vehicleStatus.updateMany({
     where: { vehicleId, isCurrent: true },
     data: { isCurrent: false, expiresAt: new Date() },

@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
       });
 
       // Count unique PICs assigned in this window
-      const assignedPics = new Set(windowJobs.map((j) => j.coordinatorName).filter(Boolean));
+      const assignedPics = new Set(windowJobs.flatMap((j) => (j.coordinatorName ? [j.coordinatorName] : [])));
       const unassigned = windowJobs.filter((j) => !j.coordinatorName).length;
 
       return {
@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
     });
 
     // Day summary
-    const allPics = new Set(jobs.map((j) => j.coordinatorName).filter(Boolean));
+    const allPics = new Set(jobs.flatMap((j) => (j.coordinatorName ? [j.coordinatorName] : [])));
     const statusCounts: Record<string, number> = {};
     for (const j of jobs) statusCounts[j.status] = (statusCounts[j.status] ?? 0) + 1;
 
@@ -92,7 +92,7 @@ export async function GET(request: NextRequest) {
         summary: {
           totalJobs: jobs.length,
           totalPics: allPics.size,
-          pics: [...allPics].sort(),
+          pics: Array.from(allPics).toSorted(),
           statusCounts,
         },
       },

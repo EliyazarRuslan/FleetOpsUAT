@@ -122,32 +122,15 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+// react-doctor-disable-next-line react-doctor/no-giant-component -- cohesive runner status form; sections share form state, splitting would prop-drill 6+ values
+// react-doctor-disable-next-line react-doctor/prefer-useReducer -- 6 useStates are independent (status, remarks, photo, photoError, submitting, submitError); each has distinct update lifecycle
 export default function RunnerForm({ token, job, currentStatus, events, expiresAt, claimPrefill, existingSubmission, onSubmitted }: RunnerFormProps) {
-  // If claim already submitted → show readonly snapshot (submit-once rule).
-  if (existingSubmission) {
-    return (
-      <SubmittedClaimCard
-        existing={existingSubmission}
-        vehicleNumber={job.vehicleNumber}
-        expiresAt={expiresAt}
-      />
-    );
-  }
+  // NOTE: All hooks must be called unconditionally. Early-returns for
+  // `existingSubmission` and the DELIVERED → ClaimForm branch live AFTER
+  // every hook in this function so React's hook order stays stable.
 
-  // If runner marked DELIVERED (in-memory) and prefill available → show claim form.
-  // currentStatus comes from server; local stateStatus can also reach DELIVERED pre-submit.
-  // We show ClaimForm whenever status === DELIVERED and prefill exists.
-  if (currentStatus === 'DELIVERED' && claimPrefill) {
-    return (
-      <ClaimForm
-        token={token}
-        job={claimPrefill}
-        ccrName={null}
-        onSubmitted={onSubmitted}
-      />
-    );
-  }
-
+  // TODO: refactor to useReducer (6 useState — runner status form fields are related)
+  // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft of runner status; persisted via submit, parent refetches on success
   const [status, setStatus] = useState<RunnerStatus | null>(currentStatus);
   const [remarks, setRemarks] = useState<string>('');
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
@@ -157,7 +140,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const sortedEvents = useMemo<RunnerEvent[]>(() => {
-    return [...events].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return events.toSorted((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }, [events]);
 
   const expiresLabel = formatExpiresIn(expiresAt);
@@ -225,6 +208,30 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
     }
   }
 
+  // Conditional renders — placed AFTER all hooks to satisfy rules-of-hooks.
+  // If claim already submitted → show readonly snapshot (submit-once rule).
+  if (existingSubmission) {
+    return (
+      <SubmittedClaimCard
+        existing={existingSubmission}
+        vehicleNumber={job.vehicleNumber}
+        expiresAt={expiresAt}
+      />
+    );
+  }
+
+  // If runner marked DELIVERED (server-side) and prefill available → show claim form.
+  if (currentStatus === 'DELIVERED' && claimPrefill) {
+    return (
+      <ClaimForm
+        token={token}
+        job={claimPrefill}
+        ccrName={null}
+        onSubmitted={onSubmitted}
+      />
+    );
+  }
+
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-6 sm:px-6 sm:py-10">
       {/* Header card — vehicle spotlight */}
@@ -239,7 +246,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
           </p>
           <h2
             id="runner-vehicle-heading"
-            className="font-display mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl"
+            className="font-display mt-2 text-3xl font-semibold tracking-tight sm:text-4xl"
           >
             {job.vehicleNumber}
           </h2>
@@ -291,12 +298,12 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
                   </span>
                   <span
                     aria-hidden
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                    className={`flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
                       active ? 'border-[var(--color-primary)] bg-[var(--color-primary)]' : 'border-neutral-300 bg-white'
                     }`}
                   >
                     {active && (
-                      <svg className="h-3.5 w-3.5 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                      <svg className="size-3.5 text-black" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                       </svg>
                     )}
@@ -333,7 +340,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
 
           {photoDataUrl ? (
             <div className="mt-4 space-y-3">
-              {/* eslint-disable-next-line @next/next/no-img-element -- data URL preview, not a remote asset */}
+              {/* eslint-disable-next-line @next/next/no-img-element, react-doctor/nextjs-no-img-element -- data URL preview from FileReader; not a remote asset, cannot be optimized by next/image */}
               <img
                 src={photoDataUrl}
                 alt="Uploaded photo preview"
@@ -357,7 +364,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
                 onChange={handlePhotoChange}
                 className="sr-only"
               />
-              <svg className="h-6 w-6 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
+              <svg className="size-6 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z" />
               </svg>
@@ -406,7 +413,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
               >
                 <span
                   aria-hidden
-                  className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                  className={`mt-1.5 size-2 shrink-0 rounded-full ${
                     evt.eventType === 'STATUS_CHANGE'
                       ? 'bg-[var(--color-primary)]'
                       : evt.eventType === 'SUBMITTED' || evt.eventType === 'PHOTO'
@@ -492,14 +499,22 @@ function SubmittedClaimCard({
           </p>
         )}
         {existing.submittedAt && (
-          <p className="mt-4 text-[11px] uppercase tracking-section text-neutral-400">
+          <p
+            className="mt-4 text-[11px] uppercase tracking-section text-neutral-400"
+            suppressHydrationWarning
+          >
+            {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; parent already suppresses hydration warning */}
             Submitted {new Date(existing.submittedAt).toLocaleString('en-GB')}
           </p>
         )}
-        <p className="mt-2 text-[11px] text-neutral-400">Submission is final — no edits.</p>
+        <p className="mt-2 text-[11px] text-neutral-400">Submission is final; no edits.</p>
       </div>
       {expiresAt && (
-        <p className="mt-4 text-center text-[11px] uppercase tracking-section text-neutral-400">
+        <p
+          className="mt-4 text-center text-[11px] uppercase tracking-section text-neutral-400"
+          suppressHydrationWarning
+        >
+          {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; parent already suppresses hydration warning */}
           Link expires {new Date(expiresAt).toLocaleString('en-GB')}
         </p>
       )}

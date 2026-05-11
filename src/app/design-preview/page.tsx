@@ -1,5 +1,7 @@
 'use client';
 
+// react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; design-preview is a dev-only sandbox page; no SEO/social metadata needed
+
 /**
  * Design direction preview for FleetOps Command Center.
  *
@@ -159,7 +161,7 @@ function ClassicVariant() {
           <div className="flex items-center gap-3">
             <div
               style={{ background: BRAND.gold, color: BRAND.black }}
-              className="flex h-9 w-9 items-center justify-center rounded-md text-sm font-black"
+              className="flex size-9 items-center justify-center rounded-md text-sm font-black"
             >
               GB
             </div>
@@ -167,7 +169,7 @@ function ClassicVariant() {
               <p className="text-[10px] uppercase tracking-[0.3em]" style={{ color: BRAND.gold }}>
                 Goldbell · Car Rental
               </p>
-              <h1 style={{ fontFamily: 'var(--f-archivo)' }} className="text-xl font-extrabold tracking-tight">
+              <h1 style={{ fontFamily: 'var(--f-archivo)' }} className="text-xl font-semibold tracking-tight">
                 Fleet Command Center
               </h1>
             </div>
@@ -189,7 +191,7 @@ function ClassicVariant() {
         <div style={{ background: BRAND.gold }} className="h-1" />
       </header>
 
-      <main className="mx-auto max-w-[1400px] space-y-8 px-8 py-8">
+      <main className="mx-auto max-w-[1400px] space-y-8 p-8">
         {/* KPI — gold left-rule card */}
         <section>
           <h2
@@ -241,7 +243,7 @@ function ClassicVariant() {
               <span style={{ color: BRAND.gold, fontFamily: 'var(--f-plex-mono)' }} className="text-xs font-bold">
                 01
               </span>
-              <h3 style={{ fontFamily: 'var(--f-archivo)' }} className="text-lg font-extrabold tracking-tight">
+              <h3 style={{ fontFamily: 'var(--f-archivo)' }} className="text-lg font-semibold tracking-tight">
                 0930 · 1000
               </h3>
               <span style={{ color: BRAND.gold }} className="text-[10px] uppercase tracking-[0.3em]">
@@ -274,7 +276,7 @@ function ClassicVariant() {
               <tbody>
                 {MOCK.jobs.map((j, i) => (
                   <tr
-                    key={i}
+                    key={j.vehicle}
                     className="group transition-colors hover:bg-[var(--hover)]"
                     style={
                       {
@@ -329,7 +331,7 @@ function DarkVariant() {
           <div className="flex items-center gap-3">
             <div
               style={{ background: BRAND.gold, color: BRAND.black }}
-              className="flex h-9 w-9 items-center justify-center rounded-sm text-sm font-black"
+              className="flex size-9 items-center justify-center rounded-sm text-sm font-black"
             >
               GB
             </div>
@@ -337,7 +339,7 @@ function DarkVariant() {
               <p className="text-[10px] uppercase tracking-[0.3em]" style={{ color: BRAND.gold }}>
                 Goldbell · 24/7 Ops
               </p>
-              <h1 style={{ fontFamily: 'var(--f-archivo)' }} className="text-xl font-extrabold tracking-tight text-white">
+              <h1 style={{ fontFamily: 'var(--f-archivo)' }} className="text-xl font-semibold tracking-tight text-white">
                 Fleet Command
               </h1>
             </div>
@@ -353,7 +355,7 @@ function DarkVariant() {
             </div>
             <div className="h-10 w-px" style={{ background: BRAND.dark3 }} />
             <div className="flex items-center gap-2">
-              <span className="h-2 w-2 animate-pulse rounded-full" style={{ background: BRAND.gold }} />
+              <span className="size-2 animate-pulse rounded-full" style={{ background: BRAND.gold }} />
               <span style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.gold }} className="text-2xl font-black tabular-nums">
                 {MOCK.readyPct}%
               </span>
@@ -362,7 +364,7 @@ function DarkVariant() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1400px] space-y-6 px-8 py-8">
+      <main className="mx-auto max-w-[1400px] space-y-6 p-8">
         {/* KPI */}
         <section className="grid grid-cols-3 gap-3">
           {MOCK.slots.map((s) => (
@@ -416,8 +418,8 @@ function DarkVariant() {
               <span style={{ color: BRAND.gold, fontFamily: 'var(--f-plex-mono)' }} className="text-xs font-bold">
                 BLOCK · 01
               </span>
-              <h3 style={{ fontFamily: 'var(--f-archivo)' }} className="text-lg font-extrabold tracking-tight text-white">
-                0930 — 1000
+              <h3 style={{ fontFamily: 'var(--f-archivo)' }} className="text-lg font-semibold tracking-tight text-white">
+                0930 to 1000
               </h3>
             </div>
             <CapacityPips used={6} max={9} fill={BRAND.gold} bgDim={BRAND.dark3} />
@@ -435,7 +437,7 @@ function DarkVariant() {
             <tbody>
               {MOCK.jobs.map((j, i) => (
                 <tr
-                  key={i}
+                  key={j.vehicle}
                   style={{ borderBottom: i < MOCK.jobs.length - 1 ? `1px solid ${BRAND.dark3}` : 'none' }}
                 >
                   <td className="px-5 py-3 text-sm font-semibold text-white">{j.vehicle}</td>
@@ -490,7 +492,7 @@ function EditorialVariant() {
                 Command Center
               </h1>
               <p className="mt-3 max-w-md text-sm leading-relaxed" style={{ color: BRAND.inkHeading }}>
-                Daily detailing operations — {MOCK.dateLabel}. {MOCK.readyPct}% of today&rsquo;s fleet ready for delivery.
+                Daily detailing operations: {MOCK.dateLabel}. {MOCK.readyPct}% of today&rsquo;s fleet ready for delivery.
               </p>
             </div>
             <div className="text-right">
@@ -556,7 +558,7 @@ function EditorialVariant() {
                 I.
               </span>
               <h2 style={{ fontFamily: 'var(--f-cormorant)' }} className="text-5xl font-light italic">
-                Morning slot — 0930
+                Morning slot: 0930
               </h2>
             </div>
             <span style={{ fontFamily: 'var(--f-plex-mono)' }} className="text-sm tabular-nums">
@@ -577,7 +579,7 @@ function EditorialVariant() {
             <tbody>
               {MOCK.jobs.map((j, i) => (
                 <tr
-                  key={i}
+                  key={j.vehicle}
                   style={{ borderBottom: i < MOCK.jobs.length - 1 ? `1px solid ${BRAND.divider}` : 'none' }}
                 >
                   <td
@@ -626,14 +628,14 @@ function MinimalVariant() {
         <div className="flex items-start justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: BRAND.gold }} />
+              <span className="size-1.5 rounded-full" style={{ background: BRAND.gold }} />
               <p style={{ color: BRAND.inkSoft }} className="text-[10px] uppercase tracking-[0.3em]">
                 Goldbell · Fleet Operations
               </p>
             </div>
             <h1
               style={{ fontFamily: 'var(--f-inter-tight)', color: BRAND.inkHeading }}
-              className="mt-3 text-4xl font-bold tracking-tight"
+              className="mt-3 text-4xl font-semibold tracking-tight"
             >
               Command Center
             </h1>
@@ -695,9 +697,9 @@ function MinimalVariant() {
               </span>
               <h2
                 style={{ fontFamily: 'var(--f-inter-tight)', color: BRAND.inkHeading }}
-                className="text-2xl font-bold tracking-tight"
+                className="text-2xl font-semibold tracking-tight"
               >
-                0930 — 1000
+                0930 to 1000
               </h2>
             </div>
             <span style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkSoft }} className="text-xs tabular-nums">
@@ -719,7 +721,7 @@ function MinimalVariant() {
             <tbody>
               {MOCK.jobs.map((j, i) => (
                 <tr
-                  key={i}
+                  key={j.vehicle}
                   style={{ borderBottom: i < MOCK.jobs.length - 1 ? `1px solid ${BRAND.divider}` : 'none' }}
                   className="group"
                 >
@@ -729,7 +731,7 @@ function MinimalVariant() {
                   >
                     <span
                       style={{ background: BRAND.gold }}
-                      className="absolute -left-4 top-1/2 h-1 w-1 -translate-y-1/2 rounded-full opacity-0 transition-opacity group-hover:opacity-100"
+                      className="absolute -left-4 top-1/2 size-1 -translate-y-1/2 rounded-full opacity-0 transition-opacity group-hover:opacity-100"
                     />
                     {j.vehicle}
                   </td>
@@ -788,6 +790,7 @@ function Th({
   }
   if (editorial) {
     return (
+      // react-doctor-disable-next-line react-doctor/no-wide-letter-spacing -- editorial design-preview table header; intentionally wide tracking on short italic label per editorial direction
       <th
         className={`${base} text-left font-medium italic ${align === 'right' ? 'text-right' : ''}`}
         style={{ color: BRAND.goldDeep, borderBottom: `1px solid ${BRAND.divider}`, paddingBottom: 12, paddingTop: 24, fontFamily: 'var(--f-cormorant)', fontSize: 13, letterSpacing: '0.15em' }}
@@ -869,7 +872,7 @@ function StatusPill({ status, variant }: { status: string; variant: DirectionKey
         style={{ color: s === 'ready' ? BRAND.ok : BRAND.goldDeep, fontFamily: 'var(--f-cormorant)' }}
         className="text-sm italic"
       >
-        — {status}
+        : {status}
       </span>
     );
   }
@@ -878,7 +881,7 @@ function StatusPill({ status, variant }: { status: string; variant: DirectionKey
   const dotColor = s === 'ready' ? BRAND.ok : s === 'in progress' ? BRAND.gold : BRAND.borderMid;
   return (
     <span className="inline-flex items-center gap-2 text-xs" style={{ color: BRAND.ink }}>
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: dotColor }} />
+      <span className="size-1.5 rounded-full" style={{ background: dotColor }} />
       {status}
     </span>
   );
@@ -954,8 +957,8 @@ function BacklogCard({
           </p>
         ) : (
           <ul className="space-y-2">
-            {rows.map((r, i) => (
-              <li key={i} className="flex items-baseline justify-between">
+            {rows.map((r) => (
+              <li key={r.vehicle} className="flex items-baseline justify-between">
                 <span style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkHeading }} className="text-sm">
                   {r.vehicle}
                 </span>
@@ -975,8 +978,8 @@ function BacklogCard({
       <article>
         <div className="flex items-baseline justify-between">
           <div className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: c.accent }} />
-            <h3 style={{ fontFamily: 'var(--f-inter-tight)', color: BRAND.inkHeading }} className="text-base font-bold">
+            <span className="size-1.5 rounded-full" style={{ background: c.accent }} />
+            <h3 style={{ fontFamily: 'var(--f-inter-tight)', color: BRAND.inkHeading }} className="text-base font-semibold">
               {title}
             </h3>
           </div>
@@ -997,8 +1000,8 @@ function BacklogCard({
           </p>
         ) : (
           <ul className="mt-2 space-y-1.5">
-            {rows.map((r, i) => (
-              <li key={i} className="flex items-baseline justify-between py-1">
+            {rows.map((r) => (
+              <li key={r.vehicle} className="flex items-baseline justify-between py-1">
                 <span style={{ fontFamily: 'var(--f-plex-mono)', color: BRAND.inkHeading }} className="text-xs">
                   {r.vehicle}
                 </span>
@@ -1049,7 +1052,7 @@ function BacklogCard({
           style={{ borderColor: variant === 'dark' ? BRAND.dark3 : BRAND.divider, color: variant === 'dark' ? '#E4E4E4' : BRAND.ink }}
         >
           {rows.map((r, i) => (
-            <li key={i} className="px-4 py-2.5" style={{ borderTop: i === 0 ? 'none' : undefined }}>
+            <li key={r.vehicle} className="px-4 py-2.5" style={{ borderTop: i === 0 ? 'none' : undefined }}>
               <p style={{ fontFamily: 'var(--f-plex-mono)' }} className="text-sm font-semibold">
                 {r.vehicle}
               </p>

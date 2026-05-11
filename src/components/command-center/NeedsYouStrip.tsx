@@ -41,6 +41,7 @@ export function computeNeedsYou(slots: SlotsMap) {
       if (!j.jobPic || j.jobPic.trim() === '') noPic++;
       if (TIMED_SLOTS.has(slotKey) && (!j.pickUpBy || j.pickUpBy.trim() === '')) noPickup++;
       const scope = (j.jobScope || '').toLowerCase();
+      // react-doctor-disable-next-line react-doctor/js-set-map-lookups -- String.prototype.includes (substring check), not array membership; Set would be inapplicable
       const needsRepl = scope.includes('replacement') || scope.includes('breakdown') || slotKey === 'BREAKDOWN';
       if (needsRepl && (!j.replacementVehicle || j.replacementVehicle.trim() === '')) noReplacement++;
     }
@@ -93,9 +94,9 @@ export default function NeedsYouStrip({
       className="flex flex-wrap items-center gap-2 rounded-xl border border-red-200 bg-red-50/60 px-3 py-2"
     >
       <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-red-700">
-        <span className="relative flex h-2 w-2">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-60" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
+        <span className="relative flex size-2">
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-400 opacity-60" />
+          <span className="relative inline-flex size-2 rounded-full bg-red-500" />
         </span>
         Needs you
       </span>

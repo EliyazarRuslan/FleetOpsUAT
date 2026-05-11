@@ -53,7 +53,9 @@ function formatDateTime(v: string | null): string {
   });
 }
 
+// react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed unrelated state (data, loading, filters); reducer offers no cohesion benefit
 export default function JobCompletedPage() {
+  // TODO: refactor to useReducer (6 useState — mixed data + filter state)
   const [rows, setRows] = useState<CompletedJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);

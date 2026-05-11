@@ -123,6 +123,8 @@ async function upsertVehicles(
       try {
         if (existingMap.has(vn)) {
           // Update — Fabric is authority, overwrite non-override fields
+          // Sequential: mssql transactions require serial query execution per connection.
+          // react-doctor-disable-next-line react-doctor/async-await-in-loop
           await new sql.Request(transaction)
             .input('vn', sql.NVarChar(50), vn)
             .input('ext', sql.NVarChar(100), clean(row.ASSETNUM))
@@ -141,7 +143,9 @@ async function upsertVehicles(
           updated++;
         } else {
           // Insert new vehicle from Fabric
+          // Sequential: mssql transactions require serial query execution per connection.
           const id = cuid();
+          // react-doctor-disable-next-line react-doctor/async-await-in-loop
           await new sql.Request(transaction)
             .input('id', sql.NVarChar(100), id)
             .input('vn', sql.NVarChar(50), vn)

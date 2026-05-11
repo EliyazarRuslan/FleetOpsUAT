@@ -24,11 +24,26 @@ function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: ()
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm" onClick={onClose}>
-      <button onClick={onClose} className="absolute top-4 right-4 w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white z-10">
-        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm"
+      onClick={onClose}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Photo lightbox"
+    >
+      <button onClick={onClose} className="absolute top-4 right-4 size-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white z-10">
+        <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
       </button>
-      <div className="relative max-w-[90vw] max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="relative max-w-[90vw] max-h-[90vh]"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+        role="presentation"
+      >
+        {/* eslint-disable-next-line react-doctor/nextjs-no-img-element -- runtime user-uploaded photo from arbitrary storage URL; not optimizable via next/image */}
         <img src={src} alt={alt} className="max-w-full max-h-[90vh] rounded-lg object-contain" />
         <p className="text-center text-white/70 text-sm mt-2">{alt}</p>
       </div>
@@ -46,6 +61,7 @@ export default function PhotoCapture({
   editable = true,
 }: PhotoCaptureProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  // react-doctor-disable-next-line react-doctor/prefer-useReducer -- photo capture has independent UI slices (upload/delete progress, preview, lightbox, confirm); each owns its own update path
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [preview, setPreview] = useState<string | null>(existingUrl || null);
@@ -109,7 +125,7 @@ export default function PhotoCapture({
     }
   };
 
-  const handleClick = useCallback(() => {
+  const handleTileActivate = useCallback(() => {
     if (uploading || deleting) return;
     if (preview && !editable) {
       setLightboxOpen(true);
@@ -123,7 +139,16 @@ export default function PhotoCapture({
       <span className="text-xs font-medium text-neutral-600 truncate">{label}</span>
       <div
         className="relative aspect-[4/3] rounded-lg border-2 border-dashed border-neutral-300 bg-neutral-50 overflow-hidden cursor-pointer hover:border-primary transition-colors touch-manipulation"
-        onClick={handleClick}
+        onClick={handleTileActivate}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleTileActivate();
+          }
+        }}
+        role="button"
+        tabIndex={0}
+        aria-label={`${label} photo`}
       >
         {preview ? (
           <>
@@ -131,29 +156,31 @@ export default function PhotoCapture({
             {/* Enlarge button */}
             <button
               onClick={(e) => { e.stopPropagation(); setLightboxOpen(true); }}
-              className="absolute bottom-1 left-1 w-7 h-7 bg-black/50 hover:bg-black/70 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
+              className="absolute bottom-1 left-1 size-7 bg-black/50 hover:bg-black/70 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
               title="Enlarge photo"
             >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
               </svg>
             </button>
             {editable && !uploading && !deleting && (
               <>
                 {/* Replace overlay */}
-                <div
-                  className="absolute inset-0 bg-black/0 hover:bg-black/30 flex items-center justify-center opacity-0 hover:opacity-100 transition-all"
+                <button
+                  type="button"
+                  className="absolute inset-0 bg-black/0 hover:bg-black/30 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all"
                   onClick={(e) => { e.stopPropagation(); inputRef.current?.click(); }}
+                  aria-label={`Replace ${label} photo`}
                 >
                   <span className="text-white text-xs font-medium bg-black/50 px-2 py-1 rounded">Replace</span>
-                </div>
+                </button>
                 {/* Delete button */}
                 <button
                   onClick={handleDeleteClick}
-                  className="absolute top-1 right-1 w-7 h-7 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
+                  className="absolute top-1 right-1 size-7 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
                   title="Delete photo"
                 >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                   </svg>
                 </button>
@@ -162,7 +189,7 @@ export default function PhotoCapture({
           </>
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-neutral-400">
-            <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="size-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>

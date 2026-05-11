@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Dialog from './Dialog';
 
 interface PromptDialogProps {
@@ -19,7 +19,13 @@ function PromptDialogInner({
   title, description, label, placeholder, initialValue = '',
   submitLabel = 'Save', onSubmit, onClose,
 }: Omit<PromptDialogProps, 'isOpen'>) {
+  // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; parent remounts via key prop on open
   const [value, setValue] = useState(initialValue);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -39,9 +45,9 @@ function PromptDialogInner({
         <div>
           <label className="label-th">{label}</label>
           <input
+            ref={inputRef}
             type="text"
             value={value}
-            autoFocus
             onChange={(e) => setValue(e.target.value)}
             placeholder={placeholder}
             className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 text-sm focus:border-charcoal focus:outline-none"

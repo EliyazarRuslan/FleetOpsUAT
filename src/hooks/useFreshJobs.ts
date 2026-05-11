@@ -63,23 +63,6 @@ export function useFreshRegistry() {
   };
 }
 
-/** Returns current glow tone for the job, or null if not fresh. */
-export function useFreshTone(ns: Namespace, id: string | null | undefined): FreshTone | null {
-  const [, force] = useState(0);
-  useEffect(() => {
-    const fn = () => force((x) => x + 1);
-    listeners.add(fn);
-    return () => {
-      listeners.delete(fn);
-    };
-  }, []);
-  if (!id) return null;
-  const rec = fresh.get(key(ns, id));
-  if (!rec) return null;
-  if (rec.expiresAt < Date.now()) return null;
-  return rec.tone;
-}
-
 export function glowClass(tone: FreshTone | null): string {
   if (tone === 'slot') return 'glow-slot';
   if (tone === 'waitlist') return 'glow-waitlist';

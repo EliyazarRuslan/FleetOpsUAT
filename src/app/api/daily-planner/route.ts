@@ -109,12 +109,12 @@ export async function GET(request: NextRequest) {
     }
 
     // Build PIC summary
-    const picMap = new Map<string, number>();
+    const picMap: Record<string, number> = {};
     for (const j of allJobs) {
       const pic = j.coordinatorName ?? 'Unassigned';
-      picMap.set(pic, (picMap.get(pic) ?? 0) + 1);
+      picMap[pic] = (picMap[pic] ?? 0) + 1;
     }
-    const pics = [...picMap.entries()]
+    const pics = Object.entries(picMap)
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count);
 

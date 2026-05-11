@@ -26,10 +26,13 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const [user, setUser] = useState<UserData | null>(null);
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- loading IS read in render: `if (loading || !user) return <LoadingScreen />`
   const [loading, setLoading] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const router = useRouter();
+  const { push } = useRouter();
 
+  // react-doctor-disable-next-line react-doctor/no-fetch-in-effect -- auth gate runs before QueryProvider mounts; cannot use useQuery here
+  // react-doctor-disable-next-line react-doctor/nextjs-no-client-fetch-for-server-data -- session cookie + must-change-password redirect requires client-side runtime, not a server component
   useEffect(() => {
     fetch('/api/auth/me')
       .then((res) => {
@@ -39,25 +42,25 @@ export default function DashboardLayout({
       .then((data) => {
         if (data.success) {
           if (data.data.must_change_password) {
-            router.push('/change-password');
+            push('/change-password');
             return;
           }
           setUser(data.data);
         } else {
-          router.push('/login');
+          push('/login');
         }
       })
-      .catch(() => router.push('/login'))
+      .catch(() => push('/login'))
       .finally(() => setLoading(false));
-  }, [router]);
+  }, [push]);
 
   if (loading || !user) {
     return (
       <div className="flex h-[100dvh] items-center justify-center bg-surface">
         <div className="flex flex-col items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-charcoal">
+          <div className="flex size-12 items-center justify-center rounded-xl bg-charcoal">
             <svg
-              className="h-6 w-6 text-primary"
+              className="size-6 text-primary"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -71,7 +74,7 @@ export default function DashboardLayout({
             </svg>
           </div>
           <div className="flex flex-col items-center gap-2">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+            <div className="size-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
             <p className="text-xs font-medium uppercase tracking-widest text-neutral-400">
               Loading
             </p>

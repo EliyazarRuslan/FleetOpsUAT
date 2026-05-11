@@ -82,7 +82,7 @@ function GroupCard({ title, children, span }: { title: string; children: React.R
   return (
     <div className={`rounded-lg border border-neutral-200 overflow-hidden ${span ?? ''}`}>
       <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-        <h4 className="text-xs font-bold text-charcoal">{title}</h4>
+        <h4 className="text-xs font-semibold text-charcoal">{title}</h4>
       </div>
       <div className="px-4 py-3 grid grid-cols-2 gap-3">{children}</div>
     </div>
@@ -165,7 +165,7 @@ export default function RepairCompletedPage() {
                       )}
                     </button>
                     {isExpanded && (
-                      <div className="border-t border-neutral-200 bg-white px-4 py-4">
+                      <div className="border-t border-neutral-200 bg-white p-4">
                         <ExpandedDetail row={r} />
                       </div>
                     )}

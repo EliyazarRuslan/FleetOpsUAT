@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomBytes } from 'crypto';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
@@ -202,7 +203,7 @@ export async function PATCH(request: NextRequest) {
             `);
 
           if (!existing.recordset[0]) {
-            const wsJobId = `c${Date.now().toString(36)}${require('crypto').randomBytes(8).toString('hex')}`;
+            const wsJobId = `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
             await pool.request()
               .input('id', sql.VarChar(100), wsJobId)
               .input('vid', sql.VarChar(100), vehicleId)
@@ -254,7 +255,7 @@ export async function POST(request: NextRequest) {
       console.warn('ALTER fc_accident_cases skipped:', e);
     }
 
-    const id = `c${Date.now().toString(36)}${require('crypto').randomBytes(8).toString('hex')}`;
+    const id = `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
 
     const columns = ['id', 'vehicle_number', 'section'];
     const values = ['@id', '@vn', '@sec'];

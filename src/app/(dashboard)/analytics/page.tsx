@@ -107,8 +107,8 @@ function LineChart({ points }: { points: { date: string; count: number }[] }) {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[180px]" role="img" aria-label={lineAriaLabel}>
       {/* Horizontal grid */}
-      {gridLines.map((g, i) => (
-        <g key={i}>
+      {gridLines.map((g) => (
+        <g key={g}>
           <line x1={PAD_L} x2={W - PAD_R} y1={PAD_T + innerH * g} y2={PAD_T + innerH * g} stroke={CHART.grid} strokeWidth={1} />
           <text x={PAD_L - 6} y={PAD_T + innerH * g + 3} fontSize={CHART_TEXT_MIN} fill={CHART.text} textAnchor="end">{Math.round(niceMax * (1 - g))}</text>
         </g>
@@ -119,13 +119,13 @@ function LineChart({ points }: { points: { date: string; count: number }[] }) {
       <path d={path} fill="none" stroke={CHART.primary} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
       {/* Points */}
       {points.map((p, i) => (
-        <circle key={i} cx={x(i)} cy={y(p.count)} r={hover === i ? 4 : 2.5} fill={CHART.primary}
+        <circle key={p.date} cx={x(i)} cy={y(p.count)} r={hover === i ? 4 : 2.5} fill={CHART.primary}
           onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
           style={{ cursor: 'pointer', transition: 'r .12s' }} />
       ))}
       {/* X labels */}
-      {xTicks.map((i) => (
-        <text key={i} x={x(i)} y={H - 6} fontSize={CHART_TEXT_MIN} fill={CHART.text} textAnchor="middle">{fmtDate(points[i].date)}</text>
+      {xTicks.map((tickIdx) => (
+        <text key={points[tickIdx].date} x={x(tickIdx)} y={H - 6} fontSize={CHART_TEXT_MIN} fill={CHART.text} textAnchor="middle">{fmtDate(points[tickIdx].date)}</text>
       ))}
       {/* Hover tip */}
       {hover !== null && (
@@ -147,17 +147,23 @@ function Donut({ items }: { items: { label: string; count: number }[] }) {
   if (total === 0) return <div className="flex h-[180px] items-center justify-center text-xs text-neutral-400">No data</div>;
 
   const R = 70, r = 42, CX = 90, CY = 90;
-  let a0 = -Math.PI / 2;
+  const start = -Math.PI / 2;
+  // Build cumulative angle offsets so each arc can compute its sweep without
+  // mutating a closure variable inside the map callback (rules-of-react purity).
+  const offsets = items.reduce<number[]>((acc, it) => {
+    const last = acc.length ? acc[acc.length - 1] : 0;
+    return [...acc, last + (it.count / total) * Math.PI * 2];
+  }, []);
   const arcs = items.map((it, idx) => {
+    const a0 = start + (idx === 0 ? 0 : offsets[idx - 1]);
+    const a1 = start + offsets[idx];
     const frac = it.count / total;
-    const a1 = a0 + frac * Math.PI * 2;
     const large = frac > 0.5 ? 1 : 0;
     const x0 = CX + R * Math.cos(a0), y0 = CY + R * Math.sin(a0);
     const x1 = CX + R * Math.cos(a1), y1 = CY + R * Math.sin(a1);
     const xr0 = CX + r * Math.cos(a0), yr0 = CY + r * Math.sin(a0);
     const xr1 = CX + r * Math.cos(a1), yr1 = CY + r * Math.sin(a1);
     const d = `M${x0},${y0} A${R},${R} 0 ${large} 1 ${x1},${y1} L${xr1},${yr1} A${r},${r} 0 ${large} 0 ${xr0},${yr0} Z`;
-    a0 = a1;
     return { d, color: statusColor(it.label), label: it.label, count: it.count, pct: Math.round(frac * 100), idx };
   });
 
@@ -165,7 +171,7 @@ function Donut({ items }: { items: { label: string; count: number }[] }) {
     <div className="flex gap-5 items-center">
       <svg viewBox="0 0 180 180" width={180} height={180} role="img" aria-label="Jobs by status">
         {arcs.map((a, i) => (
-          <path key={i} d={a.d} fill={a.color} opacity={hover === null || hover === i ? 1 : 0.35}
+          <path key={a.label} d={a.d} fill={a.color} opacity={hover === null || hover === i ? 1 : 0.35}
             onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
             style={{ cursor: 'pointer', transition: 'opacity .15s' }} />
         ))}
@@ -179,11 +185,11 @@ function Donut({ items }: { items: { label: string; count: number }[] }) {
       </svg>
       <ul className="flex-1 space-y-1.5 text-xs">
         {arcs.map((a, i) => (
-          <li key={i}
+          <li key={a.label}
             onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
             className={`flex items-center justify-between gap-2 rounded px-2 py-1 cursor-default transition-colors ${hover === i ? 'bg-neutral-100' : ''}`}>
             <span className="flex items-center gap-2 min-w-0">
-              <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: a.color }} />
+              <span className="size-2.5 rounded-full shrink-0" style={{ background: a.color }} />
               <span className="truncate font-medium text-charcoal">{a.label.replace(/_/g, ' ')}</span>
             </span>
             <span className="text-neutral-500 tabular-nums">{a.count} <span className="text-neutral-300">· {a.pct}%</span></span>
@@ -265,8 +271,8 @@ function HeatGrid({ matrix }: { matrix: number[][] }) {
         </span>
         <span className="flex items-center gap-1">
           Less
-          {[0.15, 0.35, 0.55, 0.75, 1].map((t, i) => (
-            <span key={i} className="h-3 w-3 rounded-[2px]" style={{ background: `rgba(${CHART_PRIMARY_RGB}, ${t})` }} />
+          {[0.15, 0.35, 0.55, 0.75, 1].map((t) => (
+            <span key={t} className="size-3 rounded-[2px]" style={{ background: `rgba(${CHART_PRIMARY_RGB}, ${t})` }} />
           ))}
           More
         </span>
@@ -317,9 +323,9 @@ function ExportDropdown() {
       <button ref={triggerRef} type="button" onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu" aria-expanded={open}
         className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-charcoal hover:bg-neutral-50 transition-colors">
-        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" /></svg>
+        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" /></svg>
         Export
-        <svg className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
+        <svg className={`size-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
       </button>
       {open && (
         <ul role="menu" className="absolute right-0 top-full z-50 mt-1 w-56 rounded-xl border border-neutral-200 bg-white py-1 shadow-lg">
@@ -327,7 +333,7 @@ function ExportDropdown() {
             <li key={type} role="menuitem">
               <a href={`/api/export/${type}`} onClick={() => setOpen(false)}
                 className="flex items-center gap-2 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50 capitalize transition-colors">
-                <svg className="h-4 w-4 text-neutral-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
+                <svg className="size-4 text-neutral-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
                 {type} report
               </a>
             </li>
@@ -395,7 +401,12 @@ export default function AnalyticsPage() {
   const [slow, setSlow] = useState(false);
 
   useEffect(() => {
-    if (!isPending) { setSlow(false); return; }
+    if (!isPending) {
+      // Reset slow flag when fetch settles; pattern guarded by isPending dep.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSlow(false);
+      return;
+    }
     const t = window.setTimeout(() => setSlow(true), 12_000);
     return () => window.clearTimeout(t);
   }, [isPending]);

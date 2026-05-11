@@ -137,6 +137,8 @@ export async function POST(req: NextRequest) {
           .input('total_price', sql.Decimal(18, 2), item.quantity * item.unit_price)
           .input('sort_order', sql.Int, item.sort_order ?? i + 1);
 
+        // Sequential: mssql transactions require serial query execution per connection.
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop
         await itemReq.query(`
           INSERT INTO quotation_items (quotation_id, item_type, description, quantity, unit_price, total_price, sort_order, created_at)
           VALUES (@quotation_id, @item_type, @description, @quantity, @unit_price, @total_price, @sort_order, GETDATE())

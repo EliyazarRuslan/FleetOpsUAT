@@ -73,10 +73,9 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    // Filter to available vehicles
+    // Filter to available vehicles in a single pass
     const available = vehicles
-      .filter((v) => !blockedIds.has(v.id))
-      .filter((v) => !bookedAssets.has(v.vehicleNumber))
+      .filter((v) => !blockedIds.has(v.id) && !bookedAssets.has(v.vehicleNumber))
       .slice(0, limit);
 
     // Summary by type

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 type Mode = 'REASSIGN' | 'CANCEL';
@@ -19,25 +19,33 @@ interface Props {
 }
 
 export default function RunnerRevokeModal({ state, revoking, onClose, onConfirm }: Props) {
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted || !state) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
 
+  // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- intentional SSR-safe portal mount gate; server renders null, client mounts via createPortal
   useEffect(() => {
+    // SSR-safe portal mount flag.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, []);
+
+  const onEscape = useEffectEvent(() => {
+    if (!revoking) onClose();
+  });
 
   useEffect(() => {
     if (!state) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !revoking) onClose();
+      if (e.key === 'Escape') onEscape();
     }
     document.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = prev;
       document.removeEventListener('keydown', onKey);
     };
-  }, [state, revoking, onClose]);
+  }, [state]);
 
   if (!mounted || !state) return null;
 
@@ -59,24 +67,31 @@ export default function RunnerRevokeModal({ state, revoking, onClose, onConfirm 
 
   return createPortal(
     <>
-      <div className="fixed inset-0 z-[60] bg-black/50" onClick={() => (revoking ? undefined : onClose())} aria-hidden />
-      <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto px-4 pt-16 pb-8 sm:pt-24">
+      <button
+        type="button"
+        aria-label="Close dialog"
+        className="fixed inset-0 z-[60] cursor-default bg-black/50"
+        onClick={() => (revoking ? undefined : onClose())}
+        disabled={revoking}
+      />
+      <div className="pointer-events-none fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto px-4 pt-16 pb-8 sm:pt-24">
         <div
           role="dialog"
           aria-modal="true"
-          className="w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl"
+          className="pointer-events-auto w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl"
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
         >
           <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-gb-dark)] px-5 py-4 text-white">
             <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
               {eyebrow}
             </p>
-            <h2 className="font-display mt-1 text-xl font-extrabold tracking-tight">
+            <h2 className="font-display mt-1 text-xl font-semibold tracking-tight">
               {job.vehicleNumber || 'Job'}
             </h2>
           </div>
 
-          <div className="px-5 py-5 text-sm text-neutral-600">{body}</div>
+          <div className="p-5 text-sm text-neutral-600">{body}</div>
 
           <div className="flex justify-end gap-2 border-t border-neutral-100 px-5 py-3">
             <button

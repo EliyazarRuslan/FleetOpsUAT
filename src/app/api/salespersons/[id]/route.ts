@@ -137,6 +137,9 @@ export async function PATCH(
           { table: 'fc_cce_assignments', col: 'sales' },
         ];
         for (const c of cascades) {
+          // Sequential: cascade updates run inside one transaction so master + children
+          // can't diverge. mssql transactions require serial queries per connection.
+          // react-doctor-disable-next-line react-doctor/async-await-in-loop
           const res = await transaction
             .request()
             .input('oldName', sql.VarChar(100), current.name)

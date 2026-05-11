@@ -28,7 +28,7 @@ export default async function RunnerLayout({ children }: { children: React.React
           <p className="font-display text-[11px] font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
             Goldbell · Fleet Ops
           </p>
-          <h1 className="font-display mt-3 text-2xl font-extrabold tracking-tight text-[var(--color-neutral-800)]">
+          <h1 className="font-display mt-3 text-2xl font-semibold tracking-tight text-[var(--color-neutral-800)]">
             Open on your phone
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-neutral-500">

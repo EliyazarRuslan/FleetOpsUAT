@@ -76,17 +76,17 @@ export default function StatCard({
     const inner = (
       <dl className="contents">
         <div className="flex items-start justify-between gap-3">
-          <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500 leading-tight">
+          <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500 leading-tight">
             {heading}
           </dt>
           <div
             className={cn(
-              'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+              'flex size-9 shrink-0 items-center justify-center rounded-lg',
               pillClass,
             )}
             aria-hidden
           >
-            <svg className="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="size-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={icon} />
             </svg>
           </div>
@@ -94,7 +94,7 @@ export default function StatCard({
         <dd className="mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums text-[#1C1C1E]">
           {displayValue}
         </dd>
-        {sub && <dd className="mt-2 text-sm text-slate-600">{sub}</dd>}
+        {sub && <dd className="mt-2 text-sm text-neutral-600">{sub}</dd>}
         {trend && (
           <dd className={cn('mt-2 text-sm font-semibold', trend.value >= 0 ? 'text-emerald-700' : 'text-red-700')}>
             {trend.value >= 0 ? '+' : ''}{trend.value}% {trend.label}
@@ -115,14 +115,14 @@ export default function StatCard({
   // Simple card (fleetops style — label + value + sub)
   const body = (
     <dl className="contents">
-      <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+      <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">
         {heading}
       </dt>
       <div className="mt-2 flex items-end justify-between gap-2">
         <dd className="text-3xl font-bold tracking-tight tabular-nums text-[#1C1C1E]">
           {displayValue}
         </dd>
-        {sub && <dd className="text-right text-xs leading-tight text-slate-500">{sub}</dd>}
+        {sub && <dd className="text-right text-xs leading-tight text-neutral-500">{sub}</dd>}
       </div>
       {trend && (
         <dd className={cn('mt-2 text-sm font-semibold', trend.value >= 0 ? 'text-emerald-700' : 'text-red-700')}>

@@ -1,10 +1,12 @@
-export function formatPercent(value: number): string {
-  return `${Math.round(value)}%`;
-}
+// Hoisted at module scope so the formatter is constructed once.
+const SGD_CURRENCY_FORMATTER = new Intl.NumberFormat('en-SG', {
+  style: 'currency',
+  currency: 'SGD',
+});
 
 export function formatCurrency(amount: number | null | undefined): string {
   if (amount == null) return '-';
-  return new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD' }).format(amount);
+  return SGD_CURRENCY_FORMATTER.format(amount);
 }
 
 export function formatDate(date: string | Date | null): string {
@@ -14,18 +16,6 @@ export function formatDate(date: string | Date | null): string {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
-  });
-}
-
-export function formatDateTime(date: string | Date | null): string {
-  if (!date) return '—';
-  const d = typeof date === 'string' ? new Date(date) : date;
-  return d.toLocaleDateString('en-SG', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
   });
 }
 

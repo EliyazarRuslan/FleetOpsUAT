@@ -141,15 +141,17 @@ export async function GET(request: NextRequest) {
     `);
 
     // Merge into chains keyed by source vehicle.
-    const chainMap = new Map<string, ReplacementChain>();
-    for (const s of sources) {
-      chainMap.set(s.vehicle_no, {
-        sourceVehicle: s.vehicle_no,
-        sourceMakeModel: s.model,
-        customer: s.customer_name,
-        replacements: [],
-      });
-    }
+    const chainMap: Record<string, ReplacementChain> = Object.fromEntries(
+      sources.map((s) => [
+        s.vehicle_no,
+        {
+          sourceVehicle: s.vehicle_no,
+          sourceMakeModel: s.model,
+          customer: s.customer_name,
+          replacements: [],
+        },
+      ]),
+    );
 
     type Row = {
       pool_id: string;
@@ -171,7 +173,7 @@ export async function GET(request: NextRequest) {
     };
 
     for (const r of auditResult.recordset as Row[]) {
-      const chain = chainMap.get(r.source_vehicle);
+      const chain = chainMap[r.source_vehicle];
       if (!chain) continue;
       chain.replacements.push({
         poolId: r.pool_id,
@@ -188,7 +190,7 @@ export async function GET(request: NextRequest) {
     }
 
     for (const r of legacyResult.recordset as Row[]) {
-      const chain = chainMap.get(r.source_vehicle);
+      const chain = chainMap[r.source_vehicle];
       if (!chain) continue;
       chain.replacements.push({
         poolId: r.pool_id,
@@ -204,18 +206,20 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Sort each chain ascending by assignedAt; null dates last.
-    const chains = Array.from(chainMap.values())
-      .map((c) => ({
+    // Sort each chain ascending by assignedAt; null dates last. Skip empty chains.
+    const chains = Object.values(chainMap).reduce<ReplacementChain[]>((acc, c) => {
+      if (c.replacements.length === 0) return acc;
+      acc.push({
         ...c,
-        replacements: c.replacements.sort((a, b) => {
+        replacements: c.replacements.toSorted((a, b) => {
           if (!a.assignedAt && !b.assignedAt) return 0;
           if (!a.assignedAt) return 1;
           if (!b.assignedAt) return -1;
           return a.assignedAt.localeCompare(b.assignedAt);
         }),
-      }))
-      .filter((c) => c.replacements.length > 0);
+      });
+      return acc;
+    }, []);
 
     const totalReplacements = chains.reduce((sum, c) => sum + c.replacements.length, 0);
 

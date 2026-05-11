@@ -1,0 +1,80 @@
+// Types extracted from the command-center page for reuse across panels.
+
+export interface DetailingJob {
+  id: string;
+  sn: number;
+  jobType: string | null;
+  pitstopOrderId: string | null;
+  jobPic: string | null;
+  username: string | null;
+  contactNumber: string | null;
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+  replacementVehicle: string | null;
+  replacementVehicleModel: string | null;
+  backToBack: string | null;
+  company: string | null;
+  address: string | null;
+  jobTime: string | null;
+  jobScope: string | null;
+  sendToWorkshop: string | null;
+  pickUpBy: string | null;
+  retBy: string | null;
+  remarks: string | null;
+  rplVehLocation: string | null;
+  userEmail: string | null;
+  detailId: string | null;
+  detailLink: string | null;
+  jobTiming: string | null;
+  jobCreationDate: string | null;
+  dateOfActualDetail: string | null;
+  status: string;
+  taskStatus: string | null;
+  activeRunnerCount?: number;
+  latestJobRef?: string | null;
+}
+
+export interface DetailingResponse {
+  success: boolean;
+  data: {
+    date: string;
+    slots: Record<string, DetailingJob[]>;
+    summary: { total: number; picCount: number; completed: number };
+    pics: string[];
+  };
+}
+
+export interface WaitlistJob {
+  id: string;
+  jobDate: string;
+  jobPic: string | null;
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+  replacementVehicle: string | null;
+  company: string | null;
+  jobScope: string | null;
+  status: string;
+  taskStatus: string;
+}
+
+export interface BreakdownRow {
+  id: string;
+  status: string;
+  severity: string;
+  summary: string;
+  location: string | null;
+  towRequired: boolean;
+  workshopName: string | null;
+  reportedAt: string;
+  urgency: string | null;
+  recoveryStatus: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  towVendor: string | null;
+  claimType: string | null;
+  assignedCce: string | null;
+  minutesSinceReport: number;
+  vehicle: { vehicleNumber: string; model: string; cceOwner: string | null } | null;
+  reportedByUser: { fullName: string } | null;
+  assignedToUser: { fullName: string } | null;
+}

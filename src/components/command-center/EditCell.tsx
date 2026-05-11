@@ -21,7 +21,9 @@ export interface EditCellProps {
  *   - `focus-visible:ring-2` on the active input
  */
 export default function EditCell({ value, jobId, field, onSave }: EditCellProps) {
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
   const [editing, setEditing] = useState(false);
+  // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop on edit-mode entry below
   const [draft, setDraft] = useState(value);
 
   const commit = useCallback(() => {
@@ -41,14 +43,14 @@ export default function EditCell({ value, jobId, field, onSave }: EditCellProps)
         }}
         title="Click to edit"
       >
-        {value || <span className="text-neutral-300">—</span>}
+        {value || <span className="text-neutral-300">-</span>}
       </button>
     );
   }
 
   return (
     <input
-      autoFocus
+      ref={(el) => { el?.focus(); }}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}

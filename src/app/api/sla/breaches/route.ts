@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
-import { getReadPool, sql } from '@/lib/db';
+import { getReadPool } from '@/lib/db';
 
 /**
  * SLA Breach detector — v0.

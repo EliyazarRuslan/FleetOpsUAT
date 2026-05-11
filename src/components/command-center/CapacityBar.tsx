@@ -61,6 +61,8 @@ export default function CapacityBar({
     >
       <span className="flex items-center gap-[3px]" aria-hidden="true">
         {seats.map((filled, i) => (
+          // react-doctor-disable-next-line react-doctor/no-array-index-as-key
+          // Positional seat indicators in a fixed-length capacity bar — no semantic id; positions never reorder.
           <span
             key={i}
             className={`h-3.5 w-1.5 rounded-sm ${

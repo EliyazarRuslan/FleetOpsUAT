@@ -21,6 +21,9 @@ export default function DispatchModal({ vehicleNumber, onClose, onSelect }: Prop
     <div
       className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-20 pb-8 animate-fade-in sm:pt-24"
       onClick={onClose}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="dispatch-modal-title"
@@ -28,17 +31,19 @@ export default function DispatchModal({ vehicleNumber, onClose, onSelect }: Prop
       <div
         className="w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+        role="document"
       >
         <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-gb-dark)] px-5 py-4 text-white">
           <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
             Dispatch · Non-Recovery
           </p>
-          <h2 id="dispatch-modal-title" className="font-display mt-1 text-xl font-extrabold tracking-tight">
+          <h2 id="dispatch-modal-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
             {vehicleNumber}
           </h2>
         </div>
 
-        <div className="px-5 py-5">
+        <div className="p-5">
           <p className="mb-4 text-sm text-neutral-600">
             Pick dispatch urgency. <b>Urgent</b> drops into the nearest detailing slot;{' '}
             <b>Non-urgent</b> parks on the Wait List for appointment scheduling.
@@ -50,8 +55,8 @@ export default function DispatchModal({ vehicleNumber, onClose, onSelect }: Prop
               onClick={() => onSelect('URGENT')}
               className="interactive group flex items-start gap-3 rounded-lg border border-[var(--color-gb-alert)]/40 bg-[var(--color-gb-alert-soft)] px-4 py-3 text-left hover:bg-[var(--color-gb-alert)]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-gb-alert)]/40"
             >
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--color-gb-alert)] text-white">
-                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-[var(--color-gb-alert)] text-white">
+                <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
                 </svg>
               </span>
@@ -68,8 +73,8 @@ export default function DispatchModal({ vehicleNumber, onClose, onSelect }: Prop
               onClick={() => onSelect('NON_URGENT')}
               className="interactive group flex items-start gap-3 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary-50)] px-4 py-3 text-left hover:bg-[var(--color-primary)]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
             >
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] text-black">
-                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] text-black">
+                <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
               </span>

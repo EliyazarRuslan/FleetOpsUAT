@@ -150,6 +150,8 @@ const fuelLevelOptions = [
 
 // --- Page Component ---
 
+// react-doctor-disable-next-line react-doctor/no-giant-component -- detail page coordinates 4+ sections (header, photos, damages, signoff) sharing inspection data; sub-sections already extracted (DamagesSection)
+// react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed load/data/UI state; load state machine + UI toggles are independent concerns
 export default function InspectionDetailPage() {
   const params = useParams();
   const id = Number(params.id);
@@ -158,6 +160,7 @@ export default function InspectionDetailPage() {
   // distinguishing error, 404, timeout, and success from the initial
   // loading state. Never overlap spinner with a terminal state.
   type LoadStatus = 'loading' | 'success' | 'error' | 'notFound' | 'timeout';
+  // TODO: refactor to useReducer (6 useState — mixed load/section/submit concerns)
   const [data, setData] = useState<InspectionData | null>(null);
   const [status, setStatus] = useState<LoadStatus>('loading');
   const [error, setError] = useState('');
@@ -309,7 +312,7 @@ export default function InspectionDetailPage() {
         role="status"
         aria-label="Loading inspection"
       >
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100">
+        <div className="flex size-12 items-center justify-center rounded-full bg-neutral-100">
           <Spinner size="md" />
         </div>
         <div>
@@ -435,13 +438,13 @@ export default function InspectionDetailPage() {
             href="/inspections"
             className="inline-flex items-center gap-1 text-sm font-medium text-neutral-500 hover:text-primary transition-colors"
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
             Back to Inspections
           </Link>
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-bold text-neutral-900">
+            <h1 className="text-xl sm:text-2xl font-semibold text-neutral-900">
               Inspection #{data.id}
             </h1>
             <Badge variant={typeBadgeVariant[data.inspection_type] || 'default'}>
@@ -487,7 +490,7 @@ export default function InspectionDetailPage() {
             {s.label}
             {s.count !== undefined && (
               <span
-                className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-xs ${
+                className={`inline-flex items-center justify-center size-5 rounded-full text-xs ${
                   activeSection === s.id ? 'bg-white/20 text-white' : 'bg-neutral-200 text-neutral-600'
                 }`}
               >
@@ -607,7 +610,7 @@ function PassFailToggle({
               : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
           } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
-          <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+          <svg className="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
           </svg>
           PASS
@@ -623,7 +626,7 @@ function PassFailToggle({
               : 'bg-neutral-100 text-neutral-500 border-neutral-200 hover:bg-neutral-200'
           } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
-          <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+          <svg className="size-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
           FAIL
@@ -724,6 +727,7 @@ function ChecklistSection({
 
 // --- Section: Damages ---
 
+// react-doctor-disable-next-line react-doctor/prefer-useReducer -- damages section has independent UI states (active view, form open, save/delete progress); each owns its own update path
 function DamagesSection({
   data,
   isEditable,
@@ -735,6 +739,7 @@ function DamagesSection({
   inspectionId: number;
   onRefresh: () => void;
 }) {
+  // react-doctor-disable-next-line react-doctor/prefer-useReducer -- DamagesSection has independent view/form/save/delete slices; reducer would not improve cohesion
   const [activeView, setActiveView] = useState<'top' | 'front' | 'rear' | 'left' | 'right'>('top');
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -752,7 +757,7 @@ function DamagesSection({
 
   const handleDiagramTap = (view: string, x: number, y: number) => {
     if (!isEditable) return;
-    setForm({ ...form, diagram_view: view, diagram_x: x, diagram_y: y });
+    setForm(prev => ({ ...prev, diagram_view: view, diagram_x: x, diagram_y: y }));
     setShowForm(true);
   };
 
@@ -831,20 +836,20 @@ function DamagesSection({
               <Select
                 label="Damage Type"
                 value={form.damage_type}
-                onChange={(e) => setForm({ ...form, damage_type: e.target.value })}
+                onChange={(e) => setForm(prev => ({ ...prev, damage_type: e.target.value }))}
                 options={damageTypeOptions}
               />
               <Select
                 label="Severity"
                 value={form.severity}
-                onChange={(e) => setForm({ ...form, severity: e.target.value })}
+                onChange={(e) => setForm(prev => ({ ...prev, severity: e.target.value }))}
                 options={severityOptions}
               />
             </div>
             <Textarea
               label="Description"
               value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              onChange={(e) => setForm(prev => ({ ...prev, description: e.target.value }))}
               placeholder="Describe the damage..."
               rows={2}
             />
@@ -852,8 +857,8 @@ function DamagesSection({
               <input
                 type="checkbox"
                 checked={form.is_pre_existing}
-                onChange={(e) => setForm({ ...form, is_pre_existing: e.target.checked })}
-                className="w-5 h-5 rounded border-neutral-300 text-primary focus:ring-primary"
+                onChange={(e) => setForm(prev => ({ ...prev, is_pre_existing: e.target.checked }))}
+                className="size-5 rounded border-neutral-300 text-primary focus:ring-primary"
               />
               <span className="text-sm font-medium text-neutral-700">Pre-existing damage</span>
             </label>
@@ -867,12 +872,12 @@ function DamagesSection({
         {/* Damage List */}
         {data.damages.length > 0 && (
           <div className="space-y-3">
-            <h4 className="text-sm font-bold text-neutral-700">Recorded Damages</h4>
+            <h4 className="text-sm font-semibold text-neutral-700">Recorded Damages</h4>
             {data.damages.map((d, i) => (
               <div key={d.id} className="flex items-start justify-between p-3 bg-white border border-neutral-200 rounded-xl">
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="w-6 h-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-bold shrink-0">{i + 1}</span>
+                    <span className="size-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-bold shrink-0">{i + 1}</span>
                     <span className="text-sm font-semibold text-neutral-900 capitalize">{d.damage_type.replace('_', ' ')}</span>
                     <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-bold ${severityColor[d.severity] || 'bg-neutral-100 text-neutral-700'}`}>{d.severity}</span>
                     <span className="text-xs font-medium text-neutral-400 capitalize">{d.diagram_view} view</span>
@@ -884,7 +889,7 @@ function DamagesSection({
                   <button onClick={() => setConfirmDeleteId(d.id)} disabled={deleting === d.id}
                     className="ml-3 p-2 text-neutral-400 hover:text-red-600 transition-colors touch-manipulation shrink-0">
                     {deleting === d.id ? <Spinner size="sm" /> : (
-                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                       </svg>
                     )}
@@ -1037,11 +1042,11 @@ function SubmitSection({
                   {item.value}
                 </span>
                 {item.ok ? (
-                  <svg className="w-5 h-5 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="size-5 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                 ) : (
-                  <svg className="w-5 h-5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="size-5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.268 16.5c-.77.833.192 2.5 1.732 2.5z" />
                   </svg>
                 )}

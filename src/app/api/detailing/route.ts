@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomBytes } from 'crypto';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
@@ -275,7 +276,7 @@ export async function POST(request: NextRequest) {
       .query('SELECT ISNULL(MAX(slot_order), 0) + 1 AS next_order FROM fc_detailing_jobs WHERE job_date = @date AND time_slot = @slot');
     const nextOrder = orderResult.recordset[0]?.next_order || 1;
 
-    const id = `c${Date.now().toString(36)}${require('crypto').randomBytes(8).toString('hex')}`;
+    const id = `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
 
     const columns = ['id', 'job_date', 'time_slot', 'slot_order'];
     const values = [`@id`, `@date`, `@slot`, String(nextOrder)];

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getPool, sql } from '@/lib/db';
 
@@ -5,6 +6,12 @@ type Row = {
   token: string;
   revoked_at: Date | string | null;
   expires_at: Date | string | null;
+};
+
+export const metadata: Metadata = {
+  title: 'Goldbell FleetOps — Runner Job',
+  description: 'Short-link redirect for runner job tokens.',
+  robots: { index: false, follow: false },
 };
 
 export const dynamic = 'force-dynamic';

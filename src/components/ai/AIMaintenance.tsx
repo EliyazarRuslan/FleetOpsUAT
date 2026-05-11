@@ -23,7 +23,9 @@ function scoreTone(score: number): StatusTone {
 
 export default function AIMaintenance() {
   const [items, setItems] = useState<MaintenanceItem[] | null>(null);
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- isLoading IS read in render: `if (isLoading && items === null) return <SkeletonTable />` first-load gate
   const [isLoading, setIsLoading] = useState(true);
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- isError IS read in render: `if (isError) return <EmptyState tone="error" />` error branch
   const [isError, setIsError] = useState(false);
 
   const load = useCallback(() => {
@@ -44,6 +46,8 @@ export default function AIMaintenance() {
       });
   }, []);
 
+  // load() is a stable useCallback whose state updates drive the loading lifecycle.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
 
   if (isError) {

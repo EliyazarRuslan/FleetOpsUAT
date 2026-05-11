@@ -101,7 +101,7 @@ function ChevronRightIcon({ className }: { className?: string }) {
       fill="none"
       stroke="currentColor"
       strokeWidth={2}
-      className={cn('h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform', className)}
+      className={cn('size-3.5 shrink-0 text-neutral-400 transition-transform', className)}
     >
       <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
     </svg>
@@ -113,7 +113,7 @@ function SortIcon({ state }: { state: 'asc' | 'desc' | 'none' }) {
     <svg
       aria-hidden
       viewBox="0 0 12 12"
-      className="ml-1 h-3 w-3"
+      className="ml-1 size-3"
     >
       <path
         d="M6 2.5L9 6H3L6 2.5Z"
@@ -133,8 +133,8 @@ function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void
       role="alert"
       className="flex flex-col items-center justify-center gap-3 rounded-xl border border-red-100 bg-red-50/60 px-6 py-10 text-center"
     >
-      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100 text-red-600">
-        <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+      <div className="flex size-10 items-center justify-center rounded-full bg-red-100 text-red-600">
+        <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 3h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
         </svg>
       </div>
@@ -171,6 +171,7 @@ function countVisibleAtMd<T>(columns: ResponsiveColumn<T>[]): number {
  * Component
  * ------------------------------------------------------------------ */
 
+// react-doctor-disable-next-line react-doctor/no-giant-component -- generic table primitive handling desktop+mobile+expand+actions; splitting would break the single-prop API consumers rely on
 export default function ResponsiveTable<T>({
   data,
   columns,
@@ -273,7 +274,7 @@ export default function ResponsiveTable<T>({
           <table className="w-full text-sm" aria-hidden role="presentation">
             <thead>
               <tr className="border-b border-neutral-100 bg-neutral-50/80">
-                {expandable && <th className="w-8 px-3 py-3" aria-hidden />}
+                {expandable && <th className="w-8 p-3" aria-hidden />}
                 {columns.map((col) => (
                   <th
                     key={col.key}
@@ -334,23 +335,25 @@ export default function ResponsiveTable<T>({
             else if (onRowClick) onRowClick(row);
           };
 
+          const interactiveProps = clickable
+            ? {
+                role: 'button' as const,
+                tabIndex: 0,
+                onClick: handleMobileClick,
+                onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleMobileClick();
+                  }
+                },
+              }
+            : {};
+
           return (
             <div key={key}>
               <div
-                role={clickable ? 'button' : undefined}
-                tabIndex={clickable ? 0 : undefined}
+                {...interactiveProps}
                 aria-expanded={expandable ? Boolean(isExpanded) : undefined}
-                onClick={clickable ? handleMobileClick : undefined}
-                onKeyDown={
-                  clickable
-                    ? (e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleMobileClick();
-                        }
-                      }
-                    : undefined
-                }
                 className={cn(
                   'px-4 py-3',
                   clickable && 'cursor-pointer transition-colors active:bg-neutral-50',
@@ -365,7 +368,7 @@ export default function ResponsiveTable<T>({
                 </div>
               </div>
               {isExpanded && expandable && (
-                <div className="border-t border-neutral-100 bg-white px-4 py-4">
+                <div className="border-t border-neutral-100 bg-white p-4">
                   {expandable.content(row)}
                 </div>
               )}
@@ -385,7 +388,7 @@ export default function ResponsiveTable<T>({
           <table className={cn('w-full text-sm', zebra && 'table-zebra')}>
             <thead className="sticky top-0 z-10 backdrop-blur-sm">
               <tr className="border-b border-neutral-200">
-                {expandable && <th className="w-8 px-3 py-3" aria-hidden />}
+                {expandable && <th className="w-8 p-3" aria-hidden />}
                 {columns.map((col) => {
                   const sortState: 'asc' | 'desc' | 'none' =
                     sort && sort.key === col.key ? sort.direction : 'none';

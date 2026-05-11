@@ -74,7 +74,7 @@ export default function SlaBreachBanner() {
         className="interactive flex w-full items-center justify-between gap-3 text-left"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${dotTone} ${hasBreach ? 'animate-pulse' : ''}`} aria-hidden />
+          <span className={`inline-block size-2.5 shrink-0 rounded-full ${dotTone} ${hasBreach ? 'animate-pulse' : ''}`} aria-hidden />
           <span className="text-sm font-bold">
             {hasBreach
               ? `${summary.breach} SLA breach${summary.breach === 1 ? '' : 'es'}`
@@ -89,7 +89,7 @@ export default function SlaBreachBanner() {
             {summary.total}
           </span>
           <svg
-            className={`h-4 w-4 transition-transform ${expanded ? 'rotate-90' : ''}`}
+            className={`size-4 transition-transform ${expanded ? 'rotate-90' : ''}`}
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -128,7 +128,7 @@ export default function SlaBreachBanner() {
                   <p className="mt-0.5 text-xs opacity-90">{b.message}</p>
                 </div>
                 <svg
-                  className="mt-1 h-3.5 w-3.5 shrink-0 opacity-60"
+                  className="mt-1 size-3.5 shrink-0 opacity-60"
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"

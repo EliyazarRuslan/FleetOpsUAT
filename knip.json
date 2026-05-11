@@ -1,0 +1,29 @@
+{
+  "$schema": "https://unpkg.com/knip@latest/schema.json",
+  "entry": [
+    "src/app/**/page.tsx",
+    "src/app/**/layout.tsx",
+    "src/app/**/route.ts",
+    "src/app/**/error.tsx",
+    "src/app/**/not-found.tsx",
+    "src/app/**/loading.tsx",
+    "src/app/**/template.tsx",
+    "src/app/**/default.tsx",
+    "src/app/globals.css",
+    "src/proxy.ts",
+    "server.ts",
+    "tests/e2e/**/*.spec.ts",
+    "tests/load/**/*.{ts,js}",
+    "scripts/**/*.{ts,js}",
+    "next.config.ts",
+    "playwright.config.ts",
+    "vitest.config.ts",
+    "prisma.config.ts",
+    "postcss.config.mjs",
+    "eslint.config.mjs"
+  ],
+  "project": ["src/**/*.{ts,tsx}"],
+  "ignore": ["prisma/schema.prisma"],
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": ["@types/*"]
+}

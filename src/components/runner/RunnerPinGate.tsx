@@ -137,7 +137,7 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
         <p className="font-display text-[11px] font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
           Goldbell · Fleet Ops
         </p>
-        <h1 className="font-display mt-2 text-3xl font-extrabold tracking-tight text-[var(--color-neutral-800)] sm:text-4xl">
+        <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight text-[var(--color-neutral-800)] sm:text-4xl">
           Enter Access PIN
         </h1>
         <div className="mt-3 h-[2px] w-12 bg-[var(--color-primary)]" />
@@ -158,6 +158,8 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
           aria-label="4-digit PIN"
         >
           {digits.map((value, idx) => (
+            // react-doctor-disable-next-line react-doctor/no-array-index-as-key
+            // Fixed-length 4-digit PIN input array — positions are intrinsic, never reorder.
             <input
               key={idx}
               ref={(el) => {
@@ -208,6 +210,7 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
         </p>
       </form>
 
+      {/* react-doctor-disable-next-line react-doctor/no-unknown-property -- styled-jsx scoped style attribute */}
       <style jsx>{`
         @keyframes pin-shake {
           0%,

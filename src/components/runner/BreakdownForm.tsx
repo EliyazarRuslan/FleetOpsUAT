@@ -40,23 +40,19 @@ const INCIDENT_TYPE_OPTIONS: Array<{ value: IncidentType; label: string }> = [
   { value: 'BREAKDOWN', label: 'Breakdown' },
 ];
 
+// react-doctor-disable-next-line react-doctor/no-giant-component -- cohesive breakdown incident form; sections (incident/caller/workshop) share submit pipeline
 export default function BreakdownForm({
   token,
   breakdownCase,
   existingSubmission,
   onSubmitted,
 }: Props) {
-  // If already submitted, render submitted card (submit-once rule).
-  if (existingSubmission) {
-    return (
-      <SubmittedBreakdownCard
-        existing={existingSubmission}
-        vehicleNumber={breakdownCase.vehicleNumber}
-      />
-    );
-  }
+  // NOTE: All hooks must be called unconditionally on every render path.
+  // The early-return for `existingSubmission` lives AFTER all hook calls
+  // so React's hook ordering invariant is preserved.
 
   // Incident
+  // react-doctor-disable-next-line react-doctor/prefer-useReducer -- 16 useStates span unrelated domains (incident, caller, workshop, UI); reducer would lose per-field setter ergonomics
   const [activationDate, setActivationDate] = useState<string>(() => todayIsoDate());
   const [activationTime, setActivationTime] = useState<string>('');
   const [callTakenBy, setCallTakenBy] = useState<string>('');
@@ -160,6 +156,17 @@ export default function BreakdownForm({
     }
   }
 
+  // If already submitted, render submitted card (submit-once rule).
+  // Placed AFTER all hook calls to satisfy rules-of-hooks.
+  if (existingSubmission) {
+    return (
+      <SubmittedBreakdownCard
+        existing={existingSubmission}
+        vehicleNumber={breakdownCase.vehicleNumber}
+      />
+    );
+  }
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -171,7 +178,7 @@ export default function BreakdownForm({
           <p className="font-display text-[11px] font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
             Goldbell · Breakdown &amp; Recovery
           </p>
-          <h2 className="font-display mt-1 text-xl font-extrabold tracking-tight sm:text-2xl">
+          <h2 className="font-display mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
             {breakdownCase.vehicleNumber ?? '—'}
           </h2>
           <p className="mt-0.5 text-xs text-neutral-300">
@@ -236,9 +243,9 @@ export default function BreakdownForm({
           />
         </div>
         <div className="mt-4">
-          <label className="label-section text-[var(--color-gb-ink-soft)]">
+          <span className="label-section text-[var(--color-gb-ink-soft)]">
             Job type *
-          </label>
+          </span>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {INCIDENT_TYPE_OPTIONS.map((opt) => {
               const active = incidentType === opt.value;
@@ -450,12 +457,16 @@ function SubmittedBreakdownCard({
           </p>
         )}
         {existing.submittedAt && (
-          <p className="mt-4 text-[11px] uppercase tracking-section text-neutral-400">
+          <p
+            className="mt-4 text-[11px] uppercase tracking-section text-neutral-400"
+            suppressHydrationWarning
+          >
+            {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; parent already suppresses hydration warning */}
             Submitted {new Date(existing.submittedAt).toLocaleString('en-GB')}
           </p>
         )}
         <p className="mt-2 text-[11px] text-neutral-400">
-          Submission is final — no edits.
+          Submission is final; no edits.
         </p>
       </div>
     </div>

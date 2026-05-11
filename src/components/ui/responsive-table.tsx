@@ -72,20 +72,38 @@ export default function ResponsiveTable<T extends Record<string, unknown>>({
           </div>
         ) : (
           <div className="space-y-3">
-            {data.map((row, idx) => (
-              <div
-                key={idx}
-                onClick={() => onRowClick?.(row)}
-                role={onRowClick ? "button" : undefined}
-                tabIndex={onRowClick ? 0 : undefined}
-                onKeyDown={onRowClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick(row); } } : undefined}
-                className={`bg-white rounded-2xl border border-neutral-200 p-4 ${
-                  onRowClick ? 'cursor-pointer active:bg-neutral-50' : ''
-                }`}
-              >
-                {mobileCard(row, idx)}
-              </div>
-            ))}
+            {data.map((row, idx) => {
+              // Prefer a stable row identifier when present; fall back to index
+              // for shapes that genuinely have nothing better.
+              const rowKey =
+                (row as { id?: string | number; key?: string | number }).id ??
+                (row as { id?: string | number; key?: string | number }).key ??
+                idx;
+              const interactiveProps = onRowClick
+                ? {
+                    role: 'button' as const,
+                    tabIndex: 0,
+                    onClick: () => onRowClick(row),
+                    onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onRowClick(row);
+                      }
+                    },
+                  }
+                : {};
+              return (
+                <div
+                  key={rowKey}
+                  {...interactiveProps}
+                  className={`bg-white rounded-2xl border border-neutral-200 p-4 ${
+                    onRowClick ? 'cursor-pointer active:bg-neutral-50' : ''
+                  }`}
+                >
+                  {mobileCard(row, idx)}
+                </div>
+              );
+            })}
           </div>
         )}
 

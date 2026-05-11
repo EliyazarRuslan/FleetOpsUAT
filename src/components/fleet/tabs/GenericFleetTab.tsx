@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import EmptyState from '@/components/ui/EmptyState';
 import Spinner from '@/components/ui/spinner';
@@ -37,13 +37,10 @@ function EditableCell({
   rowId: string;
   onSave: (id: string, key: string, val: string) => void;
 }) {
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
   const [editing, setEditing] = useState(false);
+  // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop when entering edit mode
   const [draft, setDraft] = useState(String(value ?? ''));
-  const inputRef = useRef<HTMLInputElement | HTMLSelectElement>(null);
-
-  useEffect(() => {
-    if (editing) inputRef.current?.focus();
-  }, [editing]);
 
   const commit = useCallback(() => {
     const trimmed = draft.trim();
@@ -71,7 +68,7 @@ function EditableCell({
         aria-label={`Edit ${column.label}`}
         title="Click to edit"
       >
-        {display || <span className="text-neutral-300 italic">—</span>}
+        {display || <span className="text-neutral-300 italic">-</span>}
       </button>
     );
   }
@@ -79,7 +76,7 @@ function EditableCell({
   if (column.type === 'select' && column.options) {
     return (
       <select
-        ref={inputRef as React.RefObject<HTMLSelectElement>}
+        ref={(el) => { el?.focus(); }}
         value={draft}
         onChange={(e) => { setDraft(e.target.value); }}
         onBlur={commit}
@@ -89,7 +86,7 @@ function EditableCell({
         }}
         className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
       >
-        <option value="">—</option>
+        <option value="">-</option>
         {column.options.map((opt) => (
           <option key={opt} value={opt}>{opt}</option>
         ))}
@@ -99,7 +96,7 @@ function EditableCell({
 
   return (
     <input
-      ref={inputRef as React.RefObject<HTMLInputElement>}
+      ref={(el) => { el?.focus(); }}
       type={column.type === 'number' ? 'number' : 'text'}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
@@ -309,7 +306,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
         />
         <span className="text-xs text-neutral-500 whitespace-nowrap">
           {items.length}{search ? ` / ${allItems.length}` : ''} records
-          {saving && <span className="ml-2 text-amber-600">Saving...</span>}
+          {saving && <span className="ml-2 text-amber-600">Saving…</span>}
         </span>
       </div>
 
@@ -319,7 +316,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
           <thead>
             <tr>
               {columns.map((col) => (
-                <th key={col.key} className="px-3 py-3 text-left label-th">
+                <th key={col.key} className="p-3 text-left label-th">
                   {col.label}
                   {col.editable && <span className="ml-1 text-amber-500" title="Editable">*</span>}
                 </th>

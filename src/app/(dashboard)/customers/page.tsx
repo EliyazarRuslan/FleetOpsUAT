@@ -156,9 +156,9 @@ function AgreementDetail({ code }: { code: string }) {
       {agreements.map((a) => (
         <div key={a.agreement} className="rounded-lg border border-neutral-200 overflow-hidden">
           <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200 flex items-center justify-between">
-            <h5 className="text-xs font-bold font-mono text-charcoal">{a.agreement}</h5>
+            <h5 className="text-xs font-semibold font-mono text-charcoal">{a.agreement}</h5>
             <div className="flex items-center gap-3 text-xs text-neutral-500">
-              <span>{fmtDate(a.startDate)} — {fmtDate(a.endDate)}</span>
+              <span>{fmtDate(a.startDate)} to {fmtDate(a.endDate)}</span>
               {a.billCycle && <span className="rounded bg-[var(--status-info-bg)] px-1.5 py-0.5 text-xs font-semibold text-[var(--status-info-fg)]">{a.billCycle}</span>}
             </div>
           </div>
@@ -306,7 +306,7 @@ export default function CustomersPage() {
                     )}
                   </button>
                   {isExpanded && (
-                    <div className="border-t border-neutral-200 bg-white px-4 py-4 space-y-3">
+                    <div className="border-t border-neutral-200 bg-white p-4 space-y-3">
                       <div className="grid grid-cols-2 gap-3 text-xs">
                         <div><span className="text-neutral-500">Salesperson</span><p className="text-charcoal mt-0.5">{displaySalesperson(c.salesman)}</p></div>
                         <div><span className="text-neutral-500">Agreements</span><p className="text-charcoal mt-0.5 font-semibold">{c.agreementCount}</p></div>
@@ -377,7 +377,7 @@ export default function CustomersPage() {
                                 {/* Customer Info — 1 col */}
                                 <div className="rounded-lg border border-neutral-200 overflow-hidden">
                                   <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-                                    <h4 className="text-xs font-bold text-charcoal">Customer Information</h4>
+                                    <h4 className="text-xs font-semibold text-charcoal">Customer Information</h4>
                                   </div>
                                   <div className="px-4 py-3 space-y-2 text-xs">
                                     <div><span className="text-xs text-neutral-500">Code</span><p className="font-mono text-charcoal mt-0.5">{c.code}</p></div>
@@ -394,7 +394,7 @@ export default function CustomersPage() {
                                 {/* Agreements — 2 cols */}
                                 <div className="lg:col-span-2 rounded-lg border border-neutral-200 overflow-hidden">
                                   <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
-                                    <h4 className="text-xs font-bold text-charcoal">Active Agreements ({c.agreementCount})</h4>
+                                    <h4 className="text-xs font-semibold text-charcoal">Active Agreements ({c.agreementCount})</h4>
                                   </div>
                                   <div className="px-4 py-3">
                                     {expandedCode && <AgreementDetail code={expandedCode} />}

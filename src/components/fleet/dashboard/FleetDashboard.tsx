@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+// react-doctor-disable-next-line react-doctor/prefer-dynamic-import -- recharts is the dashboard's primary content; lazy loading would just delay above-the-fold render with a skeleton flash
 import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip,
   ResponsiveContainer, Legend,
@@ -108,7 +109,7 @@ function AlertBar({ label, levels }: { label: string; levels: { name: string; va
       <div className="flex flex-wrap gap-x-3 gap-y-0.5">
         {levels.map((l) => (
           <span key={l.name} className="flex items-center gap-1 text-xs text-neutral-500">
-            <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: l.color }} />
+            <span className="inline-block size-2 rounded-full" style={{ backgroundColor: l.color }} />
             {l.name} ({l.value})
           </span>
         ))}

@@ -86,36 +86,36 @@ export async function PATCH(
       if (parsed.data.sendToWorkshop && (parsed.data.workshopName || existing.workshopName)) {
         const wsName = String(parsed.data.workshopName || existing.workshopName);
 
-        await changeVehicleStatus({
-          vehicleId: existing.vehicleId,
-          newCode: 'WORKSHOP',
-          source: 'BREAKDOWN_CASE',
-          actorUserId: user.userId,
-          workshopName: wsName,
-          notes: `Post-breakdown: sent to ${wsName}`,
-        }).catch(() => {});
-
-        // Create workshop job so it appears on Workshop page
-        await db.workshopJob.create({
-          data: {
+        await Promise.all([
+          changeVehicleStatus({
             vehicleId: existing.vehicleId,
-            jobId: existing.jobId,
-            workshopName: wsName,
-            repairType: 'ACCIDENT_REPAIR',
-            status: 'CHECK_IN',
-            notes: `From breakdown #${id}: ${existing.summary}`,
-            createdByUserId: user.userId,
-          },
-        });
-
-        await db.vehicleEvent.create({
-          data: {
-            vehicleId: existing.vehicleId,
+            newCode: 'WORKSHOP',
+            source: 'BREAKDOWN_CASE',
             actorUserId: user.userId,
-            eventType: 'BREAKDOWN_TO_WORKSHOP',
-            eventSummary: `Breakdown resolved → workshop job created at ${wsName}`,
-          },
-        });
+            workshopName: wsName,
+            notes: `Post-breakdown: sent to ${wsName}`,
+          }).catch(() => {}),
+          // Create workshop job so it appears on Workshop page
+          db.workshopJob.create({
+            data: {
+              vehicleId: existing.vehicleId,
+              jobId: existing.jobId,
+              workshopName: wsName,
+              repairType: 'ACCIDENT_REPAIR',
+              status: 'CHECK_IN',
+              notes: `From breakdown #${id}: ${existing.summary}`,
+              createdByUserId: user.userId,
+            },
+          }),
+          db.vehicleEvent.create({
+            data: {
+              vehicleId: existing.vehicleId,
+              actorUserId: user.userId,
+              eventType: 'BREAKDOWN_TO_WORKSHOP',
+              eventSummary: `Breakdown resolved → workshop job created at ${wsName}`,
+            },
+          }),
+        ]);
       } else {
         await db.vehicleStatus.updateMany({
           where: { vehicleId: existing.vehicleId, isCurrent: true, code: 'BREAKDOWN' },

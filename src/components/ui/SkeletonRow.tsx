@@ -46,6 +46,8 @@ export default function SkeletonRow({
         {cells.map((_, i) => {
           const width = colWidths?.[i] ?? (i === 0 ? 'w-24' : i === cols - 1 ? 'w-16' : 'w-full max-w-[12rem]');
           return (
+            // react-doctor-disable-next-line react-doctor/no-array-index-as-key
+            // Skeleton placeholder cells in a fixed-column row — positions never reorder.
             <td key={i} className="px-4 py-3" role="presentation">
               <div className={cn('skeleton h-3.5', width)} />
             </td>
@@ -63,6 +65,8 @@ export default function SkeletonRow({
     >
       {cells.map((_, i) => {
         const width = colWidths?.[i] ?? (i === 0 ? 'w-24' : i === cols - 1 ? 'w-16' : 'flex-1');
+        // react-doctor-disable-next-line react-doctor/no-array-index-as-key
+        // Skeleton placeholder cells in a fixed-column row — positions never reorder.
         return <div key={i} className={cn('skeleton h-3.5', width)} />;
       })}
     </div>

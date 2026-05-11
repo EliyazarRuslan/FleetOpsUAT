@@ -171,23 +171,26 @@ export async function POST(
       );
     }
 
-    // Link photos
-    for (const p of c.photos) {
-      await pool
-        .request()
-        .input('sub', sql.Int, submissionId)
-        .input('kind', sql.VarChar(30), p.kind)
-        .input('storage_type', sql.VarChar(20), p.storageType)
-        .input('storage_path', sql.NVarChar(1000), p.storagePath)
-        .input('mime', sql.VarChar(50), p.mimeType ?? null)
-        .input('size', sql.Int, p.sizeBytes ?? null)
-        .query(`
-          INSERT INTO fc_runner_submission_photos (
-            submission_id, kind, storage_type, storage_path, mime_type, size_bytes
-          )
-          VALUES (@sub, @kind, @storage_type, @storage_path, @mime, @size)
-        `);
-    }
+    // Link photos — pool requests are independent (no transaction here),
+    // so parallel INSERTs are safe and faster.
+    await Promise.all(
+      c.photos.map((p) =>
+        pool
+          .request()
+          .input('sub', sql.Int, submissionId)
+          .input('kind', sql.VarChar(30), p.kind)
+          .input('storage_type', sql.VarChar(20), p.storageType)
+          .input('storage_path', sql.NVarChar(1000), p.storagePath)
+          .input('mime', sql.VarChar(50), p.mimeType ?? null)
+          .input('size', sql.Int, p.sizeBytes ?? null)
+          .query(`
+            INSERT INTO fc_runner_submission_photos (
+              submission_id, kind, storage_type, storage_path, mime_type, size_bytes
+            )
+            VALUES (@sub, @kind, @storage_type, @storage_path, @mime, @size)
+          `),
+      ),
+    );
 
     // Mark job DONE + overall status COMPLETED
     await pool

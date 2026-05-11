@@ -91,30 +91,35 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         ORDER BY e.created_at ASC
       `);
 
-    const eventsByToken = new Map<
-      string,
-      Array<{
-        eventType: string;
-        status: string | null;
-        remarks: string | null;
-        photoUrl: string | null;
-        createdAt: string | null;
-      }>
-    >();
-    for (const e of eventsResult.recordset) {
-      const arr = eventsByToken.get(e.token) ?? [];
-      arr.push({
-        eventType: e.event_type,
-        status: e.status,
-        remarks: e.remarks,
-        photoUrl: e.photo_url,
-        createdAt: toIso(e.created_at),
-      });
-      eventsByToken.set(e.token, arr);
-    }
+    type EventOut = {
+      eventType: string;
+      status: string | null;
+      remarks: string | null;
+      photoUrl: string | null;
+      createdAt: string | null;
+    };
+
+    const eventsByToken = eventsResult.recordset.reduce<
+      Record<string, EventOut[]>
+    >(
+      (acc, e) => ({
+        ...acc,
+        [e.token]: [
+          ...(acc[e.token] ?? []),
+          {
+            eventType: e.event_type,
+            status: e.status,
+            remarks: e.remarks,
+            photoUrl: e.photo_url,
+            createdAt: toIso(e.created_at),
+          },
+        ],
+      }),
+      {},
+    );
 
     const data = tokens.map((t) => {
-      const events = eventsByToken.get(t.token) ?? [];
+      const events = eventsByToken[t.token] ?? [];
       // Latest STATUS_CHANGE, if any, defines the currentStatus.
       let currentStatus: string | null = null;
       for (let i = events.length - 1; i >= 0; i--) {

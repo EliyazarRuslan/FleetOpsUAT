@@ -90,9 +90,10 @@ async function exportServicing() {
   });
 
   const now = new Date();
-  return records.filter((r) => r.nextServiceDate).map((r) => {
+  return records.reduce<Record<string, unknown>[]>((acc, r) => {
+    if (!r.nextServiceDate) return acc;
     const alert = computeServicingAlertLevel(r.nextServiceDate!, now);
-    return {
+    acc.push({
       'Vehicle': r.vehicle.vehicleNumber,
       'Model': r.vehicle.model,
       'Type': r.vehicle.vehicleType ?? '',
@@ -106,8 +107,9 @@ async function exportServicing() {
       'Days Until Due': alert.daysUntilDue,
       'Alert Level': alert.label,
       'Workshop': r.workshopName ?? '',
-    };
-  });
+    });
+    return acc;
+  }, []);
 }
 
 async function exportBreakdowns() {

@@ -16,10 +16,6 @@ import http from 'http';
 
 let io: SocketServer | null = null;
 
-export function getSocketServer(): SocketServer | null {
-  return io;
-}
-
 export function initSocketServer(): SocketServer {
   if (io) return io;
 

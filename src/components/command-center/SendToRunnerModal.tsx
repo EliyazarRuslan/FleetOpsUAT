@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from '@/components/ui/Toast';
 import { generatePin, normalizePhone } from '@/lib/runnerHelpers';
@@ -39,17 +39,23 @@ export default function SendToRunnerModal({
   jobScope,
   onClose,
 }: Props) {
+  // react-doctor-disable-next-line react-doctor/prefer-useReducer -- modal form with independent slices (runner fields, PIN gen, link gen, UI); reducer would not improve cohesion
   const [runnerName, setRunnerName] = useState<string>(defaultName ?? '');
   const [runnerPhone, setRunnerPhone] = useState<string>(defaultPhone ?? '');
   const [pin, setPin] = useState<string>(() => generatePin());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
+
+  const onEscape = useEffectEvent(() => {
+    if (!submitting) onClose();
+  });
 
   useEffect(() => {
     setMounted(true);
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !submitting) onClose();
+      if (e.key === 'Escape') onEscape();
     }
     document.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;
@@ -58,7 +64,7 @@ export default function SendToRunnerModal({
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [onClose, submitting]);
+  }, []);
 
   const phoneDigits = useMemo(() => normalizePhone(runnerPhone), [runnerPhone]);
   const pinValid = /^\d{4}$/.test(pin.trim());
@@ -122,6 +128,9 @@ export default function SendToRunnerModal({
     <div
       className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-16 pb-8 animate-fade-in backdrop-blur-sm sm:pt-24"
       onClick={() => (submitting ? undefined : onClose())}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !submitting) onClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="send-runner-title"
@@ -129,17 +138,19 @@ export default function SendToRunnerModal({
       <div
         className="w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+        role="document"
       >
         <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-gb-dark)] px-5 py-4 text-white">
           <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
             Send to Runner
           </p>
-          <h2 id="send-runner-title" className="font-display mt-1 text-xl font-extrabold tracking-tight">
+          <h2 id="send-runner-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
             {vehicleNumber || 'Job'}
           </h2>
         </div>
 
-        <div className="space-y-4 px-5 py-5">
+        <div className="space-y-4 p-5">
           <div>
             <label className="label-section mb-1 block text-[var(--color-gb-ink-soft)]" htmlFor="runner-name">
               Runner name
@@ -233,7 +244,7 @@ export default function SendToRunnerModal({
               aria-label={`Send runner link for ${vehicleNumber || 'job'} via WhatsApp`}
               className="interactive inline-flex items-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-40"
             >
-              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <svg className="size-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M12 2C6.48 2 2 6.48 2 12c0 1.76.46 3.42 1.27 4.86L2 22l5.26-1.38A9.96 9.96 0 0012 22c5.52 0 10-4.48 10-10S17.52 2 12 2zm5.42 14.18c-.23.66-1.36 1.27-1.9 1.33-.5.07-1.12.1-1.81-.12-.42-.13-.96-.32-1.65-.62-2.91-1.26-4.81-4.19-4.95-4.38-.15-.19-1.18-1.58-1.18-3.01 0-1.43.75-2.13 1.02-2.42.26-.29.58-.36.78-.36h.56c.18 0 .43-.07.67.52.24.58.82 2.01.9 2.16.07.15.12.32.02.52-.1.19-.15.31-.29.48-.14.17-.31.38-.44.51-.14.14-.29.29-.12.57.17.29.73 1.21 1.58 1.95 1.08.95 2 1.25 2.29 1.39.29.14.46.12.64-.07.19-.19.74-.85.94-1.15.19-.29.39-.24.64-.15.26.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.69-.16 1.35z" />
               </svg>
               {submitting ? 'Sending…' : 'Send via WhatsApp'}

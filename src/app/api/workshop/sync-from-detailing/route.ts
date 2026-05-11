@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireRole, AuthError } from '@/lib/auth';
-import { getPool, sql } from '@/lib/db';
+import { getPool } from '@/lib/db';
 import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
 
 /**
@@ -25,14 +25,26 @@ export async function POST(request: NextRequest) {
     let skipped = 0;
     const errors: { id: string; reason: string }[] = [];
 
-    for (const id of ids) {
-      try {
-        const out = await syncDetailingToWorkshop(id);
-        if (out.action === 'create') created++;
-        else if (out.action === 'update') updated++;
-        else skipped++;
-      } catch (err) {
-        errors.push({ id, reason: err instanceof Error ? err.message : 'unknown error' });
+    // Chunked parallelism — each syncDetailingToWorkshop hits the DB, so bound
+    // concurrency to avoid exhausting the pool. 10 in flight is safe for typical
+    // pool sizes; the operation is admin-only and runs rarely.
+    const CONCURRENCY = 10;
+    for (let i = 0; i < ids.length; i += CONCURRENCY) {
+      const chunk = ids.slice(i, i + CONCURRENCY);
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- intentional chunked parallelism: each chunk runs in parallel via allSettled but chunks are serialized to bound DB pool concurrency
+      const settled = await Promise.allSettled(chunk.map((id) => syncDetailingToWorkshop(id)));
+      for (let j = 0; j < settled.length; j++) {
+        const r = settled[j];
+        if (r.status === 'fulfilled') {
+          if (r.value.action === 'create') created++;
+          else if (r.value.action === 'update') updated++;
+          else skipped++;
+        } else {
+          errors.push({
+            id: chunk[j],
+            reason: r.reason instanceof Error ? r.reason.message : 'unknown error',
+          });
+        }
       }
     }
 

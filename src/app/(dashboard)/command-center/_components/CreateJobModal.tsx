@@ -1,0 +1,325 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import Button from '@/components/ui/Button';
+import { SLOT_META, STATUS_OPTIONS } from '../_lib/constants';
+import { useCurrentUserName } from '../_lib/useCurrentUserName';
+
+interface CreateJobModalProps {
+  date: string;
+  pics: string[];
+  onClose: () => void;
+  onCreated: () => void;
+  initialSlot?: string;
+}
+
+// Hoisted: static asterisk used to mark required form fields.
+const REQ_MARK = <span className="text-red-500" aria-hidden="true">*</span>;
+
+/** Full-form modal for adding a detailing job, used by the toolbar Add Job button. */
+// react-doctor-disable-next-line react-doctor/no-giant-component -- cohesive job-creation modal; all fields share form/submit state and validation
+export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, initialSlot }: CreateJobModalProps) {
+  const currentUserName = useCurrentUserName();
+  const [form, setForm] = useState<Record<string, string>>({
+    timeSlot: initialSlot || '0930',
+    status: 'PENDING',
+    date,
+  });
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const backdropRef = useRef<HTMLDivElement>(null);
+
+  // Auto-fill Job PIC once the current user's name is available.
+  useEffect(() => {
+    if (currentUserName && !form.jobPic) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setForm((f) => ({ ...f, jobPic: currentUserName }));
+    }
+  }, [currentUserName, form.jobPic]);
+
+  const set = (key: string, val: string) => setForm((f) => ({ ...f, [key]: val }));
+  const inputCls = "h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none";
+  const labelCls = "label-th mb-1 block";
+  const textareaCls = "w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y";
+  const cardCls = "rounded-2xl border border-[#E8E0D8] bg-white p-5";
+  const reqMark = REQ_MARK;
+
+  // Submit gate — required fields must be non-empty before the primary
+  // button enables. Keeps the happy path scannable without a ValidationMessage
+  // primitive in this pass.
+  const requiredReady =
+    Boolean(form.vehicleNumber?.trim()) &&
+    Boolean(form.jobScope?.trim()) &&
+    Boolean(form.date?.trim()) &&
+    Boolean(form.timeSlot?.trim());
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.vehicleNumber) { setError('Vehicle number required'); return; }
+    if (!form.jobScope) { setError('Job scope required'); return; }
+    setSubmitting(true);
+    setError('');
+    try {
+      // Preserve original payload contract — form.date wins, parent `date`
+      // prop is the fallback for older call sites.
+      const payload = { ...form, date: form.date || date };
+      const res = await fetch('/api/detailing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) { const d = await res.json(); throw new Error(d.error || 'Failed'); }
+      onCreated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const headerDate = new Date(((form.date || date) + 'T00:00:00')).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  return (
+    <div
+      ref={backdropRef}
+      className="fixed inset-0 z-50 flex items-end sm:items-start justify-center bg-black/40 sm:pt-16 overflow-y-auto"
+      onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Add new detailing job"
+    >
+      <div className="w-full max-w-2xl bg-white shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden">
+        {/* Mobile bottom-sheet grabber */}
+        <div className="sm:hidden flex justify-center pt-2 pb-1 shrink-0">
+          <span className="block h-1 w-10 rounded-full bg-neutral-300" />
+        </div>
+
+        {/* Sticky header — mirrors the RunnerClaimsTab Dialog header pattern */}
+        <div className="flex items-center justify-between border-b border-neutral-100 px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-white z-10 shrink-0">
+          <h2 className="text-base sm:text-lg font-semibold text-charcoal truncate pr-2">
+            Add New Job: {headerDate}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="size-9 shrink-0 flex items-center justify-center rounded-lg hover:bg-neutral-100 text-neutral-400"
+          >
+            <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <form
+          id="create-job-form"
+          onSubmit={handleSubmit}
+          className="flex flex-col min-h-0 flex-1"
+        >
+          {/* Scrollable body — sections scroll, sticky footer stays visible */}
+          <div className="max-h-[80dvh] overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4 bg-[#FAF8F5]">
+
+            {/* ── Vehicle ── */}
+            <section className={cardCls} aria-labelledby="sec-vehicle">
+              <p className="crm-caption">Section</p>
+              <h3 id="sec-vehicle" className="crm-heading mt-1">Vehicle</h3>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls} htmlFor="cj-vehicleNumber">Vehicle Number {reqMark}</label>
+                  <input
+                    id="cj-vehicleNumber"
+                    value={form.vehicleNumber || ''}
+                    onChange={(e) => set('vehicleNumber', e.target.value.toUpperCase())}
+                    placeholder="e.g. SNU8247B"
+                    className={inputCls}
+                    required
+                    aria-required="true"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-vehicleModel">Vehicle Model</label>
+                  <input id="cj-vehicleModel" value={form.vehicleModel || ''} onChange={(e) => set('vehicleModel', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-replacementVehicle">Replacement Vehicle</label>
+                  <input id="cj-replacementVehicle" value={form.replacementVehicle || ''} onChange={(e) => set('replacementVehicle', e.target.value.toUpperCase())} placeholder="Optional" className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-replacementVehicleModel">Replacement Model</label>
+                  <input id="cj-replacementVehicleModel" value={form.replacementVehicleModel || ''} onChange={(e) => set('replacementVehicleModel', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-backToBack">Back-To-Back</label>
+                  <input id="cj-backToBack" value={form.backToBack || ''} onChange={(e) => set('backToBack', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-rplVehLocation">Rpl Veh Location</label>
+                  <input id="cj-rplVehLocation" value={form.rplVehLocation || ''} onChange={(e) => set('rplVehLocation', e.target.value)} className={inputCls} />
+                </div>
+              </div>
+            </section>
+
+            {/* ── Customer ── */}
+            <section className={cardCls} aria-labelledby="sec-customer">
+              <p className="crm-caption">Section</p>
+              <h3 id="sec-customer" className="crm-heading mt-1">Customer</h3>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div>
+                  <label className={labelCls} htmlFor="cj-company">Company</label>
+                  <input id="cj-company" value={form.company || ''} onChange={(e) => set('company', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-username">Username (Driver)</label>
+                  <input id="cj-username" value={form.username || ''} onChange={(e) => set('username', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-contactNumber">Contact Number</label>
+                  <input id="cj-contactNumber" value={form.contactNumber || ''} onChange={(e) => set('contactNumber', e.target.value)} className={inputCls} />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={labelCls} htmlFor="cj-address">Address</label>
+                  <input id="cj-address" value={form.address || ''} onChange={(e) => set('address', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-userEmail">User Email</label>
+                  <input id="cj-userEmail" value={form.userEmail || ''} onChange={(e) => set('userEmail', e.target.value)} type="email" className={inputCls} />
+                </div>
+              </div>
+            </section>
+
+            {/* ── Job Details ── */}
+            <section className={cardCls} aria-labelledby="sec-job-details">
+              <p className="crm-caption">Section</p>
+              <h3 id="sec-job-details" className="crm-heading mt-1">Job Details</h3>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div>
+                  <label className={labelCls} htmlFor="cj-jobType">Job Type</label>
+                  <input id="cj-jobType" value={form.jobType || ''} onChange={(e) => set('jobType', e.target.value)} placeholder="e.g. Open Rental" className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-jobTime">Job Time</label>
+                  <input id="cj-jobTime" value={form.jobTime || ''} onChange={(e) => set('jobTime', e.target.value)} placeholder="e.g. 0930hrs" className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-jobTiming">Job Timing</label>
+                  <input id="cj-jobTiming" value={form.jobTiming || ''} onChange={(e) => set('jobTiming', e.target.value)} placeholder="e.g. AM / PM" className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-detailId">Detail ID</label>
+                  <input id="cj-detailId" value={form.detailId || ''} onChange={(e) => set('detailId', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-pitstopOrderId">Pitstop Order ID</label>
+                  <input id="cj-pitstopOrderId" value={form.pitstopOrderId || ''} onChange={(e) => set('pitstopOrderId', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-status">Status</label>
+                  <select id="cj-status" value={form.status} onChange={(e) => set('status', e.target.value)} className={inputCls}>
+                    {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </div>
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className={labelCls} htmlFor="cj-jobScope">Job Scope {reqMark}</label>
+                  <textarea
+                    id="cj-jobScope"
+                    value={form.jobScope || ''}
+                    onChange={(e) => set('jobScope', e.target.value)}
+                    rows={2}
+                    className={textareaCls}
+                    required
+                    aria-required="true"
+                  />
+                </div>
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className={labelCls} htmlFor="cj-remarks">Remarks</label>
+                  <textarea id="cj-remarks" value={form.remarks || ''} onChange={(e) => set('remarks', e.target.value)} rows={2} className={textareaCls} />
+                </div>
+              </div>
+            </section>
+
+            {/* ── Schedule ── */}
+            <section className={cardCls} aria-labelledby="sec-schedule">
+              <p className="crm-caption">Section</p>
+              <h3 id="sec-schedule" className="crm-heading mt-1">Schedule</h3>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls} htmlFor="cj-date">Date {reqMark}</label>
+                  <input
+                    id="cj-date"
+                    type="date"
+                    value={form.date || ''}
+                    onChange={(e) => set('date', e.target.value)}
+                    className={inputCls}
+                    required
+                    aria-required="true"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-timeSlot">Time Slot {reqMark}</label>
+                  <select
+                    id="cj-timeSlot"
+                    value={form.timeSlot}
+                    onChange={(e) => set('timeSlot', e.target.value)}
+                    className={inputCls}
+                    required
+                    aria-required="true"
+                  >
+                    {SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                  </select>
+                </div>
+              </div>
+            </section>
+
+            {/* ── Assignment ── */}
+            <section className={cardCls} aria-labelledby="sec-assignment">
+              <p className="crm-caption">Section</p>
+              <h3 id="sec-assignment" className="crm-heading mt-1">Assignment</h3>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div>
+                  <label className={labelCls} htmlFor="cj-jobPic">Job PIC</label>
+                  <input
+                    id="cj-jobPic"
+                    value={form.jobPic || ''}
+                    readOnly
+                    className={`${inputCls} bg-neutral-50 text-neutral-600`}
+                    placeholder="Auto-assigned from login"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-pickUpBy">Pick Up By</label>
+                  <input id="cj-pickUpBy" value={form.pickUpBy || ''} onChange={(e) => set('pickUpBy', e.target.value)} className={inputCls} />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-retBy">Return By</label>
+                  <input id="cj-retBy" value={form.retBy || ''} onChange={(e) => set('retBy', e.target.value)} className={inputCls} />
+                </div>
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <label className={labelCls} htmlFor="cj-sendToWorkshop">Send to Workshop</label>
+                  <input id="cj-sendToWorkshop" value={form.sendToWorkshop || ''} onChange={(e) => set('sendToWorkshop', e.target.value)} className={inputCls} />
+                </div>
+              </div>
+            </section>
+
+            {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
+          </div>
+
+          {/* Sticky footer — sibling of scroll container, stays pinned */}
+          <div className="sticky bottom-0 border-t border-[#E8E0D8] bg-white px-5 py-3 flex justify-end gap-2 z-10">
+            <Button type="button" variant="command" onClick={onClose}>Cancel</Button>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={submitting || !requiredReady}
+              loading={submitting}
+            >
+              {submitting ? 'Creating…' : 'Create job'}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

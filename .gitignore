@@ -57,3 +57,7 @@ next-env.d.ts
 # migration source data (contains customer PII — do not commit)
 /docs/Google Sheets/
 /docs/*.docx
+
+# react-doctor scope — exclude workspace artifacts
+.presentation-workspace/
+

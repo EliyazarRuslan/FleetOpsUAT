@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
     }
 
-    const rl = checkRateLimit(`ai-chat:${user.userId}`);
+    const rl = await checkRateLimit(`ai-chat:${user.userId}`);
     if (!rl.allowed) {
       return NextResponse.json(
         { success: false, error: 'Rate limit exceeded' },

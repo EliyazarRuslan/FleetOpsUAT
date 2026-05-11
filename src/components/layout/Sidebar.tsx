@@ -13,7 +13,7 @@ export default function Sidebar({ userRole, collapsed }: SidebarProps) {
     <aside className={`hidden lg:flex flex-col bg-sidebar-bg text-white shrink-0 border-r border-white/5 transition-all duration-200 ${collapsed ? 'w-16' : 'w-56'}`}>
       <div className={`relative flex h-16 items-center border-b border-white/5 ${collapsed ? 'justify-center px-2' : 'gap-3 px-5'}`}>
         <span className="absolute bottom-0 left-0 h-[2px] w-full bg-[var(--color-primary)]" aria-hidden />
-        <div className="font-display flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-[var(--color-primary)] text-xs font-black leading-none text-black">
+        <div className="font-display flex size-8 shrink-0 items-center justify-center rounded-sm bg-[var(--color-primary)] text-xs font-black leading-none text-black">
           GB
         </div>
         {!collapsed && (

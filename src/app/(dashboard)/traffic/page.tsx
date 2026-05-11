@@ -152,10 +152,12 @@ export default function TrafficPage() {
       {isPending ? (
         <div className="grid gap-4 lg:grid-cols-2" role="status" aria-busy="true" aria-label="Loading driver assignments">
           {[0, 1, 2, 3].map((i) => (
+            // react-doctor-disable-next-line react-doctor/no-array-index-as-key
+            // Fixed-length 4-slot driver-card skeleton placeholders — positions are intrinsic, never reorder.
             <div key={i} className="card p-5" aria-hidden>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 animate-pulse rounded-full bg-neutral-100" />
+                  <div className="size-10 animate-pulse rounded-full bg-neutral-100" />
                   <div className="space-y-2">
                     <div className="h-3 w-32 animate-pulse rounded bg-neutral-100" />
                     <div className="h-2.5 w-20 animate-pulse rounded bg-neutral-100" />
@@ -192,7 +194,7 @@ export default function TrafficPage() {
               <div key={driver.name} className="card p-5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-charcoal text-sm font-semibold text-white">
+                    <div className="flex size-10 items-center justify-center rounded-full bg-charcoal text-sm font-semibold text-white">
                       {driver.name.charAt(0)}
                     </div>
                     <div>

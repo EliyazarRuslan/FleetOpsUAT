@@ -44,6 +44,20 @@ export default function Card({
   const interactive = typeof onClick === 'function';
   const baseClass = variant === 'flat' ? 'card-flat' : 'card';
 
+  const interactiveProps = interactive
+    ? {
+        role: 'button' as const,
+        tabIndex: 0,
+        onClick,
+        onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onClick?.();
+          }
+        },
+      }
+    : {};
+
   return (
     <div
       className={cn(
@@ -51,25 +65,13 @@ export default function Card({
         interactive && 'cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-charcoal)] focus-visible:outline-offset-2',
         className,
       )}
-      onClick={onClick}
-      role={interactive ? 'button' : undefined}
-      tabIndex={interactive ? 0 : undefined}
-      onKeyDown={
-        interactive
-          ? (event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                onClick?.();
-              }
-            }
-          : undefined
-      }
+      {...interactiveProps}
     >
       {hasHeader && (
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-neutral-100">
           <div className="min-w-0">
             {title && (
-              <h3 className="font-bold text-neutral-900 text-sm">{title}</h3>
+              <h3 className="font-semibold text-neutral-900 text-sm">{title}</h3>
             )}
             {description && (
               <p className="text-xs text-neutral-400 mt-0.5">{description}</p>

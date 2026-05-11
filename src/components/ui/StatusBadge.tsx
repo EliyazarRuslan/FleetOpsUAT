@@ -162,11 +162,15 @@ function normalize(status: string): string {
   return status.trim().replace(/[_\s]+/g, ' ').toUpperCase();
 }
 
+// Precompile keyword patterns once at module load. Whole-token match
+// ensures "UNASSIGNED" doesn't collide with "ASSIGNED".
+const TONE_PATTERNS: ReadonlyArray<readonly [RegExp, SemanticTone]> = TONE_KEYWORDS.map(
+  ([keyword, tone]) => [new RegExp(`(^|\\s)${keyword}(\\s|$)`), tone] as const,
+);
+
 function inferTone(status: string): SemanticTone {
   const upper = normalize(status);
-  for (const [keyword, tone] of TONE_KEYWORDS) {
-    // Whole-token match so "UNASSIGNED" doesn't collide with "ASSIGNED".
-    const pattern = new RegExp(`(^|\\s)${keyword}(\\s|$)`);
+  for (const [pattern, tone] of TONE_PATTERNS) {
     if (pattern.test(upper)) return tone;
   }
   return 'neutral';
@@ -205,15 +209,6 @@ const DOT_SIZE: Record<'sm' | 'md', string> = {
   sm: 'w-1.5 h-1.5',
   md: 'w-2 h-2',
 };
-
-/* ----------------------------------------------------------------------------
- * Legacy re-exports kept for any caller that imported them directly.
- * -------------------------------------------------------------------------- */
-export const TONE_CLASSES = SEMANTIC_TONE_CLASSES;
-export const defaultStatusConfig = { tone: 'neutral' as const };
-export const statusConfig: Record<string, { tone: SemanticTone }> = Object.fromEntries(
-  TONE_KEYWORDS.map(([k, v]) => [k, { tone: v }]),
-);
 
 export interface StatusBadgeProps {
   /** Auto-render a known status string with a dot + tone inferred via lookup. */

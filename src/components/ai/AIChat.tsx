@@ -2,7 +2,11 @@
 
 import { useState, useRef, useEffect, type ReactNode } from 'react';
 
-interface Message { role: 'user' | 'assistant'; content: string; }
+interface Message { id: string; role: 'user' | 'assistant'; content: string; }
+
+function makeMessageId(): string {
+  return `m-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+}
 
 export default function AIChat() {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -19,7 +23,7 @@ export default function AIChat() {
 
   const handleSend = async () => {
     if (!input.trim() || streaming) return;
-    const userMsg: Message = { role: 'user', content: input.trim() };
+    const userMsg: Message = { id: makeMessageId(), role: 'user', content: input.trim() };
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
     setInput('');
@@ -42,9 +46,12 @@ export default function AIChat() {
       const reader = res.body?.getReader();
       const decoder = new TextDecoder();
       let assistantContent = '';
-      setMessages(prev => [...prev, { role: 'assistant', content: '' }]);
+      const assistantId = makeMessageId();
+      setMessages(prev => [...prev, { id: assistantId, role: 'assistant', content: '' }]);
 
       while (reader) {
+        // Sequential: SSE stream must be read chunk-by-chunk in order.
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop
         const { done, value } = await reader.read();
         if (done) break;
         const text = decoder.decode(value);
@@ -55,13 +62,13 @@ export default function AIChat() {
           try {
             const parsed = JSON.parse(data);
             assistantContent += parsed.content;
-            setMessages(prev => [...prev.slice(0, -1), { role: 'assistant', content: assistantContent }]);
+            setMessages(prev => [...prev.slice(0, -1), { id: assistantId, role: 'assistant', content: assistantContent }]);
           } catch { /* skip */ }
         }
       }
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
-        setMessages(prev => [...prev, { role: 'assistant', content: 'Sorry, AI service is currently unavailable. Please check your OpenAI API key.' }]);
+        setMessages(prev => [...prev, { id: makeMessageId(), role: 'assistant', content: 'Sorry, AI service is currently unavailable. Please check your OpenAI API key.' }]);
       }
     }
     setStreaming(false);
@@ -72,7 +79,7 @@ export default function AIChat() {
       prompt: 'What is our current fleet utilization rate?',
       hint: 'Snapshot of active vs idle vehicles',
       icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 3v18h18M7 15l3-3 4 4 6-7" />
         </svg>
       ),
@@ -81,7 +88,7 @@ export default function AIChat() {
       prompt: 'Which vehicles should we consider decommissioning?',
       hint: 'Aging or underperforming assets',
       icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M10 3h4a1 1 0 011 1v3H9V4a1 1 0 011-1z" />
         </svg>
       ),
@@ -90,7 +97,7 @@ export default function AIChat() {
       prompt: 'How can we reduce maintenance costs?',
       hint: 'Spend drivers and savings levers',
       icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10.325 4.317a1 1 0 011.35 0l1.2 1.1a1 1 0 00.9.24l1.6-.4a1 1 0 011.2.9l.2 1.65a1 1 0 00.55.8l1.45.75a1 1 0 01.4 1.4l-.85 1.4a1 1 0 000 1l.85 1.4a1 1 0 01-.4 1.4l-1.45.75a1 1 0 00-.55.8l-.2 1.65a1 1 0 01-1.2.9l-1.6-.4a1 1 0 00-.9.24l-1.2 1.1a1 1 0 01-1.35 0l-1.2-1.1a1 1 0 00-.9-.24l-1.6.4a1 1 0 01-1.2-.9l-.2-1.65a1 1 0 00-.55-.8L3.4 14.8a1 1 0 01-.4-1.4l.85-1.4a1 1 0 000-1L3 9.6a1 1 0 01.4-1.4l1.45-.75a1 1 0 00.55-.8l.2-1.65a1 1 0 011.2-.9l1.6.4a1 1 0 00.9-.24l1.2-1.1zM12 15a3 3 0 100-6 3 3 0 000 6z" />
         </svg>
       ),
@@ -99,7 +106,7 @@ export default function AIChat() {
       prompt: 'What is the optimal fleet size for current demand?',
       hint: 'Right-sizing against bookings',
       icon: (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
         </svg>
       ),
@@ -112,8 +119,8 @@ export default function AIChat() {
         {messages.length === 0 && (
           <div className="py-8 sm:py-12">
             <div className="flex flex-col items-center text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-50 text-primary mb-3">
-                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <div className="flex size-12 items-center justify-center rounded-xl bg-primary-50 text-primary mb-3">
+                <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                 </svg>
               </div>
@@ -125,9 +132,9 @@ export default function AIChat() {
                 <button
                   key={s.prompt}
                   onClick={() => { setInput(s.prompt); }}
-                  className="group flex items-start gap-3 rounded-xl border border-neutral-200 bg-white px-3 py-3 text-left hover:border-primary/40 hover:bg-primary-50/40 transition-colors"
+                  className="group flex items-start gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-left hover:border-primary/40 hover:bg-primary-50/40 transition-colors"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary group-hover:bg-primary-100">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary group-hover:bg-primary-100">
                     {s.icon}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -139,8 +146,8 @@ export default function AIChat() {
             </div>
           </div>
         )}
-        {messages.map((msg, i) => (
-          <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+        {messages.map((msg) => (
+          <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div className={`max-w-[85%] md:max-w-[70%] px-4 py-3 rounded-2xl text-sm ${msg.role === 'user' ? 'bg-primary text-charcoal' : 'bg-white border border-neutral-200 text-neutral-700'}`}>
               <div className="whitespace-pre-wrap">{msg.content}</div>
             </div>
@@ -149,7 +156,7 @@ export default function AIChat() {
         {streaming && messages[messages.length - 1]?.content === '' && (
           <div className="flex justify-start">
             <div className="bg-white border border-neutral-200 px-4 py-3 rounded-2xl">
-              <div className="flex gap-1"><span className="w-2 h-2 bg-neutral-400 rounded-full pulse-dot" /><span className="w-2 h-2 bg-neutral-400 rounded-full pulse-dot" style={{animationDelay:'0.2s'}} /><span className="w-2 h-2 bg-neutral-400 rounded-full pulse-dot" style={{animationDelay:'0.4s'}} /></div>
+              <div className="flex gap-1"><span className="size-2 bg-neutral-400 rounded-full pulse-dot" /><span className="size-2 bg-neutral-400 rounded-full pulse-dot" style={{animationDelay:'0.2s'}} /><span className="size-2 bg-neutral-400 rounded-full pulse-dot" style={{animationDelay:'0.4s'}} /></div>
             </div>
           </div>
         )}

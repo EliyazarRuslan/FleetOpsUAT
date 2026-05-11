@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Rate limit per user — protect API budget
-    const limit = checkRateLimit(`chat:user:${user.userId}`);
+    const limit = await checkRateLimit(`chat:user:${user.userId}`);
     if (!limit.allowed) {
       return NextResponse.json(
         { success: false, error: 'Too many messages. Try again shortly.' },
@@ -72,8 +72,10 @@ export async function POST(request: NextRequest) {
     });
 
     const text = response.content
-      .filter((block): block is Anthropic.TextBlock => block.type === 'text')
-      .map((block) => block.text)
+      .reduce<string[]>((acc, block) => {
+        if (block.type === 'text') acc.push(block.text);
+        return acc;
+      }, [])
       .join('\n');
 
     return NextResponse.json({

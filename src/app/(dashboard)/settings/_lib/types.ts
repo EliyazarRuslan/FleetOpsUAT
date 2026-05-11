@@ -1,0 +1,71 @@
+// Shared types and constants for the settings page sections.
+
+import type { StatusTone } from '@/components/ui/StatusBadge';
+
+export interface UserRow {
+  id: number;
+  email: string;
+  full_name: string;
+  role: string;
+  branch_id: number | null;
+  status: string;
+  must_change_password: boolean;
+  last_login_at: string | null;
+  created_at: string;
+}
+
+export interface MeResponse {
+  success: boolean;
+  data?: { id: number; email: string; role: string };
+}
+
+// Map each role to a StatusBadge semantic tone so role badges draw from the
+// design-system palette (globals.css --status-* tokens) instead of Tailwind
+// color utilities. Roles collapse into the 5 canonical tones (ISS-041).
+export const ROLE_TONE: Record<string, StatusTone> = {
+  super_admin: 'danger',
+  branch_manager: 'info',
+  customer_service: 'info',
+  rental_officer: 'success',
+  traffic_controller: 'warning',
+  workshop_staff: 'warning',
+  recovery_team: 'danger',
+  inspector: 'info',
+  driver: 'neutral',
+  finance: 'success',
+  wash_vendor: 'info',
+  cce: 'info',
+};
+
+export const roleTone = (role: string): StatusTone => ROLE_TONE[role] ?? 'neutral';
+
+export const ROLES = [
+  'super_admin', 'branch_manager', 'customer_service', 'rental_officer',
+  'inspector', 'driver', 'finance', 'recovery_team', 'traffic_controller',
+  'workshop_staff', 'wash_vendor', 'cce',
+];
+
+export const MODULES = [
+  '/command-center', '/fleet', '/customers', '/bookings', '/inspections', '/traffic',
+  '/workshop', '/wash-jobs', '/recoveries', '/analytics', '/ai', '/replacements',
+  '/quotations', '/incentives', '/settings',
+];
+
+export const FIELD_MODULES: { module: string; label: string; fields: { key: string; label: string }[] }[] = [
+  { module: 'fleet-listing', label: 'Fleet Listing', fields: [
+    { key: 'cceOwner', label: 'CCE' }, { key: 'backupCce', label: 'Backup CCE' }, { key: 'workshop', label: 'Workshop' },
+    { key: 'vepInstall', label: 'VEP Install' }, { key: 'dpsFmp', label: 'FMP' }, { key: 'remarks1', label: 'Remarks 1' },
+    { key: 'userRemarks', label: 'User Remarks' }, { key: 'warrantyRemarks', label: 'Warranty' },
+    { key: 'transportCharges', label: 'Transport Charges' }, { key: 'picContract', label: 'PIC Contract' },
+    { key: 'ltaArranged', label: 'LTA Arranged' }, { key: 'servicingAppBooked', label: 'SVC Booked' },
+  ]},
+  { module: 'accidents', label: 'Accidents', fields: [
+    { key: 'cce', label: 'CCE' }, { key: 'claimType', label: 'Claim Type' }, { key: 'workshop', label: 'Workshop' },
+    { key: 'description', label: 'Description' }, { key: 'remarks', label: 'Remarks' }, { key: 'mxStatus', label: 'MX Status' },
+    { key: 'section', label: 'Section Transfer' }, { key: 'excessAmount', label: 'Excess Amount' },
+  ]},
+  { module: 'detailing', label: 'Command Center', fields: [
+    { key: 'jobPic', label: 'Job PIC' }, { key: 'status', label: 'Status' }, { key: 'jobScope', label: 'Job Scope' },
+    { key: 'remarks', label: 'Remarks' }, { key: 'jobDate', label: 'Reschedule Date' }, { key: 'timeSlot', label: 'Time Slot' },
+  ]},
+];

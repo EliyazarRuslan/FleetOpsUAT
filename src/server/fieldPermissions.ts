@@ -1,4 +1,4 @@
-import { getReadPool, sql } from '@/lib/db';
+import { getReadPool } from '@/lib/db';
 
 /** Cache permissions in memory for 60s to avoid DB hit on every PATCH */
 let cache: { data: Map<string, boolean>; expires: number } | null = null;

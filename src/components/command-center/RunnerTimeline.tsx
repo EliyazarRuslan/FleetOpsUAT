@@ -78,7 +78,7 @@ export default function RunnerTimeline({ jobId }: Props) {
   }
 
   // Newest first for operator scanning.
-  const sorted = [...tokens].sort(
+  const sorted = tokens.toSorted(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 
@@ -114,7 +114,7 @@ function SkeletonRow() {
 function TokenCard({ token }: { token: RunnerToken }) {
   const isActive = !token.revokedAt && !isExpired(token.expiresAt);
   const status = token.currentStatus;
-  const events = [...(token.events ?? [])].sort(
+  const events = (token.events ?? []).toSorted(
     (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
   );
   // Collapsed by default if more than 3 events OR status is DELIVERED.
@@ -146,7 +146,7 @@ function TokenCard({ token }: { token: RunnerToken }) {
         <StatusPill status={status} active={isActive} />
         <svg
           aria-hidden
-          className={`ml-1 h-4 w-4 shrink-0 text-neutral-400 transition-transform ${collapsed ? '' : 'rotate-180'}`}
+          className={`ml-1 size-4 shrink-0 text-neutral-400 transition-transform ${collapsed ? '' : 'rotate-180'}`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -179,17 +179,17 @@ function TokenCard({ token }: { token: RunnerToken }) {
 
         {!collapsed && (
           events.length > 0 ? (
-            <ol className="relative space-y-2 border-t border-neutral-100 px-3 py-3 pl-8">
+            <ol className="relative space-y-2 border-t border-neutral-100 p-3 pl-8">
               <span
                 aria-hidden="true"
                 className="absolute left-4 top-3 bottom-3 w-px bg-neutral-200"
               />
-              {events.map((ev, i) => (
-                <TimelineRow key={`${ev.eventType}-${ev.createdAt}-${i}`} event={ev} />
+              {events.map((ev) => (
+                <TimelineRow key={`${ev.eventType}-${ev.createdAt}`} event={ev} />
               ))}
             </ol>
           ) : (
-            <div className="px-3 py-3 text-[11px] italic text-neutral-400">
+            <div className="p-3 text-[11px] italic text-neutral-400">
               Awaiting runner check-in…
             </div>
           )
@@ -247,7 +247,7 @@ function TimelineRow({ event }: { event: TimelineEvent }) {
     <li className="relative text-xs">
       <span
         aria-hidden="true"
-        className="absolute -left-[1.05rem] top-1.5 h-2 w-2 rounded-full bg-[var(--color-primary)] ring-2 ring-white"
+        className="absolute -left-[1.05rem] top-1.5 size-2 rounded-full bg-[var(--color-primary)] ring-2 ring-white"
       />
       <div className="flex flex-wrap items-baseline gap-x-2">
         <span className="font-semibold text-charcoal">{label}</span>
@@ -296,21 +296,24 @@ function formatAbsolute(iso: string): string {
   });
 }
 
+// Hoisted at module scope so the formatter is constructed once.
+const RELATIVE_TIME_FORMATTER = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+
+const RELATIVE_UNITS: ReadonlyArray<{ limit: number; divisor: number; unit: Intl.RelativeTimeFormatUnit }> = [
+  { limit: 60_000, divisor: 1_000, unit: 'second' },
+  { limit: 3_600_000, divisor: 60_000, unit: 'minute' },
+  { limit: 86_400_000, divisor: 3_600_000, unit: 'hour' },
+  { limit: 604_800_000, divisor: 86_400_000, unit: 'day' },
+  { limit: 2_629_800_000, divisor: 604_800_000, unit: 'week' },
+  { limit: Infinity, divisor: 2_629_800_000, unit: 'month' },
+];
+
 function formatRelative(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const diffMs = d.getTime() - Date.now();
   const abs = Math.abs(diffMs);
-  const units: { limit: number; divisor: number; unit: Intl.RelativeTimeFormatUnit }[] = [
-    { limit: 60_000, divisor: 1_000, unit: 'second' },
-    { limit: 3_600_000, divisor: 60_000, unit: 'minute' },
-    { limit: 86_400_000, divisor: 3_600_000, unit: 'hour' },
-    { limit: 604_800_000, divisor: 86_400_000, unit: 'day' },
-    { limit: 2_629_800_000, divisor: 604_800_000, unit: 'week' },
-    { limit: Infinity, divisor: 2_629_800_000, unit: 'month' },
-  ];
-  const entry = units.find((u) => abs < u.limit);
+  const entry = RELATIVE_UNITS.find((u) => abs < u.limit);
   if (!entry) return '';
-  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-  return rtf.format(Math.round(diffMs / entry.divisor), entry.unit);
+  return RELATIVE_TIME_FORMATTER.format(Math.round(diffMs / entry.divisor), entry.unit);
 }

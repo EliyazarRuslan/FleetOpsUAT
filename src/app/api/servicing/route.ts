@@ -36,27 +36,33 @@ export async function GET(request: NextRequest) {
     });
 
     const now = new Date();
-    const withAlerts = records
-      .filter((r) => r.nextServiceDate)
-      .map((r) => {
-        const alert = computeServicingAlertLevel(r.nextServiceDate!, now);
-        return {
-          id: r.id,
-          vehicleId: r.vehicleId,
-          vehicleNumber: r.vehicle.vehicleNumber,
-          model: r.vehicle.model,
-          vehicleType: r.vehicle.vehicleType,
-          cceOwner: r.vehicle.cceOwner,
-          intervalMonths: r.intervalMonths,
-          intervalKm: r.intervalKm,
-          lastServiceDate: r.lastServiceDate?.toISOString() ?? null,
-          lastServiceKm: r.lastServiceKm,
-          nextServiceDate: r.nextServiceDate!.toISOString(),
-          nextServiceKm: r.nextServiceKm,
-          workshopName: r.workshopName,
-          alert,
-        };
+    const withAlerts = records.reduce<{
+      id: string; vehicleId: string; vehicleNumber: string; model: string;
+      vehicleType: string | null; cceOwner: string | null; intervalMonths: number | null;
+      intervalKm: number | null; lastServiceDate: string | null; lastServiceKm: number | null;
+      nextServiceDate: string; nextServiceKm: number | null; workshopName: string | null;
+      alert: ReturnType<typeof computeServicingAlertLevel>;
+    }[]>((acc, r) => {
+      if (!r.nextServiceDate) return acc;
+      const alert = computeServicingAlertLevel(r.nextServiceDate!, now);
+      acc.push({
+        id: r.id,
+        vehicleId: r.vehicleId,
+        vehicleNumber: r.vehicle.vehicleNumber,
+        model: r.vehicle.model,
+        vehicleType: r.vehicle.vehicleType,
+        cceOwner: r.vehicle.cceOwner,
+        intervalMonths: r.intervalMonths,
+        intervalKm: r.intervalKm,
+        lastServiceDate: r.lastServiceDate?.toISOString() ?? null,
+        lastServiceKm: r.lastServiceKm,
+        nextServiceDate: r.nextServiceDate!.toISOString(),
+        nextServiceKm: r.nextServiceKm,
+        workshopName: r.workshopName,
+        alert,
       });
+      return acc;
+    }, []);
 
     // Apply level filter after computation
     const filtered = levelFilter

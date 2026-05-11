@@ -97,46 +97,46 @@ export async function POST(request: NextRequest) {
       assignedCce = cceResult.recordset[0]?.cce_customer || null;
     } catch { /* fleet listing may not have this vehicle */ }
 
-    const breakdown = await db.breakdownCase.create({
-      data: {
+    const [breakdown] = await Promise.all([
+      db.breakdownCase.create({
+        data: {
+          vehicleId: vehicle.id,
+          reportedByUserId: user.userId,
+          status: 'OPEN',
+          severity,
+          summary,
+          location,
+          towRequired,
+          workshopName,
+          urgency: resolvedUrgency,
+          recoveryStatus: resolvedUrgency === 'URGENT' ? 'DISPATCHED' : null,
+          customerName,
+          customerPhone,
+          towVendor,
+          claimType,
+          assignedTo: user.userId,
+          assignedCce,
+        },
+      }),
+      // Set vehicle status to BREAKDOWN
+      changeVehicleStatus({
         vehicleId: vehicle.id,
-        reportedByUserId: user.userId,
-        status: 'OPEN',
-        severity,
-        summary,
-        location,
-        towRequired,
-        workshopName,
-        urgency: resolvedUrgency,
-        recoveryStatus: resolvedUrgency === 'URGENT' ? 'DISPATCHED' : null,
-        customerName,
-        customerPhone,
-        towVendor,
-        claimType,
-        assignedTo: user.userId,
-        assignedCce,
-      },
-    });
-
-    // Set vehicle status to BREAKDOWN
-    await changeVehicleStatus({
-      vehicleId: vehicle.id,
-      newCode: 'BREAKDOWN',
-      source: 'BREAKDOWN_CASE',
-      actorUserId: user.userId,
-      notes: `${resolvedUrgency === 'URGENT' ? 'URGENT' : ''} Breakdown: ${summary}`,
-    }).catch(() => {});
-
-    // Log event
-    await db.vehicleEvent.create({
-      data: {
-        vehicleId: vehicle.id,
+        newCode: 'BREAKDOWN',
+        source: 'BREAKDOWN_CASE',
         actorUserId: user.userId,
-        eventType: resolvedUrgency === 'URGENT' ? 'RECOVERY_DISPATCHED' : 'BREAKDOWN_REPORTED',
-        eventSummary: `${resolvedUrgency === 'URGENT' ? 'URGENT recovery dispatched' : 'Breakdown reported'}: ${summary}`,
-        eventPayload: JSON.stringify({ severity, towRequired, location, urgency: resolvedUrgency, towVendor }),
-      },
-    });
+        notes: `${resolvedUrgency === 'URGENT' ? 'URGENT' : ''} Breakdown: ${summary}`,
+      }).catch(() => {}),
+      // Log event
+      db.vehicleEvent.create({
+        data: {
+          vehicleId: vehicle.id,
+          actorUserId: user.userId,
+          eventType: resolvedUrgency === 'URGENT' ? 'RECOVERY_DISPATCHED' : 'BREAKDOWN_REPORTED',
+          eventSummary: `${resolvedUrgency === 'URGENT' ? 'URGENT recovery dispatched' : 'Breakdown reported'}: ${summary}`,
+          eventPayload: JSON.stringify({ severity, towRequired, location, urgency: resolvedUrgency, towVendor }),
+        },
+      }),
+    ]);
 
     // Fan out a mobile push to the assignee (non-blocking, silent on failure).
     if (user?.userId) {

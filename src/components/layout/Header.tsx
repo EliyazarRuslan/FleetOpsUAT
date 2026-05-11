@@ -18,14 +18,15 @@ interface HeaderProps {
 }
 
 export default function Header({ user, sidebarCollapsed, onToggleSidebar }: HeaderProps) {
-  const router = useRouter();
+  const { push } = useRouter();
   const pathname = usePathname();
   const { activeOverlay, setActiveOverlay } = useOverlay();
   const [menuOpen, setMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
 
-  // Close account menu when another overlay takes over
+  // Close account menu when another overlay takes over.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (menuOpen && activeOverlay !== 'account') setMenuOpen(false);
   }, [activeOverlay, menuOpen]);
 
@@ -40,13 +41,13 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
     setMenuOpen(false);
     setActiveOverlay(null);
   };
-  const title = [...NAV_ITEMS]
-    .sort((a, b) => b.href.length - a.href.length)
+  const title = NAV_ITEMS
+    .toSorted((a, b) => b.href.length - a.href.length)
     .find((item) => pathname.startsWith(item.href))?.label ?? 'FleetOps';
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' });
-    router.push('/login');
+    push('/login');
   }
 
   const initials = user.full_name
@@ -72,7 +73,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
             className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100 lg:hidden"
             aria-label="Open navigation"
           >
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
@@ -80,16 +81,16 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
           {onToggleSidebar && (
             <button
               onClick={onToggleSidebar}
-              className="hidden lg:inline-flex h-9 w-9 items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100 transition-colors"
+              className="hidden lg:inline-flex size-9 items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100 transition-colors"
               aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
-              <svg className={`h-4 w-4 transition-transform ${sidebarCollapsed ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <svg className={`size-4 transition-transform ${sidebarCollapsed ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
               </svg>
             </button>
           )}
-          <h2 className="font-display text-base font-extrabold tracking-tight text-charcoal">{title}</h2>
+          <h2 className="font-display text-base font-semibold tracking-tight text-charcoal">{title}</h2>
         </div>
 
         <div className="relative">
@@ -100,7 +101,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
             aria-expanded={menuOpen}
             className="flex min-h-[40px] items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-neutral-50"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-charcoal text-xs font-bold text-white ring-1 ring-[var(--color-primary)]/40">
+            <div className="flex size-8 items-center justify-center rounded-full bg-charcoal text-xs font-bold text-white ring-1 ring-[var(--color-primary)]/40">
               {initials}
             </div>
             <div className="hidden sm:block text-left">
@@ -126,7 +127,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
                   onClick={handleLogout}
                   className="flex w-full min-h-[40px] items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
                 >
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
                   </svg>
                   Sign Out

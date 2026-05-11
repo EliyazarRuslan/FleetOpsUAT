@@ -73,9 +73,13 @@ export default function Dialog({
 }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousActive = useRef<HTMLElement | null>(null);
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!isOpen || !mounted) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
 
+  // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- intentional SSR-safe portal mount gate; server renders null, client mounts via createPortal — flicker is unavoidable and correct
   useEffect(() => {
+    // SSR-safe portal mount flag.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, []);
 
@@ -152,11 +156,17 @@ export default function Dialog({
     [isOpen, onClose],
   );
 
+  // Keep the latest handler in a ref so the keydown subscription doesn't
+  // re-bind on every render — the listener reads `handlerRef.current` instead.
+  const handlerRef = useRef(handleKeyDown);
+  handlerRef.current = handleKeyDown;
+
   useEffect(() => {
     if (!isOpen) return;
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleKeyDown]);
+    const listener = (e: KeyboardEvent) => handlerRef.current(e);
+    document.addEventListener('keydown', listener);
+    return () => document.removeEventListener('keydown', listener);
+  }, [isOpen]);
 
   if (!isOpen || !mounted) return null;
 
@@ -182,8 +192,8 @@ export default function Dialog({
   const panelDefaultCls = cn(
     'relative bg-white shadow-2xl flex flex-col',
     variant === 'modal' && `w-full ${modalMaxW} max-h-[90dvh] ${panelOverflow} rounded-2xl`,
-    variant === 'drawer-right' && 'h-full w-full sm:max-w-md overflow-y-auto',
-    variant === 'drawer-left' && 'h-full w-full sm:max-w-xs overflow-y-auto',
+    variant === 'drawer-right' && 'size-full sm:max-w-md overflow-y-auto',
+    variant === 'drawer-left' && 'size-full sm:max-w-xs overflow-y-auto',
     variant === 'sheet-bottom' && `w-full sm:${modalMaxW} sm:max-h-[90dvh] ${panelOverflow} rounded-t-2xl sm:rounded-2xl mt-auto sm:mt-0`,
   );
 
@@ -199,6 +209,7 @@ export default function Dialog({
           aria-labelledby={ariaLabelledBy}
           className={cn(panelDefaultCls, className)}
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
         >
           {header && (
             <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-neutral-100 shrink-0">
@@ -209,7 +220,7 @@ export default function Dialog({
                 className="shrink-0 text-neutral-400 hover:text-neutral-600 transition-colors p-1 rounded-lg hover:bg-neutral-100"
                 aria-label="Close"
               >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>

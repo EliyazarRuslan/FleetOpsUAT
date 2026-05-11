@@ -48,9 +48,9 @@ export async function logPatchAudit(
   fields: Record<string, string>,
   fieldMap: Record<string, string>,
 ): Promise<void> {
-  const entries = Object.entries(fields)
-    .filter(([key]) => fieldMap[key])
-    .map(([key, value]) => ({
+  const entries = Object.entries(fields).reduce<Parameters<typeof logAudit>[0][]>((acc, [key, value]) => {
+    if (!fieldMap[key]) return acc;
+    acc.push({
       userId: user.userId,
       userEmail: user.email,
       userName: user.fullName || user.email,
@@ -61,7 +61,9 @@ export async function logPatchAudit(
       fieldName: key,
       newValue: value,
       summary: `Updated ${key} to "${String(value).substring(0, 50)}"`,
-    }));
+    });
+    return acc;
+  }, []);
 
   await Promise.all(entries.map(logAudit));
 }

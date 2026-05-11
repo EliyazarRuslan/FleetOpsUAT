@@ -35,10 +35,6 @@ function getMobileJwtSecret(): Uint8Array {
   return new TextEncoder().encode(raw);
 }
 
-export async function hashPassword(plain: string): Promise<string> {
-  return bcrypt.hash(plain, 12);
-}
-
 export async function comparePassword(
   plain: string,
   hash: string,

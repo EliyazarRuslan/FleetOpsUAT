@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, useCallback, useRef, useEffect, Fragment } from 'react';
+import { useState, useCallback, useEffect, Fragment } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
@@ -36,23 +36,24 @@ const SECTION_SHORT: Record<string, string> = {
 };
 
 function EditCell({ value, rowId, field, onSave }: { value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void }) {
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
   const [editing, setEditing] = useState(false);
+  // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop when entering edit mode
   const [draft, setDraft] = useState(value);
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (editing) ref.current?.focus(); }, [editing]);
   const commit = useCallback(() => { if (draft.trim() !== value.trim()) onSave(rowId, field, draft.trim()); setEditing(false); }, [draft, value, rowId, field, onSave]);
-  if (!editing) return <button type="button" aria-label={`Edit ${field}`} title="Click to edit" className="interactive cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-xs text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300">—</span>}</button>;
-  return <input ref={ref} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
+  if (!editing) return <button type="button" aria-label={`Edit ${field}`} title="Click to edit" className="interactive cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-xs text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300">-</span>}</button>;
+  return <input ref={(el) => { el?.focus(); }} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
 }
 
 function EditArea({ value, rowId, field, onSave }: { value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void }) {
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
   const [editing, setEditing] = useState(false);
+  // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop when entering edit mode
   const [draft, setDraft] = useState(value);
-  const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { if (editing) ref.current?.focus(); }, [editing]);
   const commit = useCallback(() => { if (draft.trim() !== value.trim()) onSave(rowId, field, draft.trim()); setEditing(false); }, [draft, value, rowId, field, onSave]);
-  if (!editing) return <button type="button" aria-label={`Edit ${field}`} title="Click to edit" className="interactive cursor-pointer rounded px-1 py-0.5 text-xs text-neutral-700 whitespace-pre-wrap break-words min-h-[1.2rem] w-full text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300 italic">—</span>}</button>;
-  return <textarea ref={ref} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} rows={2} className="w-full rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400 resize-y" />;
+  // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-700 is default state; on hover text shifts to amber-900 paired with bg-amber-50
+  if (!editing) return <button type="button" aria-label={`Edit ${field}`} title="Click to edit" className="interactive cursor-pointer rounded px-1 py-0.5 text-xs text-neutral-700 hover:text-amber-900 whitespace-pre-wrap break-words min-h-[1.2rem] w-full text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300 italic">-</span>}</button>;
+  return <textarea ref={(el) => { el?.focus(); }} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} rows={2} className="w-full rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400 resize-y" />;
 }
 
 function InfoCell({ label, value }: { label: string; value: unknown }) {
@@ -137,7 +138,7 @@ export default function AccidentsTab() {
       <div className="flex items-center gap-2 border-b border-neutral-100 px-4 py-2">
         <input type="text" placeholder="Search vehicle, CCE, customer..." value={search} onChange={(e) => setSearch(e.target.value)} className="flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs outline-none focus:border-charcoal" />
         <Button size="compact" onClick={() => setShowAdd(true)}
-          icon={<svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>}>
+          icon={<svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>}>
           Add Accident
         </Button>
         <span className="text-xs text-neutral-500 whitespace-nowrap">{items.length} records{mutation.isPending && ' • Saving...'}</span>
@@ -151,12 +152,12 @@ export default function AccidentsTab() {
         <table className="w-full text-xs">
           <thead>
             <tr>
-              <th className="px-3 py-3 text-left label-th w-28">Vehicle</th>
-              <th className="px-3 py-3 text-left label-th">Acc No</th>
-              <th className="px-3 py-3 text-left label-th">CCE</th>
-              <th className="px-3 py-3 text-left label-th">Claim</th>
-              <th className="px-3 py-3 text-left label-th">Description</th>
-              <th className="px-3 py-3 text-left label-th w-36">Move To</th>
+              <th className="p-3 text-left label-th w-28">Vehicle</th>
+              <th className="p-3 text-left label-th">Acc No</th>
+              <th className="p-3 text-left label-th">CCE</th>
+              <th className="p-3 text-left label-th">Claim</th>
+              <th className="p-3 text-left label-th">Description</th>
+              <th className="p-3 text-left label-th w-36">Move To</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
@@ -167,7 +168,7 @@ export default function AccidentsTab() {
             <tr className="bg-charcoal cursor-pointer" onClick={() => setCollapsedSections(p => ({ ...p, [sec.name]: !p[sec.name] }))}>
               <td colSpan={6} className="px-4 py-2">
                 <span className="flex items-center gap-2">
-                  <svg className={`h-3 w-3 text-white/60 transition-transform ${isCollapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                  <svg className={`size-3 text-white/60 transition-transform ${isCollapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                   <span className="text-xs font-bold text-white">{sec.shortName}</span>
                   <span className="text-xs text-white/50">{sec.rows.length}</span>
                 </span>
@@ -180,7 +181,7 @@ export default function AccidentsTab() {
                           <tr className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`} onClick={() => setExpandedId(isExpanded ? null : r.id)}>
                             <td className="px-3 py-2.5">
                               <span className="flex items-center gap-1.5">
-                                <svg className={`h-3 w-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                                <svg className={`size-3 text-neutral-400 transition-transform shrink-0 ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                                 <span className="font-bold text-charcoal">{s(r.vehicleNumber)}</span>
                               </span>
                             </td>
@@ -217,7 +218,7 @@ export default function AccidentsTab() {
                                   <div className="grid gap-4 lg:grid-cols-2">
                                     <div className="space-y-4">
                                       <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-bold text-charcoal">Accident Details</h4></div>
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-semibold text-charcoal">Accident Details</h4></div>
                                         <div className="px-4 py-3 grid grid-cols-2 gap-3">
                                           <InfoCell label="Date of Accident" value={r.dateOfAccident} />
                                           <InfoCell label="Reporting Date" value={r.reportingDate} />
@@ -227,7 +228,7 @@ export default function AccidentsTab() {
                                         </div>
                                       </div>
                                       <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-bold text-charcoal">Workshop & Repair</h4></div>
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-semibold text-charcoal">Workshop & Repair</h4></div>
                                         <div className="px-4 py-3 grid grid-cols-2 gap-3">
                                           <div><span className="text-xs text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(r.workshop)} rowId={r.id} field="workshop" onSave={handleSave} /></div></div>
                                           <InfoCell label="Days in Workshop" value={r.daysInWs} />
@@ -237,7 +238,7 @@ export default function AccidentsTab() {
                                         </div>
                                       </div>
                                       <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-bold text-charcoal">Action & Remarks</h4></div>
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-semibold text-charcoal">Action & Remarks</h4></div>
                                         <div className="px-4 py-3 space-y-3">
                                           <div><span className="text-xs text-neutral-500">Action / Follow Up</span><div className="mt-0.5"><EditArea value={s(r.actionFollowUp)} rowId={r.id} field="actionFollowUp" onSave={handleSave} /></div></div>
                                           <div><span className="text-xs text-neutral-500">Remarks</span><div className="mt-0.5"><EditArea value={s(r.remarks)} rowId={r.id} field="remarks" onSave={handleSave} /></div></div>
@@ -248,7 +249,7 @@ export default function AccidentsTab() {
                                     </div>
                                     <div className="space-y-4">
                                       <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-bold text-charcoal">Financial & Excess</h4></div>
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-semibold text-charcoal">Financial & Excess</h4></div>
                                         <div className="px-4 py-3 grid grid-cols-2 gap-3">
                                           <div><span className="text-xs text-neutral-500">Excess Billed</span><div className="mt-0.5"><EditCell value={s(r.excessAmount)} rowId={r.id} field="excessAmount" onSave={handleSave} /></div></div>
                                           <div><span className="text-xs text-neutral-500">CX Invoice</span><div className="mt-0.5"><EditCell value={s(r.cxInvoiceNo)} rowId={r.id} field="cxInvoiceNo" onSave={handleSave} /></div></div>
@@ -262,7 +263,7 @@ export default function AccidentsTab() {
                                         </div>
                                       </div>
                                       <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-bold text-charcoal">TP Claim</h4></div>
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-semibold text-charcoal">TP Claim</h4></div>
                                         <div className="px-4 py-3 grid grid-cols-2 gap-3">
                                           <div><span className="text-xs text-neutral-500">TP Insurance</span><div className="mt-0.5"><EditCell value={s(r.tpInsurance)} rowId={r.id} field="tpInsurance" onSave={handleSave} /></div></div>
                                           <div><span className="text-xs text-neutral-500">Surveyor Day</span><div className="mt-0.5"><EditCell value={s(r.surveyorGivenDay)} rowId={r.id} field="surveyorGivenDay" onSave={handleSave} /></div></div>
@@ -270,7 +271,7 @@ export default function AccidentsTab() {
                                         </div>
                                       </div>
                                       <div className="rounded-lg border border-neutral-200 overflow-hidden">
-                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-bold text-charcoal">Vehicle & Customer</h4></div>
+                                        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-semibold text-charcoal">Vehicle & Customer</h4></div>
                                         <div className="px-4 py-3 grid grid-cols-2 gap-3">
                                           <InfoCell label="Customer" value={r.customer} />
                                           <InfoCell label="Current Customer" value={r.currentCustomer} />
@@ -326,7 +327,9 @@ function formatCurrency(n: number | null | undefined): string {
   return `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+// react-doctor-disable-next-line react-doctor/prefer-useReducer -- accident form has independent slices (vehicle lookup async, fields, submit); each owns its own update lifecycle
 function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  // TODO: refactor to useReducer (7 useState — form fields + lookup/submit state)
   const [vehicleNumber, setVehicleNumber] = useState('');
   const [cce, setCce] = useState('');
   const [lookup, setLookup] = useState<VehicleLookupData | null>(null);
@@ -339,6 +342,7 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
   const readOnlyCls = `${inputCls} bg-neutral-100 text-neutral-600 cursor-not-allowed`;
 
   // Debounced auto-lookup — runs when the user pauses typing in Vehicle Number.
+  // react-doctor-disable-next-line react-doctor/no-fetch-in-effect -- debounced lookup driven by user typing with cancellation; not a one-shot mount fetch, react-doctor/no-cascading-set-state
   useEffect(() => {
     const vn = vehicleNumber.trim();
     if (!vn) {
@@ -454,7 +458,7 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
   }
 
   return (
-    <div className="border-b border-neutral-100 bg-neutral-50/50 px-4 py-4">
+    <div className="border-b border-neutral-100 bg-neutral-50/50 p-4">
       <form onSubmit={handleSubmit} className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-charcoal">Add Accident Case</h3>
@@ -464,9 +468,10 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {/* 1. Vehicle Number — editable, required */}
           <div>
-            <label className="label-th">Vehicle Number *</label>
+            <label htmlFor="accident-vehicle-number" className="label-th">Vehicle Number *</label>
             <div className="relative">
               <input
+                id="accident-vehicle-number"
                 value={vehicleNumber}
                 onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())}
                 onBlur={triggerLookupNow}
@@ -476,7 +481,7 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
               />
               {lookupLoading && (
                 <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 mt-[2px]">
-                  <Spinner size="sm" className="h-3 w-3" />
+                  <Spinner size="sm" className="size-3" />
                 </span>
               )}
             </div>
@@ -484,8 +489,9 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
 
           {/* 2. CCE — editable, auto-filled */}
           <div>
-            <label className="label-th">CCE</label>
+            <label htmlFor="accident-cce" className="label-th">CCE</label>
             <input
+              id="accident-cce"
               value={cce}
               onChange={(e) => setCce(e.target.value)}
               className={`mt-1 ${inputCls}`}
@@ -495,8 +501,9 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
 
           {/* 3. Salesperson — read-only */}
           <div>
-            <label className="label-th">Salesperson</label>
+            <label htmlFor="accident-salesperson" className="label-th">Salesperson</label>
             <input
+              id="accident-salesperson"
               value={normalizeSalesperson(lookup?.salesperson)}
               readOnly
               className={`mt-1 ${readOnlyCls}`}
@@ -506,8 +513,9 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
 
           {/* 4. Customer — read-only */}
           <div>
-            <label className="label-th">Customer</label>
+            <label htmlFor="accident-customer" className="label-th">Customer</label>
             <input
+              id="accident-customer"
               value={lookup?.customer ?? ''}
               readOnly
               className={`mt-1 ${readOnlyCls}`}
@@ -519,8 +527,9 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {/* 5. 3rd Party Excess — read-only currency */}
           <div>
-            <label className="label-th">3rd Party Excess</label>
+            <label htmlFor="accident-third-party-excess" className="label-th">3rd Party Excess</label>
             <input
+              id="accident-third-party-excess"
               value={formatCurrency(lookup?.thirdPartyExcess ?? null)}
               readOnly
               className={`mt-1 ${readOnlyCls}`}
@@ -530,8 +539,9 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
 
           {/* 6. OD Excess — read-only currency */}
           <div>
-            <label className="label-th">OD Excess</label>
+            <label htmlFor="accident-od-excess" className="label-th">OD Excess</label>
             <input
+              id="accident-od-excess"
               value={formatCurrency(lookup?.odExcess ?? null)}
               readOnly
               className={`mt-1 ${readOnlyCls}`}
@@ -541,8 +551,9 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
 
           {/* 7. Malaysia Excess — read-only currency */}
           <div>
-            <label className="label-th">Malaysia Excess</label>
+            <label htmlFor="accident-malaysia-excess" className="label-th">Malaysia Excess</label>
             <input
+              id="accident-malaysia-excess"
               value={formatCurrency(lookup?.malaysiaExcess ?? null)}
               readOnly
               className={`mt-1 ${readOnlyCls}`}
@@ -552,8 +563,9 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
 
           {/* 8. Windscreen Excess — read-only currency */}
           <div>
-            <label className="label-th">Windscreen Excess</label>
+            <label htmlFor="accident-windscreen-excess" className="label-th">Windscreen Excess</label>
             <input
+              id="accident-windscreen-excess"
               value={formatCurrency(lookup?.windscreenExcess ?? null)}
               readOnly
               className={`mt-1 ${readOnlyCls}`}

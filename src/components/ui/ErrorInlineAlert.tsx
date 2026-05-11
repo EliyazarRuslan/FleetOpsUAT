@@ -32,7 +32,7 @@ const TONE_CLASSES: Record<Tone, string> = {
 function DefaultIcon() {
   return (
     <svg
-      className="h-3.5 w-3.5 shrink-0"
+      className="size-3.5 shrink-0"
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"

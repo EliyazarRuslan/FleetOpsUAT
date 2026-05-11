@@ -90,7 +90,9 @@ interface ClaimDetail {
   photos: Array<{ id: number; kind: string; mimeType: string | null; sizeBytes: number | null }>;
 }
 
+// react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed list/filter/modal state; each useState has independent lifecycle (data fetch vs. UI toggles)
 export default function RunnerClaimsTab() {
+  // TODO: refactor to useReducer (8 useState — mixed list/selection/reject-flow concerns)
   const [rows, setRows] = useState<ClaimListRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<string>('PENDING');
@@ -222,7 +224,7 @@ export default function RunnerClaimsTab() {
       header: 'Photos',
       cell: (r) => (
         <span className="inline-flex items-center gap-1 text-xs text-neutral-600">
-          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
           </svg>
           {r.photoCount}
@@ -291,7 +293,7 @@ export default function RunnerClaimsTab() {
         <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-red-50 border border-red-200 rounded-xl text-sm font-medium text-red-700">
           <span>{actionError}</span>
           <Button variant="ghost" size="compact" onClick={() => setActionError('')} className="shrink-0 text-red-400 hover:text-red-600">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+            <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
           </Button>
         </div>
       )}
@@ -325,7 +327,7 @@ export default function RunnerClaimsTab() {
         size="lg"
         header={
           selected ? (
-            <h2 className="truncate text-base font-bold text-neutral-900">
+            <h2 className="truncate text-base font-semibold text-neutral-900">
               Claim #{selected.id} · {selected.job.vehicleNumber ?? '—'}
             </h2>
           ) : undefined
@@ -351,7 +353,7 @@ export default function RunnerClaimsTab() {
         onClose={() => setConfirmReject(null)}
         variant="modal"
         size="sm"
-        header={<h2 className="text-base font-bold text-neutral-900">Reject claim</h2>}
+        header={<h2 className="text-base font-semibold text-neutral-900">Reject claim</h2>}
       >
         <div className="px-6 py-5 space-y-4">
           <p className="text-sm text-neutral-600">Reason is shown to runner.</p>
@@ -471,7 +473,7 @@ function ClaimDetailView({
               rel="noopener noreferrer"
               className="block"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {/* eslint-disable-next-line @next/next/no-img-element, react-doctor/nextjs-no-img-element -- runtime-uploaded photo served by authenticated API route; cannot use next/image optimization */}
               <img
                 src={`/api/runner/submission-photos/${p.id}`}
                 alt={p.kind}
@@ -590,9 +592,9 @@ function TimelineSection({ t }: { t: ClaimTimeline }) {
                     : 'bg-neutral-300';
           const isLast = idx === items.length - 1;
           return (
-            <li key={idx} className="relative flex items-start gap-3 pb-3 last:pb-0">
+            <li key={it.title} className="relative flex items-start gap-3 pb-3 last:pb-0">
               <div className="relative flex flex-col items-center">
-                <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${dotCls}`} />
+                <span className={`mt-1 size-2.5 shrink-0 rounded-full ${dotCls}`} />
                 {!isLast && <span className="mt-1 flex-1 w-px bg-neutral-200" style={{ minHeight: 16 }} />}
               </div>
               <div className="flex-1 min-w-0">
@@ -601,7 +603,11 @@ function TimelineSection({ t }: { t: ClaimTimeline }) {
                   <p className="text-xs text-neutral-600">by {it.who}</p>
                 )}
                 {it.when && (
-                  <p className="mt-0.5 text-[11px] uppercase tracking-section text-neutral-400">
+                  <p
+                    className="mt-0.5 text-[11px] uppercase tracking-section text-neutral-400"
+                    suppressHydrationWarning
+                  >
+                    {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; parent already suppresses hydration warning */}
                     {new Date(it.when).toLocaleString('en-GB', {
                       day: '2-digit',
                       month: 'short',

@@ -63,7 +63,7 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
           >
             {VIEW_LABELS[view]}
             {damages.filter(d => d.diagram_view === view).length > 0 && (
-              <span className="ml-1.5 inline-flex items-center justify-center w-5 h-5 rounded-full bg-red-500 text-white text-xs">
+              <span className="ml-1.5 inline-flex items-center justify-center size-5 rounded-full bg-red-500 text-white text-xs">
                 {damages.filter(d => d.diagram_view === view).length}
               </span>
             )}
@@ -78,6 +78,15 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
           viewBox="0 0 400 250"
           className="w-full cursor-crosshair"
           onClick={handleSvgClick}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onAddDamage(activeView, 0.5, 0.5);
+            }
+          }}
+          role="img"
+          tabIndex={0}
+          aria-label={`${VIEW_LABELS[activeView]} damage diagram. Press Enter to add damage at center.`}
           style={{ touchAction: 'manipulation' }}
         >
           {/* Vehicle outline based on active view */}
@@ -107,16 +116,16 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
         {/* Legend */}
         <div className="flex gap-4 justify-center mt-2 text-xs text-neutral-500">
           <span className="flex items-center gap-1">
-            <span className="w-3 h-3 rounded-full bg-green-600 inline-block" /> Pre-existing
+            <span className="size-3 rounded-full bg-green-600 inline-block" /> Pre-existing
           </span>
           <span className="flex items-center gap-1">
-            <span className="w-3 h-3 rounded-full bg-amber-600 inline-block" /> Minor
+            <span className="size-3 rounded-full bg-amber-600 inline-block" /> Minor
           </span>
           <span className="flex items-center gap-1">
-            <span className="w-3 h-3 rounded-full bg-orange-600 inline-block" /> Moderate
+            <span className="size-3 rounded-full bg-orange-600 inline-block" /> Moderate
           </span>
           <span className="flex items-center gap-1">
-            <span className="w-3 h-3 rounded-full bg-red-600 inline-block" /> Severe
+            <span className="size-3 rounded-full bg-red-600 inline-block" /> Severe
           </span>
         </div>
       </div>

@@ -91,7 +91,8 @@ function addSecurityHeaders(response: NextResponse): void {
 function checkRoleAccess(pathname: string, role: Role): boolean {
   for (const [path, allowedRoles] of Object.entries(ROLE_PROTECTED_PATHS)) {
     if (pathname === path || pathname.startsWith(`${path}/`)) {
-      return allowedRoles.includes(role);
+      // Convert to Set once per matched path for O(1) lookup
+      return new Set(allowedRoles).has(role);
     }
   }
   return true;

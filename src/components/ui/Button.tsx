@@ -1,6 +1,6 @@
 'use client';
 
-import React, { forwardRef } from 'react';
+import React from 'react';
 import { cn } from '@/lib/utils';
 import Spinner from './spinner';
 
@@ -40,6 +40,7 @@ interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>
   children?: React.ReactNode;
   className?: string;
   type?: 'button' | 'submit' | 'reset';
+  ref?: React.Ref<HTMLButtonElement>;
 }
 
 // Map legacy variants onto the canonical set. Keeping this as a pure lookup
@@ -123,22 +124,20 @@ const sizeClasses: Record<Size, string> = {
 // Tailwind arbitrary-property utilities above.
 const PRIMARY_GRADIENT = 'linear-gradient(180deg, #F6B243 0%, #F5A623 100%)';
 
-const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  {
-    variant = 'primary',
-    size = 'md',
-    loading = false,
-    disabled = false,
-    icon,
-    emphasize = false,
-    children,
-    className,
-    type = 'button',
-    style,
-    ...rest
-  },
+function Button({
+  variant = 'primary',
+  size = 'md',
+  loading = false,
+  disabled = false,
+  icon,
+  emphasize = false,
+  children,
+  className,
+  type = 'button',
+  style,
   ref,
-) {
+  ...rest
+}: ButtonProps) {
   const canonical = aliasMap[variant] ?? 'primary';
   const isDisabled = disabled || loading;
 
@@ -200,7 +199,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
       )}
     </button>
   );
-});
+}
 
 export default Button;
 export type { Variant, Size, ButtonProps };

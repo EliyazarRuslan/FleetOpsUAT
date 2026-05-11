@@ -1,0 +1,598 @@
+'use client';
+
+import { Fragment } from 'react';
+import StatusBadge from '@/components/ui/StatusBadge';
+import CapacityBar from '@/components/command-center/CapacityBar';
+import EditCell from '@/components/command-center/EditCell';
+import EditArea from '@/components/command-center/EditArea';
+import EditSelect from '@/components/command-center/EditSelect';
+import RunnerTimeline from '@/components/command-center/RunnerTimeline';
+import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
+import { jobMatchesNeedsYou, type NeedsYouCategory } from '@/components/command-center/NeedsYouStrip';
+
+import type { DetailingJob } from '../_lib/types';
+import {
+  SLOT_META,
+  STATUS_OPTIONS,
+  STATUS_LABEL,
+  STATUS_BADGE,
+  STATUS_TONE,
+  TASK_OPTIONS,
+  TASK_ROW,
+  TASK_BADGE,
+  s,
+} from '../_lib/constants';
+import PickupByCell from './PickupByCell';
+import PicCell from './PicCell';
+import FieldRow from './FieldRow';
+import NewJobForm from './NewJobForm';
+
+interface SlotMeta { key: string; label: string; maxSlots?: number }
+
+interface SlotTablePanelProps {
+  slot: SlotMeta;
+  slotIndex: number;
+  date: string;
+  jobs: DetailingJob[];
+  detail: { pics: string[] } | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  refetch: () => void;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+  expandedId: string | null;
+  setExpandedId: (id: string | null) => void;
+  addingSlot: string | null;
+  setAddingSlot: (slot: string | null) => void;
+  setCreateModalSlot: (slot: string | undefined) => void;
+  setShowCreateModal: (show: boolean) => void;
+  needsYouFilter: NeedsYouCategory | null;
+  runners: string[];
+  handleSave: (id: string, key: string, value: string) => void;
+  setSendTarget: (t: { job: DetailingJob; timeSlot: string } | null) => void;
+  setConfirmRevoke: (
+    s: { job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null,
+  ) => void;
+  invalidateDetailing: () => void;
+}
+
+/**
+ * One full time-slot panel: dark header, mobile cards, desktop table, and the
+ * expanded job-detail row when a job is selected. Rendered once per timed slot.
+ */
+// react-doctor-disable-next-line react-doctor/no-giant-component -- single-slot panel renders coupled header + cards + table + detail-row; splitting would re-duplicate job iteration logic
+export default function SlotTablePanel({
+  slot,
+  slotIndex,
+  date,
+  jobs,
+  detail,
+  isLoading,
+  isError,
+  isFetching,
+  refetch,
+  collapsed,
+  onToggleCollapse,
+  expandedId,
+  setExpandedId,
+  addingSlot,
+  setAddingSlot,
+  setCreateModalSlot,
+  setShowCreateModal,
+  needsYouFilter,
+  runners,
+  handleSave,
+  setSendTarget,
+  setConfirmRevoke,
+  invalidateDetailing,
+}: SlotTablePanelProps) {
+  const sm = slot;
+  const getFresh = useFreshRegistry();
+
+  return (
+    <div>
+      {/* Section header — dark bg, white text, collapsible */}
+      <button
+        onClick={onToggleCollapse}
+        aria-expanded={!collapsed}
+        aria-controls={`slot-panel-${sm.key}`}
+        className={`flex w-full items-center justify-between gap-3 rounded-t-md bg-[var(--color-gb-dark)] px-4 py-2.5 text-white border-b-[3px] border-[var(--color-gb-gold)] ${collapsed ? 'rounded-b-md' : ''}`}
+      >
+        <div className="flex items-center gap-3">
+          <svg className={`size-4 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+          </svg>
+          <span className="font-mono text-xs font-bold uppercase tracking-eyebrow text-[var(--color-gb-gold)]">
+            {String(slotIndex + 1).padStart(2, '0')}
+          </span>
+          <h2 className="font-display text-sm font-semibold tracking-tight">{sm.label}</h2>
+        </div>
+        <CapacityBar count={jobs.length} max={sm.maxSlots} />
+      </button>
+
+      {!collapsed && (
+        <div id={`slot-panel-${sm.key}`}>
+          {!detail && isLoading ? (
+            <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white px-4 py-3 space-y-2">
+              <div className="skeleton h-4 w-3/4" />
+              <div className="skeleton h-4 w-1/2" />
+            </div>
+          ) : !detail && isError ? (
+            <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white p-4 text-center text-sm text-neutral-500">
+              <span className="text-red-600">Failed to load</span>
+              <button
+                type="button"
+                onClick={() => refetch()}
+                disabled={isFetching}
+                className="ml-2 font-semibold text-charcoal underline underline-offset-2 hover:text-neutral-700 disabled:opacity-60"
+              >
+                {isFetching ? 'Retrying…' : 'Retry'}
+              </button>
+            </div>
+          ) : jobs.length === 0 && addingSlot !== sm.key ? (
+            <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white px-4 py-6 text-center text-sm italic text-neutral-400">
+              No jobs in this slot. Click + to add
+              <button onClick={() => setAddingSlot(sm.key)} className="ml-2 not-italic text-charcoal font-semibold hover:underline">+ Add</button>
+            </div>
+          ) : (
+            <div className="border border-t-0 border-neutral-200 rounded-b-xl overflow-x-auto bg-white">
+              {/* ── Mobile card view ── */}
+              <div className="md:hidden divide-y divide-neutral-100">
+                {/* Mobile add job button */}
+                <div className="px-4 py-2 bg-neutral-50/60 flex justify-end">
+                  <button
+                    onClick={() => { setCreateModalSlot(sm.key); setShowCreateModal(true); }}
+                    className="flex items-center gap-1.5 rounded-lg bg-charcoal px-3 py-1.5 text-xs font-semibold text-white hover:bg-neutral-700 transition-colors"
+                  >
+                    <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                    Add Job
+                  </button>
+                </div>
+                {jobs.map((j) => {
+                  const isExpanded = expandedId === j.id;
+                  const isMatch = !needsYouFilter || jobMatchesNeedsYou(j, sm.key, needsYouFilter);
+                  const freshCls = glowClass(getFresh('detailing', j.id));
+                  return (
+                    <div key={j.id} className={freshCls}>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedId(isExpanded ? null : j.id)}
+                        aria-expanded={isExpanded}
+                        className={`w-full text-left px-4 py-3 transition-colors ${
+                          needsYouFilter && !isMatch ? 'opacity-30' : ''
+                        } ${
+                          needsYouFilter && isMatch ? 'bg-red-50/40' : ''
+                        } ${TASK_ROW[s(j.taskStatus)] ?? 'hover:bg-neutral-50/50'}`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="font-bold text-charcoal text-sm">{s(j.vehicleNumber) || '—'}</p>
+                              {s(j.taskStatus) && (
+                                <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${TASK_BADGE[s(j.taskStatus)] ?? 'bg-neutral-100 text-neutral-500'}`}>
+                                  {s(j.taskStatus) === 'DONE' ? 'Done' : 'To Do'}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-neutral-500 mt-0.5 truncate">
+                              {s(j.company) || '—'}
+                              {s(j.jobPic) && <span className="text-neutral-400"> · PIC {s(j.jobPic)}</span>}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <StatusBadge tone={STATUS_TONE[j.status] ?? 'neutral'} size="sm">
+                              {STATUS_LABEL[j.status] ?? j.status.replace(/_/g, ' ')}
+                            </StatusBadge>
+                            <svg className={`size-4 text-neutral-400 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                          </div>
+                        </div>
+                        {(s(j.pickUpBy) || s(j.replacementVehicle)) && (
+                          <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                            {s(j.pickUpBy) && (
+                              <span className="inline-block rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
+                                Pickup: {s(j.pickUpBy)}
+                              </span>
+                            )}
+                            {s(j.replacementVehicle) && (
+                              <span className="inline-block rounded-full border border-sky-100 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700">
+                                Repl: {s(j.replacementVehicle)}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </button>
+
+                      {isExpanded && (
+                        <div className="bg-neutral-50/60 border-t border-neutral-100 px-4 py-3 space-y-3">
+                          <div className="grid grid-cols-2 gap-3 text-xs">
+                            <FieldRow label="Task">
+                              <select
+                                value={s(j.taskStatus)}
+                                onChange={(e) => handleSave(j.id, 'taskStatus', e.target.value)}
+                                className={`h-9 w-full rounded-lg border border-neutral-200 px-1.5 text-xs font-semibold focus:border-charcoal focus:outline-none ${TASK_BADGE[s(j.taskStatus)] ?? 'bg-neutral-50 text-neutral-400'}`}
+                              >
+                                {TASK_OPTIONS.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                ))}
+                              </select>
+                            </FieldRow>
+                            <FieldRow label="Status">
+                              <select
+                                value={j.status}
+                                onChange={(e) => handleSave(j.id, 'status', e.target.value)}
+                                className={`h-9 w-full rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${STATUS_BADGE[j.status] ?? ''}`}
+                              >
+                                {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                              </select>
+                            </FieldRow>
+                            <FieldRow label="Pick Up By">
+                              <div className="flex items-center gap-1.5">
+                                <PickupByCell value={s(j.pickUpBy)} runners={runners} jobId={j.id} onSave={handleSave} />
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); setSendTarget({ job: j, timeSlot: sm.key }); }}
+                                  disabled={!s(j.jobPic)}
+                                  title={s(j.jobPic) ? 'Send runner link via WhatsApp' : 'Assign a PIC before sending'}
+                                  aria-label={`Send runner link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                  className="interactive inline-flex h-7 shrink-0 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                  Send
+                                </button>
+                              </div>
+                            </FieldRow>
+                            <FieldRow label="Replacement">
+                              {s(j.replacementVehicle) ? (
+                                <span className="text-xs font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                              ) : (
+                                <a
+                                  href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`}
+                                  className="interactive inline-flex h-6 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+                                  title="Assign replacement vehicle"
+                                  aria-label={`Assign replacement vehicle for ${s(j.vehicleNumber) || 'job'}`}
+                                >
+                                  <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                  </svg>
+                                  Assign
+                                </a>
+                              )}
+                            </FieldRow>
+                            <div className="col-span-2">
+                              <FieldRow label="Job Scope">
+                                <EditArea value={s(j.jobScope)} jobId={j.id} field="jobScope" onSave={handleSave} />
+                              </FieldRow>
+                            </div>
+                            <FieldRow label="Vehicle Model">
+                              <EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" onSave={handleSave} />
+                            </FieldRow>
+                            <FieldRow label="Job Time">
+                              <EditCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} />
+                            </FieldRow>
+                            <FieldRow label="Username">
+                              <EditCell value={s(j.username)} jobId={j.id} field="username" onSave={handleSave} />
+                            </FieldRow>
+                            <FieldRow label="Contact">
+                              <EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" onSave={handleSave} />
+                            </FieldRow>
+                            <div className="col-span-2">
+                              <FieldRow label="Address">
+                                <EditCell value={s(j.address)} jobId={j.id} field="address" onSave={handleSave} />
+                              </FieldRow>
+                            </div>
+                            <div className="col-span-2">
+                              <FieldRow label="Remarks">
+                                <EditArea value={s(j.remarks)} jobId={j.id} field="remarks" onSave={handleSave} />
+                              </FieldRow>
+                            </div>
+                            <div className="col-span-2">
+                              <FieldRow label="Runner Progress">
+                                <RunnerTimeline jobId={j.id} />
+                              </FieldRow>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* ── Desktop table view (md+) ── */}
+              <table className="hidden md:table w-full text-xs">
+                <thead>
+                  <tr className="bg-neutral-50/80">
+                    <th className="label-th w-28 p-3 text-left">Vehicle</th>
+                    <th className="label-th w-20 p-3 text-left">Task</th>
+                    <th className="label-th p-3 text-left">Company</th>
+                    <th className="label-th hidden p-3 text-left lg:table-cell">Job Scope</th>
+                    <th className="label-th p-3 text-left">PIC</th>
+                    <th className="label-th hidden p-3 text-left lg:table-cell">Pick Up By</th>
+                    <th className="label-th hidden p-3 text-left lg:table-cell">Repl. Vehicle</th>
+                    <th className="label-th w-24 p-3 text-left">Status</th>
+                    <th className="label-th w-8 p-3 text-right">
+                      <button onClick={() => setAddingSlot(addingSlot === sm.key ? null : sm.key)} className="rounded bg-charcoal px-1.5 py-0.5 text-xs font-bold text-white hover:bg-neutral-700" title="Add job" aria-label={`Add job to ${sm.label}`}>+</button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {addingSlot === sm.key && (
+                    <NewJobForm
+                      date={date}
+                      timeSlot={sm.key}
+                      currentCount={jobs.length}
+                      maxSlots={sm.maxSlots}
+                      onClose={() => setAddingSlot(null)}
+                      onCreated={invalidateDetailing}
+                    />
+                  )}
+                  {jobs.map((j) => {
+                    const isExpanded = expandedId === j.id;
+                    const isMatch = !needsYouFilter || jobMatchesNeedsYou(j, sm.key, needsYouFilter);
+                    const freshCls = glowClass(getFresh('detailing', j.id));
+                    return (
+                      <Fragment key={j.id}>
+                        <tr
+                          className={`cursor-pointer transition-colors ${freshCls} ${
+                            needsYouFilter && !isMatch ? 'opacity-30' : ''
+                          } ${
+                            needsYouFilter && isMatch ? 'bg-red-50/40' : ''
+                          } ${TASK_ROW[s(j.taskStatus)] ?? (isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50')}`}
+                          onClick={() => setExpandedId(isExpanded ? null : j.id)}
+                        >
+                          <td className="px-3 py-2.5">
+                            <span className="flex items-center gap-1.5">
+                              <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                              <span className="text-sm font-semibold text-charcoal">{s(j.vehicleNumber) || '—'}</span>
+                            </span>
+                          </td>
+                          <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                            <select
+                              value={s(j.taskStatus)}
+                              onChange={(e) => handleSave(j.id, 'taskStatus', e.target.value)}
+                              className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-1.5 text-xs font-semibold focus:border-charcoal focus:outline-none ${TASK_BADGE[s(j.taskStatus)] ?? 'bg-neutral-50 text-neutral-400'}`}
+                            >
+                              {TASK_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="max-w-[180px] px-3 py-2.5 text-neutral-600" title={s(j.company)} onClick={(e) => e.stopPropagation()}>
+                            <EditCell value={s(j.company)} jobId={j.id} field="company" onSave={handleSave} />
+                          </td>
+                          <td className="hidden max-w-[180px] truncate px-3 py-2.5 text-sm text-neutral-600 lg:table-cell" title={s(j.jobScope)}>{s(j.jobScope) || '—'}</td>
+                          <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                            <PicCell value={s(j.jobPic)} />
+                          </td>
+                          <td className="hidden px-3 py-2.5 lg:table-cell" onClick={(e) => e.stopPropagation()}>
+                            <PickupByCell value={s(j.pickUpBy)} runners={runners} jobId={j.id} onSave={handleSave} />
+                          </td>
+                          <td className="hidden px-3 py-2.5 lg:table-cell" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex items-start gap-2">
+                              <div className="min-w-0 flex-1 leading-tight">
+                                {s(j.replacementVehicle) ? (
+                                  <>
+                                    <span className="font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                                    {s(j.replacementVehicleModel) && (
+                                      <span className="block max-w-[180px] truncate text-xs text-neutral-400" title={s(j.replacementVehicleModel)}>
+                                        {s(j.replacementVehicleModel)}
+                                      </span>
+                                    )}
+                                    {s(j.rplVehLocation) && (
+                                      <span className="block text-xs text-neutral-500">{s(j.rplVehLocation)}</span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span className="text-neutral-300">-</span>
+                                )}
+                              </div>
+                              <a
+                                href={`/replacements?assign=${encodeURIComponent(s(j.vehicleNumber))}`}
+                                className="interactive inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+                                title="Assign replacement vehicle"
+                                aria-label={`Assign replacement vehicle for ${s(j.vehicleNumber) || 'job'}`}
+                              >
+                                <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                </svg>
+                                Assign
+                              </a>
+                            </div>
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <StatusBadge tone={STATUS_TONE[j.status] ?? 'neutral'} size="sm">
+                              {STATUS_LABEL[j.status] ?? j.status.replace(/_/g, ' ')}
+                            </StatusBadge>
+                          </td>
+                          <td className="px-3 py-2.5" />
+                        </tr>
+
+                        {/* ── Expanded detail row ── */}
+                        {isExpanded && (
+                          <tr>
+                            <td colSpan={9} className="p-0" onClick={(e) => e.stopPropagation()}>
+                              <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
+                                {/* Header strip */}
+                                <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
+                                  <span className="text-sm font-bold text-charcoal">{s(j.vehicleNumber)}</span>
+                                  <span className="text-xs text-neutral-500">{s(j.vehicleModel)}</span>
+                                  <span className="text-xs text-neutral-400">|</span>
+                                  <span className="text-xs text-neutral-500">{s(j.company)}</span>
+                                  <div className="ml-auto flex items-center gap-2">
+                                    {/* Reschedule: date + slot */}
+                                    <div className="flex items-center gap-1 rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1">
+                                      <svg className="size-3.5 text-neutral-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
+                                      <input
+                                        type="date"
+                                        defaultValue={date}
+                                        onChange={(e) => { if (e.target.value && e.target.value !== date) handleSave(j.id, 'jobDate', e.target.value); }}
+                                        className="h-6 border-none bg-transparent text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 rounded w-28"
+                                        title="Move to another date"
+                                      />
+                                      <select
+                                        defaultValue={sm.key}
+                                        onChange={(e) => { if (e.target.value !== sm.key) handleSave(j.id, 'timeSlot', e.target.value); }}
+                                        className="h-6 border-none bg-transparent text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 rounded"
+                                        title="Move to another time slot"
+                                      >
+                                        {SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                                      </select>
+                                    </div>
+                                    {/* Status */}
+                                    <select
+                                      value={j.status}
+                                      onChange={(e) => handleSave(j.id, 'status', e.target.value)}
+                                      className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${STATUS_BADGE[j.status] ?? ''}`}
+                                    >
+                                      {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                                    </select>
+                                  </div>
+                                </div>
+
+                                {/* Two-column card layout */}
+                                <div className="grid gap-4 lg:grid-cols-2">
+                                  {/* Left: Job Details */}
+                                  <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                                    <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
+                                      <h4 className="text-xs font-semibold text-charcoal">Job Details</h4>
+                                    </div>
+                                    <div className="px-4 py-3 grid grid-cols-2 gap-3">
+                                      <FieldRow label="Job Type"><EditCell value={s(j.jobType)} jobId={j.id} field="jobType" onSave={handleSave} /></FieldRow>
+                                      <FieldRow label="Pitstop Order ID"><EditCell value={s(j.pitstopOrderId)} jobId={j.id} field="pitstopOrderId" onSave={handleSave} /></FieldRow>
+                                      <FieldRow label="Username"><EditCell value={s(j.username)} jobId={j.id} field="username" onSave={handleSave} /></FieldRow>
+                                      <FieldRow label="Contact"><EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" onSave={handleSave} /></FieldRow>
+                                      <FieldRow label="Vehicle Model"><EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" onSave={handleSave} /></FieldRow>
+                                      <FieldRow label="Job Time"><EditCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} /></FieldRow>
+                                      <div className="col-span-2">
+                                        <FieldRow label="Address"><EditCell value={s(j.address)} jobId={j.id} field="address" onSave={handleSave} /></FieldRow>
+                                      </div>
+                                      <div className="col-span-2">
+                                        <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Job Scope</span>
+                                        <div className="mt-0.5"><EditArea value={s(j.jobScope)} jobId={j.id} field="jobScope" onSave={handleSave} /></div>
+                                      </div>
+                                      <FieldRow label="Send To Workshop"><EditCell value={s(j.sendToWorkshop)} jobId={j.id} field="sendToWorkshop" onSave={handleSave} /></FieldRow>
+                                      <FieldRow label="Pick Up By">
+                                        <div className="flex items-center gap-2">
+                                          <span className="text-xs text-neutral-700">{s(j.pickUpBy) || <span className="text-neutral-300">-</span>}</span>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => { e.stopPropagation(); setSendTarget({ job: j, timeSlot: sm.key }); }}
+                                            disabled={!s(j.jobPic)}
+                                            title={s(j.jobPic) ? 'Send runner link via WhatsApp' : 'Assign a PIC before sending'}
+                                            aria-label={`Send runner link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                            className="interactive ml-auto inline-flex h-6 shrink-0 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
+                                          >
+                                            Send
+                                          </button>
+                                        </div>
+                                      </FieldRow>
+                                      <FieldRow label="Return By"><EditCell value={s(j.retBy)} jobId={j.id} field="retBy" onSave={handleSave} /></FieldRow>
+                                    </div>
+                                  </div>
+
+                                  {/* Right: Vehicle & Notes */}
+                                  <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                                    <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
+                                      <h4 className="text-xs font-semibold text-charcoal">Vehicle & Notes</h4>
+                                    </div>
+                                    <div className="px-4 py-3 grid grid-cols-2 gap-3">
+                                      <FieldRow label="Replacement Vehicle">
+                                        <EditSelect
+                                          value={s(j.replacementVehicle)}
+                                          jobId={j.id}
+                                          field="replacementVehicle"
+                                          options={[{ value: 'Yes', label: 'Yes' }, { value: 'No', label: 'No' }]}
+                                          onSave={handleSave}
+                                        />
+                                      </FieldRow>
+                                      <FieldRow label="Repl. Model">
+                                        <span className="text-xs text-neutral-700">
+                                          {s(j.replacementVehicleModel) || <span className="text-neutral-300">-</span>}
+                                        </span>
+                                      </FieldRow>
+                                      <FieldRow label="Back to Back"><EditCell value={s(j.backToBack)} jobId={j.id} field="backToBack" onSave={handleSave} /></FieldRow>
+                                      <FieldRow label="Repl. Location"><span className="text-xs text-neutral-700">{s(j.rplVehLocation) || <span className="text-neutral-300">-</span>}</span></FieldRow>
+                                      <FieldRow label="User Email"><EditCell value={s(j.userEmail)} jobId={j.id} field="userEmail" onSave={handleSave} /></FieldRow>
+                                      <FieldRow label="Detail ID"><EditCell value={s(j.detailId)} jobId={j.id} field="detailId" onSave={handleSave} /></FieldRow>
+                                      <div className="col-span-2">
+                                        <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Detail Link</span>
+                                        <div className="mt-0.5">
+                                          {s(j.detailLink) ? (
+                                            <a href={s(j.detailLink)} target="_blank" rel="noopener noreferrer" className="text-xs text-sky-600 underline hover:text-sky-800 break-all">{s(j.detailLink)}</a>
+                                          ) : (
+                                            <span className="text-xs text-neutral-300">-</span>
+                                          )}
+                                        </div>
+                                      </div>
+                                      <div className="col-span-2">
+                                        <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Remarks</span>
+                                        <div className="mt-0.5"><EditArea value={s(j.remarks)} jobId={j.id} field="remarks" onSave={handleSave} /></div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Runner progress — manager-side view of handoff status */}
+                                <div className="mt-4 rounded-lg border border-neutral-200 overflow-hidden">
+                                  <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200 flex items-center justify-between gap-2">
+                                    <div className="flex items-baseline gap-2 min-w-0">
+                                      <h4 className="text-xs font-semibold text-charcoal">Runner Progress</h4>
+                                      {j.latestJobRef && (
+                                        <span className="font-mono text-[11px] font-semibold tracking-wider text-neutral-500 truncate">
+                                          · {j.latestJobRef}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmRevoke({ job: j, timeSlot: sm.key, mode: 'REASSIGN' })}
+                                        disabled={!(j.activeRunnerCount && j.activeRunnerCount > 0)}
+                                        className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                        title={j.activeRunnerCount ? 'Revoke active link + assign new runner' : 'No active runner link'}
+                                        aria-label={`Reassign runner for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                      >
+                                        Reassign
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmRevoke({ job: j, timeSlot: sm.key, mode: 'CANCEL' })}
+                                        disabled={!(j.activeRunnerCount && j.activeRunnerCount > 0)}
+                                        className="interactive inline-flex h-6 items-center rounded-md border border-red-200 bg-red-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+                                        title={j.activeRunnerCount ? 'Revoke link + clear runner assignment' : 'No active runner link'}
+                                        aria-label={`Cancel runner assignment for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                      >
+                                        Cancel
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setSendTarget({ job: j, timeSlot: sm.key })}
+                                        disabled={!s(j.jobPic)}
+                                        className="interactive inline-flex h-6 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
+                                        title={s(j.jobPic) ? 'Send another runner link' : 'Assign a PIC before sending'}
+                                        aria-label={`Send new runner link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                      >
+                                        Send new link
+                                      </button>
+                                    </div>
+                                  </div>
+                                  <div className="px-4 py-3">
+                                    <RunnerTimeline jobId={j.id} />
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

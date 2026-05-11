@@ -16,7 +16,7 @@ export default function FAB({ onClick, label, icon }: FABProps) {
       style={{ bottom: 'calc(var(--mobile-nav-height) + env(safe-area-inset-bottom) + 1rem)' }}
     >
       {icon || (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
         </svg>
       )}

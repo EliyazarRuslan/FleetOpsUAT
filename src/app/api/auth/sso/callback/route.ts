@@ -4,6 +4,7 @@ import { jwtVerify } from 'jose';
 import { signToken, setTokenCookie, hashPassword } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
+import { resolvePublicAppUrl } from '@/lib/public-url';
 import type { Role } from '@/types/auth';
 
 const TENANT_ID = process.env.AZURE_AD_TENANT_ID;
@@ -48,6 +49,11 @@ interface UserRow {
   status: string;
 }
 
+// OAuth2 mandates the redirect URI be GET; the IdP redirects the user-agent here.
+// The POST fetch to the token endpoint is required (Azure AD spec) and not a CSRF
+// surface: the authorization code is single-use, tied to redirect_uri, and the
+// signed `state` JWT is verified above (verifyState) before any side effect.
+// react-doctor-disable-next-line react-doctor/nextjs-no-side-effect-in-get-handler
 export async function GET(request: NextRequest) {
   if (!TENANT_ID || !CLIENT_ID || !CLIENT_SECRET) {
     const missing = ['AZURE_AD_TENANT_ID', 'AZURE_AD_CLIENT_ID', 'AZURE_AD_CLIENT_SECRET']
@@ -64,9 +70,20 @@ export async function GET(request: NextRequest) {
   const state = await verifyState(rawState);
   const error = request.nextUrl.searchParams.get('error');
 
-  const host = request.headers.get('host') || 'localhost:4010';
-  const protocol = request.headers.get('x-forwarded-proto') || 'http';
-  const base = `${protocol}://${host}`;
+  // Build base from a trusted public URL — never from attacker-controllable
+  // Host / X-Forwarded-* headers in production. The redirect_uri sent to the IdP
+  // must match exactly what the initiation route used.
+  const base = resolvePublicAppUrl(request);
+  if (!base) {
+    console.error(
+      '[sso/callback] PUBLIC_APP_URL is not set in production; refusing to build redirect URI from request headers',
+    );
+    return NextResponse.json(
+      { success: false, error: 'SSO not configured: PUBLIC_APP_URL is required in production' },
+      { status: 500 },
+    );
+  }
+
   const dynamicRedirectUri = `${base}/api/auth/sso/callback`;
 
   if (error || !code) {
@@ -88,6 +105,8 @@ export async function GET(request: NextRequest) {
           grant_type: 'authorization_code',
           scope: 'openid profile email User.Read',
         }),
+        // OAuth token exchange uses a one-time code; responses must never be cached.
+        cache: 'no-store',
       },
     );
 
@@ -105,6 +124,8 @@ export async function GET(request: NextRequest) {
       try {
         const graphRes = await fetch('https://graph.microsoft.com/v1.0/me', {
           headers: { Authorization: `Bearer ${tokens.access_token}` },
+          // Per-user identity lookup, must not be cached server-side.
+          cache: 'no-store',
         });
         if (graphRes.ok) {
           const profile: GraphProfile = await graphRes.json();

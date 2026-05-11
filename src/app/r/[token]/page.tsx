@@ -1,5 +1,6 @@
 'use client';
 
+// react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata is defined in ./layout.tsx for this route
 import { use, useCallback, useEffect, useState } from 'react';
 import RunnerPinGate from '@/components/runner/RunnerPinGate';
 import RunnerForm, {
@@ -161,6 +162,9 @@ export default function RunnerTokenPage({
   }, [token]);
 
   useEffect(() => {
+    // Initial load + token change: load() is a stable useCallback that
+    // resolves async; setState inside is intentional for loading lifecycle.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
 
@@ -244,7 +248,7 @@ function CenteredStatus({ title, body, tone, cta, action }: CenteredStatusProps)
         <p className={`font-display text-[11px] font-bold uppercase tracking-eyebrow ${accentClass}`}>
           Goldbell · Fleet Ops
         </p>
-        <h1 className="font-display mt-3 text-2xl font-extrabold tracking-tight text-[var(--color-neutral-800)] sm:text-3xl">
+        <h1 className="font-display mt-3 text-2xl font-semibold tracking-tight text-[var(--color-neutral-800)] sm:text-3xl">
           {title}
         </h1>
         {body && <p className="mt-3 text-sm leading-relaxed text-neutral-500">{body}</p>}

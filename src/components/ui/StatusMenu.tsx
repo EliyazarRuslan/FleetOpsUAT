@@ -40,6 +40,9 @@ export default function StatusMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
 
+  // SSR-safe portal mount flag.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- intentional SSR-safe portal mount gate; server renders null, client mounts via createPortal
   useEffect(() => { setMounted(true); }, []);
 
   // Position the portaled menu flush under the trigger, clamped inside viewport.
@@ -122,7 +125,7 @@ export default function StatusMenu({
   if (isLoading) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold text-neutral-500">
-        <span className="h-3 w-3 animate-spin rounded-full border border-neutral-400 border-t-transparent" />
+        <span className="size-3 animate-spin rounded-full border border-neutral-400 border-t-transparent" />
         Saving…
       </span>
     );
@@ -145,7 +148,7 @@ export default function StatusMenu({
         className="inline-flex items-center gap-1 rounded-full hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
       >
         {trigger}
-        <svg className="h-3 w-3 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+        <svg className="size-3 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
       </button>
@@ -173,6 +176,14 @@ export default function StatusMenu({
                   setOpen(false);
                   triggerRef.current?.focus();
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelect(opt.value);
+                    setOpen(false);
+                    triggerRef.current?.focus();
+                  }
+                }}
                 onMouseEnter={() => setActiveIdx(i)}
                 className={cn(
                   'cursor-pointer px-3 py-2 text-sm flex items-center gap-2',
@@ -182,7 +193,7 @@ export default function StatusMenu({
                 )}
               >
                 {selected && (
-                  <svg className="h-3.5 w-3.5 shrink-0 text-charcoal" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                  <svg className="size-3.5 shrink-0 text-charcoal" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                   </svg>
                 )}

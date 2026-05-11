@@ -205,7 +205,7 @@ export default function ReplacementHistoryModal({ isOpen, onClose }: Props) {
       header={
         <div>
           <p className="label-section text-neutral-400">Replacement Pool</p>
-          <h2 className="text-lg font-bold text-charcoal">Replacement History</h2>
+          <h2 className="text-lg font-semibold text-charcoal">Replacement History</h2>
           <p className="text-xs text-neutral-500 mt-0.5">
             Track the full chain of replacement vehicles assigned to a customer
           </p>
@@ -215,10 +215,10 @@ export default function ReplacementHistoryModal({ isOpen, onClose }: Props) {
       <div className="px-6 py-4 space-y-4">
         {/* Search */}
         <div>
-          <label className="label-section text-neutral-400">Search by customer or vehicle</label>
+          <label htmlFor="replacement-history-search" className="label-section text-neutral-400">Search by customer or vehicle</label>
           <Input
+            id="replacement-history-search"
             type="text"
-            autoFocus
             placeholder="e.g. STARHUB LTD. or GBK7883R"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

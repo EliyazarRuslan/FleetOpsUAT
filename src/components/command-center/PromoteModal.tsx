@@ -27,7 +27,6 @@ interface Props {
  */
 export default function PromoteModal({
   vehicleNumber,
-  currentDate,
   capacityByDate,
   slotMeta,
   onClose,
@@ -46,9 +45,12 @@ export default function PromoteModal({
 
   const [date, setDate] = useState(todayIso);
   const [slot, setSlot] = useState<string | null>(null);
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    // SSR-safe portal mount flag.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
@@ -80,6 +82,9 @@ export default function PromoteModal({
     <div
       className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-16 pb-8 animate-fade-in sm:pt-24"
       onClick={onClose}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="promote-modal-title"
@@ -87,17 +92,19 @@ export default function PromoteModal({
       <div
         className="w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+        role="document"
       >
         <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-gb-dark)] px-5 py-4 text-white">
           <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
             Promote · Wait List
           </p>
-          <h2 id="promote-modal-title" className="font-display mt-1 text-xl font-extrabold tracking-tight">
+          <h2 id="promote-modal-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
             {vehicleNumber || 'Job'}
           </h2>
         </div>
 
-        <div className="space-y-5 px-5 py-5">
+        <div className="space-y-5 p-5">
           <div>
             <p className="label-section mb-2 text-[var(--color-gb-ink-soft)]">Target date</p>
             <div className="grid grid-cols-2 gap-2">

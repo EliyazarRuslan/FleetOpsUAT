@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     const ip = forwarded
       ? forwarded.split(',').pop()?.trim() || 'unknown'
       : request.headers.get('x-real-ip') || 'unknown';
-    const ipLimit = checkRateLimit(`mobile-login:ip:${ip}`);
+    const ipLimit = await checkRateLimit(`mobile-login:ip:${ip}`);
 
     if (!ipLimit.allowed) {
       return NextResponse.json(
@@ -50,7 +50,7 @@ export async function POST(request: NextRequest) {
     const { email, password } = parsed.data;
     const normalizedEmail = email.toLowerCase();
 
-    const emailLimit = checkRateLimit(`mobile-login:email:${normalizedEmail}`);
+    const emailLimit = await checkRateLimit(`mobile-login:email:${normalizedEmail}`);
     if (!emailLimit.allowed) {
       return NextResponse.json(
         { success: false, error: 'Too many login attempts for this account. Try again later.' },

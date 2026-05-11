@@ -62,5 +62,3 @@ export async function getMaxPool(): Promise<sql.ConnectionPool> {
 
   return globalForDb.maxPoolPromise;
 }
-
-export { sql };

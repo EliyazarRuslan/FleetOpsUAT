@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     });
 
     // Group by PIC
-    const byPic = new Map<string, typeof jobs>();
+    const byPic: Record<string, typeof jobs> = {};
     const unassigned: typeof jobs = [];
     for (const j of jobs) {
       const pic = j.coordinatorName ?? null;
@@ -35,8 +35,8 @@ export async function GET(request: NextRequest) {
         unassigned.push(j);
         continue;
       }
-      if (!byPic.has(pic)) byPic.set(pic, []);
-      byPic.get(pic)!.push(j);
+      if (!byPic[pic]) byPic[pic] = [];
+      byPic[pic].push(j);
     }
 
     // Incentives earned today per driver
@@ -46,18 +46,18 @@ export async function GET(request: NextRequest) {
       _sum: { amount: true },
       _count: { id: true },
     });
-    const incentiveMap = new Map(
+    const incentiveMap: Record<string, { earned: number; count: number }> = Object.fromEntries(
       todayIncentives.map((i) => [i.driverName, { earned: i._sum.amount ?? 0, count: i._count.id }]),
     );
 
-    const drivers = [...byPic.entries()]
+    const drivers = Object.entries(byPic)
       .map(([name, driverJobs]) => ({
         name,
         totalJobs: driverJobs.length,
         completed: driverJobs.filter((j) => j.status === 'COMPLETED').length,
         inProgress: driverJobs.filter((j) => j.status === 'IN_PROGRESS').length,
         pending: driverJobs.filter((j) => j.status === 'PENDING').length,
-        incentiveEarned: incentiveMap.get(name)?.earned ?? 0,
+        incentiveEarned: incentiveMap[name]?.earned ?? 0,
         jobs: driverJobs.map((j) => ({
           id: j.id,
           title: j.title,
@@ -88,7 +88,7 @@ export async function GET(request: NextRequest) {
         })),
         summary: {
           totalJobs: jobs.length,
-          totalDrivers: byPic.size,
+          totalDrivers: Object.keys(byPic).length,
           unassignedCount: unassigned.length,
           completedCount: jobs.filter((j) => j.status === 'COMPLETED').length,
         },

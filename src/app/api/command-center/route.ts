@@ -123,19 +123,19 @@ export async function GET(request: NextRequest) {
     const openBreakdowns = breakdownCases.length;
 
     // Build replacement pool summary from fleet disposition
-    const dispositionMap = new Map(
+    const dispositionMap: Record<string, number> = Object.fromEntries(
       fleetDisposition.map((d) => [d.code, d._count.id]),
     );
-    const availableCount = dispositionMap.get('AVAILABLE') ?? 0;
-    const replacementOutCount = dispositionMap.get('REPLACEMENT_OUT') ?? 0;
-    const workshopCount = dispositionMap.get('WORKSHOP') ?? 0;
-    const pendingCloseCount = dispositionMap.get('PENDING_CLOSE') ?? 0;
+    const availableCount = dispositionMap['AVAILABLE'] ?? 0;
+    const replacementOutCount = dispositionMap['REPLACEMENT_OUT'] ?? 0;
+    const workshopCount = dispositionMap['WORKSHOP'] ?? 0;
+    const pendingCloseCount = dispositionMap['PENDING_CLOSE'] ?? 0;
 
     // Also keep assignment-level counts for backward compat
-    const replacementMap = new Map(
+    const replacementMap: Record<string, number> = Object.fromEntries(
       replacementCounts.map((r) => [r.status, r._count.id]),
     );
-    const plannedReplacements = replacementMap.get('PLANNED') ?? 0;
+    const plannedReplacements = replacementMap['PLANNED'] ?? 0;
 
     // Compute servicing alert counts
     const servicingNow = new Date();
@@ -244,11 +244,12 @@ export async function GET(request: NextRequest) {
       refreshedAt: now.toISOString(),
     };
 
-    const response = NextResponse.json({ success: true, data });
     // Cache for 5s — prevents duplicate hits on browser refresh.
     // Socket events handle real-time invalidation on the client.
-    response.headers.set('Cache-Control', 'private, max-age=5');
-    return response;
+    return NextResponse.json(
+      { success: true, data },
+      { headers: { 'Cache-Control': 'private, max-age=5' } },
+    );
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json(

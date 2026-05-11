@@ -11,8 +11,8 @@
 
 import {
   createContext,
+  use,
   useCallback,
-  useContext,
   useMemo,
   useState,
   type ReactNode,
@@ -48,5 +48,5 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
 }
 
 export function useOverlay(): OverlayContextValue {
-  return useContext(OverlayContext);
+  return use(OverlayContext);
 }

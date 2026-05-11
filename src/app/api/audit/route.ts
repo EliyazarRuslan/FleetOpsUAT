@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
-import { getReadPool, sql } from '@/lib/db';
+import { getReadPool } from '@/lib/db';
+import { buildAuditWhere } from './buildWhere';
 
 export async function GET(request: NextRequest) {
   try {
@@ -8,7 +9,7 @@ export async function GET(request: NextRequest) {
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
     const url = new URL(request.url);
-    const module = url.searchParams.get('module') || '';
+    const mod = url.searchParams.get('module') || '';
     const userId = url.searchParams.get('userId') || '';
     const search = url.searchParams.get('q') || '';
     const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1'));
@@ -16,20 +17,15 @@ export async function GET(request: NextRequest) {
     const offset = (page - 1) * limit;
 
     const pool = await getReadPool();
+    const filters = { module: mod, userId, search };
+
     const req = pool.request();
-    const conditions: string[] = [];
-    let pi = 0;
-
-    if (module) { req.input(`m${pi}`, sql.VarChar(50), module); conditions.push(`module = @m${pi}`); pi++; }
-    if (userId) { req.input(`u${pi}`, sql.Int, parseInt(userId)); conditions.push(`user_id = @u${pi}`); pi++; }
-    if (search) { req.input(`q${pi}`, sql.VarChar(100), `%${search}%`); conditions.push(`(record_id LIKE @q${pi} OR summary LIKE @q${pi} OR user_name LIKE @q${pi} OR field_name LIKE @q${pi})`); pi++; }
-
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const where = buildAuditWhere(req, filters);
 
     const countReq = pool.request();
-    if (module) countReq.input('m0', sql.VarChar(50), module);
-    if (userId) countReq.input('u1', sql.Int, parseInt(userId));
-    if (search) countReq.input('q2', sql.VarChar(100), `%${search}%`);
+    // Re-run the same builder so count-query bind names match the WHERE clause
+    // it executes against. Returned WHERE is identical to `where`.
+    buildAuditWhere(countReq, filters);
 
     const [result, countResult] = await Promise.all([
       req.query(`

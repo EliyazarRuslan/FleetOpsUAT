@@ -107,7 +107,7 @@ export default function KanbanBoard({
             >
               <div className="flex min-w-0 items-center gap-2">
                 <svg
-                  className={`h-3.5 w-3.5 shrink-0 transition-transform ${isCollapsed ? '' : 'rotate-90'}`}
+                  className={`size-3.5 shrink-0 transition-transform ${isCollapsed ? '' : 'rotate-90'}`}
                   fill="none"
                   viewBox="0 0 24 24"
                   stroke="currentColor"
@@ -116,7 +116,7 @@ export default function KanbanBoard({
                 >
                   <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
                 </svg>
-                <h3 className="font-display text-sm font-extrabold tracking-tight truncate">
+                <h3 className="font-display text-sm font-semibold tracking-tight truncate">
                   {col.label}
                 </h3>
                 {col.maxSlots && (
@@ -182,7 +182,7 @@ export default function KanbanBoard({
                           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-500">
                             {j.jobPic && (
                               <span className="inline-flex items-center gap-1">
-                                <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-primary)]" />
+                                <span className="size-1.5 rounded-full bg-[var(--color-primary)]" />
                                 {j.jobPic}
                               </span>
                             )}
@@ -196,7 +196,7 @@ export default function KanbanBoard({
                             aria-hidden
                             className="pointer-events-none absolute right-2 top-1.5 text-neutral-300 opacity-0 transition-opacity group-hover:opacity-100"
                           >
-                            <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 16 16">
+                            <svg className="size-3" fill="currentColor" viewBox="0 0 16 16">
                               <path d="M7 2h2v2H7zM7 6h2v2H7zM7 10h2v2H7zM7 14h2v2H7z M4 2h2v2H4zM4 6h2v2H4zM4 10h2v2H4zM4 14h2v2H4z" />
                             </svg>
                           </span>

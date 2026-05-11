@@ -22,28 +22,6 @@ export function Skeleton({ className }: SkeletonProps) {
 
 /* ---------- Compound skeletons ---------- */
 
-interface TableSkeletonProps {
-  rows?: number;
-  cols?: number;
-}
-
-export function TableSkeleton({ rows = 8, cols = 5 }: TableSkeletonProps) {
-  return (
-    <div className="divide-y divide-neutral-100" role="status" aria-busy="true" aria-label="Loading">
-      {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="flex items-center gap-4 px-4 py-3">
-          {Array.from({ length: cols }).map((__, j) => (
-            <Skeleton
-              key={j}
-              className={cn('h-4', j === 0 ? 'w-24' : j === 1 ? 'flex-1' : 'w-20')}
-            />
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 interface CardSkeletonProps {
   count?: number;
 }
@@ -57,16 +35,6 @@ export function CardSkeleton({ count = 4 }: CardSkeletonProps) {
           <Skeleton className="h-8 w-16" />
         </div>
       ))}
-    </div>
-  );
-}
-
-export function SkeletonCard() {
-  return (
-    <div className="card p-5 space-y-3">
-      <Skeleton className="h-2.5 w-20" />
-      <Skeleton className="h-7 w-14" />
-      <Skeleton className="h-2.5 w-28" />
     </div>
   );
 }

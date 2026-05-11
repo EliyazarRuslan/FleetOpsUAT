@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from '@/components/ui/Toast';
 import { generatePin, normalizePhone } from '@/lib/runnerHelpers';
@@ -34,17 +34,23 @@ export default function SendToBreakdownRunnerModal({
   severity,
   onClose,
 }: Props) {
+  // react-doctor-disable-next-line react-doctor/prefer-useReducer -- modal form with independent slices (runner fields, link, UI flags); reducer would not improve cohesion
   const [runnerName, setRunnerName] = useState<string>('');
   const [runnerPhone, setRunnerPhone] = useState<string>('');
   const [pin, setPin] = useState<string>(() => generatePin());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
+
+  const onEscape = useEffectEvent(() => {
+    if (!submitting) onClose();
+  });
 
   useEffect(() => {
     setMounted(true);
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !submitting) onClose();
+      if (e.key === 'Escape') onEscape();
     }
     document.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;
@@ -53,7 +59,7 @@ export default function SendToBreakdownRunnerModal({
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [onClose, submitting]);
+  }, []);
 
   const phoneDigits = useMemo(() => normalizePhone(runnerPhone), [runnerPhone]);
   const pinValid = /^\d{4}$/.test(pin.trim());
@@ -115,6 +121,9 @@ export default function SendToBreakdownRunnerModal({
     <div
       className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-16 pb-8 animate-fade-in backdrop-blur-sm sm:pt-24"
       onClick={() => (submitting ? undefined : onClose())}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !submitting) onClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="send-breakdown-runner-title"
@@ -122,6 +131,8 @@ export default function SendToBreakdownRunnerModal({
       <div
         className="w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+        role="document"
       >
         {/* Red header — breakdown urgency (vs. the gold detailing header). */}
         <div className="border-b-[3px] border-[var(--color-gb-alert,#c1272d)] bg-[var(--color-charcoal,#1a1a1a)] px-5 py-4 text-white">
@@ -130,7 +141,7 @@ export default function SendToBreakdownRunnerModal({
           </p>
           <h2
             id="send-breakdown-runner-title"
-            className="font-display mt-1 text-xl font-extrabold tracking-tight"
+            className="font-display mt-1 text-xl font-semibold tracking-tight"
           >
             {vehicleNumber || 'Breakdown case'}
           </h2>
@@ -142,7 +153,7 @@ export default function SendToBreakdownRunnerModal({
           )}
         </div>
 
-        <div className="space-y-4 px-5 py-5">
+        <div className="space-y-4 p-5">
           <div>
             <label
               className="label-section mb-1 block text-[var(--color-gb-ink-soft)]"
@@ -248,7 +259,7 @@ export default function SendToBreakdownRunnerModal({
               className="interactive inline-flex items-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-40"
             >
               <svg
-                className="h-3.5 w-3.5"
+                className="size-3.5"
                 viewBox="0 0 24 24"
                 fill="currentColor"
                 aria-hidden="true"
