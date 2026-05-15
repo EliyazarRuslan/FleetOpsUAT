@@ -1,30 +1,47 @@
 /**
  * POST /api/imports/fleet-listing/run
  *
- * Sync the GBCR fleet from Maximo into the fc_fleet_listing master that
- * powers the Fleet dashboard + Fleet Listing tab + IDLE Vehicle tab.
+ * Sync the GBCR fleet from Maximo (Fabric SQL endpoint mirror of
+ * MAXDB76.dbo.asset) into the fc_fleet_listing master that powers the Fleet
+ * dashboard + Fleet Listing tab + IDLE Vehicle tab.
  *
  * Filter (mirrors the Maximo UI saved query):
- *   siteid = 'GBCR'
- *   UPPER(status) IN (LAID UP / TO BE SOLD / NOT READY / BOOKED / HIRED OUT /
- *                     IDLE / INREPLACE / PDI / WORKSHOP)
+ *   siteid='GBCR'
+ *   UPPER(status) IN ('LAID UP','TO BE SOLD','NOT READY','BOOKED','HIRED OUT',
+ *                     'IDLE','INREPLACE','PDI','WORKSHOP')
  *   gb_fixedasset <> 'NULL'
  *   gb_isfixedasset = 0
  *
- * Identity:
- *   - fc_fleet_listing.id and .vehicle_no are both keyed off
- *     gb_assetregistrationno (the real GBCR plate — 1593/1593 populated).
- *   - assetnum is *not* used as the key: most are internal Maximo ids, not
- *     plates.
+ * Identity: fc_fleet_listing.id and .vehicle_no are both keyed off
+ * gb_assetregistrationno (the GBCR plate — 1593/1593 populated, unique).
  *
- * IDLE routing:
- *   - When pluspcustomer + gb_customer are both empty/'NULL', customer_name
- *     is written as 'IDLE' so the row lands in the IDLE Vehicle tab.
- *     Otherwise the row shows up in Fleet Listing under that customer.
+ * Mapping (Maximo-owned columns, all overwritten on every sync):
+ *   vehicle_no            ← gb_assetregistrationno
+ *   customer_name         ← pluspcustomer.name | pluspcustomer | gb_customer | 'IDLE'
+ *   model                 ← gb_vehiclemodel | description | assettype
+ *   vehicle_type          ← assettype
+ *   type_of_vehicle       ← gb_vehicletype
+ *   workshop              ← gb_contractworkshopid
+ *   salesman              ← gb_salesman
+ *   reg_date              ← gb_actregdate                (YYYY-MM-DD)
+ *   reg_year              ← gb_yearmfg
+ *   contract_start_date   ← gb_extcontractstartdate      (YYYY-MM-DD)
+ *   contract_end_date     ← gb_extcontractenddate        (YYYY-MM-DD)
+ *   coe_end               ← gb_coeexpirydate             (YYYY-MM-DD)
+ *   lta_open_date         ← gb_lastinspectdate           (YYYY-MM-DD)
+ *   lta_due_date          ← gb_nextinspectdate           (YYYY-MM-DD)
+ *   last_servicing_date   ← gb_pmsstartdate              (YYYY-MM-DD)
+ *   next_servicing_date   ← gb_nextinspectdate           (YYYY-MM-DD)
+ *   with_car_track        ← 'Yes'/'No' from gb_gpsbox
+ *   age_of_vehicle        ← currentYear - gb_yearmfg
  *
- * Idempotent — re-running refreshes Maximo-managed columns and leaves any
- * coordinator-managed columns (cce_customer, backup_cce, lta_*, etc.)
- * untouched.
+ * Strict overwrite: every mapped column refreshes to the new value (or NULL
+ * when the source is null/'NULL'). Coordinator-managed columns
+ * (cce_customer, backup_cce, accident_to, towing_vendor, lta_arranged,
+ * dps_fmp, remarks_*, keys_*, etc.) are never touched.
+ *
+ * Stale wipe: rows whose id is not in the incoming plate set are deleted —
+ * the listing always equals exactly the Maximo result set.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -42,10 +59,21 @@ const MAXIMO_QUERY = `
     a.status,
     a.assettype,
     a.gb_vehiclemodel,
+    a.gb_vehicletype,
     a.gb_fixedasset,
     a.gb_currentloc,
     a.pluscphyloc,
     a.gb_contractworkshopid,
+    a.gb_salesman,
+    a.gb_actregdate,
+    a.gb_yearmfg,
+    a.gb_extcontractstartdate,
+    a.gb_extcontractenddate,
+    a.gb_coeexpirydate,
+    a.gb_lastinspectdate,
+    a.gb_nextinspectdate,
+    a.gb_pmsstartdate,
+    a.gb_gpsbox,
     a.pluspcustomer,
     a.gb_customer,
     a.gb_class,
@@ -67,10 +95,21 @@ type AssetRow = {
   status?: string | null;
   assettype?: string | null;
   gb_vehiclemodel?: string | null;
+  gb_vehicletype?: string | null;
   gb_fixedasset?: string | null;
   gb_currentloc?: string | null;
   pluscphyloc?: string | null;
   gb_contractworkshopid?: string | null;
+  gb_salesman?: string | null;
+  gb_actregdate?: Date | string | null;
+  gb_yearmfg?: string | null;
+  gb_extcontractstartdate?: Date | string | null;
+  gb_extcontractenddate?: Date | string | null;
+  gb_coeexpirydate?: Date | string | null;
+  gb_lastinspectdate?: Date | string | null;
+  gb_nextinspectdate?: Date | string | null;
+  gb_pmsstartdate?: Date | string | null;
+  gb_gpsbox?: number | string | null;
   pluspcustomer?: string | null;
   pluspcustomer_name?: string | null;
   gb_customer?: string | null;
@@ -78,11 +117,44 @@ type AssetRow = {
   gb_maingroupcode?: string | null;
 };
 
+/** Normalize text fields: trim, treat empty / 'NULL' literal as null. */
 function s(v: unknown): string | null {
   if (v === null || v === undefined) return null;
   const str = String(v).trim();
   if (str === '' || str.toUpperCase() === 'NULL') return null;
   return str;
+}
+
+/** Convert a Maximo timestamp / string to an ISO 'YYYY-MM-DD' or null. */
+function toIsoDate(v: unknown): string | null {
+  if (v === null || v === undefined) return null;
+  if (v instanceof Date) {
+    if (Number.isNaN(v.getTime())) return null;
+    return v.toISOString().slice(0, 10);
+  }
+  const str = String(v).trim();
+  if (str === '' || str.toUpperCase() === 'NULL') return null;
+  const d = new Date(str);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toISOString().slice(0, 10);
+}
+
+/** Maximo boolean: 1/0/short → 'Yes'/'No'/null. */
+function yesNo(v: unknown): string | null {
+  if (v === null || v === undefined) return null;
+  const n = typeof v === 'number' ? v : parseInt(String(v), 10);
+  if (Number.isNaN(n)) return null;
+  return n > 0 ? 'Yes' : 'No';
+}
+
+/** Compute age in whole years from a manufacture-year string. */
+function ageFromYear(yearStr: string | null): string | null {
+  if (!yearStr) return null;
+  const y = parseInt(yearStr, 10);
+  if (Number.isNaN(y) || y < 1900 || y > 9999) return null;
+  const age = new Date().getUTCFullYear() - y;
+  if (age < 0) return null;
+  return String(age);
 }
 
 export async function POST(request: NextRequest) {
@@ -113,8 +185,7 @@ export async function POST(request: NextRequest) {
 
     // Collect the incoming plate set first so we can wipe stale rows in one
     // statement at the end. "Replace" semantics: the post-sync table size
-    // must equal the Maximo result set — no left-over Excel-imported rows
-    // or rows that have since dropped out of the GBCR filter.
+    // must equal the Maximo result set.
     const incomingPlates = new Set<string>();
 
     let created = 0;
@@ -126,9 +197,6 @@ export async function POST(request: NextRequest) {
 
     for (const r of rows) {
       try {
-        // gb_assetregistrationno is the plate. Used as both PK (id) and
-        // display vehicle_no to keep the listing keyed off the human-readable
-        // plate.
         const plate = s(r.gb_assetregistrationno);
         if (!plate) {
           skipped++;
@@ -136,9 +204,6 @@ export async function POST(request: NextRequest) {
         }
         incomingPlates.add(plate);
 
-        // Prefer the human-readable customer name (joined from pluspcustomer)
-        // over the raw code. Fall back to the code, then gb_customer free-text,
-        // then 'IDLE' when nothing is tagged.
         const customerName =
           s(r.pluspcustomer_name) ??
           s(r.pluspcustomer) ??
@@ -147,30 +212,95 @@ export async function POST(request: NextRequest) {
         if (customerName === 'IDLE') idleCount++;
 
         const model =
-          s(r.gb_vehiclemodel) ?? s(r.description) ?? s(r.assettype) ?? 'Unknown';
-        const vehicleType = s(r.assettype);
+          s(r.gb_vehiclemodel) ??
+          s(r.description) ??
+          s(r.assettype) ??
+          'Unknown';
+        const regYear = s(r.gb_yearmfg);
 
-        // Upsert keyed by id (plate). We use MERGE so Maximo-owned columns
-        // refresh on update while coordinator-managed columns
-        // (cce_customer, lta_open_date, remarks_*, etc.) are left intact.
+        // Strict overwrite — every mapped column refreshes, NULLing the
+        // target when the Maximo source is null/'NULL'.
+        const data = {
+          vehicle_no: plate,
+          customer_name: customerName,
+          model,
+          vehicle_type: s(r.assettype),
+          type_of_vehicle: s(r.gb_vehicletype),
+          workshop: s(r.gb_contractworkshopid),
+          salesman: s(r.gb_salesman),
+          reg_date: toIsoDate(r.gb_actregdate),
+          reg_year: regYear,
+          contract_start_date: toIsoDate(r.gb_extcontractstartdate),
+          contract_end_date: toIsoDate(r.gb_extcontractenddate),
+          coe_end: toIsoDate(r.gb_coeexpirydate),
+          lta_open_date: toIsoDate(r.gb_lastinspectdate),
+          lta_due_date: toIsoDate(r.gb_nextinspectdate),
+          last_servicing_date: toIsoDate(r.gb_pmsstartdate),
+          next_servicing_date: toIsoDate(r.gb_nextinspectdate),
+          with_car_track: yesNo(r.gb_gpsbox),
+          age_of_vehicle: ageFromYear(regYear),
+        };
+
         const merge = await localPool.request()
           .input('id', sql.NVarChar(100), plate)
-          .input('vehicle_no', sql.NVarChar(50), plate)
-          .input('customer_name', sql.NVarChar(500), customerName)
-          .input('model', sql.NVarChar(255), model)
-          .input('vehicle_type', sql.NVarChar(50), vehicleType)
+          .input('vehicle_no', sql.NVarChar(50), data.vehicle_no)
+          .input('customer_name', sql.NVarChar(500), data.customer_name)
+          .input('model', sql.NVarChar(255), data.model)
+          .input('vehicle_type', sql.NVarChar(50), data.vehicle_type)
+          .input('type_of_vehicle', sql.NVarChar(100), data.type_of_vehicle)
+          .input('workshop', sql.NVarChar(255), data.workshop)
+          .input('salesman', sql.NVarChar(100), data.salesman)
+          .input('reg_date', sql.NVarChar(100), data.reg_date)
+          .input('reg_year', sql.NVarChar(10), data.reg_year)
+          .input('contract_start_date', sql.NVarChar(100), data.contract_start_date)
+          .input('contract_end_date', sql.NVarChar(100), data.contract_end_date)
+          .input('coe_end', sql.NVarChar(100), data.coe_end)
+          .input('lta_open_date', sql.NVarChar(100), data.lta_open_date)
+          .input('lta_due_date', sql.NVarChar(100), data.lta_due_date)
+          .input('last_servicing_date', sql.NVarChar(100), data.last_servicing_date)
+          .input('next_servicing_date', sql.NVarChar(100), data.next_servicing_date)
+          .input('with_car_track', sql.NVarChar(200), data.with_car_track)
+          .input('age_of_vehicle', sql.NVarChar(50), data.age_of_vehicle)
           .query(`
             MERGE fc_fleet_listing AS t
             USING (VALUES (@id)) AS src(id) ON t.id = src.id
             WHEN MATCHED THEN UPDATE SET
-              vehicle_no     = @vehicle_no,
-              customer_name  = @customer_name,
-              model          = @model,
-              vehicle_type   = @vehicle_type,
-              updated_at     = SYSUTCDATETIME()
+              vehicle_no           = @vehicle_no,
+              customer_name        = @customer_name,
+              model                = @model,
+              vehicle_type         = @vehicle_type,
+              type_of_vehicle      = @type_of_vehicle,
+              workshop             = @workshop,
+              salesman             = @salesman,
+              reg_date             = @reg_date,
+              reg_year             = @reg_year,
+              contract_start_date  = @contract_start_date,
+              contract_end_date    = @contract_end_date,
+              coe_end              = @coe_end,
+              lta_open_date        = @lta_open_date,
+              lta_due_date         = @lta_due_date,
+              last_servicing_date  = @last_servicing_date,
+              next_servicing_date  = @next_servicing_date,
+              with_car_track       = @with_car_track,
+              age_of_vehicle       = @age_of_vehicle,
+              updated_at           = SYSUTCDATETIME()
             WHEN NOT MATCHED THEN
-              INSERT (id, vehicle_no, customer_name, model, vehicle_type, created_at, updated_at)
-              VALUES (@id, @vehicle_no, @customer_name, @model, @vehicle_type, SYSUTCDATETIME(), SYSUTCDATETIME())
+              INSERT (
+                id, vehicle_no, customer_name, model, vehicle_type, type_of_vehicle,
+                workshop, salesman, reg_date, reg_year,
+                contract_start_date, contract_end_date, coe_end,
+                lta_open_date, lta_due_date, last_servicing_date, next_servicing_date,
+                with_car_track, age_of_vehicle,
+                created_at, updated_at
+              )
+              VALUES (
+                @id, @vehicle_no, @customer_name, @model, @vehicle_type, @type_of_vehicle,
+                @workshop, @salesman, @reg_date, @reg_year,
+                @contract_start_date, @contract_end_date, @coe_end,
+                @lta_open_date, @lta_due_date, @last_servicing_date, @next_servicing_date,
+                @with_car_track, @age_of_vehicle,
+                SYSUTCDATETIME(), SYSUTCDATETIME()
+              )
             OUTPUT $action AS action;
           `);
 
@@ -189,10 +319,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 3. Wipe rows that no longer appear in the Maximo result set. Pass the
-    //    plate set as a single JSON parameter and let SQL Server unpack it
-    //    with OPENJSON — avoids mssql's flaky temp-table-inside-transaction
-    //    bulk insert path and stays well under the 2100-parameter cap.
+    // 3. Wipe rows that no longer appear in the Maximo result set. OPENJSON
+    //    keeps it a single round trip + a single parameter.
     if (incomingPlates.size > 0) {
       try {
         const platesJson = JSON.stringify(Array.from(incomingPlates));
