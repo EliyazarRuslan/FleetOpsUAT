@@ -35,26 +35,28 @@ import { getPool } from '@/lib/db';
 
 const MAXIMO_QUERY = `
   SELECT
-    assetnum,
-    gb_assetregistrationno,
-    gb_registrationno,
-    description,
-    status,
-    assettype,
-    gb_vehiclemodel,
-    gb_fixedasset,
-    gb_currentloc,
-    pluscphyloc,
-    gb_contractworkshopid,
-    pluspcustomer,
-    gb_customer,
-    gb_class,
-    gb_maingroupcode
-  FROM asset
-  WHERE siteid = 'GBCR'
-    AND UPPER(status) IN ('LAID UP','TO BE SOLD','NOT READY','BOOKED','HIRED OUT','IDLE','INREPLACE','PDI','WORKSHOP')
-    AND gb_fixedasset <> 'NULL'
-    AND gb_isfixedasset = 0
+    a.assetnum,
+    a.gb_assetregistrationno,
+    a.gb_registrationno,
+    a.description,
+    a.status,
+    a.assettype,
+    a.gb_vehiclemodel,
+    a.gb_fixedasset,
+    a.gb_currentloc,
+    a.pluscphyloc,
+    a.gb_contractworkshopid,
+    a.pluspcustomer,
+    a.gb_customer,
+    a.gb_class,
+    a.gb_maingroupcode,
+    c.name AS pluspcustomer_name
+  FROM asset a
+  LEFT JOIN pluspcustomer c ON c.customer = a.pluspcustomer
+  WHERE a.siteid = 'GBCR'
+    AND UPPER(a.status) IN ('LAID UP','TO BE SOLD','NOT READY','BOOKED','HIRED OUT','IDLE','INREPLACE','PDI','WORKSHOP')
+    AND a.gb_fixedasset <> 'NULL'
+    AND a.gb_isfixedasset = 0
 `;
 
 type AssetRow = {
@@ -70,6 +72,7 @@ type AssetRow = {
   pluscphyloc?: string | null;
   gb_contractworkshopid?: string | null;
   pluspcustomer?: string | null;
+  pluspcustomer_name?: string | null;
   gb_customer?: string | null;
   gb_class?: string | null;
   gb_maingroupcode?: string | null;
@@ -133,8 +136,14 @@ export async function POST(request: NextRequest) {
         }
         incomingPlates.add(plate);
 
-        const customer = s(r.pluspcustomer) ?? s(r.gb_customer);
-        const customerName = customer ?? 'IDLE';
+        // Prefer the human-readable customer name (joined from pluspcustomer)
+        // over the raw code. Fall back to the code, then gb_customer free-text,
+        // then 'IDLE' when nothing is tagged.
+        const customerName =
+          s(r.pluspcustomer_name) ??
+          s(r.pluspcustomer) ??
+          s(r.gb_customer) ??
+          'IDLE';
         if (customerName === 'IDLE') idleCount++;
 
         const model =
