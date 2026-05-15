@@ -108,10 +108,17 @@ export async function POST(request: NextRequest) {
     // 2. Upsert each row into the local fc_fleet_listing master.
     const localPool = await getPool();
 
+    // Collect the incoming plate set first so we can wipe stale rows in one
+    // statement at the end. "Replace" semantics: the post-sync table size
+    // must equal the Maximo result set — no left-over Excel-imported rows
+    // or rows that have since dropped out of the GBCR filter.
+    const incomingPlates = new Set<string>();
+
     let created = 0;
     let updated = 0;
     let skipped = 0;
     let idleCount = 0;
+    let deletedStale = 0;
     const errors: string[] = [];
 
     for (const r of rows) {
@@ -124,6 +131,7 @@ export async function POST(request: NextRequest) {
           skipped++;
           continue;
         }
+        incomingPlates.add(plate);
 
         const customer = s(r.pluspcustomer) ?? s(r.gb_customer);
         const customerName = customer ?? 'IDLE';
@@ -172,6 +180,46 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // 3. Wipe rows that no longer appear in the Maximo result set. Staged via
+    //    a temp table because IN-lists over a few thousand elements don't
+    //    perform well on SQL Server and we'd rather not generate one giant
+    //    parameter set.
+    if (incomingPlates.size > 0) {
+      const tx = localPool.transaction();
+      await tx.begin();
+      try {
+        await tx.request().query(`
+          IF OBJECT_ID('tempdb..#incoming_plates') IS NOT NULL DROP TABLE #incoming_plates;
+          CREATE TABLE #incoming_plates (id NVARCHAR(100) PRIMARY KEY);
+        `);
+
+        // Bulk-insert plates in batches of 500.
+        const plates = Array.from(incomingPlates);
+        const batchSize = 500;
+        for (let i = 0; i < plates.length; i += batchSize) {
+          const batch = plates.slice(i, i + batchSize);
+          const tvp = new sql.Table('#incoming_plates');
+          tvp.create = false;
+          tvp.columns.add('id', sql.NVarChar(100), { nullable: false });
+          for (const p of batch) tvp.rows.add(p);
+          await tx.request().bulk(tvp);
+        }
+
+        const del = await tx.request().query(`
+          DELETE FROM fc_fleet_listing
+          WHERE id NOT IN (SELECT id FROM #incoming_plates);
+        `);
+        deletedStale = (del.rowsAffected?.[0] as number | undefined) ?? 0;
+
+        await tx.commit();
+      } catch (e) {
+        await tx.rollback().catch(() => {});
+        const msg = e instanceof Error ? e.message : String(e);
+        console.warn('[fleet-listing-import] stale wipe failed:', msg);
+        errors.push(`stale wipe failed: ${msg}`);
+      }
+    }
+
     const elapsedMs = Date.now() - startedAt;
 
     return NextResponse.json({
@@ -182,6 +230,7 @@ export async function POST(request: NextRequest) {
         updated,
         skipped,
         idle: idleCount,
+        deletedStale,
         errors: errors.slice(0, 20),
         elapsedMs,
       },
