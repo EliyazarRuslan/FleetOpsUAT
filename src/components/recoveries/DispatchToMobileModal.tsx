@@ -15,6 +15,7 @@ interface MobileUser {
 }
 
 interface Props {
+  /** Source case id — kept on the prop surface so call sites stay symmetrical with other modals; not read here. */
   caseId: string;
   /** Backend path to POST {mobileUserId} to. */
   dispatchPath: string;
@@ -50,7 +51,6 @@ interface DispatchResponse {
  * dispatcher knows to provision a web account first.
  */
 export default function DispatchToMobileModal({
-  caseId,
   dispatchPath,
   vehicleNumber,
   title = 'Dispatch to Mobile App',
@@ -66,6 +66,7 @@ export default function DispatchToMobileModal({
   });
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mounted IS read in render via `if (!mounted) return null`; SSR-safe portal gate
     setMounted(true);
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onEscape();
@@ -77,7 +78,7 @@ export default function DispatchToMobileModal({
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [onEscape]);
+  }, []);
 
   const { data, isLoading, error: loadError } = useQuery({
     queryKey: ['mobile-users'],

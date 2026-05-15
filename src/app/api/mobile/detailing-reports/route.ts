@@ -97,7 +97,7 @@ export async function POST(request: NextRequest) {
     // Idempotency — same clientReportId from this user → return existing row.
     if (data.clientReportId) {
       const existing = await db.detailingReport.findFirst({
-        where: { mobileUserId: mobileUser.sub, clientReportId: data.clientReportId },
+        where: { mobileUserId: mobileUser.id, clientReportId: data.clientReportId },
         select: { id: true },
       });
       if (existing) {
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest) {
     const report = await db.detailingReport.create({
       data: {
         detailingJobId: data.detailingJobId,
-        mobileUserId: mobileUser.sub,
+        mobileUserId: mobileUser.id,
         clientReportId: data.clientReportId,
         detailNo: data.detailNo,
         vehicleNumber: data.vehicleNumber,
@@ -147,7 +147,7 @@ export async function POST(request: NextRequest) {
         where: {
           caseType: 'DETAILING',
           caseId: data.detailingJobId,
-          mobileUserId: mobileUser.sub,
+          mobileUserId: mobileUser.id,
           status: 'DISPATCHED',
         },
         data: {

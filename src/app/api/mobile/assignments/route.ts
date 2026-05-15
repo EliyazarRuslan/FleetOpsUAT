@@ -116,7 +116,7 @@ export async function GET(request: NextRequest) {
     // ── 2. Detailing dispatches via fc_mobile_dispatches ─────────────────
     const dispatches = await db.mobileDispatch.findMany({
       where: {
-        mobileUserId: mobileUser.sub,
+        mobileUserId: mobileUser.id,
         caseType: 'DETAILING',
         status: 'DISPATCHED',
       },
