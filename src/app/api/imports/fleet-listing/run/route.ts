@@ -159,6 +159,13 @@ function ageFromYear(yearStr: string | null): string | null {
   return String(age);
 }
 
+/** Pull the leading 4-digit year out of a free-text Maximo field. */
+function extractYear(raw: string | null): string | null {
+  if (!raw) return null;
+  const match = raw.match(/\b(19|20)\d{2}\b/);
+  return match ? match[0] : null;
+}
+
 export async function POST(request: NextRequest) {
   const user = await getUserFromRequest(request);
   if (!user) {
@@ -218,7 +225,10 @@ export async function POST(request: NextRequest) {
           s(r.description) ??
           s(r.assettype) ??
           'Unknown';
-        const regYear = s(r.gb_yearmfg);
+        // gb_yearmfg is sometimes a 4-digit year, sometimes a full date or
+        // free-form string. Normalize to just "YYYY" so the NVarChar(10)
+        // column never overflows.
+        const regYear = extractYear(s(r.gb_yearmfg));
 
         // Strict overwrite — every mapped column refreshes, NULLing the
         // target when the Maximo source is null/'NULL'.
