@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Tailwind v4 dark-mode trigger. Enable the `dark:` prefix when the document
+   carries `data-theme="dark"` on <html>. The ThemeProvider sets this attribute
+   based on the user's saved preference or system preference. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
   /* =====================================================================
      GBCR CRM — Industrial-Luxury design system (pure spec).
@@ -130,6 +135,93 @@
 @media (min-width: 1024px) {
   :root {
     --floating-bubble-gap: 1.5rem;
+  }
+}
+
+/* =====================================================================
+   Dark theme — opt-in via [data-theme="dark"] on <html>.
+   Strategy: keep the gold primary identical (it works on both surfaces).
+   Invert the neutral ramp so backgrounds become charcoal-leaning and text
+   becomes cream-leaning. Semantic status colors get desaturated dark
+   variants so they still feel alive without screaming.
+   ===================================================================== */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --color-cream: #14141A;             /* page bg flip */
+  --color-surface: #14141A;
+  --color-surface-raised: #1C1C24;    /* card bg */
+  --color-warm-border: #2A2A33;
+  --color-muted-bg: #1A1A22;
+
+  /* Neutrals — inverted ramp */
+  --color-neutral-50:  #1A1A22;
+  --color-neutral-100: #1C1C24;
+  --color-neutral-200: #2A2A33;
+  --color-neutral-300: #3A3A44;
+  --color-neutral-400: #5B5B66;
+  --color-neutral-500: #8C8C99;
+  --color-neutral-600: #B0B0BB;
+  --color-neutral-700: #D0D0D8;
+  --color-neutral-800: #ECECF0;
+  --color-neutral-900: #F8F8FA;
+
+  /* Foreground charcoal aliases — flip so text on cards stays readable. */
+  --color-charcoal: #ECECF0;
+  --color-charcoal-light: #D0D0D8;
+  --color-charcoal-dark: #F8F8FA;
+
+  /* Sidebar — already dark in light theme; lift slightly so it doesn't merge
+     into the page bg. */
+  --color-sidebar: #0E0E14;
+  --color-sidebar-bg: #0E0E14;
+  --color-sidebar-hover: #1F1F28;
+  /* Keep gold active state — same primary token. */
+
+  /* Primary gold accessible variant needs to flip on dark surfaces so
+     contrast stays AA. */
+  --color-primary-accessible: #F5A623;
+  --color-primary-accessible-hover: #F6B243;
+  --color-primary-50: #2A2117;        /* faint gold wash for hovered chips */
+  --color-primary-100: #3D2F1F;
+
+  /* Status chips — soft backgrounds need darker bases on a dark page. */
+  --status-success-bg: #0F2E1F;
+  --status-success-fg: #4ADE80;
+  --status-warning-bg: #2E2410;
+  --status-warning-fg: #FBBF24;
+  --status-danger-bg: #2E1212;
+  --status-danger-fg: #F87171;
+  --status-info-bg: #0F1A2E;
+  --status-info-fg: #60A5FA;
+  --status-neutral-bg: #1F1F28;
+  --status-neutral-fg: #B0B0BB;
+
+  /* Legacy gb-* aliases used by table headers + canvas. */
+  --color-gb-surface: #14141A;
+  --color-gb-divider: #2A2A33;
+  --color-gb-border-mid: #2A2A33;
+  --color-gb-canvas: #1C1C24;
+  --color-gb-alert-soft: #2E1212;
+  --color-gb-ok-soft: #0F2E1F;
+
+  /* GBCR sub-grid (light gold band header → muted dark band in dark mode). */
+  --gbcr-table-header-bg: linear-gradient(180deg, #2A2117 0%, #3D2F1F 50%, #4A3826 100%);
+  --gbcr-table-header-text: #F5A623;
+  --gbcr-table-header-border: #5C4730;
+  --gbcr-subgrid-thead-bg: #1A1A22;
+  --gbcr-subgrid-thead-text: #8C8C99;
+  --gbcr-subgrid-thead-border: #2A2A33;
+  --gbcr-subgrid-thead-hover: #1F1F28;
+}
+
+/* Honor system preference when the user hasn't picked explicitly — the
+   ThemeProvider stamps data-theme on first paint so this only kicks in if
+   JS is disabled. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) {
+    color-scheme: dark;
   }
 }
 

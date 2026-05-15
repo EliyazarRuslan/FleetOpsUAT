@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import MobileNav from './MobileNav';
 import { NAV_ITEMS } from './NavItems';
 import { useOverlay } from '@/components/providers/OverlayProvider';
+import ThemeToggle from '@/components/theme/ThemeToggle';
 import type { Role } from '@/types/auth';
 
 interface HeaderProps {
@@ -93,7 +94,10 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
           <h2 className="font-display text-base font-semibold tracking-tight text-charcoal">{title}</h2>
         </div>
 
-        <div className="relative">
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+
+          <div className="relative">
           <button
             onClick={toggleMenu}
             aria-label="Account menu"
@@ -135,6 +139,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
               </div>
             </>
           )}
+          </div>
         </div>
       </header>
 
