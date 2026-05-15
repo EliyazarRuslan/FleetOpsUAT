@@ -59,7 +59,6 @@ const MAXIMO_QUERY = `
     a.status,
     a.assettype,
     a.gb_vehiclemodel,
-    a.gb_vehicletype,
     a.gb_fixedasset,
     a.gb_currentloc,
     a.pluscphyloc,
@@ -94,7 +93,6 @@ type AssetRow = {
   status?: string | null;
   assettype?: string | null;
   gb_vehiclemodel?: string | null;
-  gb_vehicletype?: string | null;
   gb_fixedasset?: string | null;
   gb_currentloc?: string | null;
   pluscphyloc?: string | null;
@@ -223,7 +221,7 @@ export async function POST(request: NextRequest) {
           customer_name: customerName,
           model,
           vehicle_type: s(r.assettype),
-          type_of_vehicle: s(r.gb_vehicletype),
+          type_of_vehicle: null, // gb_vehicletype not exposed by Fabric mirror
           workshop: s(r.gb_contractworkshopid),
           salesman: s(r.gb_salesman),
           reg_date: toIsoDate(r.gb_actregdate),
