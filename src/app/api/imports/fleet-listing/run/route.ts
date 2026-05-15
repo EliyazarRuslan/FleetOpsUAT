@@ -76,9 +76,15 @@ const MAXIMO_QUERY = `
     a.gb_customer,
     a.gb_class,
     a.gb_maingroupcode,
-    c.name AS pluspcustomer_name
+    -- Scalar subquery: pluspcustomer is NOT unique on `customer` (it carries
+    -- one row per revision/site combination), so a plain JOIN would multiply
+    -- the asset rows. TOP 1 keeps the count honest at 1 row per asset.
+    (
+      SELECT TOP 1 c.name
+      FROM pluspcustomer c
+      WHERE c.customer = a.pluspcustomer
+    ) AS pluspcustomer_name
   FROM asset a
-  LEFT JOIN pluspcustomer c ON c.customer = a.pluspcustomer
   WHERE a.siteid = 'GBCR'
     AND UPPER(a.status) IN ('LAID UP','TO BE SOLD','NOT READY','BOOKED','HIRED OUT','IDLE','INREPLACE','PDI','WORKSHOP')
     AND a.gb_fixedasset <> 'NULL'
