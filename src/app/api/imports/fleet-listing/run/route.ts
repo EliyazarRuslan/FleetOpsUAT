@@ -1,34 +1,46 @@
 /**
  * POST /api/imports/fleet-listing/run
  *
- * Pull the GBCR fleet from Maximo (Fabric SQL endpoint mirror of MAXDB76.dbo.asset)
- * and upsert each vehicle into the local `vehicles` table.
+ * Sync the GBCR fleet from Maximo into the fc_fleet_listing master that
+ * powers the Fleet dashboard + Fleet Listing tab + IDLE Vehicle tab.
  *
- * Filter (matches the Maximo UI saved query for "active GBCR fleet"):
+ * Filter (mirrors the Maximo UI saved query):
  *   siteid = 'GBCR'
  *   UPPER(status) IN (LAID UP / TO BE SOLD / NOT READY / BOOKED / HIRED OUT /
  *                     IDLE / INREPLACE / PDI / WORKSHOP)
- *   gb_fixedasset <> 'NULL'          — has a Fixed Asset ID populated
- *   gb_isfixedasset = 0              — operating rental vehicle (not capitalized)
+ *   gb_fixedasset <> 'NULL'
+ *   gb_isfixedasset = 0
  *
- * Expected row count: ~1593 as of 2026-05-15.
+ * Identity:
+ *   - fc_fleet_listing.id and .vehicle_no are both keyed off
+ *     gb_assetregistrationno (the real GBCR plate — 1593/1593 populated).
+ *   - assetnum is *not* used as the key: most are internal Maximo ids, not
+ *     plates.
  *
- * Idempotent — re-running just refreshes existing rows.
- * Restricted to super_admin since it touches the fleet master.
+ * IDLE routing:
+ *   - When pluspcustomer + gb_customer are both empty/'NULL', customer_name
+ *     is written as 'IDLE' so the row lands in the IDLE Vehicle tab.
+ *     Otherwise the row shows up in Fleet Listing under that customer.
+ *
+ * Idempotent — re-running refreshes Maximo-managed columns and leaves any
+ * coordinator-managed columns (cce_customer, backup_cce, lta_*, etc.)
+ * untouched.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import sql from 'mssql';
 import { getUserFromRequest } from '@/lib/auth';
 import { getMaxPool } from '@/lib/maxdb';
-import { db } from '@/server/db';
+import { getPool } from '@/lib/db';
 
 const MAXIMO_QUERY = `
   SELECT
     assetnum,
+    gb_assetregistrationno,
+    gb_registrationno,
     description,
     status,
     assettype,
-    gb_registrationno,
     gb_vehiclemodel,
     gb_fixedasset,
     gb_currentloc,
@@ -47,10 +59,11 @@ const MAXIMO_QUERY = `
 
 type AssetRow = {
   assetnum?: string | null;
+  gb_assetregistrationno?: string | null;
+  gb_registrationno?: string | null;
   description?: string | null;
   status?: string | null;
   assettype?: string | null;
-  gb_registrationno?: string | null;
   gb_vehiclemodel?: string | null;
   gb_fixedasset?: string | null;
   gb_currentloc?: string | null;
@@ -87,57 +100,71 @@ export async function POST(request: NextRequest) {
   const startedAt = Date.now();
 
   try {
-    const pool = await getMaxPool();
-    const result = await pool.request().query(MAXIMO_QUERY);
+    // 1. Pull from Maximo (Fabric SQL endpoint mirror).
+    const maxPool = await getMaxPool();
+    const result = await maxPool.request().query(MAXIMO_QUERY);
     const rows = result.recordset as AssetRow[];
+
+    // 2. Upsert each row into the local fc_fleet_listing master.
+    const localPool = await getPool();
 
     let created = 0;
     let updated = 0;
     let skipped = 0;
+    let idleCount = 0;
     const errors: string[] = [];
 
     for (const r of rows) {
       try {
-        // Vehicle number: prefer the explicit registration number; fall back
-        // to description / assetnum so we never lose a record to a missing
-        // plate field.
-        const vehicleNumber =
-          s(r.gb_registrationno) ?? s(r.description) ?? s(r.assetnum);
-        if (!vehicleNumber) {
+        // gb_assetregistrationno is the plate. Used as both PK (id) and
+        // display vehicle_no to keep the listing keyed off the human-readable
+        // plate.
+        const plate = s(r.gb_assetregistrationno);
+        if (!plate) {
           skipped++;
           continue;
         }
 
-        const data = {
-          externalId: s(r.assetnum),
-          model:
-            s(r.gb_vehiclemodel) ??
-            s(r.description) ??
-            s(r.assettype) ??
-            'Unknown',
-          vehicleType: s(r.assettype),
-          vehicleClass: s(r.gb_class) ?? s(r.gb_maingroupcode),
-          location: s(r.gb_currentloc) ?? s(r.pluscphyloc),
-          workshopPreference: s(r.gb_contractworkshopid),
-          customerName: s(r.pluspcustomer) ?? s(r.gb_customer),
-          fleetSource: 'MAXIMO',
-          masterSyncedAt: new Date(),
-        };
+        const customer = s(r.pluspcustomer) ?? s(r.gb_customer);
+        const customerName = customer ?? 'IDLE';
+        if (customerName === 'IDLE') idleCount++;
 
-        const existing = await db.vehicle.findUnique({
-          where: { vehicleNumber },
-          select: { id: true },
-        });
+        const model =
+          s(r.gb_vehiclemodel) ?? s(r.description) ?? s(r.assettype) ?? 'Unknown';
+        const vehicleType = s(r.assettype);
 
-        if (existing) {
-          await db.vehicle.update({ where: { vehicleNumber }, data });
-          updated++;
-        } else {
-          await db.vehicle.create({ data: { ...data, vehicleNumber } });
+        // Upsert keyed by id (plate). We use MERGE so Maximo-owned columns
+        // refresh on update while coordinator-managed columns
+        // (cce_customer, lta_open_date, remarks_*, etc.) are left intact.
+        const merge = await localPool.request()
+          .input('id', sql.NVarChar(100), plate)
+          .input('vehicle_no', sql.NVarChar(50), plate)
+          .input('customer_name', sql.NVarChar(500), customerName)
+          .input('model', sql.NVarChar(255), model)
+          .input('vehicle_type', sql.NVarChar(50), vehicleType)
+          .query(`
+            MERGE fc_fleet_listing AS t
+            USING (VALUES (@id)) AS src(id) ON t.id = src.id
+            WHEN MATCHED THEN UPDATE SET
+              vehicle_no     = @vehicle_no,
+              customer_name  = @customer_name,
+              model          = @model,
+              vehicle_type   = @vehicle_type,
+              updated_at     = SYSUTCDATETIME()
+            WHEN NOT MATCHED THEN
+              INSERT (id, vehicle_no, customer_name, model, vehicle_type, created_at, updated_at)
+              VALUES (@id, @vehicle_no, @customer_name, @model, @vehicle_type, SYSUTCDATETIME(), SYSUTCDATETIME())
+            OUTPUT $action AS action;
+          `);
+
+        const action = merge.recordset[0]?.action as string | undefined;
+        if (action === 'INSERT') {
           created++;
+        } else {
+          updated++;
         }
       } catch (e) {
-        const id = r.assetnum ?? r.gb_registrationno ?? '(unknown)';
+        const id = r.gb_assetregistrationno ?? r.assetnum ?? '(unknown)';
         const msg = e instanceof Error ? e.message : String(e);
         const line = `${id}: ${msg}`;
         errors.push(line);
@@ -154,7 +181,8 @@ export async function POST(request: NextRequest) {
         created,
         updated,
         skipped,
-        errors: errors.slice(0, 10),
+        idle: idleCount,
+        errors: errors.slice(0, 20),
         elapsedMs,
       },
     });
