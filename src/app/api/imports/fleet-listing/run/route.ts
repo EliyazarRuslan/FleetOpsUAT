@@ -84,7 +84,15 @@ const MAXIMO_QUERY = `
       SELECT TOP 1 c.name
       FROM pluspcustomer c
       WHERE c.customer = a.pluspcustomer
-    ) AS pluspcustomer_name
+    ) AS pluspcustomer_name,
+    -- pluspagreement carries one row per revision. Pull user_remarks from
+    -- the LATEST revision so the UI shows the active agreement's text.
+    (
+      SELECT TOP 1 p.gb_userremarks
+      FROM pluspagreement p
+      WHERE p.agreement = a.gb_customeragreement
+      ORDER BY p.revisionnum DESC
+    ) AS pluspagreement_userremarks
   FROM asset a
   WHERE a.siteid = 'GBCR'
     AND UPPER(a.status) IN ('LAID UP','TO BE SOLD','NOT READY','BOOKED','HIRED OUT','IDLE','INREPLACE','PDI','WORKSHOP')
@@ -116,6 +124,7 @@ type AssetRow = {
   gb_gpsbox?: number | string | null;
   pluspcustomer?: string | null;
   pluspcustomer_name?: string | null;
+  pluspagreement_userremarks?: string | null;
   gb_customer?: string | null;
   gb_class?: string | null;
   gb_maingroupcode?: string | null;
@@ -254,6 +263,7 @@ export async function POST(request: NextRequest) {
           with_car_track: yesNo(r.gb_gpsbox),
           age_of_vehicle: ageFromYear(regYear),
           remarks_1: s(r.gb_internalremarks), // surfaced as "Internal Remarks" in the UI
+          user_remarks: s(r.pluspagreement_userremarks), // from latest pluspagreement revision
         };
 
         const merge = await localPool.request()
@@ -277,6 +287,7 @@ export async function POST(request: NextRequest) {
           .input('with_car_track', sql.NVarChar(200), data.with_car_track)
           .input('age_of_vehicle', sql.NVarChar(50), data.age_of_vehicle)
           .input('remarks_1', sql.NVarChar(2000), data.remarks_1)
+          .input('user_remarks', sql.NVarChar(2000), data.user_remarks)
           .query(`
             MERGE fc_fleet_listing AS t
             USING (VALUES (@id)) AS src(id) ON t.id = src.id
@@ -300,6 +311,7 @@ export async function POST(request: NextRequest) {
               with_car_track       = @with_car_track,
               age_of_vehicle       = @age_of_vehicle,
               remarks_1            = @remarks_1,
+              user_remarks         = @user_remarks,
               updated_at           = SYSUTCDATETIME()
             WHEN NOT MATCHED THEN
               INSERT (
@@ -307,7 +319,7 @@ export async function POST(request: NextRequest) {
                 workshop, salesman, reg_date, reg_year,
                 contract_start_date, contract_end_date, coe_end,
                 lta_open_date, lta_due_date, last_servicing_date, next_servicing_date,
-                with_car_track, age_of_vehicle, remarks_1,
+                with_car_track, age_of_vehicle, remarks_1, user_remarks,
                 created_at, updated_at
               )
               VALUES (
@@ -315,7 +327,7 @@ export async function POST(request: NextRequest) {
                 @workshop, @salesman, @reg_date, @reg_year,
                 @contract_start_date, @contract_end_date, @coe_end,
                 @lta_open_date, @lta_due_date, @last_servicing_date, @next_servicing_date,
-                @with_car_track, @age_of_vehicle, @remarks_1,
+                @with_car_track, @age_of_vehicle, @remarks_1, @user_remarks,
                 SYSUTCDATETIME(), SYSUTCDATETIME()
               )
             OUTPUT $action AS action;
