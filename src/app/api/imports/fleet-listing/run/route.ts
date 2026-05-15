@@ -71,6 +71,7 @@ const MAXIMO_QUERY = `
     a.gb_coeexpirydate,
     a.gb_lastinspectdate,
     a.gb_nextinspectdate,
+    a.gb_internalremarks,
     a.gb_gpsbox,
     a.pluspcustomer,
     a.gb_customer,
@@ -111,6 +112,7 @@ type AssetRow = {
   gb_coeexpirydate?: Date | string | null;
   gb_lastinspectdate?: Date | string | null;
   gb_nextinspectdate?: Date | string | null;
+  gb_internalremarks?: string | null;
   gb_gpsbox?: number | string | null;
   pluspcustomer?: string | null;
   pluspcustomer_name?: string | null;
@@ -251,6 +253,7 @@ export async function POST(request: NextRequest) {
           next_servicing_date: toIsoDate(r.gb_nextinspectdate),
           with_car_track: yesNo(r.gb_gpsbox),
           age_of_vehicle: ageFromYear(regYear),
+          remarks_1: s(r.gb_internalremarks), // surfaced as "Internal Remarks" in the UI
         };
 
         const merge = await localPool.request()
@@ -273,6 +276,7 @@ export async function POST(request: NextRequest) {
           .input('next_servicing_date', sql.NVarChar(100), data.next_servicing_date)
           .input('with_car_track', sql.NVarChar(200), data.with_car_track)
           .input('age_of_vehicle', sql.NVarChar(50), data.age_of_vehicle)
+          .input('remarks_1', sql.NVarChar(2000), data.remarks_1)
           .query(`
             MERGE fc_fleet_listing AS t
             USING (VALUES (@id)) AS src(id) ON t.id = src.id
@@ -295,6 +299,7 @@ export async function POST(request: NextRequest) {
               next_servicing_date  = @next_servicing_date,
               with_car_track       = @with_car_track,
               age_of_vehicle       = @age_of_vehicle,
+              remarks_1            = @remarks_1,
               updated_at           = SYSUTCDATETIME()
             WHEN NOT MATCHED THEN
               INSERT (
@@ -302,7 +307,7 @@ export async function POST(request: NextRequest) {
                 workshop, salesman, reg_date, reg_year,
                 contract_start_date, contract_end_date, coe_end,
                 lta_open_date, lta_due_date, last_servicing_date, next_servicing_date,
-                with_car_track, age_of_vehicle,
+                with_car_track, age_of_vehicle, remarks_1,
                 created_at, updated_at
               )
               VALUES (
@@ -310,7 +315,7 @@ export async function POST(request: NextRequest) {
                 @workshop, @salesman, @reg_date, @reg_year,
                 @contract_start_date, @contract_end_date, @coe_end,
                 @lta_open_date, @lta_due_date, @last_servicing_date, @next_servicing_date,
-                @with_car_track, @age_of_vehicle,
+                @with_car_track, @age_of_vehicle, @remarks_1,
                 SYSUTCDATETIME(), SYSUTCDATETIME()
               )
             OUTPUT $action AS action;
