@@ -487,7 +487,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
                                     <div className="px-4 py-3 space-y-3">
                                       <div><span className="text-xs text-neutral-500 block mb-1">Warranty</span><EditArea value={s(v.warrantyRemarks)} rowId={v.id} field="warrantyRemarks" onSave={handleSave} /></div>
                                       <div className="grid grid-cols-2 gap-3">
-                                        <div><span className="text-xs text-neutral-500 block mb-1">Remarks 1</span><EditArea value={s(v.remarks1)} rowId={v.id} field="remarks1" onSave={handleSave} /></div>
+                                        <div><span className="text-xs text-neutral-500 block mb-1">Internal Remarks</span><EditArea value={s(v.remarks1)} rowId={v.id} field="remarks1" onSave={handleSave} /></div>
                                         <div><span className="text-xs text-neutral-500 block mb-1">Remarks 2</span><EditArea value={s(v.remarks2)} rowId={v.id} field="remarks2" onSave={handleSave} /></div>
                                       </div>
                                       <div><span className="text-xs text-neutral-500 block mb-1">User Remarks</span><EditArea value={s(v.userRemarks)} rowId={v.id} field="userRemarks" onSave={handleSave} /></div>
