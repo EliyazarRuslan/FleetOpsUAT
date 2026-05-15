@@ -139,7 +139,9 @@ export async function POST(request: NextRequest) {
       } catch (e) {
         const id = r.assetnum ?? r.gb_registrationno ?? '(unknown)';
         const msg = e instanceof Error ? e.message : String(e);
-        errors.push(`${id}: ${msg}`);
+        const line = `${id}: ${msg}`;
+        errors.push(line);
+        console.warn('[fleet-listing-import] row failed:', line);
       }
     }
 
