@@ -1,0 +1,16 @@
+{
+  "client_id": "__MSAL_CLIENT_ID__",
+  "authorization_user_agent": "DEFAULT",
+  "redirect_uri": "__MSAL_REDIRECT_URI__",
+  "account_mode": "SINGLE",
+  "broker_redirect_uri_registered": false,
+  "authorities": [
+    {
+      "type": "AAD",
+      "audience": {
+        "type": "AzureADMyOrg",
+        "tenant_id": "__MSAL_TENANT_ID__"
+      }
+    }
+  ]
+}

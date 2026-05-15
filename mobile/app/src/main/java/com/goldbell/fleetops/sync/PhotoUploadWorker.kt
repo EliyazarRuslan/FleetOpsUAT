@@ -37,7 +37,7 @@ class PhotoUploadWorker @AssistedInject constructor(
             ?: return Result.failure()
 
         val photo = repository.photosForReport(
-            reportId = UUID.fromString(
+            localReportId = UUID.fromString(
                 inputData.getString(KEY_REPORT_ID) ?: return Result.failure(),
             ),
         ).firstOrNull { it.id == photoId } ?: return Result.failure()

@@ -11,6 +11,7 @@ import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Spinner from '@/components/ui/spinner';
 import SendToBreakdownRunnerModal from '@/components/recoveries/SendToBreakdownRunnerModal';
+import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
 
 interface BreakdownCase {
   id: string;
@@ -65,6 +66,10 @@ export default function RecoveriesPage() {
     vehicleNumber: string | null;
     customerName: string | null;
     severity: string | null;
+  } | null>(null);
+  const [dispatchTarget, setDispatchTarget] = useState<{
+    caseId: string;
+    vehicleNumber: string | null;
   } | null>(null);
   const [vehicleNumber, setVehicleNumber] = useState('');
   const [summary, setSummary] = useState('');
@@ -275,6 +280,19 @@ export default function RecoveriesPage() {
                 <div className="flex shrink-0 items-center gap-2">
                   <Button
                     size="compact"
+                    variant="outline"
+                    onClick={() =>
+                      setDispatchTarget({
+                        caseId: c.id,
+                        vehicleNumber: c.vehicle.vehicleNumber,
+                      })
+                    }
+                    aria-label={`Dispatch breakdown ${c.vehicle.vehicleNumber} to mobile app`}
+                  >
+                    Dispatch
+                  </Button>
+                  <Button
+                    size="compact"
                     onClick={() =>
                       setRunnerLink({
                         caseId: c.id,
@@ -377,6 +395,17 @@ export default function RecoveriesPage() {
           customerName={runnerLink.customerName}
           severity={runnerLink.severity}
           onClose={() => setRunnerLink(null)}
+        />
+      )}
+
+      {dispatchTarget && (
+        <DispatchToMobileModal
+          caseId={dispatchTarget.caseId}
+          dispatchPath={`/api/breakdowns/${dispatchTarget.caseId}/dispatch`}
+          vehicleNumber={dispatchTarget.vehicleNumber}
+          title="Dispatch Breakdown"
+          invalidateKeys={[['breakdowns'], ['command-center']]}
+          onClose={() => setDispatchTarget(null)}
         />
       )}
 

@@ -641,6 +641,8 @@ model MobileUser {
 
   devices          MobileDevice[]
   breakdownReports BreakdownReport[]
+  detailingReports DetailingReport[]
+  dispatches       MobileDispatch[]
 
   @@index([email], map: "idx_mobile_users_email")
   @@map("mobile_users")
@@ -739,4 +741,100 @@ model BreakdownReportPhoto {
 
   @@index([breakdownReportId], map: "idx_breakdown_report_photos_report")
   @@map("breakdown_report_photos")
+}
+
+/// Generic linkage from any dispatchable case (BreakdownCase, fc_detailing_jobs, AccidentCase, ...) to
+/// a mobile_user. Keeps the source records polymorphic — they're owned by different teams and live in
+/// different schemas — without forcing a FK shaped only for one table.
+model MobileDispatch {
+  id            String    @id @default(cuid()) @db.NVarChar(100)
+  caseType      String    @map("case_type") @db.NVarChar(32) // BREAKDOWN / DETAILING / ACCIDENT
+  caseId        String    @map("case_id") @db.NVarChar(100)
+  mobileUserId  String    @map("mobile_user_id") @db.NVarChar(100)
+  status        String    @default("DISPATCHED") @db.NVarChar(32) // DISPATCHED / ACK / COMPLETED / CANCELLED
+  dispatchedBy  Int?      @map("dispatched_by_user_id")
+  dispatchedAt  DateTime  @default(now()) @map("dispatched_at") @db.DateTime2
+  acknowledgedAt DateTime? @map("acknowledged_at") @db.DateTime2
+  completedAt   DateTime? @map("completed_at") @db.DateTime2
+  cancelledAt   DateTime? @map("cancelled_at") @db.DateTime2
+  notes         String?   @db.NVarChar(1000)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  mobileUser MobileUser @relation(fields: [mobileUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([caseType, caseId, mobileUserId], map: "uq_mobile_dispatches_case_user")
+  @@index([mobileUserId, status], map: "idx_mobile_dispatches_user_status")
+  @@index([caseType, caseId], map: "idx_mobile_dispatches_case")
+  @@map("fc_mobile_dispatches")
+}
+
+/// Detailing inspection captured by a driver in the mobile app. Mirrors the JotForm shape so the
+/// commercial workflow stays parallel to the Detailing job sheet that PICs already fill in.
+model DetailingReport {
+  id                       String  @id @default(cuid()) @db.NVarChar(100)
+  detailingJobId           String? @map("detailing_job_id") @db.NVarChar(100) // fc_detailing_jobs.id
+  mobileUserId             String  @map("mobile_user_id") @db.NVarChar(100)
+
+  // Job identification
+  detailNo                 String? @map("detail_no") @db.NVarChar(100)
+  vehicleNumber            String? @map("vehicle_number") @db.NVarChar(50)
+  vehicleModel             String? @map("vehicle_model") @db.NVarChar(255)
+  addressOfDetail          String? @map("address_of_detail") @db.NVarChar(500)
+  purposeOfDetail          String? @map("purpose_of_detail") @db.NVarChar(255)
+  jobPic                   String? @map("job_pic") @db.NVarChar(255)
+  replacementVehicle       String? @map("replacement_vehicle") @db.NVarChar(50)
+  replacementVehicleModel  String? @map("replacement_vehicle_model") @db.NVarChar(255)
+
+  // Timing
+  detailDate               DateTime? @map("detail_date") @db.Date
+  startTime                String?   @map("start_time") @db.NVarChar(10) // HH:mm
+  timeSlot                 String?   @map("time_slot") @db.NVarChar(20)
+
+  // People
+  reference                String? @db.NVarChar(255)
+  userName                 String? @map("user_name") @db.NVarChar(255)
+  contactNumber            String? @map("contact_number") @db.NVarChar(50)
+
+  // Vehicle metadata
+  obuNumber                String? @map("obu_number") @db.NVarChar(100)
+  fuelType                 String? @map("fuel_type") @db.NVarChar(50)
+  company                  String? @db.NVarChar(255)
+
+  // Claim / allowance (JotForm section)
+  numberOfDetail           Int     @default(1) @map("number_of_detail")
+  majorJobClaim            String? @map("major_job_claim") @db.NVarChar(50) // CSV: "12", "25", "40" or combinations
+  totalTripAllowance       Int?    @map("total_trip_allowance")
+
+  // Capture
+  signatureUrl             String? @map("signature_url") @db.NVarChar(500)
+  remarks                  String? @db.NVarChar(2000)
+
+  // Sync
+  submittedAt              DateTime @default(now()) @map("submitted_at") @db.DateTime2
+  clientReportId           String?  @map("client_report_id") @db.NVarChar(100)
+  createdAt                DateTime @default(now()) @map("created_at") @db.DateTime2
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.DateTime2
+
+  mobileUser MobileUser             @relation(fields: [mobileUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  photos     DetailingReportPhoto[]
+
+  @@index([detailingJobId], map: "idx_detailing_reports_job")
+  @@index([mobileUserId], map: "idx_detailing_reports_user")
+  @@index([submittedAt], map: "idx_detailing_reports_submitted")
+  @@map("detailing_reports")
+}
+
+model DetailingReportPhoto {
+  id                  String   @id @default(cuid()) @db.NVarChar(100)
+  detailingReportId   String   @map("detailing_report_id") @db.NVarChar(100)
+  url                 String   @db.NVarChar(500)
+  mimeType            String?  @map("mime_type") @db.NVarChar(100)
+  sizeBytes           Int?     @map("size_bytes")
+  createdAt           DateTime @default(now()) @map("created_at") @db.DateTime2
+
+  report DetailingReport @relation(fields: [detailingReportId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([detailingReportId], map: "idx_detailing_report_photos_report")
+  @@map("detailing_report_photos")
 }

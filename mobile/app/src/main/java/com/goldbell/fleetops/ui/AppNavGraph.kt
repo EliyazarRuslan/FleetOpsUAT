@@ -20,7 +20,9 @@ import androidx.navigation.navArgument
 import com.goldbell.fleetops.data.auth.AuthRepository
 import com.goldbell.fleetops.data.auth.UserSession
 import com.goldbell.fleetops.ui.assignments.AssignmentsScreen
+import com.goldbell.fleetops.ui.assignments.model.AssignmentUi
 import com.goldbell.fleetops.ui.auth.LoginScreen
+import com.goldbell.fleetops.ui.detailing.DetailingFormScreen
 import com.goldbell.fleetops.ui.form.BreakdownFormScreen
 import com.goldbell.fleetops.ui.nav.Route
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -101,8 +103,12 @@ private fun AuthenticatedGraph(
     ) {
         composable(Route.Assignments) {
             AssignmentsScreen(
-                onOpenAssignment = { assignmentId ->
-                    navController.navigate(Route.form(assignmentId))
+                onOpenAssignment = { assignment ->
+                    val target = when (assignment.type) {
+                        AssignmentUi.Type.DETAILING -> Route.detailing(assignment.id)
+                        AssignmentUi.Type.BREAKDOWN -> Route.form(assignment.id)
+                    }
+                    navController.navigate(target)
                 },
             )
         }
@@ -115,6 +121,20 @@ private fun AuthenticatedGraph(
             val assignmentId = backStackEntry.arguments
                 ?.getString(Route.FormArgAssignmentId)
             BreakdownFormScreen(
+                assignmentId = assignmentId,
+                onBack = { navController.popBackStack() },
+                onSuccess = { navController.popBackStack() },
+            )
+        }
+        composable(
+            route = Route.DetailingPattern,
+            arguments = listOf(
+                navArgument(Route.DetailingArgAssignmentId) { type = NavType.StringType },
+            ),
+        ) { backStackEntry ->
+            val assignmentId = backStackEntry.arguments
+                ?.getString(Route.DetailingArgAssignmentId)
+            DetailingFormScreen(
                 assignmentId = assignmentId,
                 onBack = { navController.popBackStack() },
                 onSuccess = { navController.popBackStack() },

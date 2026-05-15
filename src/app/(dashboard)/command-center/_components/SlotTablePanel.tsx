@@ -27,6 +27,7 @@ import PicCell from './PicCell';
 import FieldRow from './FieldRow';
 import NewJobForm from './NewJobForm';
 import AssignReplacementModal from './AssignReplacementModal';
+import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
 
 interface SlotMeta { key: string; label: string; maxSlots?: number }
 
@@ -91,6 +92,10 @@ export default function SlotTablePanel({
   const sm = slot;
   const getFresh = useFreshRegistry();
   const [assignTarget, setAssignTarget] = useState<string | null>(null);
+  const [dispatchTarget, setDispatchTarget] = useState<{
+    jobId: string;
+    vehicleNumber: string | null;
+  } | null>(null);
 
   return (
     <div>
@@ -572,6 +577,15 @@ export default function SlotTablePanel({
                                       </button>
                                       <button
                                         type="button"
+                                        onClick={() => setDispatchTarget({ jobId: j.id, vehicleNumber: j.vehicleNumber })}
+                                        className="interactive inline-flex h-6 items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-emerald-700 hover:bg-emerald-100"
+                                        title="Dispatch this job to a field officer's mobile app"
+                                        aria-label={`Dispatch ${s(j.vehicleNumber) || 'job'} (${sm.label}) to mobile app`}
+                                      >
+                                        Dispatch
+                                      </button>
+                                      <button
+                                        type="button"
                                         onClick={() => setSendTarget({ job: j, timeSlot: sm.key })}
                                         disabled={!s(j.jobPic)}
                                         className="interactive inline-flex h-6 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
@@ -604,6 +618,17 @@ export default function SlotTablePanel({
         <AssignReplacementModal
           sourceVehicleNumber={assignTarget}
           onClose={() => setAssignTarget(null)}
+        />
+      )}
+
+      {dispatchTarget && (
+        <DispatchToMobileModal
+          caseId={dispatchTarget.jobId}
+          dispatchPath={`/api/detailing/${dispatchTarget.jobId}/dispatch`}
+          vehicleNumber={dispatchTarget.vehicleNumber}
+          title="Dispatch Detailing Job"
+          invalidateKeys={[['command-center'], ['detailing']]}
+          onClose={() => setDispatchTarget(null)}
         />
       )}
     </div>

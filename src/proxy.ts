@@ -27,6 +27,10 @@ function isPublicPath(pathname: string): boolean {
   if (pathname.startsWith('/_next/')) return true;
   if (pathname.startsWith('/favicon')) return true;
   if (pathname.match(/\.(svg|png|jpg|ico|css|js|woff2?)$/)) return true;
+  // Mobile API surface uses bearer-token auth via mobile-auth.ts (verifyMobileToken),
+  // not the fleetops_token cookie consumed here. Each route enforces its own auth,
+  // including the public /auth/login and /auth/sso endpoints that mint the token.
+  if (pathname.startsWith('/api/mobile/')) return true;
   // Runner public page (token-gated at client level via PIN) + short-URL redirect
   if (pathname.startsWith('/r/')) return true;
   if (pathname.startsWith('/j/')) return true;

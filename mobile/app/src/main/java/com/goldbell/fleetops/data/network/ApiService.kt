@@ -24,6 +24,11 @@ interface ApiService {
         @Body request: LoginRequest,
     ): Response<LoginResponse>
 
+    @POST("api/mobile/auth/sso")
+    suspend fun ssoLogin(
+        @Body request: SsoLoginRequest,
+    ): Response<LoginResponse>
+
     // TODO: wire up in assignments/form agents
     @GET("api/mobile/assignments")
     suspend fun getAssignments(): Response<ApiEnvelope<List<AssignmentDto>>>
@@ -34,6 +39,11 @@ interface ApiService {
         @Path("id") assignmentId: String,
         @Body request: BreakdownReportRequest,
     ): Response<ApiEnvelope<BreakdownReportResponse>>
+
+    @POST("api/mobile/detailing-reports")
+    suspend fun submitDetailingReport(
+        @Body request: DetailingReportRequest,
+    ): Response<ApiEnvelope<DetailingReportResponse>>
 
     // TODO: wire up in assignments/form agents
     @Multipart

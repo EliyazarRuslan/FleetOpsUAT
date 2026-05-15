@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,12 +53,18 @@ fun AssignmentCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
-                Text(
-                    text = assignment.vehicleNumber,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                SeverityBadge(severity = assignment.severity)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(
+                        text = assignment.vehicleNumber,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    TypeBadge(type = assignment.type)
+                }
+                if (assignment.type == AssignmentUi.Type.BREAKDOWN) {
+                    SeverityBadge(severity = assignment.severity)
+                }
             }
 
             Text(
@@ -84,6 +91,26 @@ fun AssignmentCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun TypeBadge(type: AssignmentUi.Type) {
+    val (label, color) = when (type) {
+        AssignmentUi.Type.BREAKDOWN -> "Breakdown" to MaterialTheme.colorScheme.error
+        AssignmentUi.Type.DETAILING -> "Detailing" to MaterialTheme.colorScheme.primary
+    }
+    Surface(
+        color = color.copy(alpha = 0.15f),
+        contentColor = color,
+        shape = RoundedCornerShape(6.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
     }
 }
 

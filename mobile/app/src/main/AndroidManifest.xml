@@ -49,19 +49,28 @@
             </intent-filter>
         </activity>
 
-        <!-- Firebase Cloud Messaging service (implementation lives in .push package) -->
-        <service
-            android:name=".push.FleetOpsFcmService"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.google.firebase.MESSAGING_EVENT" />
-            </intent-filter>
-        </service>
+        <!-- Firebase Cloud Messaging stubbed out for local dev. Re-enable along with
+             google-services.json + the googleServices plugin in app/build.gradle.kts. -->
 
-        <!-- FCM default notification channel ID (channel itself created at runtime). -->
-        <meta-data
-            android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="fleetops_default" />
+        <!-- MSAL OAuth2 redirect activity. The intent-filter accepts the redirect URI
+             registered in Azure AD: msauth://<package>/<URL-encoded signature hash>.
+             The signature hash placeholder is injected from local.properties via
+             build.gradle.kts. If msal.signature.hash is missing, the placeholder is
+             empty and the intent-filter will not match — SSO simply won't work until
+             configured, but the app still builds. -->
+        <activity
+            android:name="com.microsoft.identity.client.BrowserTabActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="${msalRedirectScheme}"
+                    android:host="${msalRedirectHost}"
+                    android:path="/${msalSignatureHash}" />
+            </intent-filter>
+        </activity>
 
         <!-- FileProvider for camera capture output URIs used by the breakdown form. -->
         <provider

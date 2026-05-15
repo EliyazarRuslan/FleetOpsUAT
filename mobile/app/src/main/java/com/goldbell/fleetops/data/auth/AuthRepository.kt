@@ -2,6 +2,7 @@ package com.goldbell.fleetops.data.auth
 
 import com.goldbell.fleetops.data.network.ApiService
 import com.goldbell.fleetops.data.network.LoginRequest
+import com.goldbell.fleetops.data.network.SsoLoginRequest
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,6 +33,30 @@ class AuthRepository @Inject constructor(
         val body = response.body() ?: error("Empty login response")
         if (!body.success || body.data == null) {
             error(body.error ?: "Login failed")
+        }
+
+        val loginData = body.data
+        tokenStore.setSession(token = loginData.token, user = loginData.user)
+
+        UserSession(
+            token = loginData.token,
+            id = loginData.user.id,
+            email = loginData.user.email,
+            fullName = loginData.user.fullName,
+            role = loginData.user.role,
+        )
+    }
+
+    suspend fun loginWithSso(idToken: String): Result<UserSession> = runCatching {
+        require(idToken.isNotBlank()) { "SSO token is required" }
+
+        val response = apiService.ssoLogin(SsoLoginRequest(idToken = idToken))
+        if (!response.isSuccessful) {
+            error("SSO login failed (${response.code()})")
+        }
+        val body = response.body() ?: error("Empty SSO response")
+        if (!body.success || body.data == null) {
+            error(body.error ?: "SSO login failed")
         }
 
         val loginData = body.data

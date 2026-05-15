@@ -1,0 +1,137 @@
+/**
+ * POST /api/detailing/[id]/dispatch
+ *
+ * Dispatch a detailing job (fc_detailing_jobs row) to a mobile_user. Unlike
+ * BreakdownCase (which has assigned_to integer FK), detailing jobs live in a
+ * legacy table without a mobile_user FK — so we record the linkage in the
+ * generic fc_mobile_dispatches table instead.
+ *
+ * /api/mobile/assignments unions BreakdownCase + this table when returning the
+ * driver's queue, so a dispatched detailing job shows up next to breakdown
+ * assignments in their app.
+ */
+
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getUserFromRequest } from '@/lib/auth';
+import { db } from '@/server/db';
+import { getReadPool, sql } from '@/lib/db';
+
+const dispatchSchema = z.object({
+  mobileUserId: z.string().min(1).max(100),
+});
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const dispatcher = await getUserFromRequest(request);
+    if (!dispatcher) {
+      return NextResponse.json(
+        { success: false, error: 'Not authenticated' },
+        { status: 401 },
+      );
+    }
+
+    const { id } = await params;
+
+    const body = await request.json().catch(() => null);
+    if (!body) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid request body' },
+        { status: 400 },
+      );
+    }
+
+    const parsed = dispatchSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0].message },
+        { status: 400 },
+      );
+    }
+
+    // Confirm detailing job exists. Raw SQL because fc_detailing_jobs is not a Prisma model.
+    const pool = await getReadPool();
+    const check = await pool
+      .request()
+      .input('id', sql.NVarChar(100), id)
+      .query('SELECT id, status FROM fc_detailing_jobs WHERE id = @id');
+    if (check.recordset.length === 0) {
+      return NextResponse.json(
+        { success: false, error: 'Detailing job not found' },
+        { status: 404 },
+      );
+    }
+    const jobStatus = check.recordset[0].status as string | null;
+    if (jobStatus === 'COMPLETED') {
+      return NextResponse.json(
+        { success: false, error: 'Cannot dispatch a COMPLETED job' },
+        { status: 400 },
+      );
+    }
+
+    const mobileUser = await db.mobileUser.findUnique({
+      where: { id: parsed.data.mobileUserId },
+      select: { id: true, email: true, fullName: true, active: true },
+    });
+    if (!mobileUser) {
+      return NextResponse.json(
+        { success: false, error: 'Mobile user not found' },
+        { status: 404 },
+      );
+    }
+    if (!mobileUser.active) {
+      return NextResponse.json(
+        { success: false, error: 'Mobile user is inactive' },
+        { status: 400 },
+      );
+    }
+
+    // Upsert dispatch — re-dispatching the same job to the same driver resets
+    // status to DISPATCHED so it reappears in their queue.
+    const dispatch = await db.mobileDispatch.upsert({
+      where: {
+        caseType_caseId_mobileUserId: {
+          caseType: 'DETAILING',
+          caseId: id,
+          mobileUserId: mobileUser.id,
+        },
+      },
+      update: {
+        status: 'DISPATCHED',
+        dispatchedAt: new Date(),
+        cancelledAt: null,
+        completedAt: null,
+      },
+      create: {
+        caseType: 'DETAILING',
+        caseId: id,
+        mobileUserId: mobileUser.id,
+        status: 'DISPATCHED',
+        dispatchedBy: dispatcher.userId,
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        id: dispatch.id,
+        caseId: id,
+        status: dispatch.status,
+        assignedMobileUser: {
+          id: mobileUser.id,
+          email: mobileUser.email,
+          fullName: mobileUser.fullName,
+        },
+      },
+    });
+  } catch (error) {
+    console.error('[detailing-dispatch] Error:', error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to dispatch' },
+      { status: 500 },
+    );
+  }
+}

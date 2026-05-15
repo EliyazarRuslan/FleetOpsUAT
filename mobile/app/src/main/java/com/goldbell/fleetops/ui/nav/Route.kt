@@ -20,4 +20,11 @@ object Route {
 
     /** Build a concrete form route for a given assignment id. */
     fun form(assignmentId: String): String = "$FormBase/$assignmentId"
+
+    /** Detailing inspection form. `assignmentId` is the fc_detailing_jobs row id. */
+    private const val DetailingBase: String = "detailing"
+    const val DetailingArgAssignmentId: String = "assignmentId"
+    const val DetailingPattern: String = "$DetailingBase/{$DetailingArgAssignmentId}"
+
+    fun detailing(assignmentId: String): String = "$DetailingBase/$assignmentId"
 }

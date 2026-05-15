@@ -6,7 +6,7 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "next dev -p 4010 --webpack",
+    "dev": "next dev -H 0.0.0.0 -p 4010 --webpack",
     "socket": "tsx server.ts",
     "dev:all": "npx tsx server.ts & next dev -p 4010",
     "build": "next build",
@@ -28,6 +28,7 @@
     "bcryptjs": "^3.0.3",
     "dotenv": "^17.4.1",
     "firebase-admin": "^13.8.0",
+    "ioredis": "^5.10.1",
     "jose": "^6.2.2",
     "mssql": "^12.2.1",
     "next": "16.2.3",

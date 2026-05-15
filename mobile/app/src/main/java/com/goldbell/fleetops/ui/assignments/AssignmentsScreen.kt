@@ -48,7 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AssignmentsScreen(
-    onOpenAssignment: (String) -> Unit,
+    onOpenAssignment: (com.goldbell.fleetops.ui.assignments.model.AssignmentUi) -> Unit,
     submittedFlash: String? = null,
     onFlashConsumed: () -> Unit = {},
     viewModel: AssignmentsViewModel = hiltViewModel(),
@@ -108,7 +108,7 @@ fun AssignmentsScreen(
 @Composable
 private fun AssignmentsList(
     padding: PaddingValues,
-    onOpenAssignment: (String) -> Unit,
+    onOpenAssignment: (com.goldbell.fleetops.ui.assignments.model.AssignmentUi) -> Unit,
     state: AssignmentsState,
 ) {
     LazyColumn(
@@ -119,7 +119,7 @@ private fun AssignmentsList(
         items(items = state.assignments, key = { it.id }) { assignment ->
             AssignmentCard(
                 assignment = assignment,
-                onClick = { onOpenAssignment(assignment.id) },
+                onClick = { onOpenAssignment(assignment) },
             )
         }
     }

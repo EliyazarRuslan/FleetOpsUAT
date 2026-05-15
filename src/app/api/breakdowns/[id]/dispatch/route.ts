@@ -1,0 +1,167 @@
+/**
+ * POST /api/breakdowns/[id]/dispatch
+ *
+ * Dispatch a breakdown case to a mobile app user. Resolves mobile_user.email
+ * → web User.id and sets BreakdownCase.assignedTo so /api/mobile/assignments
+ * returns it to the driver on their next refresh.
+ *
+ * Also sets recoveryStatus=DISPATCHED so the case shows up in the recovery
+ * tracker alongside other dispatched units. The actual mobile push is not
+ * wired yet (FCM stubbed out for local dev) — the driver discovers the
+ * assignment when they pull-to-refresh in the app.
+ */
+
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getUserFromRequest } from '@/lib/auth';
+import { db } from '@/server/db';
+
+const dispatchSchema = z.object({
+  mobileUserId: z.string().min(1).max(100),
+});
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const dispatcher = await getUserFromRequest(request);
+    if (!dispatcher) {
+      return NextResponse.json(
+        { success: false, error: 'Not authenticated' },
+        { status: 401 },
+      );
+    }
+
+    const { id } = await params;
+
+    const body = await request.json().catch(() => null);
+    if (!body) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid request body' },
+        { status: 400 },
+      );
+    }
+
+    const parsed = dispatchSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0].message },
+        { status: 400 },
+      );
+    }
+
+    const mobileUser = await db.mobileUser.findUnique({
+      where: { id: parsed.data.mobileUserId },
+      select: { id: true, email: true, fullName: true, active: true },
+    });
+
+    if (!mobileUser) {
+      return NextResponse.json(
+        { success: false, error: 'Mobile user not found' },
+        { status: 404 },
+      );
+    }
+    if (!mobileUser.active) {
+      return NextResponse.json(
+        { success: false, error: 'Mobile user is inactive' },
+        { status: 400 },
+      );
+    }
+
+    const webUser = await db.user.findUnique({
+      where: { email: mobileUser.email },
+      select: { id: true, status: true },
+    });
+
+    if (!webUser) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'No matching web user. Create a web user with the same email as the mobile account before dispatching.',
+        },
+        { status: 409 },
+      );
+    }
+    if (webUser.status !== 'active') {
+      return NextResponse.json(
+        { success: false, error: 'Matching web user is not active' },
+        { status: 400 },
+      );
+    }
+
+    const existing = await db.breakdownCase.findUnique({
+      where: { id },
+      select: { id: true, status: true },
+    });
+    if (!existing) {
+      return NextResponse.json(
+        { success: false, error: 'Breakdown case not found' },
+        { status: 404 },
+      );
+    }
+    if (existing.status !== 'OPEN') {
+      return NextResponse.json(
+        { success: false, error: 'Cannot dispatch a non-OPEN case' },
+        { status: 400 },
+      );
+    }
+
+    const updated = await db.breakdownCase.update({
+      where: { id },
+      data: {
+        assignedTo: webUser.id,
+        recoveryStatus: 'DISPATCHED',
+      },
+      select: {
+        id: true,
+        assignedTo: true,
+        recoveryStatus: true,
+      },
+    });
+
+    // Mirror into fc_mobile_dispatches so the mobile queue can union breakdown
+    // + detailing through one source. Idempotent — re-dispatching resets status.
+    await db.mobileDispatch.upsert({
+      where: {
+        caseType_caseId_mobileUserId: {
+          caseType: 'BREAKDOWN',
+          caseId: id,
+          mobileUserId: mobileUser.id,
+        },
+      },
+      update: {
+        status: 'DISPATCHED',
+        dispatchedAt: new Date(),
+        cancelledAt: null,
+        completedAt: null,
+      },
+      create: {
+        caseType: 'BREAKDOWN',
+        caseId: id,
+        mobileUserId: mobileUser.id,
+        status: 'DISPATCHED',
+        dispatchedBy: dispatcher.userId,
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        ...updated,
+        assignedMobileUser: {
+          id: mobileUser.id,
+          email: mobileUser.email,
+          fullName: mobileUser.fullName,
+        },
+      },
+    });
+  } catch (error) {
+    console.error('[dispatch] Error:', error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to dispatch' },
+      { status: 500 },
+    );
+  }
+}

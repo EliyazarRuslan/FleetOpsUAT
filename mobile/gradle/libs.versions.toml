@@ -1,7 +1,7 @@
 [versions]
-kotlin = "2.0.21"
-agp = "8.7.2"
-ksp = "2.0.21-1.0.28"
+kotlin = "2.2.10"
+agp = "9.2.1"
+ksp = "2.2.10-2.0.2"
 
 # Compose
 composeBom = "2024.10.01"
@@ -13,7 +13,7 @@ activityCompose = "1.9.3"
 navigationCompose = "2.8.3"
 
 # DI
-hilt = "2.52"
+hilt = "2.56.2"
 hiltNavigationCompose = "1.2.0"
 
 # Networking
@@ -39,6 +39,10 @@ googleServices = "4.4.2"
 
 # Images
 coil = "2.7.0"
+
+# Azure AD / SSO
+msal = "4.+"
+browser = "1.8.0"
 
 [libraries]
 # Core
@@ -66,7 +70,7 @@ hilt-work-compiler = { group = "androidx.hilt", name = "hilt-compiler", version.
 
 # Networking
 retrofit-core = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
-retrofit-kotlinx-serialization = { group = "com.jakewharton.retrofit", name = "retrofit2-kotlinx-serialization-converter", version.ref = "retrofitKotlinxSerializationConverter" }
+retrofit-kotlinx-serialization = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofit" }
 okhttp-core = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
@@ -93,6 +97,10 @@ firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics
 
 # Images
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
+
+# Azure AD / SSO
+msal = { group = "com.microsoft.identity.client", name = "msal", version.ref = "msal" }
+androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
 
 [bundles]
 compose = [
