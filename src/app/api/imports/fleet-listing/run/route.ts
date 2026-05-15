@@ -36,8 +36,8 @@ const MAXIMO_QUERY = `
     gb_currentloc,
     pluscphyloc,
     gb_contractworkshopid,
-    customer,
     pluspcustomer,
+    gb_customer,
     gb_class,
     gb_maingroupcode
   FROM asset
@@ -60,8 +60,8 @@ type AssetRow = {
   gb_currentloc?: string | null;
   pluscphyloc?: string | null;
   gb_contractworkshopid?: string | null;
-  customer?: string | null;
   pluspcustomer?: string | null;
+  gb_customer?: string | null;
   gb_class?: string | null;
   gb_maingroupcode?: string | null;
 };
@@ -123,7 +123,7 @@ export async function POST(request: NextRequest) {
           vehicleClass: s(r.gb_class) ?? s(r.gb_maingroupcode),
           location: s(r.gb_currentloc) ?? s(r.pluscphyloc),
           workshopPreference: s(r.gb_contractworkshopid),
-          customerName: s(r.pluspcustomer) ?? s(r.customer),
+          customerName: s(r.pluspcustomer) ?? s(r.gb_customer),
           fleetSource: 'MAXIMO',
           masterSyncedAt: new Date(),
         };
