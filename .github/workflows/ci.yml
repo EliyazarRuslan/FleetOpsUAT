@@ -59,6 +59,12 @@ jobs:
       - run: npm run build
         env:
           DATABASE_URL: "sqlserver://localhost:1433;database=placeholder;encrypt=false"
+          # Placeholders for route handlers that read these at module-load /
+          # collect-page-data time. The build never makes real calls; runtime
+          # values are injected in the deployed environment.
+          OPENAI_API_KEY: "sk-build-placeholder"
+          JWT_SECRET: "build-placeholder-jwt-secret-min-32-chars-long-xxxxx"
+          MOBILE_JWT_SECRET: "build-placeholder-mobile-jwt-secret-min-32-chars-xxxxx"
 
   container:
     name: Container Image
