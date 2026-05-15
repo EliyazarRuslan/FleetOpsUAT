@@ -123,8 +123,9 @@ export default function DataSyncSection() {
               if (!res.ok || !payload.success) {
                 throw new Error(payload.error ?? 'Import failed');
               }
-              const { scanned = 0, created = 0, updated = 0, skipped = 0, errors = [] } = payload.data ?? {};
-              const msg = `${item.label}: scanned ${scanned} • created ${created} • updated ${updated} • skipped ${skipped}${errors.length ? ` • errors ${errors.length}` : ''}`;
+              const { scanned = 0, created = 0, updated = 0, skipped = 0, idle, errors = [] } = payload.data ?? {};
+              const idlePart = typeof idle === 'number' ? ` • idle ${idle}` : '';
+              const msg = `${item.label}: scanned ${scanned} • created ${created} • updated ${updated} • skipped ${skipped}${idlePart}${errors.length ? ` • errors ${errors.length}` : ''}`;
               setResult(msg);
               toast.success(msg);
             } catch (err) {
