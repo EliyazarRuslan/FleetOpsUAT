@@ -30,8 +30,6 @@ const MAXIMO_QUERY = `
     assettype,
     gb_registrationno,
     gb_vehiclemodel,
-    gb_brand,
-    gb_yearmfg,
     gb_fixedasset,
     gb_currentloc,
     pluscphyloc,
@@ -54,8 +52,6 @@ type AssetRow = {
   assettype?: string | null;
   gb_registrationno?: string | null;
   gb_vehiclemodel?: string | null;
-  gb_brand?: string | null;
-  gb_yearmfg?: string | null;
   gb_fixedasset?: string | null;
   gb_currentloc?: string | null;
   pluscphyloc?: string | null;
