@@ -76,8 +76,8 @@ const MAXIMO_QUERY = `
     a.gb_customer,
     a.gb_class,
     a.gb_maingroupcode,
-    -- Scalar subquery: pluspcustomer is NOT unique on `customer` (it carries
-    -- one row per revision/site combination), so a plain JOIN would multiply
+    -- Scalar subquery: pluspcustomer is NOT unique on the customer column
+    -- (it carries one row per revision/site), so a plain JOIN would multiply
     -- the asset rows. TOP 1 keeps the count honest at 1 row per asset.
     (
       SELECT TOP 1 c.name
