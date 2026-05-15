@@ -8,6 +8,9 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # Required by prisma.config.ts at *generate* time. Never connected to in
+  # lint/test — Prisma only needs a parseable URL to emit the client.
+  DATABASE_URL: "sqlserver://localhost:1433;database=placeholder;encrypt=false"
 
 permissions:
   contents: read
