@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Sora, JetBrains_Mono, Archivo } from 'next/font/google';
 import './globals.css';
-import { ThemeProvider, themePreloadScript } from '@/components/theme/ThemeProvider';
 
 const sora = Sora({
   variable: '--font-sora',
@@ -47,15 +46,7 @@ export default function RootLayout({
       className={`${sora.variable} ${jetbrainsMono.variable} ${archivo.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <head>
-        {/* Pre-paint: stamp data-theme on <html> BEFORE React hydrates so the
-            first frame already reflects the user's preference. Without this,
-            dark-mode users would see a light flash. */}
-        <script dangerouslySetInnerHTML={{ __html: themePreloadScript }} />
-      </head>
-      <body className="min-h-full flex flex-col">
-        <ThemeProvider>{children}</ThemeProvider>
-      </body>
+      <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
 }
