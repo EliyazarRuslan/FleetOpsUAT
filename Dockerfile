@@ -10,6 +10,14 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+
+# prisma.config.ts reads DATABASE_URL at generate time. The build never
+# connects — the runtime URL is injected by the deployer.
+ENV DATABASE_URL="sqlserver://localhost:1433;database=placeholder;encrypt=false"
+ENV OPENAI_API_KEY="sk-build-placeholder"
+ENV JWT_SECRET="build-placeholder-jwt-secret-min-32-chars-long-xxxxx"
+ENV MOBILE_JWT_SECRET="build-placeholder-mobile-jwt-secret-min-32-chars-xxxxx"
+
 RUN npx prisma generate
 RUN npm run build
 
