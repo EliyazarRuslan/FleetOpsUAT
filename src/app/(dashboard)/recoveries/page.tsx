@@ -106,6 +106,7 @@ export default function RecoveriesPage() {
   useEffect(() => {
     if (!showReport) return;
     const vn = vehicleNumber.trim();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- debounced lookup; clears flags when the user empties the input
     if (!vn) { setLookupWarn(''); setLookupLoading(false); return; }
     let cancelled = false;
     setLookupLoading(true);
