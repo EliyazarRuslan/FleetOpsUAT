@@ -72,7 +72,6 @@ const MAXIMO_QUERY = `
     a.gb_coeexpirydate,
     a.gb_lastinspectdate,
     a.gb_nextinspectdate,
-    a.gb_pmsstartdate,
     a.gb_gpsbox,
     a.pluspcustomer,
     a.gb_customer,
@@ -108,7 +107,6 @@ type AssetRow = {
   gb_coeexpirydate?: Date | string | null;
   gb_lastinspectdate?: Date | string | null;
   gb_nextinspectdate?: Date | string | null;
-  gb_pmsstartdate?: Date | string | null;
   gb_gpsbox?: number | string | null;
   pluspcustomer?: string | null;
   pluspcustomer_name?: string | null;
@@ -235,7 +233,7 @@ export async function POST(request: NextRequest) {
           coe_end: toIsoDate(r.gb_coeexpirydate),
           lta_open_date: toIsoDate(r.gb_lastinspectdate),
           lta_due_date: toIsoDate(r.gb_nextinspectdate),
-          last_servicing_date: toIsoDate(r.gb_pmsstartdate),
+          last_servicing_date: null, // gb_pmsstartdate not exposed by Fabric mirror — leave null for now
           next_servicing_date: toIsoDate(r.gb_nextinspectdate),
           with_car_track: yesNo(r.gb_gpsbox),
           age_of_vehicle: ageFromYear(regYear),
