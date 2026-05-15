@@ -95,7 +95,7 @@ export default function PromoteModal({
         onKeyDown={(e) => e.stopPropagation()}
         role="document"
       >
-        <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-gb-dark)] px-5 py-4 text-white">
+        <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
           <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
             Promote · Wait List
           </p>

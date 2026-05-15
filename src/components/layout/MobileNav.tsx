@@ -18,9 +18,9 @@ export default function MobileNav({ userRole, isOpen, onClose }: MobileNavProps)
         onClose={onClose}
         variant="drawer-left"
         ariaLabel="Main navigation"
-        className="bg-sidebar-bg text-white shadow-2xl w-72 max-w-[90vw]"
+        className="bg-surface-raised text-charcoal shadow-2xl w-72 max-w-[90vw]"
       >
-        <div className="flex h-16 items-center justify-between gap-3 px-5 border-b border-white/5">
+        <div className="flex h-16 items-center justify-between gap-3 px-5 border-b border-neutral-200">
           <div className="flex items-center gap-3">
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary/20">
               <svg className="size-4 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -31,7 +31,7 @@ export default function MobileNav({ userRole, isOpen, onClose }: MobileNavProps)
           </div>
           <button
             onClick={onClose}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-white/60 hover:bg-white/5 hover:text-white"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-50 hover:text-charcoal"
             aria-label="Close navigation"
           >
             <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>

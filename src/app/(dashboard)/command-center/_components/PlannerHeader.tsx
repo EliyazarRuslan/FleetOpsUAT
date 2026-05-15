@@ -33,29 +33,29 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
         </div>
 
         <div className="flex items-center gap-1.5">
-          <button onClick={prevDay} className="inline-flex size-9 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20" aria-label="Previous day">
+          <button onClick={prevDay} className="inline-flex size-9 items-center justify-center rounded-lg bg-neutral-100 hover:bg-neutral-200" aria-label="Previous day">
             <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
           </button>
           <input
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="min-w-0 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold text-white border-none focus:outline-none focus:ring-2 focus:ring-white/30 [color-scheme:dark]"
+            className="min-w-0 rounded-lg bg-neutral-100 px-3 py-1.5 text-sm font-semibold text-charcoal border-none focus:outline-none focus:ring-2 focus:ring-charcoal/30 "
           />
-          <button onClick={nextDay} className="inline-flex size-9 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20" aria-label="Next day">
+          <button onClick={nextDay} className="inline-flex size-9 items-center justify-center rounded-lg bg-neutral-100 hover:bg-neutral-200" aria-label="Next day">
             <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
           </button>
         </div>
 
         {/* View toggle */}
-        <div className="hidden sm:inline-flex rounded-lg bg-white/10 p-0.5" role="tablist" aria-label="View">
+        <div className="hidden sm:inline-flex rounded-lg bg-neutral-100 p-0.5" role="tablist" aria-label="View">
           <button
             type="button"
             role="tab"
             aria-selected={view === 'table'}
             onClick={() => setView('table')}
             className={`interactive inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${
-              view === 'table' ? 'bg-white text-charcoal' : 'text-white/70 hover:text-white'
+              view === 'table' ? 'bg-white text-charcoal' : 'text-neutral-500 hover:text-charcoal'
             }`}
             title="Table view"
           >
@@ -70,7 +70,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
             aria-selected={view === 'kanban'}
             onClick={() => setView('kanban')}
             className={`interactive inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${
-              view === 'kanban' ? 'bg-white text-charcoal' : 'text-white/70 hover:text-white'
+              view === 'kanban' ? 'bg-white text-charcoal' : 'text-neutral-500 hover:text-charcoal'
             }`}
             title="Kanban view"
           >
@@ -95,25 +95,25 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
       <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => setDate(yesterdayIso)}
-          className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === yesterdayIso ? 'bg-white/20 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white'}`}
+          className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === yesterdayIso ? 'bg-neutral-200 text-charcoal' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100 hover:text-charcoal'}`}
         >
           Yesterday
         </button>
         <button
           onClick={() => setDate(todayIso)}
-          className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === todayIso ? 'bg-white/20 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white'}`}
+          className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === todayIso ? 'bg-neutral-200 text-charcoal' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100 hover:text-charcoal'}`}
         >
           Today
         </button>
         <button
           onClick={() => setDate(tomorrowIso)}
-          className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === tomorrowIso ? 'bg-white/20 text-white' : 'bg-white/5 text-white/60 hover:bg-white/10 hover:text-white'}`}
+          className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === tomorrowIso ? 'bg-neutral-200 text-charcoal' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100 hover:text-charcoal'}`}
         >
           Tomorrow
         </button>
 
         {pics.length > 0 && (
-          <select value={picFilter} onChange={(e) => setPicFilter(e.target.value)} className="h-8 rounded-lg bg-white/10 px-2 text-xs text-white border-none focus:outline-none focus:ring-2 focus:ring-white/30 [color-scheme:dark]">
+          <select value={picFilter} onChange={(e) => setPicFilter(e.target.value)} className="h-8 rounded-lg bg-neutral-100 px-2 text-xs text-charcoal border-none focus:outline-none focus:ring-2 focus:ring-charcoal/30 ">
             <option value="">All PICs</option>
             {pics.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>

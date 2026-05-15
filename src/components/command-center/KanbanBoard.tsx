@@ -29,10 +29,10 @@ interface KanbanColumn {
 // GBCR: all column headers render on charcoal with gold accent border,
 // matching slot section headers. Tone reserved for future accent use.
 const TONE_HEADER: Record<KanbanColumn['tone'], string> = {
-  slot: 'bg-[var(--color-gb-dark)] text-white border-[var(--color-primary)]',
-  waitlist: 'bg-[var(--color-gb-dark)] text-white border-[var(--color-primary)]',
-  breakdown: 'bg-[var(--color-gb-dark)] text-white border-[var(--color-primary)]',
-  neutral: 'bg-[var(--color-gb-dark)] text-white border-[var(--color-primary)]',
+  slot: 'bg-[var(--color-band-bg)] text-[var(--color-band-fg)] border-[var(--color-primary)]',
+  waitlist: 'bg-[var(--color-band-bg)] text-[var(--color-band-fg)] border-[var(--color-primary)]',
+  breakdown: 'bg-[var(--color-band-bg)] text-[var(--color-band-fg)] border-[var(--color-primary)]',
+  neutral: 'bg-[var(--color-band-bg)] text-[var(--color-band-fg)] border-[var(--color-primary)]',
 };
 
 const STATUS_TONE_CLASS: Record<string, string> = {
@@ -125,7 +125,7 @@ export default function KanbanBoard({
                   </span>
                 )}
               </div>
-              <span className="rounded-full bg-white/25 px-2 py-0.5 font-mono text-xs font-bold tabular-nums">
+              <span className="rounded-full bg-neutral-200 px-2 py-0.5 font-mono text-xs font-bold tabular-nums">
                 {col.jobs.length}
               </span>
             </button>

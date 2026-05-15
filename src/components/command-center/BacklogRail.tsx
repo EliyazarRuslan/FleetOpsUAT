@@ -191,7 +191,7 @@ function WaitListSection({
         onClick={() => setCollapsed((c) => !c)}
         aria-expanded={!collapsed}
         aria-controls={panelId}
-        className={`interactive flex w-full items-center justify-between gap-3 rounded-t-md border-b-[3px] border-[var(--color-gb-gold)] px-4 py-2.5 text-left bg-[var(--color-charcoal)] text-white ${collapsed ? 'rounded-b-md' : ''}`}
+        className={`interactive flex w-full items-center justify-between gap-3 rounded-t-md border-b-[3px] border-[var(--color-gb-gold)] px-4 py-2.5 text-left bg-[var(--color-band-bg)] text-[var(--color-band-fg)] ${collapsed ? 'rounded-b-md' : ''}`}
       >
         <div className="flex min-w-0 items-center gap-2">
           <svg className={`size-4 shrink-0 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
@@ -204,7 +204,7 @@ function WaitListSection({
             </span>
           )}
         </div>
-        <span className="rounded-full px-2 py-0.5 text-xs font-bold tabular-nums bg-white/25">
+        <span className="rounded-full px-2 py-0.5 text-xs font-bold tabular-nums bg-neutral-200">
           {totalShown}{totalShown !== jobs.length && <span className="opacity-70">/{jobs.length}</span>}
         </span>
       </button>
@@ -459,7 +459,7 @@ function BacklogSection({
         onClick={() => setCollapsed((c) => !c)}
         aria-expanded={!collapsed}
         aria-controls={panelId}
-        className={`interactive flex w-full items-center justify-between gap-3 rounded-t-md border-b-[3px] border-[var(--color-gb-gold)] px-4 py-2.5 text-left bg-[var(--color-charcoal)] text-white ${collapsed ? 'rounded-b-md' : ''}`}
+        className={`interactive flex w-full items-center justify-between gap-3 rounded-t-md border-b-[3px] border-[var(--color-gb-gold)] px-4 py-2.5 text-left bg-[var(--color-band-bg)] text-[var(--color-band-fg)] ${collapsed ? 'rounded-b-md' : ''}`}
       >
         <div className="flex min-w-0 items-center gap-2">
           <svg className={`size-4 shrink-0 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
@@ -470,7 +470,7 @@ function BacklogSection({
             {subtitle && <p className="text-xs leading-tight opacity-80">{subtitle}</p>}
           </div>
         </div>
-        <span className="rounded-full px-2 py-0.5 text-xs font-bold tabular-nums bg-white/25">
+        <span className="rounded-full px-2 py-0.5 text-xs font-bold tabular-nums bg-neutral-200">
           {jobs.length}
         </span>
       </button>

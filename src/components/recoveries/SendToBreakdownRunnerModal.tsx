@@ -136,7 +136,7 @@ export default function SendToBreakdownRunnerModal({
         role="document"
       >
         {/* Red header — breakdown urgency (vs. the gold detailing header). */}
-        <div className="border-b-[3px] border-[var(--color-gb-alert,#c1272d)] bg-[var(--color-charcoal,#1a1a1a)] px-5 py-4 text-white">
+        <div className="border-b-[3px] border-[var(--color-gb-alert,#c1272d)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
           <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
             Send to Runner · Breakdown
           </p>

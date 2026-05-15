@@ -66,7 +66,7 @@ export default function CapacityBar({
           <span
             key={i}
             className={`h-3.5 w-1.5 rounded-sm ${
-              filled ? segFill : 'bg-white/15'
+              filled ? segFill : 'bg-neutral-100'
             }`}
           />
         ))}

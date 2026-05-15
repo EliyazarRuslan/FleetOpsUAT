@@ -91,11 +91,11 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
         role="document"
       >
         {/* Header — dark with gold strip */}
-        <div className="relative border-b-[3px] border-[var(--color-primary)] bg-[var(--color-gb-dark)] px-6 py-5 text-white">
+        <div className="relative border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-6 py-5 text-[var(--color-band-fg)]">
           <button
             type="button"
             onClick={startClose}
-            className="interactive absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+            className="interactive absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full bg-neutral-100 text-charcoal transition-colors hover:bg-neutral-200"
             aria-label="Close"
           >
             <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -113,14 +113,14 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
             {job.vehicleNumber || '—'}
           </h2>
           {job.vehicleModel && (
-            <p className="mt-0.5 text-sm text-white/70">{job.vehicleModel}</p>
+            <p className="mt-0.5 text-sm text-neutral-500">{job.vehicleModel}</p>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-semibold">
+            <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold">
               {job.status}
             </span>
             {job.taskStatus && (
-              <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-white/80">
+              <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-semibold text-neutral-600">
                 Task · {job.taskStatus === 'DONE' ? 'Done' : 'To Do'}
               </span>
             )}
