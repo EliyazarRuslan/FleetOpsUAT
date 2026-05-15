@@ -156,22 +156,22 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Surfaces */
-  --color-cream: #14141A;             /* page bg flip */
-  --color-surface: #14141A;
-  --color-surface-raised: #1C1C24;    /* card bg */
-  --color-warm-border: #2A2A33;
-  --color-muted-bg: #1A1A22;
+  /* Surfaces — lifted one notch off pure black so the UI breathes. */
+  --color-cream: #18181F;             /* page bg flip */
+  --color-surface: #18181F;           /* canvas */
+  --color-surface-raised: #22222A;    /* cards, sidebar, slot bars — one elevated surface */
+  --color-warm-border: #2E2E38;
+  --color-muted-bg: #1D1D25;
 
-  /* Neutrals — inverted ramp */
-  --color-neutral-50:  #1A1A22;
-  --color-neutral-100: #1C1C24;
-  --color-neutral-200: #2A2A33;
-  --color-neutral-300: #3A3A44;
-  --color-neutral-400: #5B5B66;
-  --color-neutral-500: #8C8C99;
-  --color-neutral-600: #B0B0BB;
-  --color-neutral-700: #D0D0D8;
+  /* Neutrals — inverted ramp, harmonized with the lifted surfaces. */
+  --color-neutral-50:  #1D1D25;
+  --color-neutral-100: #22222A;
+  --color-neutral-200: #2E2E38;
+  --color-neutral-300: #3D3D48;
+  --color-neutral-400: #5E5E6A;
+  --color-neutral-500: #8E8E9B;
+  --color-neutral-600: #B2B2BD;
+  --color-neutral-700: #D2D2DA;
   --color-neutral-800: #ECECF0;
   --color-neutral-900: #F8F8FA;
 
@@ -180,11 +180,11 @@
   --color-charcoal-light: #D0D0D8;
   --color-charcoal-dark: #F8F8FA;
 
-  /* Sidebar — already dark in light theme; lift slightly so it doesn't merge
-     into the page bg. */
-  --color-sidebar: #0E0E14;
-  --color-sidebar-bg: #0E0E14;
-  --color-sidebar-hover: #1F1F28;
+  /* Sidebar shares the elevated surface tone so it reads as part of the
+     same panel system as cards / slot bars. Hover lifts one more notch. */
+  --color-sidebar: #22222A;
+  --color-sidebar-bg: #22222A;
+  --color-sidebar-hover: #2A2A33;
   /* Keep gold active state — same primary token. */
 
   /* Primary gold accessible variant needs to flip on dark surfaces so
@@ -223,10 +223,11 @@
   --gbcr-subgrid-thead-border: #2A2A33;
   --gbcr-subgrid-thead-hover: #1F1F28;
 
-  /* Band surfaces flip to deep charcoal in dark mode. */
-  --color-band-bg: #0E0E14;
+  /* Band surfaces match surface-raised so the planner header, slot bars,
+     and sidebar are all the same elevated tone — no competing depths. */
+  --color-band-bg: #22222A;
   --color-band-fg: #ECECF0;
-  --color-band-fg-muted: #8C8C99;
+  --color-band-fg-muted: #8E8E9B;
 }
 
 /* Honor system preference when the user hasn't picked explicitly — the
