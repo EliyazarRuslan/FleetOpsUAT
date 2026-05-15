@@ -21,7 +21,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
   const tomorrowIso = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); })();
 
   return (
-    <div className="overflow-hidden rounded-md border-b-[3px] border-[var(--color-gb-gold)] bg-[var(--color-gb-dark)] px-4 sm:px-5 py-4 text-white space-y-3">
+    <div className="overflow-hidden rounded-md border border-neutral-200 border-b-[3px] border-b-[var(--color-gb-gold)] bg-[var(--color-band-bg)] px-4 sm:px-5 py-4 text-[var(--color-band-fg)] space-y-3">
       {/* Mobile row 1 (<sm): Title + date nav. Desktop (md+): full row with Add Job */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto flex items-center gap-3">

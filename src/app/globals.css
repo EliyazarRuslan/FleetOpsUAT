@@ -130,6 +130,14 @@
   --status-info-fg: #1D4ED8;    /* blue-700 */
   --status-neutral-bg: #F5F0EB; /* cream */
   --status-neutral-fg: #64748B; /* slate-500 */
+
+  /* "Band" surfaces — page banners, slot-row headers, modal headers that
+     contrast with the surrounding canvas. Light mode: clean white card so
+     the page stays airy. Dark mode: deepest charcoal so they read as their
+     own panel. */
+  --color-band-bg: #FFFFFF;
+  --color-band-fg: #1C1C1E;
+  --color-band-fg-muted: #64748B;
 }
 
 @media (min-width: 1024px) {
@@ -214,6 +222,11 @@
   --gbcr-subgrid-thead-text: #8C8C99;
   --gbcr-subgrid-thead-border: #2A2A33;
   --gbcr-subgrid-thead-hover: #1F1F28;
+
+  /* Band surfaces flip to deep charcoal in dark mode. */
+  --color-band-bg: #0E0E14;
+  --color-band-fg: #ECECF0;
+  --color-band-fg-muted: #8C8C99;
 }
 
 /* Honor system preference when the user hasn't picked explicitly — the

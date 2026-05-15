@@ -83,7 +83,7 @@ export function NavList({ userRole, onItemClick, variant = 'sidebar', collapsed 
           <div key={group} className="mb-1">
             {!collapsed && group !== 'core' && (
               <div className="px-3 pt-3 pb-1">
-                <span className="text-xs font-bold text-white/50 uppercase tracking-section">
+                <span className="text-xs font-bold text-neutral-400 uppercase tracking-section">
                   {GROUP_LABELS[group]}
                 </span>
               </div>
@@ -108,8 +108,8 @@ export function NavList({ userRole, onItemClick, variant = 'sidebar', collapsed 
                       variant === 'sheet' ? 'min-h-[44px] py-2.5' : 'min-h-[40px]',
                       collapsed ? 'justify-center px-2 py-2' : 'gap-3 px-3 py-2',
                       isActive
-                        ? 'bg-white/5 text-white'
-                        : 'text-white/75 hover:bg-white/5 hover:text-white',
+                        ? 'bg-neutral-100 text-charcoal'
+                        : 'text-neutral-600 hover:bg-neutral-50 hover:text-charcoal',
                     )}
                   >
                     {isActive && !collapsed && (
@@ -118,7 +118,7 @@ export function NavList({ userRole, onItemClick, variant = 'sidebar', collapsed 
                     <svg
                       className={cn(
                         'h-5 w-5 shrink-0 transition-colors',
-                        isActive ? 'text-primary' : 'text-white/60 group-hover:text-white',
+                        isActive ? 'text-primary' : 'text-neutral-500 group-hover:text-charcoal',
                       )}
                       fill="none"
                       viewBox="0 0 24 24"

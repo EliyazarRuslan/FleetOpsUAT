@@ -10,8 +10,8 @@ interface SidebarProps {
 
 export default function Sidebar({ userRole, collapsed }: SidebarProps) {
   return (
-    <aside className={`hidden lg:flex flex-col bg-sidebar-bg text-white shrink-0 border-r border-white/5 transition-all duration-200 ${collapsed ? 'w-16' : 'w-56'}`}>
-      <div className={`relative flex h-16 items-center border-b border-white/5 ${collapsed ? 'justify-center px-2' : 'gap-3 px-5'}`}>
+    <aside className={`hidden lg:flex flex-col bg-surface-raised text-charcoal shrink-0 border-r border-neutral-200 transition-all duration-200 ${collapsed ? 'w-16' : 'w-56'}`}>
+      <div className={`relative flex h-16 items-center border-b border-neutral-200 ${collapsed ? 'justify-center px-2' : 'gap-3 px-5'}`}>
         <span className="absolute bottom-0 left-0 h-[2px] w-full bg-[var(--color-primary)]" aria-hidden />
         <div className="font-display flex size-8 shrink-0 items-center justify-center rounded-sm bg-[var(--color-primary)] text-xs font-black leading-none text-black">
           GB
@@ -19,7 +19,7 @@ export default function Sidebar({ userRole, collapsed }: SidebarProps) {
         {!collapsed && (
           <div className="flex flex-col leading-none">
             <span className="text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">Goldbell</span>
-            <span className="font-display mt-0.5 text-sm font-extrabold tracking-tight">FleetOps</span>
+            <span className="font-display mt-0.5 text-sm font-extrabold tracking-tight text-charcoal">FleetOps</span>
           </div>
         )}
       </div>
@@ -29,8 +29,8 @@ export default function Sidebar({ userRole, collapsed }: SidebarProps) {
       </nav>
 
       {!collapsed && (
-        <div className="border-t border-white/5 px-5 py-3">
-          <p className="text-xs uppercase tracking-eyebrow text-white/40">Goldbell · Est. 1980</p>
+        <div className="border-t border-neutral-200 px-5 py-3">
+          <p className="text-xs uppercase tracking-eyebrow text-neutral-400">Goldbell · Est. 1980</p>
         </div>
       )}
     </aside>
