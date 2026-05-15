@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import SettingsSection from '@/components/settings/SettingsSection';
 
 interface SyncRow {
@@ -133,9 +133,8 @@ export default function SyncStatusSection() {
                 const label = SOURCE_LABELS[r.source] ?? r.source;
                 const isError = r.lastStatus === 'ERROR';
                 return (
-                  <>
+                  <Fragment key={r.source}>
                     <tr
-                      key={r.source}
                       className="border-t border-neutral-100 hover:bg-neutral-50/60"
                     >
                       <td className="px-3 py-2">
@@ -171,6 +170,7 @@ export default function SyncStatusSection() {
                     </tr>
                     {isOpen && (
                       <tr className="bg-neutral-50/60 border-t border-neutral-100">
+
                         <td colSpan={6} className="px-3 py-3">
                           {isError ? (
                             <div className="space-y-1">
@@ -195,7 +195,7 @@ export default function SyncStatusSection() {
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 );
               })}
             </tbody>
