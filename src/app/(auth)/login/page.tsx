@@ -28,6 +28,7 @@ export default function LoginPage() {
     if (typeof window === 'undefined') return;
     const errParam = new URLSearchParams(window.location.search).get('error');
     if (errParam && SSO_ERROR_MESSAGES[errParam]) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
       setError(SSO_ERROR_MESSAGES[errParam]);
     }
   }, []);

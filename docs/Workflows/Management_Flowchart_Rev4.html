@@ -1,0 +1,264 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Management Flowchart Rev4</title>
+  <style>
+    html, body { margin: 0; width: 2400px; height: 1350px; background: #f7f9fc; }
+    body { overflow: hidden; }
+    svg { display: block; }
+  </style>
+</head>
+<body>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="1350" viewBox="0 0 2400 1350">
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#0F172A" flood-opacity="0.13"/>
+    </filter>
+    <linearGradient id="hero" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#0F2D4A"/>
+      <stop offset="1" stop-color="#1769C2"/>
+    </linearGradient>
+    <marker id="arrow-1769C2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1769C2"/></marker>
+<marker id="arrow-078C91" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#078C91"/></marker>
+<marker id="arrow-DD3B16" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#DD3B16"/></marker>
+<marker id="arrow-B81262" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B81262"/></marker>
+<marker id="arrow-F36C0A" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#F36C0A"/></marker>
+<marker id="arrow-425B67" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#425B67"/></marker>
+<marker id="arrow-7B1FA2" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#7B1FA2"/></marker>
+<marker id="arrow-2E7D32" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#2E7D32"/></marker>
+<marker id="arrow-F5A623" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#F5A623"/></marker>
+<marker id="arrow-0B8EA0" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0B8EA0"/></marker>
+<marker id="arrow-16202A" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#16202A"/></marker>
+  </defs>
+  <style>
+    svg { background: #F7F9FC; font-family: Aptos, Inter, Segoe UI, Arial, sans-serif; }
+    .node, .decision, .terminal { filter: url(#shadow); }
+    .small-label { letter-spacing: 0; }
+  </style>
+
+  <rect width="2400" height="1350" fill="#F7F9FC"/>
+  <rect x="0" y="0" width="2400" height="178" fill="url(#hero)"/>
+  <text x="82" y="72" font-size="24" font-weight="900" fill="#BEE2FF">REV 4 MANAGEMENT FLOWCHART</text>
+  <text x="82" y="126" font-size="58" font-weight="900" fill="#FFFFFF">Vehicle Service Lifecycle</text>
+  <text x="1320" y="86" font-size="22" font-weight="700" fill="#DCEBFA">A clear operating flow from intake to billing, with exception branches and control gates.</text>
+  <text x="1320" y="122" font-size="18" font-weight="700" fill="#B8D5F1">Use this one-page view for management briefings, handoff alignment, and KPI ownership.</text>
+
+  
+    <g class="phase">
+      <rect x="82" y="218" width="395" height="78" rx="20" fill="#1769C2" opacity="0.11"/>
+      <rect x="82" y="218" width="78" height="78" rx="20" fill="#1769C2"/>
+      <text x="121" y="267" text-anchor="middle" font-size="24" font-weight="900" fill="#FFFFFF">1</text>
+      <text x="180" y="250" font-size="20" font-weight="900" fill="#1769C2">Customer intake and triage</text>
+      <text x="180" y="275" font-size="14" font-weight="700" fill="#5E6B76">Management stage</text>
+    </g>
+  
+    <g class="phase">
+      <rect x="512" y="218" width="365" height="78" rx="20" fill="#B81262" opacity="0.11"/>
+      <rect x="512" y="218" width="78" height="78" rx="20" fill="#B81262"/>
+      <text x="551" y="267" text-anchor="middle" font-size="24" font-weight="900" fill="#FFFFFF">2</text>
+      <text x="610" y="250" font-size="20" font-weight="900" fill="#B81262">Job setup</text>
+      <text x="610" y="275" font-size="14" font-weight="700" fill="#5E6B76">Management stage</text>
+    </g>
+  
+    <g class="phase">
+      <rect x="912" y="218" width="395" height="78" rx="20" fill="#F36C0A" opacity="0.11"/>
+      <rect x="912" y="218" width="78" height="78" rx="20" fill="#F36C0A"/>
+      <text x="951" y="267" text-anchor="middle" font-size="24" font-weight="900" fill="#FFFFFF">3</text>
+      <text x="1010" y="250" font-size="20" font-weight="900" fill="#F36C0A">Dispatch and exchange</text>
+      <text x="1010" y="275" font-size="14" font-weight="700" fill="#5E6B76">Management stage</text>
+    </g>
+  
+    <g class="phase">
+      <rect x="1342" y="218" width="395" height="78" rx="20" fill="#7B1FA2" opacity="0.11"/>
+      <rect x="1342" y="218" width="78" height="78" rx="20" fill="#7B1FA2"/>
+      <text x="1381" y="267" text-anchor="middle" font-size="24" font-weight="900" fill="#FFFFFF">4</text>
+      <text x="1440" y="250" font-size="20" font-weight="900" fill="#7B1FA2">Workshop and return</text>
+      <text x="1440" y="275" font-size="14" font-weight="700" fill="#5E6B76">Management stage</text>
+    </g>
+  
+    <g class="phase">
+      <rect x="1772" y="218" width="545" height="78" rx="20" fill="#2E7D32" opacity="0.11"/>
+      <rect x="1772" y="218" width="78" height="78" rx="20" fill="#2E7D32"/>
+      <text x="1811" y="267" text-anchor="middle" font-size="24" font-weight="900" fill="#FFFFFF">5</text>
+      <text x="1870" y="250" font-size="20" font-weight="900" fill="#2E7D32">Closure, claims and follow-up</text>
+      <text x="1870" y="275" font-size="14" font-weight="700" fill="#5E6B76">Management stage</text>
+    </g>
+
+  
+    <g class="terminal">
+      <rect x="82" y="408" width="225" height="88" rx="44" fill="#EAF3FF" stroke="#1769C2" stroke-width="3"/>
+      <text x="194.5" y="463" text-anchor="middle" font-size="24" font-weight="800" fill="#1769C2">Customer request</text>
+    </g>
+  
+    <g id="intake" class="node">
+      <rect x="342" y="400" width="245" height="105" rx="22" fill="#FFFFFF" stroke="#1769C2" stroke-width="3"/>
+      <rect x="342" y="400" width="245" height="12" rx="6" fill="#1769C2"/>
+      <text x="464.5" y="445" text-anchor="middle" font-size="24" font-weight="800" fill="#16202A">Intake</text>
+      <text x="464.5" y="479" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">Call, chat, email or</text>
+<text x="464.5" y="501" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">WhatsApp</text>
+    </g>
+  
+    <g id="classify" class="node">
+      <rect x="632" y="400" width="245" height="105" rx="22" fill="#FFFFFF" stroke="#078C91" stroke-width="3"/>
+      <rect x="632" y="400" width="245" height="12" rx="6" fill="#078C91"/>
+      <text x="754.5" y="445" text-anchor="middle" font-size="24" font-weight="800" fill="#16202A">Classify job</text>
+      <text x="754.5" y="479" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">Recovery, urgency and</text>
+<text x="754.5" y="501" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">appointment</text>
+    </g>
+  
+    <g id="recovery" class="decision">
+      <polygon points="945,389 1030,455 945,521 860,455" fill="#FFF8EA" stroke="#F5A623" stroke-width="4"/>
+      <text x="945" y="447" text-anchor="middle" font-size="22" font-weight="800" fill="#16202A">Recovery</text>
+<text x="945" y="471" text-anchor="middle" font-size="22" font-weight="800" fill="#16202A">needed?</text>
+    </g>
+  
+    <g id="job" class="node">
+      <rect x="1112" y="400" width="245" height="105" rx="22" fill="#FFFFFF" stroke="#B81262" stroke-width="3"/>
+      <rect x="1112" y="400" width="245" height="12" rx="6" fill="#B81262"/>
+      <text x="1234.5" y="445" text-anchor="middle" font-size="24" font-weight="800" fill="#16202A">Create / close job</text>
+      <text x="1234.5" y="479" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">Master Detailing control</text>
+<text x="1234.5" y="501" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">record</text>
+    </g>
+  
+    <g id="dispatch" class="node">
+      <rect x="1402" y="400" width="245" height="105" rx="22" fill="#FFFFFF" stroke="#F36C0A" stroke-width="3"/>
+      <rect x="1402" y="400" width="245" height="12" rx="6" fill="#F36C0A"/>
+      <text x="1524.5" y="445" text-anchor="middle" font-size="24" font-weight="800" fill="#16202A">Traffic dispatch</text>
+      <text x="1524.5" y="479" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">Assign driver, vendor or</text>
+<text x="1524.5" y="501" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">staff</text>
+    </g>
+  
+    <g id="replacement" class="decision">
+      <polygon points="1716,389 1801,455 1716,521 1631,455" fill="#FFF8EA" stroke="#F5A623" stroke-width="4"/>
+      <text x="1716" y="447" text-anchor="middle" font-size="22" font-weight="800" fill="#16202A">Replacement</text>
+<text x="1716" y="471" text-anchor="middle" font-size="22" font-weight="800" fill="#16202A">vehicle?</text>
+    </g>
+  
+    <g id="pickup" class="node">
+      <rect x="1888" y="400" width="245" height="105" rx="22" fill="#FFFFFF" stroke="#425B67" stroke-width="3"/>
+      <rect x="1888" y="400" width="245" height="12" rx="6" fill="#425B67"/>
+      <text x="2010.5" y="445" text-anchor="middle" font-size="24" font-weight="800" fill="#16202A">Pickup / exchange</text>
+      <text x="2010.5" y="479" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">Inspection, documents and</text>
+<text x="2010.5" y="501" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">handover</text>
+    </g>
+  
+    <g id="workshop" class="node">
+      <rect x="1888" y="650" width="245" height="105" rx="22" fill="#FFFFFF" stroke="#7B1FA2" stroke-width="3"/>
+      <rect x="1888" y="650" width="245" height="12" rx="6" fill="#7B1FA2"/>
+      <text x="2010.5" y="695" text-anchor="middle" font-size="24" font-weight="800" fill="#16202A">Workshop servicing</text>
+      <text x="2010.5" y="729" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">Job order, quotation, repair</text>
+    </g>
+  
+    <g id="approved" class="decision">
+      <polygon points="1716,639 1801,705 1716,771 1631,705" fill="#FFF8EA" stroke="#F5A623" stroke-width="4"/>
+      <text x="1716" y="697" text-anchor="middle" font-size="22" font-weight="800" fill="#16202A">Quotation</text>
+<text x="1716" y="721" text-anchor="middle" font-size="22" font-weight="800" fill="#16202A">approved?</text>
+    </g>
+  
+    <g id="ready" class="node">
+      <rect x="1415" y="650" width="245" height="105" rx="22" fill="#FFFFFF" stroke="#2E7D32" stroke-width="3"/>
+      <rect x="1415" y="650" width="245" height="12" rx="6" fill="#2E7D32"/>
+      <text x="1537.5" y="695" text-anchor="middle" font-size="24" font-weight="800" fill="#16202A">Ready and return</text>
+      <text x="1537.5" y="729" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">Self-collect, pickup or</text>
+<text x="1537.5" y="751" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">rental close</text>
+    </g>
+  
+    <g id="closure" class="node">
+      <rect x="1125" y="650" width="245" height="105" rx="22" fill="#FFFFFF" stroke="#00796B" stroke-width="3"/>
+      <rect x="1125" y="650" width="245" height="12" rx="6" fill="#00796B"/>
+      <text x="1247.5" y="695" text-anchor="middle" font-size="24" font-weight="800" fill="#16202A">Job closure</text>
+      <text x="1247.5" y="729" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">Voucher, job complete, next</text>
+<text x="1247.5" y="751" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">job loop</text>
+    </g>
+  
+    <g id="billing" class="node">
+      <rect x="835" y="650" width="245" height="105" rx="22" fill="#FFFFFF" stroke="#F5A623" stroke-width="3"/>
+      <rect x="835" y="650" width="245" height="12" rx="6" fill="#F5A623"/>
+      <text x="957.5" y="695" text-anchor="middle" font-size="24" font-weight="800" fill="#16202A">Claims and billing</text>
+      <text x="957.5" y="729" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">Report, admin quotation, MX</text>
+<text x="957.5" y="751" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">update</text>
+    </g>
+  
+    <g class="terminal">
+      <rect x="505" y="662" width="250" height="88" rx="44" fill="#EAF7EE" stroke="#2E7D32" stroke-width="3"/>
+      <text x="630" y="717" text-anchor="middle" font-size="24" font-weight="800" fill="#2E7D32">Completed</text>
+    </g>
+
+  
+    <g id="recoveryTask" class="node">
+      <rect x="830" y="830" width="245" height="105" rx="22" fill="#FFF3EF" stroke="#DD3B16" stroke-width="3"/>
+      <rect x="830" y="830" width="245" height="12" rx="6" fill="#DD3B16"/>
+      <text x="952.5" y="875" text-anchor="middle" font-size="24" font-weight="800" fill="#16202A">Recovery handling</text>
+      <text x="952.5" y="909" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">Recovery team, onsite</text>
+<text x="952.5" y="931" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">vendor, send to workshop</text>
+    </g>
+  
+    <g id="replacementTask" class="node">
+      <rect x="1888" y="830" width="245" height="105" rx="22" fill="#FFF8EB" stroke="#F36C0A" stroke-width="3"/>
+      <rect x="1888" y="830" width="245" height="12" rx="6" fill="#F36C0A"/>
+      <text x="2010.5" y="875" text-anchor="middle" font-size="24" font-weight="800" fill="#16202A">Replacement control</text>
+      <text x="2010.5" y="909" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">Assign asset, update list,</text>
+<text x="2010.5" y="931" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">wash vehicle</text>
+    </g>
+  
+    <g id="pending" class="node">
+      <rect x="1588" y="895" width="245" height="105" rx="22" fill="#FFF3EF" stroke="#DD3B16" stroke-width="3"/>
+      <rect x="1588" y="895" width="245" height="12" rx="6" fill="#DD3B16"/>
+      <text x="1710.5" y="940" text-anchor="middle" font-size="24" font-weight="800" fill="#16202A">Customer follow-up</text>
+      <text x="1710.5" y="974" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">Rejected quote or pending</text>
+<text x="1710.5" y="996" text-anchor="middle" font-size="17" font-weight="500" fill="#5E6B76">job</text>
+    </g>
+
+  <path id="a1" d="M307 452 L336 452" fill="none" stroke="#1769C2" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-1769C2)" />
+  <path id="a2" d="M587 452 L625 452" fill="none" stroke="#078C91" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-078C91)" />
+  <path id="a3" d="M877 455 L860 455" fill="none" stroke="#078C91" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-078C91)" />
+  <path id="a3b" d="M802 455 L858 455" fill="none" stroke="#078C91" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-078C91)" />
+  <path id="a4" d="M1030 455 L1105 455" fill="none" stroke="#B81262" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-B81262)" />
+  <path id="a5" d="M1357 455 L1395 455" fill="none" stroke="#F36C0A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-F36C0A)" />
+  <path id="a6" d="M1647 455 L1634 455" fill="none" stroke="#F36C0A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-F36C0A)" />
+  <path id="a6b" d="M1647 455 L1634 455" fill="none" stroke="#F36C0A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-F36C0A)" />
+  <path id="a7" d="M1801 455 L1880 455" fill="none" stroke="#425B67" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-425B67)" />
+  <path id="a8" d="M2010 505 V642" fill="none" stroke="#425B67" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-425B67)" />
+  <path id="a9" d="M1888 702 L1805 702" fill="none" stroke="#7B1FA2" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-7B1FA2)" />
+  <path id="a10" d="M1631 705 L1660 705 M1631 705 L1665 705" fill="none" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-2E7D32)" />
+  <path id="a11" d="M1415 705 L1378 705" fill="none" stroke="#00796B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-00796B)" />
+  <path id="a12" d="M1125 705 L1087 705" fill="none" stroke="#F5A623" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-F5A623)" />
+  <path id="a13" d="M835 705 L762 705" fill="none" stroke="#2E7D32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-2E7D32)" />
+
+  <path id="recBranch" d="M945 521 V815" fill="none" stroke="#DD3B16" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-DD3B16)" />
+  <path id="recReturn" d="M1075 885 C1188 865 1188 565 1235 512" fill="none" stroke="#DD3B16" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-DD3B16)" />
+  <path id="repBranch" d="M1716 521 C1840 610 2010 720 2010 815" fill="none" stroke="#F36C0A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-F36C0A)" />
+  <path id="rejectBranch" d="M1716 771 V885" fill="none" stroke="#DD3B16" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-DD3B16)" />
+  <path id="pendingReturn" d="M1833 948 C1950 920 1988 820 1988 760" fill="none" stroke="#DD3B16" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-DD3B16)" stroke-dasharray="10 10"/>
+
+  <text class="path-label" x="1078" y="438" text-anchor="middle" font-size="16" font-weight="800" fill="#B81262">NO</text>
+  <text class="path-label" x="940" y="548" text-anchor="middle" font-size="16" font-weight="800" fill="#DD3B16">YES</text>
+  <text class="path-label" x="1845" y="438" text-anchor="middle" font-size="16" font-weight="800" fill="#425B67">NO</text>
+  <text class="path-label" x="1716" y="548" text-anchor="middle" font-size="16" font-weight="800" fill="#F36C0A">YES</text>
+  <text class="path-label" x="1638" y="688" text-anchor="middle" font-size="16" font-weight="800" fill="#2E7D32">YES</text>
+  <text class="path-label" x="1716" y="800" text-anchor="middle" font-size="16" font-weight="800" fill="#DD3B16">NO</text>
+
+  <g transform="translate(82 1088)">
+    <rect x="0" y="0" width="2235" height="168" rx="24" fill="#FFFFFF" stroke="#D7DEE7" stroke-width="2"/>
+    <text x="30" y="44" font-size="28" font-weight="900" fill="#16202A">Management control gates</text>
+    <text x="30" y="78" font-size="17" font-weight="700" fill="#5E6B76">Use these gates to run the weekly operating review and prevent work from disappearing between teams.</text>
+    <g transform="translate(30 104)">
+      <rect x="0" y="0" width="425" height="44" rx="12" fill="#EAF8F8" stroke="#078C91" stroke-width="2"/>
+      <text x="212" y="29" text-anchor="middle" font-size="17" font-weight="900" fill="#16202A">1. Recovery and urgency captured</text>
+      <rect x="455" y="0" width="425" height="44" rx="12" fill="#FFF8EB" stroke="#F36C0A" stroke-width="2"/>
+      <text x="668" y="29" text-anchor="middle" font-size="17" font-weight="900" fill="#16202A">2. Replacement asset controlled</text>
+      <rect x="910" y="0" width="425" height="44" rx="12" fill="#F7F0FF" stroke="#7B1FA2" stroke-width="2"/>
+      <text x="1122" y="29" text-anchor="middle" font-size="17" font-weight="900" fill="#16202A">3. Quotation approved or followed up</text>
+      <rect x="1365" y="0" width="425" height="44" rx="12" fill="#EAF7EE" stroke="#2E7D32" stroke-width="2"/>
+      <text x="1578" y="29" text-anchor="middle" font-size="17" font-weight="900" fill="#16202A">4. Job closed, voucher sent, MX updated</text>
+      <rect x="1820" y="0" width="315" height="44" rx="12" fill="#FFFBEF" stroke="#F5A623" stroke-width="2"/>
+      <text x="1978" y="29" text-anchor="middle" font-size="17" font-weight="900" fill="#16202A">5. Billing follow-up visible</text>
+    </g>
+  </g>
+
+  <text x="82" y="1315" font-size="16" font-weight="700" fill="#7C8996">Legend: solid arrows = primary workflow; dashed arrow = follow-up loop; amber diamonds = management decisions; lower boxes = exception controls.</text>
+</svg>
+</body>
+</html>

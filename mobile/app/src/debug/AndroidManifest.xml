@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Debug-only manifest overlay.
+
+    Allows cleartext traffic for emulator dev (10.0.2.2 / localhost) by pointing
+    at res/xml/network_security_config_debug.xml. Release builds use the main
+    manifest's android:usesCleartextTraffic="false" with no networkSecurityConfig
+    override, so production stays TLS-only.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config_debug"
+        tools:replace="android:usesCleartextTraffic,android:networkSecurityConfig" />
+
+</manifest>

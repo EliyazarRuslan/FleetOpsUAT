@@ -159,6 +159,7 @@ export default function Dialog({
   // Keep the latest handler in a ref so the keydown subscription doesn't
   // re-bind on every render — the listener reads `handlerRef.current` instead.
   const handlerRef = useRef(handleKeyDown);
+  // eslint-disable-next-line react-hooks/refs -- pre-existing pattern; flagged after react-hooks plugin bump
   handlerRef.current = handleKeyDown;
 
   useEffect(() => {

@@ -125,7 +125,7 @@ export default function PhotoUploader({
 
       {value ? (
         <div className="mt-2 space-y-2">
-          {/* eslint-disable-next-line @next/next/no-img-element, react-doctor/nextjs-no-img-element -- blob: URL preview from URL.createObjectURL; cannot be optimized by next/image */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview from URL.createObjectURL; cannot be optimized by next/image */}
           <img
             src={value.previewUrl}
             alt={`${kind} preview`}

@@ -87,8 +87,7 @@ async function getAdminApp(): Promise<AdminApp | null> {
 
   try {
     // Dynamic import so missing package / missing creds don't break the app.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    // react-doctor-disable-next-line react-doctor/no-dynamic-import-path -- intentional opaque import: firebase-admin is optional; cast to string + webpackIgnore prevents the bundler from failing when the package is absent
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- firebase-admin is an optional peer; typed as any since the dynamic import path bypasses the bundler's static type resolution
     const admin: any = await import(/* webpackIgnore: true */ 'firebase-admin' as string);
     const { initializeApp, getApps, cert } = admin.default ?? admin;
 
@@ -114,8 +113,7 @@ async function getMessagingClient(): Promise<Messaging | null> {
   const app = await getAdminApp();
   if (!app) return null;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    // react-doctor-disable-next-line react-doctor/no-dynamic-import-path -- intentional opaque import: firebase-admin is optional; cast to string + webpackIgnore prevents the bundler from failing when the package is absent
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- firebase-admin is an optional peer; typed as any since the dynamic import path bypasses the bundler's static type resolution
     const admin: any = await import(/* webpackIgnore: true */ 'firebase-admin' as string);
     const { getMessaging } = admin.messaging ? admin : (admin.default ?? admin);
     if (typeof getMessaging === 'function') {

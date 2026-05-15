@@ -2,6 +2,10 @@ version: '3.8'
 
 services:
   app:
+    # Container runs two processes (mirroring `npm run dev:all`):
+    #   - Next.js standalone server on 4010 (foreground)
+    #   - Socket.IO bootstrap (server.ts via tsx) on 3002 (background)
+    # Both are launched from the Dockerfile CMD; either exiting kills the container.
     build: .
     ports:
       - "4010:4010"

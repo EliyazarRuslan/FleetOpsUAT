@@ -118,6 +118,7 @@ export default function RunnerClaimsTab() {
   }, [status]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
     void load();
   }, [load]);
 
@@ -473,7 +474,7 @@ function ClaimDetailView({
               rel="noopener noreferrer"
               className="block"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element, react-doctor/nextjs-no-img-element -- runtime-uploaded photo served by authenticated API route; cannot use next/image optimization */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded photo served by authenticated API route; cannot use next/image optimization */}
               <img
                 src={`/api/runner/submission-photos/${p.id}`}
                 alt={p.kind}

@@ -340,7 +340,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
 
           {photoDataUrl ? (
             <div className="mt-4 space-y-3">
-              {/* eslint-disable-next-line @next/next/no-img-element, react-doctor/nextjs-no-img-element -- data URL preview from FileReader; not a remote asset, cannot be optimized by next/image */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- data URL preview from FileReader; not a remote asset, cannot be optimized by next/image */}
               <img
                 src={photoDataUrl}
                 alt="Uploaded photo preview"

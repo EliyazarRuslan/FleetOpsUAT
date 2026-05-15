@@ -30,7 +30,6 @@ export async function GET(
       return NextResponse.json({ success: false, error: 'File not found' }, { status: 404 });
     }
 
-    // eslint-disable-next-line react-doctor/server-hoist-static-io -- dynamic per-request user-uploaded file path; cannot hoist to module scope
     const buffer = await readFile(filePath);
 
     const ext = path.extname(filePath).toLowerCase();

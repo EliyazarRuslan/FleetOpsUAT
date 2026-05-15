@@ -22,7 +22,6 @@ export async function GET(
     const fullPath = path.join(STORAGE_ROOT, photo.filename);
 
     try {
-      // eslint-disable-next-line react-doctor/server-hoist-static-io -- dynamic per-request photo file resolved from DB lookup; cannot hoist to module scope
       const buffer = await fs.readFile(fullPath);
       return new NextResponse(buffer, {
         headers: {

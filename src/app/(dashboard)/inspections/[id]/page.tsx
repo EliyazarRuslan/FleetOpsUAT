@@ -241,6 +241,7 @@ export default function InspectionDetailPage() {
   }, [id]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
     fetchData();
     return () => {
       if (abortRef.current) abortRef.current.abort();

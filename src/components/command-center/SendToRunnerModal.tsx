@@ -53,6 +53,7 @@ export default function SendToRunnerModal({
   });
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
     setMounted(true);
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onEscape();

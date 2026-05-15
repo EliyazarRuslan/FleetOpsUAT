@@ -43,6 +43,7 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
   const [closing, setClosing] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
     setMounted(true);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';

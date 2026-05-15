@@ -43,6 +43,7 @@ export default function StatusMenu({
   // SSR-safe portal mount flag.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- intentional SSR-safe portal mount gate; server renders null, client mounts via createPortal
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
   useEffect(() => { setMounted(true); }, []);
 
   // Position the portaled menu flush under the trigger, clamped inside viewport.

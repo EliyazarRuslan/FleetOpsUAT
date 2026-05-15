@@ -347,6 +347,7 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
     const vn = vehicleNumber.trim();
     if (!vn) {
       // Cleared — wipe any prior lookup state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
       setLookup(null);
       setLookupWarning(null);
       setLookupLoading(false);

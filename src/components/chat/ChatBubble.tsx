@@ -24,6 +24,7 @@ export default function ChatBubble() {
 
   // Close chat when another overlay becomes active
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
     if (open && activeOverlay !== 'chat') setOpen(false);
   }, [activeOverlay, open]);
 
@@ -57,6 +58,7 @@ export default function ChatBubble() {
             role: m.role,
             content: m.content,
           }));
+          // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
           setMessages(normalized);
         }
       }
