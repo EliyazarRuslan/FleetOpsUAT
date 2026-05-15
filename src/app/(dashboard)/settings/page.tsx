@@ -9,6 +9,7 @@ import UsersSection from './_components/UsersSection';
 import ModuleAccessSection from './_components/ModuleAccessSection';
 import SystemSection from './_components/SystemSection';
 import DataSyncSection from './_components/DataSyncSection';
+import SyncStatusSection from './_components/SyncStatusSection';
 import PickupRunnersSection from './_components/PickupRunnersSection';
 import SalespersonsSection from './_components/SalespersonsSection';
 import FieldPermissionsSection from './_components/FieldPermissionsSection';
@@ -161,7 +162,12 @@ export default function SettingsPage() {
         {activeSection === 'users' && <UsersSection />}
         {activeSection === 'module-access' && <ModuleAccessSection />}
         {activeSection === 'system' && <SystemSection />}
-        {activeSection === 'data-sync' && <DataSyncSection />}
+        {activeSection === 'data-sync' && (
+          <div className="space-y-6">
+            <DataSyncSection />
+            <SyncStatusSection />
+          </div>
+        )}
         {activeSection === 'pickup-runners' && <PickupRunnersSection />}
         {activeSection === 'salespersons' && currentRole === 'super_admin' && <SalespersonsSection />}
         {activeSection === 'field-permissions' && <FieldPermissionsSection />}
