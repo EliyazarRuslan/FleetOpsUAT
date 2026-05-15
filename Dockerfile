@@ -1,14 +1,20 @@
+# Shared npm fetch settings — make ECONNRESET / 5xx transient registry
+# blips survivable inside the Docker build sandbox.
+ARG NPM_FETCH_FLAGS="--fetch-retries=5 --fetch-retry-factor=2 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000"
+
 # ── Stage 1: Install production dependencies only ─────────
 FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+ARG NPM_FETCH_FLAGS
+RUN npm ci --omit=dev $NPM_FETCH_FLAGS
 
 # ── Stage 2: Build the Next.js application ────────────────
 FROM node:24-alpine AS builder
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+ARG NPM_FETCH_FLAGS
+RUN npm ci $NPM_FETCH_FLAGS
 COPY . .
 
 # prisma.config.ts reads DATABASE_URL at generate time. The build never
