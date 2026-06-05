@@ -142,7 +142,116 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       };
     });
 
-    return NextResponse.json({ success: true, data });
+    // Union in mobile-app dispatches for this detailing job. Synthetic
+    // "tokens" so the existing RunnerTimeline renders them identically.
+    type MobileRow = {
+      id: string;
+      status: string;
+      dispatched_at: Date | string;
+      acknowledged_at: Date | string | null;
+      completed_at: Date | string | null;
+      cancelled_at: Date | string | null;
+      runner_name: string | null;
+      runner_phone: string | null;
+      report_submitted_at: Date | string | null;
+      report_id: string | null;
+    };
+
+    const mobileResult = await pool
+      .request()
+      .input('case_id', sql.NVarChar(100), jobId)
+      .query<MobileRow>(`
+        SELECT
+          md.id,
+          md.status,
+          md.dispatched_at,
+          md.acknowledged_at,
+          md.completed_at,
+          md.cancelled_at,
+          mu.full_name AS runner_name,
+          mu.phone AS runner_phone,
+          dr.submitted_at AS report_submitted_at,
+          dr.id AS report_id
+        FROM fc_mobile_dispatches md
+        LEFT JOIN mobile_users mu ON mu.id = md.mobile_user_id
+        OUTER APPLY (
+          SELECT TOP 1 id, submitted_at
+          FROM detailing_reports r
+          WHERE r.detailing_job_id = md.case_id
+            AND r.mobile_user_id = md.mobile_user_id
+          ORDER BY r.submitted_at DESC
+        ) dr
+        WHERE md.case_type = 'DETAILING' AND md.case_id = @case_id
+        ORDER BY md.dispatched_at DESC
+      `);
+
+    const STATUS_TO_RUNNER: Record<string, string> = {
+      DISPATCHED: 'TO_START',
+      ACK: 'EN_ROUTE',
+      COMPLETED: 'DELIVERED',
+      CANCELLED: 'ISSUE',
+    };
+
+    const mobileData = mobileResult.recordset.map((m) => {
+      const evs: EventOut[] = [
+        {
+          eventType: 'MOBILE_DISPATCHED',
+          status: null,
+          remarks: 'Dispatched to mobile app',
+          photoUrl: null,
+          createdAt: toIso(m.dispatched_at),
+        },
+      ];
+      if (m.acknowledged_at) {
+        evs.push({
+          eventType: 'MOBILE_ACK',
+          status: null,
+          remarks: 'Runner opened job',
+          photoUrl: null,
+          createdAt: toIso(m.acknowledged_at),
+        });
+      }
+      if (m.report_submitted_at) {
+        evs.push({
+          eventType: 'REPORT_SUBMITTED',
+          status: null,
+          remarks: 'Detailing form submitted',
+          photoUrl: null,
+          createdAt: toIso(m.report_submitted_at),
+        });
+      }
+      if (m.completed_at) {
+        evs.push({
+          eventType: 'MOBILE_COMPLETED',
+          status: null,
+          remarks: 'Mobile dispatch closed',
+          photoUrl: null,
+          createdAt: toIso(m.completed_at),
+        });
+      }
+      if (m.cancelled_at) {
+        evs.push({
+          eventType: 'MOBILE_CANCELLED',
+          status: null,
+          remarks: 'Mobile dispatch cancelled',
+          photoUrl: null,
+          createdAt: toIso(m.cancelled_at),
+        });
+      }
+      return {
+        token: `mobile:${m.id}`,
+        runnerName: m.runner_name ? `${m.runner_name} (Mobile)` : 'Mobile runner',
+        runnerPhone: m.runner_phone,
+        createdAt: toIso(m.dispatched_at),
+        expiresAt: null,
+        revokedAt: m.cancelled_at ? toIso(m.cancelled_at) : null,
+        submissions: m.report_id ? 1 : 0,
+        currentStatus: STATUS_TO_RUNNER[m.status] ?? null,
+        events: evs,
+      };
+    });
+
+    return NextResponse.json({ success: true, data: [...data, ...mobileData] });
   } catch (err) {
     return NextResponse.json(
       {

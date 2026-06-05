@@ -3,7 +3,7 @@
 import { useRouter, usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import MobileNav from './MobileNav';
-import { NAV_ITEMS } from './NavItems';
+import { NAV_ITEMS } from './nav-config';
 import { useOverlay } from '@/components/providers/OverlayProvider';
 import type { Role } from '@/types/auth';
 
@@ -69,6 +69,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
         <div className="flex items-center gap-3">
           {/* Mobile/tablet nav toggle (hidden at lg+) */}
           <button
+            type="button"
             onClick={() => setNavOpen(true)}
             className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100 lg:hidden"
             aria-label="Open navigation"
@@ -80,6 +81,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
           {/* Desktop sidebar collapse toggle (lg+ only, matches persistent sidebar) */}
           {onToggleSidebar && (
             <button
+              type="button"
               onClick={onToggleSidebar}
               className="hidden lg:inline-flex size-9 items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100 transition-colors"
               aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -95,6 +97,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
 
         <div className="relative">
           <button
+            type="button"
             onClick={toggleMenu}
             aria-label="Account menu"
             aria-haspopup="menu"
@@ -115,6 +118,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
               <div className="fixed inset-0 z-40" onClick={closeMenu} aria-hidden />
               <div
                 role="menu"
+                tabIndex={-1}
                 aria-label="Account"
                 onKeyDown={(e) => { if (e.key === 'Escape') closeMenu(); }}
                 className="absolute right-0 top-full z-50 mt-1 w-48 rounded-xl border border-neutral-100 bg-white py-1 shadow-lg"
@@ -123,6 +127,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
                   <p className="text-xs text-neutral-400 truncate">{user.email}</p>
                 </div>
                 <button
+                  type="button"
                   role="menuitem"
                   onClick={handleLogout}
                   className="flex w-full min-h-[40px] items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"

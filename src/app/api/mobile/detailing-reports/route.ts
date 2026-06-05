@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { getPool, sql } from '@/lib/db';
 
 /**
  * POST /api/mobile/detailing-reports
@@ -67,6 +68,136 @@ const reportSchema = z.object({
   photoUrls: z.array(z.string().max(500)).max(20).optional(),
 });
 
+/**
+ * Insert a PENDING fc_runner_submissions row for a mobile-origin detailing
+ * report. Rates pulled from fc_runner_rates so amounts stay in sync with
+ * runner-link submissions. Idempotent on the (job_id) unique constraint —
+ * if a claim already exists for this job, this is a no-op.
+ */
+async function insertMobileClaim(args: {
+  jobId: string;
+  mobileUserId: string;
+  mobileUserEmail: string;
+  numDetails: number | null;
+  majorJobClaim: string | null;
+  tripAllowanceOverride: number | null;
+}) {
+  const pool = await getPool();
+
+  // Skip if a submission already exists (uq_rs_job unique constraint).
+  const dup = await pool
+    .request()
+    .input('job_id', sql.NVarChar(100), args.jobId)
+    .query('SELECT TOP 1 id FROM fc_runner_submissions WHERE job_id = @job_id');
+  if (dup.recordset[0]) return;
+
+  const rates: Record<string, number> = {};
+  const ratesResult = await pool.request().query<{ key_name: string; amount_sgd: number }>(
+    'SELECT key_name, amount_sgd FROM fc_runner_rates WHERE active = 1',
+  );
+  for (const r of ratesResult.recordset) rates[r.key_name] = Number(r.amount_sgd);
+
+  // Mobile sends majorJobClaim as a CSV of tier amounts ("12", "25", "40")
+  // — CCE may tick MULTIPLE checkboxes. Sum each selected tier so the
+  // additional major-job claim adds on top of the base trip allowance.
+  const { amount: majorAmount, label: majorTierLabel } = sumTiers(
+    args.majorJobClaim,
+    rates,
+  );
+  const perDetailRate = rates['per_detail'] ?? 0;
+  const detailsTotal = (args.numDetails ?? 0) * perDetailRate;
+  const tripTotal =
+    args.tripAllowanceOverride != null
+      ? Number(args.tripAllowanceOverride)
+      : Number((detailsTotal + majorAmount).toFixed(2));
+
+  await pool
+    .request()
+    .input('job_id', sql.NVarChar(100), args.jobId)
+    .input('mobile_user_id', sql.NVarChar(100), args.mobileUserId)
+    .input('num_details', sql.Int, args.numDetails)
+    .input('major_tier', sql.VarChar(20), majorTierLabel)
+    .input('major_amount', sql.Decimal(10, 2), majorAmount > 0 ? majorAmount : null)
+    .input('trip_total', sql.Decimal(10, 2), tripTotal)
+    .input('ccr_email', sql.VarChar(255), args.mobileUserEmail)
+    .query(`
+      INSERT INTO fc_runner_submissions (
+        token, job_id, num_details,
+        major_claim_tier, major_claim_amount, trip_allowance_total,
+        ccr_email, mobile_user_id, source,
+        veh_expense_declared, rpl_expense_declared, approval_status
+      )
+      VALUES (
+        NULL, @job_id, @num_details,
+        @major_tier, @major_amount, @trip_total,
+        @ccr_email, @mobile_user_id, 'MOBILE',
+        0, 0, 'PENDING'
+      )
+    `);
+}
+
+/**
+ * Accept ISO "YYYY-MM-DD", full ISO datetime, or "DD/MM/YYYY" (Singapore form
+ * widget default). Returns null for anything that doesn't yield a valid Date so
+ * mssql doesn't see a malformed string and throw SQL 241.
+ */
+function parseSafeDate(raw: string | null | undefined): Date | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  // ISO short / ISO full
+  const isoTry = new Date(trimmed);
+  if (!isNaN(isoTry.getTime())) return isoTry;
+  // DD/MM/YYYY → reconstruct
+  const m = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) {
+    const [, dd, mm, yyyy] = m;
+    const d = new Date(`${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`);
+    if (!isNaN(d.getTime())) return d;
+  }
+  return null;
+}
+
+/**
+ * Sum every tier amount the CCE ticked. Each tier maps to a configurable rate
+ * in fc_runner_rates (major_tier_1=12, major_tier_2=25, major_tier_3=40 by
+ * default). Multiple selections add up — "12,25" → $37 added.
+ *
+ * Returns `{ amount, label }` where label is a CSV of tier slugs (e.g.
+ * "TIER_1+TIER_2") for audit, or null if nothing selected.
+ */
+function sumTiers(
+  raw: string | null,
+  rates: Record<string, number>,
+): { amount: number; label: string | null } {
+  if (!raw) return { amount: 0, label: null };
+  const amounts = raw
+    .split(',')
+    .map((s) => parseInt(s.trim(), 10))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  if (amounts.length === 0) return { amount: 0, label: null };
+
+  const tierFor = (n: number): { key: string; slug: 'TIER_1' | 'TIER_2' | 'TIER_3' } | null => {
+    if (n >= 40) return { key: 'major_tier_3', slug: 'TIER_3' };
+    if (n >= 25) return { key: 'major_tier_2', slug: 'TIER_2' };
+    if (n >= 12) return { key: 'major_tier_1', slug: 'TIER_1' };
+    return null;
+  };
+
+  let total = 0;
+  const slugs: string[] = [];
+  for (const n of amounts) {
+    const t = tierFor(n);
+    if (!t) continue;
+    total += rates[t.key] ?? n;
+    slugs.push(t.slug);
+  }
+  return {
+    amount: Number(total.toFixed(2)),
+    label: slugs.length > 0 ? slugs.join('+') : null,
+  };
+}
+
 export async function POST(request: NextRequest) {
   try {
     const mobileUser = await getMobileUserFromRequest(request);
@@ -118,7 +249,7 @@ export async function POST(request: NextRequest) {
         jobPic: data.jobPic,
         replacementVehicle: data.replacementVehicle,
         replacementVehicleModel: data.replacementVehicleModel,
-        detailDate: data.detailDate ? new Date(data.detailDate) : null,
+        detailDate: parseSafeDate(data.detailDate),
         startTime: data.startTime,
         timeSlot: data.timeSlot,
         reference: data.reference,
@@ -155,6 +286,35 @@ export async function POST(request: NextRequest) {
           completedAt: new Date(),
         },
       });
+
+      // Flip the detailing job to COMPLETED so the planner row + completed list update.
+      const pool = await getPool();
+      await pool
+        .request()
+        .input('id', sql.NVarChar(100), data.detailingJobId)
+        .query(`
+          UPDATE fc_detailing_jobs
+          SET status = 'COMPLETED', updated_at = GETDATE()
+          WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS'))
+        `);
+
+      // If the report carries any claim or trip-allowance signal, create a
+      // PENDING entry in fc_runner_submissions so it surfaces under
+      // Incentives → Runner Claims for finance approval.
+      const hasClaim =
+        (data.numberOfDetail ?? 0) > 0 ||
+        !!data.majorJobClaim ||
+        (data.totalTripAllowance ?? 0) > 0;
+      if (hasClaim) {
+        await insertMobileClaim({
+          jobId: data.detailingJobId,
+          mobileUserId: mobileUser.id,
+          mobileUserEmail: mobileUser.email,
+          numDetails: data.numberOfDetail ?? null,
+          majorJobClaim: data.majorJobClaim ?? null,
+          tripAllowanceOverride: data.totalTripAllowance ?? null,
+        });
+      }
     }
 
     return NextResponse.json({ success: true, data: { id: report.id } });

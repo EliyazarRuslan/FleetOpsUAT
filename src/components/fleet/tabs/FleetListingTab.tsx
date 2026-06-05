@@ -7,6 +7,7 @@ import Spinner from '@/components/ui/spinner';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import DispatchCell from '@/components/fleet/DispatchCell';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
+import { toISODate } from '@/lib/dateField';
 
 interface FleetVehicle {
   id: string;
@@ -43,13 +44,8 @@ function EditDate({ label, value, rowId, field, onSave }: { label: string; value
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
   const [editing, setEditing] = useState(false);
 
-  // Parse "25 Mar 2026" → "2026-03-25" for input[type=date]
-  const toISO = (v: string) => {
-    if (!v) return '';
-    const d = new Date(v);
-    if (isNaN(d.getTime())) return '';
-    return d.toISOString().split('T')[0];
-  };
+  // Parse "25 Mar 2026" / "2 Sept 2026" → "2026-03-25" for input[type=date]
+  const toISO = toISODate;
   // Format "2026-03-25" → "25 Mar 2026"
   const toDisplay = (iso: string) => {
     if (!iso) return '';
@@ -71,7 +67,11 @@ function EditDate({ label, value, rowId, field, onSave }: { label: string; value
     <div>
       <span className="text-xs text-neutral-500">{label}</span>
       <input
-        ref={(el) => { el?.showPicker?.(); el?.focus(); }}
+        ref={(el) => {
+          if (!el) return;
+          el.focus();
+          try { el.showPicker?.(); } catch { /* showPicker needs a user gesture; focus suffices */ }
+        }}
         type="date"
         defaultValue={toISO(value)}
         onChange={(e) => {
@@ -135,6 +135,29 @@ function vehicleTypeTone(type: string): StatusTone {
 }
 
 function s(v: unknown): string { return String(v ?? ''); }
+
+// Sortable column header — click to toggle asc/desc.
+function SortableTh({ label, columnKey, sortKey, sortDir, onSort, className }: {
+  label: string; columnKey: string; sortKey: string; sortDir: 'asc' | 'desc';
+  onSort: (key: string) => void; className?: string;
+}) {
+  const active = sortKey === columnKey;
+  return (
+    <th className={`p-0 text-left label-th ${className ?? ''}`}>
+      <button
+        type="button"
+        onClick={() => onSort(columnKey)}
+        className="interactive flex w-full items-center gap-1 p-3 text-left hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        aria-label={`Sort by ${label}`}
+      >
+        {label}
+        <span className={`text-[10px] leading-none ${active ? 'text-amber-600' : 'text-neutral-300'}`}>
+          {active ? (sortDir === 'asc' ? '▲' : '▼') : '⇅'}
+        </span>
+      </button>
+    </th>
+  );
+}
 
 interface KeysCardProps {
   v: FleetVehicle;
@@ -261,8 +284,10 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
   const [cceFilter, setCceFilter] = useState('');
   const [overdueFilter, setOverdueFilter] = useState('');
   const [page, setPage] = useState(1);
+  const [sortKey, setSortKey] = useState('');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const limit = 100;
+  const limit = 200;
 
   const queryString = new URLSearchParams({
     ...(search && { q: search }),
@@ -271,12 +296,15 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
     ...(customerFilter && { customer: customerFilter }),
     ...(excludeCustomer && { excludeCustomer }),
     ...(overdueFilter && { overdue: overdueFilter }),
+    ...(sortKey && { sort: sortKey, dir: sortDir }),
     page: String(page),
     limit: String(limit),
   }).toString();
 
+  const listKey = ['fleet-listing', search, typeFilter, cceFilter, customerFilter ?? '', excludeCustomer ?? '', overdueFilter, sortKey, sortDir, page];
+
   const { data, isLoading, isError } = useQuery<FleetResponse>({
-    queryKey: ['fleet-listing', search, typeFilter, cceFilter, customerFilter ?? '', excludeCustomer ?? '', overdueFilter, page],
+    queryKey: listKey,
     queryFn: async () => {
       const res = await fetch(`/api/fleet?${queryString}`);
       if (!res.ok) throw new Error('Failed');
@@ -292,18 +320,28 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
     },
     onMutate: async ({ id, key, value }) => {
       await queryClient.cancelQueries({ queryKey: ['fleet-listing'] });
-      const prev = queryClient.getQueryData(['fleet-listing', search, typeFilter, cceFilter, customerFilter ?? '', excludeCustomer ?? '', overdueFilter, page]);
-      queryClient.setQueryData(['fleet-listing', search, typeFilter, cceFilter, customerFilter ?? '', excludeCustomer ?? '', overdueFilter, page], (old: FleetResponse | undefined) => {
+      const prev = queryClient.getQueryData(listKey);
+      queryClient.setQueryData(listKey, (old: FleetResponse | undefined) => {
         if (!old) return old;
         return { ...old, data: old.data.map((v) => v.id === id ? { ...v, [key]: value } : v) };
       });
       return { prev };
     },
-    onError: (_e, _v, ctx) => { if (ctx?.prev) queryClient.setQueryData(['fleet-listing', search, typeFilter, cceFilter, customerFilter ?? '', excludeCustomer ?? '', overdueFilter, page], ctx.prev); },
+    onError: (_e, _v, ctx) => { if (ctx?.prev) queryClient.setQueryData(listKey, ctx.prev); },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['fleet-listing'] }),
   });
 
   const handleSave = useCallback((id: string, key: string, value: string) => { mutation.mutate({ id, key, value }); }, [mutation]);
+
+  const handleSort = useCallback((key: string) => {
+    if (sortKey === key) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir('asc');
+    }
+    setPage(1);
+  }, [sortKey]);
 
   const vehicles = data?.data ?? [];
   const meta = data?.meta ?? { total: 0, page: 1, limit: 100, totalPages: 0 };
@@ -343,12 +381,13 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
             <table className="w-full text-xs">
               <thead>
                 <tr>
-                  <th className="p-3 text-left label-th w-28">Vehicle</th>
-                  <th className="p-3 text-left label-th">Customer</th>
-                  <th className="p-3 text-left label-th">Model</th>
-                  <th className="p-3 text-left label-th">CCE</th>
-                  <th className="p-3 text-left label-th">Backup</th>
-                  <th className="p-3 text-left label-th">Salesperson</th>
+                  <SortableTh label="Vehicle" columnKey="vehicleNumber" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="w-28" />
+                  <SortableTh label="Customer" columnKey="customerName" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
+                  <SortableTh label="Model" columnKey="model" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
+                  <SortableTh label="CCE" columnKey="cceOwner" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
+                  <SortableTh label="Backup" columnKey="backupCce" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
+                  <SortableTh label="Salesperson" columnKey="salesman" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} />
+                  <SortableTh label="Servicing" columnKey="servicingOverdue" sortKey={sortKey} sortDir={sortDir} onSort={handleSort} className="w-28" />
                   <th className="p-3 text-left label-th w-56">Dispatch</th>
                 </tr>
               </thead>
@@ -372,6 +411,9 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
                         <td className="px-3 py-2.5 text-neutral-700 font-medium">{s(v.cceOwner) || '—'}</td>
                         <td className="px-3 py-2.5 text-neutral-500">{s(v.backupCce) || '—'}</td>
                         <td className="px-3 py-2.5 text-neutral-500">{displaySalesperson(s(v.salesman))}</td>
+                        <td className="px-3 py-2.5">
+                          {svcBadge ? <StatusBadge tone={svcBadge.tone} size="sm">{svcBadge.text}</StatusBadge> : <span className="text-neutral-300">—</span>}
+                        </td>
                         <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                           <DispatchCell
                             vehicleNumber={s(v.vehicleNumber)}
@@ -385,7 +427,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
 
                       {isExpanded && (
                         <tr>
-                          <td colSpan={7} className="p-0" onClick={(e) => e.stopPropagation()}>
+                          <td colSpan={8} className="p-0" onClick={(e) => e.stopPropagation()}>
                             <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
                               {/* Header strip with key metrics */}
                               <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100">

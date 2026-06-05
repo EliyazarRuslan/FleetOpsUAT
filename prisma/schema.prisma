@@ -22,14 +22,20 @@ model User {
   createdAt          DateTime  @default(now()) @map("created_at") @db.DateTime2
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.DateTime2
 
-  createdJobs        Job[]             @relation("JobCreatedBy")
-  workshopJobs       WorkshopJob[]     @relation("WorkshopJobCreatedBy")
-  photos             Photo[]           @relation("PhotoUploadedBy")
-  breakdownCases     BreakdownCase[]   @relation("BreakdownReportedBy")
-  assignedBreakdowns BreakdownCase[]   @relation("BreakdownAssignedTo")
-  vehicleOverrides   VehicleOverride[]
-  vehicleEvents      VehicleEvent[]    @relation("VehicleEventActor")
-  importBatches      ImportBatch[]     @relation("ImportBatchStartedBy")
+  createdJobs            Job[]             @relation("JobCreatedBy")
+  workshopJobs           WorkshopJob[]     @relation("WorkshopJobCreatedBy")
+  photos                 Photo[]           @relation("PhotoUploadedBy")
+  breakdownCases         BreakdownCase[]   @relation("BreakdownReportedBy")
+  assignedBreakdowns     BreakdownCase[]   @relation("BreakdownAssignedTo")
+  vehicleOverrides       VehicleOverride[]
+  vehicleEvents          VehicleEvent[]    @relation("VehicleEventActor")
+  importBatches          ImportBatch[]     @relation("ImportBatchStartedBy")
+  callIntakesAsCce       CallIntake[]      @relation("CallIntakeCce")
+  towDispatchesRequested TowDispatch[]     @relation("TowDispatchRequester")
+  vouchersIssued         Voucher[]         @relation("VoucherIssuedBy")
+  customerChargesCreated CustomerCharge[]  @relation("CustomerChargeCreatedBy")
+  cceFollowUps           CceFollowUp[]     @relation("CceFollowUpCce")
+  jobsAsSalesExec        Job[]             @relation("JobSalesExec")
 
   @@map("users")
 }
@@ -74,6 +80,11 @@ model Vehicle {
   avpRecords      AvpRecord[]
   recallCampaigns RecallCampaign[]
   fmpRecords      FmpRecord[]
+
+  // FleetOps flow closure relations
+  callIntakes     CallIntake[]
+  vouchers        Voucher[]
+  customerCharges CustomerCharge[]
 
   @@index([externalId], map: "idx_vehicles_external_id")
   @@index([vehicleNumber], map: "idx_vehicles_number")
@@ -200,17 +211,27 @@ model Job {
   sourceVehicleId      String?   @map("source_vehicle_id") @db.NVarChar(100)
   replacementVehicleId String?   @map("replacement_vehicle_id") @db.NVarChar(100)
   createdByUserId      Int?      @map("created_by_user_id")
+  isSelfCollect        Boolean   @default(false) @map("is_self_collect")
+  selfCollectReadyAt   DateTime? @map("self_collect_ready_at") @db.DateTime2
+  selfCollectedAt      DateTime? @map("self_collected_at") @db.DateTime2
+  assignedSalesExecId  Int?      @map("assigned_sales_exec_id")
+  openRentalAcceptedAt DateTime? @map("open_rental_accepted_at") @db.DateTime2
   createdAt            DateTime  @default(now()) @map("created_at") @db.DateTime2
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.DateTime2
 
   sourceVehicle      Vehicle?                @relation("JobSourceVehicle", fields: [sourceVehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   replacementVehicle Vehicle?                @relation("JobReplacementVehicle", fields: [replacementVehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   createdByUser      User?                   @relation("JobCreatedBy", fields: [createdByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  assignedSalesExec  User?                   @relation("JobSalesExec", fields: [assignedSalesExecId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   statuses           VehicleStatus[]
   assignments        ReplacementAssignment[]
   breakdownCases     BreakdownCase[]
   vehicleEvents      VehicleEvent[]
   exceptionItems     ExceptionItem[]
+  callIntakes        CallIntake[]            @relation("CallIntakeJob")
+  vouchers           Voucher[]
+  customerCharges    CustomerCharge[]
+  cceFollowUps       CceFollowUp[]
 
   @@index([externalReference], map: "idx_jobs_external_reference")
   @@index([status, scheduledStartAt], map: "idx_jobs_status_start")
@@ -276,6 +297,11 @@ model BreakdownCase {
   exceptionItems   ExceptionItem[]
   photos           Photo[]
   breakdownReports BreakdownReport[]
+  callIntakes      CallIntake[]      @relation("CallIntakeBreakdown")
+  towDispatches    TowDispatch[]
+  vouchers         Voucher[]
+  customerCharges  CustomerCharge[]
+  cceFollowUps     CceFollowUp[]
 
   @@index([status, reportedAt], map: "idx_breakdown_cases_status")
   @@index([vehicleId, status], map: "idx_breakdown_cases_vehicle_status")
@@ -747,19 +773,19 @@ model BreakdownReportPhoto {
 /// a mobile_user. Keeps the source records polymorphic — they're owned by different teams and live in
 /// different schemas — without forcing a FK shaped only for one table.
 model MobileDispatch {
-  id            String    @id @default(cuid()) @db.NVarChar(100)
-  caseType      String    @map("case_type") @db.NVarChar(32) // BREAKDOWN / DETAILING / ACCIDENT
-  caseId        String    @map("case_id") @db.NVarChar(100)
-  mobileUserId  String    @map("mobile_user_id") @db.NVarChar(100)
-  status        String    @default("DISPATCHED") @db.NVarChar(32) // DISPATCHED / ACK / COMPLETED / CANCELLED
-  dispatchedBy  Int?      @map("dispatched_by_user_id")
-  dispatchedAt  DateTime  @default(now()) @map("dispatched_at") @db.DateTime2
+  id             String    @id @default(cuid()) @db.NVarChar(100)
+  caseType       String    @map("case_type") @db.NVarChar(32) // BREAKDOWN / DETAILING / ACCIDENT
+  caseId         String    @map("case_id") @db.NVarChar(100)
+  mobileUserId   String    @map("mobile_user_id") @db.NVarChar(100)
+  status         String    @default("DISPATCHED") @db.NVarChar(32) // DISPATCHED / ACK / COMPLETED / CANCELLED
+  dispatchedBy   Int?      @map("dispatched_by_user_id")
+  dispatchedAt   DateTime  @default(now()) @map("dispatched_at") @db.DateTime2
   acknowledgedAt DateTime? @map("acknowledged_at") @db.DateTime2
-  completedAt   DateTime? @map("completed_at") @db.DateTime2
-  cancelledAt   DateTime? @map("cancelled_at") @db.DateTime2
-  notes         String?   @db.NVarChar(1000)
-  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime2
-  updatedAt     DateTime  @updatedAt @map("updated_at") @db.DateTime2
+  completedAt    DateTime? @map("completed_at") @db.DateTime2
+  cancelledAt    DateTime? @map("cancelled_at") @db.DateTime2
+  notes          String?   @db.NVarChar(1000)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.DateTime2
 
   mobileUser MobileUser @relation(fields: [mobileUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -772,49 +798,49 @@ model MobileDispatch {
 /// Detailing inspection captured by a driver in the mobile app. Mirrors the JotForm shape so the
 /// commercial workflow stays parallel to the Detailing job sheet that PICs already fill in.
 model DetailingReport {
-  id                       String  @id @default(cuid()) @db.NVarChar(100)
-  detailingJobId           String? @map("detailing_job_id") @db.NVarChar(100) // fc_detailing_jobs.id
-  mobileUserId             String  @map("mobile_user_id") @db.NVarChar(100)
+  id             String  @id @default(cuid()) @db.NVarChar(100)
+  detailingJobId String? @map("detailing_job_id") @db.NVarChar(100) // fc_detailing_jobs.id
+  mobileUserId   String  @map("mobile_user_id") @db.NVarChar(100)
 
   // Job identification
-  detailNo                 String? @map("detail_no") @db.NVarChar(100)
-  vehicleNumber            String? @map("vehicle_number") @db.NVarChar(50)
-  vehicleModel             String? @map("vehicle_model") @db.NVarChar(255)
-  addressOfDetail          String? @map("address_of_detail") @db.NVarChar(500)
-  purposeOfDetail          String? @map("purpose_of_detail") @db.NVarChar(255)
-  jobPic                   String? @map("job_pic") @db.NVarChar(255)
-  replacementVehicle       String? @map("replacement_vehicle") @db.NVarChar(50)
-  replacementVehicleModel  String? @map("replacement_vehicle_model") @db.NVarChar(255)
+  detailNo                String? @map("detail_no") @db.NVarChar(100)
+  vehicleNumber           String? @map("vehicle_number") @db.NVarChar(50)
+  vehicleModel            String? @map("vehicle_model") @db.NVarChar(255)
+  addressOfDetail         String? @map("address_of_detail") @db.NVarChar(500)
+  purposeOfDetail         String? @map("purpose_of_detail") @db.NVarChar(255)
+  jobPic                  String? @map("job_pic") @db.NVarChar(255)
+  replacementVehicle      String? @map("replacement_vehicle") @db.NVarChar(50)
+  replacementVehicleModel String? @map("replacement_vehicle_model") @db.NVarChar(255)
 
   // Timing
-  detailDate               DateTime? @map("detail_date") @db.Date
-  startTime                String?   @map("start_time") @db.NVarChar(10) // HH:mm
-  timeSlot                 String?   @map("time_slot") @db.NVarChar(20)
+  detailDate DateTime? @map("detail_date") @db.Date
+  startTime  String?   @map("start_time") @db.NVarChar(10) // HH:mm
+  timeSlot   String?   @map("time_slot") @db.NVarChar(20)
 
   // People
-  reference                String? @db.NVarChar(255)
-  userName                 String? @map("user_name") @db.NVarChar(255)
-  contactNumber            String? @map("contact_number") @db.NVarChar(50)
+  reference     String? @db.NVarChar(255)
+  userName      String? @map("user_name") @db.NVarChar(255)
+  contactNumber String? @map("contact_number") @db.NVarChar(50)
 
   // Vehicle metadata
-  obuNumber                String? @map("obu_number") @db.NVarChar(100)
-  fuelType                 String? @map("fuel_type") @db.NVarChar(50)
-  company                  String? @db.NVarChar(255)
+  obuNumber String? @map("obu_number") @db.NVarChar(100)
+  fuelType  String? @map("fuel_type") @db.NVarChar(50)
+  company   String? @db.NVarChar(255)
 
   // Claim / allowance (JotForm section)
-  numberOfDetail           Int     @default(1) @map("number_of_detail")
-  majorJobClaim            String? @map("major_job_claim") @db.NVarChar(50) // CSV: "12", "25", "40" or combinations
-  totalTripAllowance       Int?    @map("total_trip_allowance")
+  numberOfDetail     Int     @default(1) @map("number_of_detail")
+  majorJobClaim      String? @map("major_job_claim") @db.NVarChar(50) // CSV: "12", "25", "40" or combinations
+  totalTripAllowance Int?    @map("total_trip_allowance")
 
   // Capture
-  signatureUrl             String? @map("signature_url") @db.NVarChar(500)
-  remarks                  String? @db.NVarChar(2000)
+  signatureUrl String? @map("signature_url") @db.NVarChar(500)
+  remarks      String? @db.NVarChar(2000)
 
   // Sync
-  submittedAt              DateTime @default(now()) @map("submitted_at") @db.DateTime2
-  clientReportId           String?  @map("client_report_id") @db.NVarChar(100)
-  createdAt                DateTime @default(now()) @map("created_at") @db.DateTime2
-  updatedAt                DateTime @updatedAt @map("updated_at") @db.DateTime2
+  submittedAt    DateTime @default(now()) @map("submitted_at") @db.DateTime2
+  clientReportId String?  @map("client_report_id") @db.NVarChar(100)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime2
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime2
 
   mobileUser MobileUser             @relation(fields: [mobileUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   photos     DetailingReportPhoto[]
@@ -826,15 +852,174 @@ model DetailingReport {
 }
 
 model DetailingReportPhoto {
-  id                  String   @id @default(cuid()) @db.NVarChar(100)
-  detailingReportId   String   @map("detailing_report_id") @db.NVarChar(100)
-  url                 String   @db.NVarChar(500)
-  mimeType            String?  @map("mime_type") @db.NVarChar(100)
-  sizeBytes           Int?     @map("size_bytes")
-  createdAt           DateTime @default(now()) @map("created_at") @db.DateTime2
+  id                String   @id @default(cuid()) @db.NVarChar(100)
+  detailingReportId String   @map("detailing_report_id") @db.NVarChar(100)
+  url               String   @db.NVarChar(500)
+  mimeType          String?  @map("mime_type") @db.NVarChar(100)
+  sizeBytes         Int?     @map("size_bytes")
+  createdAt         DateTime @default(now()) @map("created_at") @db.DateTime2
 
   report DetailingReport @relation(fields: [detailingReportId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([detailingReportId], map: "idx_detailing_report_photos_report")
   @@map("detailing_report_photos")
+}
+
+// ── FleetOps Flow Closure ──────────────────────────────────
+
+/// Inbound call ticket captured by CCE before classification into a job, breakdown, or follow-up.
+model CallIntake {
+  id                 String    @id @default(cuid()) @db.NVarChar(100)
+  receivedAt         DateTime  @default(now()) @map("received_at") @db.DateTime2
+  cceUserId          Int       @map("cce_user_id")
+  customerCode       String?   @map("customer_code") @db.NVarChar(50)
+  customerName       String?   @map("customer_name") @db.NVarChar(255)
+  customerPhone      String?   @map("customer_phone") @db.NVarChar(50)
+  vehicleId          String?   @map("vehicle_id") @db.NVarChar(100)
+  classification     String?   @db.NVarChar(32)
+  urgency            String?   @db.NVarChar(32)
+  summary            String?   @db.NVarChar(1000)
+  outcomeJobId       String?   @map("outcome_job_id") @db.NVarChar(100)
+  outcomeBreakdownId String?   @map("outcome_breakdown_id") @db.NVarChar(100)
+  status             String    @default("OPEN") @db.NVarChar(32)
+  closedAt           DateTime? @map("closed_at") @db.DateTime2
+  createdAt          DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  cceUser          User           @relation("CallIntakeCce", fields: [cceUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  vehicle          Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  outcomeJob       Job?           @relation("CallIntakeJob", fields: [outcomeJobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  outcomeBreakdown BreakdownCase? @relation("CallIntakeBreakdown", fields: [outcomeBreakdownId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([status, receivedAt], map: "idx_fc_call_intakes_status_time")
+  @@index([cceUserId, receivedAt], map: "idx_fc_call_intakes_cce")
+  @@map("fc_call_intakes")
+}
+
+/// Master list of recovery / tow vendors used when dispatching a tow against a breakdown.
+model TowVendor {
+  id           String   @id @default(cuid()) @db.NVarChar(100)
+  name         String   @unique @db.NVarChar(255)
+  phone        String?  @db.NVarChar(50)
+  email        String?  @db.NVarChar(255)
+  coverageArea String?  @map("coverage_area") @db.NVarChar(500)
+  rateNotes    String?  @map("rate_notes") @db.NVarChar(1000)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime2
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime2
+
+  dispatches TowDispatch[]
+
+  @@map("fc_tow_vendors")
+}
+
+/// Tow request raised against a breakdown case, assigned to a vendor with status + cost tracking.
+model TowDispatch {
+  id                String    @id @default(cuid()) @db.NVarChar(100)
+  breakdownId       String    @map("breakdown_id") @db.NVarChar(100)
+  vendorId          String    @map("vendor_id") @db.NVarChar(100)
+  requestedAt       DateTime  @default(now()) @map("requested_at") @db.DateTime2
+  arrivedAt         DateTime? @map("arrived_at") @db.DateTime2
+  completedAt       DateTime? @map("completed_at") @db.DateTime2
+  status            String    @default("REQUESTED") @db.NVarChar(32)
+  costAmount        Decimal?  @map("cost_amount") @db.Decimal(12, 2)
+  destination       String?   @db.NVarChar(255)
+  requestedByUserId Int       @map("requested_by_user_id")
+  notes             String?   @db.NVarChar(1000)
+
+  breakdown BreakdownCase @relation(fields: [breakdownId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  vendor    TowVendor     @relation(fields: [vendorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  requester User          @relation("TowDispatchRequester", fields: [requestedByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([breakdownId], map: "idx_fc_tow_dispatches_breakdown")
+  @@index([vendorId, status], map: "idx_fc_tow_dispatches_vendor_status")
+  @@map("fc_tow_dispatches")
+}
+
+/// Goodwill / replacement / discount voucher issued to a customer, linked back to a breakdown or job.
+model Voucher {
+  id             String    @id @default(cuid()) @db.NVarChar(100)
+  voucherRef     String    @unique @map("voucher_ref") @db.NVarChar(50)
+  type           String    @db.NVarChar(32)
+  status         String    @default("ISSUED") @db.NVarChar(32)
+  breakdownId    String?   @map("breakdown_id") @db.NVarChar(100)
+  jobId          String?   @map("job_id") @db.NVarChar(100)
+  customerCode   String?   @map("customer_code") @db.NVarChar(50)
+  customerName   String?   @map("customer_name") @db.NVarChar(255)
+  vehicleId      String?   @map("vehicle_id") @db.NVarChar(100)
+  amount         Decimal?  @db.Decimal(12, 2)
+  validUntil     DateTime? @map("valid_until") @db.DateTime2
+  issuedByUserId Int       @map("issued_by_user_id")
+  issuedAt       DateTime  @default(now()) @map("issued_at") @db.DateTime2
+  sentAt         DateTime? @map("sent_at") @db.DateTime2
+  redeemedAt     DateTime? @map("redeemed_at") @db.DateTime2
+  pdfUrl         String?   @map("pdf_url") @db.NVarChar(500)
+  notes          String?   @db.NVarChar(1000)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  breakdown BreakdownCase? @relation(fields: [breakdownId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  job       Job?           @relation(fields: [jobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  vehicle   Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  issuedBy  User           @relation("VoucherIssuedBy", fields: [issuedByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([type, status], map: "idx_fc_vouchers_type_status")
+  @@index([breakdownId], map: "idx_fc_vouchers_breakdown")
+  @@map("fc_vouchers")
+}
+
+/// Customer-facing chargeable line raised from a job / breakdown / quotation; flows toward AR.
+model CustomerCharge {
+  id               String    @id @default(cuid()) @db.NVarChar(100)
+  chargeRef        String    @unique @map("charge_ref") @db.NVarChar(50)
+  sourceType       String    @map("source_type") @db.NVarChar(32)
+  breakdownId      String?   @map("breakdown_id") @db.NVarChar(100)
+  jobId            String?   @map("job_id") @db.NVarChar(100)
+  quotationId      Int?      @map("quotation_id")
+  customerCode     String    @map("customer_code") @db.NVarChar(50)
+  customerName     String    @map("customer_name") @db.NVarChar(255)
+  vehicleId        String?   @map("vehicle_id") @db.NVarChar(100)
+  category         String    @db.NVarChar(50)
+  amount           Decimal   @db.Decimal(12, 2)
+  taxAmount        Decimal?  @map("tax_amount") @db.Decimal(12, 2)
+  status           String    @default("DRAFT") @db.NVarChar(32)
+  description      String?   @db.NVarChar(1000)
+  createdByUserId  Int       @map("created_by_user_id")
+  approvedByUserId Int?      @map("approved_by_user_id")
+  sentAt           DateTime? @map("sent_at") @db.DateTime2
+  paidAt           DateTime? @map("paid_at") @db.DateTime2
+  createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  breakdown BreakdownCase? @relation(fields: [breakdownId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  job       Job?           @relation(fields: [jobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  vehicle   Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdBy User           @relation("CustomerChargeCreatedBy", fields: [createdByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([status, createdAt], map: "idx_fc_customer_charges_status")
+  @@index([customerCode], map: "idx_fc_customer_charges_customer")
+  @@map("fc_customer_charges")
+}
+
+/// Open follow-up reminder owned by a CCE, linked to a job / breakdown / customer touchpoint.
+model CceFollowUp {
+  id           String    @id @default(cuid()) @db.NVarChar(100)
+  cceUserId    Int       @map("cce_user_id")
+  jobId        String?   @map("job_id") @db.NVarChar(100)
+  breakdownId  String?   @map("breakdown_id") @db.NVarChar(100)
+  customerCode String?   @map("customer_code") @db.NVarChar(50)
+  reason       String    @db.NVarChar(64)
+  dueAt        DateTime  @map("due_at") @db.DateTime2
+  status       String    @default("OPEN") @db.NVarChar(32)
+  closedAt     DateTime? @map("closed_at") @db.DateTime2
+  notes        String?   @db.NVarChar(1000)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.DateTime2
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.DateTime2
+
+  cceUser   User           @relation("CceFollowUpCce", fields: [cceUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  job       Job?           @relation(fields: [jobId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  breakdown BreakdownCase? @relation(fields: [breakdownId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([cceUserId, status, dueAt], map: "idx_fc_cce_followups_owner_due")
+  @@map("fc_cce_followups")
 }

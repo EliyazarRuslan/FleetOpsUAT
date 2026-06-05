@@ -22,6 +22,10 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 
 interface BreakdownCard {
   type: 'BREAKDOWN';
+  // Mobile-side dispatch bucket. Maps incidentType → ACCIDENT / BREAKDOWN so
+  // the Android app can pick the right form variant without re-checking
+  // incidentType. DETAILING cards always carry category='DETAILING'.
+  category: 'BREAKDOWN' | 'ACCIDENT';
   id: string;
   vehicleNumber: string;
   vehicleModel: string;
@@ -40,6 +44,7 @@ interface BreakdownCard {
 
 interface DetailingCard {
   type: 'DETAILING';
+  category: 'DETAILING';
   id: string;
   dispatchId: string;
   detailNo: string | null;
@@ -93,8 +98,13 @@ export async function GET(request: NextRequest) {
         },
       });
       for (const c of cases) {
+        // category: ACCIDENT if incident_type is ACCIDENT, otherwise BREAKDOWN
+        // (covers BREAKDOWN explicit + legacy NULL incidentType rows).
+        const category: 'ACCIDENT' | 'BREAKDOWN' =
+          c.incidentType === 'ACCIDENT' ? 'ACCIDENT' : 'BREAKDOWN';
         out.push({
           type: 'BREAKDOWN',
+          category,
           id: c.id,
           vehicleNumber: c.vehicle?.vehicleNumber ?? '—',
           vehicleModel: c.vehicle?.model ?? '',
@@ -152,6 +162,7 @@ export async function GET(request: NextRequest) {
 
         out.push({
           type: 'DETAILING',
+          category: 'DETAILING',
           id: d.caseId,
           dispatchId: d.id,
           detailNo: (j.detail_id as string) ?? null,

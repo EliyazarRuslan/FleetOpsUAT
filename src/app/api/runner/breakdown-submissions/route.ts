@@ -19,7 +19,7 @@ type Row = {
   submitted_at: Date | string;
   approval_status: string;
   ccr_email: string | null;
-  token: string;
+  token: string | null;
   activation_date: Date | string | null;
   activation_time: string | null;
   call_taken_by: string | null;
@@ -34,6 +34,8 @@ type Row = {
   workshop: string | null;
   towing_vendor: string | null;
   runner_name: string | null;
+  source: string | null;
+  mobile_user_name: string | null;
   brk_vehicle_number: string | null;
   brk_customer_name: string | null;
   brk_severity: string | null;
@@ -94,7 +96,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
              s.vehicle_number, s.vehicle_model, s.company,
              s.caller_name, s.caller_hp, s.needs_replacement,
              s.location, s.workshop, s.towing_vendor,
+             s.source,
              t.runner_name,
+             mu.full_name AS mobile_user_name,
              v.vehicle_number AS brk_vehicle_number,
              v.customer_name AS brk_customer_name,
              b.severity AS brk_severity,
@@ -102,6 +106,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
              b.status AS brk_status
       FROM fc_breakdown_submissions s
       LEFT JOIN fc_runner_tokens t ON t.token = s.token
+      LEFT JOIN mobile_users mu ON mu.id = s.mobile_user_id
       LEFT JOIN breakdown_cases b ON b.id = s.breakdown_id
       LEFT JOIN vehicles v ON v.id = b.vehicle_id
       ${whereSql}
@@ -140,7 +145,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       location: r.location,
       workshop: r.workshop,
       towingVendor: r.towing_vendor,
-      runnerName: r.runner_name,
+      // Mobile-origin rows have a NULL token + populated mobile_user_id;
+      // fall through to the joined mobile_users.full_name so the SRT Claims
+      // grid renders the driver name in the Runner column.
+      runnerName: r.runner_name ?? r.mobile_user_name,
+      source: r.source,
       breakdown: {
         severity: r.brk_severity,
         urgency: r.brk_urgency,

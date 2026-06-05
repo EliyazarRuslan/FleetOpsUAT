@@ -18,7 +18,8 @@ interface ClaimListRow {
   numDetails: number | null;
   majorClaimTier: string | null;
   ccrEmail: string | null;
-  token: string;
+  token: string | null;
+  source?: string;
   vehicleNumber: string | null;
   company: string | null;
   jobDate: string | null;
@@ -194,7 +195,7 @@ export default function RunnerClaimsTab() {
     },
     {
       key: 'runner',
-      header: 'Runner',
+      header: 'CCR',
       cell: (r) => (
         <div className="text-sm">
           <div>{r.runnerName ?? '—'}</div>
@@ -261,7 +262,7 @@ export default function RunnerClaimsTab() {
           <p className="font-mono font-bold text-sm text-neutral-900">{r.vehicleNumber ?? '—'}</p>
           <p className="mt-0.5 text-xs text-neutral-500">{r.company ?? '—'}</p>
           <p className="mt-0.5 text-[11px] text-neutral-400">
-            Runner: {r.runnerName ?? '—'} · {r.photoCount} photo{r.photoCount === 1 ? '' : 's'}
+            CCR: {r.runnerName ?? '—'} · {r.photoCount} photo{r.photoCount === 1 ? '' : 's'}
           </p>
         </div>
         <StatusBadge status={r.approvalStatus} />
@@ -410,8 +411,8 @@ function ClaimDetailView({
         <Info label="Company" value={claim.job.company ?? '—'} />
         <Info label="Date" value={formatJobDate(claim.job.jobDate)} />
         <Info label="Detail No." value={claim.job.detailId ?? '—'} />
-        <Info label="Runner" value={claim.job.runnerName ?? '—'} />
-        <Info label="Runner phone" value={claim.job.runnerPhone ?? '—'} />
+        <Info label="CCR" value={claim.job.runnerName ?? '—'} />
+        <Info label="CCR phone" value={claim.job.runnerPhone ?? '—'} />
         <Info label="CCR email" value={claim.ccrEmail ?? '—'} />
         <Info label="Job PIC" value={claim.job.jobPic ?? '—'} />
       </div>

@@ -135,7 +135,10 @@ class DetailingFormViewModel @Inject constructor(
                         _state.update { it.copy(submitting = false, submitted = true) }
                         onDone()
                     } else {
+                        val rawError = response.errorBody()?.string()
                         val msg = response.body()?.error
+                            ?: parseEnvelopeError(rawError)
+                            ?: rawError?.take(400)
                             ?: "Submit failed (${response.code()})"
                         _state.update { it.copy(submitting = false, error = msg) }
                     }
@@ -152,6 +155,23 @@ class DetailingFormViewModel @Inject constructor(
         }
     }
 }
+
+private fun parseEnvelopeError(raw: String?): String? {
+    if (raw.isNullOrBlank()) return null
+    return try {
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        json.parseToJsonElement(raw)
+            .let { it as? kotlinx.serialization.json.JsonObject }
+            ?.get("error")
+            ?.let { it as? kotlinx.serialization.json.JsonPrimitive }
+            ?.contentOrNull
+    } catch (_: Throwable) {
+        null
+    }
+}
+
+private val kotlinx.serialization.json.JsonPrimitive.contentOrNull: String?
+    get() = if (isString) content else null
 
 /** Form state — all 19 JotForm fields + UI flags. */
 data class DetailingFormState(

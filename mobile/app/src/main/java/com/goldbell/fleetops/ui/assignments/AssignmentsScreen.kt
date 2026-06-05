@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.goldbell.fleetops.ui.components.AppBottomBar
 
 /**
  * Top-level list screen. Shows all assignments routed to the current user.
@@ -51,6 +52,7 @@ fun AssignmentsScreen(
     onOpenAssignment: (com.goldbell.fleetops.ui.assignments.model.AssignmentUi) -> Unit,
     submittedFlash: String? = null,
     onFlashConsumed: () -> Unit = {},
+    onTabSelect: (String) -> Unit = {},
     viewModel: AssignmentsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -79,6 +81,7 @@ fun AssignmentsScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = { AppBottomBar(activeKey = "home", onSelect = onTabSelect) },
     ) { padding ->
         Box(
             modifier = Modifier

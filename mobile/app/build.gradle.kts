@@ -26,8 +26,41 @@ val localProperties = Properties().apply {
 //   api.base.url=https://api.fleetops.example.com/
 // The release manifest keeps android:usesCleartextTraffic="false" so any plain-HTTP URL
 // will fail at runtime in production.
-val apiBaseUrl: String = localProperties.getProperty("api.base.url")
-    ?: "http://10.0.2.2:4010/"
+// LAN-IP auto-detect for debug builds. Uses ValueSource (config-cache safe).
+//   1. api.base.url in local.properties (explicit override)
+//   2. macOS LAN IP via `ipconfig getifaddr en0..en3`
+//   3. First private-range IP from `ifconfig`
+//   4. Fallback to 10.0.2.2 (emulator loopback)
+abstract class LanIpValueSource : org.gradle.api.provider.ValueSource<String, org.gradle.api.provider.ValueSourceParameters.None> {
+    override fun obtain(): String {
+        for (iface in listOf("en0", "en1", "en2", "en3")) {
+            try {
+                val p = ProcessBuilder("ipconfig", "getifaddr", iface).redirectErrorStream(true).start()
+                p.waitFor()
+                val out = p.inputStream.bufferedReader().readText().trim()
+                if (out.matches(Regex("^\\d+\\.\\d+\\.\\d+\\.\\d+$")) && !out.startsWith("127.")) {
+                    return out
+                }
+            } catch (_: Throwable) { /* keep trying */ }
+        }
+        try {
+            val p = ProcessBuilder("/sbin/ifconfig").redirectErrorStream(true).start()
+            p.waitFor()
+            val out = p.inputStream.bufferedReader().readText()
+            val match = Regex("inet (192\\.168\\.\\d+\\.\\d+|10\\.\\d+\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+)").find(out)
+            if (match != null) return match.groupValues[1]
+        } catch (_: Throwable) { /* fallthrough */ }
+        return "10.0.2.2"
+    }
+}
+
+val detectedLanIp: String = providers.of(LanIpValueSource::class.java) {}.get()
+
+val apiBaseUrl: String = run {
+    val explicit = localProperties.getProperty("api.base.url")
+    if (!explicit.isNullOrBlank()) explicit else "http://$detectedLanIp:4010/"
+}
+println("[fleetops] api.base.url = $apiBaseUrl")
 
 // Azure AD / MSAL config — all three MUST be set in local.properties (or CI secrets)
 // before SSO can be used. The redirect URI MSAL builds for Android is:
@@ -154,4 +187,58 @@ dependencies {
         exclude(group = "io.opentelemetry", module = "opentelemetry-bom")
     }
     implementation(libs.androidx.browser)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// adb reverse — routes phone's localhost:4010 to dev machine's port 4010 over
+// USB / wireless ADB. Lets api.base.url stay at http://127.0.0.1:4010/ even
+// when the Mac's Wi-Fi IP changes. Runs automatically before installDebug.
+// ─────────────────────────────────────────────────────────────────────────────
+abstract class AdbReverseTask : org.gradle.api.DefaultTask() {
+    @get:org.gradle.api.tasks.Input
+    abstract val adbPath: org.gradle.api.provider.Property<String>
+
+    @get:org.gradle.api.tasks.Input
+    abstract val port: org.gradle.api.provider.Property<Int>
+
+    @org.gradle.api.tasks.TaskAction
+    fun run() {
+        val adb = adbPath.get()
+        val p = port.get()
+        val devicesProc = ProcessBuilder(adb, "devices").redirectErrorStream(true).start()
+        devicesProc.waitFor()
+        val out = devicesProc.inputStream.bufferedReader().readText()
+        val serials = out.lineSequence().drop(1).mapNotNull { line ->
+            val parts = line.trim().split(Regex("\\s+"))
+            if (parts.size >= 2 && parts[1] == "device") parts[0] else null
+        }.toList()
+        if (serials.isEmpty()) {
+            logger.lifecycle("[adbReverse] No connected devices — skipping.")
+            return
+        }
+        serials.forEach { serial ->
+            val proc = ProcessBuilder(adb, "-s", serial, "reverse", "tcp:$p", "tcp:$p")
+                .redirectErrorStream(true).start()
+            val exit = proc.waitFor()
+            val msg = proc.inputStream.bufferedReader().readText().trim()
+            if (exit == 0) {
+                logger.lifecycle("[adbReverse] $serial → tcp:$p")
+            } else {
+                logger.warn("[adbReverse] $serial reverse failed (exit $exit): $msg")
+            }
+        }
+    }
+}
+
+tasks.register<AdbReverseTask>("adbReverse") {
+    group = "fleetops"
+    description = "Run `adb reverse tcp:4010 tcp:4010` for every connected device."
+    adbPath.set(android.sdkDirectory.resolve("platform-tools/adb").absolutePath)
+    port.set(4010)
+}
+
+afterEvaluate {
+    tasks.matching { it.name == "installDebug" }.configureEach {
+        dependsOn("adbReverse")
+    }
 }

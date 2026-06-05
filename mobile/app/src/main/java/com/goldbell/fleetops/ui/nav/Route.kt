@@ -27,4 +27,20 @@ object Route {
     const val DetailingPattern: String = "$DetailingBase/{$DetailingArgAssignmentId}"
 
     fun detailing(assignmentId: String): String = "$DetailingBase/$assignmentId"
+
+    /** Recoveries / breakdown queue (Variant C glass redesign). */
+    const val Recoveries: String = "recoveries"
+
+    /** Recovery detail — opened from a row in [Recoveries]. */
+    const val RecoveryArgId: String = "recoveryId"
+    const val RecoveryDetailPattern: String = "recovery/{$RecoveryArgId}"
+
+    /** Build a concrete recovery-detail route for a given id. */
+    fun recoveryDetail(id: String): String = "recovery/$id"
+
+    /** Vouchers list (issued recovery + exchange vouchers). */
+    const val Vouchers: String = "vouchers"
+
+    /** Customer charges ledger. */
+    const val CustomerCharges: String = "customer-charges"
 }

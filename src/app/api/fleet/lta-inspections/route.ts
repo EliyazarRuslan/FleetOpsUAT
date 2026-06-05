@@ -44,6 +44,7 @@ const EDITABLE_FIELDS: Record<string, string> = {
   daysLeft: 'days_left',
   svcDaysLeft: 'svc_days_left',
   roadTaxExpiry: 'road_tax_expiry',
+  inspectionOpenDate: 'inspection_open_date',
   remarks: 'remarks',
 };
 

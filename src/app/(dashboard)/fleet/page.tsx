@@ -1,15 +1,24 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import FleetTabBar from '@/components/fleet/tabs/FleetTabBar';
+import { FLEET_TABS } from '@/components/fleet/tabs/TabConfig';
 import FleetListingTab from '@/components/fleet/tabs/FleetListingTab';
 // LtaInspectionTab replaced by GenericFleetTab with inline editing
 import GenericFleetTab from '@/components/fleet/tabs/GenericFleetTab';
 import FleetDashboard from '@/components/fleet/dashboard/FleetDashboard';
+import { fmtDate } from '@/lib/dateField';
 
-export default function FleetPage() {
-  const [activeTab, setActiveTab] = useState('overdue-summary');
+function FleetPageInner() {
+  // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  // Honor ?tab= deep links (dashboard KPI cards + worklist "View all") on entry.
+  const [activeTab, setActiveTab] = useState(() =>
+    tabParam && FLEET_TABS.some((x) => x.id === tabParam) ? tabParam : 'overdue-summary',
+  );
 
   return (
     <div className="page-container-fluid animate-fade-in">
@@ -26,6 +35,7 @@ export default function FleetPage() {
       <div className="card overflow-hidden p-0">
         {activeTab === 'fleet-listing' && <FleetListingTab excludeCustomer="IDLE" />}
         {activeTab === 'idle-vehicle' && <FleetListingTab customerFilter="IDLE" dispatchMode="idle" />}
+        {activeTab === 'cce-fleet-listing' && <FleetListingTab />}
         {activeTab === 'lta-inspection' && (
           <GenericFleetTab
             apiUrl="/api/fleet/lta-inspections"
@@ -38,7 +48,8 @@ export default function FleetPage() {
               { key: 'daysLeft', label: 'Days Left' },
               { key: 'svcDaysLeft', label: 'SVC Days' },
               { key: 'roadTaxExpiry', label: 'Road Tax Expiry', editable: true },
-              { key: 'remarks', label: 'Inspection OpenDate / Remarks', editable: true },
+              { key: 'inspectionOpenDate', label: 'Inspection OpenDate', editable: true, type: 'date', format: fmtDate },
+              { key: 'remarks', label: 'Remarks', editable: true },
             ]}
           />
         )}
@@ -49,9 +60,12 @@ export default function FleetPage() {
             emptyTitle="No VEP data"
             columns={[
               { key: 'vehicleNumber', label: 'Vehicle' },
+              { key: 'vepStatus', label: 'VEP Status', editable: true },
+              { key: 'tagStatus', label: 'Tag Status', editable: true },
               { key: 'jpjStatus', label: 'JPJ Status', editable: true },
               { key: 'needInstall', label: 'Need Install', editable: true },
-              { key: 'status', label: 'Status', editable: true },
+              { key: 'paymentDate', label: 'Payment', editable: true, type: 'date', format: fmtDate },
+              { key: 'expiryDate', label: 'Expiry', editable: true, type: 'date', format: fmtDate },
               { key: 'arrangeDate', label: 'Arrange Date', editable: true },
               { key: 'remarks', label: 'Remarks', editable: true },
             ]}
@@ -62,30 +76,27 @@ export default function FleetPage() {
             apiUrl="/api/fleet/obu"
             queryKey="fleet-obu"
             emptyTitle="No OBU data"
+            createTitle="Create OBU Record"
+            createFields={[
+              { key: 'vehicleNumber', label: 'Vehicle', required: true, placeholder: 'e.g. SNT9319B' },
+              { key: 'obuLabel', label: 'OBU Label' },
+              { key: 'installDate', label: 'Install Date', type: 'date' },
+              { key: 'installedBy', label: 'Installed By' },
+              { key: 'location', label: 'Location' },
+              { key: 'sortStatus', label: 'Status' },
+              { key: 'arrangeDate', label: 'Arrange Date', type: 'date' },
+              { key: 'cashCardReceived', label: 'Cash Card Received', type: 'date' },
+            ]}
             columns={[
               { key: 'vehicleNumber', label: 'Vehicle' },
               { key: 'model', label: 'Model' },
               { key: 'obuLabel', label: 'OBU Label', editable: true },
-              { key: 'installDate', label: 'Install Date', editable: true },
+              { key: 'installDate', label: 'Install Date', editable: true, type: 'date', format: fmtDate },
               { key: 'installedBy', label: 'Installed By', editable: true },
               { key: 'location', label: 'Location', editable: true },
-              { key: 'sortStatus', label: 'Sort Status', editable: true },
-              { key: 'arrangeDate', label: 'Arrange Date', editable: true },
-            ]}
-          />
-        )}
-        {activeTab === 'my-vep' && (
-          <GenericFleetTab
-            apiUrl="/api/fleet/my-vep"
-            queryKey="fleet-my-vep"
-            emptyTitle="No Malaysia VEP data"
-            columns={[
-              { key: 'vehicleNo', label: 'Vehicle' },
-              { key: 'type', label: 'Type', editable: true },
-              { key: 'status', label: 'Status', editable: true },
-              { key: 'vepStatus', label: 'VEP Status', editable: true },
-              { key: 'paymentDate', label: 'Payment', editable: true },
-              { key: 'expiryDate', label: 'Expiry', editable: true },
+              { key: 'sortStatus', label: 'Status', editable: true },
+              { key: 'arrangeDate', label: 'Arrange Date', editable: true, type: 'date', format: fmtDate },
+              { key: 'cashCardReceived', label: 'Cash Card Received', editable: true, type: 'date', format: fmtDate },
             ]}
           />
         )}
@@ -97,7 +108,7 @@ export default function FleetPage() {
             columns={[
               { key: 'vehicle', label: 'Vehicle' },
               { key: 'company', label: 'Company', editable: true },
-              { key: 'contractEnd', label: 'Contract End', editable: true },
+              { key: 'contractEnd', label: 'Contract End', editable: true, type: 'date', format: fmtDate },
               { key: 'contractState', label: 'State', editable: true },
               { key: 'clientName', label: 'Client', editable: true },
               { key: 'remarks', label: 'Remarks', editable: true },
@@ -112,9 +123,9 @@ export default function FleetPage() {
             columns={[
               { key: 'vehicle', label: 'Vehicle' },
               { key: 'customer', label: 'Customer', editable: true },
-              { key: 'avpDue', label: 'AVP Due', editable: true },
+              { key: 'avpDue', label: 'AVP Due', editable: true, type: 'date', format: fmtDate },
               { key: 'daysTodue', label: 'Days to Due' },
-              { key: 'vetaInstall', label: 'VETA Install', editable: true },
+              { key: 'vetaInstall', label: 'VETA Install', editable: true, type: 'date', format: fmtDate },
               { key: 'cce', label: 'CCE', editable: true },
               { key: 'action', label: 'Action', editable: true },
               { key: 'remarks', label: 'Remarks', editable: true },
@@ -129,7 +140,7 @@ export default function FleetPage() {
             columns={[
               { key: 'vehicleNo', label: 'Vehicle' },
               { key: 'model', label: 'Model' },
-              { key: 'recallDate', label: 'Recall Date', editable: true },
+              { key: 'recallDate', label: 'Recall Date', editable: true, type: 'date', format: fmtDate },
               { key: 'details', label: 'Details', editable: true },
               { key: 'cce', label: 'CCE', editable: true },
               { key: 'appointmentBooked', label: 'Appointment', editable: true },
@@ -164,7 +175,7 @@ export default function FleetPage() {
               { key: 'model', label: 'Model' },
               { key: 'workshopFmp', label: 'Workshop FMP', editable: true },
               { key: 'intervalMonths', label: 'Interval (Mo)', editable: true, type: 'number' },
-              { key: 'nextServiceDate', label: 'Next SVC', editable: true },
+              { key: 'nextServiceDate', label: 'Next SVC', editable: true, type: 'date', format: fmtDate },
               { key: 'cce', label: 'CCE', editable: true },
               { key: 'cannotMiss', label: 'Cannot Miss', editable: true },
               { key: 'remarks', label: 'Remarks', editable: true },
@@ -174,5 +185,13 @@ export default function FleetPage() {
         {activeTab === 'overdue-summary' && <FleetDashboard />}
       </div>
     </div>
+  );
+}
+
+export default function FleetPage() {
+  return (
+    <Suspense fallback={null}>
+      <FleetPageInner />
+    </Suspense>
   );
 }

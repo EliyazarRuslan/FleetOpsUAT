@@ -153,8 +153,8 @@ function AgreementDetail({ code }: { code: string }) {
 
   return (
     <div className="space-y-3 max-h-96 overflow-y-auto">
-      {agreements.map((a) => (
-        <div key={a.agreement} className="rounded-lg border border-neutral-200 overflow-hidden">
+      {agreements.map((a, i) => (
+        <div key={`${a.agreement}-${a.assetNum ?? i}`} className="rounded-lg border border-neutral-200 overflow-hidden">
           <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200 flex items-center justify-between">
             <h5 className="text-xs font-semibold font-mono text-charcoal">{a.agreement}</h5>
             <div className="flex items-center gap-3 text-xs text-neutral-500">

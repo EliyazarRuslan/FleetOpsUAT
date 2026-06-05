@@ -10,7 +10,9 @@ export type Role =
   | 'traffic_controller'
   | 'workshop_staff'
   | 'wash_vendor'
-  | 'cce';
+  | 'cce'
+  | 'ccr'
+  | 'sales_exec';
 
 export interface AuthUser {
   userId: number;

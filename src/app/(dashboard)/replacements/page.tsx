@@ -296,7 +296,7 @@ function ExpandedDetail({ v, onSave }: { v: ReplacementVehicle; onSave: (id: str
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3 mt-2">
           <FieldRow label="Reason"><EditCell value={s(v.replacementReason)} field="replacementReason" id={v.id} onSave={onSave} /></FieldRow>
           <FieldRow label="Reservation Date"><span className="text-xs">{v.reservationDate ? formatDate(v.reservationDate) : '—'}</span></FieldRow>
-          <FieldRow label="Test Drive Date"><EditCell value={s(v.testDriveDate)} field="testDriveDate" id={v.id} onSave={onSave} /></FieldRow>
+          <FieldRow label="Test Drive Date"><EditDate value={v.testDriveDate} field="testDriveDate" id={v.id} onSave={onSave} /></FieldRow>
           <FieldRow label="Roll-out Date"><span className="text-xs">{v.rollOutDate ? formatDate(v.rollOutDate) : '—'}</span></FieldRow>
           <FieldRow label="Wash"><WashVehicleCheckbox vehicleNumber={v.vehicle} /></FieldRow>
           <FieldRow label="Rental (Short Term)"><EditCell value={s(v.rentalPeriodSt)} field="rentalPeriodSt" id={v.id} onSave={onSave} /></FieldRow>

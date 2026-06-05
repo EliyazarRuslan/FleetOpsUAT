@@ -61,3 +61,9 @@ next-env.d.ts
 # react-doctor scope — exclude workspace artifacts
 .presentation-workspace/
 
+
+# Local DB backups (contain password hashes + PII — never commit)
+backups/
+
+# Office temp lock files
+~$*

@@ -22,7 +22,9 @@ type Row = {
   num_details: number | null;
   major_claim_tier: string | null;
   ccr_email: string | null;
-  token: string;
+  token: string | null;
+  source: string | null;
+  mobile_user_name: string | null;
   vehicle_number: string | null;
   company: string | null;
   job_date: string | null;
@@ -63,14 +65,16 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const listQuery = `
       SELECT s.id, s.job_id, s.submitted_at, s.approval_status,
              s.trip_allowance_total, s.num_details, s.major_claim_tier,
-             s.ccr_email, s.token,
+             s.ccr_email, s.token, s.source,
              s.veh_expense_amount, s.rpl_expense_amount,
              j.vehicle_number, j.company, j.job_date, j.detail_id, j.job_pic,
              t.runner_name,
+             mu.full_name AS mobile_user_name,
              (SELECT COUNT(*) FROM fc_runner_submission_photos p WHERE p.submission_id = s.id) AS photo_count
       FROM fc_runner_submissions s
       LEFT JOIN fc_detailing_jobs j ON j.id = s.job_id
       LEFT JOIN fc_runner_tokens t ON t.token = s.token
+      LEFT JOIN mobile_users mu ON mu.id = s.mobile_user_id
       ${whereSql}
       ORDER BY s.submitted_at DESC
       OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY
@@ -95,12 +99,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       majorClaimTier: r.major_claim_tier,
       ccrEmail: r.ccr_email,
       token: r.token,
+      source: r.source ?? 'LINK',
       vehicleNumber: r.vehicle_number,
       company: r.company,
       jobDate: r.job_date,
       detailId: r.detail_id,
       jobPic: r.job_pic,
-      runnerName: r.runner_name,
+      runnerName: r.runner_name ?? r.mobile_user_name,
       photoCount: r.photo_count,
       vehExpenseAmount: r.veh_expense_amount != null ? Number(r.veh_expense_amount) : null,
       rplExpenseAmount: r.rpl_expense_amount != null ? Number(r.rpl_expense_amount) : null,

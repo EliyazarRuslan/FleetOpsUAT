@@ -274,6 +274,16 @@ function eventLabel(event: TimelineEvent): string {
       return 'Note added';
     case 'REVOKED':
       return 'Link revoked';
+    case 'MOBILE_DISPATCHED':
+      return 'Dispatched to mobile';
+    case 'MOBILE_ACK':
+      return 'CCR opened the job';
+    case 'REPORT_SUBMITTED':
+      return 'Detailing report submitted';
+    case 'MOBILE_COMPLETED':
+      return 'Mobile job completed';
+    case 'MOBILE_CANCELLED':
+      return 'Mobile dispatch cancelled';
     default:
       return event.eventType.replace(/_/g, ' ').toLowerCase();
   }

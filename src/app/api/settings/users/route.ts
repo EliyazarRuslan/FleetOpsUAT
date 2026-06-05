@@ -6,7 +6,7 @@ import { z } from 'zod';
 const ROLES = [
   'super_admin', 'branch_manager', 'customer_service', 'rental_officer',
   'inspector', 'driver', 'finance', 'recovery_team', 'traffic_controller',
-  'workshop_staff', 'wash_vendor', 'cce',
+  'workshop_staff', 'wash_vendor', 'cce', 'ccr', 'sales_exec',
 ] as const;
 
 export async function GET(request: NextRequest) {

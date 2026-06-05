@@ -38,13 +38,13 @@ interface Incentive {
 const STATUSES = ['pending_cce', 'approved', 'rejected', 'paid'];
 const INCENTIVE_TYPES = ['ccr', 'recovery', 'performance', 'other'];
 
-type Tab = 'incentives' | 'runner_claims' | 'breakdown_claims';
+type Tab = 'runner_claims' | 'breakdown_claims';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- tab-host page; each tab is already a separate component; parent owns tab routing + shared filters
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed tab/data/filter/UI concerns; each tab's state is independent
 export default function IncentivesPage() {
   // TODO: refactor to useReducer (8 useState — mixed tab/data/filter/UI concerns)
-  const [activeTab, setActiveTab] = useState<Tab>('incentives');
+  const [activeTab, setActiveTab] = useState<Tab>('runner_claims');
   const [incentives, setIncentives] = useState<Incentive[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
@@ -263,92 +263,24 @@ export default function IncentivesPage() {
         eyebrow="Finance"
         title="Incentives"
         description={
-          activeTab === 'incentives'
-            ? `${pagination.total} record${pagination.total !== 1 ? 's' : ''}`
-            : activeTab === 'runner_claims'
-              ? 'Runner claim approvals'
-              : 'Breakdown claim approvals'
+          activeTab === 'runner_claims' ? 'CCR claim approvals' : 'SRT claim approvals'
         }
-        actions={
-          activeTab === 'incentives' ? (
-            <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
-              New Incentive
-            </Button>
-          ) : null
-        }
+        actions={null}
       />
 
       <div className="flex gap-1 border-b border-neutral-200">
-        <TabButton active={activeTab === 'incentives'} onClick={() => setActiveTab('incentives')}>
-          Incentives
-        </TabButton>
         <TabButton active={activeTab === 'runner_claims'} onClick={() => setActiveTab('runner_claims')}>
-          Runner Claims
+          CCR Claims
         </TabButton>
         <TabButton active={activeTab === 'breakdown_claims'} onClick={() => setActiveTab('breakdown_claims')}>
-          Breakdown Claims
+          SRT Claims
         </TabButton>
       </div>
 
       {activeTab === 'runner_claims' ? (
         <RunnerClaimsTab />
-      ) : activeTab === 'breakdown_claims' ? (
-        <BreakdownClaimsTab />
       ) : (
-      <>
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        <StatCard title="Pending CCE" value={stats.pendingCce} icon="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" color="yellow" />
-        <StatCard title="Approved" value={stats.approved} icon="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" color="green" />
-        <StatCard title="Total Paid (Month)" value={formatCurrency(stats.paidThisMonth)} icon="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" color="orange" />
-      </div>
-
-      {actionError && (
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-red-50 border border-red-200 rounded-xl text-sm font-medium text-red-700">
-          <span>{actionError}</span>
-          <Button variant="ghost" size="compact" onClick={() => setActionError(null)} className="shrink-0 text-red-400 hover:text-red-600">
-            <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-          </Button>
-        </div>
-      )}
-
-      <ConfirmDialog
-        open={!!confirmAction}
-        onClose={() => setConfirmAction(null)}
-        onConfirm={executeStatusUpdate}
-        title="Update Incentive Status"
-        description={confirmAction ? `Mark this incentive as "${confirmAction.status}"?` : ''}
-        confirmLabel="Yes, update"
-        variant="warning"
-      />
-
-      <div className="flex overflow-x-auto gap-2 pb-1 scrollbar-none">
-        <Select
-          value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value)}
-          options={[
-            { label: 'All Statuses', value: '' },
-            ...STATUSES.map(s => ({ label: formatStatus(s), value: s })),
-          ]}
-          className="shrink-0 w-48"
-        />
-      </div>
-
-      <ResponsiveTable<Incentive>
-        data={incentives}
-        columns={columns}
-        rowKey={(inc) => String(inc.id)}
-        mobileCard={mobileCard}
-        loading={loading}
-        emptyTitle="No incentives found"
-        variant="list"
-      />
-
-      <FAB label="New Incentive" onClick={() => setShowCreate(true)} />
-
-      <Modal open={showCreate} onClose={() => setShowCreate(false)} title="New Incentive" size="lg">
-        <CreateIncentiveForm onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); fetchIncentives(); }} />
-      </Modal>
-      </>
+        <BreakdownClaimsTab />
       )}
     </div>
   );

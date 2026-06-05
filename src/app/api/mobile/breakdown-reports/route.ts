@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { getPool, sql } from '@/lib/db';
 
 /**
  * Optional ISO date string — we accept "YYYY-MM-DD" or full ISO and coerce
@@ -74,6 +75,85 @@ function parseOptionalDate(raw: string | undefined): Date | undefined {
   const d = new Date(raw);
   if (isNaN(d.getTime())) return undefined;
   return d;
+}
+
+/**
+ * Insert a PENDING fc_breakdown_submissions row mirroring the mobile-side
+ * breakdown report. Idempotent: bails if a submission already exists for the
+ * same breakdown_id (uq_bs_breakdown UNIQUE constraint). Mirrors the mobile
+ * detailing → fc_runner_submissions auto-flow added in 202605261600.
+ */
+async function insertMobileBreakdownClaim(args: {
+  breakdownId: string;
+  mobileUserId: string;
+  mobileUserEmail: string;
+  activationDate: Date | null;
+  activationTime: string | null;
+  callTakenBy: string;
+  jobType: string;
+  location: string;
+  breakdownDetails: string;
+  remarks: string;
+  vehicleNumber: string | null;
+  vehicleModel: string;
+  company: string;
+  callerName: string;
+  callerHp: string;
+  needsReplacement: boolean;
+  workshop: string | null;
+  accidentTo: string | null;
+  towingVendor: string | null;
+  towPhone: string | null;
+}): Promise<void> {
+  const pool = await getPool();
+
+  // uq_bs_breakdown UNIQUE constraint — skip if a row already exists.
+  const dup = await pool
+    .request()
+    .input('breakdown_id', sql.NVarChar(100), args.breakdownId)
+    .query<{ id: number }>(
+      'SELECT TOP 1 id FROM fc_breakdown_submissions WHERE breakdown_id = @breakdown_id',
+    );
+  if (dup.recordset[0]) return;
+
+  await pool
+    .request()
+    .input('breakdown_id', sql.NVarChar(100), args.breakdownId)
+    .input('activation_date', sql.Date, args.activationDate)
+    .input('activation_time', sql.VarChar(5), args.activationTime)
+    .input('call_taken_by', sql.NVarChar(200), args.callTakenBy)
+    .input('job_type', sql.VarChar(20), args.jobType)
+    .input('location', sql.NVarChar(500), args.location)
+    .input('breakdown_details', sql.NVarChar(2000), args.breakdownDetails)
+    .input('remarks', sql.NVarChar(1000), args.remarks)
+    .input('vehicle_number', sql.VarChar(50), args.vehicleNumber)
+    .input('vehicle_model', sql.NVarChar(200), args.vehicleModel)
+    .input('company', sql.NVarChar(255), args.company)
+    .input('caller_name', sql.NVarChar(200), args.callerName)
+    .input('caller_hp', sql.VarChar(50), args.callerHp)
+    .input('needs_replacement', sql.Bit, args.needsReplacement)
+    .input('workshop', sql.NVarChar(255), args.workshop)
+    .input('accident_to', sql.NVarChar(255), args.accidentTo)
+    .input('towing_vendor', sql.NVarChar(255), args.towingVendor)
+    .input('tow_phone', sql.VarChar(50), args.towPhone)
+    .input('ccr_email', sql.VarChar(255), args.mobileUserEmail)
+    .input('mobile_user_id', sql.NVarChar(100), args.mobileUserId)
+    .query(`
+      INSERT INTO fc_breakdown_submissions (
+        token, breakdown_id, activation_date, activation_time, call_taken_by,
+        job_type, location, breakdown_details, remarks, vehicle_number,
+        vehicle_model, company, caller_name, caller_hp, needs_replacement,
+        workshop, accident_to, towing_vendor, tow_phone, ccr_email,
+        mobile_user_id, source, approval_status
+      )
+      VALUES (
+        NULL, @breakdown_id, @activation_date, @activation_time, @call_taken_by,
+        @job_type, @location, @breakdown_details, @remarks, @vehicle_number,
+        @vehicle_model, @company, @caller_name, @caller_hp, @needs_replacement,
+        @workshop, @accident_to, @towing_vendor, @tow_phone, @ccr_email,
+        @mobile_user_id, 'MOBILE', 'PENDING'
+      )
+    `);
 }
 
 export async function POST(request: NextRequest) {
@@ -166,8 +246,8 @@ export async function POST(request: NextRequest) {
     };
 
     // If a breakdown case is linked, update it in the same transaction. We
-    // intentionally do NOT change case status — that's handled by the recovery
-    // workflow on the web side.
+    // intentionally do NOT change case status here — the auto-flow block below
+    // marks the case RESOLVED + completes the dispatch outside the transaction.
     const created = await db.$transaction(async (tx) => {
       const report = await tx.breakdownReport.create({ data: createData });
       if (input.breakdownCaseId) {
@@ -182,6 +262,71 @@ export async function POST(request: NextRequest) {
       }
       return report;
     });
+
+    // Auto-flow side effects: resolve the case + complete the dispatch, then
+    // mirror the report into fc_breakdown_submissions as a PENDING SRT claim
+    // so it surfaces under Incentives → SRT Claims for approval. Both blocks
+    // are best-effort — failure here MUST NOT roll back the report write.
+    if (input.breakdownCaseId) {
+      try {
+        const pool = await getPool();
+        await pool
+          .request()
+          .input('id', sql.NVarChar(100), input.breakdownCaseId)
+          .query(`
+            UPDATE breakdown_cases
+            SET status = 'RESOLVED', resolved_at = GETDATE()
+            WHERE id = @id AND status <> 'RESOLVED'
+          `);
+        await pool
+          .request()
+          .input('id', sql.NVarChar(100), input.breakdownCaseId)
+          .input('mu', sql.NVarChar(100), user.id)
+          .query(`
+            UPDATE fc_mobile_dispatches
+            SET status = 'COMPLETED', completed_at = GETDATE()
+            WHERE case_type = 'BREAKDOWN'
+              AND case_id = @id
+              AND mobile_user_id = @mu
+              AND status = 'DISPATCHED'
+          `);
+      } catch (flowErr) {
+        console.error(
+          '[mobile-breakdown-reports] auto-flow case/dispatch update failed:',
+          flowErr,
+        );
+      }
+
+      try {
+        await insertMobileBreakdownClaim({
+          breakdownId: input.breakdownCaseId,
+          mobileUserId: user.id,
+          mobileUserEmail: user.email,
+          activationDate: activationDate ?? null,
+          activationTime: input.activationTime ?? null,
+          callTakenBy: input.callTakenBy,
+          jobType: input.jobType,
+          location: input.location,
+          breakdownDetails: input.breakdownDetails,
+          remarks: input.remarks,
+          vehicleNumber: input.vehicleNumber ?? null,
+          vehicleModel: input.model,
+          company: input.company,
+          callerName: input.callerName,
+          callerHp: input.callerPhone,
+          needsReplacement: input.replacementNeeded,
+          workshop: input.workshop ?? null,
+          accidentTo: input.accidentTo ?? null,
+          towingVendor: input.towingVendor ?? null,
+          towPhone: input.towPhone ?? null,
+        });
+      } catch (claimErr) {
+        console.error(
+          '[mobile-breakdown-reports] auto-flow SRT claim insert failed:',
+          claimErr,
+        );
+      }
+    }
 
     return NextResponse.json(
       {

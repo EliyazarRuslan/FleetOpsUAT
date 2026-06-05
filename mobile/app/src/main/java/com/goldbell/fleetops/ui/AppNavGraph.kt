@@ -22,9 +22,13 @@ import com.goldbell.fleetops.data.auth.UserSession
 import com.goldbell.fleetops.ui.assignments.AssignmentsScreen
 import com.goldbell.fleetops.ui.assignments.model.AssignmentUi
 import com.goldbell.fleetops.ui.auth.LoginScreen
+import com.goldbell.fleetops.ui.customercharges.CustomerChargesScreen
 import com.goldbell.fleetops.ui.detailing.DetailingFormScreen
 import com.goldbell.fleetops.ui.form.BreakdownFormScreen
 import com.goldbell.fleetops.ui.nav.Route
+import com.goldbell.fleetops.ui.recoveries.RecoveriesScreen
+import com.goldbell.fleetops.ui.recoveries.RecoveryDetailScreen
+import com.goldbell.fleetops.ui.vouchers.VouchersScreen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -99,7 +103,9 @@ private fun AuthenticatedGraph(
 
     NavHost(
         navController = navController,
-        startDestination = Route.Assignments,
+        // Temporary: land on Recoveries to preview Variant C glass redesign.
+        // Revert to Route.Assignments once preview QA is done.
+        startDestination = Route.Recoveries,
     ) {
         composable(Route.Assignments) {
             AssignmentsScreen(
@@ -110,6 +116,7 @@ private fun AuthenticatedGraph(
                     }
                     navController.navigate(target)
                 },
+                onTabSelect = { key -> navController.handleTabSelect(key) },
             )
         }
         composable(
@@ -140,6 +147,48 @@ private fun AuthenticatedGraph(
                 onSuccess = { navController.popBackStack() },
             )
         }
+        composable(Route.Recoveries) {
+            RecoveriesScreen(
+                onOpenRecovery = { recovery ->
+                    navController.navigate(Route.recoveryDetail(recovery.id))
+                },
+                onTabSelect = { key -> navController.handleTabSelect(key) },
+            )
+        }
+        composable(
+            route = Route.RecoveryDetailPattern,
+            arguments = listOf(
+                navArgument(Route.RecoveryArgId) { type = NavType.StringType },
+            ),
+        ) {
+            RecoveryDetailScreen(
+                onBack = { navController.popBackStack() },
+                onTabSelect = { key -> navController.handleTabSelect(key) },
+            )
+        }
+        composable(Route.Vouchers) {
+            VouchersScreen(
+                onTabSelect = { key -> navController.handleTabSelect(key) },
+            )
+        }
+        composable(Route.CustomerCharges) {
+            CustomerChargesScreen(
+                onTabSelect = { key -> navController.handleTabSelect(key) },
+            )
+        }
+    }
+}
+
+private fun NavHostController.handleTabSelect(key: String) {
+    val target = when (key) {
+        "home" -> Route.Assignments
+        "recovery" -> Route.Recoveries
+        "vouchers" -> Route.Vouchers
+        "charges" -> Route.CustomerCharges
+        else -> return
+    }
+    if (currentDestination?.route != target) {
+        navigate(target) { launchSingleTop = true }
     }
 }
 

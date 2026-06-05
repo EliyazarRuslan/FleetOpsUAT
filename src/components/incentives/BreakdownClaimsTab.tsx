@@ -21,6 +21,10 @@ interface BreakdownClaimRow {
   severity: string | null;
   incidentType: string | null; // ACCIDENT | BREAKDOWN
   location: string | null;
+  // Mobile-origin rows have token=null and runnerName is filled from the
+  // mobile_users.full_name join server-side; source discriminates LINK vs MOBILE.
+  token: string | null;
+  source?: string;
   runnerName: string | null;
   callerName: string | null;
   needsReplacement: boolean | null;
@@ -207,7 +211,7 @@ export default function BreakdownClaimsTab() {
     },
     {
       key: 'runner',
-      header: 'Runner',
+      header: 'SRT',
       cell: (r) => (
         <div className="text-sm">
           <div>{r.runnerName ?? '—'}</div>
@@ -248,7 +252,7 @@ export default function BreakdownClaimsTab() {
             {r.company ?? '—'} · {r.incidentType ?? '—'}
           </p>
           <p className="mt-0.5 text-[11px] text-neutral-400">
-            Runner: {r.runnerName ?? '—'}
+            SRT: {r.runnerName ?? '—'}
             {r.location ? ` · ${r.location}` : ''}
           </p>
         </div>
@@ -438,8 +442,8 @@ function BreakdownClaimDetailView({
         <Info label="Company" value={claim.company ?? '—'} />
         <Info label="Job ref" value={claim.jobRef ?? '—'} />
         <Info label="Incident type" value={claim.incidentType ?? '—'} />
-        <Info label="Runner" value={claim.runnerName ?? '—'} />
-        <Info label="Runner phone" value={claim.runnerPhone ?? '—'} />
+        <Info label="SRT" value={claim.runnerName ?? '—'} />
+        <Info label="SRT phone" value={claim.runnerPhone ?? '—'} />
       </div>
 
       <Section title="Incident">

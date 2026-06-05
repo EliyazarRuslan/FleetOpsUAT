@@ -1,0 +1,227 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import PageHeader from '@/components/ui/PageHeader';
+import Button from '@/components/ui/Button';
+import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import { toast } from '@/components/ui/Toast';
+import AssignSalesModal from './_components/AssignSalesModal';
+import JobList, {
+  TAB_LABELS,
+  type OpenRentalJob,
+  type OpenRentalTab,
+} from './_components/JobCard';
+
+interface JobsResponse {
+  success: boolean;
+  data?: OpenRentalJob[];
+  error?: string;
+}
+
+interface MeResponse {
+  success: boolean;
+  data?: {
+    id: number;
+    email: string;
+    full_name: string;
+    role: string;
+    branch_id: number | null;
+  };
+}
+
+const ELEVATED_ROLES = new Set(['super_admin', 'branch_manager']);
+
+export default function OpenRentalsPage() {
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<OpenRentalTab>('unassigned');
+  const [assignTarget, setAssignTarget] = useState<{ jobId: string; title: string } | null>(null);
+
+  const meQuery = useQuery<MeResponse>({
+    queryKey: ['auth-me'],
+    queryFn: async () => {
+      const res = await fetch('/api/auth/me');
+      const json = (await res.json()) as MeResponse;
+      if (!res.ok || !json.success) throw new Error('Not authenticated');
+      return json;
+    },
+    staleTime: 5 * 60_000,
+  });
+
+  const me = meQuery.data?.data ?? null;
+  const isElevated = me ? ELEVATED_ROLES.has(me.role) : false;
+  const isCce = me?.role === 'cce' || me?.role === 'customer_service' || isElevated;
+
+  const jobsQuery = useQuery<JobsResponse>({
+    queryKey: ['open-rentals'],
+    queryFn: async () => {
+      // /api/jobs accepts a single status param — fire both buckets in
+      // parallel so we never lose visibility on the accepted (IN_PROGRESS) lane.
+      const [pendingRes, activeRes] = await Promise.all([
+        fetch('/api/jobs?jobType=OPEN_RENTAL_HANDOFF&status=PENDING&limit=100'),
+        fetch('/api/jobs?jobType=OPEN_RENTAL_HANDOFF&status=IN_PROGRESS&limit=100'),
+      ]);
+      const pendingJson = (await pendingRes.json()) as JobsResponse;
+      const activeJson = (await activeRes.json()) as JobsResponse;
+      if (!pendingRes.ok || !pendingJson.success) throw new Error(pendingJson.error || 'Failed to load');
+      if (!activeRes.ok || !activeJson.success) throw new Error(activeJson.error || 'Failed to load');
+      const merged = [...(pendingJson.data ?? []), ...(activeJson.data ?? [])];
+      return { success: true, data: merged };
+    },
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: false,
+  });
+
+  const allJobs = jobsQuery.data?.data ?? [];
+
+  const buckets = useMemo(() => {
+    const unassigned: OpenRentalJob[] = [];
+    const awaiting: OpenRentalJob[] = [];
+    const accepted: OpenRentalJob[] = [];
+
+    for (const j of allJobs) {
+      if (j.openRentalAcceptedAt != null) {
+        accepted.push(j);
+      } else if (j.assignedSalesExecId == null) {
+        unassigned.push(j);
+      } else {
+        awaiting.push(j);
+      }
+    }
+    return { unassigned, awaiting, accepted };
+  }, [allJobs]);
+
+  // Sales execs only see their own awaiting jobs (elevated viewers see everyone's).
+  const visibleAwaiting = useMemo(() => {
+    if (!me || isElevated) return buckets.awaiting;
+    if (me.role === 'sales_exec') return buckets.awaiting.filter((j) => j.assignedSalesExecId === me.id);
+    return buckets.awaiting;
+  }, [buckets.awaiting, me, isElevated]);
+
+  const acceptMutation = useMutation({
+    mutationFn: async (jobId: string) => {
+      const res = await fetch(`/api/jobs/${jobId}/open-rental/accept`, { method: 'POST' });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to accept');
+      return json;
+    },
+    onSuccess: () => {
+      toast.success('Open rental accepted');
+      queryClient.invalidateQueries({ queryKey: ['open-rentals'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Failed to accept');
+    },
+  });
+
+  const totals: Record<OpenRentalTab, number> = {
+    unassigned: buckets.unassigned.length,
+    awaiting: visibleAwaiting.length,
+    accepted: buckets.accepted.length,
+  };
+
+  const visibleJobs = activeTab === 'unassigned'
+    ? buckets.unassigned
+    : activeTab === 'awaiting'
+      ? visibleAwaiting
+      : buckets.accepted;
+
+  return (
+    <div className="space-y-5 animate-fade-in">
+      <PageHeader
+        eyebrow="Sales"
+        title="Open Rentals"
+        description="Vehicles assigned for open rental customer pickup"
+      />
+
+      <div className="grid grid-cols-3 gap-3">
+        <SummaryTile label="Unassigned" value={totals.unassigned} tone="warning" />
+        <SummaryTile label="Awaiting Acceptance" value={totals.awaiting} tone="info" />
+        <SummaryTile label="Accepted" value={totals.accepted} tone="success" />
+      </div>
+
+      <div className="flex flex-wrap gap-1 border-b border-neutral-200">
+        {(['unassigned', 'awaiting', 'accepted'] as OpenRentalTab[]).map((tab) => {
+          const active = activeTab === tab;
+          return (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setActiveTab(tab)}
+              className={
+                'px-4 py-2 text-sm font-medium border-b-2 transition-colors ' +
+                (active
+                  ? 'border-charcoal text-charcoal'
+                  : 'border-transparent text-neutral-500 hover:text-neutral-800')
+              }
+            >
+              {TAB_LABELS[tab]}
+              <span
+                className={
+                  'ml-2 inline-flex items-center justify-center min-w-[1.5rem] rounded-full px-1.5 text-xs ' +
+                  (active ? 'bg-charcoal text-white' : 'bg-neutral-100 text-neutral-600')
+                }
+              >
+                {totals[tab]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {jobsQuery.isError && (
+        <ErrorInlineAlert
+          message={jobsQuery.error instanceof Error ? jobsQuery.error.message : 'Failed to load open rentals'}
+          action={<Button variant="ghost" size="compact" onClick={() => jobsQuery.refetch()}>Retry</Button>}
+        />
+      )}
+
+      {jobsQuery.isPending ? (
+        <div className="grid gap-4 lg:grid-cols-2" aria-hidden>
+          {[0, 1, 2, 3].map((i) => (
+            // eslint-disable-next-line react-doctor/no-array-index-as-key -- skeleton placeholders
+            <div key={i} className="card p-5 space-y-3">
+              <div className="h-4 w-40 animate-pulse rounded bg-neutral-100" />
+              <div className="h-3 w-64 animate-pulse rounded bg-neutral-100" />
+              <div className="h-3 w-32 animate-pulse rounded bg-neutral-100" />
+              <div className="h-8 w-28 animate-pulse rounded bg-neutral-100" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <JobList
+          tab={activeTab}
+          jobs={visibleJobs}
+          me={me}
+          isCce={isCce}
+          isElevated={isElevated}
+          onAssign={(job) => setAssignTarget({ jobId: job.id, title: job.title })}
+          onAccept={(job) => acceptMutation.mutate(job.id)}
+          accepting={acceptMutation.isPending}
+        />
+      )}
+
+      <AssignSalesModal
+        open={assignTarget !== null}
+        jobId={assignTarget?.jobId ?? null}
+        jobTitle={assignTarget?.title ?? ''}
+        canListUsers={me?.role === 'super_admin'}
+        onClose={() => setAssignTarget(null)}
+      />
+    </div>
+  );
+}
+
+function SummaryTile({ label, value, tone }: { label: string; value: number; tone: 'success' | 'info' | 'warning' }) {
+  const colorClass = tone === 'success'
+    ? 'text-emerald-700'
+    : tone === 'warning'
+      ? 'text-amber-700'
+      : 'text-sky-700';
+  return (
+    <div className="card p-4 text-center">
+      <p className={`text-2xl font-semibold ${value > 0 ? colorClass : 'text-neutral-400'}`}>{value}</p>
+      <p className="text-xs font-semibold uppercase text-neutral-400">{label}</p>
+    </div>
+  );
+}

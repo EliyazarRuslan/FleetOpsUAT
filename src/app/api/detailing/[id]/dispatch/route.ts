@@ -15,7 +15,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getUserFromRequest } from '@/lib/auth';
 import { db } from '@/server/db';
-import { getReadPool, sql } from '@/lib/db';
+import { getPool, getReadPool, sql } from '@/lib/db';
 
 const dispatchSchema = z.object({
   mobileUserId: z.string().min(1).max(100),
@@ -88,6 +88,19 @@ export async function POST(
         { status: 400 },
       );
     }
+
+    // Flip the detailing job to IN_PROGRESS so the planner row badge updates.
+    // Only transition out of PENDING / NULL — never downgrade a COMPLETED job
+    // (already blocked above) and never overwrite manual operator statuses.
+    const writePool = await getPool();
+    await writePool
+      .request()
+      .input('id', sql.NVarChar(100), id)
+      .query(`
+        UPDATE fc_detailing_jobs
+        SET status = 'IN_PROGRESS', updated_at = GETDATE()
+        WHERE id = @id AND (status IS NULL OR status = 'PENDING')
+      `);
 
     // Upsert dispatch — re-dispatching the same job to the same driver resets
     // status to DISPATCHED so it reappears in their queue.

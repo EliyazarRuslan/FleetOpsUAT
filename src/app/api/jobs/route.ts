@@ -17,12 +17,15 @@ import { z } from 'zod';
  * - EXCHANGE — vehicle exchange at customer site
  * - TEST_DRIVE — test drive / document delivery
  * - AD_HOC — catch-all for untyped jobs
+ * - OPEN_RENTAL_HANDOFF — handoff to sales exec on open rental
+ * - SELF_COLLECT_PREP — prep work for customer self-collection
  */
 const JOB_TYPES = [
   'OPEN_RENTAL', 'CLOSE_RENTAL', 'REPLACEMENT_DELIVERY', 'WORKSHOP_SEND',
   'LTA_INSPECTION', 'SERVICING', 'BREAKDOWN_RESPONSE', 'RECOVERY',
   'WASH', 'EXCHANGE', 'TEST_DRIVE', 'AD_HOC', 'DETAILING', 'QC_INSPECTION',
   'COLLECTION', 'DELIVERY', 'REPLACEMENT',
+  'OPEN_RENTAL_HANDOFF', 'SELF_COLLECT_PREP',
 ] as const;
 
 const createSchema = z.object({
@@ -46,6 +49,8 @@ export async function GET(request: NextRequest) {
     const url = new URL(request.url);
     const dateStr = url.searchParams.get('date');
     const status = url.searchParams.get('status');
+    const jobType = url.searchParams.get('jobType');
+    const isSelfCollectParam = url.searchParams.get('isSelfCollect');
     const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1'));
     const limit = Math.min(100, parseInt(url.searchParams.get('limit') ?? '50'));
 
@@ -57,6 +62,10 @@ export async function GET(request: NextRequest) {
       where.scheduledStartAt = { gte: dayStart, lt: dayEnd };
     }
     if (status) where.status = status;
+    if (jobType) where.jobType = jobType;
+    if (isSelfCollectParam === '1' || isSelfCollectParam === 'true') {
+      where.isSelfCollect = true;
+    }
 
     const [jobs, total] = await Promise.all([
       db.job.findMany({

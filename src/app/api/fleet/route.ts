@@ -20,6 +20,22 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(200, Math.max(10, parseInt(url.searchParams.get('limit') ?? '100')));
     const offset = (page - 1) * limit;
 
+    // Whitelisted sort (column-injection safe). Defaults to vehicle_no ASC.
+    const SORTABLE: Record<string, string> = {
+      vehicleNumber: 'vehicle_no',
+      customerName: 'customer_name',
+      model: 'model',
+      cceOwner: 'cce_customer',
+      backupCce: 'backup_cce',
+      salesman: 'salesman',
+      servicingOverdue: 'servicing_overdue',
+    };
+    const sortCol = SORTABLE[url.searchParams.get('sort') ?? ''] ?? 'vehicle_no';
+    const sortDir = url.searchParams.get('dir') === 'desc' ? 'DESC' : 'ASC';
+    const orderBy = sortCol === 'vehicle_no'
+      ? `vehicle_no ${sortDir}`
+      : `${sortCol} ${sortDir}, vehicle_no ASC`;
+
     const pool = await getReadPool();
 
     // Build filter conditions with fixed parameter names
@@ -72,7 +88,7 @@ export async function GET(request: NextRequest) {
         SELECT *
         FROM fc_fleet_listing
         ${where}
-        ORDER BY vehicle_no
+        ORDER BY ${orderBy}
         OFFSET ${offset} ROWS FETCH NEXT ${limit} ROWS ONLY
       `),
       countReq.query(`SELECT COUNT(*) AS total FROM fc_fleet_listing ${where}`),

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
@@ -47,6 +48,49 @@ const EDITABLE_FIELDS: Record<string, string> = {
   arrangeDate: 'arrange_date',
   cashCardReceived: 'cash_card_received',
 };
+
+// POST — create a new OBU record (vehicle must exist in `vehicles` master for FK)
+export async function POST(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const body = await request.json();
+    const vehicleNumber = String(body.vehicleNumber ?? '').trim();
+    if (!vehicleNumber) return NextResponse.json({ success: false, error: 'Vehicle is required' }, { status: 400 });
+
+    const pool = await getPool();
+    const veh = await pool.request()
+      .input('vn', sql.NVarChar(50), vehicleNumber)
+      .query(`SELECT TOP 1 id FROM vehicles WHERE UPPER(vehicle_number) = UPPER(@vn)`);
+    const vehicleId = veh.recordset[0]?.id;
+    if (!vehicleId) {
+      return NextResponse.json({ success: false, error: `Vehicle "${vehicleNumber}" not found in fleet` }, { status: 400 });
+    }
+
+    const cols = ['id', 'vehicle_id', 'vehicle_number'];
+    const vals = ['@id', '@vehicleId', '@vn'];
+    const req = pool.request()
+      .input('id', sql.NVarChar, randomUUID())
+      .input('vehicleId', sql.NVarChar, vehicleId)
+      .input('vn', sql.NVarChar(50), vehicleNumber);
+
+    let i = 0;
+    for (const [key, column] of Object.entries(EDITABLE_FIELDS)) {
+      if (!(key in body)) continue;
+      const p = `p${i++}`;
+      cols.push(column);
+      vals.push(`@${p}`);
+      const v = body[key];
+      req.input(p, sql.NVarChar, v == null || String(v).trim() === '' ? null : String(v).trim());
+    }
+
+    await req.query(`INSERT INTO fc_obu_records (${cols.join(', ')}) VALUES (${vals.join(', ')})`);
+    return NextResponse.json({ success: true }, { status: 201 });
+  } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}
 
 export async function PATCH(request: NextRequest) {
   try {

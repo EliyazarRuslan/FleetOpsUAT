@@ -5,13 +5,24 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import EmptyState from '@/components/ui/EmptyState';
 import Spinner from '@/components/ui/spinner';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
+import Dialog from '@/components/ui/Dialog';
+import Button from '@/components/ui/Button';
+import { toISODate } from '@/lib/dateField';
+
+export interface CreateFieldDef {
+  key: string;
+  label: string;
+  type?: 'text' | 'number' | 'date';
+  required?: boolean;
+  placeholder?: string;
+}
 
 interface ColumnDef {
   key: string;
   label: string;
   maxWidth?: string;
   editable?: boolean;
-  type?: 'text' | 'number' | 'select';
+  type?: 'text' | 'number' | 'select' | 'date';
   options?: string[];
   format?: (val: unknown) => string;
   badge?: (val: unknown) => { text: string; tone: StatusTone } | null;
@@ -23,6 +34,66 @@ interface GenericFleetTabProps {
   columns: ColumnDef[];
   emptyTitle?: string;
   emptyDescription?: string;
+  /** When set, renders a "Create New" button + modal that POSTs to apiUrl. */
+  createFields?: CreateFieldDef[];
+  createTitle?: string;
+}
+
+// ── Create New modal ─────────────────────────────────────────────────
+function CreateForm({ apiUrl, queryKey, fields, title, onClose }: {
+  apiUrl: string; queryKey: string; fields: CreateFieldDef[]; title: string; onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState<Record<string, string>>({});
+
+  const create = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+      const payload = await res.json();
+      if (!res.ok || !payload.success) throw new Error(payload.error ?? 'Failed');
+      return payload;
+    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: [queryKey] }); onClose(); },
+  });
+
+  const missingRequired = fields.some((f) => f.required && !(form[f.key] ?? '').trim());
+
+  return (
+    <form
+      onSubmit={(e) => { e.preventDefault(); if (!missingRequired) create.mutate(); }}
+      className="p-6 space-y-4 w-[min(92vw,34rem)]"
+    >
+      <h3 className="text-base font-semibold text-charcoal">{title}</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {fields.map((f) => (
+          <div key={f.key} className={f.required ? 'sm:col-span-2' : ''}>
+            <label htmlFor={`create-${f.key}`} className="label-th block mb-1">
+              {f.label}{f.required && <span className="ml-0.5 text-red-500">*</span>}
+            </label>
+            <input
+              id={`create-${f.key}`}
+              type={f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text'}
+              value={form[f.key] ?? ''}
+              onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.value }))}
+              placeholder={f.placeholder}
+              className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20"
+            />
+          </div>
+        ))}
+      </div>
+      {create.isError && <p className="text-xs text-red-600">{create.error.message}</p>}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={onClose} disabled={create.isPending}>Cancel</Button>
+        <Button type="submit" variant="primary" disabled={create.isPending || missingRequired} loading={create.isPending}>
+          {create.isPending ? 'Creating…' : 'Create'}
+        </Button>
+      </div>
+    </form>
+  );
 }
 
 // ── Inline Edit Cell ─────────────────────────────────────────────────
@@ -70,6 +141,27 @@ function EditableCell({
       >
         {display || <span className="text-neutral-300 italic">-</span>}
       </button>
+    );
+  }
+
+  if (column.type === 'date') {
+    return (
+      <input
+        ref={(el) => {
+          if (!el) return;
+          el.focus();
+          try { el.showPicker?.(); } catch { /* showPicker needs a user gesture; focus suffices */ }
+        }}
+        type="date"
+        defaultValue={toISODate(value)}
+        onChange={(e) => {
+          const iso = e.target.value;
+          if (iso !== toISODate(value)) onSave(rowId, column.key, iso);
+          setEditing(false);
+        }}
+        onBlur={() => setEditing(false)}
+        className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400"
+      />
     );
   }
 
@@ -206,10 +298,25 @@ function MobileCard({
 }
 
 // ── Main Component ───────────────────────────────────────────────────
-export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle, emptyDescription }: GenericFleetTabProps) {
+export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle, emptyDescription, createFields, createTitle }: GenericFleetTabProps) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState<string | null>(null);
+  const [sortKey, setSortKey] = useState('');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [page, setPage] = useState(1);
+  const [showCreate, setShowCreate] = useState(false);
+  const PAGE_SIZE = 200;
+
+  const handleSort = useCallback((key: string) => {
+    if (sortKey === key) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir('asc');
+    }
+    setPage(1);
+  }, [sortKey]);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: [queryKey],
@@ -262,10 +369,9 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
   );
 
   const allItems: Record<string, unknown>[] = data?.data ?? [];
-  const hasEditable = columns.some((c) => c.editable);
 
   // Filter by search
-  const items = search.trim()
+  const filtered = search.trim()
     ? allItems.filter((item) =>
         columns.some((col) => {
           const v = item[col.key];
@@ -273,6 +379,30 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
         }),
       )
     : allItems;
+
+  // Client-side sort (numeric when both values parse as numbers, else locale string)
+  const sorted = sortKey
+    ? [...filtered].sort((a, b) => {
+        const av = a[sortKey];
+        const bv = b[sortKey];
+        const ae = av == null || av === '';
+        const be = bv == null || bv === '';
+        if (ae && be) return 0;
+        if (ae) return 1; // empties last
+        if (be) return -1;
+        const an = Number(av);
+        const bn = Number(bv);
+        const cmp = !isNaN(an) && !isNaN(bn)
+          ? an - bn
+          : String(av).localeCompare(String(bv), undefined, { numeric: true, sensitivity: 'base' });
+        return sortDir === 'asc' ? cmp : -cmp;
+      })
+    : filtered;
+
+  // Paginate
+  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const items = sorted.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   if (isLoading)
     return (
@@ -301,13 +431,16 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
           type="text"
           placeholder="Search..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
           className="flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs outline-none focus:border-charcoal focus:ring-1 focus:ring-charcoal/20"
         />
         <span className="text-xs text-neutral-500 whitespace-nowrap">
-          {items.length}{search ? ` / ${allItems.length}` : ''} records
+          {sorted.length}{search ? ` / ${allItems.length}` : ''} records
           {saving && <span className="ml-2 text-amber-600">Saving…</span>}
         </span>
+        {createFields && createFields.length > 0 && (
+          <Button variant="primary" onClick={() => setShowCreate(true)}>+ Create New</Button>
+        )}
       </div>
 
       {/* Desktop table — gold list-page header band */}
@@ -315,12 +448,25 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
         <table className="w-full text-xs">
           <thead>
             <tr>
-              {columns.map((col) => (
-                <th key={col.key} className="p-3 text-left label-th">
-                  {col.label}
-                  {col.editable && <span className="ml-1 text-amber-500" title="Editable">*</span>}
-                </th>
-              ))}
+              {columns.map((col) => {
+                const active = sortKey === col.key;
+                return (
+                  <th key={col.key} className="p-0 text-left label-th">
+                    <button
+                      type="button"
+                      onClick={() => handleSort(col.key)}
+                      className="interactive flex w-full items-center gap-1 p-3 text-left hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                      aria-label={`Sort by ${col.label}`}
+                    >
+                      {col.label}
+                      {col.editable && <span className="text-amber-500" title="Editable">*</span>}
+                      <span className={`text-[10px] leading-none ${active ? 'text-amber-600' : 'text-neutral-300'}`}>
+                        {active ? (sortDir === 'asc' ? '▲' : '▼') : '⇅'}
+                      </span>
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
@@ -372,6 +518,27 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
           <MobileCard key={String(item.id ?? i)} item={item} columns={columns} onSave={item.id ? handleSave : undefined} />
         ))}
       </div>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-2">
+          <p className="text-xs text-neutral-500">
+            {((safePage - 1) * PAGE_SIZE) + 1}–{Math.min(safePage * PAGE_SIZE, sorted.length)} of {sorted.length.toLocaleString()}
+          </p>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setPage(() => Math.max(1, safePage - 1))} disabled={safePage === 1} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Prev</button>
+            <span className="text-xs text-neutral-500">{safePage}/{totalPages}</span>
+            <button onClick={() => setPage(() => Math.min(totalPages, safePage + 1))} disabled={safePage >= totalPages} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Next</button>
+          </div>
+        </div>
+      )}
+
+      {createFields && createFields.length > 0 && (
+        <Dialog isOpen={showCreate} onClose={() => setShowCreate(false)} variant="modal" ariaLabel={createTitle ?? 'Create new'}>
+          {showCreate && (
+            <CreateForm apiUrl={apiUrl} queryKey={queryKey} fields={createFields} title={createTitle ?? 'Create New'} onClose={() => setShowCreate(false)} />
+          )}
+        </Dialog>
+      )}
     </>
   );
 }

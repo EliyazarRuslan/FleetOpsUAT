@@ -22,9 +22,18 @@ export async function GET(request: NextRequest) {
       replacementStats,
       topModels,
       cceWorkload,
+      servicingWorklist,
+      recallWorklist,
+      avpWorklist,
+      ltaWorklist,
     ] = await Promise.all([
-      // Total vehicles (from Fleet Listing — the coordinator's master list)
-      pool.request().query('SELECT COUNT(*) AS total FROM fc_fleet_listing'),
+      // Total + utilization (assigned to a customer vs idle/unassigned)
+      pool.request().query(`
+        SELECT COUNT(*) AS total,
+          SUM(CASE WHEN customer_name IS NOT NULL AND customer_name <> '' AND UPPER(customer_name) <> 'IDLE' THEN 1 ELSE 0 END) AS assigned,
+          SUM(CASE WHEN customer_name IS NULL OR customer_name = '' OR UPPER(customer_name) = 'IDLE' THEN 1 ELSE 0 END) AS idle
+        FROM fc_fleet_listing
+      `),
 
       // Vehicle status breakdown (current statuses)
       pool.request().query(`
@@ -57,16 +66,16 @@ export async function GET(request: NextRequest) {
         FROM fc_lta_inspections
       `),
 
-      // Servicing alerts from vehicle_servicing
+      // Servicing alerts from fc_fleet_listing.servicing_overdue (sheet-driven levels)
       pool.request().query(`
         SELECT
           COUNT(*) AS total,
-          SUM(CASE WHEN DATEDIFF(day, GETDATE(), next_service_date) > 21 THEN 1 ELSE 0 END) AS notDue,
-          SUM(CASE WHEN DATEDIFF(day, GETDATE(), next_service_date) BETWEEN 0 AND 21 THEN 1 ELSE 0 END) AS dueSoon,
-          SUM(CASE WHEN DATEDIFF(day, GETDATE(), next_service_date) BETWEEN -14 AND -1 THEN 1 ELSE 0 END) AS servicingDue,
-          SUM(CASE WHEN DATEDIFF(day, GETDATE(), next_service_date) < -14 THEN 1 ELSE 0 END) AS overdue
-        FROM vehicle_servicing
-        WHERE next_service_date IS NOT NULL
+          SUM(CASE WHEN servicing_overdue = '1.Not Due' THEN 1 ELSE 0 END) AS notDue,
+          SUM(CASE WHEN servicing_overdue = '2.Due Soon' THEN 1 ELSE 0 END) AS dueSoon,
+          SUM(CASE WHEN servicing_overdue = '3.Servicing Due' THEN 1 ELSE 0 END) AS servicingDue,
+          SUM(CASE WHEN servicing_overdue = '4.Overdue' THEN 1 ELSE 0 END) AS overdue
+        FROM fc_fleet_listing
+        WHERE servicing_overdue IS NOT NULL
       `),
 
       // VEP stats
@@ -127,6 +136,42 @@ export async function GET(request: NextRequest) {
         GROUP BY cce_customer
         ORDER BY vehicles DESC
       `),
+
+      // ── Action-required worklists (top offenders per category) ──
+      // Servicing overdue worklist (sheet-driven 4.Overdue, most negative days first)
+      pool.request().query(`
+        SELECT TOP 12 vehicle_no AS vehicleNumber, model, cce_customer AS cce,
+          TRY_CAST(servicing_days_to_due AS INT) AS days
+        FROM fc_fleet_listing
+        WHERE servicing_overdue = '4.Overdue'
+        ORDER BY TRY_CAST(servicing_days_to_due AS INT) ASC
+      `),
+
+      // Recalls not yet booked
+      pool.request().query(`
+        SELECT TOP 12 vehicle_number AS vehicleNumber, model, cce,
+          CONVERT(varchar, recall_date, 23) AS recallDate
+        FROM fc_recall_campaigns
+        WHERE appointment_booked IS NULL OR appointment_booked = ''
+        ORDER BY recall_date ASC
+      `),
+
+      // AVP overdue
+      pool.request().query(`
+        SELECT TOP 12 vehicle_number AS vehicleNumber, customer, cce, days_to_due AS days
+        FROM fc_avp_records
+        WHERE days_to_due IS NOT NULL AND days_to_due <= 0
+        ORDER BY days_to_due ASC
+      `),
+
+      // LTA overdue
+      pool.request().query(`
+        SELECT TOP 12 t.vehicle_number AS vehicleNumber, v.model, t.days_left AS days
+        FROM fc_lta_inspections t
+        LEFT JOIN fc_fleet_listing v ON v.vehicle_no = t.vehicle_number
+        WHERE t.days_left IS NOT NULL AND t.days_left <= 0
+        ORDER BY t.days_left ASC
+      `),
     ]);
 
     // Build status distribution for pie chart
@@ -156,6 +201,23 @@ export async function GET(request: NextRequest) {
       svcCritical: r.svcCritical,
     }));
 
+    // Action-required worklists (capped lists; totals come from kpis)
+    const num = (v: unknown) => (v == null ? null : Number(v));
+    const worklists = {
+      servicingOverdue: servicingWorklist.recordset.map((r: Record<string, unknown>) => ({
+        vehicleNumber: r.vehicleNumber, model: r.model, cce: r.cce, days: num(r.days),
+      })),
+      recallsUnbooked: recallWorklist.recordset.map((r: Record<string, unknown>) => ({
+        vehicleNumber: r.vehicleNumber, model: r.model, cce: r.cce, recallDate: r.recallDate,
+      })),
+      avpOverdue: avpWorklist.recordset.map((r: Record<string, unknown>) => ({
+        vehicleNumber: r.vehicleNumber, customer: r.customer, cce: r.cce, days: num(r.days),
+      })),
+      ltaOverdue: ltaWorklist.recordset.map((r: Record<string, unknown>) => ({
+        vehicleNumber: r.vehicleNumber, model: r.model, days: num(r.days),
+      })),
+    };
+
     const acc = accidentStats.recordset[0] || {};
     const lta = ltaStats.recordset[0] || {};
     const svc = servicingAlerts.recordset[0] || {};
@@ -167,6 +229,8 @@ export async function GET(request: NextRequest) {
       success: true,
       data: {
         totalVehicles: totalVehicles.recordset[0]?.total || 0,
+        assignedVehicles: totalVehicles.recordset[0]?.assigned || 0,
+        idleVehicles: totalVehicles.recordset[0]?.idle || 0,
         kpis: {
           accidents: { total: acc.total || 0, active: acc.active || 0, recoverable: acc.recoverable || 0, nonClaimable: acc.nonClaimable || 0, avgDaysInWs: Math.round(acc.avgDaysInWs || 0), longStay: acc.longStay || 0 },
           lta: { total: lta.total || 0, overdue: lta.overdue || 0, dueSoon: lta.dueSoon || 0, ok: lta.ok || 0 },
@@ -181,6 +245,7 @@ export async function GET(request: NextRequest) {
           replacementPool: poolData,
           cceWorkload: cceData,
         },
+        worklists,
       },
     });
   } catch (err) {
