@@ -10,6 +10,7 @@ import FleetListingTab from '@/components/fleet/tabs/FleetListingTab';
 import GenericFleetTab from '@/components/fleet/tabs/GenericFleetTab';
 import FleetDashboard from '@/components/fleet/dashboard/FleetDashboard';
 import { fmtDate } from '@/lib/dateField';
+import { hasUnsavedStagedEdits } from '@/hooks/useStagedEdits';
 
 function FleetPageInner() {
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
@@ -20,6 +21,16 @@ function FleetPageInner() {
     tabParam && FLEET_TABS.some((x) => x.id === tabParam) ? tabParam : 'overdue-summary',
   );
 
+  // Switching tabs unmounts the active tab, which would silently drop staged
+  // edits — confirm first when the current tab has unsaved changes.
+  const handleTabChange = (id: string) => {
+    if (id === activeTab) return;
+    if (hasUnsavedStagedEdits() && !window.confirm('You have unsaved changes. Switch tab without saving?')) {
+      return;
+    }
+    setActiveTab(id);
+  };
+
   return (
     <div className="page-container-fluid animate-fade-in">
       <PageHeader
@@ -29,7 +40,7 @@ function FleetPageInner() {
       />
 
       <div className="pb-3">
-        <FleetTabBar activeTab={activeTab} onTabChange={setActiveTab} />
+        <FleetTabBar activeTab={activeTab} onTabChange={handleTabChange} />
       </div>
 
       <div className="card overflow-hidden p-0">

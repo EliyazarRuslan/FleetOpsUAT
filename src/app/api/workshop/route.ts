@@ -31,7 +31,7 @@ const updateSchema = z.object({
   quotationAmount: z.number().positive().optional(),
   quotationStatus: z.enum(['PENDING', 'APPROVED', 'REJECTED']).optional(),
   quotationNotes: z.string().max(1000).optional(),
-  estimatedReadyAt: z.string().datetime().optional(),
+  estimatedReadyAt: z.string().datetime().nullable().optional(),
   mileageOut: z.number().int().positive().optional(),
   notes: z.string().max(1000).optional(),
 });

@@ -1,9 +1,12 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { toast } from '@/components/ui/Toast';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import SaveBar from '@/components/ui/SaveBar';
+import { useStagedEdits } from '@/hooks/useStagedEdits';
+import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import NeedsYouStrip, {
   type NeedsYouCategory,
 } from '@/components/command-center/NeedsYouStrip';
@@ -117,41 +120,32 @@ export default function CommandCenterPage() {
     staleTime: 30_000,
   });
 
-  // ── Optimistic PATCH mutation ────────────────────────────
-  const mutation = useMutation({
-    mutationFn: async ({ id, key, value }: { id: string; key: string; value: string }) => {
+  // ── Staged inline edits ──────────────────────────────────
+  // Buffer field edits locally (shown optimistically) and persist on Save.
+  const { stage: handleSave, save, discard, isDirty, count, saving } = useStagedEdits({
+    queryKey: ['detailing'],
+    patchRow: async (id, fields) => {
       const res = await fetch('/api/detailing', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, [key]: value }),
+        body: JSON.stringify({ id, ...fields }),
       });
       if (!res.ok) throw new Error('Save failed');
-      return res.json();
     },
-    onMutate: async ({ id, key, value }) => {
-      await queryClient.cancelQueries({ queryKey: ['detailing'] });
-      const prev = queryClient.getQueryData<DetailingResponse>(['detailing', date, picFilter, search]);
-      queryClient.setQueryData<DetailingResponse>(['detailing', date, picFilter, search], (old) => {
-        if (!old) return old;
-        const newSlots = { ...old.data.slots };
-        for (const slotKey of Object.keys(newSlots)) {
-          newSlots[slotKey] = newSlots[slotKey].map((j) =>
-            j.id === id ? { ...j, [key]: value } : j,
-          );
-        }
-        return { ...old, data: { ...old.data, slots: newSlots } };
-      });
-      return { prev };
+    applyOptimistic: (old, id, field, value) => {
+      const data = old as DetailingResponse | undefined;
+      if (!data) return old;
+      const newSlots = { ...data.data.slots };
+      for (const slotKey of Object.keys(newSlots)) {
+        newSlots[slotKey] = newSlots[slotKey].map((j) =>
+          j.id === id ? { ...j, [field]: value } : j,
+        );
+      }
+      return { ...data, data: { ...data.data, slots: newSlots } };
     },
-    onError: (_e, _v, ctx) => {
-      if (ctx?.prev) queryClient.setQueryData(['detailing', date, picFilter, search], ctx.prev);
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['detailing'] }),
   });
 
-  const handleSave = useCallback((id: string, key: string, value: string) => {
-    mutation.mutate({ id, key, value });
-  }, [mutation]);
+  useUnsavedGuard(isDirty);
 
   const detail = data?.data;
   const summary = detail?.summary;
@@ -161,6 +155,7 @@ export default function CommandCenterPage() {
 
   return (
     <div className="page-container-fluid space-y-3 animate-fade-in">
+      <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
       <SlaBreachBanner />
 
       <PlannerHeader
@@ -181,7 +176,7 @@ export default function CommandCenterPage() {
           detail={detail}
           waitlistCount={waitlistCount}
           breakdownCount={breakdownCount}
-          isSaving={mutation.isPending}
+          isSaving={saving}
         />
       )}
 

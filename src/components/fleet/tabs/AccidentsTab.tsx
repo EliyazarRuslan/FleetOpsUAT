@@ -1,11 +1,14 @@
 'use client';
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, useCallback, useEffect, Fragment } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
+import SaveBar from '@/components/ui/SaveBar';
+import { useStagedEdits } from '@/hooks/useStagedEdits';
+import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 
 interface AccidentRow { id: string; [key: string]: unknown; }
@@ -83,26 +86,20 @@ export default function AccidentsTab() {
     queryFn: async () => { const res = await fetch('/api/fleet/accidents'); if (!res.ok) throw new Error('Failed'); return res.json(); },
   });
 
-  const mutation = useMutation({
-    mutationFn: async ({ id, key, value }: { id: string; key: string; value: string }) => {
-      const res = await fetch('/api/fleet/accidents', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, [key]: value }) });
+  const { stage: handleSave, save, discard, isDirty, count, saving } = useStagedEdits({
+    queryKey: ['fleet-accidents'],
+    patchRow: async (id, fields) => {
+      const res = await fetch('/api/fleet/accidents', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...fields }) });
       if (!res.ok) throw new Error('Save failed');
-      return res.json();
     },
-    onMutate: async ({ id, key, value }) => {
-      await queryClient.cancelQueries({ queryKey: ['fleet-accidents'] });
-      const prev = queryClient.getQueryData(['fleet-accidents']);
-      queryClient.setQueryData(['fleet-accidents'], (old: AccidentResponse | undefined) => {
-        if (!old) return old;
-        return { ...old, data: old.data.map((r) => r.id === id ? { ...r, [key]: value } : r) };
-      });
-      return { prev };
+    applyOptimistic: (old, id, field, value) => {
+      const data = old as AccidentResponse | undefined;
+      if (!data) return old;
+      return { ...data, data: data.data.map((r) => r.id === id ? { ...r, [field]: value } : r) };
     },
-    onError: (_e, _v, ctx) => { if (ctx?.prev) queryClient.setQueryData(['fleet-accidents'], ctx.prev); },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['fleet-accidents'] }),
   });
 
-  const handleSave = useCallback((id: string, key: string, value: string) => { mutation.mutate({ id, key, value }); }, [mutation]);
+  useUnsavedGuard(isDirty);
 
   const handleSectionChange = useCallback((row: AccidentRow, value: string) => {
     // Section mutation. When value === 'In Workshop', the PATCH /api/fleet/accidents
@@ -128,12 +125,13 @@ export default function AccidentsTab() {
     grouped.push({ name, shortName: SECTION_SHORT[name] || name, rows });
   }
 
-  if (isLoading) return <div className="flex items-center justify-center py-16"><Spinner size="sm" /></div>;
-  if (isError) return <div className="p-4"><EmptyState tone="error" title="Failed to load" /></div>;
-  if (allItems.length === 0) return <div className="p-4"><EmptyState title="No accident cases" /></div>;
+  if (isLoading) return <><SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} /><div className="flex items-center justify-center py-16"><Spinner size="sm" /></div></>;
+  if (isError) return <><SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} /><div className="p-4"><EmptyState tone="error" title="Failed to load" /></div></>;
+  if (allItems.length === 0) return <><SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} /><div className="p-4"><EmptyState title="No accident cases" /></div></>;
 
   return (
     <>
+      <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
       {/* Search + Add */}
       <div className="flex items-center gap-2 border-b border-neutral-100 px-4 py-2">
         <input type="text" placeholder="Search vehicle, CCE, customer..." value={search} onChange={(e) => setSearch(e.target.value)} className="flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs outline-none focus:border-charcoal" />
@@ -141,7 +139,7 @@ export default function AccidentsTab() {
           icon={<svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>}>
           Add Accident
         </Button>
-        <span className="text-xs text-neutral-500 whitespace-nowrap">{items.length} records{mutation.isPending && ' • Saving...'}</span>
+        <span className="text-xs text-neutral-500 whitespace-nowrap">{items.length} records{saving && ' • Saving...'}</span>
       </div>
 
       {/* Add Form */}

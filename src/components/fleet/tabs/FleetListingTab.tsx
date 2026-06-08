@@ -1,13 +1,16 @@
 'use client';
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState, useCallback, Fragment } from 'react';
 import EmptyState from '@/components/ui/EmptyState';
 import Spinner from '@/components/ui/spinner';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
+import SaveBar from '@/components/ui/SaveBar';
 import DispatchCell from '@/components/fleet/DispatchCell';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 import { toISODate } from '@/lib/dateField';
+import { useStagedEdits } from '@/hooks/useStagedEdits';
+import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 
 interface FleetVehicle {
   id: string;
@@ -277,7 +280,6 @@ interface FleetListingTabProps {
 // react-doctor-disable-next-line react-doctor/no-giant-component -- fleet listing with search/filters/columns/inline-edit; cohesive table view, sub-components inline
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- filter/pagination/edit slices are independent (search triggers refetch, edit is local row state)
 export default function FleetListingTab({ customerFilter, excludeCustomer, dispatchMode = 'fleet' }: FleetListingTabProps = {}) {
-  const queryClient = useQueryClient();
   // TODO: refactor to useReducer (6 useState — related filter/pagination state)
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -312,26 +314,20 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
     },
   });
 
-  const mutation = useMutation({
-    mutationFn: async ({ id, key, value }: { id: string; key: string; value: string }) => {
-      const res = await fetch('/api/fleet', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, [key]: value }) });
+  const { stage: handleSave, save, discard, isDirty, count, saving } = useStagedEdits({
+    queryKey: ['fleet-listing'],
+    patchRow: async (id, fields) => {
+      const res = await fetch('/api/fleet', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...fields }) });
       if (!res.ok) throw new Error('Save failed');
-      return res.json();
     },
-    onMutate: async ({ id, key, value }) => {
-      await queryClient.cancelQueries({ queryKey: ['fleet-listing'] });
-      const prev = queryClient.getQueryData(listKey);
-      queryClient.setQueryData(listKey, (old: FleetResponse | undefined) => {
-        if (!old) return old;
-        return { ...old, data: old.data.map((v) => v.id === id ? { ...v, [key]: value } : v) };
-      });
-      return { prev };
+    applyOptimistic: (old, id, field, value) => {
+      const data = old as FleetResponse | undefined;
+      if (!data) return old;
+      return { ...data, data: data.data.map((v) => v.id === id ? { ...v, [field]: value } : v) };
     },
-    onError: (_e, _v, ctx) => { if (ctx?.prev) queryClient.setQueryData(listKey, ctx.prev); },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['fleet-listing'] }),
   });
 
-  const handleSave = useCallback((id: string, key: string, value: string) => { mutation.mutate({ id, key, value }); }, [mutation]);
+  useUnsavedGuard(isDirty);
 
   const handleSort = useCallback((key: string) => {
     if (sortKey === key) {
@@ -348,6 +344,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
 
   return (
     <>
+      <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
       {/* Filters */}
       <div className="border-b border-neutral-100 px-4 py-2">
         <div className="grid gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
@@ -364,7 +361,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
           {(search || typeFilter || cceFilter || overdueFilter) && (
             <button onClick={() => { setSearch(''); setTypeFilter(''); setCceFilter(''); setOverdueFilter(''); setPage(1); }} className="interactive h-8 rounded-lg bg-neutral-100 px-3 text-xs font-medium text-neutral-600 hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Clear</button>
           )}
-          <span className="text-xs text-neutral-500 ml-auto">{meta.total.toLocaleString()} vehicles{mutation.isPending && ' • Saving...'}</span>
+          <span className="text-xs text-neutral-500 ml-auto">{meta.total.toLocaleString()} vehicles{saving && ' • Saving...'}</span>
         </div>
       </div>
 

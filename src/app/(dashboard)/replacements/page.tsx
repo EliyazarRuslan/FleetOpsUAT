@@ -13,7 +13,10 @@ import EmptyState from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import Spinner from '@/components/ui/spinner';
 import { toast } from '@/components/ui/Toast';
+import SaveBar from '@/components/ui/SaveBar';
 import ReplacementHistoryModal from '@/components/replacements/ReplacementHistoryModal';
+import { useStagedEdits } from '@/hooks/useStagedEdits';
+import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 
 interface ReplacementVehicle {
   id: string;
@@ -368,7 +371,31 @@ function ReplacementPoolPageInner() {
     },
   });
 
-  const mutation = useMutation({
+  // Inline row edits — staged buffer; persists only on Save (one PATCH per row,
+  // all changed fields together). `stage` is aliased to `handleSave` so every
+  // existing `onSave={handleSave}` call site stays unchanged.
+  const { stage: handleSave, save, discard, isDirty, count, saving } = useStagedEdits({
+    queryKey: ['replacements'],
+    patchRow: async (id, fields) => {
+      const res = await fetch('/api/fleet/replacements', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, ...fields }),
+      });
+      if (!res.ok) throw new Error('Save failed');
+    },
+    applyOptimistic: (old, id, field, value) => {
+      const d = old as { data: ReplacementVehicle[] } | undefined;
+      if (!d) return old;
+      return { ...d, data: d.data.map((v) => (v.id === id ? { ...v, [field]: value } : v)) };
+    },
+  });
+
+  useUnsavedGuard(isDirty);
+
+  // Assign flow is a distinct, immediate write (not part of the staged buffer):
+  // it derives `replacementFor` then redirects, so it keeps its own mutation.
+  const assignMutation = useMutation({
     mutationFn: async ({ id, key, value }: { id: string; key: string; value: string }) => {
       const res = await fetch('/api/fleet/replacements', {
         method: 'PATCH',
@@ -382,16 +409,12 @@ function ReplacementPoolPageInner() {
 
   const handleAssign = useCallback((poolVehicleId: string) => {
     if (!assignVehicle) return;
-    mutation.mutate({ id: poolVehicleId, key: 'replacementFor', value: assignVehicle }, {
+    assignMutation.mutate({ id: poolVehicleId, key: 'replacementFor', value: assignVehicle }, {
       onSuccess: () => {
         router.replace('/replacements');
       },
     });
-  }, [assignVehicle, mutation, router]);
-
-  const handleSave = useCallback((id: string, key: string, value: string) => {
-    mutation.mutate({ id, key, value });
-  }, [mutation]);
+  }, [assignVehicle, assignMutation, router]);
 
   const vehicles = data?.data ?? [];
   const stats = data?.stats ?? { total: 0, available: 0, replacementOut: 0, workshop: 0, reserved: 0, shortTerm: 0 };
@@ -399,6 +422,7 @@ function ReplacementPoolPageInner() {
 
   return (
     <div className="space-y-4 animate-fade-in">
+      <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
       {/* Assign banner */}
       {assignVehicle && (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
@@ -519,7 +543,7 @@ function ReplacementPoolPageInner() {
                                 className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center"
                                 title={`Assign ${assignVehicle} to ${v.vehicle}`}
                               >
-                                {mutation.isPending && mutation.variables?.id === v.id ? (
+                                {assignMutation.isPending && assignMutation.variables?.id === v.id ? (
                                   <Spinner size="sm" className="size-3" />
                                 ) : null}
                               </button>
@@ -607,7 +631,7 @@ function ReplacementPoolPageInner() {
                                 className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center"
                                 title={`Assign ${assignVehicle} to ${v.vehicle}`}
                               >
-                                {mutation.isPending && mutation.variables?.id === v.id ? (
+                                {assignMutation.isPending && assignMutation.variables?.id === v.id ? (
                                   <Spinner size="sm" className="size-3" />
                                 ) : null}
                               </button>
@@ -663,7 +687,7 @@ function ReplacementPoolPageInner() {
           <div className="md:hidden divide-y divide-neutral-100">
             {vehicles.map((v) => {
               const isExpanded = expandedId === v.id;
-              const isAssigning = mutation.isPending && mutation.variables?.id === v.id;
+              const isAssigning = assignMutation.isPending && assignMutation.variables?.id === v.id;
               const canAssign = Boolean(assignVehicle) && !v.replacementFor;
               const alreadyAssigned = Boolean(assignVehicle) && Boolean(v.replacementFor);
 
@@ -746,12 +770,6 @@ function ReplacementPoolPageInner() {
               );
             })}
           </div>
-        </div>
-      )}
-
-      {mutation.isPending && (
-        <div className="fixed bottom-4 right-4 bg-charcoal text-white text-xs px-3 py-2 rounded-lg shadow-lg animate-fade-in z-50">
-          Saving…
         </div>
       )}
     </div>

@@ -1,13 +1,16 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import EmptyState from '@/components/ui/EmptyState';
 import Spinner from '@/components/ui/spinner';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
+import SaveBar from '@/components/ui/SaveBar';
 import { toISODate } from '@/lib/dateField';
+import { useStagedEdits } from '@/hooks/useStagedEdits';
+import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 
 export interface CreateFieldDef {
   key: string;
@@ -299,9 +302,7 @@ function MobileCard({
 
 // ── Main Component ───────────────────────────────────────────────────
 export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle, emptyDescription, createFields, createTitle }: GenericFleetTabProps) {
-  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-  const [saving, setSaving] = useState<string | null>(null);
   const [sortKey, setSortKey] = useState('');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [page, setPage] = useState(1);
@@ -318,8 +319,11 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
     setPage(1);
   }, [sortKey]);
 
+  // Stable key reference so useStagedEdits' memoised callbacks don't churn each render.
+  const stagedQueryKey = useMemo(() => [queryKey], [queryKey]);
+
   const { data, isLoading, isError } = useQuery({
-    queryKey: [queryKey],
+    queryKey: stagedQueryKey,
     queryFn: async () => {
       const res = await fetch(apiUrl);
       if (!res.ok) throw new Error('Failed');
@@ -327,46 +331,29 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
     },
   });
 
-  const mutation = useMutation({
-    mutationFn: async ({ id, key, value }: { id: string; key: string; value: string }) => {
-      setSaving(id);
+  const { stage: handleSave, save, discard, isDirty, count, saving } = useStagedEdits({
+    queryKey: stagedQueryKey,
+    patchRow: async (id, fields) => {
       const res = await fetch(apiUrl, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, [key]: value }),
+        body: JSON.stringify({ id, ...fields }),
       });
       if (!res.ok) throw new Error('Save failed');
-      return res.json();
     },
-    onMutate: async ({ id, key, value }) => {
-      await queryClient.cancelQueries({ queryKey: [queryKey] });
-      const prev = queryClient.getQueryData([queryKey]);
-      queryClient.setQueryData([queryKey], (old: { data: Record<string, unknown>[] } | undefined) => {
-        if (!old) return old;
-        return {
-          ...old,
-          data: old.data.map((row) =>
-            row.id === id ? { ...row, [key]: value } : row
-          ),
-        };
-      });
-      return { prev };
-    },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.prev) queryClient.setQueryData([queryKey], ctx.prev);
-    },
-    onSettled: () => {
-      setSaving(null);
-      queryClient.invalidateQueries({ queryKey: [queryKey] });
+    applyOptimistic: (old, id, field, value) => {
+      const data = old as { data: Record<string, unknown>[] } | undefined;
+      if (!data) return old;
+      return {
+        ...data,
+        data: data.data.map((row) =>
+          row.id === id ? { ...row, [field]: value } : row
+        ),
+      };
     },
   });
 
-  const handleSave = useCallback(
-    (id: string, key: string, value: string) => {
-      mutation.mutate({ id, key, value });
-    },
-    [mutation],
-  );
+  useUnsavedGuard(isDirty);
 
   const allItems: Record<string, unknown>[] = data?.data ?? [];
 
@@ -406,25 +393,35 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
 
   if (isLoading)
     return (
-      <div className="flex items-center justify-center py-16">
-        <Spinner size="sm" />
-      </div>
+      <>
+        <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
+        <div className="flex items-center justify-center py-16">
+          <Spinner size="sm" />
+        </div>
+      </>
     );
   if (isError)
     return (
-      <div className="p-4">
-        <EmptyState tone="error" title="Failed to load" />
-      </div>
+      <>
+        <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
+        <div className="p-4">
+          <EmptyState tone="error" title="Failed to load" />
+        </div>
+      </>
     );
   if (allItems.length === 0)
     return (
-      <div className="p-4">
-        <EmptyState title={emptyTitle ?? 'No data'} description={emptyDescription} />
-      </div>
+      <>
+        <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
+        <div className="p-4">
+          <EmptyState title={emptyTitle ?? 'No data'} description={emptyDescription} />
+        </div>
+      </>
     );
 
   return (
     <>
+      <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
       {/* Search bar */}
       <div className="flex items-center gap-2 border-b border-neutral-100 px-4 py-2">
         <input

@@ -61,6 +61,53 @@ const REPAIR_TYPES = [
   { value: 'BODY_WORK', label: 'Body Work' },
 ];
 
+// ISO date helpers — store at noon UTC so the calendar day is stable across
+// the SG timezone in both the date-input prefill and the display formatter.
+const toDateInput = (v: string | null) => (v ? new Date(v).toISOString().slice(0, 10) : '');
+const toReadyIso = (d: string) => (d ? new Date(`${d}T12:00:00Z`).toISOString() : null);
+
+/** Inline-editable "Est. Ready" date cell. Commits on blur/Enter, cancels on Escape. */
+function EditableReadyDate({ value, onSave }: { value: string | null; onSave: (iso: string | null) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(() => toDateInput(value));
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        aria-label="Edit estimated ready date"
+        title="Click to edit"
+        className="interactive -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        onClick={() => { setDraft(toDateInput(value)); setEditing(true); }}
+      >
+        {value
+          ? new Date(value).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })
+          : <span className="text-neutral-300">—</span>}
+      </button>
+    );
+  }
+
+  const commit = () => {
+    if (draft !== toDateInput(value)) onSave(toReadyIso(draft));
+    setEditing(false);
+  };
+
+  return (
+    <input
+      type="date"
+      ref={(el) => el?.focus()}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+        if (e.key === 'Escape') { setDraft(toDateInput(value)); setEditing(false); }
+      }}
+      className="w-[8.5rem] rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+    />
+  );
+}
+
 // react-doctor-disable-next-line react-doctor/no-giant-component -- workshop hub with create modal + filter chips + table; sub-components inline-rendered, parent owns shared state
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed modal/form/filter state; each slice has independent lifecycle
 export default function WorkshopPage() {
@@ -318,7 +365,9 @@ export default function WorkshopPage() {
                       <td className="px-4 py-3"><StatusBadge status={j.status} size="sm" /></td>
                       <td className="px-4 py-3"><span className={`text-sm font-medium ${j.daysInWorkshop >= 7 ? 'text-red-600' : j.daysInWorkshop >= 3 ? 'text-amber-600' : 'text-neutral-600'}`}>{j.daysInWorkshop}d</span></td>
                       {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
-                      <td className="px-4 py-3 text-xs text-neutral-500" suppressHydrationWarning>{j.estimatedReadyAt ? new Date(j.estimatedReadyAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' }) : '—'}</td>
+                      <td className="px-4 py-3 text-xs text-neutral-500" suppressHydrationWarning>
+                        <EditableReadyDate value={j.estimatedReadyAt} onSave={(iso) => updateMutation.mutate({ id: j.id, payload: { estimatedReadyAt: iso } })} />
+                      </td>
                       <td className="px-4 py-3 text-xs">{j.quotationAmount ? `$${j.quotationAmount.toLocaleString()}` : '—'}{j.quotationStatus && <StatusBadge status={j.quotationStatus} size="sm" className="ml-1" />}</td>
                       <td className="px-4 py-3 min-w-[140px]">{(() => { const ts = transitionsFor(j); return ts.length > 0 && <Select aria-label={`Change status for workshop job ${j.vehicle.vehicleNumber}`} value="" onChange={(e) => { if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } }); }} options={[{ label: 'Action...', value: '' }, ...ts.map((t) => ({ label: t.label, value: t.value }))]} />; })()}</td>
                     </tr>
@@ -343,6 +392,7 @@ export default function WorkshopPage() {
                     <StatusBadge tone="neutral" size="sm">{j.repairType.replace(/_/g, ' ')}</StatusBadge>
                     <span className={j.daysInWorkshop >= 7 ? 'text-red-600 font-medium' : j.daysInWorkshop >= 3 ? 'text-amber-600' : ''}>{j.daysInWorkshop}d</span>
                     {j.quotationAmount && <span>${j.quotationAmount.toLocaleString()}</span>}
+                    <span className="inline-flex items-center gap-1">Ready:<EditableReadyDate value={j.estimatedReadyAt} onSave={(iso) => updateMutation.mutate({ id: j.id, payload: { estimatedReadyAt: iso } })} /></span>
                   </div>
                   {(() => { const ts = transitionsFor(j); return ts.length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-1">
