@@ -1,8 +1,56 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { db } from '@/server/db';
 import { logPatchAudit } from '@/server/audit';
 import { filterEditableFields } from '@/server/fieldPermissions';
+
+const WS_ACTIVE_STATUSES = ['COMPLETED', 'CANCELLED'];
+
+// Reflect an Operations-card "Workshop" edit onto the Workshop tracker by
+// upserting a workshop_jobs row. Link-only: never changes vehicle status.
+// Clearing the field cancels the active job so both views stay in sync.
+async function syncWorkshopJobFromOperations(
+  vehicleNo: string,
+  workshopName: string,
+  actorUserId: number,
+): Promise<void> {
+  const vehicle = await db.vehicle.findUnique({
+    where: { vehicleNumber: vehicleNo },
+    select: { id: true },
+  });
+  if (!vehicle) return; // No linked vehicle row — fleet listing text still shows via fallback.
+
+  const activeJob = await db.workshopJob.findFirst({
+    where: { vehicleId: vehicle.id, status: { notIn: WS_ACTIVE_STATUSES } },
+    orderBy: { checkedInAt: 'desc' },
+    select: { id: true, workshopName: true },
+  });
+
+  if (workshopName) {
+    if (activeJob) {
+      if (activeJob.workshopName !== workshopName) {
+        await db.workshopJob.update({ where: { id: activeJob.id }, data: { workshopName } });
+      }
+    } else {
+      await db.workshopJob.create({
+        data: {
+          vehicleId: vehicle.id,
+          workshopName,
+          repairType: 'GENERAL_REPAIR',
+          status: 'CHECK_IN',
+          createdByUserId: actorUserId,
+        },
+      });
+    }
+  } else if (activeJob) {
+    // Field cleared → drop the active job off the tracker.
+    await db.workshopJob.updateMany({
+      where: { vehicleId: vehicle.id, status: { notIn: WS_ACTIVE_STATUSES } },
+      data: { status: 'CANCELLED' },
+    });
+  }
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -95,6 +143,42 @@ export async function GET(request: NextRequest) {
     ]);
 
     const total = countResult.recordset[0]?.total || 0;
+
+    // Derive the live "Workshop" value from the active workshop job so it appears
+    // on the Operations card automatically when a vehicle is checked in. Falls back
+    // to the manually-entered fc_fleet_listing.workshop when no active job exists.
+    const vehicleNos = dataResult.recordset
+      .map((r: Record<string, unknown>) => r.vehicle_no)
+      .filter((vn: unknown): vn is string => typeof vn === 'string' && vn.length > 0);
+
+    const activeWorkshopByVehicle = new Map<string, string>();
+    if (vehicleNos.length > 0) {
+      const wsReq = pool.request();
+      const inParams = vehicleNos.map((vn: string, i: number) => {
+        const p = `wsv${i}`;
+        wsReq.input(p, sql.VarChar(50), vn);
+        return `@${p}`;
+      });
+      const wsResult = await wsReq.query(`
+        SELECT v.vehicle_number AS vehicle_no, w.workshop_name
+        FROM workshop_jobs w
+        INNER JOIN vehicles v ON v.id = w.vehicle_id
+        WHERE v.vehicle_number IN (${inParams.join(', ')})
+          AND w.status NOT IN ('COMPLETED', 'CANCELLED')
+          AND w.checked_in_at = (
+            SELECT MAX(w2.checked_in_at) FROM workshop_jobs w2
+            WHERE w2.vehicle_id = w.vehicle_id AND w2.status NOT IN ('COMPLETED', 'CANCELLED')
+          )
+      `);
+      for (const row of wsResult.recordset as Array<Record<string, unknown>>) {
+        const vn = row.vehicle_no;
+        const name = row.workshop_name;
+        if (typeof vn === 'string' && typeof name === 'string' && name.length > 0) {
+          activeWorkshopByVehicle.set(vn, name);
+        }
+      }
+    }
+
     const data = dataResult.recordset.map((r: Record<string, unknown>) => ({
       id: r.id,
       vehicleNumber: r.vehicle_no,
@@ -103,7 +187,7 @@ export async function GET(request: NextRequest) {
       cceOwner: r.cce_customer,
       backupCce: r.backup_cce,
       salesman: r.salesman,
-      workshop: r.workshop,
+      workshop: activeWorkshopByVehicle.get(r.vehicle_no as string) ?? r.workshop,
       accidentTo: r.accident_to,
       towingVendor: r.towing_vendor,
       towPhone: r.tow_phone,
@@ -256,6 +340,20 @@ export async function PATCH(request: NextRequest) {
     const row = await pool.request()
       .input('id', sql.VarChar(100), id)
       .query('SELECT * FROM fc_fleet_listing WHERE id = @id');
+
+    // Reverse sync: if the Workshop field was edited, reflect it on the Workshop tracker.
+    if (Object.prototype.hasOwnProperty.call(fields, 'workshop')) {
+      const vehicleNo = row.recordset[0]?.vehicle_no as string | undefined;
+      if (vehicleNo) {
+        const raw = fields.workshop;
+        const workshopName = raw == null ? '' : String(raw).trim();
+        try {
+          await syncWorkshopJobFromOperations(vehicleNo, workshopName, user.userId);
+        } catch (err) {
+          console.warn('Operations → Workshop sync failed:', err);
+        }
+      }
+    }
 
     return NextResponse.json({ success: true, data: row.recordset[0] });
   } catch (err) {
