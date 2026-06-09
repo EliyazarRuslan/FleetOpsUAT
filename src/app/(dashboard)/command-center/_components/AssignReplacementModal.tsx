@@ -109,6 +109,7 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose }:
         <div className="px-5 py-3 border-b border-neutral-200 bg-neutral-50">
           <input
             type="text"
+            aria-label="Search replacement pool vehicles"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search vehicle, model, colour, location..."

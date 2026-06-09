@@ -15,10 +15,11 @@ type Row = {
   detail_id: string | null;
   task_status: string | null;
   runner_status: string | null;
-  updated_at: Date | string | null;
+  completed_at: Date | string | null;
   submission_id: number | null;
   trip_allowance_total: number | null;
   approval_status: string | null;
+  source: string | null;
 };
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -38,46 +39,97 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const pool = await getReadPool();
     const reqList = pool.request();
     const reqCount = pool.request();
-    const conditions: string[] = ["j.status = 'COMPLETED'"];
+
+    // Filters apply per-source (column names differ) but reuse the same bound
+    // params across both sub-selects of the UNION.
+    const dCond: string[] = ["j.status = 'COMPLETED'"]; // completed detailing jobs
+    const rCond: string[] = ["b.status = 'RESOLVED'"];   // closed recovery cases
+
+    const bind = (name: string, value: string) => {
+      reqList.input(name, sql.VarChar(100), value);
+      reqCount.input(name, sql.VarChar(100), value);
+    };
 
     if (from) {
-      reqList.input('from', sql.VarChar(10), from);
-      reqCount.input('from', sql.VarChar(10), from);
-      conditions.push('j.job_date >= @from');
+      bind('from', from);
+      dCond.push('j.job_date >= @from');
+      rCond.push('CONVERT(date, b.resolved_at) >= @from');
     }
     if (to) {
-      reqList.input('to', sql.VarChar(10), to);
-      reqCount.input('to', sql.VarChar(10), to);
-      conditions.push('j.job_date <= @to');
+      bind('to', to);
+      dCond.push('j.job_date <= @to');
+      rCond.push('CONVERT(date, b.resolved_at) <= @to');
     }
     if (search) {
-      reqList.input('q', sql.VarChar(100), `%${search}%`);
-      reqCount.input('q', sql.VarChar(100), `%${search}%`);
-      conditions.push('(j.vehicle_number LIKE @q OR j.company LIKE @q OR j.job_scope LIKE @q OR j.username LIKE @q OR j.detail_id LIKE @q)');
+      bind('q', `%${search}%`);
+      dCond.push('(j.vehicle_number LIKE @q OR j.company LIKE @q OR j.job_scope LIKE @q OR j.username LIKE @q OR j.detail_id LIKE @q)');
+      rCond.push('(v.vehicle_number LIKE @q OR b.customer_name LIKE @q OR b.summary LIKE @q)');
     }
     if (pic) {
-      reqList.input('pic', sql.VarChar(100), `%${pic}%`);
-      reqCount.input('pic', sql.VarChar(100), `%${pic}%`);
-      conditions.push('j.job_pic LIKE @pic');
+      bind('pic', `%${pic}%`);
+      dCond.push('j.job_pic LIKE @pic');
+      rCond.push('(COALESCE(u.full_name, b.assigned_cce) LIKE @pic)');
     }
 
-    const whereSql = `WHERE ${conditions.join(' AND ')}`;
+    // UNION ALL of completed detailing jobs + resolved recovery cases. Explicit
+    // CASTs keep column types aligned across both sub-selects.
+    const unionSql = `
+      SELECT
+        j.id AS id,
+        CONVERT(varchar(10), j.job_date, 23) AS job_date,
+        j.time_slot AS time_slot,
+        j.vehicle_number AS vehicle_number,
+        j.vehicle_model AS vehicle_model,
+        j.company AS company,
+        j.job_pic AS job_pic,
+        j.job_scope AS job_scope,
+        j.pick_up_by AS pick_up_by,
+        j.detail_id AS detail_id,
+        j.task_status AS task_status,
+        j.runner_status AS runner_status,
+        CAST(j.updated_at AS datetime2) AS completed_at,
+        s.id AS submission_id,
+        s.trip_allowance_total AS trip_allowance_total,
+        s.approval_status AS approval_status,
+        CAST('DETAILING' AS varchar(16)) AS source
+      FROM fc_detailing_jobs j
+      LEFT JOIN fc_runner_submissions s ON s.job_id = j.id
+      WHERE ${dCond.join(' AND ')}
+      UNION ALL
+      SELECT
+        b.id AS id,
+        CONVERT(varchar(10), b.reported_at, 23) AS job_date,
+        CAST(NULL AS varchar(20)) AS time_slot,
+        v.vehicle_number AS vehicle_number,
+        v.model AS vehicle_model,
+        b.customer_name AS company,
+        COALESCE(u.full_name, b.assigned_cce) AS job_pic,
+        b.summary AS job_scope,
+        b.recovery_team AS pick_up_by,
+        CAST(NULL AS varchar(100)) AS detail_id,
+        CAST(NULL AS varchar(32)) AS task_status,
+        CAST(NULL AS varchar(32)) AS runner_status,
+        CAST(b.resolved_at AS datetime2) AS completed_at,
+        CAST(NULL AS int) AS submission_id,
+        CAST(NULL AS decimal(18,2)) AS trip_allowance_total,
+        CAST(NULL AS varchar(32)) AS approval_status,
+        CAST('RECOVERY' AS varchar(16)) AS source
+      FROM breakdown_cases b
+      INNER JOIN vehicles v ON v.id = b.vehicle_id
+      LEFT JOIN users u ON u.id = b.assigned_to
+      WHERE ${rCond.join(' AND ')}
+    `;
+
     reqList.input('offset', sql.Int, offset);
     reqList.input('pageSize', sql.Int, pageSize);
 
     const [listResult, countResult] = await Promise.all([
       reqList.query<Row>(`
-        SELECT j.id, j.job_date, j.time_slot, j.vehicle_number, j.vehicle_model,
-               j.company, j.job_pic, j.job_scope, j.pick_up_by, j.detail_id,
-               j.task_status, j.runner_status, j.updated_at,
-               s.id AS submission_id, s.trip_allowance_total, s.approval_status
-        FROM fc_detailing_jobs j
-        LEFT JOIN fc_runner_submissions s ON s.job_id = j.id
-        ${whereSql}
-        ORDER BY j.updated_at DESC, j.job_date DESC
+        SELECT * FROM (${unionSql}) t
+        ORDER BY t.completed_at DESC
         OFFSET @offset ROWS FETCH NEXT @pageSize ROWS ONLY
       `),
-      reqCount.query<{ cnt: number }>(`SELECT COUNT(*) AS cnt FROM fc_detailing_jobs j ${whereSql}`),
+      reqCount.query<{ cnt: number }>(`SELECT COUNT(*) AS cnt FROM (${unionSql}) t`),
     ]);
 
     const total = countResult.recordset[0]?.cnt ?? 0;
@@ -95,10 +147,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       detailId: r.detail_id,
       taskStatus: r.task_status,
       runnerStatus: r.runner_status,
-      completedAt: r.updated_at instanceof Date ? r.updated_at.toISOString() : r.updated_at,
+      completedAt: r.completed_at instanceof Date ? r.completed_at.toISOString() : r.completed_at,
       submissionId: r.submission_id,
       tripAllowanceTotal: r.trip_allowance_total != null ? Number(r.trip_allowance_total) : null,
       claimApprovalStatus: r.approval_status,
+      source: r.source,
     }));
 
     return NextResponse.json({

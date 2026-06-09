@@ -41,7 +41,7 @@ interface Props {
  * Also polls every 15s + on focus as a safety net.
  */
 export default function RunnerTimeline({ jobId }: Props) {
-  const query = useQuery<TokensResponse>({
+  const { data: queryData, isLoading, isError, refetch } = useQuery<TokensResponse>({
     queryKey: ['runner-tokens', jobId],
     queryFn: async () => {
       const res = await fetch(`/api/runner/tokens?jobId=${encodeURIComponent(jobId)}`);
@@ -53,17 +53,17 @@ export default function RunnerTimeline({ jobId }: Props) {
     staleTime: 5_000,
   });
 
-  if (query.isLoading) {
+  if (isLoading) {
     return <SkeletonRow />;
   }
 
-  if (query.isError) {
+  if (isError) {
     return (
       <div className="rounded-lg border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]">
         Could not load runner timeline.
         <button
           type="button"
-          onClick={() => query.refetch()}
+          onClick={() => refetch()}
           className="interactive ml-2 rounded-sm border border-[var(--color-gb-alert)]/40 bg-white px-1.5 py-0.5 font-semibold text-[var(--color-gb-alert)] hover:bg-white/80"
         >
           Retry
@@ -72,7 +72,7 @@ export default function RunnerTimeline({ jobId }: Props) {
     );
   }
 
-  const tokens = query.data?.data ?? [];
+  const tokens = queryData?.data ?? [];
   if (tokens.length === 0) {
     return <EmptyState />;
   }
@@ -236,6 +236,7 @@ function StatusPill({ status, active }: { status: RunnerStatus | null; active: b
 const STATUS_TONE: Record<RunnerStatus, string> = {
   TO_START: 'bg-neutral-100 text-neutral-700',
   EN_ROUTE: 'bg-sky-100 text-sky-700',
+  IN_PROGRESS: 'bg-sky-100 text-sky-700',
   PICKED_UP: 'bg-amber-100 text-amber-800',
   DELIVERED: 'bg-emerald-100 text-emerald-700',
   ISSUE: 'bg-[var(--color-gb-alert-soft)] text-[var(--color-gb-alert)]',

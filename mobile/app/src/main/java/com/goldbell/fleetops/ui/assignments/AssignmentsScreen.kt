@@ -69,12 +69,36 @@ fun AssignmentsScreen(
         state.error?.let { snackbarHostState.showSnackbar(it) }
     }
 
+    AssignmentsScreenContent(
+        state = state,
+        onOpenAssignment = onOpenAssignment,
+        onRefresh = viewModel::refresh,
+        onTabSelect = onTabSelect,
+        snackbarHostState = snackbarHostState,
+    )
+}
+
+/**
+ * Stateless body for [AssignmentsScreen]. Renders loading / empty / list off a
+ * single [AssignmentsState] plus callbacks, so it can be previewed in the IDE
+ * without Hilt or a ViewModel. Snackbar effects stay in the stateful
+ * [AssignmentsScreen]; only the [snackbarHostState] is threaded in here.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AssignmentsScreenContent(
+    state: AssignmentsState,
+    onOpenAssignment: (com.goldbell.fleetops.ui.assignments.model.AssignmentUi) -> Unit,
+    onRefresh: () -> Unit,
+    onTabSelect: (String) -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+) {
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(text = "My Assignments") },
                 actions = {
-                    IconButton(onClick = { viewModel.refresh() }, enabled = !state.isLoading) {
+                    IconButton(onClick = onRefresh, enabled = !state.isLoading) {
                         Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
                     }
                 },

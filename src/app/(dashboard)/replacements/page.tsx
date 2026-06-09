@@ -776,6 +776,7 @@ function ReplacementPoolPageInner() {
   );
 }
 
+// react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function ReplacementPoolPage() {
   return (
     <Suspense fallback={null}>

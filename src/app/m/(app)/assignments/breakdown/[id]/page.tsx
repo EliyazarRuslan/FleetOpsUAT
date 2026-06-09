@@ -1,0 +1,276 @@
+'use client';
+
+import { use, useCallback, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import MobileHeader from '@/components/mobile/MobileHeader';
+import MobileCheckInGate from '@/components/mobile/MobileCheckInGate';
+import MobilePhotoPicker, {
+  uploadBreakdownPhotos,
+  type PickedPhoto,
+} from '@/components/mobile/MobilePhotoPicker';
+import Button from '@/components/ui/Button';
+import Spinner from '@/components/ui/spinner';
+import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
+import type { AssignmentCard, BreakdownCard } from '@/lib/mobile/types';
+import { cn } from '@/lib/utils';
+import BreakdownSection from '@/components/mobile/breakdown/BreakdownSection';
+import WorkshopSection from '@/components/mobile/breakdown/WorkshopSection';
+import ServiceInfoSection from '@/components/mobile/breakdown/ServiceInfoSection';
+import {
+  INITIAL_BREAKDOWN_STATE,
+  toRichNotes,
+  validateBreakdown,
+  type BreakdownFormState,
+  type ValidationErrors,
+} from '@/components/mobile/breakdown/types';
+
+/**
+ * Mobile-web Breakdown / Accident report form.
+ *
+ * Field-for-field mirror of the native Android `BreakdownFormScreen` (the
+ * source of truth). Four sections — Breakdown/Accident, Workshop Information,
+ * Service Info, Photos — backed by the 27-field `BreakdownFormState`.
+ *
+ * Submit flow (mirrors native, adapted for online-only mobile-web):
+ *   1. Validate required fields client-side (same set as native `validate`).
+ *   2. POST the sparse wire shape to `/api/mobile/assignments/[id]/report`,
+ *      stuffing the rich 27-field payload into `notes` as JSON.
+ *   3. With the returned report `id`, upload any picked photos.
+ *   4. Navigate back to the assignments list.
+ *
+ * NOTE: the native form runs a debounced live vehicle lookup against
+ * `/api/fleet/vehicle-lookup` to auto-fill model/company/CCE. There is no
+ * equivalent mobile API endpoint, so the live lookup is intentionally omitted
+ * here — we prefill from the assignment card and leave all fields editable.
+ */
+
+interface ReportResponse {
+  id: string;
+  assignmentId: string;
+  status: string;
+  createdAt: string;
+}
+
+// react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in layout
+export default function BreakdownFormPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = use(params);
+  const router = useRouter();
+
+  const [checkedIn, setCheckedIn] = useState(false);
+  const [state, setState] = useState<BreakdownFormState>(INITIAL_BREAKDOWN_STATE);
+  const [errors, setErrors] = useState<ValidationErrors>({});
+  const [photos, setPhotos] = useState<PickedPhoto[]>([]);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [prefilled, setPrefilled] = useState(false);
+
+  // ── Prefill from the matching assignment card ─────────────────────────
+  const { data: assignments, isLoading: loadingAssignment } = useQuery<AssignmentCard[], Error>({
+    queryKey: ['mobile-assignments'],
+    queryFn: ({ signal }) => mobileApi.get<AssignmentCard[]>('/api/mobile/assignments', signal),
+    staleTime: 30_000,
+    retry: (count, err) => {
+      if (err instanceof MobileApiError && err.status === 401) return false;
+      return count < 2;
+    },
+  });
+
+  const breakdownCard = useMemo<BreakdownCard | null>(() => {
+    const match = assignments?.find((a) => a.id === id);
+    return match && match.type === 'BREAKDOWN' ? match : null;
+  }, [assignments, id]);
+
+  // Seed blank fields from the card once it resolves. Adjusting state during
+  // render (React's documented prefill pattern) instead of a setState-in-effect
+  // — only fills blanks, so it never clobbers anything the user typed (mirrors
+  // native `prefillFromAssignment`).
+  if (!prefilled && breakdownCard) {
+    setPrefilled(true);
+    setState((prev) => ({
+      ...prev,
+      vehicleNumber: prev.vehicleNumber || breakdownCard.vehicleNumber,
+      model: prev.model || breakdownCard.vehicleModel,
+      company: prev.company || (breakdownCard.customerName ?? ''),
+      callerName: prev.callerName || (breakdownCard.customerName ?? ''),
+      callerPhone: prev.callerPhone || (breakdownCard.customerPhone ?? ''),
+      location: prev.location || (breakdownCard.location ?? ''),
+      jobType: breakdownCard.category || prev.jobType,
+    }));
+  }
+
+  const handleChange = useCallback(
+    <K extends keyof BreakdownFormState>(key: K, value: BreakdownFormState[K]) => {
+      setState((prev) => ({ ...prev, [key]: value }));
+      // Clear this field's validation error as the user edits it.
+      setErrors((prev) => {
+        if (!(key in prev)) return prev;
+        const next = { ...prev };
+        delete next[key as keyof ValidationErrors];
+        return next;
+      });
+    },
+    [],
+  );
+
+  // ── Submit ────────────────────────────────────────────────────────────
+  const mutation = useMutation<ReportResponse, Error>({
+    mutationFn: async () => {
+      const rich = toRichNotes(state, id);
+      const report = await mobileApi.post<ReportResponse>(
+        `/api/mobile/assignments/${id}/report`,
+        {
+          assignmentId: id,
+          summary: state.breakdownDetails.trim() || state.remarks.trim(),
+          severity: state.jobType,
+          reportedAt: buildReportedAt(state.activationDate, state.activationTime),
+          photoIds: [],
+          notes: JSON.stringify(rich),
+        },
+      );
+
+      // Upload photos against the returned report id (optional).
+      if (photos.length > 0) {
+        const token = getMobileToken();
+        if (token) await uploadBreakdownPhotos(photos, report.id, token);
+      }
+      return report;
+    },
+    onSuccess: () => {
+      router.replace('/m/assignments');
+    },
+    onError: (err) => {
+      setSubmitError(err.message || 'Failed to submit report. Please try again.');
+    },
+  });
+
+  const handleSubmit = useCallback(() => {
+    if (mutation.isPending) return;
+    setSubmitError(null);
+    const found = validateBreakdown(state);
+    if (Object.keys(found).length > 0) {
+      setErrors(found);
+      setSubmitError('Please complete the required fields.');
+      return;
+    }
+    setErrors({});
+    mutation.mutate();
+  }, [mutation, state]);
+
+  const submitting = mutation.isPending;
+
+  const backButton = (
+    <button
+      type="button"
+      onClick={() => router.back()}
+      disabled={submitting}
+      aria-label="Back"
+      className="-ml-1 flex size-9 items-center justify-center rounded-lg text-neutral-700 transition-colors hover:bg-[var(--color-primary-50)] disabled:opacity-50"
+    >
+      <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+      </svg>
+    </button>
+  );
+
+  // ── Check-in gate ───────────────────────────────────────────────────────
+  // Once the prefill query resolves, require a runner check-in before the form.
+  if (!loadingAssignment && !checkedIn) {
+    return (
+      <div className="flex flex-1 flex-col bg-[var(--color-cream)]">
+        <MobileHeader
+          title="Report Breakdown"
+          subtitle={breakdownCard?.vehicleNumber}
+          leading={backButton}
+        />
+        <MobileCheckInGate
+          jobId={id}
+          jobLabel={breakdownCard?.vehicleNumber}
+          onCheckedIn={() => setCheckedIn(true)}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-1 flex-col bg-[var(--color-cream)]">
+      <MobileHeader
+        title="Report Breakdown"
+        subtitle={breakdownCard?.vehicleNumber}
+        leading={backButton}
+      />
+
+      {/* Body */}
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 pb-28">
+        {loadingAssignment && !prefilled ? (
+          <div className="flex items-center justify-center py-10">
+            <Spinner size="lg" />
+          </div>
+        ) : null}
+
+        <section className="card flex flex-col gap-3 p-4">
+          <h2 className="label-section text-neutral-600">Breakdown / Accident</h2>
+          <BreakdownSection state={state} errors={errors} onChange={handleChange} disabled={submitting} />
+        </section>
+
+        <section className="card flex flex-col gap-3 p-4">
+          <h2 className="label-section text-neutral-600">Workshop Information</h2>
+          <WorkshopSection state={state} onChange={handleChange} disabled={submitting} />
+        </section>
+
+        <section className="card flex flex-col gap-3 p-4">
+          <h2 className="label-section text-neutral-600">Service Info</h2>
+          <ServiceInfoSection state={state} onChange={handleChange} disabled={submitting} />
+        </section>
+
+        <section className="card flex flex-col gap-3 p-4">
+          <MobilePhotoPicker
+            label="Photos"
+            value={photos}
+            onChange={setPhotos}
+            disabled={submitting}
+          />
+        </section>
+
+        {submitError && (
+          <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
+            {submitError}
+          </p>
+        )}
+      </div>
+
+      {/* Sticky submit footer */}
+      <div
+        className={cn(
+          'sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur',
+        )}
+      >
+        <Button
+          variant="primary"
+          size="lg"
+          className="w-full"
+          loading={submitting}
+          disabled={submitting}
+          onClick={handleSubmit}
+        >
+          Submit Report
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Compose an ISO-8601 reported-at timestamp from the activation date/time,
+ * defaulting either component to "now" — mirrors native `buildReportedAt`.
+ */
+function buildReportedAt(date: string, time: string): string {
+  const now = new Date();
+  const day = date || now.toISOString().slice(0, 10);
+  const clock = time || now.toISOString().slice(11, 16);
+  const composed = new Date(`${day}T${clock}:00`);
+  return Number.isNaN(composed.getTime()) ? now.toISOString() : composed.toISOString();
+}

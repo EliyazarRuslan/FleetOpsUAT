@@ -6,17 +6,22 @@ export interface UserRow {
   id: number;
   email: string;
   full_name: string;
+  first_name: string | null;
+  last_name: string | null;
+  phone: string | null;
   role: string;
+  roles: string[];
   branch_id: number | null;
   status: string;
   must_change_password: boolean;
+  has_pin: boolean;
   last_login_at: string | null;
   created_at: string;
 }
 
 export interface MeResponse {
   success: boolean;
-  data?: { id: number; email: string; role: string };
+  data?: { id: number; email: string; role: string; roles?: string[] };
 }
 
 // Map each role to a StatusBadge semantic tone so role badges draw from the
@@ -35,15 +40,29 @@ export const ROLE_TONE: Record<string, StatusTone> = {
   finance: 'success',
   wash_vendor: 'info',
   cce: 'info',
+  ccr: 'warning',
+  srt: 'warning',
+  sales_exec: 'success',
 };
 
 export const roleTone = (role: string): StatusTone => ROLE_TONE[role] ?? 'neutral';
 
+/** Humanize a role key for display, e.g. "customer_service" → "Customer Service". */
+export const humanizeRole = (role: string): string =>
+  role
+    .split('_')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+
 export const ROLES = [
   'super_admin', 'branch_manager', 'customer_service', 'rental_officer',
   'inspector', 'driver', 'finance', 'recovery_team', 'traffic_controller',
-  'workshop_staff', 'wash_vendor', 'cce',
+  'workshop_staff', 'wash_vendor', 'cce', 'ccr', 'srt',
 ];
+
+/** Mobile-only roles — these accounts can ONLY use the mobile app (/m),
+ *  never the web dashboard. Enforced in proxy.ts. */
+export const MOBILE_ONLY_ROLES = ['ccr', 'srt'];
 
 export const MODULES = [
   '/command-center', '/fleet', '/customers', '/bookings', '/inspections', '/traffic',

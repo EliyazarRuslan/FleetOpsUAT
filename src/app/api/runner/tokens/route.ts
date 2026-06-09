@@ -188,6 +188,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const STATUS_TO_RUNNER: Record<string, string> = {
       DISPATCHED: 'TO_START',
       ACK: 'EN_ROUTE',
+      IN_PROGRESS: 'IN_PROGRESS',
       COMPLETED: 'DELIVERED',
       CANCELLED: 'ISSUE',
     };

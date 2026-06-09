@@ -48,6 +48,7 @@ const STATUSES = ['draft', 'sent', 'approved', 'rejected', 'expired'];
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- orchestration page; sub-views (table, filters, modals) already extracted, parent owns shared list state
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed data/filter/UI concerns with independent update paths (load, search, status filter, modals)
+// react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function QuotationsPage() {
   // TODO: refactor to useReducer (10 useState — mixed data/filter/UI concerns)
   const [quotations, setQuotations] = useState<Quotation[]>([]);

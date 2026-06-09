@@ -7,10 +7,13 @@ import com.goldbell.fleetops.data.auth.AuthRepository
 import com.goldbell.fleetops.data.auth.SsoCancelledException
 import com.goldbell.fleetops.data.auth.SsoClient
 import com.goldbell.fleetops.data.auth.UserSession
+import com.goldbell.fleetops.data.network.ServerUrlStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -34,10 +37,23 @@ data class LoginUiState(
 class LoginViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val ssoClient: SsoClient,
+    private val serverUrlStore: ServerUrlStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState(ssoAvailable = ssoClient.isConfigured))
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
+
+    /** Currently-configured backend base URL, editable from the Server settings dialog. */
+    val serverUrl: StateFlow<String> = serverUrlStore.baseUrlFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = serverUrlStore.currentOrDefault(),
+    )
+
+    /** Persist a new backend URL — takes effect immediately, no rebuild. */
+    fun saveServerUrl(url: String) {
+        viewModelScope.launch { serverUrlStore.setBaseUrl(url) }
+    }
 
     fun onEmailChange(email: String) {
         _uiState.update { it.copy(email = email, error = null) }

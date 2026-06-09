@@ -26,6 +26,7 @@ interface MeResponse {
     email: string;
     full_name: string;
     role: string;
+    roles?: string[];
     branch_id: number | null;
   };
 }
@@ -37,7 +38,7 @@ export default function OpenRentalsPage() {
   const [activeTab, setActiveTab] = useState<OpenRentalTab>('unassigned');
   const [assignTarget, setAssignTarget] = useState<{ jobId: string; title: string } | null>(null);
 
-  const meQuery = useQuery<MeResponse>({
+  const { data: meData } = useQuery<MeResponse>({
     queryKey: ['auth-me'],
     queryFn: async () => {
       const res = await fetch('/api/auth/me');
@@ -48,11 +49,12 @@ export default function OpenRentalsPage() {
     staleTime: 5 * 60_000,
   });
 
-  const me = meQuery.data?.data ?? null;
-  const isElevated = me ? ELEVATED_ROLES.has(me.role) : false;
-  const isCce = me?.role === 'cce' || me?.role === 'customer_service' || isElevated;
+  const me = meData?.data ?? null;
+  const meRoles: string[] = me ? (me.roles && me.roles.length > 0 ? me.roles : [me.role]) : [];
+  const isElevated = meRoles.some((r) => ELEVATED_ROLES.has(r));
+  const isCce = meRoles.includes('cce') || meRoles.includes('customer_service') || isElevated;
 
-  const jobsQuery = useQuery<JobsResponse>({
+  const { data: jobsData, isError: jobsIsError, error: jobsError, isPending: jobsIsPending, refetch: jobsRefetch } = useQuery<JobsResponse>({
     queryKey: ['open-rentals'],
     queryFn: async () => {
       // /api/jobs accepts a single status param — fire both buckets in
@@ -72,7 +74,7 @@ export default function OpenRentalsPage() {
     refetchOnWindowFocus: false,
   });
 
-  const allJobs = jobsQuery.data?.data ?? [];
+  const allJobs = jobsData?.data ?? [];
 
   const buckets = useMemo(() => {
     const unassigned: OpenRentalJob[] = [];
@@ -94,9 +96,9 @@ export default function OpenRentalsPage() {
   // Sales execs only see their own awaiting jobs (elevated viewers see everyone's).
   const visibleAwaiting = useMemo(() => {
     if (!me || isElevated) return buckets.awaiting;
-    if (me.role === 'sales_exec') return buckets.awaiting.filter((j) => j.assignedSalesExecId === me.id);
+    if (meRoles.includes('sales_exec') && !isElevated) return buckets.awaiting.filter((j) => j.assignedSalesExecId === me.id);
     return buckets.awaiting;
-  }, [buckets.awaiting, me, isElevated]);
+  }, [buckets.awaiting, me, meRoles, isElevated]);
 
   const acceptMutation = useMutation({
     mutationFn: async (jobId: string) => {
@@ -169,14 +171,14 @@ export default function OpenRentalsPage() {
         })}
       </div>
 
-      {jobsQuery.isError && (
+      {jobsIsError && (
         <ErrorInlineAlert
-          message={jobsQuery.error instanceof Error ? jobsQuery.error.message : 'Failed to load open rentals'}
-          action={<Button variant="ghost" size="compact" onClick={() => jobsQuery.refetch()}>Retry</Button>}
+          message={jobsError instanceof Error ? jobsError.message : 'Failed to load open rentals'}
+          action={<Button variant="ghost" size="compact" onClick={() => jobsRefetch()}>Retry</Button>}
         />
       )}
 
-      {jobsQuery.isPending ? (
+      {jobsIsPending ? (
         <div className="grid gap-4 lg:grid-cols-2" aria-hidden>
           {[0, 1, 2, 3].map((i) => (
             // eslint-disable-next-line react-doctor/no-array-index-as-key -- skeleton placeholders
@@ -205,7 +207,7 @@ export default function OpenRentalsPage() {
         open={assignTarget !== null}
         jobId={assignTarget?.jobId ?? null}
         jobTitle={assignTarget?.title ?? ''}
-        canListUsers={me?.role === 'super_admin'}
+        canListUsers={meRoles.includes('super_admin')}
         onClose={() => setAssignTarget(null)}
       />
     </div>

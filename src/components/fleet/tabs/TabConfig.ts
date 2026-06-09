@@ -18,4 +18,5 @@ export const FLEET_TABS: FleetTab[] = [
   { id: 'recalls', label: 'Recalls', badgeType: 'alert' },
   { id: 'cce-assignment', label: 'CCE Assignment', badgeType: 'count' },
   { id: 'fmp-servicing', label: 'FMP / Servicing', badgeType: 'count' },
+  { id: 'movement-history', label: 'Vehicle Movement History', badgeType: 'count' },
 ];

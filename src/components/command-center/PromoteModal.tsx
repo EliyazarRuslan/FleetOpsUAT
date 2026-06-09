@@ -20,6 +20,14 @@ interface Props {
   onConfirm: (targetDate: string, targetSlot: string) => void;
 }
 
+// Slot cutoff thresholds in minutes since midnight (same as server).
+// Only enforced for today.
+const SLOT_CUTOFFS_MIN: Record<string, number> = {
+  '0930': 11 * 60,
+  '1130': 14 * 60,
+  '1330': 15 * 60,
+};
+
 /**
  * Promote modal for Wait List — pick a destination date and slot.
  * `capacityByDate['YYYY-MM-DD']['0930']` holds remaining seats. Slots with zero
@@ -51,6 +59,7 @@ export default function PromoteModal({
   useEffect(() => {
     // SSR-safe portal mount flag.
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change -- `mounted` is a one-time client-mount flag for the createPortal gate, not state synced from a prop.
     setMounted(true);
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
@@ -67,12 +76,6 @@ export default function PromoteModal({
 
   const remainingBySlot = capacityByDate[date] ?? {};
 
-  // Slot cutoff (same as server). Only enforced for today.
-  const SLOT_CUTOFFS_MIN: Record<string, number> = {
-    '0930': 11 * 60,
-    '1130': 14 * 60,
-    '1330': 15 * 60,
-  };
   const isToday = date === todayIso;
   const currentMins = today.getHours() * 60 + today.getMinutes();
 

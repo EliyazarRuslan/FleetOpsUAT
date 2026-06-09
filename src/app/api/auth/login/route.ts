@@ -5,6 +5,7 @@ import { getPool, sql } from '@/lib/db';
 import { comparePassword, signToken, setTokenCookie } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import type { Role } from '@/types/auth';
+import { parseRolesCsv } from '@/types/auth';
 
 const loginSchema = z.object({
   email: z.string().email().max(255),
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
       .request()
       .input('email', sql.VarChar(255), normalizedEmail)
       .query(
-        `SELECT id, email, password_hash, full_name, role, branch_id, status, must_change_password
+        `SELECT id, email, password_hash, full_name, role, roles, branch_id, status, must_change_password
          FROM users
          WHERE LOWER(email) = @email`,
       );
@@ -123,6 +124,7 @@ export async function POST(request: NextRequest) {
       userId: user.id,
       email: user.email,
       role: user.role as Role,
+      roles: parseRolesCsv(user.roles, user.role as Role),
       branchId: user.branch_id,
     });
 

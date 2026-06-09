@@ -8,15 +8,17 @@ import { GROUP_LABELS, type NavGroup, type NavItem } from './nav-config';
 import { useVisibleNav } from './useVisibleNav';
 
 interface NavListProps {
-  userRole: Role;
+  userRoles: Role[];
   onItemClick?: () => void;
   variant?: 'sidebar' | 'sheet';
   collapsed?: boolean;
 }
 
-export function NavList({ userRole, onItemClick, variant = 'sidebar', collapsed = false }: NavListProps) {
+const GROUP_ORDER: NavGroup[] = ['core', 'operations', 'finance', 'admin'];
+
+export function NavList({ userRoles, onItemClick, variant = 'sidebar', collapsed = false }: NavListProps) {
   const pathname = usePathname();
-  const items = useVisibleNav(userRole);
+  const items = useVisibleNav(userRoles);
 
   const grouped = items.reduce<Record<string, NavItem[]>>((acc, item) => {
     const group = item.group ?? 'core';
@@ -25,11 +27,9 @@ export function NavList({ userRole, onItemClick, variant = 'sidebar', collapsed 
     return acc;
   }, {});
 
-  const groupOrder: NavGroup[] = ['core', 'operations', 'finance', 'admin'];
-
   return (
     <>
-      {groupOrder.map((group) => {
+      {GROUP_ORDER.map((group) => {
         const groupItems = grouped[group];
         if (!groupItems?.length) return null;
         return (

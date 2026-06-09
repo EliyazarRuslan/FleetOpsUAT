@@ -38,8 +38,15 @@ function fmtFull(iso: string): string {
 }
 
 
+const BOOKING_TRANSITIONS: Record<string, { value: string; label: string }[]> = {
+  PENDING: [{ value: 'CONFIRMED', label: 'Confirm' }, { value: 'CANCELLED', label: 'Cancel' }],
+  CONFIRMED: [{ value: 'ACTIVE', label: 'Activate' }, { value: 'CANCELLED', label: 'Cancel' }],
+  ACTIVE: [{ value: 'COMPLETED', label: 'Complete' }],
+};
+
 // ── Page ──────────────────────────────────────────────────────
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- booking form has independent slices (toggle, fields, async); reducer would not improve clarity
+// react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function BookingsPage() {
   // TODO: refactor to useReducer (8 useState — booking form fields tightly related)
   const [showCreate, setShowCreate] = useState(false);
@@ -89,12 +96,6 @@ export default function BookingsPage() {
       queryClient.invalidateQueries({ queryKey: ['command-center'] });
     },
   });
-
-  const BOOKING_TRANSITIONS: Record<string, { value: string; label: string }[]> = {
-    PENDING: [{ value: 'CONFIRMED', label: 'Confirm' }, { value: 'CANCELLED', label: 'Cancel' }],
-    CONFIRMED: [{ value: 'ACTIVE', label: 'Activate' }, { value: 'CANCELLED', label: 'Cancel' }],
-    ACTIVE: [{ value: 'COMPLETED', label: 'Complete' }],
-  };
 
   const bookings = data?.data ?? [];
 

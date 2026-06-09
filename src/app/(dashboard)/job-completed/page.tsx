@@ -6,6 +6,7 @@ import ResponsiveTable, { type ResponsiveColumn } from '@/components/ui/Responsi
 import StatusBadge from '@/components/ui/StatusBadge';
 import Input from '@/components/ui/Input';
 import { formatCurrency } from '@/lib/utils';
+import CompletedJobDetailModal from './_components/CompletedJobDetailModal';
 
 interface CompletedJob {
   id: string;
@@ -24,6 +25,7 @@ interface CompletedJob {
   submissionId: number | null;
   tripAllowanceTotal: number | null;
   claimApprovalStatus: string | null;
+  source: string | null;
 }
 
 const SLOT_LABEL: Record<string, string> = {
@@ -53,15 +55,40 @@ function formatDateTime(v: string | null): string {
   });
 }
 
+// Pure row renderer — depends only on its argument + module-scope helpers, so
+// it lives at module scope (rebuilding it each render would be wasted work).
+const mobileCard = (r: CompletedJob) => (
+  <div>
+    <div className="flex items-start justify-between gap-2">
+      <div>
+        <p className="font-mono text-sm font-bold text-neutral-900">{r.vehicleNumber ?? '—'}</p>
+        <p className="mt-0.5 text-xs text-neutral-500">{r.company ?? '—'}</p>
+        <p className="mt-0.5 text-[11px] text-neutral-400">
+          {formatDate(r.jobDate)} · {r.timeSlot ? SLOT_LABEL[r.timeSlot] ?? r.timeSlot : ''}
+        </p>
+      </div>
+      {r.claimApprovalStatus && <StatusBadge status={r.claimApprovalStatus} />}
+    </div>
+    <div className="mt-2 flex items-center justify-between">
+      <span className="text-xs text-neutral-500">Runner: {r.pickUpBy ?? '—'}</span>
+      {r.tripAllowanceTotal != null && (
+        <span className="font-mono text-sm font-bold text-neutral-900">
+          {formatCurrency(r.tripAllowanceTotal)}
+        </span>
+      )}
+    </div>
+  </div>
+);
+
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed unrelated state (data, loading, filters); reducer offers no cohesion benefit
 export default function JobCompletedPage() {
-  // TODO: refactor to useReducer (6 useState — mixed data + filter state)
   const [rows, setRows] = useState<CompletedJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [detailId, setDetailId] = useState<string | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal): Promise<void> => {
     setLoading(true);
@@ -98,7 +125,12 @@ export default function JobCompletedPage() {
       header: 'Vehicle',
       cell: (r) => (
         <div>
-          <div className="font-mono text-sm font-bold text-neutral-800">{r.vehicleNumber ?? '—'}</div>
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono text-sm font-bold text-neutral-800">{r.vehicleNumber ?? '—'}</span>
+            {r.source === 'RECOVERY' && (
+              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">Recovery</span>
+            )}
+          </div>
           <div className="text-xs text-neutral-500">{r.vehicleModel ?? '—'}</div>
         </div>
       ),
@@ -150,35 +182,12 @@ export default function JobCompletedPage() {
     },
   ];
 
-  const mobileCard = (r: CompletedJob) => (
-    <div>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="font-mono text-sm font-bold text-neutral-900">{r.vehicleNumber ?? '—'}</p>
-          <p className="mt-0.5 text-xs text-neutral-500">{r.company ?? '—'}</p>
-          <p className="mt-0.5 text-[11px] text-neutral-400">
-            {formatDate(r.jobDate)} · {r.timeSlot ? SLOT_LABEL[r.timeSlot] ?? r.timeSlot : ''}
-          </p>
-        </div>
-        {r.claimApprovalStatus && <StatusBadge status={r.claimApprovalStatus} />}
-      </div>
-      <div className="mt-2 flex items-center justify-between">
-        <span className="text-xs text-neutral-500">Runner: {r.pickUpBy ?? '—'}</span>
-        {r.tripAllowanceTotal != null && (
-          <span className="font-mono text-sm font-bold text-neutral-900">
-            {formatCurrency(r.tripAllowanceTotal)}
-          </span>
-        )}
-      </div>
-    </div>
-  );
-
   return (
     <div className="space-y-5 animate-fade-in page-container-fluid">
       <PageHeader
         eyebrow="Operations"
         title="Job Completed"
-        description={`${total} record${total !== 1 ? 's' : ''} · Detailing jobs marked Completed`}
+        description={`${total} record${total !== 1 ? 's' : ''} · Detailing & recovery jobs marked Completed`}
       />
 
       <div className="flex flex-wrap gap-2">
@@ -209,10 +218,13 @@ export default function JobCompletedPage() {
         columns={columns}
         rowKey={(r) => r.id}
         mobileCard={mobileCard}
+        onRowClick={(r) => setDetailId(r.id)}
         loading={loading}
         emptyTitle="No completed jobs"
         variant="list"
       />
+
+      <CompletedJobDetailModal jobId={detailId} onClose={() => setDetailId(null)} />
     </div>
   );
 }

@@ -381,6 +381,7 @@ function buildHeatFallback(total: number): number[][] {
 }
 
 // ── Page ──────────────────────────────────────────────────────
+// react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function AnalyticsPage() {
   const { data, isPending, isError, error, refetch } = useQuery<{ success: boolean; data: AnalyticsData; error?: string }>({
     queryKey: ['analytics'],

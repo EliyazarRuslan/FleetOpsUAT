@@ -108,8 +108,11 @@ function EditableReadyDate({ value, onSave }: { value: string | null; onSave: (i
   );
 }
 
+const AVAILABLE_STATUSES = ['CHECK_IN', 'PENDING', 'ONGOING', 'ADDITIONAL_QUOTE', 'COMPLETED', 'CANCELLED'];
+
 // react-doctor-disable-next-line react-doctor/no-giant-component -- workshop hub with create modal + filter chips + table; sub-components inline-rendered, parent owns shared state
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed modal/form/filter state; each slice has independent lifecycle
+// react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function WorkshopPage() {
   // TODO: refactor to useReducer (8 useState — modal create form + list filters mixed)
   const [showCreate, setShowCreate] = useState(false);
@@ -181,7 +184,6 @@ export default function WorkshopPage() {
 
   const jobs = data?.data ?? [];
   const isFiltering = Boolean(trimmedSearch || statusFilter);
-  const availableStatuses = ['CHECK_IN', 'PENDING', 'ONGOING', 'ADDITIONAL_QUOTE', 'COMPLETED', 'CANCELLED'];
 
   return (
     <div className="space-y-5 animate-fade-in">
@@ -222,7 +224,7 @@ export default function WorkshopPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
             options={[
               { label: 'All statuses', value: '' },
-              ...availableStatuses.map((s) => ({ label: s.replace(/_/g, ' '), value: s })),
+              ...AVAILABLE_STATUSES.map((s) => ({ label: s.replace(/_/g, ' '), value: s })),
             ]}
           />
         </div>

@@ -1,0 +1,315 @@
+'use client';
+
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { cn } from '@/lib/utils';
+import StatusBadge from '@/components/ui/StatusBadge';
+import Button from '@/components/ui/Button';
+import ReasonDialog from '@/components/mobile/ReasonDialog';
+import { mobileApi, MobileApiError } from '@/lib/mobile/client';
+import { formatRelative, formatSgd } from '@/lib/mobile/format';
+import type { CustomerChargeDto } from '@/lib/mobile/types';
+
+// ── Category labels (mirrors CustomerChargeUi.kt ChargeCategory.label()) ─────
+
+const CATEGORY_LABELS: Record<string, string> = {
+  CLAIM_OWN_DAMAGE: 'Claim · Own Damage',
+  CLAIM_THIRD_PARTY: 'Claim · Third Party',
+  WORKSHOP_PASSTHROUGH: 'Workshop · Passthrough',
+  TOW_PASSTHROUGH: 'Tow · Passthrough',
+  MISC: 'Misc',
+};
+
+function categoryLabel(raw: string): string {
+  return CATEGORY_LABELS[raw.toUpperCase()] ?? raw.replace(/_/g, ' ');
+}
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+type ReasonPromptAction = 'waive' | 'dispute';
+
+interface ReasonPromptState {
+  action: ReasonPromptAction;
+}
+
+interface ChargeRowProps {
+  charge: CustomerChargeDto;
+  queryKey: unknown[];
+  className?: string;
+}
+
+// ── Component ─────────────────────────────────────────────────────────────────
+
+/**
+ * Customer-charge row card.
+ *
+ * Mirrors the native Android ChargeRow composable:
+ *  - Top row: monospace ref (left) | StatusBadge (right)
+ *  - Customer name (semibold title)
+ *  - Small uppercase category caption
+ *  - Amount (SGD, large semibold)
+ *  - createdAt relative time
+ *  - Action row driven by status:
+ *      DRAFT      → Send / Waive
+ *      SENT       → Mark Paid / Waive / Dispute
+ *      DISPUTED   → Resend / Waive
+ *      PAID/WAIVED → no actions
+ */
+export default function ChargeRow({ charge, queryKey, className }: ChargeRowProps) {
+  const queryClient = useQueryClient();
+  const [reasonPrompt, setReasonPrompt] = useState<ReasonPromptState | null>(null);
+
+  function invalidate() {
+    void queryClient.invalidateQueries({ queryKey });
+  }
+
+  // ── Mutations ────────────────────────────────────────────────────────────
+
+  const sendMutation = useMutation<CustomerChargeDto, MobileApiError>({
+    mutationFn: () =>
+      mobileApi.post<CustomerChargeDto>(`/api/mobile/customer-charges/${charge.id}/send`),
+    onSuccess: invalidate,
+  });
+
+  const paidMutation = useMutation<CustomerChargeDto, MobileApiError>({
+    mutationFn: () =>
+      mobileApi.post<CustomerChargeDto>(`/api/mobile/customer-charges/${charge.id}/paid`, {
+        paidAt: null,
+      }),
+    onSuccess: invalidate,
+  });
+
+  const waiveMutation = useMutation<CustomerChargeDto, MobileApiError, string>({
+    mutationFn: (reason: string) =>
+      mobileApi.post<CustomerChargeDto>(`/api/mobile/customer-charges/${charge.id}/waive`, {
+        reason,
+      }),
+    onSuccess: () => {
+      setReasonPrompt(null);
+      invalidate();
+    },
+  });
+
+  const disputeMutation = useMutation<CustomerChargeDto, MobileApiError, string>({
+    mutationFn: (reason: string) =>
+      mobileApi.post<CustomerChargeDto>(`/api/mobile/customer-charges/${charge.id}/dispute`, {
+        reason,
+      }),
+    onSuccess: () => {
+      setReasonPrompt(null);
+      invalidate();
+    },
+  });
+
+  // Any in-flight action blocks all buttons on this row.
+  const anyInFlight =
+    sendMutation.isPending ||
+    paidMutation.isPending ||
+    waiveMutation.isPending ||
+    disputeMutation.isPending;
+
+  const status = charge.status.toUpperCase();
+
+  // ── ReasonDialog props ────────────────────────────────────────────────────
+
+  const isDialogOpen = reasonPrompt !== null;
+  const dialogTitle =
+    reasonPrompt?.action === 'waive'
+      ? `Waive charge ${charge.ref}?`
+      : `Dispute charge ${charge.ref}?`;
+  const dialogLabel = reasonPrompt?.action === 'waive' ? 'Waive' : 'Dispute';
+  const dialogSubmitting =
+    reasonPrompt?.action === 'waive' ? waiveMutation.isPending : disputeMutation.isPending;
+
+  function handleDialogConfirm(reason: string) {
+    if (!reasonPrompt) return;
+    if (reasonPrompt.action === 'waive') {
+      waiveMutation.mutate(reason);
+    } else {
+      disputeMutation.mutate(reason);
+    }
+  }
+
+  return (
+    <>
+      <div
+        className={cn(
+          'card flex flex-col gap-1.5',
+          anyInFlight && 'opacity-70',
+          className,
+        )}
+      >
+        {/* ── Row 1: ref + status badge ────────────────────────────────── */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-mono text-[11px] tracking-[0.04em] text-neutral-400">
+            {charge.ref}
+          </span>
+          <StatusBadge status={charge.status} size="sm" />
+        </div>
+
+        {/* ── Row 2: customer name ─────────────────────────────────────── */}
+        <p className="truncate text-sm font-semibold text-[var(--color-charcoal)]">
+          {charge.customerName}
+        </p>
+
+        {/* ── Row 3: category label ────────────────────────────────────── */}
+        <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-neutral-400">
+          {categoryLabel(charge.category)}
+        </p>
+
+        {/* ── Row 4: amount ────────────────────────────────────────────── */}
+        <p className="text-base font-semibold text-[var(--color-charcoal)]">
+          {formatSgd(charge.amount)}
+        </p>
+
+        {/* ── Row 5: created-at relative time ──────────────────────────── */}
+        <p className="text-xs text-neutral-400">{formatRelative(charge.createdAt)}</p>
+
+        {/* ── Action row — visible for non-terminal statuses ───────────── */}
+        <ActionRow
+          status={status}
+          anyInFlight={anyInFlight}
+          sendLoading={sendMutation.isPending}
+          paidLoading={paidMutation.isPending}
+          onSend={() => sendMutation.mutate()}
+          onMarkPaid={() => paidMutation.mutate()}
+          onWaive={() => setReasonPrompt({ action: 'waive' })}
+          onDispute={() => setReasonPrompt({ action: 'dispute' })}
+        />
+
+        {/* ── Inline error messages ─────────────────────────────────────── */}
+        {sendMutation.isError && (
+          <p className="text-xs text-red-500">{sendMutation.error.message}</p>
+        )}
+        {paidMutation.isError && (
+          <p className="text-xs text-red-500">{paidMutation.error.message}</p>
+        )}
+        {waiveMutation.isError && (
+          <p className="text-xs text-red-500">{waiveMutation.error.message}</p>
+        )}
+        {disputeMutation.isError && (
+          <p className="text-xs text-red-500">{disputeMutation.error.message}</p>
+        )}
+      </div>
+
+      {/* ── Reason dialog (waive / dispute) ──────────────────────────────── */}
+      <ReasonDialog
+        key={isDialogOpen ? 'open' : 'closed'}
+        isOpen={isDialogOpen}
+        title={dialogTitle}
+        confirmLabel={dialogLabel}
+        requireReason
+        submitting={dialogSubmitting}
+        onConfirm={handleDialogConfirm}
+        onClose={() => setReasonPrompt(null)}
+      />
+    </>
+  );
+}
+
+// ── ActionRow sub-component ───────────────────────────────────────────────────
+
+interface ActionRowProps {
+  status: string;
+  anyInFlight: boolean;
+  sendLoading: boolean;
+  paidLoading: boolean;
+  onSend: () => void;
+  onMarkPaid: () => void;
+  onWaive: () => void;
+  onDispute: () => void;
+}
+
+function ActionRow({
+  status,
+  anyInFlight,
+  sendLoading,
+  paidLoading,
+  onSend,
+  onMarkPaid,
+  onWaive,
+  onDispute,
+}: ActionRowProps) {
+  if (status === 'DRAFT') {
+    return (
+      <div className="flex gap-2 pt-1">
+        <Button
+          variant="command"
+          size="sm"
+          loading={sendLoading}
+          disabled={anyInFlight}
+          onClick={onSend}
+        >
+          Send
+        </Button>
+        <Button
+          variant="warning"
+          size="sm"
+          disabled={anyInFlight}
+          onClick={onWaive}
+        >
+          Waive
+        </Button>
+      </div>
+    );
+  }
+
+  if (status === 'SENT') {
+    return (
+      <div className="flex flex-wrap gap-2 pt-1">
+        <Button
+          variant="command"
+          size="sm"
+          loading={paidLoading}
+          disabled={anyInFlight}
+          onClick={onMarkPaid}
+        >
+          Mark Paid
+        </Button>
+        <Button
+          variant="warning"
+          size="sm"
+          disabled={anyInFlight}
+          onClick={onWaive}
+        >
+          Waive
+        </Button>
+        <Button
+          variant="danger"
+          size="sm"
+          disabled={anyInFlight}
+          onClick={onDispute}
+        >
+          Dispute
+        </Button>
+      </div>
+    );
+  }
+
+  if (status === 'DISPUTED') {
+    return (
+      <div className="flex gap-2 pt-1">
+        <Button
+          variant="command"
+          size="sm"
+          loading={sendLoading}
+          disabled={anyInFlight}
+          onClick={onSend}
+        >
+          Resend
+        </Button>
+        <Button
+          variant="warning"
+          size="sm"
+          disabled={anyInFlight}
+          onClick={onWaive}
+        >
+          Waive
+        </Button>
+      </div>
+    );
+  }
+
+  // PAID / WAIVED — no actions
+  return null;
+}

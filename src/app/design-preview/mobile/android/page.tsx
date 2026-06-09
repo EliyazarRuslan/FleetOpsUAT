@@ -1,6 +1,6 @@
 'use client';
 
-// react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client; metadata in parent layout
+// react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in parent layout
 // react-doctor-disable-next-line react-doctor/no-giant-component -- sandbox preview
 
 import { useState } from 'react';

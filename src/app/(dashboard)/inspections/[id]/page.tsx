@@ -152,6 +152,7 @@ const fuelLevelOptions = [
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- detail page coordinates 4+ sections (header, photos, damages, signoff) sharing inspection data; sub-sections already extracted (DamagesSection)
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed load/data/UI state; load state machine + UI toggles are independent concerns
+// react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function InspectionDetailPage() {
   const params = useParams();
   const id = Number(params.id);
@@ -481,6 +482,7 @@ export default function InspectionDetailPage() {
         {sections.map((s) => (
           <button
             key={s.id}
+            type="button"
             onClick={() => setActiveSection(s.id)}
             className={`flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-sm font-bold whitespace-nowrap transition-colors touch-manipulation ${
               activeSection === s.id
@@ -728,6 +730,12 @@ function ChecklistSection({
 
 // --- Section: Damages ---
 
+const SEVERITY_COLOR: Record<string, string> = {
+  minor: 'bg-yellow-100 text-yellow-800',
+  moderate: 'bg-orange-100 text-orange-800',
+  severe: 'bg-red-100 text-red-800',
+};
+
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- damages section has independent UI states (active view, form open, save/delete progress); each owns its own update path
 function DamagesSection({
   data,
@@ -792,12 +800,6 @@ function DamagesSection({
       if (res.ok) onRefresh();
     } catch { /* silently fail */ }
     finally { setDeleting(null); }
-  };
-
-  const severityColor: Record<string, string> = {
-    minor: 'bg-yellow-100 text-yellow-800',
-    moderate: 'bg-orange-100 text-orange-800',
-    severe: 'bg-red-100 text-red-800',
   };
 
   // Map damages to VehicleDiagram format
@@ -880,14 +882,14 @@ function DamagesSection({
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="size-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-bold shrink-0">{i + 1}</span>
                     <span className="text-sm font-semibold text-neutral-900 capitalize">{d.damage_type.replace('_', ' ')}</span>
-                    <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-bold ${severityColor[d.severity] || 'bg-neutral-100 text-neutral-700'}`}>{d.severity}</span>
+                    <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-bold ${SEVERITY_COLOR[d.severity] || 'bg-neutral-100 text-neutral-700'}`}>{d.severity}</span>
                     <span className="text-xs font-medium text-neutral-400 capitalize">{d.diagram_view} view</span>
                     {d.is_pre_existing && <Badge variant="warning" size="sm">Pre-existing</Badge>}
                   </div>
                   {d.description && <p className="text-sm font-medium text-neutral-600 ml-8 break-words">{d.description}</p>}
                 </div>
                 {isEditable && (
-                  <button onClick={() => setConfirmDeleteId(d.id)} disabled={deleting === d.id}
+                  <button type="button" onClick={() => setConfirmDeleteId(d.id)} disabled={deleting === d.id}
                     className="ml-3 p-2 text-neutral-400 hover:text-red-600 transition-colors touch-manipulation shrink-0">
                     {deleting === d.id ? <Spinner size="sm" /> : (
                       <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

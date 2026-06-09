@@ -39,6 +39,19 @@ interface BreakdownCase {
   vehicle: { vehicleNumber: string; model: string; cceOwner: string | null };
   reportedByUser: { fullName: string } | null;
   assignedToUser: { fullName: string } | null;
+  // Mobile-submitted evidence + keyed info (from the mobile breakdown/accident form).
+  mobilePhotos?: { id: string; url: string }[];
+  mobileReport?: {
+    callerName: string;
+    callerPhone: string;
+    breakdownDetails: string;
+    remarks: string | null;
+    workshop: string | null;
+    towingVendor: string | null;
+    towPhone: string | null;
+    jobType: string;
+    submittedAt: string;
+  } | null;
 }
 
 const RECOVERY_ACTIONS: Record<string, { value: string; label: string }[]> = {
@@ -101,8 +114,7 @@ export default function RecoveriesPage() {
   });
 
   // Auto-populate Customer Name from /api/fleet/vehicle-lookup when plate changes.
-  // react-doctor-disable-next-line react-doctor/no-fetch-in-effect -- debounced lookup driven by user typing with cancellation; not a one-shot mount fetch, react-doctor/no-cascading-set-state
-  // react-doctor-disable-next-line react-doctor/nextjs-no-client-fetch-for-server-data -- this is a debounced user-typing lookup, not a one-shot server-renderable page-load fetch
+  // react-doctor-disable-next-line react-doctor/no-fetch-in-effect, react-doctor/nextjs-no-client-fetch-for-server-data, react-doctor/no-cascading-set-state -- debounced user-typing lookup with cancellation; not a one-shot mount or server-renderable page-load fetch
   useEffect(() => {
     if (!showReport) return;
     const vn = vehicleNumber.trim();
@@ -187,9 +199,9 @@ export default function RecoveriesPage() {
       {showReport && (
         <div className="card border-red-200 bg-red-50/30 p-5">
           <h3 className="text-sm font-semibold text-red-700">Report New Breakdown</h3>
+          {/* react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form; TanStack Query mutation, no SSR form submission */}
           <form
             onSubmit={(e) => {
-              // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission
               e.preventDefault();
               reportMutation.mutate({
                 vehicleNumber, summary, severity, location: location || undefined,
@@ -306,6 +318,19 @@ export default function RecoveriesPage() {
                   >
                     Send Runner Link
                   </Button>
+                  <Button
+                    size="compact"
+                    variant="danger"
+                    loading={updateMutation.isPending && updateMutation.variables?.id === c.id}
+                    onClick={() => {
+                      if (window.confirm(`Close the case for ${c.vehicle.vehicleNumber}? It moves to Resolved.`)) {
+                        updateMutation.mutate({ id: c.id, payload: { status: 'RESOLVED' } });
+                      }
+                    }}
+                    aria-label={`Close case for ${c.vehicle.vehicleNumber}`}
+                  >
+                    Close Case
+                  </Button>
                 </div>
               </div>
 
@@ -324,8 +349,50 @@ export default function RecoveriesPage() {
                 </a>
               </div>
 
+              {c.mobileReport && (
+                <div className="mt-3 rounded-lg border border-amber-100 bg-amber-50/40 px-3 py-2">
+                  <p className="label-th mb-1 text-amber-700">Mobile report</p>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-600">
+                    <span className="font-medium text-charcoal">{c.mobileReport.jobType}</span>
+                    {c.mobileReport.callerName && (
+                      <span>Caller: {c.mobileReport.callerName}{c.mobileReport.callerPhone ? ` · ${c.mobileReport.callerPhone}` : ''}</span>
+                    )}
+                    {c.mobileReport.workshop && <span>Workshop: {c.mobileReport.workshop}</span>}
+                    {c.mobileReport.towingVendor && (
+                      <span>Tow: {c.mobileReport.towingVendor}{c.mobileReport.towPhone ? ` (${c.mobileReport.towPhone})` : ''}</span>
+                    )}
+                  </div>
+                  {c.mobileReport.breakdownDetails && (
+                    <p className="mt-1 text-xs text-neutral-600">{c.mobileReport.breakdownDetails}</p>
+                  )}
+                  {c.mobileReport.remarks && (
+                    <p className="mt-0.5 text-xs text-neutral-500">Remarks: {c.mobileReport.remarks}</p>
+                  )}
+                </div>
+              )}
+
               <div className="mt-3 border-t border-neutral-100 pt-3">
                 <p className="label-th mb-2">Evidence Photos</p>
+                {c.mobilePhotos && c.mobilePhotos.length > 0 && (
+                  <div className="mb-2">
+                    <p className="mb-1 text-xs text-neutral-400">From mobile app — tap to enlarge</p>
+                    <div className="flex flex-wrap gap-2">
+                      {c.mobilePhotos.map((p) => (
+                        <a
+                          key={p.id}
+                          href={p.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block size-20 overflow-hidden rounded-lg border border-neutral-200 hover:ring-2 hover:ring-primary"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element -- user-uploaded evidence served from /public/uploads; next/image adds no value for thumbnails */}
+                          {/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- user-uploaded evidence thumbnail from /public/uploads; fixed-size, no responsive srcset needed */}
+                          <img src={p.url} alt="Mobile evidence" className="size-full object-cover" loading="lazy" />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <PhotoUpload
                   breakdownCaseId={c.id}
                   vehicleId={c.vehicleId}
@@ -346,9 +413,29 @@ export default function RecoveriesPage() {
           </summary>
           <div className="mt-3 space-y-2">
             {resolvedCases.slice(0, 20).map((c) => (
-              <div key={c.id} className="card flex items-center gap-4 p-4 opacity-60">
+              <div key={c.id} className="card flex items-center gap-4 p-4 opacity-70">
                 <span className="font-semibold text-charcoal text-sm">{c.vehicle.vehicleNumber}</span>
                 <span className="text-xs text-neutral-500 truncate flex-1">{c.summary}</span>
+                {c.mobilePhotos && c.mobilePhotos.length > 0 && (
+                  <div className="flex items-center gap-1">
+                    {c.mobilePhotos.slice(0, 4).map((p) => (
+                      <a
+                        key={p.id}
+                        href={p.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block size-9 overflow-hidden rounded border border-neutral-200 hover:ring-2 hover:ring-primary"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element -- evidence thumbnail served from /public/uploads */}
+                        {/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- user-uploaded evidence thumbnail from /public/uploads; fixed-size, no responsive srcset needed */}
+                        <img src={p.url} alt="Mobile evidence" className="size-full object-cover" loading="lazy" />
+                      </a>
+                    ))}
+                    {c.mobilePhotos.length > 4 && (
+                      <span className="text-xs text-neutral-400">+{c.mobilePhotos.length - 4}</span>
+                    )}
+                  </div>
+                )}
                 <StatusBadge status={c.severity} size="sm" />
                 <StatusBadge status="RESOLVED" size="sm" />
                 {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}

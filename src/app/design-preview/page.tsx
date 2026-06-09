@@ -124,6 +124,7 @@ export default function DesignPreviewPage() {
         {DIRECTIONS.map((d) => (
           <button
             key={d.key}
+            type="button"
             onClick={() => setActive(d.key)}
             className="shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors"
             style={

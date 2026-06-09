@@ -153,6 +153,7 @@ export default function PickupRunnersSection() {
             <li key={r.id} className="flex items-center gap-3 px-4 py-3">
               <span className="flex-1 min-w-0 truncate text-sm font-semibold text-charcoal">{r.name}</span>
               <button
+                type="button"
                 onClick={() => setConfirmRemove(r)}
                 className="shrink-0 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
               >

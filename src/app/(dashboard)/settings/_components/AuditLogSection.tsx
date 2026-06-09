@@ -12,6 +12,8 @@ const ACTION_COLOR: Record<string, string> = {
   DELETE: 'bg-red-100 text-red-700',
 };
 
+const AUDIT_MODULES = ['detailing', 'fleet-listing', 'accidents', 'replacements', 'vep', 'obu', 'my-vep', 'vehicle-keys', 'car-track', 'avp', 'recalls', 'cce-assignment', 'fmp', 'lta'] as const;
+
 /** Paginated audit log viewer with module + free-text filters. */
 export default function AuditLogSection() {
   const [search, setSearch] = useState('');
@@ -51,7 +53,7 @@ export default function AuditLogSection() {
             className="h-9 sm:h-8 w-full sm:w-auto min-w-0 rounded-lg border border-neutral-200 px-2 text-xs"
           >
             <option value="">All modules</option>
-            {['detailing', 'fleet-listing', 'accidents', 'replacements', 'vep', 'obu', 'my-vep', 'vehicle-keys', 'car-track', 'avp', 'recalls', 'cce-assignment', 'fmp', 'lta'].map(m => <option key={m} value={m}>{m}</option>)}
+            {AUDIT_MODULES.map(m => <option key={m} value={m}>{m}</option>)}
           </select>
           <span className="text-xs text-neutral-400 shrink-0">{isLoading && !data ? '— entries' : `${meta.total.toLocaleString()} entries`}</span>
         </>
@@ -144,9 +146,9 @@ export default function AuditLogSection() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-neutral-500">{((page - 1) * 50) + 1}–{Math.min(page * 50, meta.total)} of {meta.total}</p>
           <div className="flex items-center gap-2">
-            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal">Prev</button>
+            <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal">Prev</button>
             <span className="text-xs text-neutral-500">{page}/{meta.totalPages}</span>
-            <button onClick={() => setPage(p => Math.min(meta.totalPages, p + 1))} disabled={page >= meta.totalPages} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal">Next</button>
+            <button type="button" onClick={() => setPage(p => Math.min(meta.totalPages, p + 1))} disabled={page >= meta.totalPages} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal">Next</button>
           </div>
         </div>
       )}

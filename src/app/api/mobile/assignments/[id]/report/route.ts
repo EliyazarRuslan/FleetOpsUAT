@@ -1,0 +1,206 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { db } from '@/server/db';
+import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { getPool, sql } from '@/lib/db';
+
+/**
+ * POST /api/mobile/assignments/[id]/report
+ *
+ * Mobile breakdown/accident report submission against a dispatched
+ * breakdown_case (the `[id]` path segment = breakdown_cases.id, sent by the
+ * mobile ReportSubmitWorker as `assignmentId`). On success:
+ *
+ *   1. Creates a breakdown_reports row linked to the case (so the keyed info
+ *      and any uploaded photos surface on the web Recoveries card).
+ *   2. Updates the case summary + flags recoveryStatus = 'RECOVERED' so the
+ *      web card reflects that field work is done (kept OPEN so it stays on the
+ *      active recoveries list where the dispatcher expects it).
+ *   3. Best-effort completes the matching mobile dispatch row.
+ *
+ * Wire shape matches the mobile `BreakdownReportRequest` (intentionally a small
+ * subset — the rich form fields collapse into summary/notes on the device).
+ */
+const reportSchema = z.object({
+  assignmentId: z.string().min(1).max(100),
+  summary: z.string().min(1).max(2000),
+  severity: z.string().max(32).optional(),
+  reportedAt: z.string().max(40).optional(),
+  photoIds: z.array(z.string().max(100)).optional(),
+  meterReading: z.number().int().nullable().optional(),
+  // The mobile stuffs the full 27-field form payload here as JSON (the wire
+  // `BreakdownReportRequest` is intentionally sparse) — parsed below.
+  notes: z.string().max(8000).nullable().optional(),
+});
+
+/** Inner rich payload the device serialises into `notes` (lenient — additive). */
+const richSchema = z.object({
+  callTakenBy: z.string().optional(),
+  jobType: z.string().optional(),
+  vehicleNo: z.string().nullish(),
+  model: z.string().optional(),
+  company: z.string().optional(),
+  callerName: z.string().optional(),
+  callerHp: z.string().optional(),
+  location: z.string().optional(),
+  breakdownDetails: z.string().optional(),
+  remarks: z.string().optional(),
+  needReplacementVehicle: z.boolean().optional(),
+  workshop: z.string().nullish(),
+  accidentTo: z.string().nullish(),
+  towingVendor: z.string().nullish(),
+  towPhone: z.string().nullish(),
+  regDate: z.string().nullish(),
+  activationDate: z.string().nullish(),
+  activationTime: z.string().nullish(),
+  keyPressRemoteOnly: z.boolean().optional(),
+  keyPressManualKeyOnly: z.boolean().optional(),
+  cceCustomer: z.boolean().optional(),
+  dfsFmp: z.boolean().optional(),
+  vep: z.boolean().optional(),
+  noReplCndTerminationClause: z.boolean().optional(),
+  nextServicingMileage: z.number().nullish(),
+  obuInstallBy: z.string().nullish(),
+  obuNumber: z.string().nullish(),
+}).passthrough();
+
+const nonEmpty = (v: string | null | undefined): string | null => {
+  const t = (v ?? '').trim();
+  return t.length > 0 ? t : null;
+};
+const parseDate = (v: string | null | undefined): Date | null => {
+  const t = (v ?? '').trim();
+  if (!t) return null;
+  const d = new Date(t.length === 10 ? `${t}T00:00:00Z` : t);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const user = await getMobileUserFromRequest(request);
+    if (!user) {
+      return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    }
+
+    const { id: caseId } = await params;
+    if (!caseId) {
+      return NextResponse.json({ success: false, error: 'Missing assignment id' }, { status: 400 });
+    }
+
+    const body = await request.json().catch(() => null);
+    if (!body) {
+      return NextResponse.json({ success: false, error: 'Invalid request body' }, { status: 400 });
+    }
+    const parsed = reportSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid payload' },
+        { status: 400 },
+      );
+    }
+    const input = parsed.data;
+
+    const breakdownCase = await db.breakdownCase.findUnique({
+      where: { id: caseId },
+      include: { vehicle: { select: { vehicleNumber: true, model: true } } },
+    });
+    if (!breakdownCase) {
+      return NextResponse.json({ success: false, error: 'Assignment not found' }, { status: 404 });
+    }
+
+    // The rich 27-field form payload arrives JSON-encoded in `notes`. Parse it
+    // and map real fields onto the report; fall back to the case/vehicle when
+    // a field is absent or the JSON can't be parsed.
+    let rich: z.infer<typeof richSchema> | null = null;
+    if (input.notes) {
+      try {
+        rich = richSchema.parse(JSON.parse(input.notes));
+      } catch {
+        rich = null;
+      }
+    }
+
+    const breakdownDetails = nonEmpty(rich?.breakdownDetails) ?? input.summary;
+
+    const report = await db.breakdownReport.create({
+      data: {
+        breakdownCaseId: caseId,
+        mobileUserId: user.id,
+        callTakenBy: nonEmpty(rich?.callTakenBy) ?? user.email,
+        jobType: nonEmpty(rich?.jobType) ?? breakdownCase.incidentType ?? 'BREAKDOWN',
+        vehicleNumber: nonEmpty(rich?.vehicleNo) ?? breakdownCase.vehicle.vehicleNumber,
+        model: nonEmpty(rich?.model) ?? breakdownCase.vehicle.model ?? '',
+        company: nonEmpty(rich?.company) ?? breakdownCase.customerName ?? '',
+        callerName: nonEmpty(rich?.callerName) ?? breakdownCase.customerName ?? '—',
+        callerPhone: nonEmpty(rich?.callerHp) ?? breakdownCase.customerPhone ?? '—',
+        location: nonEmpty(rich?.location) ?? breakdownCase.location ?? '—',
+        breakdownDetails,
+        remarks: nonEmpty(rich?.remarks) ?? '',
+        replacementNeeded: rich?.needReplacementVehicle ?? false,
+        workshop: nonEmpty(rich?.workshop),
+        accidentTo: nonEmpty(rich?.accidentTo),
+        towingVendor: nonEmpty(rich?.towingVendor),
+        towPhone: nonEmpty(rich?.towPhone),
+        regDate: parseDate(rich?.regDate),
+        activationDate: parseDate(rich?.activationDate),
+        activationTime: nonEmpty(rich?.activationTime),
+        keyPressRemoteOnly: rich?.keyPressRemoteOnly ?? false,
+        keyPressManualOnly: rich?.keyPressManualKeyOnly ?? false,
+        cceCustomer: rich?.cceCustomer ?? false,
+        dfsFmp: rich?.dfsFmp ?? false,
+        vep: rich?.vep ?? false,
+        noReplClause: rich?.noReplCndTerminationClause ?? false,
+        nextServicingMileage: rich?.nextServicingMileage ?? null,
+        obuInstallBy: nonEmpty(rich?.obuInstallBy),
+        obuNumber: nonEmpty(rich?.obuNumber),
+      },
+      select: { id: true },
+    });
+
+    // Reflect the report on the case so the recoveries card updates.
+    await db.breakdownCase.update({
+      where: { id: caseId },
+      data: {
+        summary: breakdownDetails.slice(0, 500),
+        recoveryStatus: 'RECOVERED',
+        ...(nonEmpty(rich?.location) ? { location: rich!.location!.trim() } : {}),
+        ...(rich?.towingVendor || rich?.towPhone ? { towRequired: true } : {}),
+      },
+    });
+
+    // Best-effort: complete the matching mobile dispatch row.
+    try {
+      const pool = await getPool();
+      await pool.request()
+        .input('id', sql.NVarChar(100), caseId)
+        .input('mu', sql.NVarChar(100), user.id)
+        .query(`
+          UPDATE fc_mobile_dispatches
+          SET status = 'COMPLETED', completed_at = GETDATE()
+          WHERE case_type = 'BREAKDOWN' AND case_id = @id
+            AND mobile_user_id = @mu AND status = 'DISPATCHED'
+        `);
+    } catch (flowErr) {
+      console.warn('[mobile-assignment-report] dispatch completion failed:', flowErr);
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          id: report.id,
+          assignmentId: caseId,
+          status: 'SUBMITTED',
+          createdAt: new Date().toISOString(),
+        },
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    console.error('[mobile-assignment-report] Error:', error);
+    return NextResponse.json({ success: false, error: 'Failed to submit report' }, { status: 500 });
+  }
+}

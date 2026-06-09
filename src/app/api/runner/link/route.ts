@@ -137,7 +137,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       `);
 
     const base = resolveBaseUrl();
-    const url = `${base}/j/${jobRef}`;
+    const url = `${base}/m`;
 
     return NextResponse.json({
       success: true,

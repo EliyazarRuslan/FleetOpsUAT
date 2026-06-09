@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import type { Role } from '@/types/auth';
+import { rolesOf } from '@/types/auth';
+
+// Roles that may only use the mobile app (/m) — blocked from the web dashboard.
+const MOBILE_ONLY_ROLES = new Set<string>(['ccr', 'srt']);
 
 const PUBLIC_PATHS = new Set([
   '/login',
@@ -19,7 +23,6 @@ const ROLE_PROTECTED_PATHS: Record<string, Role[]> = {
   '/workshop': ['super_admin', 'branch_manager', 'workshop_staff'],
   '/wash-jobs': ['super_admin', 'branch_manager', 'wash_vendor'],
   '/recoveries': ['super_admin', 'branch_manager', 'recovery_team'],
-  '/accidents': ['super_admin', 'branch_manager', 'customer_service', 'rental_officer', 'recovery_team', 'cce'],
 };
 
 function isPublicPath(pathname: string): boolean {
@@ -31,6 +34,11 @@ function isPublicPath(pathname: string): boolean {
   // not the fleetops_token cookie consumed here. Each route enforces its own auth,
   // including the public /auth/login and /auth/sso endpoints that mint the token.
   if (pathname.startsWith('/api/mobile/')) return true;
+  // Mobile-web console pages. Guarded client-side by the mobile JWT held in
+  // localStorage (sent as a bearer header to /api/mobile/*), NOT the web
+  // fleetops_token cookie consumed here — so the cookie gate must not bounce
+  // these to the web /login.
+  if (pathname === '/m' || pathname.startsWith('/m/')) return true;
   // Runner public page (token-gated at client level via PIN) + short-URL redirect
   if (pathname.startsWith('/r/')) return true;
   if (pathname.startsWith('/j/')) return true;
@@ -92,11 +100,12 @@ function addSecurityHeaders(response: NextResponse): void {
   }
 }
 
-function checkRoleAccess(pathname: string, role: Role): boolean {
+function checkRoleAccess(pathname: string, roles: Role[]): boolean {
   for (const [path, allowedRoles] of Object.entries(ROLE_PROTECTED_PATHS)) {
     if (pathname === path || pathname.startsWith(`${path}/`)) {
-      // Convert to Set once per matched path for O(1) lookup
-      return new Set(allowedRoles).has(role);
+      const allowed = new Set(allowedRoles);
+      // Union — any of the user's roles grants access.
+      return roles.some((r) => allowed.has(r));
     }
   }
   return true;
@@ -144,8 +153,28 @@ export async function proxy(request: NextRequest) {
     return response;
   }
 
+  const heldRoles = rolesOf(user);
+
+  // Mobile-only roles (CCR / SRT) may use the mobile app + its API only, never
+  // the web dashboard. A user is mobile-only when EVERY role they hold is a
+  // mobile-only role — having any dashboard role keeps dashboard access.
+  if (heldRoles.every((r) => MOBILE_ONLY_ROLES.has(r))) {
+    if (pathname.startsWith('/api/')) {
+      const response = NextResponse.json(
+        { success: false, error: 'Mobile-only account' },
+        { status: 403 },
+      );
+      addSecurityHeaders(response);
+      return response;
+    }
+    const mobileUrl = new URL('/m', request.url);
+    const response = NextResponse.redirect(mobileUrl);
+    addSecurityHeaders(response);
+    return response;
+  }
+
   // Server-side role enforcement
-  if (!checkRoleAccess(pathname, user.role)) {
+  if (!checkRoleAccess(pathname, heldRoles)) {
     if (pathname.startsWith('/api/')) {
       const response = NextResponse.json(
         { success: false, error: 'Insufficient permissions' },

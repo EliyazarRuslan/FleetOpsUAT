@@ -5,12 +5,12 @@ import { NavList } from './NavItems';
 import type { Role } from '@/types/auth';
 
 interface MobileNavProps {
-  userRole: Role;
+  userRoles: Role[];
   isOpen: boolean;
   onClose: () => void;
 }
 
-export default function MobileNav({ userRole, isOpen, onClose }: MobileNavProps) {
+export default function MobileNav({ userRoles, isOpen, onClose }: MobileNavProps) {
   return (
     <div className="lg:hidden">
       <Dialog
@@ -30,6 +30,7 @@ export default function MobileNav({ userRole, isOpen, onClose }: MobileNavProps)
             <span className="text-sm font-bold tracking-tight">FleetOps</span>
           </div>
           <button
+            type="button"
             onClick={onClose}
             className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-neutral-500 hover:bg-neutral-50 hover:text-charcoal"
             aria-label="Close navigation"
@@ -41,7 +42,7 @@ export default function MobileNav({ userRole, isOpen, onClose }: MobileNavProps)
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          <NavList userRole={userRole} variant="sheet" onItemClick={onClose} />
+          <NavList userRoles={userRoles} variant="sheet" onItemClick={onClose} />
         </nav>
       </Dialog>
     </div>

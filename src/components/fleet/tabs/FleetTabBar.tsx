@@ -60,6 +60,7 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
 
     return (
       <button
+        type="button"
         key={tab.id}
         ref={isActive ? activeRef : undefined}
         onClick={() => { onTabChange(tab.id); setMoreOpen(false); }}
@@ -102,6 +103,7 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
           {overflowTabs.length > 0 && (
             <div ref={moreRef} className="relative shrink-0 snap-start">
               <button
+                type="button"
                 onClick={() => setMoreOpen((v) => !v)}
                 className={cn(
                   'shrink-0 rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold transition-all whitespace-nowrap inline-flex items-center gap-1',
@@ -129,6 +131,7 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
                     const badgeText = count !== undefined ? count.toLocaleString() : tab.badge;
                     return (
                       <button
+                        type="button"
                         key={tab.id}
                         onClick={() => { onTabChange(tab.id); setMoreOpen(false); }}
                         className={cn(

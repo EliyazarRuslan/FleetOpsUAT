@@ -42,6 +42,7 @@ type Tab = 'runner_claims' | 'breakdown_claims';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- tab-host page; each tab is already a separate component; parent owns tab routing + shared filters
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed tab/data/filter/UI concerns; each tab's state is independent
+// react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function IncentivesPage() {
   // TODO: refactor to useReducer (8 useState — mixed tab/data/filter/UI concerns)
   const [activeTab, setActiveTab] = useState<Tab>('runner_claims');

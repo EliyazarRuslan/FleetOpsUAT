@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { SignJWT, jwtVerify } from 'jose';
 import { NextRequest, NextResponse } from 'next/server';
 import type { AuthUser, Role } from '@/types/auth';
+import { rolesOf } from '@/types/auth';
 
 function getJwtSecret(): Uint8Array {
   const raw = process.env.JWT_SECRET;
@@ -89,7 +90,9 @@ export async function requireRole(
   if (!user) {
     throw new AuthError('Not authenticated', 401);
   }
-  if (!allowedRoles.includes(user.role)) {
+  // Union semantics — pass if ANY of the user's roles is allowed.
+  const held = rolesOf(user);
+  if (!held.some((r) => allowedRoles.includes(r))) {
     throw new AuthError('Insufficient permissions', 403);
   }
   return user;

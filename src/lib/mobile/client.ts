@@ -1,0 +1,121 @@
+/**
+ * Mobile-web API client.
+ *
+ * Talks to the same `/api/mobile/*` endpoints the native Android app uses.
+ * Auth is a 30-day mobile JWT carried in the `Authorization: Bearer` header
+ * (NOT a cookie). The token is persisted in localStorage so a refresh keeps
+ * the session.
+ */
+
+import type { ApiEnvelope } from './types';
+
+const TOKEN_KEY = 'fleetops_mobile_token';
+
+export function getMobileToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setMobileToken(token: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    // localStorage unavailable (private mode) — session lives in memory only.
+  }
+}
+
+export function clearMobileToken(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+/** Thrown on a non-2xx / `success:false` API response. */
+export class MobileApiError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'MobileApiError';
+    this.status = status;
+  }
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  /** FormData for multipart (photo) uploads — sent as-is, no JSON header. */
+  formData?: FormData;
+  signal?: AbortSignal;
+}
+
+/**
+ * Core fetch wrapper. Attaches the bearer token, unwraps the ApiEnvelope, and
+ * throws MobileApiError on failure (401 included — callers can detect it and
+ * route to login).
+ */
+export async function mobileRequest<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  const { method = 'GET', body, formData, signal } = options;
+  const token = getMobileToken();
+
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined && !formData) headers['Content-Type'] = 'application/json';
+
+  const res = await fetch(path, {
+    method,
+    headers,
+    body: formData ?? (body !== undefined ? JSON.stringify(body) : undefined),
+    signal,
+  });
+
+  let json: ApiEnvelope<T> | null = null;
+  try {
+    json = (await res.json()) as ApiEnvelope<T>;
+  } catch {
+    json = null;
+  }
+
+  if (!res.ok || !json || json.success === false) {
+    const message = json?.error || `Request failed (HTTP ${res.status})`;
+    throw new MobileApiError(message, res.status);
+  }
+
+  return json.data as T;
+}
+
+/**
+ * UUID generator safe for insecure contexts (http:// over a LAN IP), where
+ * `crypto.randomUUID` is undefined. Falls back to `getRandomValues` (available
+ * on http), then to a time+random string as a last resort.
+ */
+export function genId(): string {
+  const c: Crypto | undefined = globalThis.crypto;
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+  if (c && typeof c.getRandomValues === 'function') {
+    const b = new Uint8Array(16);
+    c.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const h = Array.from(b, (x) => x.toString(16).padStart(2, '0'));
+    return `${h.slice(0, 4).join('')}-${h.slice(4, 6).join('')}-${h.slice(6, 8).join('')}-${h.slice(8, 10).join('')}-${h.slice(10, 16).join('')}`;
+  }
+  return `id-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+}
+
+export const mobileApi = {
+  get: <T>(path: string, signal?: AbortSignal) => mobileRequest<T>(path, { signal }),
+  post: <T>(path: string, body?: unknown) => mobileRequest<T>(path, { method: 'POST', body }),
+  upload: <T>(path: string, formData: FormData) =>
+    mobileRequest<T>(path, { method: 'POST', formData }),
+};

@@ -33,13 +33,16 @@ export default function ModuleAccessSection() {
       <div className="md:hidden space-y-3">
         {ROLES.map((r) => (
           <div key={r} className="card p-4">
-            <p className="text-sm font-semibold text-charcoal capitalize mb-3">{r.replace(/_/g, ' ')}</p>
+            <p className="text-sm font-semibold text-charcoal capitalize mb-3">
+              {r.replace(/_/g, ' ')}
+            </p>
             <div className="flex flex-wrap gap-2">
               {MODULES.map((m) => {
                 const hasAccess = accessMatrix[r]?.[m] ?? false;
                 return (
                   <button
                     key={m}
+                    type="button"
                     onClick={() => toggleModule.mutate({ role: r, module: m, hasAccess: !hasAccess })}
                     role="switch"
                     aria-checked={hasAccess}
@@ -66,12 +69,15 @@ export default function ModuleAccessSection() {
           <tbody className="divide-y divide-neutral-100">
             {ROLES.map((r) => (
               <tr key={r} className="hover:bg-neutral-50/50">
-                <td className="px-4 py-2.5 font-medium text-charcoal capitalize sticky left-0 bg-white z-10">{r.replace(/_/g, ' ')}</td>
+                <td className="px-4 py-2.5 font-medium text-charcoal capitalize sticky left-0 bg-white z-10">
+                  {r.replace(/_/g, ' ')}
+                </td>
                 {MODULES.map((m) => {
                   const hasAccess = accessMatrix[r]?.[m] ?? false;
                   return (
                     <td key={m} className="px-3 py-2.5 text-center">
                       <button
+                        type="button"
                         onClick={() => toggleModule.mutate({ role: r, module: m, hasAccess: !hasAccess })}
                         role="switch"
                         aria-checked={hasAccess}

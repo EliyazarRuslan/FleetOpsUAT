@@ -12,12 +12,30 @@ export type Role =
   | 'wash_vendor'
   | 'cce'
   | 'ccr'
+  | 'srt'
   | 'sales_exec';
 
 export interface AuthUser {
   userId: number;
   email: string;
+  /** Primary role (first of `roles`). Kept for backward compatibility. */
   role: Role;
+  /** All roles the user holds. Access is the union across these. */
+  roles?: Role[];
   branchId: number | null;
+}
+
+/** All roles for a user, tolerant of legacy single-role tokens. */
+export function rolesOf(user: { role: Role; roles?: Role[] }): Role[] {
+  return user.roles && user.roles.length > 0 ? user.roles : [user.role];
+}
+
+/** Parse a CSV roles string (DB `users.roles`) into a clean Role[]. */
+export function parseRolesCsv(csv: string | null | undefined, fallback: Role): Role[] {
+  const list = (csv ?? '')
+    .split(',')
+    .map((r) => r.trim())
+    .filter(Boolean) as Role[];
+  return list.length > 0 ? list : [fallback];
 }
 

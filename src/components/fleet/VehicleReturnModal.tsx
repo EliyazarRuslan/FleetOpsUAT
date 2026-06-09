@@ -1,0 +1,70 @@
+'use client';
+
+import { useState } from 'react';
+import Dialog from '@/components/ui/Dialog';
+import Button from '@/components/ui/Button';
+
+interface VehicleReturnModalProps {
+  vehicleNumber: string;
+  customerName?: string;
+  isPending: boolean;
+  onConfirm: (returnDate: string) => void;
+  onClose: () => void;
+}
+
+/**
+ * Vehicle Return confirmation. Marks the vehicle returned on a chosen date,
+ * moving its customer to IDLE. Built on the accessible Dialog primitive
+ * (focus trap, Escape, backdrop, role=dialog).
+ */
+export default function VehicleReturnModal({
+  vehicleNumber,
+  customerName,
+  isPending,
+  onConfirm,
+  onClose,
+}: VehicleReturnModalProps) {
+  const [returnDate, setReturnDate] = useState(() => new Date().toISOString().slice(0, 10));
+
+  return (
+    <Dialog
+      isOpen
+      onClose={onClose}
+      variant="modal"
+      size="sm"
+      ariaLabel={`Return ${vehicleNumber}`}
+      header={<h3 className="text-sm font-semibold text-charcoal">Vehicle Return — {vehicleNumber}</h3>}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="command" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            disabled={!returnDate || isPending}
+            loading={isPending}
+            onClick={() => onConfirm(returnDate)}
+            className="border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+          >
+            Confirm Return
+          </Button>
+        </div>
+      }
+    >
+      <div className="px-6 py-4">
+        <p className="text-xs text-neutral-500">
+          {customerName ? `Returning from ${customerName}. ` : ''}Customer will be set to IDLE.
+        </p>
+        <label className="mt-3 block text-xs font-medium text-neutral-600">
+          Return date
+          <input
+            type="date"
+            value={returnDate}
+            onChange={(e) => setReturnDate(e.target.value)}
+            className="mt-1 block w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm focus:border-charcoal focus:outline-none"
+          />
+        </label>
+      </div>
+    </Dialog>
+  );
+}

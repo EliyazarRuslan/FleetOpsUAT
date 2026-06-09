@@ -125,7 +125,7 @@ fun DetailingFormScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DetailingFormBody(
+internal fun DetailingFormBody(
     state: DetailingFormState,
     padding: PaddingValues,
     onField: ((DetailingFormState) -> DetailingFormState) -> Unit,
@@ -476,6 +476,7 @@ private fun FuelTypeDropdown(
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier
                 .fillMaxWidth()
+
                 .menuAnchor(MenuAnchorType.PrimaryNotEditable),
         )
         DropdownMenu(

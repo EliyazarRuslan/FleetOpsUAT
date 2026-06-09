@@ -6,6 +6,7 @@ import { getPool, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { resolvePublicAppUrl } from '@/lib/public-url';
 import type { Role } from '@/types/auth';
+import { parseRolesCsv } from '@/types/auth';
 
 const TENANT_ID = process.env.AZURE_AD_TENANT_ID;
 const CLIENT_ID = process.env.AZURE_AD_CLIENT_ID;
@@ -45,6 +46,7 @@ interface UserRow {
   id: number;
   email: string;
   role: Role;
+  roles?: string | null;
   branch_id: number | null;
   status: string;
 }
@@ -158,7 +160,7 @@ export async function GET(request: NextRequest) {
       .request()
       .input('email', sql.NVarChar(255), userEmail)
       .query<UserRow>(
-        `SELECT id, email, role, branch_id, status
+        `SELECT id, email, role, roles, branch_id, status
          FROM users
          WHERE LOWER(email) = @email`,
       );
@@ -218,6 +220,7 @@ export async function GET(request: NextRequest) {
       userId: user.id,
       email: user.email,
       role: user.role,
+      roles: parseRolesCsv(user.roles, user.role),
       branchId: user.branch_id,
     });
 

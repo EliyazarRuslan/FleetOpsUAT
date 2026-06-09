@@ -53,6 +53,7 @@ export default function BreakdownJobsSection({ collapsed, onToggle }: BreakdownJ
   return (
     <div>
       <button
+        type="button"
         onClick={onToggle}
         aria-expanded={!collapsed}
         aria-controls="breakdown-jobs-panel"

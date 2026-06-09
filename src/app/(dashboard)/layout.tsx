@@ -16,6 +16,7 @@ interface UserData {
   email: string;
   full_name: string;
   role: Role;
+  roles?: Role[];
   branch_id: number | null;
   must_change_password: boolean;
 }
@@ -98,7 +99,7 @@ export default function DashboardLayout({
             paddingRight: 'env(safe-area-inset-right)',
           }}
         >
-          <Sidebar userRole={user.role} collapsed={sidebarCollapsed} />
+          <Sidebar userRoles={user.roles ?? [user.role]} collapsed={sidebarCollapsed} />
           <div className="flex flex-1 flex-col overflow-hidden">
             <Header user={user} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed((c) => !c)} />
             <main

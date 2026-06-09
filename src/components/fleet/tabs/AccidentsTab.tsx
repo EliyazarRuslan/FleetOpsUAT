@@ -325,6 +325,9 @@ function formatCurrency(n: number | null | undefined): string {
   return `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+const ADD_ACCIDENT_INPUT_CLS = "h-8 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none";
+const ADD_ACCIDENT_READONLY_CLS = `${ADD_ACCIDENT_INPUT_CLS} bg-neutral-100 text-neutral-600 cursor-not-allowed`;
+
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- accident form has independent slices (vehicle lookup async, fields, submit); each owns its own update lifecycle
 function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   // TODO: refactor to useReducer (7 useState — form fields + lookup/submit state)
@@ -336,8 +339,8 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const inputCls = "h-8 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none";
-  const readOnlyCls = `${inputCls} bg-neutral-100 text-neutral-600 cursor-not-allowed`;
+  const inputCls = ADD_ACCIDENT_INPUT_CLS;
+  const readOnlyCls = ADD_ACCIDENT_READONLY_CLS;
 
   // Debounced auto-lookup — runs when the user pauses typing in Vehicle Number.
   // react-doctor-disable-next-line react-doctor/no-fetch-in-effect -- debounced lookup driven by user typing with cancellation; not a one-shot mount fetch, react-doctor/no-cascading-set-state

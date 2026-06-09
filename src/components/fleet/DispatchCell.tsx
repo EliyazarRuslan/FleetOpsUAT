@@ -5,6 +5,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import DispatchModal from './DispatchModal';
 import RecoveryTypeModal from './RecoveryTypeModal';
+import VehicleReturnModal from './VehicleReturnModal';
+import RentalAssignModal from './RentalAssignModal';
 
 interface Props {
   vehicleNumber: string;
@@ -16,6 +18,14 @@ interface Props {
    * 'idle': Rental only — IDLE vehicles not yet assigned to a customer.
    */
   mode?: 'fleet' | 'idle';
+}
+
+/** Which transient modal is open (only ever one at a time). */
+type ActiveModal = null | 'detailing' | 'recovery' | 'return' | 'rental';
+
+/** Stop a row-level click/keypress from bubbling to the table row handler. */
+function stopBubble(e: React.MouseEvent | React.KeyboardEvent): void {
+  e.stopPropagation();
 }
 
 /**
@@ -35,9 +45,10 @@ function pickUrgentSlot(now: Date = new Date()): string {
 }
 
 export default function DispatchCell({ vehicleNumber, vehicleModel, customerName, cceOwner, mode = 'fleet' }: Props) {
-  const [showModal, setShowModal] = useState(false);
-  const [showRecoveryTypeModal, setShowRecoveryTypeModal] = useState(false);
+  const [active, setActive] = useState<ActiveModal>(null);
   const queryClient = useQueryClient();
+
+  const close = () => setActive(null);
 
   // Non-recovery → POST /api/detailing
   const detailingMutation = useMutation({
@@ -79,9 +90,10 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
     },
   });
 
-  // Rental → POST /api/detailing with slot=RETURNS (backing slot for Rental UI)
+  // Rental → POST /api/detailing with slot=RETURNS (backing slot for Rental UI).
+  // Takes the customer the idle vehicle is being assigned to.
   const rentalMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (customer: string) => {
       const today = new Date().toISOString().slice(0, 10);
       const res = await fetch('/api/detailing', {
         method: 'POST',
@@ -91,7 +103,7 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
           timeSlot: 'RETURNS',
           vehicleNumber,
           vehicleModel: vehicleModel || undefined,
-          company: customerName || undefined,
+          company: customer.trim() || undefined,
           jobPic: cceOwner || undefined,
           jobScope: 'Rental',
           status: 'PENDING',
@@ -101,10 +113,10 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
       if (!res.ok || !json.success) throw new Error(json.error || 'Failed to create rental job');
       return json.data as { id: string };
     },
-    onSuccess: () => {
+    onSuccess: (_data, customer) => {
       queryClient.invalidateQueries({ queryKey: ['detailing'] });
       queryClient.invalidateQueries({ queryKey: ['command-center'] });
-      toast.success(`${vehicleNumber} → added to Rental backlog`);
+      toast.success(`${vehicleNumber} → Rental for ${customer.trim() || 'customer'} (Command Center)`);
     },
     onError: (err: Error) => {
       toast.error(err.message);
@@ -145,18 +157,41 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
     },
   });
 
-  const pending = detailingMutation.isPending || breakdownMutation.isPending || rentalMutation.isPending;
+  // Vehicle Return → POST /api/fleet/vehicle-return. Sets customer → IDLE.
+  const returnMutation = useMutation({
+    mutationFn: async (date: string) => {
+      const res = await fetch('/api/fleet/vehicle-return', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vehicleNumber, returnDate: date }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to mark return');
+      return json.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['fleet-listing'] });
+      queryClient.invalidateQueries({ queryKey: ['fleet'] });
+      queryClient.invalidateQueries({ queryKey: ['movement-history'] });
+      toast.success(`${vehicleNumber} returned → moved to IDLE`);
+      close();
+    },
+    onError: (err: Error) => {
+      toast.error(err.message);
+    },
+  });
 
-  function stop(e: React.MouseEvent) {
-    e.stopPropagation();
-  }
+  const pending = detailingMutation.isPending || breakdownMutation.isPending || rentalMutation.isPending || returnMutation.isPending;
+
+  const initialRentalCustomer =
+    customerName && customerName.toUpperCase() !== 'IDLE' ? customerName : '';
 
   return (
     <>
       <div
         className="flex items-center gap-1.5"
-        onClick={stop}
-        onKeyDown={(e) => e.stopPropagation()}
+        onClick={stopBubble}
+        onKeyDown={stopBubble}
         role="presentation"
       >
         {mode === 'fleet' && (
@@ -164,9 +199,8 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
             <button
               type="button"
               onClick={(e) => {
-                stop(e);
-                if (pending) return;
-                setShowRecoveryTypeModal(true);
+                stopBubble(e);
+                if (!pending) setActive('recovery');
               }}
               disabled={pending}
               className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--color-gb-alert)]/40 bg-[var(--color-gb-alert-soft)] px-2 py-1 text-xs font-semibold text-[var(--color-gb-alert)] hover:bg-[var(--color-gb-alert)]/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-gb-alert)]/40"
@@ -178,9 +212,8 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
             <button
               type="button"
               onClick={(e) => {
-                stop(e);
-                if (pending) return;
-                setShowModal(true);
+                stopBubble(e);
+                if (!pending) setActive('detailing');
               }}
               disabled={pending}
               className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--color-primary)]/40 bg-[var(--color-primary-50)] px-2 py-1 text-xs font-semibold text-[var(--color-primary-dark)] hover:bg-[var(--color-primary)]/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
@@ -189,19 +222,31 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
               <span className="size-1.5 rounded-full bg-[var(--color-primary)]" aria-hidden />
               Non-Recovery
             </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                stopBubble(e);
+                if (!pending) setActive('return');
+              }}
+              disabled={pending}
+              className="interactive inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              title="Mark vehicle returned → customer set to IDLE"
+            >
+              <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
+              Vehicle Return
+            </button>
           </>
         )}
         {mode === 'idle' && (
           <button
             type="button"
             onClick={(e) => {
-              stop(e);
-              if (pending) return;
-              rentalMutation.mutate();
+              stopBubble(e);
+              if (!pending) setActive('rental');
             }}
             disabled={pending}
             className="interactive inline-flex items-center gap-1 rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
-            title="Add to Rental backlog in Command Center"
+            title="Assign to a customer → Rental in Command Center"
           >
             <span className="size-1.5 rounded-full bg-sky-500" aria-hidden />
             Rental
@@ -209,25 +254,48 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
         )}
       </div>
 
-      {showModal && (
+      {active === 'detailing' && (
         <DispatchModal
           vehicleNumber={vehicleNumber}
-          onClose={() => setShowModal(false)}
+          onClose={close}
           onSelect={(urgency) => {
-            setShowModal(false);
+            close();
             detailingMutation.mutate(urgency);
           }}
         />
       )}
 
-      {showRecoveryTypeModal && (
+      {active === 'recovery' && (
         <RecoveryTypeModal
           vehicleNumber={vehicleNumber}
-          onClose={() => setShowRecoveryTypeModal(false)}
+          onClose={close}
           onSelect={(incidentType) => {
-            setShowRecoveryTypeModal(false);
+            close();
             breakdownMutation.mutate(incidentType);
           }}
+        />
+      )}
+
+      {active === 'return' && (
+        <VehicleReturnModal
+          vehicleNumber={vehicleNumber}
+          customerName={customerName}
+          isPending={returnMutation.isPending}
+          onConfirm={(date) => returnMutation.mutate(date)}
+          onClose={close}
+        />
+      )}
+
+      {active === 'rental' && (
+        <RentalAssignModal
+          vehicleNumber={vehicleNumber}
+          initialCustomer={initialRentalCustomer}
+          isPending={rentalMutation.isPending}
+          onConfirm={(customer) => {
+            close();
+            rentalMutation.mutate(customer);
+          }}
+          onClose={close}
         />
       )}
     </>

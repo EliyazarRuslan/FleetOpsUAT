@@ -26,7 +26,7 @@ interface ListResponse {
 
 interface MeResponse {
   success: boolean;
-  data?: { id: number; email: string; full_name: string; role: Role };
+  data?: { id: number; email: string; full_name: string; role: Role; roles?: Role[] };
 }
 
 const TYPE_OPTIONS = [
@@ -43,15 +43,10 @@ const STATUS_OPTIONS = [
   { label: 'Void', value: 'VOID' },
 ];
 
-function canIssue(role: Role | undefined): boolean {
-  if (!role) return false;
-  return (
-    role === 'recovery_team' ||
-    role === 'cce' ||
-    role === 'customer_service' ||
-    role === 'super_admin' ||
-    role === 'branch_manager'
-  );
+const ISSUE_ROLES = new Set<Role>(['recovery_team', 'cce', 'customer_service', 'super_admin', 'branch_manager']);
+
+function canIssue(roles: Role[]): boolean {
+  return roles.some((r) => ISSUE_ROLES.has(r));
 }
 
 export default function VouchersPage() {
@@ -70,14 +65,17 @@ export default function VouchersPage() {
     },
     staleTime: 5 * 60_000,
   });
-  const userCanIssue = canIssue(meData?.data?.role);
+  const meRoles: Role[] = meData?.data
+    ? (meData.data.roles && meData.data.roles.length > 0 ? meData.data.roles : [meData.data.role])
+    : [];
+  const userCanIssue = canIssue(meRoles);
 
   const filters = useMemo(
     () => ({ type: typeFilter, status: statusFilter }),
     [typeFilter, statusFilter],
   );
 
-  const listQuery = useQuery<ListResponse>({
+  const { data: listData, isLoading: listIsLoading, isError: listIsError, error: listError, refetch: listRefetch } = useQuery<ListResponse>({
     queryKey: ['vouchers', filters],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -92,7 +90,7 @@ export default function VouchersPage() {
     },
   });
 
-  const vouchers = listQuery.data?.data ?? [];
+  const vouchers = listData?.data ?? [];
 
   const stats = useMemo(() => {
     const startOfDay = new Date();
@@ -157,7 +155,7 @@ export default function VouchersPage() {
     );
   }
 
-  const total = listQuery.data?.meta?.total ?? vouchers.length;
+  const total = listData?.meta?.total ?? vouchers.length;
   const handleSend = (v: Voucher) => actionMutation.mutate({ id: v.id, action: 'send' });
   const handleRedeem = (v: Voucher) => actionMutation.mutate({ id: v.id, action: 'redeem' });
   const openVoid = (v: Voucher) => {
@@ -202,13 +200,13 @@ export default function VouchersPage() {
         />
       </div>
 
-      {listQuery.isLoading ? (
+      {listIsLoading ? (
         <SkeletonTable rows={8} cols={7} />
-      ) : listQuery.isError ? (
+      ) : listIsError ? (
         <ErrorInlineAlert
-          message={listQuery.error instanceof Error ? listQuery.error.message : 'Failed to load vouchers'}
+          message={listError instanceof Error ? listError.message : 'Failed to load vouchers'}
           action={
-            <Button variant="ghost" size="sm" onClick={() => listQuery.refetch()}>
+            <Button variant="ghost" size="sm" onClick={() => listRefetch()}>
               Retry
             </Button>
           }

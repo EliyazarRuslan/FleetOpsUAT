@@ -12,6 +12,7 @@ interface HeaderProps {
     full_name: string;
     email: string;
     role: string;
+    roles?: Role[];
   };
   sidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
@@ -143,7 +144,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
         </div>
       </header>
 
-      <MobileNav userRole={user.role as Role} isOpen={navOpen} onClose={() => setNavOpen(false)} />
+      <MobileNav userRoles={user.roles ?? [user.role as Role]} isOpen={navOpen} onClose={() => setNavOpen(false)} />
     </>
   );
 }

@@ -75,27 +75,39 @@ export default function SelfCollectPage() {
   //   1. jobs explicitly created as SELF_COLLECT_PREP, and
   //   2. any other job flipped into self-collect state via the ready action.
   // We fetch both, dedupe by id, and merge — cheap because page volume is low.
-  const prepQuery = useQuery<SelfCollectJob[]>({
+  const {
+    data: prepData,
+    isPending: prepIsPending,
+    isError: prepIsError,
+    error: prepError,
+    refetch: prepRefetch,
+  } = useQuery<SelfCollectJob[]>({
     queryKey: ['self-collect', 'prep'],
     queryFn: () => fetchJobs(new URLSearchParams({ jobType: 'SELF_COLLECT_PREP', limit: '100' })),
     refetchInterval: 30_000,
     refetchOnWindowFocus: false,
   });
 
-  const flaggedQuery = useQuery<SelfCollectJob[]>({
+  const {
+    data: flaggedData,
+    isPending: flaggedIsPending,
+    isError: flaggedIsError,
+    error: flaggedError,
+    refetch: flaggedRefetch,
+  } = useQuery<SelfCollectJob[]>({
     queryKey: ['self-collect', 'flagged'],
     queryFn: () => fetchJobs(new URLSearchParams({ isSelfCollect: '1', limit: '100' })),
     refetchInterval: 30_000,
     refetchOnWindowFocus: false,
   });
 
-  const isPending = prepQuery.isPending || flaggedQuery.isPending;
-  const isError = prepQuery.isError || flaggedQuery.isError;
-  const error = prepQuery.error ?? flaggedQuery.error;
+  const isPending = prepIsPending || flaggedIsPending;
+  const isError = prepIsError || flaggedIsError;
+  const error = prepError ?? flaggedError;
 
   const seen = new Set<string>();
   const merged: SelfCollectJob[] = [];
-  for (const j of [...(prepQuery.data ?? []), ...(flaggedQuery.data ?? [])]) {
+  for (const j of [...(prepData ?? []), ...(flaggedData ?? [])]) {
     if (seen.has(j.id)) continue;
     seen.add(j.id);
     merged.push(j);
@@ -107,8 +119,8 @@ export default function SelfCollectPage() {
   });
 
   const refetchAll = (): void => {
-    void prepQuery.refetch();
-    void flaggedQuery.refetch();
+    void prepRefetch();
+    void flaggedRefetch();
   };
 
   const readyCount = merged.filter(

@@ -303,6 +303,7 @@ export default function BreakdownClaimsTab() {
             size="compact"
             onClick={() => setActionError('')}
             className="shrink-0 text-red-400 hover:text-red-600"
+            aria-label="Dismiss error"
           >
             <svg
               className="size-4"

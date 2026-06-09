@@ -343,7 +343,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
               {/* eslint-disable-next-line @next/next/no-img-element -- data URL preview from FileReader; not a remote asset, cannot be optimized by next/image */}
               <img
                 src={photoDataUrl}
-                alt="Uploaded photo preview"
+                alt="Uploaded preview"
                 className="max-h-64 w-full rounded-xl border border-neutral-200 object-contain"
               />
               <button

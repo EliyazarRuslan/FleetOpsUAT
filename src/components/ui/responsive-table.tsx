@@ -115,6 +115,7 @@ export default function ResponsiveTable<T extends Record<string, unknown>>({
             </p>
             <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={() => pagination.onPageChange(pagination.page - 1)}
                 disabled={pagination.page <= 1}
                 className="px-3 py-1.5 text-sm font-bold rounded-lg border border-neutral-300 text-neutral-600 disabled:opacity-30 disabled:cursor-not-allowed"
@@ -125,6 +126,7 @@ export default function ResponsiveTable<T extends Record<string, unknown>>({
                 {pagination.page}/{totalPages}
               </span>
               <button
+                type="button"
                 onClick={() => pagination.onPageChange(pagination.page + 1)}
                 disabled={pagination.page >= totalPages}
                 className="px-3 py-1.5 text-sm font-bold rounded-lg border border-neutral-300 text-neutral-600 disabled:opacity-30 disabled:cursor-not-allowed"

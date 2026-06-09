@@ -33,7 +33,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
         </div>
 
         <div className="flex items-center gap-1.5">
-          <button onClick={prevDay} className="inline-flex size-9 items-center justify-center rounded-lg bg-neutral-100 hover:bg-neutral-200" aria-label="Previous day">
+          <button type="button" onClick={prevDay} className="inline-flex size-9 items-center justify-center rounded-lg bg-neutral-100 hover:bg-neutral-200" aria-label="Previous day">
             <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
           </button>
           <input
@@ -42,7 +42,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
             onChange={(e) => setDate(e.target.value)}
             className="min-w-0 rounded-lg bg-neutral-100 px-3 py-1.5 text-sm font-semibold text-charcoal border-none focus:outline-none focus:ring-2 focus:ring-charcoal/30 "
           />
-          <button onClick={nextDay} className="inline-flex size-9 items-center justify-center rounded-lg bg-neutral-100 hover:bg-neutral-200" aria-label="Next day">
+          <button type="button" onClick={nextDay} className="inline-flex size-9 items-center justify-center rounded-lg bg-neutral-100 hover:bg-neutral-200" aria-label="Next day">
             <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
           </button>
         </div>
@@ -83,6 +83,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
 
         {/* Add Job — visible on md+ only; mobile shows it in row 2 */}
         <button
+          type="button"
           onClick={onAddJob}
           className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--color-gb-gold)] px-3 text-xs font-semibold text-black hover:bg-[var(--color-gb-gold-deep)] transition-colors"
         >
@@ -94,18 +95,21 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
       {/* Row 2: Quick date chips + PIC filter (+ Add Job on <sm) */}
       <div className="flex flex-wrap items-center gap-2">
         <button
+          type="button"
           onClick={() => setDate(yesterdayIso)}
           className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === yesterdayIso ? 'bg-neutral-200 text-charcoal' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100 hover:text-charcoal'}`}
         >
           Yesterday
         </button>
         <button
+          type="button"
           onClick={() => setDate(todayIso)}
           className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === todayIso ? 'bg-neutral-200 text-charcoal' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100 hover:text-charcoal'}`}
         >
           Today
         </button>
         <button
+          type="button"
           onClick={() => setDate(tomorrowIso)}
           className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === tomorrowIso ? 'bg-neutral-200 text-charcoal' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100 hover:text-charcoal'}`}
         >
@@ -121,6 +125,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
 
         {/* Add Job on <sm — pushed to right of row 2 */}
         <button
+          type="button"
           onClick={onAddJob}
           className="sm:hidden ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--color-gb-gold)] px-3 text-xs font-semibold text-black hover:bg-[var(--color-gb-gold-deep)] transition-colors"
         >

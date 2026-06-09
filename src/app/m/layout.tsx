@@ -1,0 +1,40 @@
+import type { Metadata, Viewport } from 'next';
+import QueryProvider from '@/components/providers/QueryProvider';
+import { MobileAuthProvider } from '@/lib/mobile/auth';
+
+export const metadata: Metadata = {
+  title: 'FleetOps Mobile — Goldbell',
+  robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  viewportFit: 'cover',
+};
+
+/**
+ * Root layout for the mobile-web console (`/m/*`).
+ *
+ * Wraps every mobile screen in the auth context + React Query. The cream page
+ * background and a phone-width centered column keep the surface usable on
+ * desktop while feeling native on a handset.
+ */
+export default function MobileRootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <QueryProvider>
+      <MobileAuthProvider>
+        <div className="min-h-[100dvh] bg-[var(--color-cream)]">
+          <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col bg-[var(--color-cream)] shadow-sm">
+            {children}
+          </div>
+        </div>
+      </MobileAuthProvider>
+    </QueryProvider>
+  );
+}

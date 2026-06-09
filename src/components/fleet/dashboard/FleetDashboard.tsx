@@ -178,8 +178,8 @@ function AlertBar({ label, levels }: { label: string; levels: { name: string; va
 
 // ── CCE workload — accountability lens, ranked by overdue burden ───────
 function CceWorkload({ rows }: { rows: DashboardData['charts']['cceWorkload'] }) {
-  const ranked = [...rows]
-    .sort((a, b) => (Number(b.svcCritical) - Number(a.svcCritical)) || (Number(b.vehicles) - Number(a.vehicles)))
+  const ranked = rows
+    .toSorted((a, b) => (Number(b.svcCritical) - Number(a.svcCritical)) || (Number(b.vehicles) - Number(a.vehicles)))
     .slice(0, 10);
   const maxVehicles = Math.max(1, ...ranked.map((r) => Number(r.vehicles)));
   if (ranked.length === 0) {
@@ -274,7 +274,7 @@ export default function FleetDashboard() {
           <HealthStat label="Total Fleet" value={d.totalVehicles.toLocaleString()} sub={`${assigned.toLocaleString()} assigned`} href="/fleet?tab=cce-fleet-listing" />
           <HealthStat label="Utilization" value={`${utilPct}%`} sub={`${idle.toLocaleString()} idle`} accent={utilPct >= 90 ? 'green' : 'amber'} href="/fleet?tab=idle-vehicle" />
           <HealthStat label="Action Items" value={actionTotal} sub="overdue across fleet" accent={actionTotal > 0 ? 'red' : 'green'} />
-          <HealthStat label="Active Accidents" value={kpis.accidents.active} sub={`${kpis.accidents.longStay} over 30 days`} accent={kpis.accidents.active > 0 ? 'red' : 'green'} href="/accidents" />
+          <HealthStat label="Active Accidents" value={kpis.accidents.active} sub={`${kpis.accidents.longStay} over 30 days`} accent={kpis.accidents.active > 0 ? 'red' : 'green'} />
           <HealthStat label="Avg Days in WS" value={kpis.accidents.avgDaysInWs} sub="accident repairs" accent="charcoal" />
         </div>
       </section>

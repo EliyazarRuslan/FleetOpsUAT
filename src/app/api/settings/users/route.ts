@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import bcrypt from 'bcryptjs';
 import { requireRole, AuthError, hashPassword } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { z } from 'zod';
+import { parseRolesCsv } from '@/types/auth';
 
 const ROLES = [
   'super_admin', 'branch_manager', 'customer_service', 'rental_officer',
   'inspector', 'driver', 'finance', 'recovery_team', 'traffic_controller',
-  'workshop_staff', 'wash_vendor', 'cce', 'ccr', 'sales_exec',
+  'workshop_staff', 'wash_vendor', 'cce', 'ccr', 'srt', 'sales_exec',
 ] as const;
 
 export async function GET(request: NextRequest) {
@@ -15,7 +17,9 @@ export async function GET(request: NextRequest) {
 
     const pool = await getReadPool();
     const users = await pool.request().query(`
-      SELECT id, email, full_name, role, branch_id, status, must_change_password, last_login_at, created_at
+      SELECT id, email, full_name, first_name, last_name, phone, role, roles, branch_id, status,
+             must_change_password, last_login_at, created_at,
+             CAST(CASE WHEN pin_hash IS NOT NULL AND pin_hash <> '' THEN 1 ELSE 0 END AS BIT) AS has_pin
       FROM users ORDER BY id
     `);
 
@@ -31,7 +35,12 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, data: users.recordset, moduleAccess: moduleMap });
+    const mapped = users.recordset.map((row) => ({
+      ...row,
+      roles: parseRolesCsv(row.roles as string | null | undefined, row.role),
+    }));
+
+    return NextResponse.json({ success: true, data: mapped, moduleAccess: moduleMap });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
@@ -41,11 +50,13 @@ export async function GET(request: NextRequest) {
 }
 
 const createSchema = z.object({
+  firstName: z.string().min(1).max(100),
+  lastName: z.string().max(100).optional(),
   email: z.string().email().max(255),
-  fullName: z.string().min(1).max(100),
   phone: z.string().max(20).optional(),
-  role: z.enum(ROLES),
+  roles: z.array(z.enum(ROLES)).min(1),
   password: z.string().min(8).max(128),
+  pin: z.string().regex(/^\d{4}$/).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -60,8 +71,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
     }
 
-    const { email, fullName, phone, role, password } = parsed.data;
+    const { firstName, lastName, email, phone, roles, password, pin } = parsed.data;
+    const primaryRole = roles[0];
+    const rolesCsv = roles.join(',');
+    const fullName = [firstName, lastName].filter(Boolean).join(' ');
     const passwordHash = await hashPassword(password);
+    const pinHash = pin ? await bcrypt.hash(pin, 12) : null;
 
     const pool = await getPool();
 
@@ -75,15 +90,19 @@ export async function POST(request: NextRequest) {
 
     await pool.request()
       .input('email', sql.VarChar(255), email.toLowerCase())
+      .input('first_name', sql.NVarChar(100), firstName)
+      .input('last_name', sql.NVarChar(100), lastName ?? null)
       .input('full_name', sql.NVarChar(100), fullName)
       .input('phone', sql.VarChar(20), phone ?? null)
-      .input('role', sql.VarChar(30), role)
+      .input('role', sql.VarChar(30), primaryRole)
+      .input('roles', sql.NVarChar(255), rolesCsv)
       .input('password_hash', sql.VarChar(255), passwordHash)
+      .input('pin_hash', sql.VarChar(100), pinHash)
       .input('status', sql.VarChar(20), 'active')
       .input('must_change_password', sql.Bit, 1)
       .query(`
-        INSERT INTO users (email, full_name, phone, role, password_hash, status, must_change_password, created_at, updated_at)
-        VALUES (@email, @full_name, @phone, @role, @password_hash, @status, @must_change_password, GETDATE(), GETDATE())
+        INSERT INTO users (email, first_name, last_name, full_name, phone, role, roles, password_hash, pin_hash, status, must_change_password, created_at, updated_at)
+        VALUES (@email, @first_name, @last_name, @full_name, @phone, @role, @roles, @password_hash, @pin_hash, @status, @must_change_password, GETDATE(), GETDATE())
       `);
 
     return NextResponse.json({ success: true }, { status: 201 });

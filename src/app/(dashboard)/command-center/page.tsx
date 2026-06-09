@@ -28,6 +28,7 @@ import BreakdownJobsSection from './_components/BreakdownJobsSection';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- dashboard orchestrator coordinating kanban/table/breakdown sections; sub-components already extracted, parent holds modal targets
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- 15 useStates are independent modal target slots (promote, send, revoke, etc.); each modal owns its own data shape
+// react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function CommandCenterPage() {
   const queryClient = useQueryClient();
   // TODO: refactor to useReducer (15 useState — large dashboard with mixed modal/view/filter/dnd concerns)
@@ -194,6 +195,7 @@ export default function CommandCenterPage() {
           <div className="relative flex-1 min-w-[200px]">
             <input
               type="text"
+              aria-label="Search jobs by vehicle, company, scope, or driver"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search vehicle, company, scope, driver..."

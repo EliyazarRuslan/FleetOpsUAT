@@ -8,6 +8,7 @@ import { FLEET_TABS } from '@/components/fleet/tabs/TabConfig';
 import FleetListingTab from '@/components/fleet/tabs/FleetListingTab';
 // LtaInspectionTab replaced by GenericFleetTab with inline editing
 import GenericFleetTab from '@/components/fleet/tabs/GenericFleetTab';
+import VehicleMovementHistoryTab from '@/components/fleet/tabs/VehicleMovementHistoryTab';
 import FleetDashboard from '@/components/fleet/dashboard/FleetDashboard';
 import { fmtDate } from '@/lib/dateField';
 import { hasUnsavedStagedEdits } from '@/hooks/useStagedEdits';
@@ -193,6 +194,7 @@ function FleetPageInner() {
             ]}
           />
         )}
+        {activeTab === 'movement-history' && <VehicleMovementHistoryTab />}
         {activeTab === 'overdue-summary' && <FleetDashboard />}
       </div>
     </div>

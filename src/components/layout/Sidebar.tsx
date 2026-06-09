@@ -4,11 +4,11 @@ import { NavList } from './NavItems';
 import type { Role } from '@/types/auth';
 
 interface SidebarProps {
-  userRole: Role;
+  userRoles: Role[];
   collapsed: boolean;
 }
 
-export default function Sidebar({ userRole, collapsed }: SidebarProps) {
+export default function Sidebar({ userRoles, collapsed }: SidebarProps) {
   return (
     <aside className={`hidden lg:flex flex-col bg-surface-raised text-charcoal shrink-0 border-r border-neutral-200 transition-all duration-200 ${collapsed ? 'w-16' : 'w-56'}`}>
       <div className={`relative flex h-16 items-center border-b border-neutral-200 ${collapsed ? 'justify-center px-2' : 'gap-3 px-5'}`}>
@@ -25,7 +25,7 @@ export default function Sidebar({ userRole, collapsed }: SidebarProps) {
       </div>
 
       <nav className={`flex-1 overflow-y-auto py-4 space-y-1 ${collapsed ? 'px-2' : 'px-3'}`}>
-        <NavList userRole={userRole} variant="sidebar" collapsed={collapsed} />
+        <NavList userRoles={userRoles} variant="sidebar" collapsed={collapsed} />
       </nav>
 
       {!collapsed && (

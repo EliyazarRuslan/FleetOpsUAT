@@ -125,7 +125,7 @@ fun RecoveryDetailScreen(
 }
 
 @Composable
-private fun RecoveryDetailBody(
+internal fun RecoveryDetailBody(
     padding: PaddingValues,
     state: RecoveryDetailViewModel.State,
     onRetry: () -> Unit,

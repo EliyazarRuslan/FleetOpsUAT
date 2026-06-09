@@ -369,7 +369,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
 
   // Client-side sort (numeric when both values parse as numbers, else locale string)
   const sorted = sortKey
-    ? [...filtered].sort((a, b) => {
+    ? filtered.toSorted((a, b) => {
         const av = a[sortKey];
         const bv = b[sortKey];
         const ae = av == null || av === '';
@@ -522,9 +522,9 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
             {((safePage - 1) * PAGE_SIZE) + 1}–{Math.min(safePage * PAGE_SIZE, sorted.length)} of {sorted.length.toLocaleString()}
           </p>
           <div className="flex items-center gap-2">
-            <button onClick={() => setPage(() => Math.max(1, safePage - 1))} disabled={safePage === 1} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Prev</button>
+            <button type="button" onClick={() => setPage(() => Math.max(1, safePage - 1))} disabled={safePage === 1} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Prev</button>
             <span className="text-xs text-neutral-500">{safePage}/{totalPages}</span>
-            <button onClick={() => setPage(() => Math.min(totalPages, safePage + 1))} disabled={safePage >= totalPages} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Next</button>
+            <button type="button" onClick={() => setPage(() => Math.min(totalPages, safePage + 1))} disabled={safePage >= totalPages} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Next</button>
           </div>
         </div>
       )}

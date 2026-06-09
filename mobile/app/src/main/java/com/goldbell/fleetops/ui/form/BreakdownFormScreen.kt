@@ -1,5 +1,7 @@
 package com.goldbell.fleetops.ui.form
 
+import android.net.Uri
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,8 @@ import com.goldbell.fleetops.ui.form.components.LabeledTextField
 import com.goldbell.fleetops.ui.form.components.PhotosSection
 import com.goldbell.fleetops.ui.form.components.TimeFieldButton
 import com.goldbell.fleetops.ui.form.components.YesNoRadioRow
+import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * Breakdown / accident form, mirroring the 27-field Jotform flow.
@@ -112,50 +116,147 @@ fun BreakdownFormScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            if (state.vehicleLookupLoading) {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.TopCenter),
-                )
-            }
-            FormBody(
-                state = state,
-                viewModel = viewModel,
-                scrollState = scrollState,
-            )
-        }
-    }
-}
-
-@Composable
-private fun FormBody(
-    state: BreakdownFormState,
-    viewModel: BreakdownFormViewModel,
-    scrollState: androidx.compose.foundation.ScrollState,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        SectionHeader("Breakdown / Accident")
-        BreakdownSection(state = state, viewModel = viewModel)
-
-        SectionHeader("Workshop Information")
-        WorkshopSection(state = state, viewModel = viewModel)
-
-        SectionHeader("Service Info")
-        ServiceInfoSection(state = state, viewModel = viewModel)
-
-        PhotosSection(
-            photos = state.photoUris,
+        BreakdownFormScreenContent(
+            state = state,
+            modifier = Modifier.padding(innerPadding),
+            scrollState = scrollState,
+            onActivationDateChange = viewModel::onActivationDateChange,
+            onActivationTimeChange = viewModel::onActivationTimeChange,
+            onCallTakenByChange = viewModel::onCallTakenByChange,
+            onJobTypeChange = viewModel::onJobTypeChange,
+            onVehicleNumberChange = viewModel::onVehicleNumberChange,
+            onModelChange = viewModel::onModelChange,
+            onCompanyChange = viewModel::onCompanyChange,
+            onCallerNameChange = viewModel::onCallerNameChange,
+            onCallerPhoneChange = viewModel::onCallerPhoneChange,
+            onLocationChange = viewModel::onLocationChange,
+            onBreakdownDetailsChange = viewModel::onBreakdownDetailsChange,
+            onRemarksChange = viewModel::onRemarksChange,
+            onReplacementNeededChange = viewModel::onReplacementNeededChange,
+            onWorkshopChange = viewModel::onWorkshopChange,
+            onAccidentToChange = viewModel::onAccidentToChange,
+            onTowingVendorChange = viewModel::onTowingVendorChange,
+            onTowPhoneChange = viewModel::onTowPhoneChange,
+            onRegDateChange = viewModel::onRegDateChange,
+            onKeyPressRemoteOnlyChange = viewModel::onKeyPressRemoteOnlyChange,
+            onKeyPressManualOnlyChange = viewModel::onKeyPressManualOnlyChange,
+            onCceCustomerChange = viewModel::onCceCustomerChange,
+            onDfsFmpChange = viewModel::onDfsFmpChange,
+            onNextServicingMileageChange = viewModel::onNextServicingMileageChange,
+            onObuInstallByChange = viewModel::onObuInstallByChange,
+            onObuNumberChange = viewModel::onObuNumberChange,
+            onVepChange = viewModel::onVepChange,
+            onNoReplClauseChange = viewModel::onNoReplClauseChange,
             onAddPhotos = viewModel::onAddPhotos,
             onRemovePhoto = viewModel::onRemovePhoto,
         )
+    }
+}
+
+/**
+ * Stateless body of the breakdown / accident form. Holds no ViewModel
+ * reference so it can be exercised from `@Preview` with literal sample state
+ * and `{}` callbacks. [BreakdownFormScreen] supplies `viewModel::` method
+ * references to drive the real form.
+ */
+@Composable
+internal fun BreakdownFormScreenContent(
+    state: BreakdownFormState,
+    modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
+    onActivationDateChange: (LocalDate?) -> Unit = {},
+    onActivationTimeChange: (LocalTime?) -> Unit = {},
+    onCallTakenByChange: (String) -> Unit = {},
+    onJobTypeChange: (String) -> Unit = {},
+    onVehicleNumberChange: (String) -> Unit = {},
+    onModelChange: (String) -> Unit = {},
+    onCompanyChange: (String) -> Unit = {},
+    onCallerNameChange: (String) -> Unit = {},
+    onCallerPhoneChange: (String) -> Unit = {},
+    onLocationChange: (String) -> Unit = {},
+    onBreakdownDetailsChange: (String) -> Unit = {},
+    onRemarksChange: (String) -> Unit = {},
+    onReplacementNeededChange: (Boolean) -> Unit = {},
+    onWorkshopChange: (String) -> Unit = {},
+    onAccidentToChange: (String) -> Unit = {},
+    onTowingVendorChange: (String) -> Unit = {},
+    onTowPhoneChange: (String) -> Unit = {},
+    onRegDateChange: (LocalDate?) -> Unit = {},
+    onKeyPressRemoteOnlyChange: (Boolean) -> Unit = {},
+    onKeyPressManualOnlyChange: (Boolean) -> Unit = {},
+    onCceCustomerChange: (Boolean) -> Unit = {},
+    onDfsFmpChange: (Boolean) -> Unit = {},
+    onNextServicingMileageChange: (String) -> Unit = {},
+    onObuInstallByChange: (String) -> Unit = {},
+    onObuNumberChange: (String) -> Unit = {},
+    onVepChange: (Boolean) -> Unit = {},
+    onNoReplClauseChange: (Boolean) -> Unit = {},
+    onAddPhotos: (List<Uri>) -> Unit = {},
+    onRemovePhoto: (Uri) -> Unit = {},
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        if (state.vehicleLookupLoading) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SectionHeader("Breakdown / Accident")
+            BreakdownSection(
+                state = state,
+                onActivationDateChange = onActivationDateChange,
+                onActivationTimeChange = onActivationTimeChange,
+                onCallTakenByChange = onCallTakenByChange,
+                onJobTypeChange = onJobTypeChange,
+                onVehicleNumberChange = onVehicleNumberChange,
+                onModelChange = onModelChange,
+                onCompanyChange = onCompanyChange,
+                onCallerNameChange = onCallerNameChange,
+                onCallerPhoneChange = onCallerPhoneChange,
+                onLocationChange = onLocationChange,
+                onBreakdownDetailsChange = onBreakdownDetailsChange,
+                onRemarksChange = onRemarksChange,
+                onReplacementNeededChange = onReplacementNeededChange,
+            )
+
+            SectionHeader("Workshop Information")
+            WorkshopSection(
+                state = state,
+                onWorkshopChange = onWorkshopChange,
+                onAccidentToChange = onAccidentToChange,
+                onTowingVendorChange = onTowingVendorChange,
+                onTowPhoneChange = onTowPhoneChange,
+            )
+
+            SectionHeader("Service Info")
+            ServiceInfoSection(
+                state = state,
+                onRegDateChange = onRegDateChange,
+                onKeyPressRemoteOnlyChange = onKeyPressRemoteOnlyChange,
+                onKeyPressManualOnlyChange = onKeyPressManualOnlyChange,
+                onCceCustomerChange = onCceCustomerChange,
+                onDfsFmpChange = onDfsFmpChange,
+                onNextServicingMileageChange = onNextServicingMileageChange,
+                onObuInstallByChange = onObuInstallByChange,
+                onObuNumberChange = onObuNumberChange,
+                onVepChange = onVepChange,
+                onNoReplClauseChange = onNoReplClauseChange,
+            )
+
+            PhotosSection(
+                photos = state.photoUris,
+                onAddPhotos = onAddPhotos,
+                onRemovePhoto = onRemovePhoto,
+            )
+        }
     }
 }
 
@@ -172,22 +273,34 @@ private fun SectionHeader(text: String) {
 @Composable
 private fun BreakdownSection(
     state: BreakdownFormState,
-    viewModel: BreakdownFormViewModel,
+    onActivationDateChange: (LocalDate?) -> Unit,
+    onActivationTimeChange: (LocalTime?) -> Unit,
+    onCallTakenByChange: (String) -> Unit,
+    onJobTypeChange: (String) -> Unit,
+    onVehicleNumberChange: (String) -> Unit,
+    onModelChange: (String) -> Unit,
+    onCompanyChange: (String) -> Unit,
+    onCallerNameChange: (String) -> Unit,
+    onCallerPhoneChange: (String) -> Unit,
+    onLocationChange: (String) -> Unit,
+    onBreakdownDetailsChange: (String) -> Unit,
+    onRemarksChange: (String) -> Unit,
+    onReplacementNeededChange: (Boolean) -> Unit,
 ) {
     DateFieldButton(
         label = "Activation Date",
         value = state.activationDate,
-        onDateSelected = viewModel::onActivationDateChange,
+        onDateSelected = onActivationDateChange,
     )
     TimeFieldButton(
         label = "Activation Time",
         value = state.activationTime,
-        onTimeSelected = viewModel::onActivationTimeChange,
+        onTimeSelected = onActivationTimeChange,
     )
     LabeledTextField(
         label = "Call Taken By",
         value = state.callTakenBy,
-        onValueChange = viewModel::onCallTakenByChange,
+        onValueChange = onCallTakenByChange,
         required = true,
         errorMessage = state.validationErrors["callTakenBy"],
     )
@@ -198,41 +311,41 @@ private fun BreakdownSection(
             "BREAKDOWN" to "Breakdown",
             "ACCIDENT" to "Accident",
         ),
-        onOptionSelected = viewModel::onJobTypeChange,
+        onOptionSelected = onJobTypeChange,
         required = true,
         errorMessage = state.validationErrors["jobType"],
     )
     LabeledTextField(
         label = "Vehicle Number",
         value = state.vehicleNumber,
-        onValueChange = viewModel::onVehicleNumberChange,
+        onValueChange = onVehicleNumberChange,
         supportingText = if (state.vehicleLookupLoading) "Looking up…" else null,
     )
     LabeledTextField(
         label = "Model",
         value = state.model,
-        onValueChange = viewModel::onModelChange,
+        onValueChange = onModelChange,
         required = true,
         errorMessage = state.validationErrors["model"],
     )
     LabeledTextField(
         label = "Company",
         value = state.company,
-        onValueChange = viewModel::onCompanyChange,
+        onValueChange = onCompanyChange,
         required = true,
         errorMessage = state.validationErrors["company"],
     )
     LabeledTextField(
         label = "Caller Name",
         value = state.callerName,
-        onValueChange = viewModel::onCallerNameChange,
+        onValueChange = onCallerNameChange,
         required = true,
         errorMessage = state.validationErrors["callerName"],
     )
     LabeledTextField(
         label = "Caller Phone",
         value = state.callerPhone,
-        onValueChange = viewModel::onCallerPhoneChange,
+        onValueChange = onCallerPhoneChange,
         required = true,
         errorMessage = state.validationErrors["callerPhone"],
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -240,7 +353,7 @@ private fun BreakdownSection(
     LabeledTextField(
         label = "Location",
         value = state.location,
-        onValueChange = viewModel::onLocationChange,
+        onValueChange = onLocationChange,
         required = true,
         errorMessage = state.validationErrors["location"],
         singleLine = false,
@@ -249,7 +362,7 @@ private fun BreakdownSection(
     LabeledTextField(
         label = "Breakdown Details",
         value = state.breakdownDetails,
-        onValueChange = viewModel::onBreakdownDetailsChange,
+        onValueChange = onBreakdownDetailsChange,
         required = true,
         errorMessage = state.validationErrors["breakdownDetails"],
         singleLine = false,
@@ -258,7 +371,7 @@ private fun BreakdownSection(
     LabeledTextField(
         label = "Remarks",
         value = state.remarks,
-        onValueChange = viewModel::onRemarksChange,
+        onValueChange = onRemarksChange,
         required = true,
         errorMessage = state.validationErrors["remarks"],
         singleLine = false,
@@ -267,7 +380,7 @@ private fun BreakdownSection(
     YesNoRadioRow(
         label = "Replacement Needed",
         value = state.replacementNeeded,
-        onValueChange = viewModel::onReplacementNeededChange,
+        onValueChange = onReplacementNeededChange,
         required = true,
         errorMessage = state.validationErrors["replacementNeeded"],
     )
@@ -276,27 +389,30 @@ private fun BreakdownSection(
 @Composable
 private fun WorkshopSection(
     state: BreakdownFormState,
-    viewModel: BreakdownFormViewModel,
+    onWorkshopChange: (String) -> Unit,
+    onAccidentToChange: (String) -> Unit,
+    onTowingVendorChange: (String) -> Unit,
+    onTowPhoneChange: (String) -> Unit,
 ) {
     LabeledTextField(
         label = "Workshop",
         value = state.workshop,
-        onValueChange = viewModel::onWorkshopChange,
+        onValueChange = onWorkshopChange,
     )
     LabeledTextField(
         label = "Accident To",
         value = state.accidentTo,
-        onValueChange = viewModel::onAccidentToChange,
+        onValueChange = onAccidentToChange,
     )
     LabeledTextField(
         label = "Towing Vendor",
         value = state.towingVendor,
-        onValueChange = viewModel::onTowingVendorChange,
+        onValueChange = onTowingVendorChange,
     )
     LabeledTextField(
         label = "Tow Phone",
         value = state.towPhone,
-        onValueChange = viewModel::onTowPhoneChange,
+        onValueChange = onTowPhoneChange,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
     )
 }
@@ -304,58 +420,67 @@ private fun WorkshopSection(
 @Composable
 private fun ServiceInfoSection(
     state: BreakdownFormState,
-    viewModel: BreakdownFormViewModel,
+    onRegDateChange: (LocalDate?) -> Unit,
+    onKeyPressRemoteOnlyChange: (Boolean) -> Unit,
+    onKeyPressManualOnlyChange: (Boolean) -> Unit,
+    onCceCustomerChange: (Boolean) -> Unit,
+    onDfsFmpChange: (Boolean) -> Unit,
+    onNextServicingMileageChange: (String) -> Unit,
+    onObuInstallByChange: (String) -> Unit,
+    onObuNumberChange: (String) -> Unit,
+    onVepChange: (Boolean) -> Unit,
+    onNoReplClauseChange: (Boolean) -> Unit,
 ) {
     DateFieldButton(
         label = "Registration Date",
         value = state.regDate,
-        onDateSelected = viewModel::onRegDateChange,
+        onDateSelected = onRegDateChange,
     )
     CheckboxRow(
         label = "Key Press — Remote Only",
         checked = state.keyPressRemoteOnly,
-        onCheckedChange = viewModel::onKeyPressRemoteOnlyChange,
+        onCheckedChange = onKeyPressRemoteOnlyChange,
     )
     CheckboxRow(
         label = "Key Press — Manual Key Only",
         checked = state.keyPressManualOnly,
-        onCheckedChange = viewModel::onKeyPressManualOnlyChange,
+        onCheckedChange = onKeyPressManualOnlyChange,
     )
     CheckboxRow(
         label = "CCE Customer",
         checked = state.cceCustomer,
-        onCheckedChange = viewModel::onCceCustomerChange,
+        onCheckedChange = onCceCustomerChange,
     )
     CheckboxRow(
         label = "DFS / FMP",
         checked = state.dfsFmp,
-        onCheckedChange = viewModel::onDfsFmpChange,
+        onCheckedChange = onDfsFmpChange,
     )
     LabeledTextField(
         label = "Next Servicing Mileage",
         value = state.nextServicingMileage,
-        onValueChange = viewModel::onNextServicingMileageChange,
+        onValueChange = onNextServicingMileageChange,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
     )
     LabeledTextField(
         label = "OBU Install By",
         value = state.obuInstallBy,
-        onValueChange = viewModel::onObuInstallByChange,
+        onValueChange = onObuInstallByChange,
     )
     LabeledTextField(
         label = "OBU Number",
         value = state.obuNumber,
-        onValueChange = viewModel::onObuNumberChange,
+        onValueChange = onObuNumberChange,
     )
     CheckboxRow(
         label = "VEP",
         checked = state.vep,
-        onCheckedChange = viewModel::onVepChange,
+        onCheckedChange = onVepChange,
     )
     CheckboxRow(
         label = "No Replacement Clause — C&D Termination",
         checked = state.noReplClause,
-        onCheckedChange = viewModel::onNoReplClauseChange,
+        onCheckedChange = onNoReplClauseChange,
     )
 }
 

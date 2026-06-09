@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.goldbell.fleetops.data.auth.AuthRepository
 import com.goldbell.fleetops.data.local.LocalReportRepository
 import com.goldbell.fleetops.data.network.ApiClient
+import com.goldbell.fleetops.data.network.ApiService
 import com.goldbell.fleetops.data.network.BreakdownReportRequest
 import com.goldbell.fleetops.sync.SyncManager
 import com.goldbell.fleetops.ui.form.network.FormApiService
@@ -90,6 +91,7 @@ class BreakdownFormViewModel @Inject constructor(
     private val localReportRepository: LocalReportRepository,
     private val syncManager: SyncManager,
     private val formApiService: FormApiService,
+    private val apiService: ApiService,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -112,6 +114,33 @@ class BreakdownFormViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .filter { it.trim().length >= MIN_VEHICLE_LOOKUP_CHARS }
                 .collect { query -> runVehicleLookup(query.trim()) }
+        }
+        prefillFromAssignment()
+    }
+
+    /**
+     * When opened from a dispatched case, seed the form from the case detail so
+     * the runner doesn't re-key vehicle number, customer, PIC, etc. Only fills
+     * fields that are still blank — never clobbers anything typed.
+     */
+    private fun prefillFromAssignment() {
+        val id = assignmentId ?: return
+        viewModelScope.launch {
+            val detail = runCatching { apiService.getRecovery(id) }.getOrNull()
+            val d = detail?.takeIf { it.success }?.data ?: return@launch
+            _state.update { s ->
+                s.copy(
+                    vehicleNumber = s.vehicleNumber.ifBlank { d.vehicleNumber },
+                    model = s.model.ifBlank { d.vehicleModel },
+                    company = s.company.ifBlank { d.customerName.orEmpty() },
+                    callerName = s.callerName.ifBlank { d.customerName.orEmpty() },
+                    callerPhone = s.callerPhone.ifBlank { d.customerPhone.orEmpty() },
+                    location = s.location.ifBlank { d.location.orEmpty() },
+                    // PIC: prefer the assigned officer, fall back to the CCE owner.
+                    callTakenBy = s.callTakenBy.ifBlank { d.assignedToName ?: d.assignedCce ?: "" },
+                    jobType = d.incidentType?.takeUnless { it.isBlank() } ?: s.jobType,
+                )
+            }
         }
     }
 

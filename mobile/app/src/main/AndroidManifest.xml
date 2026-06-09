@@ -9,8 +9,10 @@
     <!-- Notifications (required on Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Camera + media for inspection photos -->
-    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Media for inspection photos. NOTE: no CAMERA permission — the app only
+         delegates capture to the system camera app via ACTION_IMAGE_CAPTURE.
+         Declaring CAMERA would force a runtime grant and otherwise throw a
+         SecurityException when launching the capture intent. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <!-- Legacy storage read for Android <= 12 -->
     <uses-permission
@@ -25,6 +27,14 @@
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
+
+    <!-- Package visibility (API 30+): lets ACTION_IMAGE_CAPTURE resolve the
+         system camera app so TakePicture() doesn't throw ActivityNotFound. -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
 
     <application
         android:name=".FleetOpsApp"

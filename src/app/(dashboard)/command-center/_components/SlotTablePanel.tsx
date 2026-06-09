@@ -101,6 +101,7 @@ export default function SlotTablePanel({
     <div>
       {/* Section header — dark bg, white text, collapsible */}
       <button
+        type="button"
         onClick={onToggleCollapse}
         aria-expanded={!collapsed}
         aria-controls={`slot-panel-${sm.key}`}
@@ -140,7 +141,7 @@ export default function SlotTablePanel({
           ) : jobs.length === 0 && addingSlot !== sm.key ? (
             <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white px-4 py-6 text-center text-sm italic text-neutral-400">
               No jobs in this slot. Click + to add
-              <button onClick={() => setAddingSlot(sm.key)} className="ml-2 not-italic text-charcoal font-semibold hover:underline">+ Add</button>
+              <button type="button" onClick={() => setAddingSlot(sm.key)} className="ml-2 not-italic text-charcoal font-semibold hover:underline">+ Add</button>
             </div>
           ) : (
             <div className="border border-t-0 border-neutral-200 rounded-b-xl overflow-x-auto bg-white">
@@ -149,6 +150,7 @@ export default function SlotTablePanel({
                 {/* Mobile add job button */}
                 <div className="px-4 py-2 bg-neutral-50/60 flex justify-end">
                   <button
+                    type="button"
                     onClick={() => { setCreateModalSlot(sm.key); setShowCreateModal(true); }}
                     className="flex items-center gap-1.5 rounded-lg bg-charcoal px-3 py-1.5 text-xs font-semibold text-white hover:bg-neutral-700 transition-colors"
                   >
@@ -320,7 +322,7 @@ export default function SlotTablePanel({
                     <th className="label-th hidden p-3 text-left lg:table-cell">Repl. Vehicle</th>
                     <th className="label-th w-24 p-3 text-left">Status</th>
                     <th className="label-th w-8 p-3 text-right">
-                      <button onClick={() => setAddingSlot(addingSlot === sm.key ? null : sm.key)} className="rounded bg-charcoal px-1.5 py-0.5 text-xs font-bold text-white hover:bg-neutral-700" title="Add job" aria-label={`Add job to ${sm.label}`}>+</button>
+                      <button type="button" onClick={() => setAddingSlot(addingSlot === sm.key ? null : sm.key)} className="rounded bg-charcoal px-1.5 py-0.5 text-xs font-bold text-white hover:bg-neutral-700" title="Add job" aria-label={`Add job to ${sm.label}`}>+</button>
                     </th>
                   </tr>
                 </thead>

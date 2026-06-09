@@ -54,6 +54,7 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
         {(Object.keys(VIEW_LABELS) as DiagramView[]).map(view => (
           <button
             key={view}
+            type="button"
             onClick={() => onViewChange(view)}
             className={`px-3 py-2 text-sm rounded-lg whitespace-nowrap transition-colors ${
               activeView === view

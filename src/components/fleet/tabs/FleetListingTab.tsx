@@ -139,6 +139,8 @@ function vehicleTypeTone(type: string): StatusTone {
 
 function s(v: unknown): string { return String(v ?? ''); }
 
+const FLEET_LISTING_PAGE_SIZE = 200;
+
 // Sortable column header — click to toggle asc/desc.
 function SortableTh({ label, columnKey, sortKey, sortDir, onSort, className }: {
   label: string; columnKey: string; sortKey: string; sortDir: 'asc' | 'desc';
@@ -289,7 +291,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
   const [sortKey, setSortKey] = useState('');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const limit = 200;
+  const limit = FLEET_LISTING_PAGE_SIZE;
 
   const queryString = new URLSearchParams({
     ...(search && { q: search }),
@@ -359,7 +361,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
           </select>
           <input type="text" value={cceFilter} onChange={(e) => { setCceFilter(e.target.value); setPage(1); }} placeholder="Filter CCE..." className="h-8 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none lg:w-28" />
           {(search || typeFilter || cceFilter || overdueFilter) && (
-            <button onClick={() => { setSearch(''); setTypeFilter(''); setCceFilter(''); setOverdueFilter(''); setPage(1); }} className="interactive h-8 rounded-lg bg-neutral-100 px-3 text-xs font-medium text-neutral-600 hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Clear</button>
+            <button type="button" onClick={() => { setSearch(''); setTypeFilter(''); setCceFilter(''); setOverdueFilter(''); setPage(1); }} className="interactive h-8 rounded-lg bg-neutral-100 px-3 text-xs font-medium text-neutral-600 hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Clear</button>
           )}
           <span className="text-xs text-neutral-500 ml-auto">{meta.total.toLocaleString()} vehicles{saving && ' • Saving...'}</span>
         </div>
@@ -645,9 +647,9 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
             <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-2">
               <p className="text-xs text-neutral-500">{((page - 1) * limit) + 1}–{Math.min(page * limit, meta.total)} of {meta.total.toLocaleString()}</p>
               <div className="flex items-center gap-2">
-                <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Prev</button>
+                <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Prev</button>
                 <span className="text-xs text-neutral-500">{page}/{meta.totalPages}</span>
-                <button onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))} disabled={page >= meta.totalPages} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Next</button>
+                <button type="button" onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))} disabled={page >= meta.totalPages} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Next</button>
               </div>
             </div>
           )}

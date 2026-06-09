@@ -106,10 +106,13 @@ async function insertMobileClaim(args: {
   );
   const perDetailRate = rates['per_detail'] ?? 0;
   const detailsTotal = (args.numDetails ?? 0) * perDetailRate;
-  const tripTotal =
+  // The major-job claim ALWAYS adds on top of the base trip allowance. The
+  // base is the manually-entered total when provided, otherwise details × rate.
+  const baseTrip =
     args.tripAllowanceOverride != null
       ? Number(args.tripAllowanceOverride)
-      : Number((detailsTotal + majorAmount).toFixed(2));
+      : detailsTotal;
+  const tripTotal = Number((baseTrip + majorAmount).toFixed(2));
 
   await pool
     .request()

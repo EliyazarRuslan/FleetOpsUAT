@@ -152,7 +152,7 @@ function RecoveriesScreen() {
               12 active jobs
             </p>
           </div>
-          <button className="grid size-11 place-items-center rounded-2xl border border-white/60 bg-white/40 backdrop-blur-xl shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition active:scale-95">
+          <button type="button" aria-label="Notifications" className="grid size-11 place-items-center rounded-2xl border border-white/60 bg-white/40 backdrop-blur-xl shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition active:scale-95">
             <BellIcon />
             <span className="absolute -mt-7 ml-5 size-2.5 rounded-full bg-[#E03A3A] ring-2 ring-white/80" />
           </button>
@@ -299,7 +299,7 @@ function VouchersScreen() {
               <span className="font-semibold text-[#111213]">S$ 3,250</span> total issued today
             </p>
           </div>
-          <button className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-[#FFCB52] to-[#F8B324] shadow-[0_6px_18px_rgba(248,179,36,0.45)] transition active:scale-95">
+          <button type="button" aria-label="Add voucher" className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-[#FFCB52] to-[#F8B324] shadow-[0_6px_18px_rgba(248,179,36,0.45)] transition active:scale-95">
             <PlusIcon />
           </button>
         </div>
@@ -458,7 +458,7 @@ function ChargesScreen() {
               <span className="font-semibold text-[#111213]">5</span> awaiting payment
             </p>
           </div>
-          <button className="grid size-11 place-items-center rounded-2xl border border-white/60 bg-white/40 backdrop-blur-xl shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition active:scale-95">
+          <button type="button" aria-label="Filter charges" className="grid size-11 place-items-center rounded-2xl border border-white/60 bg-white/40 backdrop-blur-xl shadow-[0_4px_16px_rgba(0,0,0,0.04)] transition active:scale-95">
             <FilterIcon />
           </button>
         </div>
@@ -592,7 +592,7 @@ function SegmentButton({
 }) {
   if (active) {
     return (
-      <button className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-br from-[#FFCB52] to-[#F8B324] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#2a1f00] shadow-[0_4px_12px_rgba(248,179,36,0.4)]">
+      <button type="button" className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-br from-[#FFCB52] to-[#F8B324] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#2a1f00] shadow-[0_4px_12px_rgba(248,179,36,0.4)]">
         <span>{label}</span>
         <span
           className="rounded-full bg-white/40 px-1.5 py-px text-[9.5px]"
@@ -604,7 +604,7 @@ function SegmentButton({
     );
   }
   return (
-    <button className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#46474A] transition active:bg-white/40">
+    <button type="button" className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#46474A] transition active:bg-white/40">
       <span>{label}</span>
       <span
         className="text-[9.5px] text-[#46474A]/70"
@@ -680,6 +680,7 @@ function TabBar({ activeKey }: { activeKey: TabKey }) {
           return (
             <button
               key={t.key}
+              type="button"
               className={`relative flex items-center gap-1.5 rounded-full px-3 py-2 text-[11px] font-semibold transition ${
                 isActive ? 'text-[#2a1f00]' : 'text-[#46474A]'
               }`}

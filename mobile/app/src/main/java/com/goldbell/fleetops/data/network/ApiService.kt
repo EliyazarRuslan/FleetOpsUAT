@@ -1,6 +1,7 @@
 package com.goldbell.fleetops.data.network
 
 import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -46,11 +47,11 @@ interface ApiService {
         @Body request: DetailingReportRequest,
     ): Response<ApiEnvelope<DetailingReportResponse>>
 
-    // TODO: wire up in assignments/form agents
     @Multipart
     @POST("api/mobile/photos")
     suspend fun uploadPhoto(
         @Part photo: MultipartBody.Part,
+        @Part("reportId") reportId: RequestBody,
     ): Response<ApiEnvelope<String>>
 
     // TODO: wire up in push agent

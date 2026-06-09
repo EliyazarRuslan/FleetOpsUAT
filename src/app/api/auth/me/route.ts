@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
+import { rolesOf, parseRolesCsv } from '@/types/auth';
+import type { Role } from '@/types/auth';
 
 export async function GET(request: NextRequest) {
   try {
@@ -17,7 +19,7 @@ export async function GET(request: NextRequest) {
       .request()
       .input('id', sql.Int, authUser.userId)
       .query(
-        `SELECT id, email, full_name, role, branch_id, status, must_change_password, last_login_at
+        `SELECT id, email, full_name, role, roles, branch_id, status, must_change_password, last_login_at
          FROM users
          WHERE id = @id AND status = 'active'`,
       );
@@ -30,6 +32,8 @@ export async function GET(request: NextRequest) {
     }
 
     const user = result.recordset[0];
+    const primaryRole = user.role as Role;
+    const roles = rolesOf({ role: primaryRole, roles: parseRolesCsv(user.roles as string | null, primaryRole) });
 
     // Never return password_hash or sensitive internals
     return NextResponse.json({
@@ -38,7 +42,8 @@ export async function GET(request: NextRequest) {
         id: user.id,
         email: user.email,
         full_name: user.full_name,
-        role: user.role,
+        role: primaryRole,
+        roles,
         branch_id: user.branch_id,
         status: user.status,
         must_change_password: user.must_change_password,

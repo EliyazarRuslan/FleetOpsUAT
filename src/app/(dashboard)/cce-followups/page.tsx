@@ -66,7 +66,13 @@ export default function CceFollowUpsPage() {
 
   const filters = useMemo(() => ({ scope, reason: reasonFilter }), [scope, reasonFilter]);
 
-  const listQuery = useQuery<ListResponse>({
+  const {
+    data: listData,
+    isLoading: listIsLoading,
+    isError: listIsError,
+    error: listError,
+    refetch: listRefetch,
+  } = useQuery<ListResponse>({
     queryKey: ['cce-followups', filters],
     queryFn: async () => {
       const params = buildParams(filters.scope, filters.reason);
@@ -79,7 +85,7 @@ export default function CceFollowUpsPage() {
     },
   });
 
-  const followUps = listQuery.data?.data ?? [];
+  const followUps = listData?.data ?? [];
 
   const doneMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -130,7 +136,7 @@ export default function CceFollowUpsPage() {
     );
   }
 
-  const total = listQuery.data?.meta?.total ?? followUps.length;
+  const total = listData?.meta?.total ?? followUps.length;
   const isBusy = doneMutation.isPending || cancelMutation.isPending;
 
   return (
@@ -163,13 +169,13 @@ export default function CceFollowUpsPage() {
         />
       </div>
 
-      {listQuery.isLoading ? (
+      {listIsLoading ? (
         <SkeletonTable rows={8} cols={7} />
-      ) : listQuery.isError ? (
+      ) : listIsError ? (
         <ErrorInlineAlert
-          message={listQuery.error instanceof Error ? listQuery.error.message : 'Failed to load follow-ups'}
+          message={listError instanceof Error ? listError.message : 'Failed to load follow-ups'}
           action={
-            <Button variant="ghost" size="sm" onClick={() => listQuery.refetch()}>
+            <Button variant="ghost" size="sm" onClick={() => listRefetch()}>
               Retry
             </Button>
           }
@@ -254,6 +260,7 @@ export default function CceFollowUpsPage() {
 
       {editTarget && (
         <EditFollowUpModal
+          key={editTarget.id}
           followUp={editTarget}
           onClose={() => setEditTarget(null)}
           onSaved={() => {

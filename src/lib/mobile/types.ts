@@ -1,0 +1,175 @@
+/**
+ * Shared DTO types for the mobile-web console (`/m/*`).
+ *
+ * These mirror the response shapes returned by the `/api/mobile/*` routes —
+ * the same endpoints the native Android app consumes. Keep these in sync with
+ * the route handlers under `src/app/api/mobile/`.
+ */
+
+export interface ApiEnvelope<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
+}
+
+export interface MobileUser {
+  id: string;
+  email: string;
+  fullName: string;
+  role: string;
+}
+
+export interface LoginResponse {
+  token: string;
+  user: MobileUser;
+}
+
+// ── Assignments (GET /api/mobile/assignments) ────────────────────────────────
+// Tagged union — `type` selects which form opens on tap.
+
+export interface BreakdownCard {
+  type: 'BREAKDOWN';
+  category: 'BREAKDOWN' | 'ACCIDENT';
+  id: string;
+  vehicleNumber: string;
+  vehicleModel: string;
+  status: string;
+  severity: string | null;
+  urgency: string | null;
+  summary: string;
+  location: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  incidentType: string | null;
+  towRequired: boolean;
+  reportedAt: string;
+  appointmentAt: string | null;
+  jobRef: string | null;
+}
+
+export interface DetailingCard {
+  type: 'DETAILING';
+  category: 'DETAILING';
+  id: string;
+  dispatchId: string;
+  detailNo: string | null;
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+  addressOfDetail: string | null;
+  purposeOfDetail: string | null;
+  jobPic: string | null;
+  replacementVehicle: string | null;
+  replacementVehicleModel: string | null;
+  startTime: string | null;
+  timeSlot: string | null;
+  userName: string | null;
+  contactNumber: string | null;
+  obuNumber: string | null;
+  fuelType: string | null;
+  company: string | null;
+  jobScope: string | null;
+  remarks: string | null;
+  detailDate: string | null;
+  dispatchedAt: string;
+  jobRef: string | null;
+}
+
+export type AssignmentCard = BreakdownCard | DetailingCard;
+
+// ── Recoveries ───────────────────────────────────────────────────────────────
+
+export interface RecoveryDto {
+  id: string;
+  vehicleNumber: string;
+  vehicleModel: string;
+  vehiclePlate?: string | null;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  summary: string;
+  location?: string | null;
+  incidentType?: string | null;
+  urgency?: string | null;
+  severity: string;
+  status: string;
+  towRequired: boolean;
+  reportedAt: string;
+}
+
+export interface RecoveryPhoto {
+  id: string;
+  url: string;
+  capturedAt?: string | null;
+}
+
+export interface ActiveTowDispatch {
+  id: string;
+  vendorName: string;
+  status: string;
+  requestedAt: string;
+  arrivedAt?: string | null;
+}
+
+export interface RecoveryDetailDto extends RecoveryDto {
+  vehicleClass?: string | null;
+  appointmentAt?: string | null;
+  resolvedAt?: string | null;
+  reportedByName?: string | null;
+  assignedToName?: string | null;
+  assignedCce?: string | null;
+  claimType?: string | null;
+  recoveryStatus?: string | null;
+  recoveryTeam?: string | null;
+  towVendor?: string | null;
+  onsiteVendor?: string | null;
+  activeTowDispatch?: ActiveTowDispatch | null;
+  vouchersIssued: number;
+  photos: RecoveryPhoto[];
+}
+
+export interface TowVendorDto {
+  id: string;
+  name: string;
+  phone?: string | null;
+  coverageArea?: string | null;
+}
+
+// ── Vouchers ─────────────────────────────────────────────────────────────────
+
+export interface VoucherDto {
+  id: string;
+  ref: string;
+  type: string;
+  status: string;
+  breakdownId?: string | null;
+  customerCode?: string | null;
+  customerName?: string | null;
+  vehicleId?: string | null;
+  amount?: number | null;
+  validUntil?: string | null;
+  issuedAt: string;
+  sentAt?: string | null;
+  redeemedAt?: string | null;
+  notes?: string | null;
+}
+
+// ── Customer Charges ───────────────────────────────────────────────────────────
+
+export interface CustomerChargeDto {
+  id: string;
+  ref: string;
+  sourceType: string;
+  breakdownId?: string | null;
+  jobId?: string | null;
+  quotationId?: string | null;
+  customerCode: string;
+  customerName: string;
+  vehicleId?: string | null;
+  category: string;
+  amount: number;
+  taxAmount?: number | null;
+  status: string;
+  description?: string | null;
+  createdAt: string;
+  sentAt?: string | null;
+  paidAt?: string | null;
+}

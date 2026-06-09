@@ -60,6 +60,7 @@ export default function FieldPermissionsSection() {
                 return (
                   <button
                     key={field.key}
+                    type="button"
                     onClick={() => toggleMutation.mutate({ role: selectedRole, module: mod.module, fieldName: field.key, canEdit: !isAllowed })}
                     className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${isAllowed ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'}`}
                   >

@@ -205,6 +205,7 @@ export default function DataTable<T extends Record<string, unknown>>({
           </p>
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => pagination.onPageChange(pagination.page - 1)}
               disabled={pagination.page <= 1}
               className={cn(
@@ -220,6 +221,7 @@ export default function DataTable<T extends Record<string, unknown>>({
               {pagination.page} / {totalPages}
             </span>
             <button
+              type="button"
               onClick={() => pagination.onPageChange(pagination.page + 1)}
               disabled={pagination.page >= totalPages}
               className={cn(

@@ -10,7 +10,6 @@ import ModuleAccessSection from './_components/ModuleAccessSection';
 import SystemSection from './_components/SystemSection';
 import DataSyncSection from './_components/DataSyncSection';
 import SyncStatusSection from './_components/SyncStatusSection';
-import PickupRunnersSection from './_components/PickupRunnersSection';
 import CceUsersSection from './_components/CceUsersSection';
 import SalespersonsSection from './_components/SalespersonsSection';
 import FieldPermissionsSection from './_components/FieldPermissionsSection';
@@ -29,8 +28,7 @@ const SETTINGS_NAV: SettingsNavItem[] = [
   { id: 'module-access', label: 'Module Access', icon: 'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z' },
   { id: 'system', label: 'System Info', icon: 'M11.42 15.17l-5.384-3.1A2 2 0 003 14.07V17a2 2 0 002 2h14a2 2 0 002-2v-2.93a2 2 0 00-3.036-2l-5.384 3.1a2 2 0 01-2.16 0z' },
   { id: 'data-sync', label: 'Data Sync', icon: 'M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182' },
-  { id: 'pickup-runners', label: 'Pick Up Runners', icon: 'M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6' },
-  { id: 'cce', label: 'CCE', icon: 'M2.25 8.25l9.546-3.182a.75.75 0 01.474 0L21.75 8.25M4.5 9v9.75A1.5 1.5 0 006 20.25h12a1.5 1.5 0 001.5-1.5V9M9.75 21V12.75h4.5V21' },
+{ id: 'cce', label: 'CCE', icon: 'M2.25 8.25l9.546-3.182a.75.75 0 01.474 0L21.75 8.25M4.5 9v9.75A1.5 1.5 0 006 20.25h12a1.5 1.5 0 001.5-1.5V9M9.75 21V12.75h4.5V21' },
   { id: 'salespersons', label: 'Salespersons', icon: 'M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z', role: 'super_admin' },
   { id: 'field-permissions', label: 'Field Permissions', icon: 'M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z' },
   { id: 'audit-log', label: 'Audit Log', icon: 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z' },
@@ -48,11 +46,11 @@ export default function SettingsPage() {
     queryFn: async () => { const res = await fetch('/api/auth/me'); return res.json(); },
     staleTime: 5 * 60 * 1000,
   });
-  const currentRole = meData?.data?.role;
+  const currentRoles: string[] = meData?.data?.roles ?? (meData?.data?.role ? [meData.data.role] : []);
 
   const visibleNav = useMemo(
-    () => SETTINGS_NAV.filter((item) => !item.role || item.role === currentRole),
-    [currentRole],
+    () => SETTINGS_NAV.filter((item) => !item.role || currentRoles.includes(item.role)),
+    [currentRoles],
   );
   const activeItem =
     visibleNav.find((i) => i.id === activeSection) ?? visibleNav[0] ?? SETTINGS_NAV[0];
@@ -85,6 +83,7 @@ export default function SettingsPage() {
             return (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => setActiveSection(item.id)}
                 aria-current={isActive ? 'page' : undefined}
                 className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${isActive ? 'bg-neutral-100 text-charcoal' : 'text-neutral-500 hover:bg-neutral-50 hover:text-charcoal'}`}
@@ -115,6 +114,7 @@ export default function SettingsPage() {
               return (
                 <button
                   key={item.id}
+                  type="button"
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => setActiveSection(item.id)}
@@ -170,9 +170,8 @@ export default function SettingsPage() {
             <SyncStatusSection />
           </div>
         )}
-        {activeSection === 'pickup-runners' && <PickupRunnersSection />}
-        {activeSection === 'cce' && <CceUsersSection />}
-        {activeSection === 'salespersons' && currentRole === 'super_admin' && <SalespersonsSection />}
+{activeSection === 'cce' && <CceUsersSection />}
+        {activeSection === 'salespersons' && currentRoles.includes('super_admin') && <SalespersonsSection />}
         {activeSection === 'field-permissions' && <FieldPermissionsSection />}
         {activeSection === 'audit-log' && <AuditLogSection />}
       </div>

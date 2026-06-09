@@ -5,6 +5,19 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import SettingsSection from '@/components/settings/SettingsSection';
 import { toast } from '@/components/ui/Toast';
 
+const IMPORT_ITEMS: { id: string; label: string; desc: string; icon: string; endpoint?: string }[] = [
+  {
+    id: 'fleet',
+    label: 'Fleet Listing',
+    desc: 'GBCR vehicles from Maximo (~1,593 active rentals)',
+    icon: 'M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6',
+    endpoint: '/api/imports/fleet-listing/run',
+  },
+  { id: 'domains', label: 'Fleet Sub-modules', desc: '11 domain tables (Accidents, VEP, OBU, etc.)', icon: 'M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z' },
+  { id: 'customers', label: 'GBCR Customers', desc: 'Active rental customers from Maximo (Fabric)', icon: 'M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z', endpoint: '/api/imports/customers/run' },
+  { id: 'detailing', label: 'Detailing List', desc: '663 jobs from GBCR Detailing List Excel', icon: 'M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5' },
+];
+
 /** Bulk import / sync controls (workshop backfill, fleet imports). */
 export default function DataSyncSection() {
   const [syncing, setSyncing] = useState<string | null>(null);
@@ -76,6 +89,7 @@ export default function DataSyncSection() {
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
+              type="button"
               disabled={syncing !== null}
               onClick={runWorkshopBackfill}
               className="h-8 rounded-lg bg-charcoal px-3 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
@@ -83,6 +97,7 @@ export default function DataSyncSection() {
               {syncing === 'workshop-backfill' ? 'Running…' : 'Run Backfill'}
             </button>
             <button
+              type="button"
               disabled={syncing !== null}
               onClick={() => setConfirmWipeOpen(true)}
               className="h-8 rounded-lg border border-red-300 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
@@ -93,19 +108,8 @@ export default function DataSyncSection() {
         </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        {[
-          {
-            id: 'fleet',
-            label: 'Fleet Listing',
-            desc: 'GBCR vehicles from Maximo (~1,593 active rentals)',
-            icon: 'M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.125-.504 1.125-1.125v-3.026a2.999 2.999 0 00-.879-2.121l-2.17-2.17A3 3 0 0014.88 9H13.5m-6 0V6.375c0-.621.504-1.125 1.125-1.125h5.25c.621 0 1.125.504 1.125 1.125V9m-6 0h6',
-            endpoint: '/api/imports/fleet-listing/run',
-          },
-          { id: 'domains', label: 'Fleet Sub-modules', desc: '11 domain tables (Accidents, VEP, OBU, etc.)', icon: 'M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z' },
-          { id: 'customers', label: 'GBCR Customers', desc: 'Active rental customers from Maximo (Fabric)', icon: 'M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z', endpoint: '/api/imports/customers/run' },
-          { id: 'detailing', label: 'Detailing List', desc: '663 jobs from GBCR Detailing List Excel', icon: 'M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5' },
-        ].map((item) => {
-          const endpoint = (item as { endpoint?: string }).endpoint;
+        {IMPORT_ITEMS.map((item) => {
+          const endpoint = item.endpoint;
           const runImport = async () => {
             setSyncing(item.id);
             setResult(null);
@@ -147,6 +151,7 @@ export default function DataSyncSection() {
                 <p className="text-sm font-semibold text-charcoal">{item.label}</p>
                 <p className="text-xs text-neutral-500 mt-0.5">{item.desc}</p>
                 <button
+                  type="button"
                   disabled={syncing !== null}
                   onClick={runImport}
                   className="mt-3 h-8 rounded-lg border border-neutral-200 px-3 text-xs font-medium text-charcoal hover:bg-neutral-50 disabled:opacity-50"

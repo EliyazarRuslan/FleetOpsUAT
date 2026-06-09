@@ -12,6 +12,7 @@ import dagger.assisted.AssistedInject
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.util.UUID
 
@@ -36,11 +37,17 @@ class PhotoUploadWorker @AssistedInject constructor(
         val photoId = runCatching { UUID.fromString(photoIdRaw) }.getOrNull()
             ?: return Result.failure()
 
-        val photo = repository.photosForReport(
-            localReportId = UUID.fromString(
-                inputData.getString(KEY_REPORT_ID) ?: return Result.failure(),
-            ),
-        ).firstOrNull { it.id == photoId } ?: return Result.failure()
+        val localReportId = runCatching {
+            UUID.fromString(inputData.getString(KEY_REPORT_ID) ?: return Result.failure())
+        }.getOrNull() ?: return Result.failure()
+
+        val photo = repository.photosForReport(localReportId)
+            .firstOrNull { it.id == photoId } ?: return Result.failure()
+
+        // Photos enqueue only after the report uploads, so the remote id should
+        // exist; if not yet, retry rather than orphan the photo on the server.
+        val remoteReportId = repository.findReport(localReportId)?.remoteId
+            ?: return Result.retry()
 
         // Already uploaded — idempotent no-op.
         if (photo.status == PhotoSyncStatus.UPLOADED) return Result.success()
@@ -59,8 +66,9 @@ class PhotoUploadWorker @AssistedInject constructor(
             filename = file.name,
             body = file.asRequestBody(mediaType),
         )
+        val reportIdBody = remoteReportId.toRequestBody("text/plain".toMediaTypeOrNull())
 
-        return runCatching { apiService.uploadPhoto(part) }
+        return runCatching { apiService.uploadPhoto(part, reportIdBody) }
             .fold(
                 onSuccess = { response ->
                     val body = response.body()

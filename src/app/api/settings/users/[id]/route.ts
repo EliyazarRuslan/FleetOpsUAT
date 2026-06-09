@@ -6,13 +6,17 @@ import { z } from 'zod';
 const ROLES = [
   'super_admin', 'branch_manager', 'customer_service', 'rental_officer',
   'inspector', 'driver', 'finance', 'recovery_team', 'traffic_controller',
-  'workshop_staff', 'wash_vendor', 'cce',
+  'workshop_staff', 'wash_vendor', 'cce', 'ccr', 'srt', 'sales_exec',
 ] as const;
 
 const updateSchema = z.object({
   role: z.enum(ROLES).optional(),
+  roles: z.array(z.enum(ROLES)).min(1).optional(),
   status: z.enum(['active', 'inactive', 'suspended']).optional(),
   fullName: z.string().min(1).max(100).optional(),
+  firstName: z.string().min(1).max(100).optional(),
+  lastName: z.string().max(100).optional(),
+  email: z.string().email().max(255).optional(),
   phone: z.string().max(20).optional(),
 });
 
@@ -52,7 +56,16 @@ export async function PATCH(
     const req = pool.request().input('id', sql.Int, userId);
     const sets: string[] = ['updated_at = GETDATE()'];
 
-    if (parsed.data.role) {
+    if (parsed.data.roles) {
+      // Multi-role update: set both role (primary) and roles (CSV)
+      const primaryRole = parsed.data.roles[0];
+      const rolesCsv = parsed.data.roles.join(',');
+      req.input('role', sql.VarChar(30), primaryRole);
+      req.input('roles', sql.NVarChar(255), rolesCsv);
+      sets.push('role = @role');
+      sets.push('roles = @roles');
+    } else if (parsed.data.role) {
+      // Legacy single-role update: update role only, leave roles column unchanged
       req.input('role', sql.VarChar(30), parsed.data.role);
       sets.push('role = @role');
     }
@@ -67,6 +80,43 @@ export async function PATCH(
     if (parsed.data.phone !== undefined) {
       req.input('phone', sql.VarChar(20), parsed.data.phone ?? null);
       sets.push('phone = @phone');
+    }
+    if (parsed.data.firstName) {
+      req.input('first_name', sql.NVarChar(100), parsed.data.firstName);
+      sets.push('first_name = @first_name');
+    }
+    if (parsed.data.lastName !== undefined) {
+      req.input('last_name', sql.NVarChar(100), parsed.data.lastName ?? null);
+      sets.push('last_name = @last_name');
+    }
+    // When first/last name provided, recompute full_name (unless fullName was explicitly given)
+    if ((parsed.data.firstName || parsed.data.lastName !== undefined) && !parsed.data.fullName) {
+      // We need to build full_name from whatever was supplied; if only one changes,
+      // we fetch the current values from DB first
+      const currentRow = await pool.request()
+        .input('id_fn', sql.Int, userId)
+        .query('SELECT first_name, last_name FROM users WHERE id = @id_fn');
+      if (currentRow.recordset.length > 0) {
+        const current = currentRow.recordset[0];
+        const resolvedFirst = parsed.data.firstName ?? current.first_name ?? '';
+        const resolvedLast = parsed.data.lastName !== undefined ? parsed.data.lastName : current.last_name ?? '';
+        const computedFullName = [resolvedFirst, resolvedLast].filter(Boolean).join(' ');
+        req.input('computed_full_name', sql.NVarChar(100), computedFullName);
+        sets.push('full_name = @computed_full_name');
+      }
+    }
+    if (parsed.data.email) {
+      const emailLower = parsed.data.email.toLowerCase();
+      // Duplicate email check
+      const dupCheck = await pool.request()
+        .input('dup_email', sql.VarChar(255), emailLower)
+        .input('dup_id', sql.Int, userId)
+        .query('SELECT id FROM users WHERE LOWER(email) = @dup_email AND id <> @dup_id');
+      if (dupCheck.recordset.length > 0) {
+        return NextResponse.json({ success: false, error: 'Email already in use' }, { status: 409 });
+      }
+      req.input('email', sql.VarChar(255), emailLower);
+      sets.push('email = @email');
     }
 
     await req.query(`UPDATE users SET ${sets.join(', ')} WHERE id = @id`);

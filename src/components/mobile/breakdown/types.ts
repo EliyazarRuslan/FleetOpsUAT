@@ -1,0 +1,152 @@
+/**
+ * Shared state shape for the mobile-web Breakdown / Accident report form.
+ *
+ * Mirrors the native Android `BreakdownFormState`
+ * (mobile/.../ui/form/BreakdownFormViewModel.kt) field-for-field. Dates/times
+ * are kept as plain strings (the values yielded by `<input type="date|time">`)
+ * and serialised to the wire shape on submit, exactly like the native form
+ * formats `LocalDate`/`LocalTime` to ISO on submit.
+ */
+
+export interface BreakdownFormState {
+  // ── Breakdown / Accident ──────────────────────────────────────────────
+  activationDate: string; // yyyy-MM-dd ("" = unset)
+  activationTime: string; // HH:mm ("" = unset)
+  callTakenBy: string;
+  jobType: string; // BREAKDOWN | ACCIDENT
+  vehicleNumber: string;
+  model: string;
+  company: string;
+  callerName: string;
+  callerPhone: string;
+  location: string;
+  breakdownDetails: string;
+  remarks: string;
+  replacementNeeded: boolean | null;
+
+  // ── Workshop Information ──────────────────────────────────────────────
+  workshop: string;
+  accidentTo: string;
+  towingVendor: string;
+  towPhone: string;
+
+  // ── Service Info ──────────────────────────────────────────────────────
+  regDate: string; // yyyy-MM-dd ("" = unset)
+  keyPressRemoteOnly: boolean;
+  keyPressManualOnly: boolean;
+  cceCustomer: boolean;
+  dfsFmp: boolean;
+  nextServicingMileage: string; // digits only ("" = unset)
+  obuInstallBy: string;
+  obuNumber: string;
+  vep: boolean;
+  noReplClause: boolean;
+}
+
+/** Keys that block submit until filled (mirrors native `validate`). */
+export type RequiredFieldKey =
+  | 'callTakenBy'
+  | 'jobType'
+  | 'model'
+  | 'company'
+  | 'callerName'
+  | 'callerPhone'
+  | 'location'
+  | 'breakdownDetails'
+  | 'remarks'
+  | 'replacementNeeded';
+
+export type ValidationErrors = Partial<Record<RequiredFieldKey, string>>;
+
+export const INITIAL_BREAKDOWN_STATE: BreakdownFormState = {
+  activationDate: '',
+  activationTime: '',
+  callTakenBy: '',
+  jobType: 'BREAKDOWN',
+  vehicleNumber: '',
+  model: '',
+  company: '',
+  callerName: '',
+  callerPhone: '',
+  location: '',
+  breakdownDetails: '',
+  remarks: '',
+  replacementNeeded: null,
+  workshop: '',
+  accidentTo: '',
+  towingVendor: '',
+  towPhone: '',
+  regDate: '',
+  keyPressRemoteOnly: false,
+  keyPressManualOnly: false,
+  cceCustomer: false,
+  dfsFmp: false,
+  nextServicingMileage: '',
+  obuInstallBy: '',
+  obuNumber: '',
+  vep: false,
+  noReplClause: false,
+};
+
+/**
+ * Validate the required fields. Returns a map of field → message; an empty
+ * object means the form may be submitted. Mirrors native
+ * `BreakdownFormViewModel.validate`.
+ */
+export function validateBreakdown(s: BreakdownFormState): ValidationErrors {
+  const errors: ValidationErrors = {};
+  if (!s.callTakenBy.trim()) errors.callTakenBy = 'Required';
+  if (!s.jobType.trim()) errors.jobType = 'Required';
+  if (!s.model.trim()) errors.model = 'Required';
+  if (!s.company.trim()) errors.company = 'Required';
+  if (!s.callerName.trim()) errors.callerName = 'Required';
+  if (!s.callerPhone.trim()) errors.callerPhone = 'Required';
+  if (!s.location.trim()) errors.location = 'Required';
+  if (!s.breakdownDetails.trim()) errors.breakdownDetails = 'Required';
+  if (!s.remarks.trim()) errors.remarks = 'Required';
+  if (s.replacementNeeded === null) errors.replacementNeeded = 'Required';
+  return errors;
+}
+
+/**
+ * Build the rich 27-field payload the API expects JSON-encoded in `notes`.
+ * Keys are EXACT camelCase mirrors of the native `MobileBreakdownReportRequest`
+ * DTO so the backend importer parses it without a label-mapping step.
+ */
+export function toRichNotes(s: BreakdownFormState, assignmentId: string) {
+  const trimOrNull = (v: string) => {
+    const t = v.trim();
+    return t.length > 0 ? t : null;
+  };
+  const mileage = s.nextServicingMileage.trim();
+  return {
+    assignmentId,
+    activationDate: trimOrNull(s.activationDate),
+    activationTime: trimOrNull(s.activationTime),
+    callTakenBy: s.callTakenBy.trim(),
+    jobType: s.jobType,
+    vehicleNo: trimOrNull(s.vehicleNumber),
+    model: s.model.trim(),
+    company: s.company.trim(),
+    callerName: s.callerName.trim(),
+    callerHp: s.callerPhone.trim(),
+    location: s.location.trim(),
+    breakdownDetails: s.breakdownDetails.trim(),
+    remarks: s.remarks.trim(),
+    needReplacementVehicle: s.replacementNeeded === true,
+    workshop: trimOrNull(s.workshop),
+    accidentTo: trimOrNull(s.accidentTo),
+    towingVendor: trimOrNull(s.towingVendor),
+    towPhone: trimOrNull(s.towPhone),
+    regDate: trimOrNull(s.regDate),
+    keyPressRemoteOnly: s.keyPressRemoteOnly,
+    keyPressManualKeyOnly: s.keyPressManualOnly,
+    cceCustomer: s.cceCustomer,
+    dfsFmp: s.dfsFmp,
+    vep: s.vep,
+    noReplCndTerminationClause: s.noReplClause,
+    nextServicingMileage: mileage ? Number.parseInt(mileage, 10) : null,
+    obuInstallBy: trimOrNull(s.obuInstallBy),
+    obuNumber: trimOrNull(s.obuNumber),
+  };
+}

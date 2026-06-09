@@ -46,15 +46,42 @@ export async function GET(request: NextRequest) {
         vehicle: { select: { vehicleNumber: true, model: true, cceOwner: true } },
         reportedByUser: { select: { fullName: true } },
         assignedToUser: { select: { fullName: true } },
+        // Mobile-submitted breakdown/accident reports (info keyed on the device)
+        // plus their evidence photos, so the recoveries card can surface them.
+        breakdownReports: {
+          orderBy: { submittedAt: 'desc' },
+          include: { photos: { select: { id: true, url: true }, orderBy: { createdAt: 'asc' } } },
+        },
       },
     });
 
-    // Compute time since reported
+    // Compute time since reported + flatten mobile photos / latest mobile report.
     const now = Date.now();
-    const data = cases.map((c) => ({
-      ...c,
-      minutesSinceReport: Math.floor((now - c.reportedAt.getTime()) / 60_000),
-    }));
+    const data = cases.map((c) => {
+      const { breakdownReports, ...rest } = c;
+      const mobilePhotos = breakdownReports.flatMap((r) =>
+        r.photos.map((p) => ({ id: p.id, url: p.url })),
+      );
+      const latest = breakdownReports[0];
+      return {
+        ...rest,
+        minutesSinceReport: Math.floor((now - c.reportedAt.getTime()) / 60_000),
+        mobilePhotos,
+        mobileReport: latest
+          ? {
+              callerName: latest.callerName,
+              callerPhone: latest.callerPhone,
+              breakdownDetails: latest.breakdownDetails,
+              remarks: latest.remarks,
+              workshop: latest.workshop,
+              towingVendor: latest.towingVendor,
+              towPhone: latest.towPhone,
+              jobType: latest.jobType,
+              submittedAt: latest.submittedAt,
+            }
+          : null,
+      };
+    });
 
     return NextResponse.json({ success: true, data });
   } catch {

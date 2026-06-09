@@ -45,7 +45,11 @@ export default function AssignSalesModal({ open, jobId, jobTitle, canListUsers, 
   if (open && !lastOpen) { setLastOpen(true); setSelectedUserId(''); }
   if (!open && lastOpen) { setLastOpen(false); }
 
-  const usersQuery = useQuery<UsersResponse>({
+  const {
+    data: usersData,
+    isError: usersIsError,
+    isSuccess: usersIsSuccess,
+  } = useQuery<UsersResponse>({
     queryKey: ['settings-users'],
     queryFn: async () => {
       const res = await fetch('/api/settings/users');
@@ -58,7 +62,7 @@ export default function AssignSalesModal({ open, jobId, jobTitle, canListUsers, 
     retry: false,
   });
 
-  const salesExecUsers = (usersQuery.data?.data ?? []).filter(
+  const salesExecUsers = (usersData?.data ?? []).filter(
     (u) => u.role === 'sales_exec' && u.status === 'active',
   );
 
@@ -105,7 +109,7 @@ export default function AssignSalesModal({ open, jobId, jobTitle, canListUsers, 
     : null;
 
   // Allowed to list, but request returned 403 → fall back to text input.
-  const useFallback = !canListUsers || usersQuery.isError || (usersQuery.isSuccess && salesExecUsers.length === 0);
+  const useFallback = !canListUsers || usersIsError || (usersIsSuccess && salesExecUsers.length === 0);
 
   return (
     <Modal open={open} onClose={onClose} title="Assign Sales Exec" size="sm">
@@ -134,7 +138,7 @@ export default function AssignSalesModal({ open, jobId, jobTitle, canListUsers, 
               onChange={(e) => setSelectedUserId(e.target.value)}
               placeholder="e.g. 42"
             />
-            {canListUsers && usersQuery.isError && (
+            {canListUsers && usersIsError && (
               <p className="text-xs text-amber-700">
                 Could not load user list — enter the sales exec user ID manually.
               </p>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Modal from '@/components/ui/modal';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -37,18 +37,15 @@ export default function EditFollowUpModal({ followUp, onClose, onSaved }: EditFo
   const isOpen = followUp != null;
   const readOnly = followUp.status !== 'OPEN';
 
-  const [reason, setReason] = useState<Reason>(followUp.reason);
-  const [dueAt, setDueAt] = useState<string>(toLocalDatetime(followUp.due_at));
-  const [notes, setNotes] = useState<string>(followUp.notes ?? '');
+  // Form fields are seeded once from `followUp`. The parent (cce-followups
+  // page) renders this modal with `key={editTarget.id}`, so it fully remounts
+  // when a different follow-up is opened — fresh state without an effect that
+  // syncs state from the `followUp` prop.
+  const [reason, setReason] = useState<Reason>(() => followUp.reason);
+  const [dueAt, setDueAt] = useState<string>(() => toLocalDatetime(followUp.due_at));
+  const [notes, setNotes] = useState<string>(() => followUp.notes ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setReason(followUp.reason);
-    setDueAt(toLocalDatetime(followUp.due_at));
-    setNotes(followUp.notes ?? '');
-    setFormError(null);
-  }, [followUp]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

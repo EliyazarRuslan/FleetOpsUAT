@@ -8,6 +8,45 @@ function makeMessageId(): string {
   return `m-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+const SUGGESTIONS: { prompt: string; hint: string; icon: ReactNode }[] = [
+  {
+    prompt: 'What is our current fleet utilization rate?',
+    hint: 'Snapshot of active vs idle vehicles',
+    icon: (
+      <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 3v18h18M7 15l3-3 4 4 6-7" />
+      </svg>
+    ),
+  },
+  {
+    prompt: 'Which vehicles should we consider decommissioning?',
+    hint: 'Aging or underperforming assets',
+    icon: (
+      <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M10 3h4a1 1 0 011 1v3H9V4a1 1 0 011-1z" />
+      </svg>
+    ),
+  },
+  {
+    prompt: 'How can we reduce maintenance costs?',
+    hint: 'Spend drivers and savings levers',
+    icon: (
+      <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10.325 4.317a1 1 0 011.35 0l1.2 1.1a1 1 0 00.9.24l1.6-.4a1 1 0 011.2.9l.2 1.65a1 1 0 00.55.8l1.45.75a1 1 0 01.4 1.4l-.85 1.4a1 1 0 000 1l.85 1.4a1 1 0 01-.4 1.4l-1.45.75a1 1 0 00-.55.8l-.2 1.65a1 1 0 01-1.2.9l-1.6-.4a1 1 0 00-.9.24l-1.2 1.1a1 1 0 01-1.35 0l-1.2-1.1a1 1 0 00-.9-.24l-1.6.4a1 1 0 01-1.2-.9l-.2-1.65a1 1 0 00-.55-.8L3.4 14.8a1 1 0 01-.4-1.4l.85-1.4a1 1 0 000-1L3 9.6a1 1 0 01.4-1.4l1.45-.75a1 1 0 00.55-.8l.2-1.65a1 1 0 011.2-.9l1.6.4a1 1 0 00.9-.24l1.2-1.1zM12 15a3 3 0 100-6 3 3 0 000 6z" />
+      </svg>
+    ),
+  },
+  {
+    prompt: 'What is the optimal fleet size for current demand?',
+    hint: 'Right-sizing against bookings',
+    icon: (
+      <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
+      </svg>
+    ),
+  },
+];
+
 export default function AIChat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -74,45 +113,6 @@ export default function AIChat() {
     setStreaming(false);
   };
 
-  const suggestions: { prompt: string; hint: string; icon: ReactNode }[] = [
-    {
-      prompt: 'What is our current fleet utilization rate?',
-      hint: 'Snapshot of active vs idle vehicles',
-      icon: (
-        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 3v18h18M7 15l3-3 4 4 6-7" />
-        </svg>
-      ),
-    },
-    {
-      prompt: 'Which vehicles should we consider decommissioning?',
-      hint: 'Aging or underperforming assets',
-      icon: (
-        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M10 3h4a1 1 0 011 1v3H9V4a1 1 0 011-1z" />
-        </svg>
-      ),
-    },
-    {
-      prompt: 'How can we reduce maintenance costs?',
-      hint: 'Spend drivers and savings levers',
-      icon: (
-        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10.325 4.317a1 1 0 011.35 0l1.2 1.1a1 1 0 00.9.24l1.6-.4a1 1 0 011.2.9l.2 1.65a1 1 0 00.55.8l1.45.75a1 1 0 01.4 1.4l-.85 1.4a1 1 0 000 1l.85 1.4a1 1 0 01-.4 1.4l-1.45.75a1 1 0 00-.55.8l-.2 1.65a1 1 0 01-1.2.9l-1.6-.4a1 1 0 00-.9.24l-1.2 1.1a1 1 0 01-1.35 0l-1.2-1.1a1 1 0 00-.9-.24l-1.6.4a1 1 0 01-1.2-.9l-.2-1.65a1 1 0 00-.55-.8L3.4 14.8a1 1 0 01-.4-1.4l.85-1.4a1 1 0 000-1L3 9.6a1 1 0 01.4-1.4l1.45-.75a1 1 0 00.55-.8l.2-1.65a1 1 0 011.2-.9l1.6.4a1 1 0 00.9-.24l1.2-1.1zM12 15a3 3 0 100-6 3 3 0 000 6z" />
-        </svg>
-      ),
-    },
-    {
-      prompt: 'What is the optimal fleet size for current demand?',
-      hint: 'Right-sizing against bookings',
-      icon: (
-        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 10V3L4 14h7v7l9-11h-7z" />
-        </svg>
-      ),
-    },
-  ];
-
   return (
     <div className="flex flex-col flex-1 min-h-0 rounded-xl border border-neutral-200 bg-white px-3 py-4 sm:px-5 sm:py-5 min-h-[420px]">
       <div className="flex-1 overflow-y-auto min-h-0 space-y-4 pb-4">
@@ -128,9 +128,10 @@ export default function AIChat() {
               <p className="text-sm text-neutral-500 mb-6">Pick a prompt to get started, or ask anything below.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-w-xl mx-auto">
-              {suggestions.map(s => (
+              {SUGGESTIONS.map(s => (
                 <button
                   key={s.prompt}
+                  type="button"
                   onClick={() => { setInput(s.prompt); }}
                   className="group flex items-start gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-left hover:border-primary/40 hover:bg-primary-50/40 transition-colors"
                 >
@@ -170,7 +171,7 @@ export default function AIChat() {
             placeholder="Ask about your fleet..."
             className="flex-1 px-4 py-3 text-sm bg-white border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-light"
             disabled={streaming} />
-          <button onClick={handleSend} disabled={streaming || !input.trim()}
+          <button type="button" onClick={handleSend} disabled={streaming || !input.trim()}
             className="interactive px-6 py-3 bg-primary text-charcoal rounded-xl hover:bg-primary-dark disabled:opacity-50">
             Send
           </button>
