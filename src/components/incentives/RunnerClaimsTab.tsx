@@ -541,7 +541,7 @@ function TimelineSection({ t }: { t: ClaimTimeline }) {
 
   items.push({
     tone: 'neutral',
-    title: 'Runner link sent',
+    title: 'CCR/SRT link sent',
     who: t.linkSentByName || t.linkSentByEmail || '—',
     when: t.linkSentAt,
   });

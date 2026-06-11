@@ -15,12 +15,46 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
   const [error, setError] = useState<string>('');
   const [shake, setShake] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // New dispatch tokens have no PIN — attempt token-only verification first
+  // and only show the PIN form if the server answers PIN_REQUIRED (legacy tokens).
+  const [pinRequired, setPinRequired] = useState(false);
   const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
 
   useEffect(() => {
-    // Focus first input on mount for fastest entry on mobile.
-    inputsRef.current[0]?.focus();
-  }, []);
+    let cancelled = false;
+
+    async function attemptTokenOnlyVerify(): Promise<void> {
+      try {
+        const res = await fetch(`/api/runner/${encodeURIComponent(token)}/verify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({}),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (res.ok && data?.success) {
+          onVerified();
+          return;
+        }
+        // Legacy token (or any other failure): fall back to the PIN form.
+        setPinRequired(true);
+      } catch {
+        if (!cancelled) setPinRequired(true);
+      }
+    }
+
+    void attemptTokenOnlyVerify();
+    return () => {
+      cancelled = true;
+    };
+    // onVerified is provided by the page and stable for the life of the gate.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  useEffect(() => {
+    // Focus first input once the PIN form is shown for fastest entry on mobile.
+    if (pinRequired) inputsRef.current[0]?.focus();
+  }, [pinRequired]);
 
   function setDigitAt(index: number, value: string): void {
     const sanitized = value.replace(/\D/g, '');
@@ -130,6 +164,22 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
   }
 
   const pinFilled = digits.every((d) => d !== '');
+
+  if (!pinRequired) {
+    // Token-only verification attempt in flight — no PIN screen unless needed.
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center px-5 py-10 sm:px-8">
+        <div className="text-center">
+          <p className="font-display text-[11px] font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
+            Goldbell · Fleet Ops
+          </p>
+          <p className="mt-3 text-sm text-neutral-500" role="status">
+            Opening task…
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-[100dvh] flex-col px-5 py-10 sm:px-8">

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { requireRole, AuthError, hashPassword } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { db } from '@/server/db';
 import { z } from 'zod';
 import { parseRolesCsv } from '@/types/auth';
 
@@ -10,6 +11,9 @@ const ROLES = [
   'inspector', 'driver', 'finance', 'recovery_team', 'traffic_controller',
   'workshop_staff', 'wash_vendor', 'cce', 'ccr', 'srt', 'sales_exec',
 ] as const;
+
+// Roles that also need a mobile app (mobile_users) account
+const FIELD_ROLES: readonly string[] = ['ccr', 'srt', 'driver', 'recovery_team', 'inspector'];
 
 export async function GET(request: NextRequest) {
   try {
@@ -105,11 +109,38 @@ export async function POST(request: NextRequest) {
         VALUES (@email, @first_name, @last_name, @full_name, @phone, @role, @roles, @password_hash, @pin_hash, @status, @must_change_password, GETDATE(), GETDATE())
       `);
 
+    // Field roles also get a mobile app account (same credentials — both are bcryptjs hashes).
+    // Web user is already committed; never fail the request on mobile sync errors.
+    if (roles.some((r) => FIELD_ROLES.includes(r))) {
+      try {
+        await db.mobileUser.upsert({
+          where: { email: email.toLowerCase() },
+          update: {
+            passwordHash,
+            fullName,
+            phone: phone ?? null,
+            active: true,
+          },
+          create: {
+            email: email.toLowerCase(),
+            passwordHash,
+            fullName,
+            phone: phone ?? null,
+            role: 'FIELD_OFFICER',
+            active: true,
+          },
+        });
+      } catch (mobileError) {
+        console.error('[settings/users] mobile user sync failed (web user created):', mobileError);
+      }
+    }
+
     return NextResponse.json({ success: true }, { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
     }
+    console.error('[settings/users] create failed:', error);
     return NextResponse.json({ success: false, error: 'Failed to create user' }, { status: 500 });
   }
 }

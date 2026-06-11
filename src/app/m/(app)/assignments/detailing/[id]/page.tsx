@@ -7,7 +7,6 @@ import MobileCheckInGate from '@/components/mobile/MobileCheckInGate';
 import MobilePhotoPicker, { type PickedPhoto } from '@/components/mobile/MobilePhotoPicker';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
 import Spinner from '@/components/ui/spinner';
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
@@ -54,6 +53,52 @@ function todayIso(): string {
 }
 
 /**
+ * Hydrate job types from the persisted value. Existing rows store a single
+ * value ("Servicing"); multi-select rows store a CSV ("Servicing,Other").
+ * Always returns at least one entry so the first select row renders.
+ */
+function splitJobTypes(raw: string | null | undefined): string[] {
+  const parts = (raw ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return parts.length > 0 ? parts : [''];
+}
+
+/**
+ * Restore a saved mid-job draft onto the form. Only known FormState keys with
+ * the right runtime type are applied — anything else in the stored JSON is
+ * ignored. Linkage keys are excluded so a draft can never repoint the form at
+ * a different job.
+ */
+function hydrateDraft(draft: Record<string, unknown> | null | undefined): Partial<FormState> {
+  if (!draft) return {};
+  const out: Partial<FormState> = {};
+  const stringKeys: (keyof FormState)[] = [
+    'detailNo', 'jobPic', 'reference', 'vehicleNumber', 'vehicleModel',
+    'replacementVehicle', 'replacementVehicleModel', 'obuNumber', 'fuelType',
+    'company', 'userName', 'contactNumber', 'detailDate', 'startTime',
+    'timeSlot', 'addressOfDetail', 'numberOfDetail', 'totalTripAllowance',
+    'remarks',
+  ];
+  for (const key of stringKeys) {
+    const v = draft[key];
+    if (typeof v === 'string') (out as Record<string, unknown>)[key] = v;
+  }
+  const boolKeys: (keyof FormState)[] = ['claim12', 'claim25', 'claim40'];
+  for (const key of boolKeys) {
+    const v = draft[key];
+    if (typeof v === 'boolean') (out as Record<string, unknown>)[key] = v;
+  }
+  const jobTypes = draft.purposeOfDetail;
+  if (Array.isArray(jobTypes) && jobTypes.every((v) => typeof v === 'string')) {
+    const cleaned = (jobTypes as string[]).map((s) => s.trim()).filter(Boolean);
+    out.purposeOfDetail = cleaned.length > 0 ? cleaned : [''];
+  }
+  return out;
+}
+
+/**
  * Upload detailing photos without a report id — POST multipart to
  * /api/mobile/photos with only the `photo` field, collect public URLs.
  */
@@ -86,7 +131,8 @@ interface FormState {
   dispatchId: string;
   // Job
   detailNo: string;
-  purposeOfDetail: string;
+  /** Job types — one entry per select row; persisted as a CSV string. */
+  purposeOfDetail: string[];
   jobPic: string;
   reference: string;
   // Vehicle
@@ -119,7 +165,7 @@ const EMPTY_FORM: FormState = {
   detailingJobId: '',
   dispatchId: '',
   detailNo: '',
-  purposeOfDetail: '',
+  purposeOfDetail: [''],
   jobPic: '',
   reference: '',
   vehicleNumber: '',
@@ -166,14 +212,23 @@ export default function DetailingFormPage() {
   // Stable client report id for idempotent retry — generated once on mount.
   const [clientReportId] = useState<string>(() => genId());
 
-  const [checkedIn, setCheckedIn] = useState(false);
+  const [showPinGate, setShowPinGate] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [prefillLoading, setPrefillLoading] = useState(true);
   const [prefillError, setPrefillError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
+  const [savedPhotoUrls, setSavedPhotoUrls] = useState<string[]>([]);
+  const [attendedBy, setAttendedBy] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof FormState, string>>>({});
+  // Completed jobs render read-only — no check-in gate, no Save/Submit.
+  const [isCompleted, setIsCompleted] = useState(false);
+  const [reopenStatus, setReopenStatus] = useState<string | null>(null);
+  const [reopening, setReopening] = useState(false);
 
   // ── Prefill from assignments ───────────────────────────────────────────────
 
@@ -186,14 +241,29 @@ export default function DetailingFormPage() {
     setPrefillError('');
     try {
       const assignments = await mobileApi.get<AssignmentCard[]>('/api/mobile/assignments');
-      const card = assignments.find(
+      let card = assignments.find(
         (a): a is DetailingCard => a.type === 'DETAILING' && a.id === assignmentId,
       );
+      if (!card) {
+        // Not in the active queue — the job may already be completed.
+        try {
+          const completed = await mobileApi.get<AssignmentCard[]>(
+            '/api/mobile/assignments?completed=1',
+          );
+          card = completed.find(
+            (a): a is DetailingCard => a.type === 'DETAILING' && a.id === assignmentId,
+          );
+        } catch {
+          // Completed lookup is best-effort — fall through to not-found handling.
+        }
+      }
       if (!card) {
         setPrefillError('Assignment not found in queue. You can still fill the form manually.');
         setPrefillLoading(false);
         return;
       }
+      setIsCompleted(card.status === 'COMPLETED');
+      setReopenStatus(card.reopenStatus ?? null);
       setForm((prev) => ({
         ...prev,
         detailingJobId: card.id,
@@ -202,7 +272,7 @@ export default function DetailingFormPage() {
         vehicleNumber: card.vehicleNumber ?? '',
         vehicleModel: card.vehicleModel ?? '',
         addressOfDetail: card.addressOfDetail ?? '',
-        purposeOfDetail: card.purposeOfDetail ?? '',
+        purposeOfDetail: splitJobTypes(card.purposeOfDetail),
         jobPic: card.jobPic ?? '',
         replacementVehicle: card.replacementVehicle ?? '',
         replacementVehicleModel: card.replacementVehicleModel ?? '',
@@ -215,7 +285,12 @@ export default function DetailingFormPage() {
         company: card.company ?? '',
         remarks: card.remarks ?? '',
         detailDate: card.detailDate ? card.detailDate.slice(0, 10) : todayIso(),
+        // A saved mid-job draft restores the exact form state — it wins over
+        // the job-card values for every field it carries.
+        ...hydrateDraft(card.draft),
       }));
+      setSavedPhotoUrls(card.photoUrls ?? []);
+      setAttendedBy(card.attendedBy ?? null);
     } catch (err) {
       setPrefillError(
         err instanceof MobileApiError
@@ -240,6 +315,50 @@ export default function DetailingFormPage() {
     }
   }
 
+  // ── Job type rows ─────────────────────────────────────────────────────────
+
+  function setJobTypeAt(index: number, value: string) {
+    setForm((prev) => ({
+      ...prev,
+      purposeOfDetail: prev.purposeOfDetail.map((v, i) => (i === index ? value : v)),
+    }));
+  }
+
+  function addJobTypeRow() {
+    setForm((prev) => ({
+      ...prev,
+      purposeOfDetail: [...prev.purposeOfDetail, ''],
+    }));
+  }
+
+  function removeJobTypeRow(index: number) {
+    setForm((prev) => {
+      const next = prev.purposeOfDetail.filter((_, i) => i !== index);
+      return { ...prev, purposeOfDetail: next.length > 0 ? next : [''] };
+    });
+  }
+
+  /**
+   * Options for a given row — already-chosen values in OTHER rows are
+   * filtered out so duplicates can't be selected. A legacy/free-form value
+   * not present in JOB_TYPE_OPTIONS is kept so hydrated rows still display.
+   */
+  function jobTypeOptionsFor(index: number): typeof JOB_TYPE_OPTIONS {
+    const chosenElsewhere = new Set(
+      form.purposeOfDetail.filter((v, i) => i !== index && v),
+    );
+    const options = JOB_TYPE_OPTIONS.filter((opt) => !chosenElsewhere.has(opt.value));
+    const current = form.purposeOfDetail[index];
+    if (current && !options.some((opt) => opt.value === current)) {
+      return [{ label: current, value: current }, ...options];
+    }
+    return options;
+  }
+
+  const canAddJobType =
+    form.purposeOfDetail.length < JOB_TYPE_OPTIONS.length &&
+    form.purposeOfDetail.every((v) => v !== '');
+
   // ── Validation ────────────────────────────────────────────────────────────
 
   function validate(): boolean {
@@ -252,8 +371,121 @@ export default function DetailingFormPage() {
 
   // ── Submit ─────────────────────────────────────────────────────────────────
 
+  // Start: check in (tracker events + Pick Up By) AND stamp this CCR/SRT as
+  // the job's attender. Viewing a job records nothing — only Start does.
+  async function doStart() {
+    const res = await mobileApi.post<{ attendedBy: string }>(
+      `/api/mobile/assignments/${assignmentId}/start`,
+      {},
+    );
+    setAttendedBy(res.attendedBy);
+  }
+
+  async function handleStart() {
+    if (starting) return;
+    setSubmitError('');
+    setStarting(true);
+    try {
+      // Check-in first — appends the "Checked in:" tracker events and stamps
+      // pick_up_by. Unverified accounts get the one-time PIN gate.
+      await mobileApi.post(`/api/mobile/assignments/${assignmentId}/check-in`, {});
+      await doStart();
+    } catch (err) {
+      if (err instanceof MobileApiError && err.message === 'PIN required') {
+        setShowPinGate(true);
+      } else {
+        setSubmitError(
+          err instanceof MobileApiError ? err.message : 'Failed to start. Please try again.',
+        );
+      }
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  // Reopen: request approval to reopen a completed job — flips the footer to
+  // the amber PENDING APPROVAL state once the request is accepted.
+  async function handleReopen() {
+    if (reopening) return;
+    setSubmitError('');
+    setReopening(true);
+    try {
+      await mobileApi.post<{ reopenStatus: string }>(
+        `/api/mobile/assignments/${assignmentId}/reopen`,
+        {},
+      );
+      setReopenStatus('PENDING');
+    } catch (err) {
+      setSubmitError(
+        err instanceof MobileApiError
+          ? err.message
+          : 'Failed to request reopen. Please try again.',
+      );
+    } finally {
+      setReopening(false);
+    }
+  }
+
+  // Mid-job save: jobs that can't be completed today — persist the remarks
+  // back to fc_detailing_jobs so the Command Center planner reflects them.
+  async function handleSave() {
+    if (isCompleted || saving || submitting) return;
+    setSubmitError('');
+    setSaving(true);
+    try {
+      const token = getMobileToken();
+
+      // Upload any pending photos so a mid-job save persists them too.
+      let photoUrls: string[] = [];
+      if (photos.length > 0 && token) {
+        photoUrls = await uploadDetailingPhotos(photos, token);
+      }
+
+      // Sync planner-visible fields to their job columns + persist the FULL
+      // form state as a draft so reopening the job restores everything.
+      const purposeOfDetailCsv = Array.from(
+        new Set(form.purposeOfDetail.map((v) => v.trim()).filter(Boolean)),
+      ).join(',');
+      // Exclude linkage ids from the draft — they must come from the card.
+      const draftFields: Record<string, unknown> = { ...form };
+      delete draftFields.detailingJobId;
+      delete draftFields.dispatchId;
+      await mobileApi.post(`/api/mobile/assignments/${assignmentId}/save`, {
+        remarks: form.remarks,
+        purposeOfDetail: purposeOfDetailCsv,
+        detailNo: form.detailNo,
+        vehicleNumber: form.vehicleNumber,
+        vehicleModel: form.vehicleModel,
+        addressOfDetail: form.addressOfDetail,
+        jobPic: form.jobPic,
+        replacementVehicle: form.replacementVehicle,
+        replacementVehicleModel: form.replacementVehicleModel,
+        startTime: form.startTime,
+        timeSlot: form.timeSlot,
+        company: form.company,
+        draft: draftFields,
+        ...(photoUrls.length > 0 ? { photoUrls } : {}),
+      });
+      // Clear uploaded photos so re-saving doesn't duplicate uploads; show
+      // them in the saved-attachments strip instead.
+      if (photoUrls.length > 0) {
+        setSavedPhotoUrls((prev) => Array.from(new Set([...prev, ...photoUrls])));
+        setPhotos([]);
+      }
+      setSavedFlash(true);
+      setTimeout(() => setSavedFlash(false), 2500);
+    } catch (err) {
+      setSubmitError(
+        err instanceof MobileApiError ? err.message : 'Save failed. Please try again.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isCompleted) return;
     if (submitting) return;
     if (!validate()) return;
 
@@ -280,6 +512,12 @@ export default function DetailingFormPage() {
         ? parseInt(form.totalTripAllowance, 10)
         : undefined;
 
+      // Persist multi-select job types as a CSV string ("Servicing,Other") —
+      // backward compatible with single-value rows.
+      const purposeOfDetail = Array.from(
+        new Set(form.purposeOfDetail.map((v) => v.trim()).filter(Boolean)),
+      ).join(',');
+
       await mobileApi.post('/api/mobile/detailing-reports', {
         clientReportId,
         detailingJobId: form.detailingJobId || undefined,
@@ -288,7 +526,7 @@ export default function DetailingFormPage() {
         vehicleNumber: form.vehicleNumber || undefined,
         vehicleModel: form.vehicleModel || undefined,
         addressOfDetail: form.addressOfDetail || undefined,
-        purposeOfDetail: form.purposeOfDetail || undefined,
+        purposeOfDetail: purposeOfDetail || undefined,
         jobPic: form.jobPic || undefined,
         replacementVehicle: form.replacementVehicle || undefined,
         replacementVehicleModel: form.replacementVehicleModel || undefined,
@@ -355,9 +593,10 @@ export default function DetailingFormPage() {
     );
   }
 
-  // ── Check-in gate ───────────────────────────────────────────────────────────
+  // ── One-time PIN gate — only when Start is pressed by an unverified
+  // account. Plain viewing never checks in / never touches the tracker.
 
-  if (!checkedIn) {
+  if (showPinGate) {
     return (
       <div className="flex flex-1 flex-col">
         <MobileHeader
@@ -368,7 +607,14 @@ export default function DetailingFormPage() {
         <MobileCheckInGate
           jobId={assignmentId}
           jobLabel={form.vehicleNumber || undefined}
-          onCheckedIn={() => setCheckedIn(true)}
+          onCheckedIn={() => {
+            setShowPinGate(false);
+            void doStart().catch((err) =>
+              setSubmitError(
+                err instanceof MobileApiError ? err.message : 'Failed to start. Please try again.',
+              ),
+            );
+          }}
         />
       </div>
     );
@@ -400,32 +646,109 @@ export default function DetailingFormPage() {
 
           {/* ── Job ──────────────────────────────────────────────── */}
           <SectionHeader title="Job" />
+          {(attendedBy || !isCompleted) && (
+            <div className="mb-4">
+              {attendedBy ? (
+                <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2.5">
+                  <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
+                  <p className="text-sm font-medium text-emerald-800">
+                    Attended by {attendedBy}
+                  </p>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  size="lg"
+                  loading={starting}
+                  disabled={starting || submitting || saving}
+                  className="w-full"
+                  onClick={handleStart}
+                >
+                  {starting ? 'Starting…' : 'Start'}
+                </Button>
+              )}
+            </div>
+          )}
           <div className="flex flex-col gap-4">
             <Input
               label="Detail No."
               inputSize="lg"
               value={form.detailNo}
               onChange={(e) => set('detailNo', e.target.value)}
+              readOnly={isCompleted}
               placeholder="e.g. D-2401"
             />
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="purposeOfDetail" className="label-th">Job Type</label>
-              <select
-                id="purposeOfDetail"
-                value={form.purposeOfDetail}
-                onChange={(e) => set('purposeOfDetail', e.target.value)}
-                className={cn(
-                  'h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
-                  'appearance-none transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
-                )}
-              >
-                <option value="">Select job type…</option>
-                {JOB_TYPE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
+              <label htmlFor="purposeOfDetail-0" className="label-th">Job Type</label>
+              {form.purposeOfDetail.map((value, index) => (
+                <div key={index} className="flex items-center gap-2">
+                  <select
+                    id={`purposeOfDetail-${index}`}
+                    aria-label={index === 0 ? undefined : `Job type ${index + 1}`}
+                    value={value}
+                    onChange={(e) => setJobTypeAt(index, e.target.value)}
+                    disabled={isCompleted}
+                    className={cn(
+                      'h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
+                      'appearance-none transition-colors',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+                      isCompleted && 'bg-neutral-50 text-neutral-600',
+                    )}
+                  >
+                    <option value="">Select job type…</option>
+                    {jobTypeOptionsFor(index).map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                  {index > 0 && !isCompleted && (
+                    <button
+                      type="button"
+                      onClick={() => removeJobTypeRow(index)}
+                      aria-label={`Remove job type ${index + 1}`}
+                      className={cn(
+                        'flex size-10 shrink-0 items-center justify-center rounded-lg border border-neutral-200',
+                        'text-neutral-500 transition-colors hover:bg-red-50 hover:text-red-600',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+                      )}
+                    >
+                      <svg
+                        className="size-5"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                        aria-hidden
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M20 12H4" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+              ))}
+              {canAddJobType && !isCompleted && (
+                <button
+                  type="button"
+                  onClick={addJobTypeRow}
+                  className={cn(
+                    'flex items-center gap-1.5 self-start py-1 text-sm font-medium',
+                    'text-[var(--color-primary-dark)] transition-colors hover:text-[var(--color-primary)]',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1 rounded',
+                  )}
+                >
+                  <svg
+                    className="size-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    aria-hidden
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                  </svg>
+                  Add job type
+                </button>
+              )}
             </div>
 
             <Input
@@ -433,6 +756,7 @@ export default function DetailingFormPage() {
               inputSize="lg"
               value={form.jobPic}
               onChange={(e) => set('jobPic', e.target.value)}
+              readOnly={isCompleted}
               placeholder="Person in charge"
               error={fieldErrors.jobPic}
               required
@@ -443,6 +767,7 @@ export default function DetailingFormPage() {
               inputSize="lg"
               value={form.reference}
               onChange={(e) => set('reference', e.target.value)}
+              readOnly={isCompleted}
               placeholder="e.g. WO-12345"
             />
           </div>
@@ -455,6 +780,7 @@ export default function DetailingFormPage() {
               inputSize="lg"
               value={form.vehicleNumber}
               onChange={(e) => set('vehicleNumber', e.target.value)}
+              readOnly={isCompleted}
               placeholder="e.g. SGP1234A"
               error={fieldErrors.vehicleNumber}
               required
@@ -465,6 +791,7 @@ export default function DetailingFormPage() {
               inputSize="lg"
               value={form.vehicleModel}
               onChange={(e) => set('vehicleModel', e.target.value)}
+              readOnly={isCompleted}
               placeholder="e.g. Toyota Vios"
             />
 
@@ -473,6 +800,7 @@ export default function DetailingFormPage() {
               inputSize="lg"
               value={form.replacementVehicle}
               onChange={(e) => set('replacementVehicle', e.target.value)}
+              readOnly={isCompleted}
               placeholder="e.g. SGP5678B"
             />
 
@@ -481,6 +809,7 @@ export default function DetailingFormPage() {
               inputSize="lg"
               value={form.replacementVehicleModel}
               onChange={(e) => set('replacementVehicleModel', e.target.value)}
+              readOnly={isCompleted}
               placeholder="e.g. Honda Jazz"
             />
 
@@ -491,6 +820,7 @@ export default function DetailingFormPage() {
               inputMode="numeric"
               value={form.obuNumber}
               onChange={(e) => set('obuNumber', e.target.value)}
+              readOnly={isCompleted}
               placeholder="On-board unit number"
             />
 
@@ -500,10 +830,12 @@ export default function DetailingFormPage() {
                 id="fuelType"
                 value={form.fuelType}
                 onChange={(e) => set('fuelType', e.target.value)}
+                disabled={isCompleted}
                 className={cn(
                   'h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
                   'appearance-none transition-colors',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+                  isCompleted && 'bg-neutral-50 text-neutral-600',
                 )}
               >
                 <option value="">Select fuel type…</option>
@@ -522,14 +854,15 @@ export default function DetailingFormPage() {
               inputSize="lg"
               value={form.company}
               onChange={(e) => set('company', e.target.value)}
+              readOnly={isCompleted}
               placeholder="Company name"
             />
 
             <Input
-              label="User Name"
+              label="Customer Name"
               inputSize="lg"
               value={form.userName}
-              onChange={(e) => set('userName', e.target.value)}
+              readOnly
               placeholder="Customer name"
             />
 
@@ -539,7 +872,7 @@ export default function DetailingFormPage() {
               type="tel"
               inputMode="tel"
               value={form.contactNumber}
-              onChange={(e) => set('contactNumber', e.target.value)}
+              readOnly
               placeholder="+65 9XXX XXXX"
             />
           </div>
@@ -553,6 +886,8 @@ export default function DetailingFormPage() {
               type="date"
               value={form.detailDate}
               onChange={(e) => set('detailDate', e.target.value)}
+              readOnly={isCompleted}
+              disabled={isCompleted}
             />
 
             <Input
@@ -561,6 +896,8 @@ export default function DetailingFormPage() {
               type="time"
               value={form.startTime}
               onChange={(e) => set('startTime', e.target.value)}
+              readOnly={isCompleted}
+              disabled={isCompleted}
             />
 
             <div className="flex flex-col gap-1.5">
@@ -569,10 +906,12 @@ export default function DetailingFormPage() {
                 id="timeSlot"
                 value={form.timeSlot}
                 onChange={(e) => set('timeSlot', e.target.value)}
+                disabled={isCompleted}
                 className={cn(
                   'h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
                   'appearance-none transition-colors',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+                  isCompleted && 'bg-neutral-50 text-neutral-600',
                 )}
               >
                 <option value="">Select time slot…</option>
@@ -587,6 +926,7 @@ export default function DetailingFormPage() {
               inputSize="lg"
               value={form.addressOfDetail}
               onChange={(e) => set('addressOfDetail', e.target.value)}
+              readOnly={isCompleted}
               placeholder="Detailing location"
             />
           </div>
@@ -600,10 +940,12 @@ export default function DetailingFormPage() {
                 id="numberOfDetail"
                 value={form.numberOfDetail}
                 onChange={(e) => set('numberOfDetail', e.target.value)}
+                disabled={isCompleted}
                 className={cn(
                   'h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
                   'appearance-none transition-colors',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+                  isCompleted && 'bg-neutral-50 text-neutral-600',
                 )}
               >
                 {NUM_DETAIL_OPTIONS.map((opt) => (
@@ -623,12 +965,16 @@ export default function DetailingFormPage() {
                 ].map(({ key, label }) => (
                   <label
                     key={key}
-                    className="flex cursor-pointer items-center gap-2 select-none"
+                    className={cn(
+                      'flex items-center gap-2 select-none',
+                      isCompleted ? 'cursor-default' : 'cursor-pointer',
+                    )}
                   >
                     <input
                       type="checkbox"
                       checked={form[key]}
                       onChange={(e) => set(key, e.target.checked)}
+                      disabled={isCompleted}
                       className={cn(
                         'size-5 rounded border-neutral-300 text-[var(--color-primary)]',
                         'focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-1',
@@ -648,6 +994,7 @@ export default function DetailingFormPage() {
               min="0"
               value={form.totalTripAllowance}
               onChange={(e) => set('totalTripAllowance', e.target.value.replace(/[^0-9]/g, ''))}
+              readOnly={isCompleted}
               placeholder="e.g. 50"
             />
           </div>
@@ -659,17 +1006,46 @@ export default function DetailingFormPage() {
             rows={4}
             value={form.remarks}
             onChange={(e) => set('remarks', e.target.value)}
+            readOnly={isCompleted}
             placeholder="Any additional notes…"
           />
 
           {/* ── Photos ───────────────────────────────────────────── */}
           <SectionHeader title="Photos" />
-          <MobilePhotoPicker
-            label="Detailing Photos"
-            value={photos}
-            onChange={setPhotos}
-            disabled={submitting}
-          />
+          {savedPhotoUrls.length > 0 && (
+            <div className="mb-3">
+              <p className="mb-1.5 text-xs font-medium text-neutral-500">
+                Saved photos · {savedPhotoUrls.length}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {savedPhotoUrls.map((url, i) => (
+                  <a
+                    key={url}
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block size-16 overflow-hidden rounded-lg border border-neutral-200"
+                    aria-label={`Open saved photo ${i + 1}`}
+                  >
+                    {/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded photo thumbnail */}
+                    {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded photo; fixed-size thumbnail */}
+                    <img src={url} alt={`Saved photo ${i + 1}`} className="size-full object-cover" loading="lazy" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+          {!isCompleted && (
+            <MobilePhotoPicker
+              label="Detailing Photos"
+              value={photos}
+              onChange={setPhotos}
+              disabled={submitting || saving}
+            />
+          )}
+          {isCompleted && savedPhotoUrls.length === 0 && (
+            <p className="text-sm text-neutral-500">No photos attached.</p>
+          )}
 
           {/* Spacer so content isn't hidden under sticky footer */}
           <div className="h-4" />
@@ -683,16 +1059,53 @@ export default function DetailingFormPage() {
             {submitError}
           </p>
         )}
-        <Button
-          type="submit"
-          size="lg"
-          loading={submitting}
-          disabled={submitting}
-          className="w-full"
-          onClick={handleSubmit}
-        >
-          {submitting ? 'Submitting…' : 'Submit Detailing Report'}
-        </Button>
+        {isCompleted ? (
+          reopenStatus === 'PENDING' ? (
+            // Amber banner — reopen request awaiting approval (matches the
+            // warning Button tokens, kept readable at full opacity).
+            <div
+              role="status"
+              className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-lg border border-[#FDE68A] bg-[#FFFBEB] text-sm font-semibold uppercase tracking-[0.06em] text-[#92400E]"
+            >
+              Pending Approval
+            </div>
+          ) : (
+            <Button
+              type="button"
+              size="lg"
+              loading={reopening}
+              disabled={reopening}
+              className="w-full font-semibold uppercase tracking-[0.06em]"
+              onClick={handleReopen}
+            >
+              {reopening ? 'Requesting…' : 'Reopen Job'}
+            </Button>
+          )
+        ) : (
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="lg"
+              variant="secondary"
+              loading={saving}
+              disabled={saving || submitting}
+              className="flex-1"
+              onClick={handleSave}
+            >
+              {saving ? 'Saving…' : savedFlash ? 'Saved ✓' : 'Save'}
+            </Button>
+            <Button
+              type="submit"
+              size="lg"
+              loading={submitting}
+              disabled={submitting || saving}
+              className="flex-[2]"
+              onClick={handleSubmit}
+            >
+              {submitting ? 'Submitting…' : 'Submit Detailing Report'}
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

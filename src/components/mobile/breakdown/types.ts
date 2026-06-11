@@ -49,8 +49,6 @@ export type RequiredFieldKey =
   | 'jobType'
   | 'model'
   | 'company'
-  | 'callerName'
-  | 'callerPhone'
   | 'location'
   | 'breakdownDetails'
   | 'remarks'
@@ -99,8 +97,9 @@ export function validateBreakdown(s: BreakdownFormState): ValidationErrors {
   if (!s.jobType.trim()) errors.jobType = 'Required';
   if (!s.model.trim()) errors.model = 'Required';
   if (!s.company.trim()) errors.company = 'Required';
-  if (!s.callerName.trim()) errors.callerName = 'Required';
-  if (!s.callerPhone.trim()) errors.callerPhone = 'Required';
+  // callerName / callerPhone are intentionally NOT validated: they are
+  // read-only customer fields prefilled from the assignment card, so an
+  // empty prefill must not block submission.
   if (!s.location.trim()) errors.location = 'Required';
   if (!s.breakdownDetails.trim()) errors.breakdownDetails = 'Required';
   if (!s.remarks.trim()) errors.remarks = 'Required';

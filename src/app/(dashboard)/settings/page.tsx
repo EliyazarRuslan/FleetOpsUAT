@@ -6,6 +6,7 @@ import PageHeader from '@/components/ui/PageHeader';
 
 import type { MeResponse } from './_lib/types';
 import UsersSection from './_components/UsersSection';
+import CcrSrtSection from './_components/CcrSrtSection';
 import ModuleAccessSection from './_components/ModuleAccessSection';
 import SystemSection from './_components/SystemSection';
 import DataSyncSection from './_components/DataSyncSection';
@@ -25,6 +26,7 @@ interface SettingsNavItem {
 
 const SETTINGS_NAV: SettingsNavItem[] = [
   { id: 'users', label: 'Users', icon: 'M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z' },
+  { id: 'ccr-srt', label: 'CCR/SRT', icon: 'M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3' },
   { id: 'module-access', label: 'Module Access', icon: 'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z' },
   { id: 'system', label: 'System Info', icon: 'M11.42 15.17l-5.384-3.1A2 2 0 003 14.07V17a2 2 0 002 2h14a2 2 0 002-2v-2.93a2 2 0 00-3.036-2l-5.384 3.1a2 2 0 01-2.16 0z' },
   { id: 'data-sync', label: 'Data Sync', icon: 'M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182' },
@@ -162,6 +164,7 @@ export default function SettingsPage() {
       {/* Content area */}
       <div className="flex-1 min-w-0 p-4 sm:p-6 lg:pt-6 lg:overflow-y-auto">
         {activeSection === 'users' && <UsersSection />}
+        {activeSection === 'ccr-srt' && <CcrSrtSection />}
         {activeSection === 'module-access' && <ModuleAccessSection />}
         {activeSection === 'system' && <SystemSection />}
         {activeSection === 'data-sync' && (

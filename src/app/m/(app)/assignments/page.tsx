@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
@@ -10,7 +10,17 @@ import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth';
+import { cn } from '@/lib/utils';
 import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+
+type AssignmentTab = 'active' | 'completed';
+
+const TABS: { value: AssignmentTab; label: string }[] = [
+  { value: 'active', label: 'Active' },
+  { value: 'completed', label: 'Completed' },
+];
 
 /**
  * Assignments list screen — mobile-web console.
@@ -25,6 +35,7 @@ import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
 export default function AssignmentsPage() {
   const router = useRouter();
   const { logout } = useMobileAuth();
+  const [tab, setTab] = useState<AssignmentTab>('active');
 
   const {
     data: assignments,
@@ -34,9 +45,14 @@ export default function AssignmentsPage() {
     error,
     refetch,
   } = useQuery<AssignmentCardType[], Error>({
-    queryKey: ['mobile-assignments'],
+    queryKey: tab === 'active' ? ['mobile-assignments'] : ['mobile-assignments', 'completed'],
     queryFn: ({ signal }) =>
-      mobileApi.get<AssignmentCardType[]>('/api/mobile/assignments', signal),
+      mobileApi.get<AssignmentCardType[]>(
+        tab === 'active'
+          ? '/api/mobile/assignments'
+          : '/api/mobile/assignments?completed=1',
+        signal,
+      ),
     staleTime: 30_000,
     retry: (count, err) => {
       // Don't retry 401 — the session is gone; redirect to login instead.
@@ -96,6 +112,37 @@ export default function AssignmentsPage() {
         </div>
       )}
 
+      {/* ── Active / Completed tabs (segmented control) ───────────────── */}
+      <div className="px-4 pt-3">
+        <div
+          role="tablist"
+          aria-label="Assignment status"
+          className="flex rounded-xl border border-[var(--color-warm-border)] bg-[#FDFBF8] p-1"
+        >
+          {TABS.map(({ value, label }) => {
+            const active = tab === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(value)}
+                className={cn(
+                  'min-h-[36px] flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+                  active
+                    ? 'bg-[var(--color-primary-50,#FEF3E2)] text-[var(--color-primary-dark,#B37A0E)] shadow-sm'
+                    : 'text-neutral-500 hover:text-[var(--color-primary-dark)]',
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* ── Body ─────────────────────────────────────────────────────── */}
       <div className="flex flex-1 flex-col overflow-y-auto">
         {isLoading ? (
@@ -118,8 +165,12 @@ export default function AssignmentsPage() {
         ) : !assignments || assignments.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
             <EmptyState
-              title="No assignments"
-              description="You have no assignments right now. Tap refresh to check again."
+              title={tab === 'completed' ? 'No completed jobs' : 'No assignments'}
+              description={
+                tab === 'completed'
+                  ? 'You have no completed jobs yet. Tap refresh to check again.'
+                  : 'You have no assignments right now. Tap refresh to check again.'
+              }
               action={
                 <Button variant="command" size="sm" onClick={handleRefresh}>
                   Refresh

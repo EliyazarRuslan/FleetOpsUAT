@@ -29,6 +29,12 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
 
   const isBreakdown = assignment.type === 'BREAKDOWN';
 
+  // Completed detailing jobs (from `?completed=1`) carry status COMPLETED —
+  // render the green Completed badge + amber Pending Approval when a reopen
+  // request is awaiting approval.
+  const isCompletedJob = !isBreakdown && assignment.status === 'COMPLETED';
+  const isReopenPending = isCompletedJob && assignment.reopenStatus === 'PENDING';
+
   // Derive display fields from the tagged union.
   const vehicleNumber =
     (isBreakdown ? assignment.vehicleNumber : (assignment.vehicleNumber ?? '—')) || '—';
@@ -51,6 +57,11 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
   const relative = formatRelative(timestamp);
 
   const meta = [location, relative].filter(Boolean).join(' • ');
+
+  // Traffic-assigned CCR/SRT ("Pick Up By"). Shown on active detailing cards
+  // only — completed cards already carry status badges.
+  const pickUpBy = isBreakdown ? null : (assignment.pickUpBy ?? '').trim() || null;
+  const showAssignmentStatus = !isBreakdown && !isCompletedJob;
 
   return (
     <button
@@ -80,12 +91,33 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
         {isBreakdown && assignment.severity && (
           <SeverityBadge severity={assignment.severity} />
         )}
+
+        {isCompletedJob && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <StatusBadge tone="success" size="sm">Completed</StatusBadge>
+            {isReopenPending && (
+              <StatusBadge tone="warning" size="sm">Pending Approval</StatusBadge>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ── Summary — 2 lines max ── */}
       <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-neutral-700">
         {summary}
       </p>
+
+      {/* ── Assignment status: Pick Up By (active detailing jobs only) ── */}
+      {showAssignmentStatus && (
+        <p
+          className={cn(
+            'mt-1.5 text-xs font-medium',
+            pickUpBy ? 'text-emerald-600' : 'text-amber-600',
+          )}
+        >
+          {pickUpBy ? `Assigned to ${pickUpBy}` : 'Unassigned'}
+        </p>
+      )}
 
       {/* ── Footer: location • relative time ── */}
       {meta && (

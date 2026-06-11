@@ -60,6 +60,8 @@ interface DetailData {
   completedAt: string | null;
   job: JobDetail;
   submission: Submission | null;
+  /** Actual completer stamped at completion (web user or mobile CCR/SRT). */
+  completedBy?: string | null;
   runnerName: string | null;
   events: TimelineEvent[];
 }
@@ -187,7 +189,7 @@ export default function CompletedJobDetailModal({ jobId, onClose }: Props) {
                   Completed by
                 </p>
                 <p className="mt-0.5 font-display text-base font-bold text-charcoal">
-                  {data.runnerName ?? job.pickUpBy ?? '—'}
+                  {data.completedBy ?? data.runnerName ?? job.pickUpBy ?? '—'}
                 </p>
                 <p className="mt-1 text-xs text-neutral-600">
                   {fmtDateTime(data.completedAt)}
@@ -208,7 +210,7 @@ export default function CompletedJobDetailModal({ jobId, onClose }: Props) {
                 <Field label="Status">
                   {job.status ? <StatusBadge status={job.status} size="sm" /> : '—'}
                 </Field>
-                <Field label="Runner Status">
+                <Field label="CCR/SRT Status">
                   {job.runnerStatus ? <StatusBadge status={job.runnerStatus} size="sm" /> : '—'}
                 </Field>
                 <Wide>
@@ -225,8 +227,8 @@ export default function CompletedJobDetailModal({ jobId, onClose }: Props) {
             <Section title="Customer">
               <Grid>
                 <Field label="Company">{job.company ?? '—'}</Field>
-                <Field label="User Name">{job.username ?? '—'}</Field>
-                <Field label="Contact">{job.contactNumber ?? '—'}</Field>
+                <Field label="Customer Name">{job.username ?? '—'}</Field>
+                <Field label="Customer Contact">{job.contactNumber ?? '—'}</Field>
                 <Field label="PIC">{job.jobPic ?? '—'}</Field>
                 <Wide>
                   <Field label="Address">{job.address ?? '—'}</Field>
@@ -326,9 +328,6 @@ function Timeline({ events }: { events: TimelineEvent[] }) {
           />
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-sm font-semibold text-charcoal">{eventLabel(ev)}</span>
-            {ev.runnerName && (
-              <span className="text-xs text-neutral-500">· {ev.runnerName}</span>
-            )}
           </div>
           {ev.remarks && <p className="text-xs text-neutral-500">{ev.remarks}</p>}
           <p className="font-mono text-[10px] uppercase tracking-label text-neutral-400">

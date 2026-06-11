@@ -67,3 +67,6 @@ backups/
 
 # Office temp lock files
 ~$*
+
+# Runtime-uploaded files (photos from mobile web)
+public/uploads/

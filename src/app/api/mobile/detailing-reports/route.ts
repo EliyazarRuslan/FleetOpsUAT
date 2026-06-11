@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
+import { mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 
 /**
  * POST /api/mobile/detailing-reports
@@ -35,6 +36,8 @@ const reportSchema = z.object({
   vehicleNumber: z.string().max(50).optional(),
   vehicleModel: z.string().max(255).optional(),
   addressOfDetail: z.string().max(500).optional(),
+  // Single value ("Servicing") or CSV of multiple job types
+  // ("Servicing,Detail Only") — stored as-is in purpose_of_detail.
   purposeOfDetail: z.string().max(255).optional(),
   jobPic: z.string().max(255).optional(),
   replacementVehicle: z.string().max(50).optional(),
@@ -64,8 +67,13 @@ const reportSchema = z.object({
   signatureUrl: z.string().max(500).optional(),
   remarks: z.string().max(2000).optional(),
 
-  // Photos already uploaded via /api/mobile/photos
-  photoUrls: z.array(z.string().max(500)).max(20).optional(),
+  // Photos already uploaded via /api/mobile/photos. App-relative upload paths
+  // only — these render as <a href>/<img src> in the CCE dashboard, so
+  // arbitrary URLs (javascript:, external hosts) would be stored XSS.
+  photoUrls: z
+    .array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path'))
+    .max(20)
+    .optional(),
 });
 
 /**
@@ -290,14 +298,22 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      // Flip the detailing job to COMPLETED so the planner row + completed list update.
+      // Mirror report photos onto the planner row (append + dedupe into
+      // fc_detailing_jobs.photo_urls) so the Command Center sees them.
+      if (data.photoUrls && data.photoUrls.length > 0) {
+        await mergeDetailingJobPhotoUrls(data.detailingJobId, data.photoUrls);
+      }
+
+      // Flip the detailing job to COMPLETED so the planner row + completed list
+      // update, stamping the submitting CCR/SRT as the actual completer.
       const pool = await getPool();
       await pool
         .request()
         .input('id', sql.NVarChar(100), data.detailingJobId)
+        .input('completed_by', sql.NVarChar(255), mobileUser.fullName || mobileUser.email)
         .query(`
           UPDATE fc_detailing_jobs
-          SET status = 'COMPLETED', updated_at = GETDATE()
+          SET status = 'COMPLETED', completed_by = @completed_by, updated_at = GETDATE()
           WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS'))
         `);
 

@@ -10,10 +10,6 @@ export function normalizePhone(raw: string | null | undefined): string {
   return digits;
 }
 
-export function generatePin(): string {
-  return String(Math.floor(1000 + Math.random() * 9000));
-}
-
 export type RunnerStatus = 'TO_START' | 'EN_ROUTE' | 'IN_PROGRESS' | 'PICKED_UP' | 'DELIVERED' | 'ISSUE';
 
 export const RUNNER_STATUS_LABEL: Record<RunnerStatus, string> = {

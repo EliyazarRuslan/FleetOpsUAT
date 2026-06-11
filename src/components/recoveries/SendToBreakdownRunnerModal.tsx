@@ -2,8 +2,9 @@
 
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useQuery } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
-import { generatePin, normalizePhone } from '@/lib/runnerHelpers';
+import { normalizePhone } from '@/lib/runnerHelpers';
 
 interface Props {
   breakdownCaseId: number | string;
@@ -15,17 +16,31 @@ interface Props {
 
 interface LinkResponse {
   success: boolean;
-  data?: { token: string; pin: string; url: string; jobRef?: string };
+  data?: { token: string; url: string; jobRef?: string };
+  error?: string;
+}
+
+interface PickupRunner {
+  id: number;
+  name: string;
+  phone?: string | null;
+}
+
+interface PickupRunnersResponse {
+  success: boolean;
+  data?: PickupRunner[];
   error?: string;
 }
 
 /**
- * Modal that creates a one-time runner link for a BREAKDOWN case and opens a
- * pre-filled WhatsApp handoff message. Mirrors
+ * Modal that creates a one-time CCR/SRT link for a BREAKDOWN case and opens a
+ * pre-filled WhatsApp handoff message (no recipient — WhatsApp's chat picker
+ * lets the dispatcher choose a person or group). Mirrors
  * `src/components/command-center/SendToRunnerModal.tsx` (detailing flow).
  *
  * The critical difference: we send `jobType: 'BREAKDOWN'` so the backend issues
- * a CRBDxxxxx jobRef and the runner page renders the BreakdownForm.
+ * a CRBDxxxxx jobRef and the runner page renders the BreakdownForm. PIN has
+ * been phased out — the token alone verifies the link.
  */
 export default function SendToBreakdownRunnerModal({
   breakdownCaseId,
@@ -37,7 +52,6 @@ export default function SendToBreakdownRunnerModal({
   // react-doctor-disable-next-line react-doctor/prefer-useReducer -- modal form with independent slices (runner fields, link, UI flags); reducer would not improve cohesion
   const [runnerName, setRunnerName] = useState<string>('');
   const [runnerPhone, setRunnerPhone] = useState<string>('');
-  const [pin, setPin] = useState<string>(() => generatePin());
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
@@ -62,11 +76,26 @@ export default function SendToBreakdownRunnerModal({
     };
   }, []);
 
+  const { data: runnersData, isLoading: runnersLoading } = useQuery<PickupRunnersResponse>({
+    queryKey: ['pickup-runners'],
+    queryFn: async () => {
+      const res = await fetch('/api/settings/pickup-runners');
+      return res.json();
+    },
+    staleTime: 60_000,
+  });
+  const runners = runnersData?.data ?? [];
+
+  function handleRunnerSelect(name: string) {
+    setRunnerName(name);
+    const runner = runners.find((r) => r.name === name);
+    if (runner?.phone) setRunnerPhone(runner.phone);
+  }
+
   const phoneDigits = useMemo(() => normalizePhone(runnerPhone), [runnerPhone]);
-  const pinValid = /^\d{4}$/.test(pin.trim());
   const nameValid = runnerName.trim().length > 0;
   const phoneValid = phoneDigits.length >= 8;
-  const canSubmit = nameValid && phoneValid && pinValid && !submitting;
+  const canSubmit = nameValid && phoneValid && !submitting;
 
   async function handleSubmit() {
     if (!canSubmit) return;
@@ -81,7 +110,6 @@ export default function SendToBreakdownRunnerModal({
           jobId: String(breakdownCaseId),
           runnerName: runnerName.trim(),
           runnerPhone: runnerPhone.trim(),
-          pin: pin.trim(),
         }),
       });
       const json: LinkResponse = await res.json().catch(() => ({ success: false }));
@@ -89,7 +117,7 @@ export default function SendToBreakdownRunnerModal({
         throw new Error(json.error || 'Could not create runner link');
       }
 
-      const { url, pin: issuedPin, jobRef } = json.data;
+      const { url, jobRef } = json.data;
       const lines = [
         `GOLDBELL CAR RENTAL — URGENT · BREAKDOWN & RECOVERY ${jobRef ?? ''}`.trim(),
         '',
@@ -98,17 +126,18 @@ export default function SendToBreakdownRunnerModal({
         `Severity: ${severity ?? '—'}`,
         '',
         `Open task: ${url}`,
-        `PIN: ${issuedPin}`,
         '(Expires in 48h)',
       ];
       const message = lines.join('\n');
-      const waUrl = `https://wa.me/${phoneDigits}?text=${encodeURIComponent(message)}`;
+      // No recipient phone — opens WhatsApp's chat picker so the dispatcher
+      // can send to a person OR a group.
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
       window.open(waUrl, '_blank', 'noopener,noreferrer');
 
       toast.success(`Breakdown link sent to ${runnerName.trim()}`);
       onClose();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to send runner link';
+      const msg = err instanceof Error ? err.message : 'Failed to send CCR/SRT link';
       setError(msg);
       toast.error(msg);
     } finally {
@@ -138,7 +167,7 @@ export default function SendToBreakdownRunnerModal({
         {/* Red header — breakdown urgency (vs. the gold detailing header). */}
         <div className="border-b-[3px] border-[var(--color-gb-alert,#c1272d)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
           <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-            Send to Runner · Breakdown
+            Send to CCR/SRT · Breakdown
           </p>
           <h2
             id="send-breakdown-runner-title"
@@ -160,18 +189,24 @@ export default function SendToBreakdownRunnerModal({
               className="label-section mb-1 block text-[var(--color-gb-ink-soft)]"
               htmlFor="breakdown-runner-name"
             >
-              Runner name
+              CCR/SRT Name
             </label>
-            <input
+            <select
               id="breakdown-runner-name"
-              type="text"
               value={runnerName}
-              onChange={(e) => setRunnerName(e.target.value)}
-              placeholder="e.g. Ali"
+              onChange={(e) => handleRunnerSelect(e.target.value)}
               className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
-              autoComplete="off"
-              disabled={submitting}
-            />
+              disabled={submitting || runnersLoading}
+            >
+              <option value="">
+                {runnersLoading ? 'Loading CCR/SRT…' : 'Select CCR/SRT…'}
+              </option>
+              {runners.map((r) => (
+                <option key={r.id} value={r.name}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
@@ -179,7 +214,7 @@ export default function SendToBreakdownRunnerModal({
               className="label-section mb-1 block text-[var(--color-gb-ink-soft)]"
               htmlFor="breakdown-runner-phone"
             >
-              Runner phone
+              CCR/SRT Phone
             </label>
             <input
               id="breakdown-runner-phone"
@@ -199,43 +234,6 @@ export default function SendToBreakdownRunnerModal({
             )}
           </div>
 
-          <div>
-            <label
-              className="label-section mb-1 block text-[var(--color-gb-ink-soft)]"
-              htmlFor="breakdown-runner-pin"
-            >
-              4-digit PIN
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                id="breakdown-runner-pin"
-                type="text"
-                inputMode="numeric"
-                pattern="\d{4}"
-                maxLength={4}
-                value={pin}
-                onChange={(e) =>
-                  setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-                }
-                className="interactive h-10 w-28 rounded-md border border-neutral-200 bg-white px-3 font-mono text-lg font-bold tracking-[0.4em] text-charcoal outline-none focus:border-[var(--color-primary)]"
-                autoComplete="off"
-                disabled={submitting}
-              />
-              <button
-                type="button"
-                onClick={() => setPin(generatePin())}
-                disabled={submitting}
-                aria-label={`Regenerate PIN for breakdown ${vehicleNumber || 'case'}`}
-                className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
-              >
-                Regenerate
-              </button>
-            </div>
-            <p className="mt-1 text-[11px] text-[var(--color-gb-ink-soft)]">
-              Runner must enter this PIN to verify the link. Shown once, then hashed server-side.
-            </p>
-          </div>
-
           {error && (
             <div className="rounded-md border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-3 py-2 text-xs text-[var(--color-gb-alert)]">
               {error}
@@ -247,7 +245,7 @@ export default function SendToBreakdownRunnerModal({
               type="button"
               onClick={onClose}
               disabled={submitting}
-              aria-label={`Cancel sending breakdown runner link for ${vehicleNumber || 'case'}`}
+              aria-label={`Cancel sending breakdown CCR/SRT link for ${vehicleNumber || 'case'}`}
               className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
             >
               Cancel
@@ -256,7 +254,7 @@ export default function SendToBreakdownRunnerModal({
               type="button"
               onClick={handleSubmit}
               disabled={!canSubmit}
-              aria-label={`Send breakdown runner link for ${vehicleNumber || 'case'} via WhatsApp`}
+              aria-label={`Send breakdown CCR/SRT link for ${vehicleNumber || 'case'} via WhatsApp`}
               className="interactive inline-flex items-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-40"
             >
               <svg

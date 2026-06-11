@@ -72,6 +72,22 @@ export interface DetailingCard {
   detailDate: string | null;
   dispatchedAt: string;
   jobRef: string | null;
+  /** Saved photo attachments (fc_detailing_jobs.photo_urls). */
+  photoUrls?: string[];
+  /** Mid-job form draft saved from mobile (restored on reopen). */
+  draft?: Record<string, unknown> | null;
+  /** Who pressed Start on this job. */
+  attendedBy?: string | null;
+  /** Traffic-assigned CCR/SRT from the planner "Pick Up By" dropdown. */
+  pickUpBy?: string | null;
+  /** Job lifecycle status — 'COMPLETED' for jobs returned by `?completed=1`. */
+  status?: string | null;
+  /** Who completed the job (completed jobs only). */
+  completedBy?: string | null;
+  /** When the job was completed (completed jobs only). */
+  completedAt?: string | null;
+  /** 'PENDING' while a reopen request awaits approval; null otherwise. */
+  reopenStatus?: string | null;
 }
 
 export type AssignmentCard = BreakdownCard | DetailingCard;

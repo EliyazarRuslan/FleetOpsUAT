@@ -7,6 +7,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import Input from '@/components/ui/Input';
 import { formatCurrency } from '@/lib/utils';
 import CompletedJobDetailModal from './_components/CompletedJobDetailModal';
+import ApproveReopenDialog, { type ReopenTarget } from './_components/ApproveReopenDialog';
 
 interface CompletedJob {
   id: string;
@@ -26,6 +27,8 @@ interface CompletedJob {
   tripAllowanceTotal: number | null;
   claimApprovalStatus: string | null;
   source: string | null;
+  reopenStatus?: string | null;
+  reopenRequestedBy?: string | null;
 }
 
 const SLOT_LABEL: Record<string, string> = {
@@ -70,7 +73,7 @@ const mobileCard = (r: CompletedJob) => (
       {r.claimApprovalStatus && <StatusBadge status={r.claimApprovalStatus} />}
     </div>
     <div className="mt-2 flex items-center justify-between">
-      <span className="text-xs text-neutral-500">Runner: {r.pickUpBy ?? '—'}</span>
+      <span className="text-xs text-neutral-500">CCR/SRT: {r.pickUpBy ?? '—'}</span>
       {r.tripAllowanceTotal != null && (
         <span className="font-mono text-sm font-bold text-neutral-900">
           {formatCurrency(r.tripAllowanceTotal)}
@@ -89,6 +92,7 @@ export default function JobCompletedPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [reopenTarget, setReopenTarget] = useState<ReopenTarget | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal): Promise<void> => {
     setLoading(true);
@@ -167,7 +171,7 @@ export default function JobCompletedPage() {
     },
     {
       key: 'runner',
-      header: 'Runner',
+      header: 'CCR/SRT',
       cell: (r) => (
         <span className="text-xs text-neutral-600">{r.pickUpBy ?? '—'}</span>
       ),
@@ -177,7 +181,25 @@ export default function JobCompletedPage() {
       key: 'completed',
       header: 'Completed',
       cell: (r) => (
-        <span className="font-mono text-[11px] text-neutral-500">{formatDateTime(r.completedAt)}</span>
+        <div className="flex items-center gap-1.5">
+          <span className="font-mono text-[11px] text-neutral-500">{formatDateTime(r.completedAt)}</span>
+          {r.reopenStatus === 'PENDING' && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setReopenTarget({
+                  id: r.id,
+                  vehicleNumber: r.vehicleNumber,
+                  reopenRequestedBy: r.reopenRequestedBy ?? null,
+                });
+              }}
+              className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 transition-colors hover:bg-amber-200"
+            >
+              Pending Approval
+            </button>
+          )}
+        </div>
       ),
     },
   ];
@@ -225,6 +247,15 @@ export default function JobCompletedPage() {
       />
 
       <CompletedJobDetailModal jobId={detailId} onClose={() => setDetailId(null)} />
+
+      <ApproveReopenDialog
+        target={reopenTarget}
+        onClose={() => setReopenTarget(null)}
+        onApproved={() => {
+          setReopenTarget(null);
+          void load();
+        }}
+      />
     </div>
   );
 }

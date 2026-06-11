@@ -1,0 +1,147 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { getPool, sql } from '@/lib/db';
+import { mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
+
+/**
+ * POST /api/mobile/assignments/[id]/save
+ *
+ * Mid-job save from the mobile-web detailing form. Some jobs can't be
+ * completed the same day — CCR/SRT save the ENTIRE form state without
+ * submitting the full detailing report:
+ *
+ *   1. Fields the Command Center planner shows are synced onto their
+ *      fc_detailing_jobs columns so CCE sees them immediately.
+ *   2. The complete form state is stored as JSON in mobile_draft so the
+ *      mobile form restores exactly when the job is reopened (covers fields
+ *      with no job column — claims, allowance, reference, OBU, fuel type).
+ *   3. Photos (already uploaded via /api/mobile/photos) are merged into
+ *      photo_urls.
+ *
+ * Auth: mobile bearer JWT.
+ */
+
+const optStr = (max: number) => z.string().max(max).optional();
+
+const saveSchema = z.object({
+  remarks: z.string().max(1000).optional().default(''),
+
+  // Planner-visible fields → synced to fc_detailing_jobs columns.
+  purposeOfDetail: optStr(255), // CSV of job types → job_type
+  detailNo: optStr(100),
+  vehicleNumber: optStr(50),
+  vehicleModel: optStr(100),
+  addressOfDetail: optStr(500),
+  jobPic: optStr(100),
+  replacementVehicle: optStr(50),
+  replacementVehicleModel: optStr(100),
+  startTime: optStr(20),
+  timeSlot: optStr(20),
+  company: optStr(255),
+
+  // Full form snapshot for exact mobile restore (validated as a flat record
+  // of primitives; size-capped below).
+  draft: z.record(z.string(), z.union([z.string(), z.boolean(), z.number(), z.array(z.string())])).optional(),
+
+  // Photos already uploaded via /api/mobile/photos — merged (append + dedupe)
+  // into fc_detailing_jobs.photo_urls. Restricted to app-relative upload
+  // paths: these render as <a href>/<img src> in the CCE dashboard, so
+  // arbitrary URLs (javascript:, external hosts) would be stored XSS.
+  photoUrls: z
+    .array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path'))
+    .max(20)
+    .optional(),
+});
+
+// Schema key → fc_detailing_jobs column for the synced planner fields.
+const COLUMN_MAP: Record<string, { col: string; max: number }> = {
+  remarks: { col: 'remarks', max: 1000 },
+  purposeOfDetail: { col: 'job_type', max: 255 },
+  detailNo: { col: 'detail_id', max: 100 },
+  vehicleNumber: { col: 'vehicle_number', max: 50 },
+  vehicleModel: { col: 'vehicle_model', max: 100 },
+  addressOfDetail: { col: 'address', max: 500 },
+  jobPic: { col: 'job_pic', max: 100 },
+  replacementVehicle: { col: 'replacement_vehicle', max: 50 },
+  replacementVehicleModel: { col: 'replacement_vehicle_model', max: 100 },
+  startTime: { col: 'job_time', max: 20 },
+  timeSlot: { col: 'time_slot', max: 20 },
+  company: { col: 'company', max: 255 },
+};
+
+const MAX_DRAFT_JSON = 20_000;
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+): Promise<NextResponse> {
+  try {
+    const mobileUser = await getMobileUserFromRequest(request);
+    if (!mobileUser) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized' },
+        { status: 401 },
+      );
+    }
+
+    const { id } = await params;
+    const body = await request.json().catch(() => null);
+    const parsed = saveSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0].message },
+        { status: 400 },
+      );
+    }
+
+    const draftJson = parsed.data.draft ? JSON.stringify(parsed.data.draft) : null;
+    if (draftJson && draftJson.length > MAX_DRAFT_JSON) {
+      return NextResponse.json(
+        { success: false, error: 'Draft too large' },
+        { status: 400 },
+      );
+    }
+
+    const pool = await getPool();
+    const req = pool.request().input('id', sql.NVarChar(100), id);
+
+    const sets: string[] = ['updated_at = GETDATE()'];
+    for (const [key, { col, max }] of Object.entries(COLUMN_MAP)) {
+      const value = (parsed.data as Record<string, unknown>)[key];
+      if (typeof value === 'string') {
+        req.input(key, sql.NVarChar(max), value);
+        sets.push(`${col} = @${key}`);
+      }
+    }
+    if (draftJson !== null) {
+      req.input('mobile_draft', sql.NVarChar(sql.MAX), draftJson);
+      sets.push('mobile_draft = @mobile_draft');
+    }
+
+    const result = await req.query(`
+      UPDATE fc_detailing_jobs
+      SET ${sets.join(', ')}
+      WHERE id = @id
+    `);
+
+    if (result.rowsAffected[0] === 0) {
+      return NextResponse.json(
+        { success: false, error: 'Job not found' },
+        { status: 404 },
+      );
+    }
+
+    if (parsed.data.photoUrls && parsed.data.photoUrls.length > 0) {
+      await mergeDetailingJobPhotoUrls(id, parsed.data.photoUrls);
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('[mobile save] failed:', error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to save' },
+      { status: 500 },
+    );
+  }
+}

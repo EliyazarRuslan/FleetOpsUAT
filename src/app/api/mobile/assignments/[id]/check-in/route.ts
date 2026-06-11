@@ -25,12 +25,16 @@ import { pushRunnerUpdate } from '@/server/events';
  *   5. Find the latest non-revoked dispatched runner token for this job
  *      (400 if the job was never dispatched).
  *   6. Append VERIFIED + STATUS_CHANGE(IN_PROGRESS) events; bump submissions.
- *   7. Best-effort flip fc_detailing_jobs to IN_PROGRESS.
+ *   7. Best-effort flip fc_detailing_jobs to IN_PROGRESS and stamp the
+ *      checker-inner's name into pick_up_by (only when currently blank, so a
+ *      planner-assigned runner is never overwritten).
  *   8. Best-effort socket emit for live CCE updates.
  */
 
 const checkInSchema = z.object({
-  pin: z.string().regex(/^\d{4}$/u, 'PIN must be 4 digits'),
+  // Optional: once a user has verified their PIN on any job, later check-ins
+  // from the same account skip the prompt (mobile_users.pin_verified_at).
+  pin: z.string().regex(/^\d{4}$/u, 'PIN must be 4 digits').optional(),
 });
 
 type UserRow = {
@@ -81,23 +85,46 @@ export async function POST(
       `);
 
     const userRow = userResult.recordset[0];
-    if (!userRow || !userRow.pin_hash) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'No check-in PIN set for your account. Ask an admin to set one.',
-        },
-        { status: 400 },
-      );
-    }
 
-    // 4. Verify the PIN.
-    const matches = await bcrypt.compare(pin, userRow.pin_hash);
-    if (!matches) {
-      return NextResponse.json(
-        { success: false, error: 'Incorrect PIN' },
-        { status: 401 },
+    // 4. Verify the PIN — once per account. After the first successful PIN
+    // check, mobile_users.pin_verified_at is stamped and later check-ins from
+    // this account skip the prompt entirely.
+    const verifiedResult = await readPool
+      .request()
+      .input('mobileUserId', sql.NVarChar(100), mobileUser.id)
+      .query<{ pin_verified_at: Date | null }>(
+        `SELECT pin_verified_at FROM mobile_users WHERE id = @mobileUserId`,
       );
+    const alreadyVerified = Boolean(verifiedResult.recordset[0]?.pin_verified_at);
+
+    if (!alreadyVerified) {
+      if (!pin) {
+        return NextResponse.json(
+          { success: false, error: 'PIN required', code: 'PIN_REQUIRED' },
+          { status: 401 },
+        );
+      }
+      if (!userRow || !userRow.pin_hash) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'No check-in PIN set for your account. Ask an admin to set one.',
+          },
+          { status: 400 },
+        );
+      }
+      const matches = await bcrypt.compare(pin, userRow.pin_hash);
+      if (!matches) {
+        return NextResponse.json(
+          { success: false, error: 'Incorrect PIN' },
+          { status: 401 },
+        );
+      }
+      const writePool = await getPool();
+      await writePool
+        .request()
+        .input('mobileUserId', sql.NVarChar(100), mobileUser.id)
+        .query(`UPDATE mobile_users SET pin_verified_at = GETDATE() WHERE id = @mobileUserId`);
     }
 
     // 5. Find the latest dispatched runner token for this job.
@@ -126,7 +153,7 @@ export async function POST(
       request.headers.get('x-real-ip') ||
       null;
     const ua = request.headers.get('user-agent') || null;
-    const checkedInBy = userRow.full_name || mobileUser.email;
+    const checkedInBy = userRow?.full_name || mobileUser.fullName || mobileUser.email;
 
     // 6a. VERIFIED event.
     await pool
@@ -173,15 +200,24 @@ export async function POST(
         WHERE token = @token
       `);
 
-    // 7. Best-effort: flip the detailing job to IN_PROGRESS. Harmless no-op if
-    // the id belongs to a breakdown case instead.
+    // 7. Best-effort: flip the detailing job to IN_PROGRESS and record who
+    // picked it up. pick_up_by feeds the Command Center "PICK UP BY" field —
+    // only fill it when blank so later transitions never clobber an existing
+    // assignment. Harmless no-op if the id belongs to a breakdown case instead.
     try {
       await pool
         .request()
         .input('id', sql.VarChar(100), id)
+        .input('pickUpBy', sql.NVarChar(255), checkedInBy)
         .query(`
           UPDATE fc_detailing_jobs
-          SET runner_status = 'IN_PROGRESS', status = 'IN_PROGRESS', updated_at = GETDATE()
+          SET runner_status = 'IN_PROGRESS',
+              status = 'IN_PROGRESS',
+              pick_up_by = CASE
+                WHEN pick_up_by IS NULL OR LTRIM(RTRIM(pick_up_by)) = '' THEN @pickUpBy
+                ELSE pick_up_by
+              END,
+              updated_at = GETDATE()
           WHERE id = @id
         `);
     } catch (jobErr) {
@@ -202,11 +238,9 @@ export async function POST(
 
     return NextResponse.json({ success: true });
   } catch (err) {
+    console.error('[mobile check-in] failed:', err);
     return NextResponse.json(
-      {
-        success: false,
-        error: err instanceof Error ? err.message : 'Failed to check in',
-      },
+      { success: false, error: 'Failed to check in' },
       { status: 500 },
     );
   }

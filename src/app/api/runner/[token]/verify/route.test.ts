@@ -47,11 +47,6 @@ beforeEach(() => {
 });
 
 describe('POST /api/runner/[token]/verify', () => {
-  it('400 when PIN missing', async () => {
-    const res = await POST(postReq({}), { params });
-    expect(res.status).toBe(400);
-  });
-
   it('400 when PIN not 4 digits', async () => {
     const res = await POST(postReq({ pin: '12' }), { params });
     expect(res.status).toBe(400);
@@ -79,13 +74,79 @@ describe('POST /api/runner/[token]/verify', () => {
     expect(res.status).toBe(403);
   });
 
-  it('400 when PIN mismatch', async () => {
+  it('400 when PIN mismatch on legacy token', async () => {
     m.getPool.mockResolvedValue(
       makePool([[{ token: 't', pin_hash: 'h', expires_at: null, revoked_at: null }]]),
     );
     m.bcryptCompare.mockResolvedValueOnce(false);
     const res = await POST(postReq({ pin: '0000' }), { params });
     expect(res.status).toBe(400);
+  });
+
+  it('401 PIN_REQUIRED when legacy token (pin_hash set) and no PIN supplied', async () => {
+    m.getPool.mockResolvedValue(
+      makePool([[{ token: 't', pin_hash: 'h', expires_at: null, revoked_at: null }]]),
+    );
+    const res = await POST(postReq({}), { params });
+    expect(res.status).toBe(401);
+    const body = await res.json();
+    expect(body.code).toBe('PIN_REQUIRED');
+    expect(body.success).toBe(false);
+    expect(m.bcryptCompare).not.toHaveBeenCalled();
+  });
+
+  it('200 legacy token with correct PIN still verifies (backward compatible)', async () => {
+    m.getPool.mockResolvedValue(
+      makePool([
+        [{ token: 'tokenABC', pin_hash: 'h', expires_at: null, revoked_at: null }],
+        [], // VERIFIED log insert
+      ]),
+    );
+    const res = await POST(postReq({ pin: '1234' }), { params });
+    expect(res.status).toBe(200);
+    expect(m.bcryptCompare).toHaveBeenCalledWith('1234', 'h');
+    const setCookie = res.headers.get('set-cookie') || '';
+    expect(setCookie).toContain('rt_tokenABC=tokenABC');
+  });
+
+  it('200 when pin_hash is NULL — verifies without PIN and sets cookie', async () => {
+    m.getPool.mockResolvedValue(
+      makePool([
+        [{ token: 'tokenABC', pin_hash: null, expires_at: null, revoked_at: null }],
+        [], // VERIFIED log insert
+      ]),
+    );
+    const res = await POST(postReq({}), { params });
+    expect(res.status).toBe(200);
+    expect(m.bcryptCompare).not.toHaveBeenCalled();
+    const setCookie = res.headers.get('set-cookie') || '';
+    expect(setCookie).toContain('rt_tokenABC=tokenABC');
+    expect(setCookie).toContain('Path=/api/runner/tokenABC');
+    expect(setCookie).toContain('HttpOnly');
+  });
+
+  it('200 when pin_hash is empty string — verifies without PIN', async () => {
+    m.getPool.mockResolvedValue(
+      makePool([
+        [{ token: 'tokenABC', pin_hash: '', expires_at: null, revoked_at: null }],
+        [], // VERIFIED log insert
+      ]),
+    );
+    const res = await POST(postReq({}), { params });
+    expect(res.status).toBe(200);
+    expect(m.bcryptCompare).not.toHaveBeenCalled();
+  });
+
+  it('200 when pin_hash is NULL even if a PIN is supplied (token-only)', async () => {
+    m.getPool.mockResolvedValue(
+      makePool([
+        [{ token: 'tokenABC', pin_hash: null, expires_at: null, revoked_at: null }],
+        [], // VERIFIED log insert
+      ]),
+    );
+    const res = await POST(postReq({ pin: '9999' }), { params });
+    expect(res.status).toBe(200);
+    expect(m.bcryptCompare).not.toHaveBeenCalled();
   });
 
   it('200 happy path — sets rt_<token> cookie scoped to runner subtree', async () => {

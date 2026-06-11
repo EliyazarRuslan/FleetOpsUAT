@@ -42,7 +42,8 @@ import {
  * NOTE: the native form runs a debounced live vehicle lookup against
  * `/api/fleet/vehicle-lookup` to auto-fill model/company/CCE. There is no
  * equivalent mobile API endpoint, so the live lookup is intentionally omitted
- * here — we prefill from the assignment card and leave all fields editable.
+ * here — we prefill from the assignment card and leave fields editable, except
+ * the customer identity (Caller Name / Caller Phone) which is read-only.
  */
 
 interface ReportResponse {

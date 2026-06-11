@@ -21,17 +21,13 @@ const linkSchema = z.object({
   jobType: z.enum(['DETAILING', 'BREAKDOWN']).default('DETAILING'),
   runnerName: z.string().max(100).optional(),
   runnerPhone: z.string().max(32).optional(),
+  // PIN is being phased out of the dispatch flow. When absent, the token is
+  // minted with a NULL pin_hash and verified by token alone.
   pin: z
     .string()
     .regex(/^\d{4}$/u, 'PIN must be 4 digits')
     .optional(),
 });
-
-function generatePin(): string {
-  // 4 digit numeric, leading zeros allowed
-  const n = crypto.randomInt(0, 10_000);
-  return n.toString().padStart(4, '0');
-}
 
 function generateToken(): string {
   return crypto.randomBytes(32).toString('base64url');
@@ -108,8 +104,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     const token = generateToken();
-    const pin = suppliedPin ?? generatePin();
-    const pinHash = await bcrypt.hash(pin, 10);
+    // No PIN supplied → NULL pin_hash; verify endpoint accepts these tokens
+    // without a PIN. Legacy rows with a pin_hash are unaffected.
+    const pinHash = suppliedPin ? await bcrypt.hash(suppliedPin, 10) : null;
 
     const seqResult = await pool.request().query<{ next: number }>(seqSql);
     const seqNum = seqResult.recordset[0]?.next ?? 1;
@@ -141,14 +138,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json({
       success: true,
-      data: { token, pin, url, jobRef },
+      data: { token, url, jobRef },
     });
   } catch (err) {
+    console.error('[runner link] failed:', err);
     return NextResponse.json(
-      {
-        success: false,
-        error: err instanceof Error ? err.message : 'Failed to create runner link',
-      },
+      { success: false, error: 'Failed to create link' },
       { status: 500 },
     );
   }

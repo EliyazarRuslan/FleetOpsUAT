@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/server/db';
 import { getReadPool, sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 
@@ -89,22 +88,13 @@ export async function GET(
       );
     }
 
-    const webUser = await db.user.findUnique({
-      where: { email: mobileUser.email },
-      select: { id: true },
-    });
-
     const pool = await getReadPool();
 
-    // Single round-trip header query with visibility filter baked in. Mirrors
-    // the list endpoint's access rule. We LEFT JOIN reporter/assignee users
-    // for display names rather than re-querying.
+    // Shared pool — every CCR/SRT may open any case, matching the list
+    // endpoint. We LEFT JOIN reporter/assignee users for display names.
     const headerReq = pool
       .request()
-      .input('id', sql.NVarChar(100), id)
-      .input('mobileUserId', sql.NVarChar(100), mobileUser.id);
-    const assignedToClause = webUser ? 'bc.assigned_to = @webUserId OR ' : '';
-    if (webUser) headerReq.input('webUserId', sql.Int, webUser.id);
+      .input('id', sql.NVarChar(100), id);
 
     const headerResult = await headerReq.query(`
       SELECT
@@ -121,16 +111,6 @@ export async function GET(
       LEFT JOIN users ru ON ru.id = bc.reported_by_user_id
       LEFT JOIN users au ON au.id = bc.assigned_to
       WHERE bc.id = @id
-        AND (
-          ${assignedToClause}
-          EXISTS (
-            SELECT 1 FROM fc_mobile_dispatches md
-            WHERE md.case_type = 'BREAKDOWN'
-              AND md.case_id = bc.id
-              AND md.mobile_user_id = @mobileUserId
-              AND md.status <> 'CANCELLED'
-          )
-        )
     `);
     const row = headerResult.recordset[0];
     if (!row) {

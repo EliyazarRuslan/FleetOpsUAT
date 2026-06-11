@@ -140,7 +140,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return setTokenCookie(response, token);
+    return setTokenCookie(response, token, request);
   } catch (error) {
     // Never expose internal error details to clients
     console.error('[login] Error:', error);

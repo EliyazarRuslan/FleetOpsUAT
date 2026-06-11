@@ -72,7 +72,7 @@ export default function CommandCenterPage() {
     staleTime: 5_000,
   });
 
-  const { data: runnersData } = useQuery<{ success: boolean; data: { id: number; name: string }[] }>({
+  const { data: runnersData } = useQuery<{ success: boolean; data: { id: number; name: string; phone?: string | null }[] }>({
     queryKey: ['pickup-runners'],
     queryFn: async () => {
       const res = await fetch('/api/settings/pickup-runners');

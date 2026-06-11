@@ -115,7 +115,7 @@ describe('POST /api/auth/login', () => {
     );
     const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
     expect(res.status).toBe(200);
-    expect(mocks.signToken).toHaveBeenCalledWith({ userId: 7, email: 'a@b.com', role: 'manager', branchId: 2 });
+    expect(mocks.signToken).toHaveBeenCalledWith({ userId: 7, email: 'a@b.com', role: 'manager', roles: ['manager'], branchId: 2 });
     expect(mocks.setTokenCookie).toHaveBeenCalled();
     const body = await res.json();
     expect(body.success).toBe(true);

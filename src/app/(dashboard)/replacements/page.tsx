@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, Fragment, Suspense } from 'react';
+import { useState, useCallback, useMemo, Fragment, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -85,6 +85,61 @@ const STATUS_ROW: Record<string, string> = {
 const STATUS_OPTIONS = ['Available', 'Workshop', 'Replacement', 'Pending Close Rental', 'Pending QC', 'Reserved For Replacement', 'Test Drive', 'Short Term', 'Reserved For Short Term', 'Interim'];
 
 function s(v: unknown): string { return v != null ? String(v) : ''; }
+
+// ── Column sorting ───────────────────────────────────────────────────────────
+
+type SortKey =
+  | 'allocation' | 'obuUnit' | 'vehicle' | 'makeModel' | 'ord' | 'status'
+  | 'newRemarks' | 'vepInstall' | 'dateOut' | 'daysOut' | 'dateReadyToReturn'
+  | 'carParkLocation' | 'replacementFor' | 'customer';
+
+interface SortState { key: SortKey; dir: 1 | -1 }
+
+/** Nulls/empties always sort last regardless of direction. */
+function compareVehicles(a: ReplacementVehicle, b: ReplacementVehicle, { key, dir }: SortState): number {
+  const av = a[key];
+  const bv = b[key];
+  const aEmpty = av == null || av === '';
+  const bEmpty = bv == null || bv === '';
+  if (aEmpty && bEmpty) return 0;
+  if (aEmpty) return 1;
+  if (bEmpty) return -1;
+  if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir;
+  return String(av).localeCompare(String(bv), undefined, { numeric: true, sensitivity: 'base' }) * dir;
+}
+
+function SortableTh({
+  label, sortKey, sort, onSort, className = '',
+}: {
+  label: string;
+  sortKey: SortKey;
+  sort: SortState | null;
+  onSort: (key: SortKey) => void;
+  className?: string;
+}) {
+  const active = sort?.key === sortKey;
+  return (
+    <th
+      className={`px-3 py-2.5 label-th ${className}`}
+      aria-sort={active ? (sort!.dir === 1 ? 'ascending' : 'descending') : undefined}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className={`group inline-flex items-center gap-1 uppercase transition-colors hover:text-charcoal ${active ? 'text-charcoal' : ''}`}
+        title={`Sort by ${label}`}
+      >
+        <span className="text-left">{label}</span>
+        <span
+          aria-hidden
+          className={`text-[9px] leading-none transition-opacity ${active ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}
+        >
+          {active && sort!.dir === -1 ? '▼' : '▲'}
+        </span>
+      </button>
+    </th>
+  );
+}
 
 function daysOutClass(days: number): string {
   if (days >= 7) return 'text-red-600';
@@ -416,7 +471,21 @@ function ReplacementPoolPageInner() {
     });
   }, [assignVehicle, assignMutation, router]);
 
-  const vehicles = data?.data ?? [];
+  const [sort, setSort] = useState<SortState | null>(null);
+  const handleSort = useCallback((key: SortKey) => {
+    setSort((prev) =>
+      prev?.key === key
+        ? prev.dir === 1 ? { key, dir: -1 } : null // asc → desc → off
+        : { key, dir: 1 },
+    );
+  }, []);
+
+  const rawVehicles = data?.data;
+  const vehicles = useMemo(() => {
+    const list = rawVehicles ?? [];
+    if (!sort) return list;
+    return list.slice().sort((a, b) => compareVehicles(a, b, sort));
+  }, [rawVehicles, sort]);
   const stats = data?.stats ?? { total: 0, available: 0, replacementOut: 0, workshop: 0, reserved: 0, shortTerm: 0 };
   const statsLoading = isLoading && !data;
 
@@ -515,15 +584,21 @@ function ReplacementPoolPageInner() {
               <thead>
                 <tr className="border-b border-neutral-200">
                   {assignVehicle && <th className="px-3 py-2.5 w-10" />}
-                  <th className="px-3 py-2.5 text-left label-th w-24">Allocation</th>
-                  <th className="px-3 py-2.5 text-left label-th w-28">Vehicle</th>
-                  <th className="px-3 py-2.5 text-left label-th">Make &amp; Model</th>
-                  <th className="px-3 py-2.5 text-left label-th w-44">Status</th>
-                  <th className="px-3 py-2.5 text-left label-th w-24">Date Out</th>
-                  <th className="px-3 py-2.5 text-right label-th w-16">Days</th>
-                  <th className="px-3 py-2.5 text-left label-th w-32">Replacement For</th>
-                  <th className="px-3 py-2.5 text-left label-th w-24">Car Park</th>
-                  <th className="px-3 py-2.5 text-left label-th w-32">Customer</th>
+                  {/* Column set mirrors "Replacement Pool" sheet A–P (L is blank in the sheet). */}
+                  <SortableTh label="Allocation" sortKey="allocation" sort={sort} onSort={handleSort} className="text-left w-20" />
+                  <SortableTh label="OBU" sortKey="obuUnit" sort={sort} onSort={handleSort} className="text-left w-20" />
+                  <SortableTh label="Vehicle" sortKey="vehicle" sort={sort} onSort={handleSort} className="text-left w-24" />
+                  <SortableTh label="Make & Model" sortKey="makeModel" sort={sort} onSort={handleSort} className="text-left w-32" />
+                  <SortableTh label="ORD" sortKey="ord" sort={sort} onSort={handleSort} className="text-left w-16" />
+                  <SortableTh label="Status" sortKey="status" sort={sort} onSort={handleSort} className="text-left w-36" />
+                  <SortableTh label="New Remarks" sortKey="newRemarks" sort={sort} onSort={handleSort} className="text-left w-28" />
+                  <SortableTh label="VEP" sortKey="vepInstall" sort={sort} onSort={handleSort} className="text-left w-16" />
+                  <SortableTh label="Date Out" sortKey="dateOut" sort={sort} onSort={handleSort} className="text-left w-24" />
+                  <SortableTh label="Days" sortKey="daysOut" sort={sort} onSort={handleSort} className="text-right w-16" />
+                  <SortableTh label="Ready to Return" sortKey="dateReadyToReturn" sort={sort} onSort={handleSort} className="text-left w-24" />
+                  <SortableTh label="Car Park" sortKey="carParkLocation" sort={sort} onSort={handleSort} className="text-left w-24" />
+                  <SortableTh label="Replacement For" sortKey="replacementFor" sort={sort} onSort={handleSort} className="text-left w-28" />
+                  <SortableTh label="Customer" sortKey="customer" sort={sort} onSort={handleSort} className="text-left w-28" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -555,6 +630,7 @@ function ReplacementPoolPageInner() {
                           </td>
                         )}
                         <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.allocation) || '—'}</td>
+                        <td className="px-3 py-2.5 text-neutral-500 truncate" title={s(v.obuUnit)}>{s(v.obuUnit) || '—'}</td>
                         <td className="px-3 py-2.5">
                           <span className="flex items-center gap-1.5 min-w-0">
                             <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
@@ -562,6 +638,7 @@ function ReplacementPoolPageInner() {
                           </span>
                         </td>
                         <td className="px-3 py-2.5 text-neutral-600 truncate" title={s(v.makeModel)}>{s(v.makeModel) || '—'}</td>
+                        <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.ord ? formatDate(v.ord) : '—'}</td>
                         <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                           <select
                             value={v.status}
@@ -571,6 +648,8 @@ function ReplacementPoolPageInner() {
                             {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                           </select>
                         </td>
+                        <td className="px-3 py-2.5 text-neutral-500 truncate" title={s(v.newRemarks)}>{s(v.newRemarks) || '—'}</td>
+                        <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.vepInstall) || '—'}</td>
                         <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           <EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={handleSave} />
                         </td>
@@ -581,16 +660,17 @@ function ReplacementPoolPageInner() {
                             </span>
                           ) : '—'}
                         </td>
+                        <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.dateReadyToReturn ? formatDate(v.dateReadyToReturn) : '—'}</td>
+                        <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.carParkLocation) || '—'}</td>
                         <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
                           <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} />
                         </td>
-                        <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.carParkLocation) || '—'}</td>
                         <td className="px-3 py-2.5 text-neutral-600 truncate" title={s(v.customer)}>{s(v.customer) || '—'}</td>
                       </tr>
 
                       {isExpanded && (
                         <tr>
-                          <td colSpan={assignVehicle ? 10 : 9} className="p-0" onClick={(e) => e.stopPropagation()}>
+                          <td colSpan={assignVehicle ? 15 : 14} className="p-0" onClick={(e) => e.stopPropagation()}>
                             <ExpandedDetail v={v} onSave={handleSave} />
                           </td>
                         </tr>
@@ -608,10 +688,10 @@ function ReplacementPoolPageInner() {
               <thead>
                 <tr className="border-b border-neutral-200">
                   {assignVehicle && <th className="px-3 py-2.5 w-10" />}
-                  <th className="px-3 py-2.5 text-left label-th w-28">Vehicle</th>
-                  <th className="px-3 py-2.5 text-left label-th w-44">Status</th>
-                  <th className="px-3 py-2.5 text-right label-th w-16">Days</th>
-                  <th className="px-3 py-2.5 text-left label-th">Replacement For</th>
+                  <SortableTh label="Vehicle" sortKey="vehicle" sort={sort} onSort={handleSort} className="text-left w-28" />
+                  <SortableTh label="Status" sortKey="status" sort={sort} onSort={handleSort} className="text-left w-44" />
+                  <SortableTh label="Days" sortKey="daysOut" sort={sort} onSort={handleSort} className="text-right w-16" />
+                  <SortableTh label="Replacement For" sortKey="replacementFor" sort={sort} onSort={handleSort} className="text-left" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">

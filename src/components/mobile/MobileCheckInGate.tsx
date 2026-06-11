@@ -25,11 +25,39 @@ export default function MobileCheckInGate({
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Until the silent attempt resolves we don't know if a PIN is needed —
+  // verified accounts (pin_verified_at set) check in without ever seeing
+  // the PIN form.
+  const [pinNeeded, setPinNeeded] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const attemptedRef = useRef(false);
+
+  // Silent check-in attempt: succeeds outright for accounts that have
+  // already verified their PIN once; otherwise the server answers
+  // PIN_REQUIRED and we show the PIN form.
+  useEffect(() => {
+    if (attemptedRef.current) return;
+    attemptedRef.current = true;
+    (async () => {
+      try {
+        await mobileApi.post(`/api/mobile/assignments/${jobId}/check-in`, {});
+        onCheckedIn();
+      } catch (err) {
+        if (err instanceof MobileApiError && err.message === 'PIN required') {
+          setPinNeeded(true);
+        } else {
+          setPinNeeded(true);
+          setError(
+            err instanceof MobileApiError ? err.message : 'Check-in failed. Please try again.',
+          );
+        }
+      }
+    })();
+  }, [jobId, onCheckedIn]);
 
   useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+    if (pinNeeded) inputRef.current?.focus();
+  }, [pinNeeded]);
 
   function handleChange(value: string): void {
     if (error) setError('');
@@ -60,6 +88,14 @@ export default function MobileCheckInGate({
 
   const ready = pin.length === PIN_LENGTH;
 
+  if (!pinNeeded) {
+    return (
+      <div className="flex flex-1 items-center justify-center px-4 py-10">
+        <p className="text-sm text-neutral-500">Checking in…</p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-1 items-center justify-center px-4 py-10">
       <form
@@ -70,7 +106,7 @@ export default function MobileCheckInGate({
       >
         <div>
           <p className="label-th text-[var(--color-primary-dark)]">
-            Runner Check-in
+            CCR/SRT Check-in
           </p>
           <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-neutral-900">
             Check in to start

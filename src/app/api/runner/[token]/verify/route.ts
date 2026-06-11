@@ -5,13 +5,15 @@ import { getPool, sql } from '@/lib/db';
 
 type TokenRow = {
   token: string;
-  pin_hash: string;
+  pin_hash: string | null;
   expires_at: Date | string | null;
   revoked_at: Date | string | null;
 };
 
+// PIN is optional: new dispatch tokens carry no PIN (NULL pin_hash) and verify
+// by token alone. Legacy tokens that still have a pin_hash require the PIN.
 const verifySchema = z.object({
-  pin: z.string().regex(/^\d{4}$/u, 'PIN must be 4 digits'),
+  pin: z.string().regex(/^\d{4}$/u, 'PIN must be 4 digits').optional(),
 });
 
 function isExpired(expiresAt: Date | string | null): boolean {
@@ -27,8 +29,9 @@ export async function POST(
   try {
     const { token } = await params;
 
-    const body = await request.json().catch(() => null);
-    const parsed = verifySchema.safeParse(body);
+    // Empty/absent body is valid now that the PIN is optional.
+    const body = await request.json().catch(() => ({}));
+    const parsed = verifySchema.safeParse(body ?? {});
     if (!parsed.success) {
       return NextResponse.json(
         { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid PIN' },
@@ -67,12 +70,23 @@ export async function POST(
       );
     }
 
-    const matches = await bcrypt.compare(parsed.data.pin, row.pin_hash);
-    if (!matches) {
-      return NextResponse.json(
-        { success: false, error: 'Invalid PIN' },
-        { status: 400 },
-      );
+    // Legacy tokens still carry a pin_hash and require the PIN; new tokens
+    // (NULL/empty pin_hash) verify by token alone.
+    const requiresPin = typeof row.pin_hash === 'string' && row.pin_hash.length > 0;
+    if (requiresPin) {
+      if (!parsed.data.pin) {
+        return NextResponse.json(
+          { success: false, code: 'PIN_REQUIRED', error: 'PIN required' },
+          { status: 401 },
+        );
+      }
+      const matches = await bcrypt.compare(parsed.data.pin, row.pin_hash as string);
+      if (!matches) {
+        return NextResponse.json(
+          { success: false, error: 'Invalid PIN' },
+          { status: 400 },
+        );
+      }
     }
 
     // Log VERIFIED event (non-fatal)
@@ -113,11 +127,9 @@ export async function POST(
     });
     return response;
   } catch (err) {
+    console.error('[runner verify] failed:', err);
     return NextResponse.json(
-      {
-        success: false,
-        error: err instanceof Error ? err.message : 'Failed to verify PIN',
-      },
+      { success: false, error: 'Failed to verify link' },
       { status: 500 },
     );
   }

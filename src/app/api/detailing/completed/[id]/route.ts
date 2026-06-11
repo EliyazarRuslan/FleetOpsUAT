@@ -42,6 +42,7 @@ type JobRow = {
   runner_status: string | null;
   task_status: string | null;
   pick_up_by: string | null;
+  completed_by: string | null;
   updated_at: Date | string | null;
 };
 
@@ -140,7 +141,7 @@ export async function GET(
           j.contact_number, j.user_email, j.address, j.job_pic, j.job_scope,
           j.job_type, j.time_slot, j.job_date, j.job_time, j.date_of_actual_detail,
           j.detail_id, j.remarks, j.status, j.runner_status, j.task_status,
-          j.pick_up_by, j.updated_at
+          j.pick_up_by, j.completed_by, j.updated_at
         FROM fc_detailing_jobs j
         WHERE j.id = @id
       `);
@@ -211,13 +212,17 @@ export async function GET(
               approvedByEmail: sub.approver_email,
             }
           : null,
+        // Actual completer (stamped at completion) wins over the dispatched
+        // runner's name — a web completion is NOT the runner's work.
+        completedBy: job.completed_by ?? null,
         runnerName,
         events,
       },
     });
   } catch (err) {
+    console.error('[detailing completed] failed:', err);
     return NextResponse.json(
-      { success: false, error: err instanceof Error ? err.message : 'Failed' },
+      { success: false, error: 'Failed to load job detail' },
       { status: 500 },
     );
   }

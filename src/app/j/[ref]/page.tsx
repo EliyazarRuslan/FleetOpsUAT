@@ -9,8 +9,8 @@ type Row = {
 };
 
 export const metadata: Metadata = {
-  title: 'Goldbell FleetOps — Runner Job',
-  description: 'Short-link redirect for runner job tokens.',
+  title: 'Goldbell FleetOps — CCR/SRT Job',
+  description: 'Short-link redirect for CCR/SRT job tokens.',
   robots: { index: false, follow: false },
 };
 

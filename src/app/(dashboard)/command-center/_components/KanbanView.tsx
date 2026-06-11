@@ -141,6 +141,7 @@ export default function KanbanView({
             sendToWorkshop: source.sendToWorkshop,
             jobTime: source.jobTime,
             timeSlotLabel: slotLabel,
+            photoUrls: source.photoUrls ?? [],
           });
         } else if (wl) {
           setExpandedKanbanJob({

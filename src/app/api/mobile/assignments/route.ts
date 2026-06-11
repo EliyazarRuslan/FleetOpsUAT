@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/server/db';
 import { getReadPool, sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { parsePhotoUrls } from '@/server/detailingPhotos';
 
 /**
  * GET /api/mobile/assignments
@@ -68,9 +69,110 @@ interface DetailingCard {
   detailDate: string | null;
   dispatchedAt: string;
   jobRef: string | null;
+  /** Saved photo attachments (fc_detailing_jobs.photo_urls). */
+  photoUrls: string[];
+  /** Mid-job form draft saved from mobile (fc_detailing_jobs.mobile_draft). */
+  draft: Record<string, unknown> | null;
+  /** Who pressed Start on this job (fc_detailing_jobs.attended_by). */
+  attendedBy: string | null;
+  /** Traffic-assigned CCR/SRT from the planner "Pick Up By" dropdown (fc_detailing_jobs.pick_up_by). */
+  pickUpBy: string | null;
+  /** Job status (fc_detailing_jobs.status). */
+  status: string | null;
+  /** Who completed the job (fc_detailing_jobs.completed_by). */
+  completedBy: string | null;
+  /** When the job was last updated / completed (fc_detailing_jobs.updated_at, ISO). */
+  completedAt: string | null;
+  /** Reopen-request state (fc_detailing_jobs.reopen_status, e.g. 'PENDING'). */
+  reopenStatus: string | null;
 }
 
 type AssignmentCard = BreakdownCard | DetailingCard;
+
+/** Defensive parse of the mobile_draft JSON column. */
+function parseDraft(raw: unknown): Record<string, unknown> | null {
+  if (typeof raw !== 'string' || !raw) return null;
+  try {
+    const val = JSON.parse(raw);
+    return val && typeof val === 'object' && !Array.isArray(val)
+      ? (val as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Map an fc_detailing_jobs row to the DetailingCard DTO. */
+function mapDetailingRow(j: Record<string, unknown>): DetailingCard {
+  const jobDate = j.job_date instanceof Date
+    ? j.job_date.toISOString().slice(0, 10)
+    : (j.job_date as string | null) ?? null;
+  const detailDate = ((j.date_of_actual_detail as string) ?? jobDate) ?? null;
+
+  return {
+    type: 'DETAILING',
+    category: 'DETAILING',
+    id: j.id as string,
+    // No dispatch row in the shared-queue model — reuse the job id so the
+    // form has a stable handle; the report endpoint treats it as optional.
+    dispatchId: j.id as string,
+    detailNo: (j.detail_id as string) ?? null,
+    vehicleNumber: (j.vehicle_number as string) ?? null,
+    vehicleModel: (j.vehicle_model as string) ?? null,
+    addressOfDetail: (j.address as string) ?? null,
+    purposeOfDetail: (j.job_type as string) ?? null,
+    jobPic: (j.job_pic as string) ?? null,
+    replacementVehicle: (j.replacement_vehicle as string) ?? null,
+    replacementVehicleModel: (j.replacement_vehicle_model as string) ?? null,
+    startTime: (j.job_time as string) ?? null,
+    timeSlot: ((j.time_slot as string) ?? (j.job_timing as string)) ?? null,
+    userName: (j.username as string) ?? null,
+    contactNumber: (j.contact_number as string) ?? null,
+    obuNumber: null,
+    fuelType: null,
+    company: (j.company as string) ?? null,
+    jobScope: (j.job_scope as string) ?? null,
+    remarks: (j.remarks as string) ?? null,
+    detailDate,
+    dispatchedAt: detailDate ?? jobDate ?? '',
+    jobRef: null,
+    photoUrls: parsePhotoUrls(j.photo_urls),
+    draft: parseDraft(j.mobile_draft),
+    attendedBy: (j.attended_by as string) ?? null,
+    pickUpBy: ((j.pick_up_by as string | null) ?? '').trim() || null,
+    status: (j.status as string) ?? null,
+    completedBy: (j.completed_by as string) ?? null,
+    completedAt: j.updated_at instanceof Date
+      ? j.updated_at.toISOString()
+      : (j.updated_at as string | null) ?? null,
+    reopenStatus: (j.reopen_status as string) ?? null,
+  };
+}
+
+/** Stamp each card's jobRef from fc_runner_tokens (in place). */
+async function enrichJobRefs(
+  pool: Awaited<ReturnType<typeof getReadPool>>,
+  cards: AssignmentCard[],
+): Promise<void> {
+  if (cards.length === 0) return;
+  const tokenReq = pool.request();
+  const inParams = cards.map((c, i) => {
+    tokenReq.input(`id${i}`, sql.NVarChar(100), c.id);
+    return `@id${i}`;
+  });
+  const tokenResult = await tokenReq.query<{ job_id: string; job_ref: string }>(
+    `SELECT job_id, MAX(job_ref) AS job_ref
+     FROM fc_runner_tokens
+     WHERE job_id IN (${inParams.join(',')})
+     GROUP BY job_id`,
+  );
+  const refMap = new Map<string, string>(
+    tokenResult.recordset.map((r) => [r.job_id, r.job_ref]),
+  );
+  for (const card of cards) {
+    card.jobRef = refMap.get(card.id) ?? null;
+  }
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -86,6 +188,24 @@ export async function GET(request: NextRequest) {
     // Any authenticated mobile session may view + action every open job.
     void mobileUser;
     const out: AssignmentCard[] = [];
+
+    // ── Completed history (?completed=1) ──────────────────────────────────
+    // Detailing jobs only — breakdown cases are skipped entirely.
+    const completedOnly =
+      new URL(request.url).searchParams.get('completed') === '1';
+    if (completedOnly) {
+      const pool = await getReadPool();
+      const result = await pool.request().query(
+        `SELECT TOP 100 * FROM fc_detailing_jobs
+         WHERE status = 'COMPLETED'
+         ORDER BY updated_at DESC`,
+      );
+      for (const j of result.recordset as Record<string, unknown>[]) {
+        out.push(mapDetailingRow(j));
+      }
+      await enrichJobRefs(pool, out);
+      return NextResponse.json({ success: true, data: out });
+    }
 
     // ── 1. All OPEN breakdown / accident cases ───────────────────────────
     const cases = await db.breakdownCase.findMany({
@@ -134,62 +254,11 @@ export async function GET(request: NextRequest) {
     );
 
     for (const j of result.recordset as Record<string, unknown>[]) {
-      const jobDate = j.job_date instanceof Date
-        ? j.job_date.toISOString().slice(0, 10)
-        : (j.job_date as string | null) ?? null;
-      const detailDate = ((j.date_of_actual_detail as string) ?? jobDate) ?? null;
-
-      out.push({
-        type: 'DETAILING',
-        category: 'DETAILING',
-        id: j.id as string,
-        // No dispatch row in the shared-queue model — reuse the job id so the
-        // form has a stable handle; the report endpoint treats it as optional.
-        dispatchId: j.id as string,
-        detailNo: (j.detail_id as string) ?? null,
-        vehicleNumber: (j.vehicle_number as string) ?? null,
-        vehicleModel: (j.vehicle_model as string) ?? null,
-        addressOfDetail: (j.address as string) ?? null,
-        purposeOfDetail: (j.job_type as string) ?? null,
-        jobPic: (j.job_pic as string) ?? null,
-        replacementVehicle: (j.replacement_vehicle as string) ?? null,
-        replacementVehicleModel: (j.replacement_vehicle_model as string) ?? null,
-        startTime: (j.job_time as string) ?? null,
-        timeSlot: ((j.time_slot as string) ?? (j.job_timing as string)) ?? null,
-        userName: (j.username as string) ?? null,
-        contactNumber: (j.contact_number as string) ?? null,
-        obuNumber: null,
-        fuelType: null,
-        company: (j.company as string) ?? null,
-        jobScope: (j.job_scope as string) ?? null,
-        remarks: (j.remarks as string) ?? null,
-        detailDate,
-        dispatchedAt: detailDate ?? jobDate ?? '',
-        jobRef: null,
-      });
+      out.push(mapDetailingRow(j));
     }
 
     // ── 3. Enrich each card with its job ref from fc_runner_tokens ─────────
-    if (out.length > 0) {
-      const jobIds = out.map((c) => c.id);
-      const tokenReq = pool.request();
-      const inParams = jobIds.map((id, i) => {
-        tokenReq.input(`id${i}`, sql.NVarChar(100), id);
-        return `@id${i}`;
-      });
-      const tokenResult = await tokenReq.query<{ job_id: string; job_ref: string }>(
-        `SELECT job_id, MAX(job_ref) AS job_ref
-         FROM fc_runner_tokens
-         WHERE job_id IN (${inParams.join(',')})
-         GROUP BY job_id`,
-      );
-      const refMap = new Map<string, string>(
-        tokenResult.recordset.map((r) => [r.job_id, r.job_ref]),
-      );
-      for (const card of out) {
-        card.jobRef = refMap.get(card.id) ?? null;
-      }
-    }
+    await enrichJobRefs(pool, out);
 
     return NextResponse.json({ success: true, data: out });
   } catch (error) {

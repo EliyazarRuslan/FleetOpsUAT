@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
 export const metadata: Metadata = {
-  title: 'Goldbell FleetOps — Runner Task',
+  title: 'Goldbell FleetOps — CCR/SRT Task',
   robots: { index: false, follow: false },
 };
 

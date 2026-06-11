@@ -6,7 +6,14 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { z } from 'zod';
 import OpenAI from 'openai';
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY || '' });
+let openaiClient: OpenAI | null = null;
+
+function getOpenAI(): OpenAI {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) throw new Error('OPENAI_API_KEY not configured');
+  if (!openaiClient) openaiClient = new OpenAI({ apiKey });
+  return openaiClient;
+}
 
 const messageSchema = z.object({
   role: z.enum(['user', 'assistant', 'system']),
@@ -58,7 +65,7 @@ ${fleetContext}
 
 Provide concise, actionable insights. Use numbers and data when possible. Format with markdown.`;
 
-    const stream = await openai.chat.completions.create({
+    const stream = await getOpenAI().chat.completions.create({
       model: 'gpt-4o-mini',
       messages: [{ role: 'system', content: systemPrompt }, ...messages],
       stream: true,

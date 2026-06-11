@@ -186,8 +186,8 @@ export default function ClaimForm({ token, job, ccrName, onSubmitted }: Props) {
           <Field label="CCE Email" value={job.userEmail} />
           <Field label="CCR Name" value={ccrName} />
           <Field label="Purpose" value={job.jobScope} />
-          <Field label="User Name" value={job.username} />
-          <Field label="Contact" value={job.contactNumber} />
+          <Field label="Customer Name" value={job.username} />
+          <Field label="Customer Contact" value={job.contactNumber} />
           <Field label="Workshop" value={job.workshopPreference} />
           <Field label="Rental Location" value={job.rplVehLocation} />
           <Field label="Address" value={job.address} span={2} />

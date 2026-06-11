@@ -1,0 +1,120 @@
+'use client';
+
+import StatusBadge from '@/components/ui/StatusBadge';
+import EmptyState from '@/components/ui/EmptyState';
+import SettingsSection from '@/components/settings/SettingsSection';
+
+import { roleTone, humanizeRole, MOBILE_ONLY_ROLES, type UserRow } from '../_lib/types';
+import { useSettingsUsers } from '../_lib/useSettingsUsers';
+import { ErrorBanner, TableRowSkeleton, MobileCardSkeleton } from './skeletons';
+
+const displayName = (u: UserRow): string =>
+  u.full_name?.trim() || `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || u.email;
+
+/** Read-only roster of CCR/SRT (mobile-only) users. Shares the
+ *  `settings-users` query cache with UsersSection — no extra endpoint. */
+export default function CcrSrtSection() {
+  const { data, isLoading, isError, error, refetch } = useSettingsUsers();
+
+  const users = (data?.data ?? []).filter((u) =>
+    u.roles.some((r) => MOBILE_ONLY_ROLES.includes(r)),
+  );
+  const errorMsg = isError
+    ? (error instanceof Error ? error.message : 'Failed to load users')
+    : data?.error ?? null;
+
+  return (
+    <SettingsSection
+      eyebrow="Team"
+      title="CCR/SRT"
+      description={
+        isLoading || errorMsg
+          ? 'Mobile-app users with CCR or SRT roles. Read-only — manage them from the Users section.'
+          : `Mobile-app users with CCR or SRT roles. Read-only — manage them from the Users section · ${users.length} ${users.length === 1 ? 'user' : 'users'}`
+      }
+    >
+      {errorMsg && !isLoading && <ErrorBanner message={errorMsg} onRetry={() => refetch()} />}
+
+      {errorMsg ? null : isLoading && !data ? (
+        <div className="card overflow-hidden p-0">
+          <div className="hidden md:block" aria-busy="true" aria-label="Loading CCR/SRT users">
+            {Array.from({ length: 4 }).map((_, i) => <TableRowSkeleton key={i} cols={5} />)}
+          </div>
+          <div className="md:hidden" aria-busy="true" aria-label="Loading CCR/SRT users">
+            {Array.from({ length: 3 }).map((_, i) => <MobileCardSkeleton key={i} />)}
+          </div>
+        </div>
+      ) : users.length === 0 ? (
+        <EmptyState
+          title="No CCR/SRT users"
+          description="Users with the CCR or SRT role will appear here."
+        />
+      ) : (
+      <div className="card overflow-hidden p-0">
+        {/* Desktop / Tablet table */}
+        <div className="hidden md:block overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-neutral-50/80">
+                <th className="px-4 py-3 text-left label-th">Name</th>
+                <th className="px-4 py-3 text-left label-th">Email</th>
+                <th className="px-4 py-3 text-left label-th">Contact</th>
+                <th className="px-4 py-3 text-left label-th">Role</th>
+                <th className="px-4 py-3 text-left label-th">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-100">
+              {users.map((u) => (
+                <tr key={u.id} className="hover:bg-neutral-50/50">
+                  <td className="px-4 py-2.5 font-semibold text-charcoal">{displayName(u)}</td>
+                  <td className="px-4 py-2.5 text-neutral-600">{u.email}</td>
+                  <td className="px-4 py-2.5 text-neutral-600">{u.phone || '—'}</td>
+                  <td className="px-4 py-2.5">
+                    <div className="flex flex-wrap gap-1">
+                      {u.roles.filter((r) => MOBILE_ONLY_ROLES.includes(r)).map((r) => (
+                        <StatusBadge key={r} tone={roleTone(r)} size="sm" className="capitalize">
+                          {humanizeRole(r)}
+                        </StatusBadge>
+                      ))}
+                    </div>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                      {u.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Mobile cards */}
+        <div className="md:hidden divide-y divide-neutral-100">
+          {users.map((u) => (
+            <div key={u.id} className="px-4 py-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-charcoal text-sm">{displayName(u)}</p>
+                  <p className="text-xs text-neutral-500 truncate">{u.email}</p>
+                </div>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                  {u.status}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 mt-1.5 min-w-0">
+                {u.roles.filter((r) => MOBILE_ONLY_ROLES.includes(r)).map((r) => (
+                  <StatusBadge key={r} tone={roleTone(r)} size="sm" className="shrink-0 capitalize">
+                    {humanizeRole(r)}
+                  </StatusBadge>
+                ))}
+                {u.phone && <span className="text-xs text-neutral-400 truncate min-w-0">{u.phone}</span>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      )}
+    </SettingsSection>
+  );
+}

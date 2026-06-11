@@ -53,8 +53,8 @@ export default function RunnerRevokeModal({ state, revoking, onClose, onConfirm 
   const eyebrow = mode === 'REASSIGN' ? 'DISPATCH · REASSIGN' : 'DISPATCH · CANCEL';
   const body =
     mode === 'REASSIGN'
-      ? 'Active runner link will be revoked. You will be prompted to send a new link to a different runner.'
-      : 'Active runner link will be revoked and the Pick Up By field cleared. Runner will no longer be able to update status.';
+      ? 'Active CCR/SRT link will be revoked. You will be prompted to send a new link to a different CCR/SRT.'
+      : 'Active CCR/SRT link will be revoked and the Pick Up By field cleared. CCR/SRT will no longer be able to update status.';
   const primaryLabel = revoking
     ? 'Working…'
     : mode === 'REASSIGN'
@@ -98,7 +98,7 @@ export default function RunnerRevokeModal({ state, revoking, onClose, onConfirm 
               type="button"
               onClick={onClose}
               disabled={revoking}
-              aria-label={`Keep current runner assignment for ${job.vehicleNumber || 'job'}`}
+              aria-label={`Keep current CCR/SRT assignment for ${job.vehicleNumber || 'job'}`}
               className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
             >
               Keep assignment

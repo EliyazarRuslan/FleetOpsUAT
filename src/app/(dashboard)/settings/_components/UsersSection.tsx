@@ -9,6 +9,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import SettingsSection from '@/components/settings/SettingsSection';
 
 import { roleTone, humanizeRole, type UserRow, type MeResponse } from '../_lib/types';
+import { useSettingsUsers } from '../_lib/useSettingsUsers';
 import { ErrorBanner, TableRowSkeleton, MobileCardSkeleton } from './skeletons';
 import DeactivateUserDialog from './DeactivateUserDialog';
 import ResetPasswordDialog from './ResetPasswordDialog';
@@ -54,10 +55,7 @@ export default function UsersSection() {
   });
   const currentUserId = meData?.data?.id;
 
-  const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: UserRow[]; error?: string }>({
-    queryKey: ['settings-users'],
-    queryFn: async () => { const res = await fetch('/api/settings/users'); return res.json(); },
-  });
+  const { data, isLoading, isError, error, refetch } = useSettingsUsers();
 
   const resetAddForm = () => {
     setShowAddUser(false);

@@ -172,7 +172,7 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
                   <input id="cj-company" value={form.company || ''} onChange={(e) => set('company', e.target.value)} className={inputCls} />
                 </div>
                 <div>
-                  <label className={labelCls} htmlFor="cj-username">Username (Driver)</label>
+                  <label className={labelCls} htmlFor="cj-username">Customer Name (Driver)</label>
                   <input id="cj-username" value={form.username || ''} onChange={(e) => set('username', e.target.value)} className={inputCls} />
                 </div>
                 <div>

@@ -27,17 +27,28 @@ const createSchema = z.object({
   name: z.string().trim().min(1).max(100),
 });
 
-// GET — list active runners (any authenticated user, used by Command Center dropdown)
+// GET — list CCR/SRT team members (any authenticated user, used by the
+// Command Center "Pick Up By" dropdown). Sourced from active web users whose
+// roles include ccr or srt, so the dropdown always matches the CCR/SRT roster
+// in Settings — the legacy fc_pickup_runners list is no longer read here.
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
-    await ensureTable();
     const pool = await getPool();
-    const result = await pool.request().query(
-      `SELECT id, name, active FROM fc_pickup_runners WHERE active = 1 ORDER BY name ASC`,
-    );
+    const result = await pool.request().query(`
+      SELECT id, COALESCE(NULLIF(LTRIM(RTRIM(full_name)), ''), email) AS name,
+        COALESCE(NULLIF(LTRIM(RTRIM(phone)), ''), NULL) AS phone
+      FROM users
+      WHERE status = 'active'
+        AND (
+          role IN ('ccr', 'srt')
+          OR ',' + COALESCE(roles, '') + ',' LIKE '%,ccr,%'
+          OR ',' + COALESCE(roles, '') + ',' LIKE '%,srt,%'
+        )
+      ORDER BY name ASC
+    `);
     return NextResponse.json({ success: true, data: result.recordset });
   } catch (error) {
     console.error('[pickup-runners GET]', error);

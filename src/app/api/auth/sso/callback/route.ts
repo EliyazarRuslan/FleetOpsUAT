@@ -234,7 +234,7 @@ export async function GET(request: NextRequest) {
 
     const redirectPath = state && state.startsWith('/') && !state.startsWith('//') ? state : '/';
     const response = NextResponse.redirect(`${base}${redirectPath}`);
-    return setTokenCookie(response, token);
+    return setTokenCookie(response, token, request);
   } catch (err) {
     console.error('SSO callback error:', err);
     return NextResponse.redirect(`${base}/login?error=sso_error`);

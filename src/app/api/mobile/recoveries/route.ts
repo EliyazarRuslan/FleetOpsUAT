@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/server/db';
-import { getReadPool, sql } from '@/lib/db';
+import { getReadPool } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 
 /**
@@ -42,18 +41,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const webUser = await db.user.findUnique({
-      where: { email: mobileUser.email },
-      select: { id: true },
-    });
-
+    // Shared pool — every CCR/SRT sees every open breakdown/accident case,
+    // matching the assignments queue model (no per-user dispatch slice).
+    void mobileUser;
     const pool = await getReadPool();
-    const req = pool.request();
-    req.input('mobileUserId', sql.NVarChar(100), mobileUser.id);
-    const assignedToClause = webUser ? 'bc.assigned_to = @webUserId OR ' : '';
-    if (webUser) req.input('webUserId', sql.Int, webUser.id);
-
-    const result = await req.query(`
+    const result = await pool.request().query(`
       SELECT
         bc.id, bc.status, bc.severity, bc.summary, bc.location,
         bc.incident_type, bc.urgency, bc.tow_required, bc.reported_at,
@@ -62,16 +54,6 @@ export async function GET(request: NextRequest) {
       FROM breakdown_cases bc
       LEFT JOIN vehicles v ON v.id = bc.vehicle_id
       WHERE bc.status <> 'RESOLVED'
-        AND (
-          ${assignedToClause}
-          EXISTS (
-            SELECT 1 FROM fc_mobile_dispatches md
-            WHERE md.case_type = 'BREAKDOWN'
-              AND md.case_id = bc.id
-              AND md.mobile_user_id = @mobileUserId
-              AND md.status <> 'CANCELLED'
-          )
-        )
       ORDER BY bc.reported_at DESC
     `);
 

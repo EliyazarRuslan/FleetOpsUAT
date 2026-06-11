@@ -39,14 +39,18 @@ export async function GET(request: NextRequest) {
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
-    // Join fc_fleet_listing on replacement_for = vehicle_no so the customer column
-    // reflects the fleet vehicle's owner whenever a pool unit is assigned.
+    // Join fc_fleet_listing twice: on replacement_for = vehicle_no so the
+    // customer column reflects the fleet vehicle's owner, and on the pool
+    // vehicle itself so Make & Model stays consistent with Fleet listing
+    // across the web.
     const result = await req.query(`
       SELECT rp.*,
         CASE WHEN rp.date_out IS NOT NULL THEN DATEDIFF(day, rp.date_out, GETDATE()) ELSE NULL END AS days_out,
-        fl.customer_name AS derived_customer
+        fl.customer_name AS derived_customer,
+        self.model AS fleet_model
       FROM fc_replacement_pool rp
       LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = rp.replacement_for
+      LEFT JOIN fc_fleet_listing self ON self.vehicle_no = rp.vehicle
       ${where}
       ORDER BY rp.allocation, rp.vehicle
     `);
@@ -68,7 +72,8 @@ export async function GET(request: NextRequest) {
       allocation: r.allocation,
       obuUnit: r.obu_unit,
       vehicle: r.vehicle,
-      makeModel: r.make_model,
+      // Fleet listing is the master for Make & Model — sheet text is fallback.
+      makeModel: r.fleet_model ?? r.make_model,
       colour: r.colour,
       ord: r.ord,
       status: r.status,
@@ -185,10 +190,16 @@ export async function PATCH(request: NextRequest) {
         const selfVehicle = selfResult.recordset[0]?.vehicle;
 
         if (selfVehicle && replacementFor) {
-          // Get pool vehicle's model and location for sync
+          // Get pool vehicle's model and location for sync — Fleet listing is
+          // the master for Make & Model, sheet text is fallback.
           const infoResult = await pool.request()
             .input('rid2', sql.NVarChar(100), id)
-            .query('SELECT make_model, car_park_location FROM fc_replacement_pool WHERE id = @rid2');
+            .query(`
+              SELECT COALESCE(fl.model, rp.make_model) AS make_model, rp.car_park_location
+              FROM fc_replacement_pool rp
+              LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = rp.vehicle
+              WHERE rp.id = @rid2
+            `);
           const info = infoResult.recordset[0];
           const model = info?.make_model || null;
           const location = info?.car_park_location || null;

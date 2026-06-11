@@ -32,6 +32,9 @@ export interface DetailingJob {
   taskStatus: string | null;
   activeRunnerCount?: number;
   latestJobRef?: string | null;
+  photoUrls?: string[];
+  /** CCR/SRT who pressed Start on the mobile job (fc_detailing_jobs.attended_by). */
+  attendedBy?: string | null;
 }
 
 export interface DetailingResponse {

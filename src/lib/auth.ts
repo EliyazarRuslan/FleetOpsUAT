@@ -45,14 +45,26 @@ export async function verifyToken(
   }
 }
 
+/** True when the original client connection is HTTPS (direct or via proxy). */
+function isHttpsRequest(request: NextRequest): boolean {
+  const forwarded = request.headers.get('x-forwarded-proto');
+  if (forwarded) return forwarded.split(',')[0].trim() === 'https';
+  return request.nextUrl.protocol === 'https:';
+}
+
 export function setTokenCookie(
   response: NextResponse,
   token: string,
+  request?: NextRequest,
 ): NextResponse {
+  // `Secure` cookies are silently dropped by browsers on plain-HTTP origins
+  // (e.g. LAN/Tailscale-IP testing of a production build), which breaks the
+  // login → bridge chain. Follow the actual request protocol when known.
+  const secure = request ? isHttpsRequest(request) : process.env.NODE_ENV === 'production';
   response.cookies.set(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax', // lax required for SSO redirect chain from Microsoft
-    secure: process.env.NODE_ENV === 'production',
+    secure,
     maxAge: COOKIE_MAX_AGE,
     path: '/',
   });

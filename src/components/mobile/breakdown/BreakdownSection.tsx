@@ -87,24 +87,20 @@ export default function BreakdownSection({ state, errors, onChange, disabled }: 
         onChange={(e) => onChange('company', e.target.value)}
       />
 
+      {/* Customer identity — prefilled from the assignment card; not editable by CCR/SRT. */}
       <Input
         label="Caller Name"
-        required
         value={state.callerName}
-        error={errors.callerName}
+        readOnly
         disabled={disabled}
-        onChange={(e) => onChange('callerName', e.target.value)}
       />
 
       <Input
         label="Caller Phone"
         type="tel"
-        inputMode="tel"
-        required
         value={state.callerPhone}
-        error={errors.callerPhone}
+        readOnly
         disabled={disabled}
-        onChange={(e) => onChange('callerPhone', e.target.value)}
       />
 
       <Textarea

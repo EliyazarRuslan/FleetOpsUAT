@@ -82,7 +82,8 @@ function addSecurityHeaders(response: NextResponse): void {
       "default-src 'self'",
       scriptSrc,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob:",
+      // cartocdn = live-traffic basemap tiles · amazonaws = LTA camera snapshots
+      "img-src 'self' data: blob: https://*.basemaps.cartocdn.com https://dm-traffic-camera-itsc.s3.ap-southeast-1.amazonaws.com",
       "font-src 'self'",
       "connect-src 'self' ws://localhost:3002 http://localhost:3002 ws://10.10.0.213:3002 http://10.10.0.213:3002",
       "frame-src 'none'",

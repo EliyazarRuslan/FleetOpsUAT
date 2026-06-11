@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireRole, AuthError } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
+import { db } from '@/server/db';
 import { z } from 'zod';
 
 const ROLES = [
@@ -8,6 +9,9 @@ const ROLES = [
   'inspector', 'driver', 'finance', 'recovery_team', 'traffic_controller',
   'workshop_staff', 'wash_vendor', 'cce', 'ccr', 'srt', 'sales_exec',
 ] as const;
+
+// Roles that also need a mobile app (mobile_users) account
+const FIELD_ROLES: readonly string[] = ['ccr', 'srt', 'driver', 'recovery_team', 'inspector'];
 
 const updateSchema = z.object({
   role: z.enum(ROLES).optional(),
@@ -120,6 +124,42 @@ export async function PATCH(
     }
 
     await req.query(`UPDATE users SET ${sets.join(', ')} WHERE id = @id`);
+
+    // If updated roles now include a field role, ensure a mobile app account exists.
+    // PATCH never carries a plaintext password, so reuse the web password_hash
+    // (both systems store bcryptjs hashes). Never fail the request on mobile sync errors.
+    const updatedRoles = parsed.data.roles ?? (parsed.data.role ? [parsed.data.role] : null);
+    if (updatedRoles && updatedRoles.some((r) => FIELD_ROLES.includes(r))) {
+      try {
+        const userRow = await pool.request()
+          .input('id_mobile', sql.Int, userId)
+          .query('SELECT email, full_name, phone, password_hash FROM users WHERE id = @id_mobile');
+        const webUser = userRow.recordset[0];
+        if (webUser?.email && webUser.password_hash) {
+          const mobileEmail = String(webUser.email).toLowerCase();
+          await db.mobileUser.upsert({
+            where: { email: mobileEmail },
+            // Keep the existing mobile passwordHash on update — PATCH carries no
+            // new password, and the mobile one may have been changed independently.
+            update: {
+              fullName: webUser.full_name || mobileEmail,
+              phone: webUser.phone ?? null,
+              active: true,
+            },
+            create: {
+              email: mobileEmail,
+              passwordHash: webUser.password_hash,
+              fullName: webUser.full_name || mobileEmail,
+              phone: webUser.phone ?? null,
+              role: 'FIELD_OFFICER',
+              active: true,
+            },
+          });
+        }
+      } catch (mobileError) {
+        console.error('[settings/users PATCH] mobile user sync failed (web user updated):', mobileError);
+      }
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {

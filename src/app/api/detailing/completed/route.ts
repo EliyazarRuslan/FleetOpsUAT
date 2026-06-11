@@ -20,6 +20,8 @@ type Row = {
   trip_allowance_total: number | null;
   approval_status: string | null;
   source: string | null;
+  reopen_status: string | null;
+  reopen_requested_by: string | null;
 };
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -91,7 +93,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         s.id AS submission_id,
         s.trip_allowance_total AS trip_allowance_total,
         s.approval_status AS approval_status,
-        CAST('DETAILING' AS varchar(16)) AS source
+        CAST('DETAILING' AS varchar(16)) AS source,
+        j.reopen_status AS reopen_status,
+        j.reopen_requested_by AS reopen_requested_by
       FROM fc_detailing_jobs j
       LEFT JOIN fc_runner_submissions s ON s.job_id = j.id
       WHERE ${dCond.join(' AND ')}
@@ -113,7 +117,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         CAST(NULL AS int) AS submission_id,
         CAST(NULL AS decimal(18,2)) AS trip_allowance_total,
         CAST(NULL AS varchar(32)) AS approval_status,
-        CAST('RECOVERY' AS varchar(16)) AS source
+        CAST('RECOVERY' AS varchar(16)) AS source,
+        CAST(NULL AS nvarchar(20)) AS reopen_status,
+        CAST(NULL AS nvarchar(255)) AS reopen_requested_by
       FROM breakdown_cases b
       INNER JOIN vehicles v ON v.id = b.vehicle_id
       LEFT JOIN users u ON u.id = b.assigned_to
@@ -152,6 +158,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       tripAllowanceTotal: r.trip_allowance_total != null ? Number(r.trip_allowance_total) : null,
       claimApprovalStatus: r.approval_status,
       source: r.source,
+      reopenStatus: r.reopen_status,
+      reopenRequestedBy: r.reopen_requested_by,
     }));
 
     return NextResponse.json({
@@ -160,8 +168,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       pagination: { page, total, pages: Math.ceil(total / pageSize) },
     });
   } catch (err) {
+    console.error('[detailing-completed] failed:', err);
     return NextResponse.json(
-      { success: false, error: err instanceof Error ? err.message : 'Failed' },
+      { success: false, error: 'Failed to load completed jobs' },
       { status: 500 },
     );
   }

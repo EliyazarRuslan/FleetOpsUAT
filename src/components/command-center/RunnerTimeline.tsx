@@ -45,7 +45,7 @@ export default function RunnerTimeline({ jobId }: Props) {
     queryKey: ['runner-tokens', jobId],
     queryFn: async () => {
       const res = await fetch(`/api/runner/tokens?jobId=${encodeURIComponent(jobId)}`);
-      if (!res.ok) throw new Error('Failed to load runner tokens');
+      if (!res.ok) throw new Error('Failed to load CCR/SRT tokens');
       return res.json();
     },
     refetchOnWindowFocus: true,
@@ -94,7 +94,7 @@ export default function RunnerTimeline({ jobId }: Props) {
 function EmptyState() {
   return (
     <div className="rounded-lg border border-dashed border-neutral-200 bg-neutral-50 px-4 py-6 text-center">
-      <p className="font-display text-sm font-semibold text-neutral-500">No runner links sent yet</p>
+      <p className="font-display text-sm font-semibold text-neutral-500">No CCR/SRT links sent yet</p>
       <p className="mt-1 text-[11px] text-neutral-400">
         Press SEND beside Pick Up By to hand this job to a runner.
       </p>

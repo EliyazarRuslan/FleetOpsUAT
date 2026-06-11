@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import AttachmentGrid from './AttachmentGrid';
 
 export interface JobExpandData {
   id: string;
@@ -24,6 +25,7 @@ export interface JobExpandData {
   sendToWorkshop?: string | null;
   jobTime?: string | null;
   timeSlotLabel?: string | null;
+  photoUrls?: string[];
 }
 
 interface Props {
@@ -131,8 +133,8 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
         <div className="grid grid-cols-2 gap-x-6 gap-y-4 px-6 py-5 sm:grid-cols-3">
           <Field label="Company" value={job.company} />
           <Field label="PIC" value={job.jobPic} />
-          <Field label="Contact" value={job.contactNumber} mono />
-          <Field label="Contact name" value={job.username} />
+          <Field label="Customer Contact" value={job.contactNumber} mono />
+          <Field label="Customer Name" value={job.username} />
           <Field label="Pick-up by" value={job.pickUpBy} />
           <Field label="Return by" value={job.retBy} />
           <Field label="Replacement" value={job.replacementVehicle} />
@@ -151,6 +153,16 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
           {job.remarks && (
             <div className="col-span-2 sm:col-span-3">
               <Field label="Remarks" value={job.remarks} multiline />
+            </div>
+          )}
+          {(job.photoUrls ?? []).length > 0 && (
+            <div className="col-span-2 sm:col-span-3">
+              <p className="label-section text-[var(--color-gb-ink-soft)]">
+                Attachment · {(job.photoUrls ?? []).length}
+              </p>
+              <div className="mt-1">
+                <AttachmentGrid urls={job.photoUrls ?? []} />
+              </div>
             </div>
           )}
         </div>

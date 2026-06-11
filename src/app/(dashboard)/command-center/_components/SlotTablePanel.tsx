@@ -7,6 +7,7 @@ import EditCell from '@/components/command-center/EditCell';
 import EditArea from '@/components/command-center/EditArea';
 import EditSelect from '@/components/command-center/EditSelect';
 import RunnerTimeline from '@/components/command-center/RunnerTimeline';
+import AttachmentGrid from '@/components/command-center/AttachmentGrid';
 import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
 import { jobMatchesNeedsYou, type NeedsYouCategory } from '@/components/command-center/NeedsYouStrip';
 
@@ -242,8 +243,8 @@ export default function SlotTablePanel({
                                   type="button"
                                   onClick={(e) => { e.stopPropagation(); setSendTarget({ job: j, timeSlot: sm.key }); }}
                                   disabled={!s(j.jobPic)}
-                                  title={s(j.jobPic) ? 'Send runner link via WhatsApp' : 'Assign a PIC before sending'}
-                                  aria-label={`Send runner link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                  title={s(j.jobPic) ? 'Send CCR/SRT link via WhatsApp' : 'Assign a PIC before sending'}
+                                  aria-label={`Send CCR/SRT link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
                                   className="interactive inline-flex h-7 shrink-0 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                   Send
@@ -280,10 +281,15 @@ export default function SlotTablePanel({
                             <FieldRow label="Job Time">
                               <EditCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} />
                             </FieldRow>
-                            <FieldRow label="Username">
+                            <FieldRow label="Attended By">
+                              <span className="text-xs text-neutral-700">
+                                {s(j.attendedBy) || <span className="text-neutral-300">-</span>}
+                              </span>
+                            </FieldRow>
+                            <FieldRow label="Customer Name">
                               <EditCell value={s(j.username)} jobId={j.id} field="username" onSave={handleSave} />
                             </FieldRow>
-                            <FieldRow label="Contact">
+                            <FieldRow label="Customer Contact">
                               <EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" onSave={handleSave} />
                             </FieldRow>
                             <div className="col-span-2">
@@ -297,7 +303,12 @@ export default function SlotTablePanel({
                               </FieldRow>
                             </div>
                             <div className="col-span-2">
-                              <FieldRow label="Runner Progress">
+                              <FieldRow label={(j.photoUrls ?? []).length > 0 ? `Attachment · ${(j.photoUrls ?? []).length}` : 'Attachment'}>
+                                <AttachmentGrid urls={j.photoUrls ?? []} />
+                              </FieldRow>
+                            </div>
+                            <div className="col-span-2">
+                              <FieldRow label="CCR/SRT Progress">
                                 <RunnerTimeline jobId={j.id} />
                               </FieldRow>
                             </div>
@@ -472,10 +483,15 @@ export default function SlotTablePanel({
                                     <div className="px-4 py-3 grid grid-cols-2 gap-3">
                                       <FieldRow label="Job Type"><EditCell value={s(j.jobType)} jobId={j.id} field="jobType" onSave={handleSave} /></FieldRow>
                                       <FieldRow label="Pitstop Order ID"><EditCell value={s(j.pitstopOrderId)} jobId={j.id} field="pitstopOrderId" onSave={handleSave} /></FieldRow>
-                                      <FieldRow label="Username"><EditCell value={s(j.username)} jobId={j.id} field="username" onSave={handleSave} /></FieldRow>
-                                      <FieldRow label="Contact"><EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" onSave={handleSave} /></FieldRow>
+                                      <FieldRow label="Customer Name"><EditCell value={s(j.username)} jobId={j.id} field="username" onSave={handleSave} /></FieldRow>
+                                      <FieldRow label="Customer Contact"><EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" onSave={handleSave} /></FieldRow>
                                       <FieldRow label="Vehicle Model"><EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" onSave={handleSave} /></FieldRow>
                                       <FieldRow label="Job Time"><EditCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} /></FieldRow>
+                                      <FieldRow label="Attended By">
+                                        <span className="text-xs text-neutral-700">
+                                          {s(j.attendedBy) || <span className="text-neutral-300">-</span>}
+                                        </span>
+                                      </FieldRow>
                                       <div className="col-span-2">
                                         <FieldRow label="Address"><EditCell value={s(j.address)} jobId={j.id} field="address" onSave={handleSave} /></FieldRow>
                                       </div>
@@ -491,8 +507,8 @@ export default function SlotTablePanel({
                                             type="button"
                                             onClick={(e) => { e.stopPropagation(); setSendTarget({ job: j, timeSlot: sm.key }); }}
                                             disabled={!s(j.jobPic)}
-                                            title={s(j.jobPic) ? 'Send runner link via WhatsApp' : 'Assign a PIC before sending'}
-                                            aria-label={`Send runner link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                            title={s(j.jobPic) ? 'Send CCR/SRT link via WhatsApp' : 'Assign a PIC before sending'}
+                                            aria-label={`Send CCR/SRT link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
                                             className="interactive ml-auto inline-flex h-6 shrink-0 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
                                           >
                                             Send
@@ -530,8 +546,10 @@ export default function SlotTablePanel({
                                       <div className="col-span-2">
                                         <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Detail Link</span>
                                         <div className="mt-0.5">
-                                          {s(j.detailLink) ? (
+                                          {/^https?:\/\//i.test(s(j.detailLink)) ? (
                                             <a href={s(j.detailLink)} target="_blank" rel="noopener noreferrer" className="text-xs text-sky-600 underline hover:text-sky-800 break-all">{s(j.detailLink)}</a>
+                                          ) : s(j.detailLink) ? (
+                                            <span className="text-xs text-neutral-700 break-all">{s(j.detailLink)}</span>
                                           ) : (
                                             <span className="text-xs text-neutral-300">-</span>
                                           )}
@@ -541,6 +559,12 @@ export default function SlotTablePanel({
                                         <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Remarks</span>
                                         <div className="mt-0.5"><EditArea value={s(j.remarks)} jobId={j.id} field="remarks" onSave={handleSave} /></div>
                                       </div>
+                                      <div className="col-span-2">
+                                        <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+                                          {(j.photoUrls ?? []).length > 0 ? `Attachment · ${(j.photoUrls ?? []).length}` : 'Attachment'}
+                                        </span>
+                                        <div className="mt-0.5"><AttachmentGrid urls={j.photoUrls ?? []} /></div>
+                                      </div>
                                     </div>
                                   </div>
                                 </div>
@@ -549,7 +573,7 @@ export default function SlotTablePanel({
                                 <div className="mt-4 rounded-lg border border-neutral-200 overflow-hidden">
                                   <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200 flex items-center justify-between gap-2">
                                     <div className="flex items-baseline gap-2 min-w-0">
-                                      <h4 className="text-xs font-semibold text-charcoal">Runner Progress</h4>
+                                      <h4 className="text-xs font-semibold text-charcoal">CCR/SRT Progress</h4>
                                       {j.latestJobRef && (
                                         <span className="font-mono text-[11px] font-semibold tracking-wider text-neutral-500 truncate">
                                           · {j.latestJobRef}
@@ -562,8 +586,8 @@ export default function SlotTablePanel({
                                         onClick={() => setConfirmRevoke({ job: j, timeSlot: sm.key, mode: 'REASSIGN' })}
                                         disabled={!(j.activeRunnerCount && j.activeRunnerCount > 0)}
                                         className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                        title={j.activeRunnerCount ? 'Revoke active link + assign new runner' : 'No active runner link'}
-                                        aria-label={`Reassign runner for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                        title={j.activeRunnerCount ? 'Revoke active link + assign new CCR/SRT' : 'No active CCR/SRT link'}
+                                        aria-label={`Reassign CCR/SRT for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
                                       >
                                         Reassign
                                       </button>
@@ -572,8 +596,8 @@ export default function SlotTablePanel({
                                         onClick={() => setConfirmRevoke({ job: j, timeSlot: sm.key, mode: 'CANCEL' })}
                                         disabled={!(j.activeRunnerCount && j.activeRunnerCount > 0)}
                                         className="interactive inline-flex h-6 items-center rounded-md border border-red-200 bg-red-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
-                                        title={j.activeRunnerCount ? 'Revoke link + clear runner assignment' : 'No active runner link'}
-                                        aria-label={`Cancel runner assignment for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                        title={j.activeRunnerCount ? 'Revoke link + clear CCR/SRT assignment' : 'No active CCR/SRT link'}
+                                        aria-label={`Cancel CCR/SRT assignment for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
                                       >
                                         Cancel
                                       </button>
@@ -591,8 +615,8 @@ export default function SlotTablePanel({
                                         onClick={() => setSendTarget({ job: j, timeSlot: sm.key })}
                                         disabled={!s(j.jobPic)}
                                         className="interactive inline-flex h-6 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
-                                        title={s(j.jobPic) ? 'Send another runner link' : 'Assign a PIC before sending'}
-                                        aria-label={`Send new runner link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                        title={s(j.jobPic) ? 'Send another CCR/SRT link' : 'Assign a PIC before sending'}
+                                        aria-label={`Send new CCR/SRT link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
                                       >
                                         Send new link
                                       </button>

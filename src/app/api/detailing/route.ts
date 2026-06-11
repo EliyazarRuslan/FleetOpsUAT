@@ -6,6 +6,7 @@ import { logPatchAudit } from '@/server/audit';
 import { filterEditableFields } from '@/server/fieldPermissions';
 import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
 import { pushDetailingAdded } from '@/server/events';
+import { parsePhotoUrls } from '@/server/detailingPhotos';
 
 export async function GET(request: NextRequest) {
   try {
@@ -61,6 +62,8 @@ export async function GET(request: NextRequest) {
         backToBack: r.back_to_back, company: r.company, address: r.address,
         jobTime: r.job_time, jobScope: r.job_scope, sendToWorkshop: r.send_to_workshop,
         pickUpBy: r.pick_up_by, retBy: r.ret_by, remarks: r.remarks,
+        photoUrls: parsePhotoUrls(r.photo_urls),
+        attendedBy: r.attended_by ?? null,
         rplVehLocation: r.rpl_veh_location, userEmail: r.user_email,
         detailId: r.detail_id, detailLink: r.detail_link,
         jobTiming: r.job_timing, jobCreationDate: r.job_creation_date,
@@ -162,6 +165,20 @@ export async function PATCH(request: NextRequest) {
 
     if (setClauses.length === 0) return NextResponse.json({ success: false, error: 'No valid fields' }, { status: 400 });
     setClauses.push('updated_at = GETDATE()');
+
+    // Completing from the web: stamp the actual completer — otherwise the
+    // completed-job view falls back to the dispatched runner's name.
+    const completing =
+      String(fields.status ?? '').toUpperCase() === 'COMPLETED' ||
+      String(fields.taskStatus ?? '').toUpperCase() === 'COMPLETED';
+    if (completing) {
+      const me = await pool.request()
+        .input('uid', sql.Int, user.userId)
+        .query('SELECT full_name FROM users WHERE id = @uid');
+      const completedBy = me.recordset[0]?.full_name || user.email;
+      req.input('completed_by', sql.NVarChar(255), completedBy);
+      setClauses.push('completed_by = @completed_by');
+    }
 
     await req.query(`UPDATE fc_detailing_jobs SET ${setClauses.join(', ')} WHERE id = @id`);
 

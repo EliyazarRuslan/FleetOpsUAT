@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useJobUpdate } from '@/hooks/useJobMutation';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
@@ -9,6 +10,16 @@ import StatusMenu from '@/components/ui/StatusMenu';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
+
+// Leaflet touches `window` — client-only.
+const TrafficLiveMap = dynamic(() => import('@/components/traffic/TrafficLiveMap'), {
+  ssr: false,
+  loading: () => (
+    <div className="card flex h-[520px] items-center justify-center">
+      <p className="text-sm text-neutral-400">Loading live traffic map…</p>
+    </div>
+  ),
+});
 
 interface DriverJob {
   id: string;
@@ -98,6 +109,9 @@ export default function TrafficPage() {
           />
         }
       />
+
+      {/* Live Singapore traffic — LTA DataMall (congestion, incidents, cameras) */}
+      <TrafficLiveMap />
 
       {/* Summary — render skeletons on first load so the page isn't spinner-dominant */}
       {traffic ? (

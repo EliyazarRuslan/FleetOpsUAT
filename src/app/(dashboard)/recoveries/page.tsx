@@ -314,7 +314,7 @@ export default function RecoveriesPage() {
                         severity: c.severity,
                       })
                     }
-                    aria-label={`Send runner link for breakdown ${c.vehicle.vehicleNumber}`}
+                    aria-label={`Send CCR/SRT link for breakdown ${c.vehicle.vehicleNumber}`}
                   >
                     Send Runner Link
                   </Button>
