@@ -28,20 +28,20 @@ interface CardSkeletonProps {
 
 export function CardSkeleton({ count = 4 }: CardSkeletonProps) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="status" aria-busy="true" aria-label="Loading">
+    <output className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true" aria-label="Loading">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="card p-4 sm:p-5 space-y-3">
           <Skeleton className="h-3 w-20" />
           <Skeleton className="h-8 w-16" />
         </div>
       ))}
-    </div>
+    </output>
   );
 }
 
 export function SkeletonTable({ rows = 5, cols = 6 }: { rows?: number; cols?: number }) {
   return (
-    <div className="card overflow-hidden" role="status" aria-busy="true" aria-label="Loading">
+    <output className="block card overflow-hidden" aria-busy="true" aria-label="Loading">
       <div className="p-5 border-b border-neutral-100">
         <Skeleton className="h-4 w-40" />
       </div>
@@ -65,7 +65,7 @@ export function SkeletonTable({ rows = 5, cols = 6 }: { rows?: number; cols?: nu
           ))}
         </tbody>
       </table>
-    </div>
+    </output>
   );
 }
 

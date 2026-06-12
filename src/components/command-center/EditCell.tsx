@@ -51,6 +51,7 @@ export default function EditCell({ value, jobId, field, onSave }: EditCellProps)
   return (
     <input
       ref={(el) => { el?.focus(); }}
+      aria-label={`Edit ${field}`}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}

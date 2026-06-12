@@ -204,6 +204,7 @@ export default function Dialog({
       <div className={containerCls}>
         <div
           ref={panelRef}
+          // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- this primitive already provides what native <dialog> would (role/aria-modal, focus trap, Escape, focus restore, scroll lock, inert background, portal); converting risks top-layer vs z-index layering and the imperative showModal() API across every consumer
           role="dialog"
           aria-modal="true"
           aria-label={ariaLabel}

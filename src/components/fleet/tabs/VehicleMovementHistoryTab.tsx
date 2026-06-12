@@ -48,6 +48,7 @@ export default function VehicleMovementHistoryTab() {
       <div className="border-b border-neutral-100 px-4 py-2">
         <input
           type="text"
+          aria-label="Search plate or customer"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search plate or customer..."

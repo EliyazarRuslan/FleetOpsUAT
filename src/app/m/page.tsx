@@ -13,6 +13,7 @@ export default function MobileIndexPage() {
 
   useEffect(() => {
     if (loading) return;
+    // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- mobile auth is client-side (JWT in localStorage); the server cannot know auth state, so a server redirect() is impossible here
     router.replace(isAuthenticated ? '/m/assignments' : '/m/login');
   }, [loading, isAuthenticated, router]);
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import MobileNav from './MobileNav';
 import { NAV_ITEMS } from './nav-config';
 import { useOverlay } from '@/components/providers/OverlayProvider';
@@ -22,26 +22,15 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
   const router = useRouter();
   const pathname = usePathname();
   const { activeOverlay, setActiveOverlay } = useOverlay();
-  const [menuOpen, setMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
 
-  // Close account menu when another overlay takes over.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (menuOpen && activeOverlay !== 'account') setMenuOpen(false);
-  }, [activeOverlay, menuOpen]);
+  // Derived from the shared overlay coordinator: the account menu is open
+  // exactly while it is the active overlay, so another overlay taking over
+  // closes it automatically — no state-sync effect needed.
+  const menuOpen = activeOverlay === 'account';
 
-  const toggleMenu = () => {
-    setMenuOpen((v) => {
-      const next = !v;
-      setActiveOverlay(next ? 'account' : null);
-      return next;
-    });
-  };
-  const closeMenu = () => {
-    setMenuOpen(false);
-    setActiveOverlay(null);
-  };
+  const toggleMenu = () => setActiveOverlay(menuOpen ? null : 'account');
+  const closeMenu = () => setActiveOverlay(null);
   const title = NAV_ITEMS
     .toSorted((a, b) => b.href.length - a.href.length)
     .find((item) => pathname.startsWith(item.href))?.label ?? 'FleetOps';

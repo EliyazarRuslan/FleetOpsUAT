@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { toast } from '@/components/ui/Toast';
 import { normalizePhone } from '@/lib/runnerHelpers';
@@ -53,7 +54,6 @@ export default function SendToRunnerModal({
   // react-doctor-disable-next-line react-doctor/prefer-useReducer -- modal form with independent slices (runner fields, link gen, UI); reducer would not improve cohesion
   const [runnerName, setRunnerName] = useState<string>(defaultName ?? '');
   const [runnerPhone, setRunnerPhone] = useState<string>(defaultPhone ?? '');
-  const [runners, setRunners] = useState<PickupRunner[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
@@ -78,33 +78,35 @@ export default function SendToRunnerModal({
     };
   }, []);
 
-  // Reads the latest name/phone without re-running the fetch effect: if the
+  // Non-blocking roster fetch (mirrors SendToBreakdownRunnerModal): the
+  // dropdown simply stays empty if the list cannot load.
+  const { data: runnersData } = useQuery<RunnersResponse>({
+    queryKey: ['pickup-runners'],
+    queryFn: async () => {
+      const res = await fetch('/api/settings/pickup-runners');
+      return res.json() as Promise<RunnersResponse>;
+    },
+    staleTime: 60_000,
+  });
+  const runners = useMemo<PickupRunner[]>(
+    () =>
+      runnersData?.success && Array.isArray(runnersData.data) ? runnersData.data : [],
+    [runnersData],
+  );
+
+  // One-shot autofill once the roster resolves (adjust-state-during-render,
+  // React's documented prefill pattern — see breakdown/[id]/page.tsx): if the
   // prefilled runnerName matches a fetched runner (case-insensitive) and the
   // phone field is still empty, auto-fill the phone from that runner.
-  const onRunnersLoaded = useEffectEvent((list: PickupRunner[]) => {
-    setRunners(list);
+  const [autoFilled, setAutoFilled] = useState(false);
+  if (!autoFilled && runners.length > 0) {
+    setAutoFilled(true);
     const trimmedName = runnerName.trim().toLowerCase();
-    if (!trimmedName || runnerPhone.trim()) return;
-    const match = list.find((r) => r.name.trim().toLowerCase() === trimmedName);
-    if (match?.phone) setRunnerPhone(match.phone);
-  });
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch('/api/settings/pickup-runners')
-      .then((res) => res.json() as Promise<RunnersResponse>)
-      .then((json) => {
-        if (!cancelled && json.success && Array.isArray(json.data)) {
-          onRunnersLoaded(json.data);
-        }
-      })
-      .catch(() => {
-        // Non-blocking: the dropdown simply stays empty if the list cannot load.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    if (trimmedName && !runnerPhone.trim()) {
+      const match = runners.find((r) => r.name.trim().toLowerCase() === trimmedName);
+      if (match?.phone) setRunnerPhone(match.phone);
+    }
+  }
 
   const phoneDigits = useMemo(() => normalizePhone(runnerPhone), [runnerPhone]);
   const nameValid = runnerName.trim().length > 0;

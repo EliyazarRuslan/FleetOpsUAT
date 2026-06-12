@@ -104,11 +104,11 @@ export default function StatCard({
     );
 
     return onClick ? (
-      <button type="button" onClick={onClick} className={cn(shellClass, 'w-full text-left')} role="group" aria-label={heading}>
+      <button type="button" onClick={onClick} className={cn(shellClass, 'w-full text-left')} aria-label={heading}>
         {inner}
       </button>
     ) : (
-      <div className={shellClass} role="group" aria-label={heading}>{inner}</div>
+      <div className={shellClass}>{inner}</div>
     );
   }
 
@@ -133,10 +133,10 @@ export default function StatCard({
   );
 
   return onClick ? (
-    <button type="button" onClick={onClick} className={cn(shellClass, 'w-full text-left')} role="group" aria-label={heading}>
+    <button type="button" onClick={onClick} className={cn(shellClass, 'w-full text-left')} aria-label={heading}>
       {body}
     </button>
   ) : (
-    <div className={shellClass} role="group" aria-label={heading}>{body}</div>
+    <div className={shellClass}>{body}</div>
   );
 }

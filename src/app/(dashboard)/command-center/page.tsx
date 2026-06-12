@@ -202,9 +202,9 @@ export default function CommandCenterPage() {
               className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 pr-9 text-xs focus:border-charcoal focus:outline-none"
             />
             {isLoading && (
-              <div className="absolute inset-y-0 right-2 flex items-center" role="status" aria-busy="true" aria-label="Loading">
+              <output className="absolute inset-y-0 right-2 flex items-center" aria-busy="true" aria-label="Loading">
                 <div className="size-4 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
-              </div>
+              </output>
             )}
           </div>
 
@@ -227,13 +227,12 @@ export default function CommandCenterPage() {
         </div>
 
         {isLoading && !detail && (
-          <div
-            role="status"
+          <output
             aria-label="Loading detailing data"
-            className="h-0.5 w-full overflow-hidden rounded-full bg-neutral-100"
+            className="block h-0.5 w-full overflow-hidden rounded-full bg-neutral-100"
           >
             <div className="h-full w-1/3 animate-pulse rounded-full bg-charcoal/60" />
-          </div>
+          </output>
         )}
       </div>
 

@@ -231,7 +231,9 @@ export async function GET(request: NextRequest) {
         severity: c.severity,
         urgency: c.urgency,
         summary: c.summary,
-        location: c.location ?? c.vehicle?.cceOwner ?? '',
+        // No fallback — cceOwner is a staff name, not a place; leave blank
+        // until someone records the actual location.
+        location: c.location ?? '',
         customerName: c.customerName,
         customerPhone: c.customerPhone,
         incidentType: c.incidentType,

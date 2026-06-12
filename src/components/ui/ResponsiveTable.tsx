@@ -254,7 +254,7 @@ export default function ResponsiveTable<T>({
   if (loading) {
     const skeletonColWidths = columns.map((c) => c.widthClass);
     return (
-      <div className={cn('w-full', className)} role="status" aria-busy="true" aria-label="Loading">
+      <output className={cn('block w-full', className)} aria-busy="true" aria-label="Loading">
         {/* Mobile skeletons */}
         <div className="space-y-3 md:hidden">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -274,7 +274,7 @@ export default function ResponsiveTable<T>({
           <table className="w-full text-sm" aria-hidden role="presentation">
             <thead>
               <tr className="border-b border-neutral-100 bg-neutral-50/80">
-                {expandable && <th className="w-8 p-3" aria-hidden />}
+                {expandable && <th className="w-8 p-3" />}
                 {columns.map((col) => (
                   <th
                     key={col.key}
@@ -303,7 +303,7 @@ export default function ResponsiveTable<T>({
           </table>
           </div>
         </div>
-      </div>
+      </output>
     );
   }
 
@@ -388,7 +388,7 @@ export default function ResponsiveTable<T>({
           <table className={cn('w-full text-sm', zebra && 'table-zebra')}>
             <thead className="sticky top-0 z-10 backdrop-blur-sm">
               <tr className="border-b border-neutral-200">
-                {expandable && <th className="w-8 p-3" aria-hidden />}
+                {expandable && <th className="w-8 p-3" />}
                 {columns.map((col) => {
                   const sortState: 'asc' | 'desc' | 'none' =
                     sort && sort.key === col.key ? sort.direction : 'none';

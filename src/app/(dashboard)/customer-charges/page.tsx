@@ -74,7 +74,9 @@ export default function CustomerChargesPage() {
     refetchOnWindowFocus: false,
   });
 
-  const charges = data?.data ?? [];
+  // Memoized so the `?? []` fallback doesn't mint a new array every render
+  // and invalidate the stats useMemo below.
+  const charges = useMemo(() => data?.data ?? [], [data]);
 
   // Stat cards — DRAFT / SENT / PAID this month / WAIVED+DISPUTED this month.
   const stats = useMemo(() => {

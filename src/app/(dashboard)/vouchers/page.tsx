@@ -90,7 +90,9 @@ export default function VouchersPage() {
     },
   });
 
-  const vouchers = listData?.data ?? [];
+  // Memoized so the `?? []` fallback doesn't mint a new array every render
+  // and invalidate the stats useMemo below.
+  const vouchers = useMemo(() => listData?.data ?? [], [listData]);
 
   const stats = useMemo(() => {
     const startOfDay = new Date();

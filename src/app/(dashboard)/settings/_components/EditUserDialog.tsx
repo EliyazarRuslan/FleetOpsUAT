@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import { type UserRow } from '../_lib/types';
@@ -37,24 +37,19 @@ export default function EditUserDialog({
   error,
   selfEdit,
 }: EditUserDialogProps) {
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [roles, setRoles] = useState<string[]>(['customer_service']);
-  const [status, setStatus] = useState<'active' | 'inactive'>('active');
-
-  // Seed fields from the target each time the dialog opens.
-  useEffect(() => {
-    if (target) {
-      setFirstName(target.first_name ?? '');
-      setLastName(target.last_name ?? '');
-      setEmail(target.email ?? '');
-      setPhone(target.phone ?? '');
-      setRoles(target.roles.length > 0 ? target.roles : ['customer_service']);
-      setStatus(target.status === 'active' ? 'active' : 'inactive');
-    }
-  }, [target]);
+  // Fields seed from `target` once at mount. The parent (UsersSection) renders
+  // this dialog with `key={editTarget?.id}`, so it fully remounts per
+  // target/open — fresh state without an effect syncing state from props.
+  const [firstName, setFirstName] = useState(target?.first_name ?? '');
+  const [lastName, setLastName] = useState(target?.last_name ?? '');
+  const [email, setEmail] = useState(target?.email ?? '');
+  const [phone, setPhone] = useState(target?.phone ?? '');
+  const [roles, setRoles] = useState<string[]>(
+    target && target.roles.length > 0 ? target.roles : ['customer_service'],
+  );
+  const [status, setStatus] = useState<'active' | 'inactive'>(
+    !target || target.status === 'active' ? 'active' : 'inactive',
+  );
 
   const canSubmit = firstName.trim().length > 0 && email.trim().length > 0 && roles.length > 0 && !isPending;
 

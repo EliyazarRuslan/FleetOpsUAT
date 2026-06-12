@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
 import { SLOT_META, STATUS_OPTIONS } from '../_lib/constants';
 import { useCurrentUserName } from '../_lib/useCurrentUserName';
@@ -29,13 +29,9 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
   const [error, setError] = useState('');
   const backdropRef = useRef<HTMLDivElement>(null);
 
-  // Auto-fill Job PIC once the current user's name is available.
-  useEffect(() => {
-    if (currentUserName && !form.jobPic) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setForm((f) => ({ ...f, jobPic: currentUserName }));
-    }
-  }, [currentUserName, form.jobPic]);
+  // Job PIC is read-only and auto-assigned from the logged-in user, so it is
+  // derived at render rather than copied into form state via an effect.
+  const jobPic = currentUserName;
 
   const set = (key: string, val: string) => setForm((f) => ({ ...f, [key]: val }));
   const inputCls = "h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none";
@@ -61,8 +57,9 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
     setError('');
     try {
       // Preserve original payload contract — form.date wins, parent `date`
-      // prop is the fallback for older call sites.
-      const payload = { ...form, date: form.date || date };
+      // prop is the fallback for older call sites. jobPic is only included
+      // once the current user's name has resolved (matches prior behavior).
+      const payload = { ...form, ...(jobPic ? { jobPic } : {}), date: form.date || date };
       const res = await fetch('/api/detailing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -282,7 +279,7 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
                   <label className={labelCls} htmlFor="cj-jobPic">Job PIC</label>
                   <input
                     id="cj-jobPic"
-                    value={form.jobPic || ''}
+                    value={jobPic}
                     readOnly
                     className={`${inputCls} bg-neutral-50 text-neutral-600`}
                     placeholder="Auto-assigned from login"

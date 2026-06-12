@@ -14,13 +14,12 @@ const sizeClasses: Record<NonNullable<SpinnerProps['size']>, string> = {
 
 export default function Spinner({ size = 'md', className }: SpinnerProps) {
   return (
-    <span
+    <output
       className={cn(
         'inline-block rounded-full border-2 border-primary-light border-t-transparent animate-spin',
         sizeClasses[size],
         className,
       )}
-      role="status"
       aria-label="Loading"
     />
   );

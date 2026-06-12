@@ -169,6 +169,7 @@ export default function ChargeFormModal({ open, charge, onClose }: ChargeFormMod
     <Modal open={open} onClose={onClose} title={isEdit ? `Edit ${charge.charge_ref}` : 'New Customer Charge'} size="lg">
       <form
         onSubmit={(e) => {
+          // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission; onSubmit keeps Enter-to-submit semantics
           e.preventDefault();
           setError(null);
           mutation.mutate();

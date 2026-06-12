@@ -29,6 +29,7 @@ export default function MobileLoginPage() {
 
   // Bounce already-authenticated sessions straight into the app.
   useEffect(() => {
+    // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- mobile auth is client-side (JWT in localStorage); the server cannot know auth state, so a server redirect() is impossible here
     if (!authLoading && isAuthenticated) router.replace('/m/assignments');
   }, [authLoading, isAuthenticated, router]);
 

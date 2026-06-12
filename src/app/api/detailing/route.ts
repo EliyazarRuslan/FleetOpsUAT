@@ -7,6 +7,7 @@ import { filterEditableFields } from '@/server/fieldPermissions';
 import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
 import { pushDetailingAdded } from '@/server/events';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
+import { recordGeocodedPing } from '@/server/geocode';
 
 export async function GET(request: NextRequest) {
   try {
@@ -181,6 +182,9 @@ export async function PATCH(request: NextRequest) {
     }
 
     await req.query(`UPDATE fc_detailing_jobs SET ${setClauses.join(', ')} WHERE id = @id`);
+
+    // Auto-geocode keyed-in address into fc_location_pings (fire-and-forget, never blocks the response).
+    if (fields.address) void recordGeocodedPing({ text: String(fields.address), vehicle: fields.vehicleNumber ? String(fields.vehicleNumber) : null, jobId: id }).catch(() => {});
 
     // Audit log — best-effort, non-blocking.
     logPatchAudit(

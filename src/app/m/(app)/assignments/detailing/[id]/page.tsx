@@ -10,6 +10,7 @@ import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
 import Spinner from '@/components/ui/spinner';
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
+import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import type { AssignmentCard, DetailingCard } from '@/lib/mobile/types';
 import { cn } from '@/lib/utils';
 
@@ -106,21 +107,23 @@ async function uploadDetailingPhotos(
   photos: PickedPhoto[],
   token: string,
 ): Promise<string[]> {
-  const urls: string[] = [];
-  for (const p of photos) {
-    const form = new FormData();
-    form.append('photo', p.file);
-    const res = await fetch('/api/mobile/photos', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: form,
-    });
-    const json = await res.json().catch(() => null);
-    if (res.ok && json?.success) {
-      urls.push(json.data as string);
-    }
-  }
-  return urls;
+  // Upload concurrently — serial uploads made multi-photo saves painfully
+  // slow on mobile connections. Failed individual uploads are skipped
+  // (pre-existing behavior).
+  const results = await Promise.all(
+    photos.map(async (p) => {
+      const form = new FormData();
+      form.append('photo', p.file);
+      const res = await fetch('/api/mobile/photos', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      const json = await res.json().catch(() => null);
+      return res.ok && json?.success ? (json.data as string) : null;
+    }),
+  );
+  return results.filter((u): u is string => u !== null);
 }
 
 // ── Form state ───────────────────────────────────────────────────────────────
@@ -229,6 +232,14 @@ export default function DetailingFormPage() {
   const [isCompleted, setIsCompleted] = useState(false);
   const [reopenStatus, setReopenStatus] = useState<string | null>(null);
   const [reopening, setReopening] = useState(false);
+
+  // Passive location sharing while the job is actively being worked
+  // (loaded, not completed, and Start pressed → attendedBy set).
+  const { active: locationActive, denied: locationDenied } = useLocationStream({
+    enabled: !prefillLoading && !isCompleted && Boolean(attendedBy),
+    vehicle: form.vehicleNumber || null,
+    jobId: assignmentId,
+  });
 
   // ── Prefill from assignments ───────────────────────────────────────────────
 
@@ -654,6 +665,16 @@ export default function DetailingFormPage() {
                   <p className="text-sm font-medium text-emerald-800">
                     Attended by {attendedBy}
                   </p>
+                  {locationActive ? (
+                    <span className="ml-auto flex items-center gap-1.5 text-xs text-emerald-700">
+                      <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden />
+                      Location sharing
+                    </span>
+                  ) : locationDenied ? (
+                    <span className="ml-auto text-xs text-amber-700">Location blocked — allow in browser</span>
+                  ) : (
+                    <span className="ml-auto text-xs text-neutral-400">Locating…</span>
+                  )}
                 </div>
               ) : (
                 <Button
@@ -1029,7 +1050,7 @@ export default function DetailingFormPage() {
                   >
                     {/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded photo thumbnail */}
                     {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded photo; fixed-size thumbnail */}
-                    <img src={url} alt={`Saved photo ${i + 1}`} className="size-full object-cover" loading="lazy" />
+                    <img src={url} alt={`Saved attachment ${i + 1}`} className="size-full object-cover" loading="lazy" />
                   </a>
                 ))}
               </div>
@@ -1063,12 +1084,11 @@ export default function DetailingFormPage() {
           reopenStatus === 'PENDING' ? (
             // Amber banner — reopen request awaiting approval (matches the
             // warning Button tokens, kept readable at full opacity).
-            <div
-              role="status"
+            <output
               className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-lg border border-[#FDE68A] bg-[#FFFBEB] text-sm font-semibold uppercase tracking-[0.06em] text-[#92400E]"
             >
               Pending Approval
-            </div>
+            </output>
           ) : (
             <Button
               type="button"

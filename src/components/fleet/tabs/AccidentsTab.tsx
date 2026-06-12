@@ -45,7 +45,7 @@ function EditCell({ value, rowId, field, onSave }: { value: string; rowId: strin
   const [draft, setDraft] = useState(value);
   const commit = useCallback(() => { if (draft.trim() !== value.trim()) onSave(rowId, field, draft.trim()); setEditing(false); }, [draft, value, rowId, field, onSave]);
   if (!editing) return <button type="button" aria-label={`Edit ${field}`} title="Click to edit" className="interactive cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-xs text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300">-</span>}</button>;
-  return <input ref={(el) => { el?.focus(); }} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
+  return <input ref={(el) => { el?.focus(); }} aria-label={`Edit ${field}`} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
 }
 
 function EditArea({ value, rowId, field, onSave }: { value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void }) {
@@ -56,7 +56,7 @@ function EditArea({ value, rowId, field, onSave }: { value: string; rowId: strin
   const commit = useCallback(() => { if (draft.trim() !== value.trim()) onSave(rowId, field, draft.trim()); setEditing(false); }, [draft, value, rowId, field, onSave]);
   // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-700 is default state; on hover text shifts to amber-900 paired with bg-amber-50
   if (!editing) return <button type="button" aria-label={`Edit ${field}`} title="Click to edit" className="interactive cursor-pointer rounded px-1 py-0.5 text-xs text-neutral-700 hover:text-amber-900 whitespace-pre-wrap break-words min-h-[1.2rem] w-full text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300 italic">-</span>}</button>;
-  return <textarea ref={(el) => { el?.focus(); }} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} rows={2} className="w-full rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400 resize-y" />;
+  return <textarea ref={(el) => { el?.focus(); }} aria-label={`Edit ${field}`} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} rows={2} className="w-full rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400 resize-y" />;
 }
 
 function InfoCell({ label, value }: { label: string; value: unknown }) {
@@ -134,7 +134,7 @@ export default function AccidentsTab() {
       <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
       {/* Search + Add */}
       <div className="flex items-center gap-2 border-b border-neutral-100 px-4 py-2">
-        <input type="text" placeholder="Search vehicle, CCE, customer..." value={search} onChange={(e) => setSearch(e.target.value)} className="flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs outline-none focus:border-charcoal" />
+        <input type="text" aria-label="Search accidents" placeholder="Search vehicle, CCE, customer..." value={search} onChange={(e) => setSearch(e.target.value)} className="flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs outline-none focus:border-charcoal" />
         <Button size="compact" onClick={() => setShowAdd(true)}
           icon={<svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>}>
           Add Accident

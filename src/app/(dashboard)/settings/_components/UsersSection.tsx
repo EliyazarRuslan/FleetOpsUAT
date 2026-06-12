@@ -335,6 +335,7 @@ export default function UsersSection() {
       </Dialog>
 
       <EditUserDialog
+        key={editTarget?.id ?? 'edit-user-none'}
         target={editTarget}
         onClose={() => { setEditTarget(null); updateUser.reset(); }}
         selfEdit={editTarget != null && currentUserId === editTarget.id}

@@ -42,6 +42,7 @@ export default function AuditLogSection() {
         <>
           <input
             type="text"
+            aria-label="Search audit log"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             placeholder="Search user, record, field..."

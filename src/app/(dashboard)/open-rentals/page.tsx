@@ -50,7 +50,12 @@ export default function OpenRentalsPage() {
   });
 
   const me = meData?.data ?? null;
-  const meRoles: string[] = me ? (me.roles && me.roles.length > 0 ? me.roles : [me.role]) : [];
+  // Memoized so the conditional fallbacks don't mint a new array every render
+  // and invalidate the visibleAwaiting useMemo below.
+  const meRoles: string[] = useMemo(
+    () => (me ? (me.roles && me.roles.length > 0 ? me.roles : [me.role]) : []),
+    [me],
+  );
   const isElevated = meRoles.some((r) => ELEVATED_ROLES.has(r));
   const isCce = meRoles.includes('cce') || meRoles.includes('customer_service') || isElevated;
 
@@ -74,7 +79,9 @@ export default function OpenRentalsPage() {
     refetchOnWindowFocus: false,
   });
 
-  const allJobs = jobsData?.data ?? [];
+  // Memoized so the `?? []` fallback doesn't mint a new array every render
+  // and invalidate the buckets useMemo below.
+  const allJobs = useMemo(() => jobsData?.data ?? [], [jobsData]);
 
   const buckets = useMemo(() => {
     const unassigned: OpenRentalJob[] = [];
@@ -181,7 +188,7 @@ export default function OpenRentalsPage() {
       {jobsIsPending ? (
         <div className="grid gap-4 lg:grid-cols-2" aria-hidden>
           {[0, 1, 2, 3].map((i) => (
-            // eslint-disable-next-line react-doctor/no-array-index-as-key -- skeleton placeholders
+            // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- skeleton placeholders
             <div key={i} className="card p-5 space-y-3">
               <div className="h-4 w-40 animate-pulse rounded bg-neutral-100" />
               <div className="h-3 w-64 animate-pulse rounded bg-neutral-100" />

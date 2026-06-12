@@ -428,7 +428,7 @@ export default function SlotTablePanel({
                               {STATUS_LABEL[j.status] ?? j.status.replace(/_/g, ' ')}
                             </StatusBadge>
                           </td>
-                          <td className="px-3 py-2.5" />
+                          <td className="px-3 py-2.5"><span className="sr-only">No actions</span></td>
                         </tr>
 
                         {/* ── Expanded detail row ── */}
@@ -448,6 +448,7 @@ export default function SlotTablePanel({
                                       <svg className="size-3.5 text-neutral-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
                                       <input
                                         type="date"
+                                        aria-label="Move to another date"
                                         defaultValue={date}
                                         onChange={(e) => { if (e.target.value && e.target.value !== date) handleSave(j.id, 'jobDate', e.target.value); }}
                                         className="h-6 border-none bg-transparent text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 rounded w-28"

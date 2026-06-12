@@ -88,8 +88,7 @@ export default function NeedsYouStrip({
   };
 
   return (
-    <div
-      role="region"
+    <section
       aria-label={`${total} jobs need attention`}
       className="flex flex-wrap items-center gap-2 rounded-xl border border-red-200 bg-red-50/60 px-3 py-2"
     >
@@ -118,7 +117,7 @@ export default function NeedsYouStrip({
           Clear filter
         </button>
       )}
-    </div>
+    </section>
   );
 }
 

@@ -1,22 +1,27 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { MapContainer, TileLayer, Polyline, Marker, Popup } from 'react-leaflet';
+import { MapContainer, TileLayer, Polyline, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import 'leaflet.heat';
 
 /**
  * Live Singapore traffic map — LTA DataMall via /api/traffic/live-map.
  *  - Speed bands: road links colored by congestion (red→green)
  *  - Incidents: pulsing markers with the LTA message
  *  - Cameras: click for the live snapshot image
+ *  - Fleet: live staff positions via /api/traffic/fleet-locations
+ *  - Heatmap: 7-day ping cloud (leaflet.heat)
  */
 
 interface Incident { type: string; latitude: number; longitude: number; message: string }
 interface Camera { id: string; latitude: number; longitude: number; imageUrl: string }
 interface SpeedBand { roadName: string; band: number; startLat: number; startLon: number; endLat: number; endLon: number }
 interface LivePayload { incidents: Incident[]; cameras: Camera[]; speedBands: SpeedBand[]; fetchedAt: string }
+interface FleetLive { userName: string; vehicle: string | null; jobId: string | null; lat: number; lon: number; accuracy: number | null; at: string }
+interface FleetPayload { live: FleetLive[]; heat: [number, number][] }
 
 const SG_CENTER: [number, number] = [1.3521, 103.8198];
 
@@ -54,13 +59,47 @@ const CAMERA_ICON = L.divIcon({
   iconAnchor: [11, 11],
 });
 
-type LayerKey = 'bands' | 'incidents' | 'cameras';
+const STALE_AFTER_MS = 10 * 60_000;
+
+function minutesAgo(iso: string, now: number): number {
+  return Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
+}
+
+function fleetIcon(vehicle: string | null, stale: boolean): L.DivIcon {
+  const label = vehicle?.trim() ? vehicle.trim().replace(/\s+/g, '').slice(-4).toUpperCase() : '🚗';
+  return L.divIcon({
+    className: '',
+    html: `<div style="display:flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 4px;border-radius:9999px;background:#1d4ed8;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);color:#fff;font-size:9px;font-weight:700;line-height:1;letter-spacing:.02em;opacity:${stale ? 0.5 : 1}">${label}</div>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+  });
+}
+
+/** react-leaflet has no built-in heat layer — bridge leaflet.heat imperatively. */
+function HeatLayer({ points }: { points: [number, number][] }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (points.length === 0) return;
+    const layer = L.heatLayer(points, { radius: 22, blur: 18, maxZoom: 15 });
+    layer.addTo(map);
+    return () => {
+      map.removeLayer(layer);
+    };
+  }, [map, points]);
+
+  return null;
+}
+
+type LayerKey = 'bands' | 'incidents' | 'cameras' | 'fleet' | 'heatmap';
 
 export default function TrafficLiveMap() {
   const [layers, setLayers] = useState<Record<LayerKey, boolean>>({
     bands: true,
     incidents: true,
     cameras: false,
+    fleet: true,
+    heatmap: false,
   });
 
   const { data, isLoading, isError, dataUpdatedAt } = useQuery<LivePayload>({
@@ -73,6 +112,19 @@ export default function TrafficLiveMap() {
     },
     refetchInterval: 60_000,
     staleTime: 55_000,
+  });
+
+  // Independent from the LTA query — one feed failing must not break the other.
+  const { data: fleetData, dataUpdatedAt: fleetUpdatedAt } = useQuery<FleetPayload>({
+    queryKey: ['fleet-locations'],
+    queryFn: async () => {
+      const res = await fetch('/api/traffic/fleet-locations');
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? 'Failed');
+      return json.data as FleetPayload;
+    },
+    refetchInterval: 30_000,
+    staleTime: 25_000,
   });
 
   // Congested links drawn last (on top); smooth roads thin, jams thick.
@@ -93,6 +145,8 @@ export default function TrafficLiveMap() {
             ['bands', 'Congestion'],
             ['incidents', `Incidents${data ? ` · ${data.incidents.length}` : ''}`],
             ['cameras', 'Cameras'],
+            ['fleet', `Fleet${fleetData ? ` · ${fleetData.live.length}` : ''}`],
+            ['heatmap', 'Heatmap'],
           ] as [LayerKey, string][]).map(([key, label]) => (
             <button
               key={key}
@@ -139,8 +193,8 @@ export default function TrafficLiveMap() {
             />
           ))}
 
-          {layers.incidents && (data?.incidents ?? []).map((inc, i) => (
-            <Marker key={`inc-${i}`} position={[inc.latitude, inc.longitude]} icon={incidentIcon(inc.type)}>
+          {layers.incidents && (data?.incidents ?? []).map((inc) => (
+            <Marker key={`inc-${inc.latitude}-${inc.longitude}-${inc.type}`} position={[inc.latitude, inc.longitude]} icon={incidentIcon(inc.type)}>
               <Popup>
                 <p className="text-xs font-bold">{inc.type}</p>
                 <p className="text-xs">{inc.message}</p>
@@ -157,6 +211,27 @@ export default function TrafficLiveMap() {
               </Popup>
             </Marker>
           ))}
+
+          {layers.fleet && (fleetData?.live ?? []).map((f, i) => {
+            const ageMin = minutesAgo(f.at, fleetUpdatedAt);
+            const stale = fleetUpdatedAt - new Date(f.at).getTime() > STALE_AFTER_MS;
+            return (
+              <Marker
+                key={`fleet-${f.userName}-${f.at}-${i}`}
+                position={[f.lat, f.lon]}
+                icon={fleetIcon(f.vehicle, stale)}
+              >
+                <Popup>
+                  <p className="text-xs font-bold">{f.userName}</p>
+                  {f.vehicle && <p className="text-xs">{f.vehicle}</p>}
+                  {f.jobId && <p className="text-xs text-neutral-500">Job {f.jobId}</p>}
+                  <p className="text-xs text-neutral-400">{ageMin === 0 ? 'just now' : `${ageMin} min ago`}</p>
+                </Popup>
+              </Marker>
+            );
+          })}
+
+          {layers.heatmap && <HeatLayer points={fleetData?.heat ?? []} />}
 
           {/* Legend */}
           <div className="leaflet-bottom leaflet-left">

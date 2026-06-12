@@ -43,8 +43,9 @@ function PromptDialogInner({
         </div>
 
         <div>
-          <label className="label-th">{label}</label>
+          <label className="label-th" htmlFor={`${titleId}-input`}>{label}</label>
           <input
+            id={`${titleId}-input`}
             ref={inputRef}
             type="text"
             value={value}

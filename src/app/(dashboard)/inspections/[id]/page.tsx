@@ -309,9 +309,8 @@ export default function InspectionDetailPage() {
   // action so the user always has a clear next step — never a bare spinner.
   if (status === 'loading') {
     return (
-      <div
+      <output
         className="card mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-6 py-10 text-center"
-        role="status"
         aria-label="Loading inspection"
       >
         <div className="flex size-12 items-center justify-center rounded-full bg-neutral-100">
@@ -321,7 +320,7 @@ export default function InspectionDetailPage() {
           <p className="text-base font-semibold text-charcoal">Loading inspection…</p>
           <p className="mt-1 text-sm text-neutral-500">Fetching photos, checks, and signatures.</p>
         </div>
-      </div>
+      </output>
     );
   }
 

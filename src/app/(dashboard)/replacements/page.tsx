@@ -157,6 +157,7 @@ function EditCell({ value, field, id, onSave }: { value: string; field: string; 
     return (
       <input
         ref={(el) => { el?.focus(); }}
+        aria-label={`Edit ${field}`}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== value) onSave(id, field, draft); setEditing(false); }}
@@ -240,6 +241,7 @@ function EditDate({ value, field, id, onSave }: { value: string | null; field: s
       <input
         type="date"
         ref={(el) => { el?.focus(); }}
+        aria-label={`Edit ${field}`}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== toISO(value)) onSave(id, field, draft); setEditing(false); }}
@@ -270,6 +272,7 @@ function EditArea({ value, field, id, onSave }: { value: string; field: string; 
     return (
       <textarea
         ref={(el) => { el?.focus(); }}
+        aria-label={`Edit ${field}`}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== value) onSave(id, field, draft); setEditing(false); }}
@@ -368,7 +371,7 @@ function ExpandedDetail({ v, onSave }: { v: ReplacementVehicle; onSave: (id: str
 /** Skeleton for the vehicles list — used across mobile/table viewports. */
 function LoadingSkeleton() {
   return (
-    <div role="status" aria-busy="true" aria-label="Loading replacements">
+    <output className="block" aria-busy="true" aria-label="Loading replacements">
       {/* Desktop skeleton */}
       <div className="hidden md:block p-4 space-y-3">
         {Array.from({ length: 8 }).map((_, i) => (
@@ -396,7 +399,7 @@ function LoadingSkeleton() {
           </div>
         ))}
       </div>
-    </div>
+    </output>
   );
 }
 
@@ -583,7 +586,7 @@ function ReplacementPoolPageInner() {
             <table className="w-full text-xs table-fixed">
               <thead>
                 <tr className="border-b border-neutral-200">
-                  {assignVehicle && <th className="px-3 py-2.5 w-10" />}
+                  {assignVehicle && <th className="px-3 py-2.5 w-10"><span className="sr-only">Assign</span></th>}
                   {/* Column set mirrors "Replacement Pool" sheet A–P (L is blank in the sheet). */}
                   <SortableTh label="Allocation" sortKey="allocation" sort={sort} onSort={handleSort} className="text-left w-20" />
                   <SortableTh label="OBU" sortKey="obuUnit" sort={sort} onSort={handleSort} className="text-left w-20" />
@@ -614,6 +617,7 @@ function ReplacementPoolPageInner() {
                           <td className="px-3 py-2.5 text-center align-middle" onClick={(e) => e.stopPropagation()}>
                             {!v.replacementFor ? (
                               <button
+                                type="button"
                                 onClick={() => handleAssign(v.id)}
                                 className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center"
                                 title={`Assign ${assignVehicle} to ${v.vehicle}`}
@@ -687,7 +691,7 @@ function ReplacementPoolPageInner() {
             <table className="w-full text-xs table-fixed">
               <thead>
                 <tr className="border-b border-neutral-200">
-                  {assignVehicle && <th className="px-3 py-2.5 w-10" />}
+                  {assignVehicle && <th className="px-3 py-2.5 w-10"><span className="sr-only">Assign</span></th>}
                   <SortableTh label="Vehicle" sortKey="vehicle" sort={sort} onSort={handleSort} className="text-left w-28" />
                   <SortableTh label="Status" sortKey="status" sort={sort} onSort={handleSort} className="text-left w-44" />
                   <SortableTh label="Days" sortKey="daysOut" sort={sort} onSort={handleSort} className="text-right w-16" />
@@ -707,6 +711,7 @@ function ReplacementPoolPageInner() {
                           <td className="px-3 py-2.5 text-center align-middle" onClick={(e) => e.stopPropagation()}>
                             {!v.replacementFor ? (
                               <button
+                                type="button"
                                 onClick={() => handleAssign(v.id)}
                                 className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center"
                                 title={`Assign ${assignVehicle} to ${v.vehicle}`}

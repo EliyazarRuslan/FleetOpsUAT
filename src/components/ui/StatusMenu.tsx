@@ -155,6 +155,7 @@ export default function StatusMenu({
       </button>
 
       {open && mounted && pos && createPortal(
+        // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern; full keyboard support on trigger + options, no native drop-in element
         <ul
           ref={menuRef}
           role="listbox"
@@ -168,6 +169,7 @@ export default function StatusMenu({
             const selected = opt.value === value;
             const active = i === activeIdx;
             return (
+              // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- option within the APG listbox above
               <li
                 key={opt.value}
                 role="option"

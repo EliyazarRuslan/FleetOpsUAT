@@ -139,14 +139,11 @@ export async function POST(
         ORDER BY created_at DESC
       `);
 
-    const tokenRow = tokenResult.recordset[0];
-    if (!tokenRow) {
-      return NextResponse.json(
-        { success: false, error: 'This job has not been dispatched to a runner yet.' },
-        { status: 400 },
-      );
-    }
-    const { token } = tokenRow;
+    // Token is OPTIONAL: self-accepted pool jobs were never dispatched via
+    // "Send to CCR/SRT", so no fc_runner_tokens row exists. The token only
+    // feeds the CCE tracker timeline — when absent we skip the event logging
+    // and still perform the job transition below.
+    const token = tokenResult.recordset[0]?.token ?? null;
 
     const ip =
       request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
@@ -155,50 +152,52 @@ export async function POST(
     const ua = request.headers.get('user-agent') || null;
     const checkedInBy = userRow?.full_name || mobileUser.fullName || mobileUser.email;
 
-    // 6a. VERIFIED event.
-    await pool
-      .request()
-      .input('token', sql.VarChar(100), token)
-      .input('event_type', sql.VarChar(20), 'VERIFIED')
-      .input('remarks', sql.NVarChar(1000), 'Checked in via mobile app')
-      .input('ip', sql.VarChar(64), ip)
-      .input('user_agent', sql.NVarChar(500), ua)
-      .query(`
-        INSERT INTO fc_runner_token_events (
-          token, event_type, status, remarks, photo_url, ip, user_agent, created_at
-        )
-        VALUES (
-          @token, @event_type, NULL, @remarks, NULL, @ip, @user_agent, SYSUTCDATETIME()
-        )
-      `);
+    if (token) {
+      // 6a. VERIFIED event.
+      await pool
+        .request()
+        .input('token', sql.VarChar(100), token)
+        .input('event_type', sql.VarChar(20), 'VERIFIED')
+        .input('remarks', sql.NVarChar(1000), 'Checked in via mobile app')
+        .input('ip', sql.VarChar(64), ip)
+        .input('user_agent', sql.NVarChar(500), ua)
+        .query(`
+          INSERT INTO fc_runner_token_events (
+            token, event_type, status, remarks, photo_url, ip, user_agent, created_at
+          )
+          VALUES (
+            @token, @event_type, NULL, @remarks, NULL, @ip, @user_agent, SYSUTCDATETIME()
+          )
+        `);
 
-    // 6b. STATUS_CHANGE → IN_PROGRESS event.
-    await pool
-      .request()
-      .input('token', sql.VarChar(100), token)
-      .input('event_type', sql.VarChar(20), 'STATUS_CHANGE')
-      .input('status', sql.VarChar(20), 'IN_PROGRESS')
-      .input('remarks', sql.NVarChar(1000), `Checked in: ${checkedInBy}`)
-      .input('ip', sql.VarChar(64), ip)
-      .input('user_agent', sql.NVarChar(500), ua)
-      .query(`
-        INSERT INTO fc_runner_token_events (
-          token, event_type, status, remarks, photo_url, ip, user_agent, created_at
-        )
-        VALUES (
-          @token, @event_type, @status, @remarks, NULL, @ip, @user_agent, SYSUTCDATETIME()
-        )
-      `);
+      // 6b. STATUS_CHANGE → IN_PROGRESS event.
+      await pool
+        .request()
+        .input('token', sql.VarChar(100), token)
+        .input('event_type', sql.VarChar(20), 'STATUS_CHANGE')
+        .input('status', sql.VarChar(20), 'IN_PROGRESS')
+        .input('remarks', sql.NVarChar(1000), `Checked in: ${checkedInBy}`)
+        .input('ip', sql.VarChar(64), ip)
+        .input('user_agent', sql.NVarChar(500), ua)
+        .query(`
+          INSERT INTO fc_runner_token_events (
+            token, event_type, status, remarks, photo_url, ip, user_agent, created_at
+          )
+          VALUES (
+            @token, @event_type, @status, @remarks, NULL, @ip, @user_agent, SYSUTCDATETIME()
+          )
+        `);
 
-    // 6c. Bump submissions counter.
-    await pool
-      .request()
-      .input('token', sql.VarChar(100), token)
-      .query(`
-        UPDATE fc_runner_tokens
-        SET submissions = ISNULL(submissions, 0) + 1
-        WHERE token = @token
-      `);
+      // 6c. Bump submissions counter.
+      await pool
+        .request()
+        .input('token', sql.VarChar(100), token)
+        .query(`
+          UPDATE fc_runner_tokens
+          SET submissions = ISNULL(submissions, 0) + 1
+          WHERE token = @token
+        `);
+    }
 
     // 7. Best-effort: flip the detailing job to IN_PROGRESS and record who
     // picked it up. pick_up_by feeds the Command Center "PICK UP BY" field —
@@ -224,14 +223,17 @@ export async function POST(
       console.error('[mobile check-in] detailing job update failed:', jobErr);
     }
 
-    // 8. Best-effort socket emit for live CCE "Runner Progress" updates.
+    // 8. Best-effort socket emit for live CCE "Runner Progress" updates
+    // (token-scoped — skipped for undispatched pool jobs).
     try {
-      pushRunnerUpdate({
-        jobId: id,
-        token,
-        status: 'IN_PROGRESS',
-        createdAt: new Date().toISOString(),
-      });
+      if (token) {
+        pushRunnerUpdate({
+          jobId: id,
+          token,
+          status: 'IN_PROGRESS',
+          createdAt: new Date().toISOString(),
+        });
+      }
     } catch (emitErr) {
       console.error('[mobile check-in] event emit failed:', emitErr);
     }

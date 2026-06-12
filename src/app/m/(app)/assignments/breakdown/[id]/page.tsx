@@ -2,7 +2,7 @@
 
 import { use, useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileCheckInGate from '@/components/mobile/MobileCheckInGate';
 import MobilePhotoPicker, {
@@ -12,6 +12,7 @@ import MobilePhotoPicker, {
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
 import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
+import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import type { AssignmentCard, BreakdownCard } from '@/lib/mobile/types';
 import { cn } from '@/lib/utils';
 import BreakdownSection from '@/components/mobile/breakdown/BreakdownSection';
@@ -61,6 +62,7 @@ export default function BreakdownFormPage({
 }) {
   const { id } = use(params);
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const [checkedIn, setCheckedIn] = useState(false);
   const [state, setState] = useState<BreakdownFormState>(INITIAL_BREAKDOWN_STATE);
@@ -84,6 +86,14 @@ export default function BreakdownFormPage({
     const match = assignments?.find((a) => a.id === id);
     return match && match.type === 'BREAKDOWN' ? match : null;
   }, [assignments, id]);
+
+  // Passive location sharing while the breakdown form is open (no Start
+  // button here — stream for the page's lifetime; silently no-ops if denied).
+  useLocationStream({
+    enabled: true,
+    vehicle: breakdownCard?.vehicleNumber ?? null,
+    jobId: id,
+  });
 
   // Seed blank fields from the card once it resolves. Adjusting state during
   // render (React's documented prefill pattern) instead of a setState-in-effect
@@ -141,6 +151,10 @@ export default function BreakdownFormPage({
       return report;
     },
     onSuccess: () => {
+      // The report marks the dispatch COMPLETED server-side, which moves the
+      // assignment out of the active list and into the completed tab — drop
+      // both ['mobile-assignments'] and ['mobile-assignments', 'completed'].
+      void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] });
       router.replace('/m/assignments');
     },
     onError: (err) => {

@@ -22,6 +22,7 @@ export default function SsoBridgePage() {
     let cancelled = false;
     (async () => {
       try {
+        // react-doctor-disable-next-line react-doctor/nextjs-no-client-fetch-for-server-data -- the bridge must run client-side: it exchanges the web session cookie for a mobile JWT that is written to localStorage, which a server component cannot do
         const res = await fetch('/api/mobile/auth/from-web', {
           credentials: 'same-origin',
         });
@@ -33,6 +34,7 @@ export default function SsoBridgePage() {
         const session = json.data as LoginResponse;
         setMobileToken(session.token);
         setSession(session);
+        // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- redirect happens only after the client-side cookie→JWT exchange lands in localStorage; cannot be a server redirect
         router.replace('/m/assignments');
       } catch {
         if (!cancelled) setError('Microsoft sign-in could not complete. Try again.');

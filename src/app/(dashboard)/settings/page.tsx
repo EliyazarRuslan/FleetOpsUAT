@@ -48,7 +48,12 @@ export default function SettingsPage() {
     queryFn: async () => { const res = await fetch('/api/auth/me'); return res.json(); },
     staleTime: 5 * 60 * 1000,
   });
-  const currentRoles: string[] = meData?.data?.roles ?? (meData?.data?.role ? [meData.data.role] : []);
+  // Memoized so the fallback expressions don't mint a new array every render
+  // and invalidate the visibleNav useMemo below.
+  const currentRoles: string[] = useMemo(
+    () => meData?.data?.roles ?? (meData?.data?.role ? [meData.data.role] : []),
+    [meData],
+  );
 
   const visibleNav = useMemo(
     () => SETTINGS_NAV.filter((item) => !item.role || currentRoles.includes(item.role)),

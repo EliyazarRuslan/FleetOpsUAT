@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
 import { mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
+import { recordGeocodedPing } from '@/server/geocode';
 
 /**
  * POST /api/mobile/assignments/[id]/save
@@ -131,6 +132,9 @@ export async function POST(
         { status: 404 },
       );
     }
+
+    // Auto-geocode the keyed-in detail address into fc_location_pings (fire-and-forget).
+    if (parsed.data.addressOfDetail) void recordGeocodedPing({ text: parsed.data.addressOfDetail, vehicle: parsed.data.vehicleNumber ?? null, jobId: id }).catch(() => {});
 
     if (parsed.data.photoUrls && parsed.data.photoUrls.length > 0) {
       await mergeDetailingJobPhotoUrls(id, parsed.data.photoUrls);

@@ -20,6 +20,7 @@ export default function MobileAppLayout({
 
   useEffect(() => {
     if (!loading && !isAuthenticated) {
+      // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- mobile auth is client-side (JWT in localStorage); the server cannot know auth state, so a server redirect() is impossible here
       router.replace('/m/login');
     }
   }, [loading, isAuthenticated, router]);

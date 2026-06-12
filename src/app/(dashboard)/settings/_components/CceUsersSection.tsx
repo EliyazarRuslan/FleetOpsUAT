@@ -249,6 +249,7 @@ export default function CceUsersSection() {
       >
         {editRow && (
           <form
+            // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission; onSubmit keeps Enter-to-submit semantics
             onSubmit={(e) => { e.preventDefault(); if (editForm.fullName.trim()) updateUser.mutate({ id: editRow.id, form: editForm }); }}
             className="p-6 space-y-4 w-[min(92vw,32rem)]"
           >

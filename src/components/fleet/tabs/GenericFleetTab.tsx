@@ -67,6 +67,7 @@ function CreateForm({ apiUrl, queryKey, fields, title, onClose }: {
 
   return (
     <form
+      // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission; onSubmit keeps Enter-to-submit semantics
       onSubmit={(e) => { e.preventDefault(); if (!missingRequired) create.mutate(); }}
       className="p-6 space-y-4 w-[min(92vw,34rem)]"
     >
@@ -156,6 +157,7 @@ function EditableCell({
           try { el.showPicker?.(); } catch { /* showPicker needs a user gesture; focus suffices */ }
         }}
         type="date"
+        aria-label={`Edit ${column.label}`}
         defaultValue={toISODate(value)}
         onChange={(e) => {
           const iso = e.target.value;
@@ -193,6 +195,7 @@ function EditableCell({
     <input
       ref={(el) => { el?.focus(); }}
       type={column.type === 'number' ? 'number' : 'text'}
+      aria-label={`Edit ${column.label}`}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
@@ -426,6 +429,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
       <div className="flex items-center gap-2 border-b border-neutral-100 px-4 py-2">
         <input
           type="text"
+          aria-label="Search records"
           placeholder="Search..."
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }}

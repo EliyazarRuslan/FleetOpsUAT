@@ -156,7 +156,7 @@ function TokenCard({ token }: { token: RunnerToken }) {
         </svg>
       </button>
 
-      <div id={bodyId} role="region" aria-labelledby={headerId}>
+      <section id={bodyId} aria-labelledby={headerId}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[11px] text-neutral-500">
           <MetaPill label="Created">{formatRelative(token.createdAt)}</MetaPill>
           {token.expiresAt && (
@@ -194,7 +194,7 @@ function TokenCard({ token }: { token: RunnerToken }) {
             </div>
           )
         )}
-      </div>
+      </section>
     </article>
   );
 }

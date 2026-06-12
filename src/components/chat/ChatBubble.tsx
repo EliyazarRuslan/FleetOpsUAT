@@ -16,29 +16,17 @@ function makeMessageId(): string {
 const STORAGE_KEY = 'fleetops:chat-history';
 const MAX_HISTORY = 40;
 
-// react-doctor-disable-next-line react-doctor/prefer-useReducer -- 5 useStates control unrelated concerns (overlay open, input, messages, loading, error); each with own update source
+// react-doctor-disable-next-line react-doctor/prefer-useReducer -- 4 useStates control unrelated concerns (input, messages, loading, error); each with own update source
 export default function ChatBubble() {
   const { activeOverlay, setActiveOverlay } = useOverlay();
-  // TODO: refactor to useReducer (5 useState — overlay/chat-messages/UI mixed; possibly false positive)
-  const [open, setOpen] = useState(false);
 
-  // Close chat when another overlay becomes active
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
-    if (open && activeOverlay !== 'chat') setOpen(false);
-  }, [activeOverlay, open]);
+  // Derived from the shared overlay coordinator: the chat panel is open
+  // exactly while it is the active overlay, so another overlay taking over
+  // closes it automatically — no state-sync effect needed.
+  const open = activeOverlay === 'chat';
 
-  const toggleOpen = () => {
-    setOpen((v) => {
-      const next = !v;
-      setActiveOverlay(next ? 'chat' : null);
-      return next;
-    });
-  };
-  const closeChat = () => {
-    setOpen(false);
-    setActiveOverlay(null);
-  };
+  const toggleOpen = () => setActiveOverlay(open ? null : 'chat');
+  const closeChat = () => setActiveOverlay(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);

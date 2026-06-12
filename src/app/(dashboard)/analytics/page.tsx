@@ -285,6 +285,7 @@ function HeatGrid({ matrix }: { matrix: number[][] }) {
 function BarList({ items, colorFn }: { items: { label: string; count: number }[]; colorFn?: (label: string) => string }) {
   const max = Math.max(...items.map((i) => i.count), 1);
   return (
+    // react-doctor-disable-next-line react-doctor/no-redundant-roles -- explicit role="list" restores semantics Safari/VoiceOver strips when list-style is removed (Tailwind preflight)
     <ul role="list" className="space-y-2.5">
       {items.map((item) => (
         <li key={item.label}>

@@ -4,6 +4,7 @@ import { db } from '@/server/db';
 import { getReadPool } from '@/lib/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { pushBreakdownNew } from '@/server/events';
+import { recordGeocodedPing } from '@/server/geocode';
 import { z } from 'zod';
 
 const createSchema = z.object({
@@ -166,6 +167,9 @@ export async function POST(request: NextRequest) {
         },
       }),
     ]);
+
+    // Auto-geocode the keyed-in breakdown location into fc_location_pings (fire-and-forget).
+    if (location) void recordGeocodedPing({ text: location, vehicle: vehicleNumber, jobId: breakdown.id }).catch(() => {});
 
     // Fan out a mobile push to the assignee (non-blocking, silent on failure).
     if (user?.userId) {

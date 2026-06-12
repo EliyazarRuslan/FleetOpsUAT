@@ -38,6 +38,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
           </button>
           <input
             type="date"
+            aria-label="Planner date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
             className="min-w-0 rounded-lg bg-neutral-100 px-3 py-1.5 text-sm font-semibold text-charcoal border-none focus:outline-none focus:ring-2 focus:ring-charcoal/30 "

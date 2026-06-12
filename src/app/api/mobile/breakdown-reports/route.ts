@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
+import { recordGeocodedPing } from '@/server/geocode';
 
 /**
  * Optional ISO date string — we accept "YYYY-MM-DD" or full ISO and coerce
@@ -262,6 +263,9 @@ export async function POST(request: NextRequest) {
       }
       return report;
     });
+
+    // Auto-geocode the keyed-in breakdown location into fc_location_pings (fire-and-forget).
+    if (input.location) void recordGeocodedPing({ text: input.location, vehicle: input.vehicleNumber ?? null, jobId: input.breakdownCaseId ?? null }).catch(() => {});
 
     // Auto-flow side effects: resolve the case + complete the dispatch, then
     // mirror the report into fc_breakdown_submissions as a PENDING SRT claim

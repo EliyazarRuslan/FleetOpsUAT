@@ -160,6 +160,7 @@ export default function DataTable<T extends Record<string, unknown>>({
                 <tr key={i}>
                   {columns.map((col) => (
                     <td key={col.key} className="px-4 py-3">
+                      <span className="sr-only">Loading</span>
                       <div className="skeleton h-4 w-full rounded" />
                     </td>
                   ))}

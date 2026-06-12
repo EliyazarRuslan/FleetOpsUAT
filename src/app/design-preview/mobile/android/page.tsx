@@ -4,6 +4,7 @@
 // react-doctor-disable-next-line react-doctor/no-giant-component -- sandbox preview
 
 import { useState } from 'react';
+import Link from 'next/link';
 import VariantC from '../_variants/VariantC';
 
 type Screen = 'recoveries' | 'vouchers' | 'customer-charges';
@@ -107,12 +108,12 @@ export default function AndroidMobilePreviewPage() {
             })}
           </nav>
 
-          <a
+          <Link
             href="/design-preview/mobile"
             className="text-xs text-neutral-500 hover:text-neutral-900"
           >
             ← All variants
-          </a>
+          </Link>
         </div>
       </header>
 

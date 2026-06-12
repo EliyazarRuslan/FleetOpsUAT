@@ -166,7 +166,7 @@ export default function AIChat() {
 
       <div className="border-t border-neutral-200 pt-4">
         <div className="flex gap-2">
-          <input type="text" value={input} onChange={e => setInput(e.target.value)}
+          <input type="text" aria-label="Ask about your fleet" value={input} onChange={e => setInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') handleSend(); }}
             placeholder="Ask about your fleet..."
             className="flex-1 px-4 py-3 text-sm bg-white border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-light"

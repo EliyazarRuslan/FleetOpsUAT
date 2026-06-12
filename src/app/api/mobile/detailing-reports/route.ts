@@ -4,6 +4,7 @@ import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
 import { mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
+import { recordGeocodedPing } from '@/server/geocode';
 
 /**
  * POST /api/mobile/detailing-reports
@@ -282,6 +283,9 @@ export async function POST(request: NextRequest) {
       },
       select: { id: true },
     });
+
+    // Auto-geocode the keyed-in detail address into fc_location_pings (fire-and-forget).
+    if (data.addressOfDetail) void recordGeocodedPing({ text: data.addressOfDetail, vehicle: data.vehicleNumber ?? null, jobId: data.detailingJobId ?? null }).catch(() => {});
 
     // Mark dispatch COMPLETED so the card drops off the driver's queue.
     if (data.detailingJobId) {

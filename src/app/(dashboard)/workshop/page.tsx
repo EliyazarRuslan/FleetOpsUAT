@@ -95,6 +95,7 @@ function EditableReadyDate({ value, onSave }: { value: string | null; onSave: (i
   return (
     <input
       type="date"
+      aria-label="Edit estimated ready date"
       ref={(el) => el?.focus()}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}

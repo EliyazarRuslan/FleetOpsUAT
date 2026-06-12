@@ -389,6 +389,7 @@ export default function BreakdownClaimsTab() {
         <div className="space-y-4 px-6 py-5">
           <p className="text-sm text-neutral-600">Reason is shown to runner.</p>
           <textarea
+            aria-label="Rejection reason"
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
             rows={4}

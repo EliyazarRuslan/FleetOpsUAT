@@ -164,7 +164,7 @@ export default function TrafficPage() {
 
       {/* Driver cards */}
       {isPending ? (
-        <div className="grid gap-4 lg:grid-cols-2" role="status" aria-busy="true" aria-label="Loading driver assignments">
+        <output className="grid gap-4 lg:grid-cols-2" aria-busy="true" aria-label="Loading driver assignments">
           {[0, 1, 2, 3].map((i) => (
             // react-doctor-disable-next-line react-doctor/no-array-index-as-key
             // Fixed-length 4-slot driver-card skeleton placeholders — positions are intrinsic, never reorder.
@@ -190,7 +190,7 @@ export default function TrafficPage() {
               </div>
             </div>
           ))}
-        </div>
+        </output>
       ) : isError ? (
         <EmptyState
           tone="error"

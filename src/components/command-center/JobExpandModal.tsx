@@ -57,6 +57,9 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
       document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', onKey);
     };
+    // Mount-only by design: `startClose` is intentionally omitted — re-running
+    // this effect would re-capture body overflow as 'hidden' and break the
+    // restore-on-unmount, and the Esc listener must register exactly once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

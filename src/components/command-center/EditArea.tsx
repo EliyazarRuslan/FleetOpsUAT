@@ -50,6 +50,7 @@ export default function EditArea({ value, jobId, field, onSave }: EditAreaProps)
   return (
     <textarea
       ref={(el) => { el?.focus(); }}
+      aria-label={`Edit ${field}`}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}

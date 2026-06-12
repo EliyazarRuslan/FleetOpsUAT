@@ -86,6 +86,7 @@ export default function VehicleDiagram({ damages, onAddDamage, onSelectDamage, a
             }
           }}
           role="img"
+          // react-doctor-disable-next-line react-doctor/no-noninteractive-tabindex -- interactive damage-marking canvas: Enter/Space adds a pin; role="button" would be invalid with nested interactive pin children
           tabIndex={0}
           aria-label={`${VIEW_LABELS[activeView]} damage diagram. Press Enter to add damage at center.`}
           style={{ touchAction: 'manipulation' }}

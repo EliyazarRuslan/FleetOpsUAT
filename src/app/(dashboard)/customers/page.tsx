@@ -77,7 +77,7 @@ function fmtMoney(v: number | null) {
  */
 function CustomersSkeleton() {
   return (
-    <div role="status" aria-busy="true" aria-label="Loading customers">
+    <output className="block" aria-busy="true" aria-label="Loading customers">
       {/* Mobile cards */}
       <div className="md:hidden divide-y divide-neutral-100" aria-hidden role="presentation">
         {Array.from({ length: 6 }).map((_, i) => (
@@ -120,7 +120,7 @@ function CustomersSkeleton() {
           </tbody>
         </table>
       </div>
-    </div>
+    </output>
   );
 }
 

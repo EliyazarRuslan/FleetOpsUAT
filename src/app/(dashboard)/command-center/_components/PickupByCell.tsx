@@ -16,10 +16,10 @@ export default function PickupByCell({ value, runners, jobId, onSave }: PickupBy
 
   if (!editing) {
     return (
+      // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-600 is default state; on hover text shifts to amber-900 paired with bg-amber-50
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); setEditing(true); }}
-        // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-600 is default state; on hover text shifts to amber-900 paired with bg-amber-50
         className="interactive inline-block min-w-[1.5rem] -mx-1 rounded px-1 text-left text-xs text-neutral-600 hover:text-amber-900 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200"
         title="Click to set Pick Up By"
       >

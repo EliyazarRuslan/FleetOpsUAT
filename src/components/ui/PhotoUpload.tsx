@@ -126,7 +126,7 @@ export default function PhotoUpload({
         <div className="flex flex-wrap gap-2">
           {uploaded.map((p) => (
             <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="block size-16 rounded-lg overflow-hidden border border-neutral-200">
-              {/* (was react-doctor disable) runtime-uploaded thumbnail from arbitrary storage URL; not whitelisted for next/image optimization */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded thumbnail from arbitrary storage URL; not whitelisted for next/image optimization */}
               <img src={p.url} alt="" className="size-full object-cover" />
             </a>
           ))}
@@ -142,7 +142,7 @@ export default function PhotoUpload({
                 key={`${pf.file.name}-${pf.file.lastModified}-${pf.file.size}`}
                 className="relative rounded-xl border border-neutral-200 bg-white overflow-hidden"
               >
-                {/* (was react-doctor disable) blob: URL preview from URL.createObjectURL; cannot be optimized by next/image */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview from URL.createObjectURL; cannot be optimized by next/image */}
                 <img src={pf.preview} alt="" className="w-full h-24 object-cover" />
                 <button
                   type="button"
@@ -154,6 +154,7 @@ export default function PhotoUpload({
                 </button>
                 <input
                   type="text"
+                  aria-label="Photo caption"
                   value={pf.caption}
                   onChange={(e) => updateCaption(idx, e.target.value)}
                   placeholder="Caption..."

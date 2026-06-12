@@ -39,7 +39,7 @@ function EditCell({ value, rowId, field, onSave }: { value: string; rowId: strin
       {value || <span className="text-neutral-300">-</span>}
     </button>
   );
-  return <input ref={(el) => { el?.focus(); }} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
+  return <input ref={(el) => { el?.focus(); }} aria-label={`Edit ${field}`} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
 }
 
 // Inline edit - date picker
@@ -76,6 +76,7 @@ function EditDate({ label, value, rowId, field, onSave }: { label: string; value
           try { el.showPicker?.(); } catch { /* showPicker needs a user gesture; focus suffices */ }
         }}
         type="date"
+        aria-label={`Edit ${label}`}
         defaultValue={toISO(value)}
         onChange={(e) => {
           const formatted = toDisplay(e.target.value);
@@ -106,7 +107,7 @@ function EditArea({ value, rowId, field, onSave }: { value: string; rowId: strin
       {value || <span className="text-neutral-300 italic">-</span>}
     </button>
   );
-  return <textarea ref={(el) => { el?.focus(); }} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} rows={2} className="w-full rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400 resize-y" />;
+  return <textarea ref={(el) => { el?.focus(); }} aria-label={`Edit ${field}`} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} rows={2} className="w-full rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400 resize-y" />;
 }
 
 // Read-only info cell
@@ -200,6 +201,7 @@ function KeysCard({ v, onSave }: KeysCardProps) {
           <span className="label-th text-neutral-400">Total Keys</span>
           <input
             type="number"
+            aria-label="Total keys"
             min={0}
             max={10}
             defaultValue={keysTotal ?? ''}
@@ -214,6 +216,7 @@ function KeysCard({ v, onSave }: KeysCardProps) {
           <span className="label-th text-neutral-400">Handed To Customer</span>
           <input
             type="number"
+            aria-label="Keys handed to customer"
             min={0}
             max={10}
             defaultValue={keysHanded ?? ''}
@@ -233,6 +236,7 @@ function KeysCard({ v, onSave }: KeysCardProps) {
           <span className="label-th text-neutral-400">Date Pass Key</span>
           <input
             type="date"
+            aria-label="Date pass key"
             defaultValue={toDateInput(v.datePassKey)}
             onBlur={(e) => {
               const val = e.target.value;
@@ -245,6 +249,7 @@ function KeysCard({ v, onSave }: KeysCardProps) {
           <span className="label-th text-neutral-400">Date Return Key</span>
           <input
             type="date"
+            aria-label="Date return key"
             defaultValue={toDateInput(v.dateReturnKey)}
             onBlur={(e) => {
               const val = e.target.value;
@@ -257,6 +262,7 @@ function KeysCard({ v, onSave }: KeysCardProps) {
           <span className="label-th text-neutral-400">Remarks</span>
           <textarea
             rows={2}
+            aria-label="Key remarks"
             defaultValue={String(v.keyRemarks ?? '')}
             onBlur={(e) => {
               const val = e.target.value;
@@ -350,7 +356,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
       {/* Filters */}
       <div className="border-b border-neutral-100 px-4 py-2">
         <div className="grid gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
-          <input type="text" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search plate, model, customer, CCE..." className="h-8 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none sm:col-span-2 lg:max-w-xs lg:flex-1" />
+          <input type="text" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} aria-label="Search vehicles" placeholder="Search plate, model, customer, CCE..." className="h-8 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none sm:col-span-2 lg:max-w-xs lg:flex-1" />
           <select value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }} className="h-8 rounded-lg border border-neutral-200 bg-white px-2 text-xs">
             <option value="">All types</option>
             <option value="PV">PV</option><option value="CV">CV</option><option value="BV">BV</option>
@@ -359,7 +365,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
             <option value="">All servicing</option>
             <option value="servicing">Overdue / Due</option>
           </select>
-          <input type="text" value={cceFilter} onChange={(e) => { setCceFilter(e.target.value); setPage(1); }} placeholder="Filter CCE..." className="h-8 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none lg:w-28" />
+          <input type="text" value={cceFilter} onChange={(e) => { setCceFilter(e.target.value); setPage(1); }} aria-label="Filter by CCE" placeholder="Filter CCE..." className="h-8 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none lg:w-28" />
           {(search || typeFilter || cceFilter || overdueFilter) && (
             <button type="button" onClick={() => { setSearch(''); setTypeFilter(''); setCceFilter(''); setOverdueFilter(''); setPage(1); }} className="interactive h-8 rounded-lg bg-neutral-100 px-3 text-xs font-medium text-neutral-600 hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Clear</button>
           )}

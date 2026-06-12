@@ -165,7 +165,7 @@ export default function BookingsPage() {
       <div className="card overflow-hidden p-0">
         {isLoading ? (
           <>
-            <div className="hidden md:block" role="status" aria-busy="true" aria-label="Loading bookings">
+            <output className="hidden md:block" aria-busy="true" aria-label="Loading bookings">
               <div className="divide-y divide-neutral-100">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div key={i} className="flex items-center gap-4 px-4 py-3">
@@ -177,8 +177,8 @@ export default function BookingsPage() {
                   </div>
                 ))}
               </div>
-            </div>
-            <div className="md:hidden divide-y divide-neutral-100" role="status" aria-busy="true" aria-label="Loading bookings">
+            </output>
+            <output className="block md:hidden divide-y divide-neutral-100" aria-busy="true" aria-label="Loading bookings">
               {Array.from({ length: 5 }).map((_, i) => (
                 <div key={i} className="px-4 py-3 space-y-2">
                   <div className="flex items-center justify-between gap-3">
@@ -191,7 +191,7 @@ export default function BookingsPage() {
                   <Skeleton className="h-3 w-3/4" />
                 </div>
               ))}
-            </div>
+            </output>
           </>
         ) : isError ? (
           <EmptyState tone="error" title="Couldn't load bookings"

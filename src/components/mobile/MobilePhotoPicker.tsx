@@ -69,7 +69,7 @@ export default function MobilePhotoPicker({
         {value.map((p, idx) => (
           <div key={p.previewUrl} className="relative aspect-square overflow-hidden rounded-lg border border-neutral-200">
             {/* eslint-disable-next-line @next/next/no-img-element -- blob preview */}
-            <img src={p.previewUrl} alt={`Photo ${idx + 1}`} className="size-full object-cover" />
+            <img src={p.previewUrl} alt={`Attachment ${idx + 1}`} className="size-full object-cover" />
             <button
               type="button"
               onClick={() => remove(idx)}
@@ -123,18 +123,21 @@ export async function uploadBreakdownPhotos(
   reportId: string,
   token: string,
 ): Promise<string[]> {
-  const urls: string[] = [];
-  for (const p of photos) {
-    const form = new FormData();
-    form.append('photo', p.file);
-    form.append('reportId', reportId);
-    const res = await fetch('/api/mobile/photos', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: form,
-    });
-    const json = await res.json().catch(() => null);
-    if (res.ok && json?.success) urls.push(json.data as string);
-  }
-  return urls;
+  // Concurrent uploads — serial round-trips made multi-photo submits slow
+  // on mobile connections.
+  const results = await Promise.all(
+    photos.map(async (p) => {
+      const form = new FormData();
+      form.append('photo', p.file);
+      form.append('reportId', reportId);
+      const res = await fetch('/api/mobile/photos', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
+      const json = await res.json().catch(() => null);
+      return res.ok && json?.success ? (json.data as string) : null;
+    }),
+  );
+  return results.filter((u): u is string => u !== null);
 }
