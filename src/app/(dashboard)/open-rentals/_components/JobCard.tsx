@@ -39,6 +39,7 @@ interface JobListProps {
   isElevated: boolean;
   onAssign: (job: OpenRentalJob) => void;
   onAccept: (job: OpenRentalJob) => void;
+  onCheckOut: (job: OpenRentalJob) => void;
   accepting: boolean;
 }
 
@@ -52,7 +53,7 @@ function formatTime(iso: string | null): string {
   }
 }
 
-export default function JobList({ tab, jobs, me, isCce, isElevated, onAssign, onAccept, accepting }: JobListProps) {
+export default function JobList({ tab, jobs, me, isCce, isElevated, onAssign, onAccept, onCheckOut, accepting }: JobListProps) {
   if (jobs.length === 0) {
     const emptyMsg = tab === 'unassigned'
       ? 'No open rental handoffs are waiting for a sales exec.'
@@ -73,6 +74,7 @@ export default function JobList({ tab, jobs, me, isCce, isElevated, onAssign, on
           isElevated={isElevated}
           onAssign={onAssign}
           onAccept={onAccept}
+          onCheckOut={onCheckOut}
           accepting={accepting}
         />
       ))}
@@ -88,16 +90,21 @@ interface JobCardProps {
   isElevated: boolean;
   onAssign: (job: OpenRentalJob) => void;
   onAccept: (job: OpenRentalJob) => void;
+  onCheckOut: (job: OpenRentalJob) => void;
   accepting: boolean;
 }
 
-function JobCard({ job, tab, me, isCce, isElevated, onAssign, onAccept, accepting }: JobCardProps) {
+function JobCard({ job, tab, me, isCce, isElevated, onAssign, onAccept, onCheckOut, accepting }: JobCardProps) {
   const vehicle = job.sourceVehicle?.vehicleNumber || '—';
   const model = job.sourceVehicle?.model;
   const replacement = job.replacementVehicle?.vehicleNumber;
   const isMine = me ? job.assignedSalesExecId === me.id : false;
   const canAccept = (isMine || isElevated) && tab === 'awaiting';
   const canAssign = isCce && tab === 'unassigned';
+  const hasVehicle = Boolean(job.sourceVehicle?.vehicleNumber);
+  // Once a handoff is accepted the sales exec (or an elevated viewer) can record
+  // the customer check-out for the vehicle.
+  const canCheckOut = tab === 'accepted' && hasVehicle && (isMine || isElevated || isCce);
   const urgent = job.priority === 'URGENT';
 
   return (
@@ -142,6 +149,11 @@ function JobCard({ job, tab, me, isCce, isElevated, onAssign, onAccept, acceptin
         {canAccept && (
           <Button size="sm" onClick={() => onAccept(job)} loading={accepting}>
             Accept
+          </Button>
+        )}
+        {canCheckOut && (
+          <Button size="sm" onClick={() => onCheckOut(job)}>
+            Check Out
           </Button>
         )}
         {!canAssign && !canAccept && tab !== 'accepted' && (

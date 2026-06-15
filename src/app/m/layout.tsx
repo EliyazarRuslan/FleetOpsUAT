@@ -4,6 +4,7 @@ import { MobileAuthProvider } from '@/lib/mobile/auth';
 
 export const metadata: Metadata = {
   title: 'FleetOps Mobile — Goldbell',
+  manifest: '/manifest.webmanifest',
   robots: { index: false, follow: false },
 };
 
@@ -12,6 +13,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   viewportFit: 'cover',
+  themeColor: '#F5A623',
 };
 
 /**

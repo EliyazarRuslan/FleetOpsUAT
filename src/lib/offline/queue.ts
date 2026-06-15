@@ -1,0 +1,286 @@
+/**
+ * Offline submission queue (Module G — generic infra).
+ *
+ * IndexedDB-backed FIFO queue that lets mobile field staff stage write
+ * requests (form payloads + photo Blobs) while offline and replay them when
+ * the connection returns. IndexedDB stores `File`/`Blob` natively via the
+ * structured-clone algorithm, so photo bodies survive a page reload.
+ *
+ * The replay is idempotent-friendly: every item carries its own stable `id`
+ * and the server endpoints dedupe on `clientReportId` where relevant, so a
+ * double-flush (e.g. two tabs regaining connectivity) will not create
+ * duplicate records.
+ *
+ * This module intentionally has NO React dependency — see `useOfflineQueue.ts`
+ * for the hook layer and the wiring used by forms.
+ */
+
+const DB_NAME = 'fleetops-offline';
+const DB_VERSION = 1;
+const STORE = 'queue';
+
+/**
+ * A single queued write. `body` is `unknown` so callers can stash JSON
+ * payloads, `FormData`, or a `Blob` (e.g. a captured photo) — the replay logic
+ * branches on the runtime type.
+ */
+export interface QueuedItem {
+  /** Stable client-generated id (also used by the server to dedupe). */
+  id: string;
+  /** Absolute or relative endpoint to replay against. */
+  url: string;
+  /** HTTP method, e.g. `POST` / `PUT` / `PATCH`. */
+  method: string;
+  /** Extra headers merged onto the bearer auth header at replay time. */
+  headers?: Record<string, string>;
+  /**
+   * Request body. Supported shapes:
+   *  - a JSON-serialisable object/array (sent as `application/json`)
+   *  - a `Blob`/`File` (sent raw, content-type from the blob)
+   *  - `FormData` (sent as-is; useful for multipart photo uploads)
+   *  - a `{ blob, fileName, fields }` envelope that is reassembled into
+   *    `FormData` at replay time (preferred for photo uploads).
+   */
+  body: unknown;
+  /** Logical kind, e.g. `inspection-photo`, `breakdown-report`. For UI/debug. */
+  kind: string;
+  /** Epoch millis the item was enqueued. */
+  createdAt: number;
+  /**
+   * Count of failed replay attempts that returned a 422 (server-side
+   * validation rejection). After {@link MAX_RETRIES} the item is set aside
+   * (`failed: true`) and no longer retried. Absent on freshly enqueued items.
+   */
+  retries?: number;
+  /**
+   * Set once an item has exhausted its retries. Such items stay listable (so
+   * the UI can surface them) but are skipped by {@link flushQueue}.
+   */
+  failed?: boolean;
+}
+
+/** Max 422 replay attempts before an item is set aside as `failed`. */
+const MAX_RETRIES = 3;
+
+/**
+ * Envelope for a multipart photo upload. Reassembled into `FormData` on
+ * replay so the stored `Blob` rides along with its sibling form fields.
+ */
+export interface PhotoUploadBody {
+  /** The captured image. */
+  blob: Blob;
+  /** Multipart field name for the file part (defaults to `file`). */
+  fieldName?: string;
+  /** Filename to advertise in the multipart part. */
+  fileName?: string;
+  /** Sibling text fields appended to the same `FormData`. */
+  fields?: Record<string, string>;
+}
+
+function isPhotoUploadBody(value: unknown): value is PhotoUploadBody {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'blob' in value &&
+    (value as { blob: unknown }).blob instanceof Blob
+  );
+}
+
+let dbPromise: Promise<IDBDatabase> | null = null;
+
+/** Opens (and lazily caches) the IndexedDB connection. SSR-safe: rejects when `indexedDB` is unavailable. */
+function openDb(): Promise<IDBDatabase> {
+  if (dbPromise) return dbPromise;
+
+  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB is not available in this environment'));
+      return;
+    }
+
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE)) {
+        const store = db.createObjectStore(STORE, { keyPath: 'id' });
+        store.createIndex('createdAt', 'createdAt', { unique: false });
+      }
+    };
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('Failed to open offline DB'));
+  });
+
+  // If opening fails, allow a later retry rather than caching the rejection forever.
+  dbPromise.catch(() => {
+    dbPromise = null;
+  });
+
+  return dbPromise;
+}
+
+/** Wraps an IDBRequest in a promise. */
+function promisifyRequest<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'));
+  });
+}
+
+/** Adds (or replaces, by id) an item at the tail of the queue. */
+export async function enqueue(item: QueuedItem): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(item);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to enqueue item'));
+    tx.onabort = () => reject(tx.error ?? new Error('Enqueue transaction aborted'));
+  });
+}
+
+/** Returns all queued items in insertion (createdAt) order. */
+export async function listQueued(): Promise<QueuedItem[]> {
+  const db = await openDb();
+  const tx = db.transaction(STORE, 'readonly');
+  const index = tx.objectStore(STORE).index('createdAt');
+  const items = await promisifyRequest(index.getAll());
+  return items as QueuedItem[];
+}
+
+/** Removes a single item by id (no-op if it is already gone). */
+export async function removeQueued(id: string): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to remove item'));
+    tx.onabort = () => reject(tx.error ?? new Error('Remove transaction aborted'));
+  });
+}
+
+/** Returns the number of items currently queued. */
+export async function queueCount(): Promise<number> {
+  try {
+    const db = await openDb();
+    const tx = db.transaction(STORE, 'readonly');
+    return await promisifyRequest(tx.objectStore(STORE).count());
+  } catch {
+    // No IndexedDB (SSR / private mode) → treat as empty rather than throwing.
+    return 0;
+  }
+}
+
+/** Builds the `fetch` init for a queued item, branching on the body shape. */
+function buildRequestInit(item: QueuedItem, token: string | null): RequestInit {
+  const headers: Record<string, string> = { ...(item.headers ?? {}) };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let body: BodyInit | undefined;
+
+  if (item.body == null) {
+    body = undefined;
+  } else if (isPhotoUploadBody(item.body)) {
+    const form = new FormData();
+    const fieldName = item.body.fieldName ?? 'file';
+    if (item.body.fileName) {
+      form.append(fieldName, item.body.blob, item.body.fileName);
+    } else {
+      form.append(fieldName, item.body.blob);
+    }
+    for (const [key, value] of Object.entries(item.body.fields ?? {})) {
+      form.append(key, value);
+    }
+    body = form;
+    // Let the browser set the multipart boundary — never set Content-Type here.
+  } else if (item.body instanceof FormData || item.body instanceof Blob) {
+    body = item.body;
+  } else if (typeof item.body === 'string') {
+    body = item.body;
+    if (!headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  } else {
+    body = JSON.stringify(item.body);
+    if (!headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  }
+
+  return { method: item.method, headers, body };
+}
+
+/**
+ * Replays every queued item, oldest first.
+ *
+ * Behaviour:
+ *  - removes items that return a 2xx (success) — and also 409 which signals the
+ *    server already has the record (true dedupe) so retrying is pointless;
+ *  - on 422 (server-side validation rejection) keeps the item and increments
+ *    its `retries`; after {@link MAX_RETRIES} failed attempts it is set aside
+ *    (`failed: true`, console.warn'd) so it stops retrying but stays listable;
+ *  - keeps items on other non-2xx responses (e.g. 5xx) for a later attempt;
+ *  - STOPS the whole flush on a network error (offline mid-flush) so order is
+ *    preserved and we do not hammer a dead connection.
+ *
+ * Items already flagged `failed` are skipped entirely.
+ *
+ * @param getToken supplies the current bearer token (or null if logged out).
+ * @returns counts of `sent` (removed) and `failed` (kept) items this pass.
+ */
+export async function flushQueue(
+  getToken: () => string | null,
+): Promise<{ sent: number; failed: number }> {
+  let sent = 0;
+  let failed = 0;
+
+  let items: QueuedItem[];
+  try {
+    items = await listQueued();
+  } catch {
+    return { sent: 0, failed: 0 };
+  }
+
+  for (const item of items) {
+    // Items that already exhausted their retries are set aside, not replayed.
+    if (item.failed) continue;
+
+    const init = buildRequestInit(item, getToken());
+
+    let response: Response;
+    try {
+      response = await fetch(item.url, init);
+    } catch {
+      // Network error: connection dropped. Stop flushing — keep remaining items.
+      break;
+    }
+
+    if (response.ok || response.status === 409) {
+      // 2xx, or server-side dedupe (409) — the record exists; safe to drop.
+      await removeQueued(item.id);
+      sent += 1;
+    } else if (response.status === 422) {
+      // Validation rejection: retry a bounded number of times, then set aside.
+      const retries = (item.retries ?? 0) + 1;
+      if (retries >= MAX_RETRIES) {
+        let detail = '';
+        try {
+          detail = await response.text();
+        } catch {
+          detail = '';
+        }
+        console.warn(
+          `[offline queue] item ${item.id} (${item.kind}) rejected (422) after ${retries} attempts; setting aside.`,
+          detail,
+        );
+        await enqueue({ ...item, retries, failed: true });
+      } else {
+        await enqueue({ ...item, retries });
+      }
+      failed += 1;
+    } else {
+      // 5xx / transient server error — keep for the next pass.
+      failed += 1;
+    }
+  }
+
+  return { sent, failed };
+}

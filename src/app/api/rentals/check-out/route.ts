@@ -1,0 +1,95 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { db } from '@/server/db';
+import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
+import { recordRentalEvent } from '@/server/rentalEvents';
+import { issueVoucher } from '@/server/voucherIssue';
+import { z } from 'zod';
+
+const checkOutSchema = z.object({
+  vehicleNumber: z.string().min(1).max(50),
+  bookingId: z.string().max(100).optional(),
+  mileage: z.number().int().nonnegative().optional(),
+  fuelLevel: z.string().max(20).optional(),
+  checklist: z.record(z.string(), z.union([z.boolean(), z.string()])).optional(),
+  customerSignature: z.string().max(2_000_000).optional(),
+  gps: z.object({ lat: z.number(), lon: z.number() }).optional(),
+  notes: z.string().max(1000).optional(),
+  issueVoucher: z.boolean().optional(),
+  voucherType: z.string().max(32).optional(),
+  voucherAmount: z.number().nonnegative().optional(),
+});
+
+export async function POST(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const body = await request.json().catch(() => null);
+    if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
+
+    const parsed = checkOutSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
+    }
+
+    const data = parsed.data;
+
+    const vehicle = await db.vehicle.findUnique({
+      where: { vehicleNumber: data.vehicleNumber },
+      select: { id: true },
+    });
+    if (!vehicle) {
+      return NextResponse.json({ success: false, error: `Vehicle ${data.vehicleNumber} not found` }, { status: 404 });
+    }
+
+    // Record the movement event (vehicle handed to customer).
+    const eventId = await recordRentalEvent({
+      eventType: 'CHECK_OUT',
+      assetId: vehicle.id,
+      bookingId: data.bookingId ?? null,
+      vehicleStatus: 'SHORT_TERM',
+      mileageReading: data.mileage ?? null,
+      fuelLevel: data.fuelLevel ?? null,
+      checklist: data.checklist ?? null,
+      customerSignature: data.customerSignature ?? null,
+      gps: data.gps ?? null,
+      notes: data.notes ?? null,
+      performedBy: user.userId,
+    });
+
+    // Transition vehicle to SHORT_TERM (on rent). Non-blocking — the vehicle
+    // may already be in a non-transition-compatible state.
+    await changeVehicleStatus({
+      vehicleId: vehicle.id,
+      newCode: 'SHORT_TERM',
+      source: 'RENTAL_CHECK_OUT',
+      actorUserId: user.userId,
+      notes: data.bookingId ? `Rental check-out: ${data.bookingId}` : 'Rental check-out',
+    }).catch(() => {});
+
+    let voucherRef: string | undefined;
+    if (data.issueVoucher) {
+      try {
+        const voucher = await issueVoucher({
+          bookingId: data.bookingId,
+          voucherType: data.voucherType ?? 'RENTAL_CHECKOUT',
+          amount: data.voucherAmount,
+          description: `Check-out voucher for ${data.vehicleNumber}`,
+          createdBy: user.userId,
+        });
+        voucherRef = voucher.voucherRef;
+      } catch (err) {
+        console.error('check-out voucher issue failed:', err);
+      }
+    }
+
+    return NextResponse.json({ success: true, data: { eventId, voucherRef } }, { status: 201 });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    console.error('rental check-out failed:', error);
+    return NextResponse.json({ success: false, error: 'Failed to record check-out' }, { status: 500 });
+  }
+}

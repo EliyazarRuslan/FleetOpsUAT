@@ -1,0 +1,105 @@
+'use client';
+
+import { useEffect } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import Dialog from '@/components/ui/Dialog';
+import Button from '@/components/ui/Button';
+import { toast } from '@/components/ui/Toast';
+import RentalEventForm, {
+  buildRentalPayload,
+  useRentalEventForm,
+} from './RentalEventForm';
+import MovementHistory from './MovementHistory';
+
+interface CheckInResponse {
+  success: boolean;
+  data?: { eventId: string; voucherRef?: string };
+  error?: string;
+}
+
+interface CheckInModalProps {
+  open: boolean;
+  vehicleNumber: string | null;
+  bookingId?: string | null;
+  onClose: () => void;
+  /** Query keys to invalidate on success. */
+  invalidateKeys?: readonly string[][];
+}
+
+/**
+ * Captures check-in (return) condition for a rental and POSTs to
+ * /api/rentals/check-in. Reuses the shared RentalEventForm and shows the
+ * vehicle's movement history inline.
+ */
+export default function CheckInModal({
+  open,
+  vehicleNumber,
+  bookingId,
+  onClose,
+  invalidateKeys = [['close-rentals']],
+}: CheckInModalProps) {
+  const queryClient = useQueryClient();
+  const { value, setValue, reset } = useRentalEventForm();
+
+  useEffect(() => {
+    if (!open) reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally key on open
+  }, [open]);
+
+  const mutation = useMutation({
+    mutationFn: async (): Promise<CheckInResponse> => {
+      if (!vehicleNumber) throw new Error('No vehicle selected');
+      const payload = buildRentalPayload(vehicleNumber, value, bookingId ?? undefined);
+      const res = await fetch('/api/rentals/check-in', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json()) as CheckInResponse;
+      if (!res.ok || !json.success) throw new Error(json.error || 'Check-in failed');
+      return json;
+    },
+    onSuccess: (json) => {
+      const voucherRef = json.data?.voucherRef;
+      toast.success(voucherRef ? `Checked in — voucher ${voucherRef} issued` : 'Vehicle checked in');
+      for (const key of invalidateKeys) queryClient.invalidateQueries({ queryKey: key });
+      if (vehicleNumber) queryClient.invalidateQueries({ queryKey: ['rental-events', vehicleNumber] });
+      onClose();
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Check-in failed');
+    },
+  });
+
+  return (
+    <Dialog
+      isOpen={open}
+      onClose={onClose}
+      size="lg"
+      blockBackdropClose
+      ariaLabel="Check in vehicle"
+      header={
+        <div>
+          <p className="text-base font-semibold text-charcoal">Check In Vehicle</p>
+          <p className="mt-0.5 text-xs text-neutral-500">{vehicleNumber ?? '—'}</p>
+        </div>
+      }
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
+          <Button onClick={() => mutation.mutate()} loading={mutation.isPending} disabled={!vehicleNumber}>
+            Confirm Check In
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-6 px-6 py-5">
+        <RentalEventForm value={value} onChange={setValue} disabled={mutation.isPending} />
+        <section className="border-t border-neutral-100 pt-4">
+          <h3 className="mb-2 text-sm font-semibold text-charcoal">Movement history</h3>
+          <MovementHistory vehicleNumber={vehicleNumber} enabled={open} />
+        </section>
+      </div>
+    </Dialog>
+  );
+}

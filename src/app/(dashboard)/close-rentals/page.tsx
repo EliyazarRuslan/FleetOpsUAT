@@ -1,0 +1,217 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import PageHeader from '@/components/ui/PageHeader';
+import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
+import StatusBadge from '@/components/ui/StatusBadge';
+import EmptyState from '@/components/ui/EmptyState';
+import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import { formatDate } from '@/lib/utils';
+import CheckInModal from '../open-rentals/_components/CheckInModal';
+import MovementHistory, {
+  useRentalEvents,
+  type RentalEvent,
+} from '../open-rentals/_components/MovementHistory';
+
+interface CloseRentalJob {
+  id: string;
+  status: string;
+  title: string;
+  branchCode: string | null;
+  coordinatorName: string | null;
+  scheduledEndAt: string | null;
+  createdAt: string;
+  sourceVehicle: { vehicleNumber: string; model: string | null } | null;
+}
+
+interface JobsResponse {
+  success: boolean;
+  data?: CloseRentalJob[];
+  error?: string;
+}
+
+/**
+ * Derive whether a vehicle is currently "out" from its event log: the most
+ * recent event is a check-out (no subsequent check-in).
+ */
+function deriveStatus(events: RentalEvent[]): 'out' | 'returned' | 'unknown' {
+  if (events.length === 0) return 'unknown';
+  // The contract does not specify ordering; sort newest-first defensively.
+  const sorted = [...events].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+  const latest = sorted[0].eventType.toUpperCase();
+  if (latest.includes('OUT')) return 'out';
+  if (latest.includes('IN')) return 'returned';
+  return 'unknown';
+}
+
+export default function CloseRentalsPage() {
+  const [searchInput, setSearchInput] = useState('');
+  const [activeVehicle, setActiveVehicle] = useState<string | null>(null);
+  const [checkInTarget, setCheckInTarget] = useState<string | null>(null);
+
+  // Best-effort list of vehicles currently out via a dedicated job type. The
+  // endpoint may not exist yet (agent-rental-api builds concurrently) — we
+  // treat any failure as "no list available" and fall back to vehicle search.
+  const {
+    data: jobsData,
+    isError: jobsIsError,
+  } = useQuery<JobsResponse>({
+    queryKey: ['close-rentals'],
+    queryFn: async () => {
+      const res = await fetch('/api/jobs?jobType=CLOSE_RENTAL&status=IN_PROGRESS&limit=100');
+      const json = (await res.json()) as JobsResponse;
+      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to load');
+      return json;
+    },
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+
+  const outJobs = useMemo(() => jobsData?.data ?? [], [jobsData]);
+
+  // Movement history / status lookup for the searched vehicle.
+  const { data: eventsData, isPending: eventsPending, isError: eventsError } = useRentalEvents(
+    activeVehicle,
+    activeVehicle !== null,
+  );
+  const events = useMemo(() => eventsData?.data ?? [], [eventsData]);
+  const status = deriveStatus(events);
+
+  const runSearch = () => {
+    const vn = searchInput.trim().toUpperCase();
+    setActiveVehicle(vn.length > 0 ? vn : null);
+  };
+
+  const statusBadge =
+    status === 'out' ? <StatusBadge tone="info" size="sm">Currently out</StatusBadge>
+      : status === 'returned' ? <StatusBadge tone="success" size="sm">Returned</StatusBadge>
+        : <StatusBadge tone="neutral" size="sm">No record</StatusBadge>;
+
+  return (
+    <div className="space-y-5 animate-fade-in">
+      <PageHeader
+        eyebrow="Sales"
+        title="Close Rentals"
+        description="Record customer returns and check in rental vehicles"
+      />
+
+      {/* Vehicle lookup */}
+      <section className="card p-5">
+        <h2 className="text-sm font-semibold text-charcoal">Find a vehicle to check in</h2>
+        <p className="mt-1 text-xs text-neutral-500">
+          Search by vehicle number to view its movement history and record a return.
+        </p>
+        <form
+          className="mt-3 flex flex-wrap items-end gap-3"
+          onSubmit={(e) => { e.preventDefault(); runSearch(); }}
+        >
+          <Input
+            label="Vehicle number"
+            className="min-w-[14rem] flex-1"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="e.g. SBA1234X"
+          />
+          <Button type="submit" disabled={searchInput.trim().length === 0}>Look up</Button>
+        </form>
+
+        {activeVehicle && (
+          <div className="mt-5 border-t border-neutral-100 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="text-base font-semibold text-charcoal">{activeVehicle}</span>
+                {!eventsPending && !eventsError && statusBadge}
+              </div>
+              <Button
+                size="sm"
+                onClick={() => setCheckInTarget(activeVehicle)}
+                disabled={eventsPending}
+              >
+                Check In
+              </Button>
+            </div>
+            <div className="mt-4">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-400">
+                Movement history
+              </h3>
+              <MovementHistory vehicleNumber={activeVehicle} />
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Vehicles currently out (best-effort job list) */}
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-charcoal">Vehicles currently out</h2>
+        {jobsIsError ? (
+          <ErrorInlineAlert message="Live rental list is unavailable. Use the vehicle lookup above to check in a return." />
+        ) : outJobs.length === 0 ? (
+          <EmptyState
+            title="No open returns"
+            description="No vehicles are currently flagged for return. Search above to check in any rental vehicle."
+          />
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {outJobs.map((job) => (
+              <OutVehicleCard
+                key={job.id}
+                job={job}
+                onCheckIn={(vn) => setCheckInTarget(vn)}
+                onView={(vn) => { setActiveVehicle(vn); setSearchInput(vn); }}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <CheckInModal
+        open={checkInTarget !== null}
+        vehicleNumber={checkInTarget}
+        onClose={() => setCheckInTarget(null)}
+        invalidateKeys={[['close-rentals']]}
+      />
+    </div>
+  );
+}
+
+interface OutVehicleCardProps {
+  job: CloseRentalJob;
+  onCheckIn: (vehicleNumber: string) => void;
+  onView: (vehicleNumber: string) => void;
+}
+
+function OutVehicleCard({ job, onCheckIn, onView }: OutVehicleCardProps) {
+  const vehicle = job.sourceVehicle?.vehicleNumber;
+  const model = job.sourceVehicle?.model;
+
+  return (
+    <div className="card p-5">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-base font-semibold text-charcoal truncate">{job.title}</span>
+        <StatusBadge status={job.status} size="sm" />
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500">
+        <span><span className="font-semibold text-charcoal">Vehicle:</span> {vehicle ?? '—'}{model ? ` · ${model}` : ''}</span>
+        {job.branchCode && <span><span className="font-semibold">Branch:</span> {job.branchCode}</span>}
+        {job.coordinatorName && <span><span className="font-semibold">Customer:</span> {job.coordinatorName}</span>}
+        <span>Due: {job.scheduledEndAt ? formatDate(job.scheduledEndAt) : '—'}</span>
+        <span>Created: {formatDate(job.createdAt)}</span>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-neutral-100 pt-3">
+        {vehicle ? (
+          <>
+            <Button size="sm" onClick={() => onCheckIn(vehicle)}>Check In</Button>
+            <Button size="sm" variant="outline" onClick={() => onView(vehicle)}>View history</Button>
+          </>
+        ) : (
+          <span className="text-xs text-neutral-400">No vehicle linked to this job.</span>
+        )}
+      </div>
+    </div>
+  );
+}

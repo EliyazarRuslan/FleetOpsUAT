@@ -23,6 +23,10 @@ import { getPool, sql } from '@/lib/db';
  */
 const reportSchema = z.object({
   assignmentId: z.string().min(1).max(100),
+  // Stable id minted on the device for idempotent offline replay. The report
+  // POST and the photo POSTs queue independently while offline; they share this
+  // id so the photos can be reconciled onto the report when it lands.
+  clientReportId: z.string().max(100).optional(),
   summary: z.string().min(1).max(2000),
   severity: z.string().max(32).optional(),
   reportedAt: z.string().max(40).optional(),
@@ -75,6 +79,27 @@ const parseDate = (v: string | null | undefined): Date | null => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
+/**
+ * Attach any photos previously stored against `clientReportId` but not yet
+ * linked to a real report (they arrived before the report on an offline replay,
+ * stored by /api/mobile/photos with breakdown_report_id = NULL). Idempotent —
+ * only touches still-unattached rows for this client id. Best-effort: a failure
+ * here is logged but never bubbles up to fail the report submission.
+ */
+async function reconcilePendingPhotos(
+  clientReportId: string,
+  reportId: string,
+): Promise<void> {
+  try {
+    await db.breakdownReportPhoto.updateMany({
+      where: { clientReportId, breakdownReportId: null },
+      data: { breakdownReportId: reportId },
+    });
+  } catch (err) {
+    console.error('[mobile-assignment-report] photo reconcile failed:', err);
+  }
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -125,10 +150,38 @@ export async function POST(
 
     const breakdownDetails = nonEmpty(rich?.breakdownDetails) ?? input.summary;
 
+    // Idempotency — same clientReportId from this user → return the existing
+    // report instead of inserting a duplicate (mirrors detailing-reports). This
+    // makes an offline queued replay safe to re-POST. We still reconcile any
+    // pending photos below so a photo that raced ahead of the report attaches.
+    if (input.clientReportId) {
+      const existing = await db.breakdownReport.findFirst({
+        where: { mobileUserId: user.id, clientReportId: input.clientReportId },
+        select: { id: true },
+      });
+      if (existing) {
+        await reconcilePendingPhotos(input.clientReportId, existing.id);
+        return NextResponse.json(
+          {
+            success: true,
+            data: {
+              id: existing.id,
+              assignmentId: caseId,
+              status: 'SUBMITTED',
+              deduped: true,
+              createdAt: new Date().toISOString(),
+            },
+          },
+          { status: 200 },
+        );
+      }
+    }
+
     const report = await db.breakdownReport.create({
       data: {
         breakdownCaseId: caseId,
         mobileUserId: user.id,
+        clientReportId: input.clientReportId ?? null,
         callTakenBy: nonEmpty(rich?.callTakenBy) ?? user.email,
         jobType: nonEmpty(rich?.jobType) ?? breakdownCase.incidentType ?? 'BREAKDOWN',
         vehicleNumber: nonEmpty(rich?.vehicleNo) ?? breakdownCase.vehicle.vehicleNumber,
@@ -159,6 +212,13 @@ export async function POST(
       },
       select: { id: true },
     });
+
+    // Attach any photos that were uploaded offline ahead of this report — they
+    // landed tagged with the same clientReportId but unattached. Best-effort:
+    // a reconcile failure must not fail the report submission.
+    if (input.clientReportId) {
+      await reconcilePendingPhotos(input.clientReportId, report.id);
+    }
 
     // Reflect the report on the case so the recoveries card updates.
     await db.breakdownCase.update({

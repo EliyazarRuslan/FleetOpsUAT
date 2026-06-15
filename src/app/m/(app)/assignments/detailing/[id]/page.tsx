@@ -4,12 +4,16 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileCheckInGate from '@/components/mobile/MobileCheckInGate';
-import MobilePhotoPicker, { type PickedPhoto } from '@/components/mobile/MobilePhotoPicker';
+import MobilePhotoPicker, {
+  uploadOrQueuePhotos,
+  type PickedPhoto,
+} from '@/components/mobile/MobilePhotoPicker';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
 import Spinner from '@/components/ui/spinner';
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
+import { enqueue } from '@/lib/offline/queue';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import type { AssignmentCard, DetailingCard } from '@/lib/mobile/types';
 import { cn } from '@/lib/utils';
@@ -102,28 +106,16 @@ function hydrateDraft(draft: Record<string, unknown> | null | undefined): Partia
 /**
  * Upload detailing photos without a report id — POST multipart to
  * /api/mobile/photos with only the `photo` field, collect public URLs.
+ *
+ * Offline-tolerant: when offline (or on a mid-flight network error) photos are
+ * queued and replayed on reconnect instead of being lost — see
+ * {@link uploadOrQueuePhotos}. Returns only the URLs uploaded online this call.
  */
 async function uploadDetailingPhotos(
   photos: PickedPhoto[],
   token: string,
 ): Promise<string[]> {
-  // Upload concurrently — serial uploads made multi-photo saves painfully
-  // slow on mobile connections. Failed individual uploads are skipped
-  // (pre-existing behavior).
-  const results = await Promise.all(
-    photos.map(async (p) => {
-      const form = new FormData();
-      form.append('photo', p.file);
-      const res = await fetch('/api/mobile/photos', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: form,
-      });
-      const json = await res.json().catch(() => null);
-      return res.ok && json?.success ? (json.data as string) : null;
-    }),
-  );
-  return results.filter((u): u is string => u !== null);
+  return uploadOrQueuePhotos(photos, token);
 }
 
 // ── Form state ───────────────────────────────────────────────────────────────
@@ -224,6 +216,8 @@ export default function DetailingFormPage() {
   const [submitError, setSubmitError] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
+  // Set when a Save or Submit was stored offline (queued) rather than sent.
+  const [offlineFlash, setOfflineFlash] = useState(false);
   const [savedPhotoUrls, setSavedPhotoUrls] = useState<string[]>([]);
   const [attendedBy, setAttendedBy] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -461,7 +455,7 @@ export default function DetailingFormPage() {
       const draftFields: Record<string, unknown> = { ...form };
       delete draftFields.detailingJobId;
       delete draftFields.dispatchId;
-      await mobileApi.post(`/api/mobile/assignments/${assignmentId}/save`, {
+      const savePayload = {
         remarks: form.remarks,
         purposeOfDetail: purposeOfDetailCsv,
         detailNo: form.detailNo,
@@ -476,7 +470,28 @@ export default function DetailingFormPage() {
         company: form.company,
         draft: draftFields,
         ...(photoUrls.length > 0 ? { photoUrls } : {}),
-      });
+      };
+
+      const saveUrl = `/api/mobile/assignments/${assignmentId}/save`;
+
+      // Offline: queue the save (photos already queued by uploadDetailingPhotos)
+      // and surface a "Saved offline" confirmation instead of erroring.
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        await enqueue({
+          id: `${clientReportId}:save`,
+          url: saveUrl,
+          method: 'POST',
+          kind: 'detailing-save',
+          createdAt: Date.now(),
+          body: savePayload,
+        });
+        if (photos.length > 0) setPhotos([]);
+        setOfflineFlash(true);
+        setTimeout(() => setOfflineFlash(false), 4000);
+        return;
+      }
+
+      await mobileApi.post(saveUrl, savePayload);
       // Clear uploaded photos so re-saving doesn't duplicate uploads; show
       // them in the saved-attachments strip instead.
       if (photoUrls.length > 0) {
@@ -529,7 +544,7 @@ export default function DetailingFormPage() {
         new Set(form.purposeOfDetail.map((v) => v.trim()).filter(Boolean)),
       ).join(',');
 
-      await mobileApi.post('/api/mobile/detailing-reports', {
+      const reportPayload = {
         clientReportId,
         detailingJobId: form.detailingJobId || undefined,
         dispatchId: form.dispatchId || undefined,
@@ -555,7 +570,25 @@ export default function DetailingFormPage() {
         totalTripAllowance: Number.isFinite(totalTripAllowance) ? totalTripAllowance : undefined,
         remarks: form.remarks || undefined,
         photoUrls: photoUrls.length > 0 ? photoUrls : undefined,
-      });
+      };
+
+      // Offline: queue the report (clientReportId dedupes server-side; photos
+      // already queued by uploadDetailingPhotos) and navigate away as if the
+      // submit succeeded — it will sync on reconnect.
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        await enqueue({
+          id: clientReportId,
+          url: '/api/mobile/detailing-reports',
+          method: 'POST',
+          kind: 'detailing-report',
+          createdAt: Date.now(),
+          body: reportPayload,
+        });
+        router.replace('/m/assignments');
+        return;
+      }
+
+      await mobileApi.post('/api/mobile/detailing-reports', reportPayload);
 
       router.replace('/m/assignments');
     } catch (err) {
@@ -1078,6 +1111,11 @@ export default function DetailingFormPage() {
         {submitError && (
           <p role="alert" className="mb-2 text-center text-sm font-medium text-red-600">
             {submitError}
+          </p>
+        )}
+        {offlineFlash && (
+          <p role="status" className="mb-2 text-center text-sm font-medium text-amber-700">
+            Saved offline — will sync when back online.
           </p>
         )}
         {isCompleted ? (

@@ -7,11 +7,13 @@ import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileCheckInGate from '@/components/mobile/MobileCheckInGate';
 import MobilePhotoPicker, {
   uploadBreakdownPhotos,
+  uploadOrQueuePhotos,
   type PickedPhoto,
 } from '@/components/mobile/MobilePhotoPicker';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
-import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
+import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
+import { enqueue } from '@/lib/offline/queue';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import type { AssignmentCard, BreakdownCard } from '@/lib/mobile/types';
 import { cn } from '@/lib/utils';
@@ -65,6 +67,9 @@ export default function BreakdownFormPage({
   const queryClient = useQueryClient();
 
   const [checkedIn, setCheckedIn] = useState(false);
+  // Stable client report id for idempotent retry/offline replay — generated
+  // once on mount; the server dedupes on it so a queued replay can't double-post.
+  const [clientReportId] = useState<string>(() => genId());
   const [state, setState] = useState<BreakdownFormState>(INITIAL_BREAKDOWN_STATE);
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
@@ -131,19 +136,51 @@ export default function BreakdownFormPage({
   const mutation = useMutation<ReportResponse, Error>({
     mutationFn: async () => {
       const rich = toRichNotes(state, id);
-      const report = await mobileApi.post<ReportResponse>(
-        `/api/mobile/assignments/${id}/report`,
-        {
-          assignmentId: id,
-          summary: state.breakdownDetails.trim() || state.remarks.trim(),
-          severity: state.jobType,
-          reportedAt: buildReportedAt(state.activationDate, state.activationTime),
-          photoIds: [],
-          notes: JSON.stringify(rich),
-        },
-      );
+      const reportUrl = `/api/mobile/assignments/${id}/report`;
+      const reportPayload = {
+        assignmentId: id,
+        clientReportId,
+        summary: state.breakdownDetails.trim() || state.remarks.trim(),
+        severity: state.jobType,
+        reportedAt: buildReportedAt(state.activationDate, state.activationTime),
+        photoIds: [],
+        notes: JSON.stringify(rich),
+      };
 
-      // Upload photos against the returned report id (optional).
+      // Offline: queue the report (clientReportId dedupes server-side) and the
+      // photos (keyed to the eventual report via reportId once it exists is not
+      // possible here — they upload standalone and sync independently), then
+      // resolve with a synthetic success so onSuccess navigates away.
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        await enqueue({
+          id: clientReportId,
+          url: reportUrl,
+          method: 'POST',
+          kind: 'breakdown-report',
+          createdAt: Date.now(),
+          body: reportPayload,
+        });
+        // Queue any photos too, tagged with the shared clientReportId. No
+        // server report id exists yet, so on replay they hit /api/mobile/photos
+        // carrying clientReportId: the endpoint stores each tagged-but-unattached
+        // (under `unlinked/`), and the report-create reconcile links them once
+        // the queued report POST lands — closing the offline unlinking gap.
+        if (photos.length > 0) {
+          const token = getMobileToken();
+          await uploadOrQueuePhotos(photos, token ?? '', { clientReportId });
+        }
+        return {
+          id: clientReportId,
+          assignmentId: id,
+          status: 'QUEUED_OFFLINE',
+          createdAt: new Date().toISOString(),
+        } satisfies ReportResponse;
+      }
+
+      const report = await mobileApi.post<ReportResponse>(reportUrl, reportPayload);
+
+      // Upload photos against the returned report id (optional). Offline-tolerant:
+      // a mid-flight drop queues the photo instead of losing it.
       if (photos.length > 0) {
         const token = getMobileToken();
         if (token) await uploadBreakdownPhotos(photos, report.id, token);

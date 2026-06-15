@@ -4,6 +4,8 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMobileAuth } from '@/lib/mobile/auth';
 import BottomNav from '@/components/mobile/BottomNav';
+import OfflineBanner from '@/components/mobile/OfflineBanner';
+import ServiceWorkerRegister from '@/components/mobile/ServiceWorkerRegister';
 import Spinner from '@/components/ui/spinner';
 
 /**
@@ -35,6 +37,8 @@ export default function MobileAppLayout({
 
   return (
     <>
+      <ServiceWorkerRegister />
+      <OfflineBanner />
       <div className="flex flex-1 flex-col overflow-y-auto">{children}</div>
       <BottomNav />
     </>

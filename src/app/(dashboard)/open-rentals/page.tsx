@@ -7,6 +7,8 @@ import Button from '@/components/ui/Button';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { toast } from '@/components/ui/Toast';
 import AssignSalesModal from './_components/AssignSalesModal';
+import CheckOutModal from './_components/CheckOutModal';
+import ExchangeButton from './_components/ExchangeButton';
 import JobList, {
   TAB_LABELS,
   type OpenRentalJob,
@@ -37,6 +39,7 @@ export default function OpenRentalsPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<OpenRentalTab>('unassigned');
   const [assignTarget, setAssignTarget] = useState<{ jobId: string; title: string } | null>(null);
+  const [checkOutTarget, setCheckOutTarget] = useState<{ vehicleNumber: string; title: string } | null>(null);
 
   const { data: meData } = useQuery<MeResponse>({
     queryKey: ['auth-me'],
@@ -141,6 +144,7 @@ export default function OpenRentalsPage() {
         eyebrow="Sales"
         title="Open Rentals"
         description="Vehicles assigned for open rental customer pickup"
+        actions={<ExchangeButton />}
       />
 
       <div className="grid grid-cols-3 gap-3">
@@ -206,6 +210,10 @@ export default function OpenRentalsPage() {
           isElevated={isElevated}
           onAssign={(job) => setAssignTarget({ jobId: job.id, title: job.title })}
           onAccept={(job) => acceptMutation.mutate(job.id)}
+          onCheckOut={(job) => {
+            const vn = job.sourceVehicle?.vehicleNumber;
+            if (vn) setCheckOutTarget({ vehicleNumber: vn, title: job.title });
+          }}
           accepting={acceptMutation.isPending}
         />
       )}
@@ -216,6 +224,14 @@ export default function OpenRentalsPage() {
         jobTitle={assignTarget?.title ?? ''}
         canListUsers={meRoles.includes('super_admin')}
         onClose={() => setAssignTarget(null)}
+      />
+
+      <CheckOutModal
+        open={checkOutTarget !== null}
+        vehicleNumber={checkOutTarget?.vehicleNumber ?? null}
+        jobTitle={checkOutTarget?.title}
+        onClose={() => setCheckOutTarget(null)}
+        invalidateKeys={[['open-rentals']]}
       />
     </div>
   );
