@@ -3,9 +3,19 @@ import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
 import { getQuotationById, canDecideQuotation } from '@/server/workshopQuotations';
+import { rolesOf } from '@/types/auth';
+import * as engine from '@/server/workflow';
 import { z } from 'zod';
 
 const LEGACY_DECIDER_ROLES = ['super_admin', 'branch_manager', 'cce', 'customer_service'];
+
+/** Map a workflow-engine error message to the HTTP status the clients expect. */
+function engineErrorStatus(error: string | undefined): number {
+  const message = error ?? '';
+  if (message.includes('assigned to another approver')) return 403;
+  if (message.includes('already') || message.includes('not pending')) return 409;
+  return 400;
+}
 
 const rejectSchema = z.object({
   reason: z.string().min(1).max(500),
@@ -37,6 +47,29 @@ export async function POST(
     const existing = await getQuotationById(quotationId);
     if (!existing) return NextResponse.json({ success: false, error: 'Quotation not found' }, { status: 404 });
 
+    // Route through the workflow engine when an instance exists for this quotation.
+    // The QUOTATION projector writes quotations + workshop_jobs inside the engine
+    // transaction, so we must NOT also run the inline UPDATE here on success.
+    const instance = await engine.getInstanceForObject('QUOTATION', qid);
+    if (instance) {
+      const decided = await engine.reject({
+        instanceId: instance.id,
+        userId: user.userId,
+        roles: rolesOf(user),
+        comment: parsed.data.reason,
+      });
+      if (!decided.success) {
+        return NextResponse.json(
+          { success: false, error: decided.error ?? 'Failed to reject quotation' },
+          { status: engineErrorStatus(decided.error) },
+        );
+      }
+      const data = await getQuotationById(quotationId);
+      return NextResponse.json({ success: true, data });
+    }
+
+    // Legacy fallback (no engine instance — quotation created before the engine):
+    // keep the original inline reject logic unchanged.
     // Assigned approver / approver-pool rule; legacy role check when no pool configured.
     const roles = user.roles ?? [user.role];
     const decision = await canDecideQuotation(user.userId, roles, existing.assignedApprover);

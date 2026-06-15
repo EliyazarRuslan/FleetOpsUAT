@@ -8,6 +8,7 @@ import {
   insertQuotation,
   getQuotationById,
 } from '@/server/workshopQuotations';
+import * as engine from '@/server/workflow';
 import { z } from 'zod';
 
 const GST_RATE = 0.09; // Singapore GST
@@ -138,6 +139,22 @@ export async function POST(
         ...(isAdditional && job.status !== 'ADDITIONAL_QUOTE' ? { status: 'ADDITIONAL_QUOTE' } : {}),
       },
     });
+
+    // Start the QUOTATION approval workflow. Best-effort: the engine may not be
+    // seeded in every environment, and a quotation must never fail to be created
+    // because of the workflow layer — so we swallow any engine error here.
+    try {
+      const started = await engine.startInstance({
+        objectType: 'QUOTATION',
+        objectId: String(quotationId),
+        initiatedBy: user.userId,
+      });
+      if (!started.success) {
+        console.error('Failed to start QUOTATION workflow:', started.error);
+      }
+    } catch (engineError) {
+      console.error('Failed to start QUOTATION workflow:', engineError);
+    }
 
     const data = await getQuotationById(quotationId);
     return NextResponse.json({ success: true, data }, { status: 201 });

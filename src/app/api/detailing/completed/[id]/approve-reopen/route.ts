@@ -1,6 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireRole, AuthError } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
+import { rolesOf } from '@/types/auth';
+import * as engine from '@/server/workflow';
+
+/** Map a workflow-engine error message to the HTTP status the clients expect. */
+function engineErrorStatus(error: string | undefined): number {
+  const message = error ?? '';
+  if (message.includes('assigned to another approver')) return 403;
+  if (message.includes('already') || message.includes('not pending')) return 409;
+  return 400;
+}
 
 /**
  * POST /api/detailing/completed/[id]/approve-reopen
@@ -14,7 +24,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   try {
-    await requireRole(request, [
+    const user = await requireRole(request, [
       'super_admin',
       'branch_manager',
       'cce',
@@ -23,6 +33,28 @@ export async function POST(
 
     const { id } = await params;
 
+    // Route through the workflow engine when an instance exists. The
+    // DETAILING_REOPEN projector flips fc_detailing_jobs to IN_PROGRESS and
+    // clears reopen_status inside the engine transaction, so we must NOT also
+    // run the inline UPDATE here on success.
+    const instance = await engine.getInstanceForObject('DETAILING_REOPEN', id);
+    if (instance) {
+      const decided = await engine.approve({
+        instanceId: instance.id,
+        userId: user.userId,
+        roles: rolesOf(user),
+      });
+      if (!decided.success) {
+        return NextResponse.json(
+          { success: false, error: decided.error ?? 'Failed to approve reopen' },
+          { status: engineErrorStatus(decided.error) },
+        );
+      }
+      return NextResponse.json({ success: true });
+    }
+
+    // Legacy fallback (no engine instance — pending request created before the
+    // engine): keep the original inline UPDATE unchanged.
     const pool = await getPool();
     const result = await pool
       .request()

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
+import * as engine from '@/server/workflow';
 
 /**
  * POST /api/mobile/assignments/[id]/reopen
@@ -53,17 +54,44 @@ export async function POST(
       });
     }
 
-    // Resolve the requester's display name: web users.full_name →
-    // mobileUser.fullName → email (same chain as ../start).
+    // Resolve the requester's web users.id (for the workflow initiator) and
+    // display name: web users.full_name → mobileUser.fullName → email (same
+    // chain as ../start).
     const userResult = await readPool
       .request()
       .input('email', sql.VarChar(256), mobileUser.email.toLowerCase())
-      .query<{ full_name: string | null }>(
-        `SELECT TOP 1 full_name FROM users WHERE LOWER(email) = @email`,
+      .query<{ id: number; full_name: string | null }>(
+        `SELECT TOP 1 id, full_name FROM users WHERE LOWER(email) = @email`,
       );
+    const webUserId = userResult.recordset[0]?.id ?? null;
     const requestedBy =
       userResult.recordset[0]?.full_name || mobileUser.fullName || mobileUser.email;
 
+    // Start the DETAILING_REOPEN workflow — its onStart projector sets
+    // reopen_status='PENDING' + requester fields inside the engine transaction.
+    // Requires a resolved web user id as the initiator; if that is missing or the
+    // engine fails (e.g. not seeded), fall back to the inline UPDATE so reopen
+    // still works.
+    if (webUserId != null) {
+      try {
+        const started = await engine.startInstance({
+          objectType: 'DETAILING_REOPEN',
+          objectId: id,
+          initiatedBy: webUserId,
+        });
+        if (started.success) {
+          return NextResponse.json({
+            success: true,
+            data: { reopenStatus: 'PENDING' },
+          });
+        }
+        console.error('Failed to start DETAILING_REOPEN workflow:', started.error);
+      } catch (engineError) {
+        console.error('Failed to start DETAILING_REOPEN workflow:', engineError);
+      }
+    }
+
+    // Fallback: inline reopen request (legacy / engine unavailable).
     const pool = await getPool();
     await pool
       .request()
