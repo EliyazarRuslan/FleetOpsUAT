@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, useId } from 'react';
+import { Fragment, useMemo, useState, useId } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import Input from '@/components/ui/Input';
@@ -11,6 +11,9 @@ import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import SkeletonRow from '@/components/ui/SkeletonRow';
 import SkeletonCard from '@/components/ui/SkeletonCard';
+import CustomerUpdateButton from './_components/CustomerUpdateButton';
+import QuotationPanel from './_components/QuotationPanel';
+import WorkshopSummary from './_components/WorkshopSummary';
 
 interface WorkshopJob {
   id: string;
@@ -23,6 +26,7 @@ interface WorkshopJob {
   quotationAmount: number | null;
   quotationStatus: string | null;
   estimatedReadyAt: string | null;
+  nextWorkshopJob: string | null;
   checkedInAt: string;
   completedAt: string | null;
   notes: string | null;
@@ -109,7 +113,76 @@ function EditableReadyDate({ value, onSave }: { value: string | null; onSave: (i
   );
 }
 
+/** Inline-editable "Next Job" text cell. Commits on blur/Enter, cancels on Escape. */
+function EditableNextJob({ value, onSave }: { value: string | null; onSave: (next: string | null) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(() => value ?? '');
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        aria-label="Edit next workshop job"
+        title="Click to edit"
+        className="interactive -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        onClick={() => { setDraft(value ?? ''); setEditing(true); }}
+      >
+        {value
+          ? <span className="block max-w-[160px] truncate">{value}</span>
+          : <span className="text-neutral-300">—</span>}
+      </button>
+    );
+  }
+
+  const commit = () => {
+    const next = draft.trim();
+    if (next !== (value ?? '')) onSave(next || null);
+    setEditing(false);
+  };
+
+  return (
+    <input
+      type="text"
+      maxLength={255}
+      aria-label="Edit next workshop job"
+      ref={(el) => el?.focus()}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+        if (e.key === 'Escape') { setDraft(value ?? ''); setEditing(false); }
+      }}
+      className="w-[10rem] rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+    />
+  );
+}
+
 const AVAILABLE_STATUSES = ['CHECK_IN', 'PENDING', 'ONGOING', 'ADDITIONAL_QUOTE', 'COMPLETED', 'CANCELLED'];
+
+type GroupBy = '' | 'workshop' | 'cce';
+
+const GROUP_OPTIONS: { value: GroupBy; label: string }[] = [
+  { value: '', label: 'None' },
+  { value: 'workshop', label: 'Workshop' },
+  { value: 'cce', label: 'CCE' },
+];
+
+/** Days in workshop: check-in → completion for completed jobs, check-in → now for active ones. */
+function durationDays(j: Pick<WorkshopJob, 'checkedInAt' | 'completedAt'>): number {
+  const end = j.completedAt ? new Date(j.completedAt).getTime() : Date.now();
+  return Math.max(0, (end - new Date(j.checkedInAt).getTime()) / 86_400_000);
+}
+
+// Mirrors daysOutClass in replacements/page.tsx — >7d red, >3d amber.
+function durationClass(days: number): string {
+  if (days > 7) return 'text-red-600';
+  if (days > 3) return 'text-amber-600';
+  return 'text-neutral-600';
+}
+
+/** 1 decimal under 10 days, whole days beyond. */
+const formatDuration = (days: number): string => (days >= 10 ? String(Math.round(days)) : days.toFixed(1));
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- workshop hub with create modal + filter chips + table; sub-components inline-rendered, parent owns shared state
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed modal/form/filter state; each slice has independent lifecycle
@@ -124,6 +197,8 @@ export default function WorkshopPage() {
   const [wsNotes, setWsNotes] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [groupBy, setGroupBy] = useState<GroupBy>('');
+  const [quoteJob, setQuoteJob] = useState<WorkshopJob | null>(null);
   const queryClient = useQueryClient();
   const searchId = useId();
   const statusFilterId = useId();
@@ -183,8 +258,23 @@ export default function WorkshopPage() {
     },
   });
 
-  const jobs = data?.data ?? [];
+  const jobs = useMemo(() => data?.data ?? [], [data]);
   const isFiltering = Boolean(trimmedSearch || statusFilter);
+
+  // Sectioned rendering: label === null means a single flat (ungrouped) list.
+  const displayGroups = useMemo(() => {
+    if (!groupBy) return [{ key: '__all', label: null as string | null, items: jobs }];
+    const map = new Map<string, WorkshopJob[]>();
+    for (const j of jobs) {
+      const key = groupBy === 'workshop' ? j.workshopName : (j.vehicle.cceOwner || 'Unassigned');
+      const list = map.get(key);
+      if (list) list.push(j);
+      else map.set(key, [j]);
+    }
+    return [...map.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, items]) => ({ key: label, label: label as string | null, items }));
+  }, [jobs, groupBy]);
 
   return (
     <div className="space-y-5 animate-fade-in">
@@ -207,6 +297,8 @@ export default function WorkshopPage() {
         }
       />
 
+      <WorkshopSummary />
+
       {/* Search + filter toolbar */}
       <div className="card p-3 flex flex-col sm:flex-row gap-2">
         <div className="flex-1">
@@ -228,6 +320,24 @@ export default function WorkshopPage() {
               ...AVAILABLE_STATUSES.map((s) => ({ label: s.replace(/_/g, ' '), value: s })),
             ]}
           />
+        </div>
+        <div
+          role="group"
+          aria-label="Group jobs by"
+          className="inline-flex items-center self-start sm:self-auto rounded-lg border border-neutral-200 bg-neutral-50 p-0.5"
+        >
+          <span className="px-2 text-xs text-neutral-400 whitespace-nowrap">Group by</span>
+          {GROUP_OPTIONS.map((o) => (
+            <button
+              key={o.value || 'none'}
+              type="button"
+              aria-pressed={groupBy === o.value}
+              onClick={() => setGroupBy(o.value)}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${groupBy === o.value ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:text-charcoal'}`}
+            >
+              {o.label}
+            </button>
+          ))}
         </div>
         {(search || statusFilter) && (
           <Button
@@ -292,15 +402,16 @@ export default function WorkshopPage() {
                   <th className="px-4 py-3 text-left label-th">Workshop</th>
                   <th className="px-4 py-3 text-left label-th">Type</th>
                   <th className="px-4 py-3 text-left label-th">Status</th>
-                  <th className="px-4 py-3 text-left label-th">Days In</th>
+                  <th className="px-4 py-3 text-left label-th">Duration</th>
                   <th className="px-4 py-3 text-left label-th">Est. Ready</th>
+                  <th className="px-4 py-3 text-left label-th">Next Job</th>
                   <th className="px-4 py-3 text-left label-th">Quote</th>
                   <th className="px-4 py-3 text-left label-th min-w-[140px]">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
                 {Array.from({ length: 5 }).map((_, i) => (
-                  <SkeletonRow key={i} cols={8} />
+                  <SkeletonRow key={i} cols={9} />
                 ))}
               </tbody>
             </table>
@@ -350,30 +461,55 @@ export default function WorkshopPage() {
                     <th className="px-4 py-3 text-left label-th">Workshop</th>
                     <th className="px-4 py-3 text-left label-th">Type</th>
                     <th className="px-4 py-3 text-left label-th">Status</th>
-                    <th className="px-4 py-3 text-left label-th">Days In</th>
+                    <th className="px-4 py-3 text-left label-th">Duration</th>
                     <th className="px-4 py-3 text-left label-th">Est. Ready</th>
+                    <th className="px-4 py-3 text-left label-th">Next Job</th>
                     <th className="px-4 py-3 text-left label-th">Quote</th>
                     <th className="px-4 py-3 text-left label-th min-w-[140px]">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
-                  {jobs.map((j) => (
+                  {displayGroups.map((g) => (
+                    <Fragment key={g.key}>
+                      {g.label !== null && (
+                        <tr className="bg-charcoal">
+                          <td colSpan={9} className="px-4 py-2">
+                            <span className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-white">{g.label}</span>
+                              <span className="text-xs text-white/50">{g.items.length}</span>
+                            </span>
+                          </td>
+                        </tr>
+                      )}
+                      {g.items.map((j) => (
                     <tr key={j.id} className="hover:bg-amber-50/30 transition-colors">
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-charcoal">{j.vehicle.vehicleNumber}</p>
+                        <button
+                          type="button"
+                          title={`Show all jobs for ${j.vehicle.vehicleNumber}`}
+                          className="interactive cursor-pointer rounded font-semibold text-charcoal hover:text-amber-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                          onClick={() => setSearch(j.vehicle.vehicleNumber)}
+                        >
+                          {j.vehicle.vehicleNumber}
+                        </button>
                         <p className="text-xs text-neutral-400 truncate max-w-[160px]">{j.vehicle.model}</p>
                       </td>
                       <td className="px-4 py-3 text-neutral-600">{j.workshopName}</td>
                       <td className="px-4 py-3"><StatusBadge tone="neutral" size="sm">{j.repairType.replace(/_/g, ' ')}</StatusBadge></td>
                       <td className="px-4 py-3"><StatusBadge status={j.status} size="sm" /></td>
-                      <td className="px-4 py-3"><span className={`text-sm font-medium ${j.daysInWorkshop >= 7 ? 'text-red-600' : j.daysInWorkshop >= 3 ? 'text-amber-600' : 'text-neutral-600'}`}>{j.daysInWorkshop}d</span></td>
+                      <td className="px-4 py-3">{(() => { const days = durationDays(j); return <span className={`text-sm font-medium ${durationClass(days)}`} title={j.completedAt ? 'Check-in to completion' : 'Check-in to now'}>{formatDuration(days)}d</span>; })()}</td>
                       {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
                       <td className="px-4 py-3 text-xs text-neutral-500" suppressHydrationWarning>
                         <EditableReadyDate value={j.estimatedReadyAt} onSave={(iso) => updateMutation.mutate({ id: j.id, payload: { estimatedReadyAt: iso } })} />
                       </td>
+                      <td className="px-4 py-3 text-xs text-neutral-500">
+                        <EditableNextJob value={j.nextWorkshopJob} onSave={(next) => updateMutation.mutate({ id: j.id, payload: { nextWorkshopJob: next } })} />
+                      </td>
                       <td className="px-4 py-3 text-xs">{j.quotationAmount ? `$${j.quotationAmount.toLocaleString()}` : '—'}{j.quotationStatus && <StatusBadge status={j.quotationStatus} size="sm" className="ml-1" />}</td>
-                      <td className="px-4 py-3 min-w-[140px]">{(() => { const ts = transitionsFor(j); return ts.length > 0 && <Select aria-label={`Change status for workshop job ${j.vehicle.vehicleNumber}`} value="" onChange={(e) => { if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } }); }} options={[{ label: 'Action...', value: '' }, ...ts.map((t) => ({ label: t.label, value: t.value }))]} />; })()}</td>
+                      <td className="px-4 py-3 min-w-[140px]"><div className="flex items-center gap-2">{(() => { const ts = transitionsFor(j); return ts.length > 0 && <Select aria-label={`Change status for workshop job ${j.vehicle.vehicleNumber}`} value="" onChange={(e) => { if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } }); }} options={[{ label: 'Action...', value: '' }, ...ts.map((t) => ({ label: t.label, value: t.value }))]} />; })()}<Button variant="outline" size="sm" onClick={() => setQuoteJob(j)} aria-label={`View quotations for workshop job ${j.vehicle.vehicleNumber}`}>Quote</Button><CustomerUpdateButton job={j} /></div></td>
                     </tr>
+                      ))}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -381,11 +517,26 @@ export default function WorkshopPage() {
 
             {/* Mobile cards */}
             <div className="md:hidden divide-y divide-neutral-100">
-              {jobs.map((j) => (
+              {displayGroups.map((g) => (
+                <Fragment key={g.key}>
+                  {g.label !== null && (
+                    <div className="bg-charcoal px-4 py-2 flex items-center gap-2">
+                      <span className="text-xs font-bold text-white">{g.label}</span>
+                      <span className="text-xs text-white/50">{g.items.length}</span>
+                    </div>
+                  )}
+                  {g.items.map((j) => (
                 <div key={j.id} className="px-4 py-3 space-y-2">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-charcoal">{j.vehicle.vehicleNumber}</p>
+                      <button
+                        type="button"
+                        title={`Show all jobs for ${j.vehicle.vehicleNumber}`}
+                        className="interactive cursor-pointer rounded font-semibold text-charcoal hover:text-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                        onClick={() => setSearch(j.vehicle.vehicleNumber)}
+                      >
+                        {j.vehicle.vehicleNumber}
+                      </button>
                       <p className="text-xs text-neutral-500 truncate">{j.vehicle.model}</p>
                     </div>
                     <StatusBadge status={j.status} size="sm" className="shrink-0" />
@@ -393,29 +544,48 @@ export default function WorkshopPage() {
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
                     <span>{j.workshopName}</span>
                     <StatusBadge tone="neutral" size="sm">{j.repairType.replace(/_/g, ' ')}</StatusBadge>
-                    <span className={j.daysInWorkshop >= 7 ? 'text-red-600 font-medium' : j.daysInWorkshop >= 3 ? 'text-amber-600' : ''}>{j.daysInWorkshop}d</span>
+                    {(() => { const days = durationDays(j); return <span className={`font-medium ${durationClass(days)}`}>{formatDuration(days)}d</span>; })()}
                     {j.quotationAmount && <span>${j.quotationAmount.toLocaleString()}</span>}
+                    {j.quotationStatus && <StatusBadge status={j.quotationStatus} size="sm" />}
                     <span className="inline-flex items-center gap-1">Ready:<EditableReadyDate value={j.estimatedReadyAt} onSave={(iso) => updateMutation.mutate({ id: j.id, payload: { estimatedReadyAt: iso } })} /></span>
+                    <span className="inline-flex items-center gap-1">Next:<EditableNextJob value={j.nextWorkshopJob} onSave={(next) => updateMutation.mutate({ id: j.id, payload: { nextWorkshopJob: next } })} /></span>
                   </div>
-                  {(() => { const ts = transitionsFor(j); return ts.length > 0 && (
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {ts.map((t) => (
-                        <Button
-                          key={t.value}
-                          variant="outline"
-                          size="sm"
-                          onClick={() => updateMutation.mutate({ id: j.id, payload: { status: t.value } })}
-                          aria-label={`${t.label} for workshop job ${j.vehicle.vehicleNumber}`}
-                        >
-                          {t.label}
-                        </Button>
-                      ))}
-                    </div>
-                  ); })()}
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {transitionsFor(j).map((t) => (
+                      <Button
+                        key={t.value}
+                        variant="outline"
+                        size="sm"
+                        onClick={() => updateMutation.mutate({ id: j.id, payload: { status: t.value } })}
+                        aria-label={`${t.label} for workshop job ${j.vehicle.vehicleNumber}`}
+                      >
+                        {t.label}
+                      </Button>
+                    ))}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setQuoteJob(j)}
+                      aria-label={`View quotations for workshop job ${j.vehicle.vehicleNumber}`}
+                    >
+                      Quote
+                    </Button>
+                  </div>
                 </div>
+                  ))}
+                </Fragment>
               ))}
             </div>
         </div>
+      )}
+
+      {quoteJob && (
+        <QuotationPanel
+          key={quoteJob.id}
+          jobId={quoteJob.id}
+          vehicleNumber={quoteJob.vehicle.vehicleNumber}
+          onClose={() => setQuoteJob(null)}
+        />
       )}
     </div>
   );

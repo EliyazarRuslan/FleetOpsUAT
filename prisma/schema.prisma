@@ -180,6 +180,7 @@ model WorkshopJob {
   quotationStatus  String?   @map("quotation_status") @db.NVarChar(32)
   quotationNotes   String?   @map("quotation_notes") @db.NVarChar(1000)
   estimatedReadyAt DateTime? @map("estimated_ready_at") @db.DateTime2
+  nextWorkshopJob  String?   @map("next_workshop_job") @db.NVarChar(255)
   checkedInAt      DateTime  @default(now()) @map("checked_in_at") @db.DateTime2
   completedAt      DateTime? @map("completed_at") @db.DateTime2
   notes            String?   @db.NVarChar(1000)

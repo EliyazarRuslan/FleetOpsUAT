@@ -32,6 +32,7 @@ const updateSchema = z.object({
   quotationStatus: z.enum(['PENDING', 'APPROVED', 'REJECTED']).optional(),
   quotationNotes: z.string().max(1000).optional(),
   estimatedReadyAt: z.string().datetime().nullable().optional(),
+  nextWorkshopJob: z.string().max(255).nullable().optional(),
   mileageOut: z.number().int().positive().optional(),
   notes: z.string().max(1000).optional(),
 });
@@ -197,7 +198,11 @@ export async function PATCH(request: NextRequest) {
 
     const updates: Record<string, unknown> = { ...parsed.data };
     if (parsed.data.estimatedReadyAt) updates.estimatedReadyAt = new Date(parsed.data.estimatedReadyAt);
-    if (parsed.data.status === 'COMPLETED') updates.completedAt = new Date();
+    if (parsed.data.nextWorkshopJob !== undefined) {
+      updates.nextWorkshopJob = parsed.data.nextWorkshopJob?.trim() || null;
+    }
+    // Stamp completion time once — never overwrite an existing completedAt
+    if (parsed.data.status === 'COMPLETED') updates.completedAt = existing.completedAt ?? new Date();
 
     const updated = await db.workshopJob.update({ where: { id }, data: updates });
 

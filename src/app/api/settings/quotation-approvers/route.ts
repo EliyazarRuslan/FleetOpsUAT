@@ -1,0 +1,100 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
+import { getPool, getReadPool, sql } from '@/lib/db';
+
+/**
+ * Quotation approver pool (Settings → Approvals).
+ *
+ * GET  — any authenticated staff (the quotation form needs the list to route
+ *        a quotation to a specific approver).
+ * POST / DELETE — super_admin only.
+ *
+ * Approval rule enforced by the approve/reject routes:
+ *   assigned_approver set → only that user (or super_admin);
+ *   else pool non-empty   → any pool member (or super_admin);
+ *   else                  → legacy role check.
+ */
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const pool = await getReadPool();
+    const result = await pool.request().query(`
+      SELECT a.id, a.user_id,
+             COALESCE(NULLIF(LTRIM(RTRIM(u.full_name)), ''), u.email) AS name,
+             u.email
+      FROM fc_quotation_approvers a
+      JOIN users u ON u.id = a.user_id
+      WHERE u.status = 'active'
+      ORDER BY name ASC
+    `);
+    const data = result.recordset.map((r) => ({
+      id: r.id,
+      userId: r.user_id,
+      name: r.name,
+      email: r.email,
+    }));
+    return NextResponse.json({ success: true, data });
+  } catch (error) {
+    console.error('[quotation-approvers GET]', error);
+    return NextResponse.json({ success: false, error: 'Failed to load approvers' }, { status: 500 });
+  }
+}
+
+const addSchema = z.object({ userId: z.number().int().positive() });
+
+export async function POST(request: NextRequest) {
+  try {
+    await requireRole(request, ['super_admin']);
+
+    const body = await request.json().catch(() => null);
+    const parsed = addSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
+    }
+
+    const pool = await getPool();
+    const exists = await pool.request()
+      .input('uid', sql.Int, parsed.data.userId)
+      .query('SELECT 1 FROM fc_quotation_approvers WHERE user_id = @uid');
+    if (exists.recordset[0]) {
+      return NextResponse.json({ success: false, error: 'User is already an approver' }, { status: 409 });
+    }
+
+    await pool.request()
+      .input('uid', sql.Int, parsed.data.userId)
+      .query('INSERT INTO fc_quotation_approvers (user_id) VALUES (@uid)');
+    return NextResponse.json({ success: true }, { status: 201 });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    console.error('[quotation-approvers POST]', error);
+    return NextResponse.json({ success: false, error: 'Failed to add approver' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    await requireRole(request, ['super_admin']);
+
+    const id = parseInt(new URL(request.url).searchParams.get('id') ?? '', 10);
+    if (!Number.isFinite(id)) {
+      return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
+    }
+
+    const pool = await getPool();
+    await pool.request().input('id', sql.Int, id)
+      .query('DELETE FROM fc_quotation_approvers WHERE id = @id');
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    console.error('[quotation-approvers DELETE]', error);
+    return NextResponse.json({ success: false, error: 'Failed to remove approver' }, { status: 500 });
+  }
+}
