@@ -16,6 +16,7 @@ import ResetPasswordDialog from './ResetPasswordDialog';
 import SetPinDialog from './SetPinDialog';
 import EditUserDialog, { type EditUserPayload } from './EditUserDialog';
 import RolePicker from './RolePicker';
+import UserActionsMenu from './UserActionsMenu';
 
 const inputCls =
   'mt-1 h-9 w-full min-w-0 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
@@ -24,6 +25,60 @@ const displayName = (u: UserRow): string =>
   u.full_name?.trim() || `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || u.email;
 
 const onlyDigits = (v: string) => v.replace(/\D/g, '').slice(0, 4);
+
+/** Effective role list for a user (multi-role first, falling back to the single role). */
+const userRoles = (u: UserRow): string[] => (u.roles.length > 0 ? u.roles : [u.role]);
+
+/** Single-line, compact last-login label (en-SG); never wraps at column width. */
+const formatLastLogin = (iso: string | null): string =>
+  iso
+    ? new Date(iso).toLocaleString('en-SG', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      })
+    : 'Never';
+
+/** Subtle muted key icon shown when a check-in PIN is set. */
+function PinIndicator() {
+  return (
+    <svg
+      className="size-3.5 shrink-0 text-neutral-400"
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth={2}
+      aria-label="PIN set"
+    >
+      <title>PIN set</title>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a4 4 0 11-5.292 3.79L4 16.5V20h3.5l1.21-1.21A4 4 0 1015 7z" />
+    </svg>
+  );
+}
+
+/** Render at most two role badges, collapsing the rest into a neutral "+N". */
+function RoleBadges({ roles }: { roles: string[] }) {
+  const shown = roles.slice(0, 2);
+  const rest = roles.slice(2);
+  return (
+    <>
+      {shown.map((r) => (
+        <StatusBadge key={r} tone={roleTone(r)} size="sm" className="shrink-0">
+          {humanizeRole(r)}
+        </StatusBadge>
+      ))}
+      {rest.length > 0 && (
+        <span className="inline-flex shrink-0" title={rest.map(humanizeRole).join(', ')}>
+          <StatusBadge tone="neutral" size="sm">
+            +{rest.length}
+          </StatusBadge>
+        </span>
+      )}
+    </>
+  );
+}
 
 /** Users list with create/edit/deactivate/reset/set-PIN flows. */
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed list/modal/form state; each modal flow is independent
@@ -164,7 +219,7 @@ export default function UsersSection() {
       {errorMsg ? null : isLoading && !data ? (
         <div className="card overflow-hidden p-0">
           <div className="hidden md:block" aria-busy="true" aria-label="Loading users">
-            {Array.from({ length: 6 }).map((_, i) => <TableRowSkeleton key={i} cols={8} />)}
+            {Array.from({ length: 6 }).map((_, i) => <TableRowSkeleton key={i} cols={6} />)}
           </div>
           <div className="md:hidden" aria-busy="true" aria-label="Loading users">
             {Array.from({ length: 5 }).map((_, i) => <MobileCardSkeleton key={i} />)}
@@ -187,8 +242,6 @@ export default function UsersSection() {
                 <th className="px-4 py-3 text-left label-th">Email</th>
                 <th className="px-4 py-3 text-left label-th">Role</th>
                 <th className="px-4 py-3 text-left label-th">Status</th>
-                <th className="px-4 py-3 text-left label-th">Contact</th>
-                <th className="px-4 py-3 text-left label-th">PIN</th>
                 <th className="px-4 py-3 text-left label-th">Last Login</th>
                 <th className="px-4 py-3 text-right label-th">Actions</th>
               </tr>
@@ -196,7 +249,12 @@ export default function UsersSection() {
             <tbody className="divide-y divide-neutral-100">
               {users.map((u) => (
                 <tr key={u.id} className="hover:bg-neutral-50/50">
-                  <td className="px-4 py-2.5 font-semibold text-charcoal">{displayName(u)}</td>
+                  <td className="px-4 py-2.5 font-semibold text-charcoal">
+                    <span className="inline-flex items-center gap-1.5">
+                      {displayName(u)}
+                      {u.has_pin && <PinIndicator />}
+                    </span>
+                  </td>
                   <td className="px-4 py-2.5 text-neutral-600">{u.email}</td>
                   <td className="px-4 py-2.5">
                     <button
@@ -205,38 +263,26 @@ export default function UsersSection() {
                       title="Edit roles"
                       className="flex flex-wrap gap-1 rounded-md p-0.5 text-left hover:bg-neutral-100"
                     >
-                      {(u.roles.length > 0 ? u.roles : [u.role]).map((r) => (
-                        <StatusBadge key={r} tone={roleTone(r)} size="sm" className="capitalize">
-                          {humanizeRole(r)}
-                        </StatusBadge>
-                      ))}
+                      <RoleBadges roles={userRoles(u)} />
                     </button>
                   </td>
                   <td className="px-4 py-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setStatusTarget(u)}
-                      disabled={currentUserId === u.id}
-                      title={currentUserId === u.id ? 'You cannot change your own status' : u.status === 'active' ? 'Deactivate user' : 'Reactivate user'}
-                      className={`rounded-full px-2 py-0.5 text-xs font-semibold transition-opacity hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-60 ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}
-                    >
+                    <StatusBadge tone={u.status === 'active' ? 'success' : 'neutral'} size="sm" className="capitalize">
                       {u.status}
-                    </button>
-                  </td>
-                  <td className="px-4 py-2.5 text-neutral-600">{u.phone || '—'}</td>
-                  <td className="px-4 py-2.5">
-                    {u.has_pin
-                      ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">Set ✓</span>
-                      : <span className="text-neutral-400">—</span>}
+                    </StatusBadge>
                   </td>
                   {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
-                  <td className="px-4 py-2.5 text-neutral-500" suppressHydrationWarning>{u.last_login_at ? new Date(u.last_login_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never'}</td>
+                  <td className="px-4 py-2.5 text-neutral-500 whitespace-nowrap" suppressHydrationWarning>{formatLastLogin(u.last_login_at)}</td>
                   <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                    <div className="inline-flex gap-1.5">
-                      <button type="button" onClick={() => openEdit(u)} className="rounded-md border border-neutral-200 px-2 py-1 text-xs font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)]" title="Edit user details">Edit</button>
-                      <button type="button" onClick={() => openPin(u)} className="rounded-md border border-neutral-200 px-2 py-1 text-xs font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)]" title="Set check-in PIN">Set PIN</button>
-                      <button type="button" onClick={() => openReset(u)} className="rounded-md border border-neutral-200 px-2 py-1 text-xs font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)]" title="Set a new password for this user">Reset password</button>
-                    </div>
+                    <UserActionsMenu
+                      onEdit={() => openEdit(u)}
+                      onSetPin={() => openPin(u)}
+                      onResetPassword={() => openReset(u)}
+                      onChangeStatus={() => setStatusTarget(u)}
+                      changeStatusDisabled={currentUserId === u.id}
+                      changeStatusLabel={u.status === 'active' ? 'Deactivate user' : 'Reactivate user'}
+                      ariaLabel={`More actions for ${displayName(u)}`}
+                    />
                   </td>
                 </tr>
               ))}
@@ -255,23 +301,21 @@ export default function UsersSection() {
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-charcoal text-sm">{displayName(u)}</p>
+                  <p className="font-semibold text-charcoal text-sm inline-flex items-center gap-1.5">
+                    {displayName(u)}
+                    {u.has_pin && <PinIndicator />}
+                  </p>
                   <p className="text-xs text-neutral-500 truncate">{u.email}</p>
                 </div>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                <StatusBadge tone={u.status === 'active' ? 'success' : 'neutral'} size="sm" className="shrink-0 capitalize">
                   {u.status}
-                </span>
+                </StatusBadge>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 mt-1.5 min-w-0">
-                {(u.roles.length > 0 ? u.roles : [u.role]).map((r) => (
-                  <StatusBadge key={r} tone={roleTone(r)} size="sm" className="shrink-0 capitalize">
-                    {humanizeRole(r)}
-                  </StatusBadge>
-                ))}
-                {u.has_pin && <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">PIN ✓</span>}
-                <span className="text-xs text-neutral-400 truncate min-w-0" suppressHydrationWarning>
+                <RoleBadges roles={userRoles(u)} />
+                <span className="text-xs text-neutral-400 truncate min-w-0 whitespace-nowrap" suppressHydrationWarning>
                   {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; parent already suppresses hydration warning */}
-                  {u.last_login_at ? new Date(u.last_login_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never logged in'}
+                  {u.last_login_at ? formatLastLogin(u.last_login_at) : 'Never logged in'}
                 </span>
               </div>
             </button>
@@ -300,11 +344,13 @@ export default function UsersSection() {
               <p className="text-sm font-semibold text-charcoal">{displayName(mobileTarget)}</p>
               <p className="text-xs text-neutral-500">{mobileTarget.email}</p>
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                {(mobileTarget.roles.length > 0 ? mobileTarget.roles : [mobileTarget.role]).map((r) => (
-                  <StatusBadge key={r} tone={roleTone(r)} size="sm" className="capitalize">{humanizeRole(r)}</StatusBadge>
-                ))}
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${mobileTarget.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>{mobileTarget.status}</span>
-                {mobileTarget.has_pin && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">PIN ✓</span>}
+                <RoleBadges roles={userRoles(mobileTarget)} />
+                <StatusBadge tone={mobileTarget.status === 'active' ? 'success' : 'neutral'} size="sm" className="capitalize">{mobileTarget.status}</StatusBadge>
+                {mobileTarget.has_pin && (
+                  <span className="inline-flex items-center gap-1 text-xs text-neutral-500">
+                    <PinIndicator /> PIN set
+                  </span>
+                )}
               </div>
               {mobileTarget.phone && <p className="text-xs text-neutral-500 pt-1">Contact: {mobileTarget.phone}</p>}
             </div>
@@ -326,7 +372,7 @@ export default function UsersSection() {
 
             <div className="pt-2 space-y-1 text-xs text-neutral-500">
               {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
-              <div className="flex justify-between"><span>Last login</span><span suppressHydrationWarning>{mobileTarget.last_login_at ? new Date(mobileTarget.last_login_at).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Never'}</span></div>
+              <div className="flex justify-between"><span>Last login</span><span className="whitespace-nowrap" suppressHydrationWarning>{formatLastLogin(mobileTarget.last_login_at)}</span></div>
               {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
               <div className="flex justify-between"><span>Created</span><span suppressHydrationWarning>{new Date(mobileTarget.created_at).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
             </div>

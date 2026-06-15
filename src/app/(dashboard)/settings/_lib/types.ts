@@ -47,11 +47,20 @@ export const ROLE_TONE: Record<string, StatusTone> = {
 
 export const roleTone = (role: string): StatusTone => ROLE_TONE[role] ?? 'neutral';
 
-/** Humanize a role key for display, e.g. "customer_service" → "Customer Service". */
+/** Acronym roles that should render fully uppercased, not title-cased. */
+const ROLE_ACRONYMS: Record<string, string> = {
+  ccr: 'CCR',
+  srt: 'SRT',
+  cce: 'CCE',
+};
+
+/** Humanize a role key for display, e.g. "customer_service" → "Customer Service",
+ *  "ccr" → "CCR". Acronyms in ROLE_ACRONYMS are uppercased whole. */
 export const humanizeRole = (role: string): string =>
+  ROLE_ACRONYMS[role] ??
   role
     .split('_')
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .map((w) => ROLE_ACRONYMS[w] ?? w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
 
 export const ROLES = [

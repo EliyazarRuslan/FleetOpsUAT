@@ -28,6 +28,13 @@ interface EditUserDialogProps {
 const inputCls =
   'mt-1 h-9 w-full min-w-0 rounded-lg border border-neutral-200 px-3 text-xs focus-visible:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20';
 
+/** Consistent required-field marker shared across every required label. */
+const RequiredMark = () => (
+  <span aria-hidden="true" className="ml-0.5 font-semibold text-red-500">
+    *
+  </span>
+);
+
 /** Super-admin: edit a user's profile fields, role, and status. */
 export default function EditUserDialog({
   target,
@@ -77,7 +84,7 @@ export default function EditUserDialog({
     >
       <div className="grid gap-3 px-6 py-4 sm:grid-cols-2">
         <div className="min-w-0">
-          <label htmlFor="edit-first" className="label-th">First Name *</label>
+          <label htmlFor="edit-first" className="label-th">First Name<RequiredMark /></label>
           <input id="edit-first" type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} className={inputCls} required />
         </div>
         <div className="min-w-0">
@@ -85,7 +92,7 @@ export default function EditUserDialog({
           <input id="edit-last" type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} className={inputCls} />
         </div>
         <div className="min-w-0 sm:col-span-2">
-          <label htmlFor="edit-email" className="label-th">Email *</label>
+          <label htmlFor="edit-email" className="label-th">Email<RequiredMark /></label>
           <input id="edit-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} required />
         </div>
         <div className="min-w-0">
@@ -93,7 +100,7 @@ export default function EditUserDialog({
           <input id="edit-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputCls} />
         </div>
         <div className="min-w-0 sm:col-span-2">
-          <span className="label-th">Roles *</span>
+          <span className="label-th">Roles<RequiredMark /></span>
           <RolePicker value={roles} onChange={setRoles} disabled={isPending} />
         </div>
         <div className="min-w-0 sm:col-span-2">
