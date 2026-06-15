@@ -30,7 +30,7 @@ export interface WorkflowProcess {
   active: boolean;
 }
 
-export type AssigneeType = 'person' | 'role' | 'group';
+export type AssigneeType = 'PERSON' | 'ROLE' | 'GROUP';
 
 export interface WorkflowStep {
   id: number;

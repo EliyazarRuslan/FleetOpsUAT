@@ -32,12 +32,13 @@ const inputCls =
   'h-8 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus-visible:border-charcoal focus-visible:outline-none';
 
 const ASSIGNEE_TYPES: { value: AssigneeType; label: string }[] = [
-  { value: 'person', label: 'Person' },
-  { value: 'role', label: 'Role' },
-  { value: 'group', label: 'Group' },
+  { value: 'PERSON', label: 'Person' },
+  { value: 'ROLE', label: 'Role' },
+  { value: 'GROUP', label: 'Group' },
 ];
 
-const STEP_TYPES = ['task', 'approval', 'notification', 'terminal'];
+// Must match the server enum (src/app/api/workflow/admin/.../steps) + DB values.
+const STEP_TYPES = ['START', 'APPROVAL', 'TERMINAL'];
 
 /**
  * Per-process configuration drawer. Lists the process's steps in sequence and
@@ -130,7 +131,7 @@ function AssigneeRefField({
 
   const fieldId = `step-${step.id}-assignee-ref`;
 
-  if (step.assigneeType === 'person') {
+  if (step.assigneeType === 'PERSON') {
     return (
       <select
         id={fieldId}
@@ -152,7 +153,7 @@ function AssigneeRefField({
     );
   }
 
-  if (step.assigneeType === 'role') {
+  if (step.assigneeType === 'ROLE') {
     return (
       <select
         id={fieldId}
@@ -172,7 +173,7 @@ function AssigneeRefField({
     );
   }
 
-  if (step.assigneeType === 'group') {
+  if (step.assigneeType === 'GROUP') {
     return (
       <select
         id={fieldId}
@@ -356,7 +357,7 @@ function AddStepForm({
   const [open, setOpen] = useState(false);
   const [stepKey, setStepKey] = useState('');
   const [name, setName] = useState('');
-  const [stepType, setStepType] = useState('task');
+  const [stepType, setStepType] = useState('APPROVAL');
   const [actionError, setActionError] = useState('');
 
   const nextSequence =
@@ -365,7 +366,7 @@ function AddStepForm({
   const reset = () => {
     setStepKey('');
     setName('');
-    setStepType('task');
+    setStepType('APPROVAL');
     setActionError('');
   };
 
