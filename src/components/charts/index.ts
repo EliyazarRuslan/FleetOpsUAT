@@ -1,0 +1,31 @@
+// ── Shared chart library — Module J Wave 0 ────────────────────────────────
+// Barrel export for the FleetOps chart components. Verbatim-extracted SVG
+// charts (LineChart, Donut, HeatGrid, BarList) plus new charts (AreaTrend,
+// GroupedBar, Leaderboard, StatTile). All consume the shared CSS-var tokens.
+
+export { default as LineChart } from './LineChart';
+export type { LineChartProps } from './LineChart';
+
+export { default as Donut } from './Donut';
+export type { DonutProps } from './Donut';
+
+export { default as HeatGrid } from './HeatGrid';
+export type { HeatGridProps } from './HeatGrid';
+
+export { default as BarList } from './BarList';
+export type { BarListProps } from './BarList';
+
+export { default as AreaTrend } from './AreaTrend';
+export type { AreaTrendProps, AreaTrendSeries, AreaTrendKey } from './AreaTrend';
+
+export { default as GroupedBar } from './GroupedBar';
+export type { GroupedBarProps, GroupedBarSeries } from './GroupedBar';
+
+export { default as Leaderboard } from './Leaderboard';
+export type { LeaderboardProps, LeaderboardRow } from './Leaderboard';
+
+export { default as StatTile } from './StatTile';
+export type { StatTileProps } from './StatTile';
+
+// Re-export shared tokens + helpers.
+export { CHART, CHART_LAYOUT, CHART_TEXT_MIN, CHART_PRIMARY_RGB, statusColor } from './chart-tokens';
