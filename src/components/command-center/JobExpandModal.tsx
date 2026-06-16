@@ -60,6 +60,7 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
     // Mount-only by design: `startClose` is intentionally omitted — re-running
     // this effect would re-capture body overflow as 'hidden' and break the
     // restore-on-unmount, and the Esc listener must register exactly once.
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- mount-only by design: re-running would re-capture body overflow as 'hidden' and break restore-on-unmount; the Esc listener must register exactly once
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

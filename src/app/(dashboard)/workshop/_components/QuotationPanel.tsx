@@ -430,6 +430,7 @@ export default function QuotationPanel({ jobId, vehicleNumber, onClose }: Quotat
     queryClient.invalidateQueries({ queryKey: ['workshop'] });
   };
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess calls invalidate(), refreshing ['workshop-quotations', jobId] and ['workshop']
   const createMutation = useMutation({
     mutationFn: (payload: {
       items: { description: string; quantity: number; unitPrice: number }[];
@@ -447,12 +448,14 @@ export default function QuotationPanel({ jobId, vehicleNumber, onClose }: Quotat
     setDecisionError({ qid, message: err instanceof Error ? err.message : 'Request failed' });
   };
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess is invalidate(), refreshing ['workshop-quotations', jobId] and ['workshop']
   const approveMutation = useMutation({
     mutationFn: (qid: number) => postJson(`/api/workshop/quotations/${qid}/approve`),
     onMutate: () => setDecisionError(null),
     onSuccess: invalidate,
   });
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess is invalidate(), refreshing ['workshop-quotations', jobId] and ['workshop']
   const rejectMutation = useMutation({
     mutationFn: ({ qid, reason }: { qid: number; reason: string }) =>
       postJson(`/api/workshop/quotations/${qid}/reject`, { reason }),

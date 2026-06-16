@@ -64,6 +64,7 @@ export default function LogTestDriveModal({
     setWasOpen(false);
   }
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess fires onLogged(), and the parent (lta-inspections page) invalidates ['lta-inspections'] in that callback
   const mutation = useMutation({
     mutationFn: async () => {
       const vehicleNumber = form.vehicleNumber.trim();

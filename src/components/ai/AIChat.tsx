@@ -57,7 +57,10 @@ export default function AIChat() {
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
   useEffect(() => {
-    return () => { abortControllerRef.current?.abort(); };
+    return () => {
+      // react-doctor-disable-next-line react-doctor/exhaustive-deps -- ref read in cleanup is intentional: the controller is created later in handleSend; unmount must abort whichever stream is in-flight at that moment, not a value captured at mount (which would be null)
+      abortControllerRef.current?.abort();
+    };
   }, []);
 
   const handleSend = async () => {

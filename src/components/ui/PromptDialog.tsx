@@ -47,6 +47,7 @@ function PromptDialogInner({
           <input
             id={`${titleId}-input`}
             ref={inputRef}
+            aria-label={label}
             type="text"
             value={value}
             onChange={(e) => setValue(e.target.value)}

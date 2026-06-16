@@ -380,7 +380,13 @@ function AddClaimsSection({ bill, adding, onAddClaims }: AddClaimsSectionProps) 
     [bill.lines],
   );
 
-  const claimsQuery = useQuery<ClaimsResponse>({
+  const {
+    data: claimsData,
+    isPending: claimsPending,
+    isError: claimsIsError,
+    error: claimsError,
+    refetch: claimsRefetch,
+  } = useQuery<ClaimsResponse>({
     queryKey: ['customer-claims', 'APPROVED'],
     enabled: open,
     queryFn: async () => {
@@ -406,7 +412,7 @@ function AddClaimsSection({ bill, adding, onAddClaims }: AddClaimsSectionProps) 
       return next;
     });
 
-  const claims = (claimsQuery.data?.data ?? []).filter((c) => !alreadyLinked.has(c.id));
+  const claims = (claimsData?.data ?? []).filter((c) => !alreadyLinked.has(c.id));
 
   const confirm = () => {
     if (selected.size === 0) return;
@@ -430,15 +436,15 @@ function AddClaimsSection({ bill, adding, onAddClaims }: AddClaimsSectionProps) 
         <p className="label-th">Select approved claims</p>
         <Button variant="ghost" size="compact" onClick={() => { setOpen(false); setSelected(new Set()); }}>Close</Button>
       </div>
-      {claimsQuery.isPending ? (
+      {claimsPending ? (
         <div className="space-y-2">
           <Skeleton className="h-10 w-full rounded-lg" />
           <Skeleton className="h-10 w-full rounded-lg" />
         </div>
-      ) : claimsQuery.isError ? (
+      ) : claimsIsError ? (
         <div className="flex items-center justify-between gap-2 text-sm text-red-700">
-          <span>{claimsQuery.error instanceof Error ? claimsQuery.error.message : 'Failed to load claims'}</span>
-          <Button variant="ghost" size="compact" onClick={() => claimsQuery.refetch()}>Retry</Button>
+          <span>{claimsError instanceof Error ? claimsError.message : 'Failed to load claims'}</span>
+          <Button variant="ghost" size="compact" onClick={() => claimsRefetch()}>Retry</Button>
         </div>
       ) : claims.length === 0 ? (
         <p className="text-sm text-neutral-400 py-1">No further approved claims available.</p>

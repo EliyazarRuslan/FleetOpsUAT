@@ -138,6 +138,7 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave }: LtaRowProps) {
           <input
             type="text"
             autoFocus
+            aria-label="Remarks"
             value={draft}
             disabled={disabled}
             onChange={(e) => setDraft(e.target.value)}

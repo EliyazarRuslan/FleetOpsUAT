@@ -48,6 +48,7 @@ function FieldGrid({ form, onChange, idPrefix }: { form: CceForm; onChange: (k: 
           </label>
           <input
             id={`${idPrefix}-${f.key}`}
+            aria-label={f.label}
             type={f.type ?? 'text'}
             value={form[f.key]}
             onChange={(e) => onChange(f.key, e.target.value)}

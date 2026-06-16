@@ -44,6 +44,7 @@ export default function CheckOutModal({
   // Reset the form whenever the modal closes.
   useEffect(() => {
     if (!open) reset();
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- intentionally keyed on `open`: reset is recreated each render (not memoized in useRentalEventForm), so adding it would re-run on every render; the effect only needs to fire when the modal transitions to closed
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset is stable enough; we intentionally key on open
   }, [open]);
 

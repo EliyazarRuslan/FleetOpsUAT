@@ -65,12 +65,14 @@ export default function ChargeRow({ charge, queryKey, className }: ChargeRowProp
 
   // ── Mutations ────────────────────────────────────────────────────────────
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess: invalidate() refreshes the parent list's queryKey prop
   const sendMutation = useMutation<CustomerChargeDto, MobileApiError>({
     mutationFn: () =>
       mobileApi.post<CustomerChargeDto>(`/api/mobile/customer-charges/${charge.id}/send`),
     onSuccess: invalidate,
   });
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess: invalidate() refreshes the parent list's queryKey prop
   const paidMutation = useMutation<CustomerChargeDto, MobileApiError>({
     mutationFn: () =>
       mobileApi.post<CustomerChargeDto>(`/api/mobile/customer-charges/${charge.id}/paid`, {
@@ -79,6 +81,7 @@ export default function ChargeRow({ charge, queryKey, className }: ChargeRowProp
     onSuccess: invalidate,
   });
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess calls invalidate(), refreshing the parent list's queryKey prop
   const waiveMutation = useMutation<CustomerChargeDto, MobileApiError, string>({
     mutationFn: (reason: string) =>
       mobileApi.post<CustomerChargeDto>(`/api/mobile/customer-charges/${charge.id}/waive`, {
@@ -90,6 +93,7 @@ export default function ChargeRow({ charge, queryKey, className }: ChargeRowProp
     },
   });
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess calls invalidate(), refreshing the parent list's queryKey prop
   const disputeMutation = useMutation<CustomerChargeDto, MobileApiError, string>({
     mutationFn: (reason: string) =>
       mobileApi.post<CustomerChargeDto>(`/api/mobile/customer-charges/${charge.id}/dispute`, {

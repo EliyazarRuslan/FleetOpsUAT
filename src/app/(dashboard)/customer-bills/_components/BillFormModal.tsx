@@ -104,7 +104,13 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
   }, [lines]);
 
   /* ----------------------- claim picker ----------------------- */
-  const claimsQuery = useQuery<ClaimsResponse>({
+  const {
+    data: claimsData,
+    isPending: claimsPending,
+    isError: claimsIsError,
+    error: claimsError,
+    refetch: claimsRefetch,
+  } = useQuery<ClaimsResponse>({
     queryKey: ['customer-claims', 'APPROVED'],
     enabled: showClaimPicker,
     queryFn: async () => {
@@ -253,12 +259,12 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
 
           {showClaimPicker && (
             <ClaimPicker
-              loading={claimsQuery.isPending}
-              error={claimsQuery.isError ? (claimsQuery.error instanceof Error ? claimsQuery.error.message : 'Failed to load claims') : null}
-              claims={claimsQuery.data?.data ?? []}
+              loading={claimsPending}
+              error={claimsIsError ? (claimsError instanceof Error ? claimsError.message : 'Failed to load claims') : null}
+              claims={claimsData?.data ?? []}
               pickedIds={pickedClaimIds}
               onPick={addClaim}
-              onRetry={() => claimsQuery.refetch()}
+              onRetry={() => claimsRefetch()}
             />
           )}
 

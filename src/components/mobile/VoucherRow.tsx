@@ -65,18 +65,21 @@ export default function VoucherRow({ voucher, queryKey, onError }: VoucherRowPro
 
   const invalidate = () => qc.invalidateQueries({ queryKey: queryKey as unknown[] });
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess calls invalidate(), refreshing the parent list's queryKey prop
   const sendMutation = useMutation({
     mutationFn: () => mobileApi.post(`/api/mobile/vouchers/${voucher.id}/send`),
     onSuccess: () => invalidate(),
     onError: (err) => onError?.(err instanceof MobileApiError ? err.message : 'Failed to send voucher'),
   });
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess calls invalidate(), refreshing the parent list's queryKey prop
   const redeemMutation = useMutation({
     mutationFn: () => mobileApi.post(`/api/mobile/vouchers/${voucher.id}/redeem`),
     onSuccess: () => invalidate(),
     onError: (err) => onError?.(err instanceof MobileApiError ? err.message : 'Failed to redeem voucher'),
   });
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess calls invalidate(), refreshing the parent list's queryKey prop
   const voidMutation = useMutation({
     mutationFn: (reason: string) =>
       mobileApi.post(`/api/mobile/vouchers/${voucher.id}/void`, { reason }),

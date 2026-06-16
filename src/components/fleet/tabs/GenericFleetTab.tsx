@@ -80,6 +80,7 @@ function CreateForm({ apiUrl, queryKey, fields, title, onClose }: {
             </label>
             <input
               id={`create-${f.key}`}
+              aria-label={f.label}
               type={f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text'}
               value={form[f.key] ?? ''}
               onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.value }))}

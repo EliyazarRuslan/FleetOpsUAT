@@ -162,6 +162,7 @@ function ClaimBody({
   // Lightbox state
   const [lightbox, setLightbox] = useState<ClaimPhotoDto | null>(null);
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess calls onMutated(), which invalidates ['customer-claims'] and refetches the open claim
   const approve = useMutation({
     mutationFn: () => {
       const trimmedOverride = amountOverride.trim();
@@ -183,6 +184,7 @@ function ClaimBody({
     },
   });
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess calls onMutated(), which invalidates ['customer-claims'] and refetches the open claim
   const reject = useMutation({
     mutationFn: () =>
       postJson(`/api/customer-claims/${claim.id}/reject`, { reason: rejectReason.trim() }),

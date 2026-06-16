@@ -245,6 +245,7 @@ export default function InspectionDetailPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
     fetchData();
     return () => {
+      // react-doctor-disable-next-line react-doctor/exhaustive-deps -- ref read in cleanup is intentional: Retry reassigns abortRef.current to a newer controller, and unmount must abort whichever fetch is in-flight at that moment, not the one captured at mount
       if (abortRef.current) abortRef.current.abort();
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };

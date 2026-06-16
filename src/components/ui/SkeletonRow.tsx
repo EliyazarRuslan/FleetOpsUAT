@@ -48,7 +48,7 @@ export default function SkeletonRow({
           return (
             // react-doctor-disable-next-line react-doctor/no-array-index-as-key
             // Skeleton placeholder cells in a fixed-column row — positions never reorder.
-            <td key={i} className="px-4 py-3">
+            <td key={i} aria-hidden className="px-4 py-3">
               <div className={cn('skeleton h-3.5', width)} />
             </td>
           );

@@ -20,6 +20,15 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
   const [pinRequired, setPinRequired] = useState(false);
   const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
 
+  // Keep the latest onVerified in a ref so the token-only verify effect can
+  // call it without listing it as a dependency. The parent passes a fresh
+  // inline arrow each render, so depending on it would re-run the verify
+  // POST on every parent re-render; we only want to verify once per token.
+  const onVerifiedRef = useRef(onVerified);
+  useEffect(() => {
+    onVerifiedRef.current = onVerified;
+  }, [onVerified]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -33,7 +42,7 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
         const data = await res.json().catch(() => ({}));
         if (cancelled) return;
         if (res.ok && data?.success) {
-          onVerified();
+          onVerifiedRef.current();
           return;
         }
         // Legacy token (or any other failure): fall back to the PIN form.
@@ -47,8 +56,6 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
     return () => {
       cancelled = true;
     };
-    // onVerified is provided by the page and stable for the life of the gate.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   useEffect(() => {

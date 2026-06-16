@@ -109,6 +109,7 @@ function ExchangeDialog({
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
     };
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- mount-only by design: adding submitting/onClose would re-run the effect and re-capture prevOverflow (already 'hidden' after first run), breaking the restore-on-unmount; the Esc listener must register exactly once
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only effect; handlers read latest via closure recreation is unnecessary here
   }, []);
 

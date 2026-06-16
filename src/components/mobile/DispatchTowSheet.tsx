@@ -57,6 +57,7 @@ export default function DispatchTowSheet({
     staleTime: 5 * 60 * 1000,
   });
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess fires the onSuccess prop; the parent recovery page invalidates ['mobile-recovery', id] in that callback
   const { mutate: dispatch, isPending } = useMutation({
     mutationFn: () =>
       mobileApi.post<unknown>(`/api/mobile/recoveries/${recoveryId}/tow-dispatch`, {

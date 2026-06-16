@@ -49,6 +49,7 @@ export default function IssueVoucherSheet({
   const [notes, setNotes] = useState('');
   const [serverError, setServerError] = useState<string | null>(null);
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- onSuccess fires the onSuccess prop; the parent recovery page invalidates ['mobile-recovery', id] in that callback
   const { mutate: issue, isPending } = useMutation({
     mutationFn: () => {
       const parsedAmount = amount.trim() ? Number(amount.trim()) || undefined : undefined;
