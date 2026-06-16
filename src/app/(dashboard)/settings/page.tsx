@@ -16,6 +16,7 @@ import SalespersonsSection from './_components/SalespersonsSection';
 import ApprovalsSection from './_components/ApprovalsSection';
 import WorkflowsSection from './_components/workflows/WorkflowsSection';
 import IncentiveRulesSection from './_components/IncentiveRulesSection';
+import FleetUploadSection from './_components/FleetUploadSection';
 import FieldPermissionsSection from './_components/FieldPermissionsSection';
 import AuditLogSection from './_components/AuditLogSection';
 
@@ -33,6 +34,7 @@ const SETTINGS_NAV: SettingsNavItem[] = [
   { id: 'module-access', label: 'Module Access', icon: 'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z' },
   { id: 'system', label: 'System Info', icon: 'M11.42 15.17l-5.384-3.1A2 2 0 003 14.07V17a2 2 0 002 2h14a2 2 0 002-2v-2.93a2 2 0 00-3.036-2l-5.384 3.1a2 2 0 01-2.16 0z' },
   { id: 'data-sync', label: 'Data Sync', icon: 'M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182' },
+  { id: 'fleet-upload', label: 'Fleet Upload', icon: 'M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3', role: 'super_admin' },
 { id: 'cce', label: 'CCE', icon: 'M2.25 8.25l9.546-3.182a.75.75 0 01.474 0L21.75 8.25M4.5 9v9.75A1.5 1.5 0 006 20.25h12a1.5 1.5 0 001.5-1.5V9M9.75 21V12.75h4.5V21' },
   { id: 'salespersons', label: 'Salespersons', icon: 'M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z', role: 'super_admin' },
   { id: 'approvals', label: 'Approvals', icon: 'M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z', role: 'super_admin' },
@@ -188,6 +190,7 @@ export default function SettingsPage() {
         {activeSection === 'salespersons' && currentRoles.includes('super_admin') && <SalespersonsSection />}
         {activeSection === 'approvals' && currentRoles.includes('super_admin') && <ApprovalsSection />}
         {activeSection === 'workflows' && currentRoles.includes('super_admin') && <WorkflowsSection />}
+        {activeSection === 'fleet-upload' && currentRoles.includes('super_admin') && <FleetUploadSection />}
         {activeSection === 'incentive-rules' && currentRoles.includes('super_admin') && <IncentiveRulesSection />}
         {activeSection === 'field-permissions' && <FieldPermissionsSection />}
         {activeSection === 'audit-log' && <AuditLogSection />}
