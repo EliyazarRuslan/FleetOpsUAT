@@ -2,6 +2,27 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
+import { db } from '@/server/db';
+import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
+
+/**
+ * Maps a Replacement Pool status (the values surfaced by the replacements page
+ * and the GET summary query) to the canonical vehicle_statuses code vocabulary
+ * (see src/server/status/transitions.ts: VEHICLE_STATUS_CODES). Only 1:1 clean
+ * equivalents are listed — any pool status without a clean canonical match is
+ * intentionally absent and is skipped by the sync (no forced/guessed mapping).
+ *
+ * Skipped (no clean canonical equivalent): none of the current pool statuses.
+ * The canonical-only codes PENDING_CLOSE / PENDING_QC / BREAKDOWN have no pool
+ * status that maps to them, which is expected — the pool never produces them.
+ */
+const POOL_STATUS_TO_CANONICAL: Record<string, string> = {
+  Available: 'AVAILABLE',
+  Replacement: 'REPLACEMENT_OUT',
+  Workshop: 'WORKSHOP',
+  'Short Term': 'SHORT_TERM',
+  'Reserved For Replacement': 'RESERVED',
+};
 
 const EDITABLE_FIELDS: Record<string, string> = {
   allocation: 'allocation', obuUnit: 'obu_unit', vehicle: 'vehicle',
@@ -153,6 +174,47 @@ export async function PATCH(request: NextRequest) {
       fields as Record<string, string>,
       EDITABLE_FIELDS,
     ).catch((e) => console.error('[replacements PATCH] audit failed:', e));
+
+    // DATA CONSISTENCY: sync the pool status change to the canonical
+    // vehicle_statuses store so Command Center disposition (which group-bys
+    // vehicle_statuses) does not show a stale count. Best-effort only — a
+    // missing vehicles row, an unmapped pool status, or an invalid canonical
+    // transition must never fail the pool update or alter its response.
+    if (typeof fields.status === 'string') {
+      const canonicalCode = POOL_STATUS_TO_CANONICAL[fields.status];
+      if (canonicalCode) {
+        try {
+          // fc_replacement_pool.vehicle is the unit being dispositioned. It
+          // links to vehicles.vehicle_number (which is @unique).
+          const selfResult = await pool.request()
+            .input('rid', sql.NVarChar(100), id)
+            .query('SELECT vehicle FROM fc_replacement_pool WHERE id = @rid');
+          const poolVehicleNumber = selfResult.recordset[0]?.vehicle;
+
+          if (poolVehicleNumber) {
+            const vehicle = await db.vehicle.findUnique({
+              where: { vehicleNumber: String(poolVehicleNumber).trim() },
+              select: { id: true },
+            });
+
+            if (vehicle) {
+              await changeVehicleStatus({
+                vehicleId: vehicle.id,
+                newCode: canonicalCode,
+                source: 'REPLACEMENT_POOL',
+                actorUserId: user.userId,
+              });
+            } else {
+              console.error(`[replacement status sync] No vehicles row for "${poolVehicleNumber}" — skipped canonical sync`);
+            }
+          }
+        } catch (statusSyncErr) {
+          // Includes invalid-transition errors thrown by changeVehicleStatus —
+          // intentionally swallowed so the pool update still succeeds.
+          console.error('[replacement status sync] Failed:', statusSyncErr);
+        }
+      }
+    }
 
     // When status set to Available, auto-clear replacementFor + sync clear to Command Center
     if (fields.status === 'Available') {
