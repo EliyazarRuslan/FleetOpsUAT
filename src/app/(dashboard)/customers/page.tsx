@@ -7,6 +7,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
+import ExportButton from '@/components/ui/ExportButton';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 
@@ -242,6 +243,7 @@ export default function CustomersPage() {
         eyebrow="Customers"
         title="Customer directory"
         description={`${totalLabel} customers`}
+        actions={<ExportButton items={[{ type: 'customers', label: 'Customers' }]} />}
       />
 
       <div className="card overflow-hidden">

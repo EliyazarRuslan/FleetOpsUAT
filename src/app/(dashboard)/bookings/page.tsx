@@ -9,6 +9,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
 import Button from '@/components/ui/Button';
+import ExportButton from '@/components/ui/ExportButton';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 interface Booking {
@@ -106,7 +107,10 @@ export default function BookingsPage() {
         title="Rental bookings"
         description={isLoading ? 'Loading…' : `${bookings.length} booking${bookings.length === 1 ? '' : 's'}`}
         actions={
-          <Button className="hidden sm:inline-flex" onClick={() => setShowCreate(true)}>+ New Booking</Button>
+          <>
+            <ExportButton items={[{ type: 'bookings', label: 'Bookings' }]} />
+            <Button className="hidden sm:inline-flex" onClick={() => setShowCreate(true)}>+ New Booking</Button>
+          </>
         }
       />
 

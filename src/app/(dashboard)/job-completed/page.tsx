@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
+import ExportButton from '@/components/ui/ExportButton';
 import ResponsiveTable, { type ResponsiveColumn } from '@/components/ui/ResponsiveTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Input from '@/components/ui/Input';
@@ -210,6 +211,7 @@ export default function JobCompletedPage() {
         eyebrow="Operations"
         title="Job Completed"
         description={`${total} record${total !== 1 ? 's' : ''} · Detailing & recovery jobs marked Completed`}
+        actions={<ExportButton items={[{ type: 'job-completed', label: 'Completed Jobs' }]} />}
       />
 
       <div className="flex flex-wrap gap-2">

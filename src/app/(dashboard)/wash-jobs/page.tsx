@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useId } from 'react';
 import { useJobUpdate } from '@/hooks/useJobMutation';
 import PageHeader from '@/components/ui/PageHeader';
+import ExportButton from '@/components/ui/ExportButton';
 import EmptyState from '@/components/ui/EmptyState';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
@@ -64,9 +65,12 @@ export default function WashJobsPage() {
         title="Vehicle wash tracking"
         description={`${pending.length} pending • ${active.length} in progress • ${completed.length} completed`}
         actions={
-          <Button onClick={() => setShowCreate(true)}>
-            + Schedule Wash
-          </Button>
+          <>
+            <ExportButton items={[{ type: 'wash-jobs', label: 'Wash Jobs' }]} />
+            <Button onClick={() => setShowCreate(true)}>
+              + Schedule Wash
+            </Button>
+          </>
         }
       />
 

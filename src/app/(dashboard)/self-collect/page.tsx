@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
+import ExportButton from '@/components/ui/ExportButton';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
@@ -243,6 +244,7 @@ export default function SelfCollectPage() {
             ? 'Loading…'
             : `${merged.length} jobs • ${readyCount} ready for collection • ${pickedCount} picked up`
         }
+        actions={<ExportButton items={[{ type: 'self-collect', label: 'Self-Collect Jobs' }]} />}
       />
 
       {isError ? (

@@ -15,6 +15,7 @@ import Select from '@/components/ui/Select';
 import Dialog from '@/components/ui/Dialog';
 import EmptyState from '@/components/ui/EmptyState';
 import { toast } from '@/components/ui/Toast';
+import ExportButton from '@/components/ui/ExportButton';
 
 interface QuotationItem {
   id?: number;
@@ -164,9 +165,12 @@ export default function QuotationsPage() {
         title="Quotations"
         description={`${pagination.total} quotation${pagination.total !== 1 ? 's' : ''}`}
         actions={
-          <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
-            New Quotation
-          </Button>
+          <>
+            <ExportButton items={[{ type: 'quotations', label: 'Quotations' }]} />
+            <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
+              New Quotation
+            </Button>
+          </>
         }
       />
 

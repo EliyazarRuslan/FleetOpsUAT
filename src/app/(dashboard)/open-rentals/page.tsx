@@ -9,6 +9,7 @@ import { toast } from '@/components/ui/Toast';
 import AssignSalesModal from './_components/AssignSalesModal';
 import CheckOutModal from './_components/CheckOutModal';
 import ExchangeButton from './_components/ExchangeButton';
+import ExportButton from '@/components/ui/ExportButton';
 import JobList, {
   TAB_LABELS,
   type OpenRentalJob,
@@ -145,7 +146,7 @@ export default function OpenRentalsPage() {
         eyebrow="Sales"
         title="Open Rentals"
         description="Vehicles assigned for open rental customer pickup"
-        actions={<ExchangeButton />}
+        actions={<><ExportButton items={[{ type: 'open-rentals', label: 'Open Rentals' }]} /><ExchangeButton /></>}
       />
 
       <div className="grid grid-cols-3 gap-3">

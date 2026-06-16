@@ -6,6 +6,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
 import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
+import ExportButton from '@/components/ui/ExportButton';
 import Spinner from '@/components/ui/spinner';
 
 interface AccidentRow {
@@ -115,6 +116,7 @@ export default function RepairCompletedPage() {
         eyebrow="Accidents"
         title="Repair Completed"
         description={`${meta.total.toLocaleString()} cases`}
+        actions={<ExportButton items={[{ type: 'repair-completed', label: 'Repair Completed' }]} />}
       />
 
       <div className="card overflow-hidden">

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
+import ExportButton from '@/components/ui/ExportButton';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -98,6 +99,7 @@ export default function CloseRentalsPage() {
         eyebrow="Sales"
         title="Close Rentals"
         description="Record customer returns and check in rental vehicles"
+        actions={<ExportButton items={[{ type: 'close-rentals', label: 'Close Rentals' }]} />}
       />
 
       {/* Vehicle lookup */}

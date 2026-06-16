@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useId, useEffect } from 'react';
 import PromptDialog from '@/components/ui/PromptDialog';
 import PageHeader from '@/components/ui/PageHeader';
+import ExportButton from '@/components/ui/ExportButton';
 import PhotoUpload from '@/components/ui/PhotoUpload';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
@@ -181,17 +182,20 @@ export default function RecoveriesPage() {
         title="Breakdown & Recovery"
         description={`${openCases.length} open cases • 15s auto-refresh`}
         actions={
-          <Button
-            variant="destructive"
-            onClick={() => setShowReport(true)}
-            icon={
-              <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-            }
-          >
-            Report Breakdown
-          </Button>
+          <>
+            <ExportButton items={[{ type: 'recovery', label: 'Recovery Report' }]} />
+            <Button
+              variant="destructive"
+              onClick={() => setShowReport(true)}
+              icon={
+                <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              }
+            >
+              Report Breakdown
+            </Button>
+          </>
         }
       />
 

@@ -9,6 +9,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import FAB from '@/components/ui/fab';
+import ExportButton from '@/components/ui/ExportButton';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
 import LtaTable from './_components/LtaTable';
@@ -128,9 +129,12 @@ export default function LtaInspectionsPage() {
         title="LTA Inspections"
         description="Vehicles due for LTA periodic inspection and road-tax renewal"
         actions={
-          <Button onClick={() => setShowTestDrive(true)} variant="command" className="hidden md:inline-flex">
-            Log Test Drive
-          </Button>
+          <>
+            <Button onClick={() => setShowTestDrive(true)} variant="command" className="hidden md:inline-flex">
+              Log Test Drive
+            </Button>
+            <ExportButton items={[{ type: 'lta-inspections', label: 'LTA Inspections' }]} />
+          </>
         }
       />
 

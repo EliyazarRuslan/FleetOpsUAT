@@ -8,6 +8,7 @@ import FAB from '@/components/ui/fab';
 import ResponsiveTable, { type ResponsiveColumn } from '@/components/ui/ResponsiveTable';
 import { formatCurrency } from '@/lib/utils';
 import PageHeader from '@/components/ui/PageHeader';
+import ExportButton from '@/components/ui/ExportButton';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
@@ -274,7 +275,7 @@ export default function IncentivesPage() {
                 ? 'Accrued incentive ledger'
                 : 'Incentive payout summary'
         }
-        actions={null}
+        actions={<ExportButton items={[{ type: 'incentives', label: 'Incentives' }]} />}
       />
 
       <div className="flex gap-1 border-b border-neutral-200">

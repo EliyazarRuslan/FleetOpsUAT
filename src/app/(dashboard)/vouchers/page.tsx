@@ -13,6 +13,7 @@ import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/Toast';
 import type { Role } from '@/types/auth';
+import ExportButton from '@/components/ui/ExportButton';
 import IssueVoucherModal from './_components/IssueVoucherModal';
 import { VoucherRow, VoucherCard } from './_components/VoucherRow';
 import type { Voucher } from './_components/types';
@@ -178,9 +179,12 @@ export default function VouchersPage() {
         title="Vouchers"
         description="Recovery and exchange vouchers issued to customers"
         actions={
-          userCanIssue ? (
-            <Button onClick={() => setShowIssue(true)}>+ Issue Voucher</Button>
-          ) : undefined
+          <>
+            <ExportButton items={[{ type: 'vouchers', label: 'Vouchers' }]} />
+            {userCanIssue && (
+              <Button onClick={() => setShowIssue(true)}>+ Issue Voucher</Button>
+            )}
+          </>
         }
       />
 

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
+import ExportButton from '@/components/ui/ExportButton';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
@@ -143,9 +144,12 @@ export default function CustomerBillsPage() {
         title="Customer Bills"
         description="Consolidated bill-requests assembled from approved claims and ad-hoc charges"
         actions={
-          <Button onClick={() => setShowForm(true)} className="hidden md:inline-flex">
-            + New Bill
-          </Button>
+          <>
+            <ExportButton items={[{ type: 'customer-bills', label: 'Customer Bills' }]} />
+            <Button onClick={() => setShowForm(true)} className="hidden md:inline-flex">
+              + New Bill
+            </Button>
+          </>
         }
       />
 

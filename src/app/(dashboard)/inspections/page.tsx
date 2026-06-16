@@ -12,6 +12,7 @@ import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Modal from '@/components/ui/modal';
 import EmptyState from '@/components/ui/EmptyState';
+import ExportButton from '@/components/ui/ExportButton';
 import { formatDate } from '@/lib/utils';
 
 interface Inspection {
@@ -229,7 +230,10 @@ export default function InspectionsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-semibold text-neutral-900">Inspections</h1>
-        <Button onClick={() => setShowCreate(true)} className="text-sm font-bold">New Inspection</Button>
+        <div className="flex items-center gap-2">
+          <ExportButton items={[{ type: 'inspections', label: 'Inspections' }]} />
+          <Button onClick={() => setShowCreate(true)} className="text-sm font-bold">New Inspection</Button>
+        </div>
       </div>
 
       {/* Filters */}

@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useMemo, useState, useId } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
+import ExportButton from '@/components/ui/ExportButton';
 import EmptyState from '@/components/ui/EmptyState';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
@@ -291,9 +292,12 @@ export default function WorkshopPage() {
                 : `${jobs.length} active jobs`
         }
         actions={
-          <Button onClick={() => setShowCreate(true)}>
-            + Check In Vehicle
-          </Button>
+          <>
+            <ExportButton items={[{ type: 'workshop', label: 'Workshop Jobs' }]} />
+            <Button onClick={() => setShowCreate(true)}>
+              + Check In Vehicle
+            </Button>
+          </>
         }
       />
 

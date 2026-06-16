@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
+import ExportButton from '@/components/ui/ExportButton';
 import Select from '@/components/ui/Select';
 import Dialog from '@/components/ui/Dialog';
 import Textarea from '@/components/ui/textarea';
@@ -146,9 +147,12 @@ export default function CceFollowUpsPage() {
         title="Follow-ups"
         description="Outstanding callbacks, claim bills, and voucher chases"
         actions={
-          <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
-            + New Follow-up
-          </Button>
+          <>
+            <ExportButton items={[{ type: 'cce-followups', label: 'CCE Follow-ups' }]} />
+            <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
+              + New Follow-up
+            </Button>
+          </>
         }
       />
 

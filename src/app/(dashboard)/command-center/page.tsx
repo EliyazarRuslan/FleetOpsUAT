@@ -16,6 +16,7 @@ import PromoteModal from '@/components/command-center/PromoteModal';
 import JobExpandModal, { type JobExpandData } from '@/components/command-center/JobExpandModal';
 import SendToRunnerModal from '@/components/command-center/SendToRunnerModal';
 import RunnerRevokeModal from '@/components/command-center/RunnerRevokeModal';
+import ExportButton from '@/components/ui/ExportButton';
 
 import type { DetailingJob, DetailingResponse, WaitlistJob } from './_lib/types';
 import { TIMED_SLOT_META } from './_lib/constants';
@@ -207,6 +208,8 @@ export default function CommandCenterPage() {
               </output>
             )}
           </div>
+
+          <ExportButton items={[{ type: 'command-center', label: 'Command Center Jobs' }]} />
 
           {isError && (
             <ErrorInlineAlert

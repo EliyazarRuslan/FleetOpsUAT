@@ -12,6 +12,7 @@ import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import FAB from '@/components/ui/fab';
 import { toast } from '@/components/ui/Toast';
+import ExportButton from '@/components/ui/ExportButton';
 import ChargeFormModal from './_components/ChargeFormModal';
 import ReasonDialog from './_components/ReasonDialog';
 import ChargesTable from './_components/ChargesTable';
@@ -154,9 +155,12 @@ export default function CustomerChargesPage() {
         title="Customer Charges"
         description="Charges and claims billed to customers"
         actions={
-          <Button onClick={() => { setEditing(null); setShowForm(true); }} className="hidden md:inline-flex">
-            + New Charge
-          </Button>
+          <>
+            <ExportButton items={[{ type: 'customer-charges', label: 'Customer Charges' }]} />
+            <Button onClick={() => { setEditing(null); setShowForm(true); }} className="hidden md:inline-flex">
+              + New Charge
+            </Button>
+          </>
         }
       />
 
