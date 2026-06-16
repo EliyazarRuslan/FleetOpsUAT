@@ -127,7 +127,7 @@ export default function PhotoUpload({
           {uploaded.map((p) => (
             <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="block size-16 rounded-lg overflow-hidden border border-neutral-200">
               {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded thumbnail from arbitrary storage URL; not whitelisted for next/image optimization */}
-              <img src={p.url} alt="" className="size-full object-cover" />
+              <img src={p.url} alt="" width={64} height={64} loading="lazy" className="size-full object-cover" />
             </a>
           ))}
         </div>

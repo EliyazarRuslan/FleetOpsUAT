@@ -150,21 +150,18 @@ export async function POST(request: NextRequest) {
 
     const pool = await getPool();
 
+    // Atomic ref allocation: COUNT + INSERT in one statement under a locking hint
+    // so concurrent creators serialize on the day's row range instead of racing a
+    // read-modify-write. The charge_ref format is built in SQL to match exactly
+    // `CC-YYYYMMDD-0001` (prefix from todayStamp(), 4-digit zero-padded daily seq).
     async function tryInsert(): Promise<{ id: string; chargeRef: string }> {
       const stamp = todayStamp();
-      const seqResult = await pool.request()
-        .input('stamp', sql.NVarChar(20), stamp)
-        .query(`
-          SELECT COUNT(*) AS cnt FROM fc_customer_charges
-          WHERE CONVERT(varchar(8), created_at, 112) = @stamp
-        `);
-      const seq = Number(seqResult.recordset[0]?.cnt ?? 0) + 1;
-      const chargeRef = `CC-${stamp}-${String(seq).padStart(4, '0')}`;
       const id = newId();
 
-      await pool.request()
+      const result = await pool.request()
         .input('id', sql.NVarChar(100), id)
-        .input('charge_ref', sql.NVarChar(50), chargeRef)
+        .input('ref_prefix', sql.NVarChar(20), `CC-${stamp}-`)
+        .input('stamp', sql.NVarChar(20), stamp)
         .input('source_type', sql.NVarChar(32), data.sourceType)
         .input('breakdown_id', sql.NVarChar(100), data.breakdownId ?? null)
         .input('job_id', sql.NVarChar(100), data.jobId ?? null)
@@ -182,12 +179,18 @@ export async function POST(request: NextRequest) {
             (id, charge_ref, source_type, breakdown_id, job_id, quotation_id,
              customer_code, customer_name, vehicle_id, category, amount, tax_amount,
              status, description, created_by_user_id, created_at, updated_at)
-          VALUES
-            (@id, @charge_ref, @source_type, @breakdown_id, @job_id, @quotation_id,
-             @customer_code, @customer_name, @vehicle_id, @category, @amount, @tax_amount,
-             'DRAFT', @description, @created_by, GETDATE(), GETDATE())
+          OUTPUT INSERTED.charge_ref AS chargeRef
+          SELECT
+            @id,
+            @ref_prefix + RIGHT('0000' + CAST(COUNT(*) + 1 AS varchar(10)), 4),
+            @source_type, @breakdown_id, @job_id, @quotation_id,
+            @customer_code, @customer_name, @vehicle_id, @category, @amount, @tax_amount,
+            'DRAFT', @description, @created_by, GETDATE(), GETDATE()
+          FROM fc_customer_charges WITH (UPDLOCK, HOLDLOCK)
+          WHERE CONVERT(varchar(8), created_at, 112) = @stamp
         `);
 
+      const chargeRef = result.recordset[0]?.chargeRef as string;
       return { id, chargeRef };
     }
 

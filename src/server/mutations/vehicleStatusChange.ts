@@ -62,47 +62,55 @@ export async function changeVehicleStatus(params: StatusChangeParams): Promise<S
     throw new Error(`Invalid transition: ${previousCode} → ${newCode}`);
   }
 
-  // Expire all current statuses
-  // react-doctor-disable-next-line react-doctor/async-parallel -- sequential is required: updateMany must expire previous isCurrent rows before the next create sets a new one, otherwise we violate the single-current-status invariant
-  await db.vehicleStatus.updateMany({
-    where: { vehicleId, isCurrent: true },
-    data: { isCurrent: false, expiresAt: new Date() },
-  });
+  // Atomically expire current statuses, create the new current status, and log
+  // the event. Wrapping these writes in a single transaction preserves the
+  // single-current-status invariant: either all three succeed or none do.
+  // Order within the transaction is still significant — updateMany must expire
+  // previous isCurrent rows before the create sets a new one.
+  const newStatus = await db.$transaction(async (tx) => {
+    // Expire all current statuses
+    await tx.vehicleStatus.updateMany({
+      where: { vehicleId, isCurrent: true },
+      data: { isCurrent: false, expiresAt: new Date() },
+    });
 
-  // Create new current status
-  const newStatus = await db.vehicleStatus.create({
-    data: {
-      vehicleId,
-      code: newCode,
-      source,
-      isCurrent: true,
-      dateOut: dateOut ?? (newCode !== 'AVAILABLE' ? new Date() : null),
-      dateReadyToReturn,
-      workshopName,
-      replacementForVehicleId,
-      notes,
-      jobId,
-      breakdownCaseId,
-      assignmentId,
-    },
-  });
-
-  // Log event
-  await db.vehicleEvent.create({
-    data: {
-      vehicleId,
-      actorUserId,
-      eventType: 'STATUS_CHANGED',
-      eventSummary: previousCode
-        ? `Status changed: ${previousCode} → ${newCode}`
-        : `Initial status set: ${newCode}`,
-      eventPayload: JSON.stringify({
-        from: previousCode,
-        to: newCode,
+    // Create new current status
+    const created = await tx.vehicleStatus.create({
+      data: {
+        vehicleId,
+        code: newCode,
+        source,
+        isCurrent: true,
+        dateOut: dateOut ?? (newCode !== 'AVAILABLE' ? new Date() : null),
+        dateReadyToReturn,
         workshopName,
+        replacementForVehicleId,
         notes,
-      }),
-    },
+        jobId,
+        breakdownCaseId,
+        assignmentId,
+      },
+    });
+
+    // Log event
+    await tx.vehicleEvent.create({
+      data: {
+        vehicleId,
+        actorUserId,
+        eventType: 'STATUS_CHANGED',
+        eventSummary: previousCode
+          ? `Status changed: ${previousCode} → ${newCode}`
+          : `Initial status set: ${newCode}`,
+        eventPayload: JSON.stringify({
+          from: previousCode,
+          to: newCode,
+          workshopName,
+          notes,
+        }),
+      },
+    });
+
+    return created;
   });
 
   // Push real-time event

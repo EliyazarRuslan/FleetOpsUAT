@@ -48,12 +48,13 @@ export async function logPatchAudit(
   fields: Record<string, string>,
   fieldMap: Record<string, string>,
 ): Promise<void> {
-  const entries = Object.entries(fields).reduce<Parameters<typeof logAudit>[0][]>((acc, [key, value]) => {
+  const userName = user.fullName || user.email;
+  const entries = Object.entries(fields).reduce<AuditEntry[]>((acc, [key, value]) => {
     if (!fieldMap[key]) return acc;
     acc.push({
       userId: user.userId,
       userEmail: user.email,
-      userName: user.fullName || user.email,
+      userName,
       action: 'UPDATE' as const,
       module,
       recordTable,
@@ -65,5 +66,36 @@ export async function logPatchAudit(
     return acc;
   }, []);
 
-  await Promise.all(entries.map(logAudit));
+  if (entries.length === 0) return;
+
+  try {
+    const pool = await getPool();
+    const request = pool.request();
+    const valueRows: string[] = [];
+
+    entries.forEach((entry, i) => {
+      request
+        .input(`userId${i}`, sql.Int, entry.userId)
+        .input(`userEmail${i}`, sql.NVarChar, entry.userEmail)
+        .input(`userName${i}`, sql.NVarChar, entry.userName)
+        .input(`action${i}`, sql.NVarChar, entry.action)
+        .input(`module${i}`, sql.NVarChar, entry.module)
+        .input(`recordTable${i}`, sql.NVarChar, entry.recordTable)
+        .input(`recordId${i}`, sql.NVarChar, entry.recordId)
+        .input(`fieldName${i}`, sql.NVarChar, entry.fieldName || null)
+        .input(`oldValue${i}`, sql.NVarChar, entry.oldValue?.substring(0, 2000) || null)
+        .input(`newValue${i}`, sql.NVarChar, entry.newValue?.substring(0, 2000) || null)
+        .input(`summary${i}`, sql.NVarChar, entry.summary?.substring(0, 500) || null);
+      valueRows.push(
+        `(@userId${i}, @userEmail${i}, @userName${i}, @action${i}, @module${i}, @recordTable${i}, @recordId${i}, @fieldName${i}, @oldValue${i}, @newValue${i}, @summary${i})`,
+      );
+    });
+
+    await request.query(`
+      INSERT INTO fc_audit_log (user_id, user_email, user_name, action, module, record_table, record_id, field_name, old_value, new_value, summary)
+      VALUES ${valueRows.join(', ')}
+    `);
+  } catch {
+    // Audit logging should never block the main operation
+  }
 }

@@ -355,6 +355,41 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    // Cascade to the `vehicles` master so Command Center / Workshop / mobile stay
+    // consistent with Fleet Listing. Only the fields shared with vehicles are
+    // mirrored: cceOwner→cce_owner, backupCce→backup_owner, customer→customer_name,
+    // model→model. No-op if the vehicles row doesn't exist (don't error).
+    const VEHICLE_SYNC_COLS: Record<string, string> = {
+      cceOwner: 'cce_owner',
+      backupCce: 'backup_owner',
+      customer: 'customer_name',
+      model: 'model',
+    };
+    const vehicleSetClauses: string[] = [];
+    const vehicleSyncReq = pool.request();
+    let vsi = 0;
+    for (const [key, col] of Object.entries(VEHICLE_SYNC_COLS)) {
+      if (!Object.prototype.hasOwnProperty.call(fields, key)) continue;
+      const p = `v${vsi++}`;
+      vehicleSetClauses.push(`${col} = @${p}`);
+      const raw = fields[key] == null ? null : String(fields[key]).trim();
+      vehicleSyncReq.input(p, sql.NVarChar, raw === null || raw === '' ? null : raw);
+    }
+    if (vehicleSetClauses.length > 0) {
+      const vehicleNo = row.recordset[0]?.vehicle_no as string | undefined;
+      if (vehicleNo) {
+        try {
+          await vehicleSyncReq
+            .input('vehicleNo', sql.NVarChar, vehicleNo)
+            .query(
+              `UPDATE vehicles SET ${vehicleSetClauses.join(', ')}, updated_at = GETDATE() WHERE vehicle_number = @vehicleNo`,
+            );
+        } catch (err) {
+          console.error('Fleet → vehicles master sync failed:', err);
+        }
+      }
+    }
+
     return NextResponse.json({ success: true, data: row.recordset[0] });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });

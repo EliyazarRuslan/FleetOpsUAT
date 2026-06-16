@@ -48,6 +48,21 @@ export async function GET(request: NextRequest) {
     const search = url.searchParams.get('q')?.trim();
     const includeAll = url.searchParams.get('includeCompleted') === '1';
 
+    // Optional pagination. When no ?page is supplied we preserve the existing
+    // behaviour (newest 200 jobs) so the workshop page keeps loading all rows.
+    // When a page is supplied, OFFSET via Prisma skip/take. limit defaults to
+    // 50 and is capped at 200.
+    const pageParam = url.searchParams.get('page');
+    const limitParam = url.searchParams.get('limit');
+    const hasPaging = pageParam !== null || limitParam !== null;
+    const page = Math.max(1, Number.parseInt(pageParam ?? '1', 10) || 1);
+    const limit = Math.min(
+      200,
+      Math.max(1, Number.parseInt(limitParam ?? '50', 10) || 50),
+    );
+    const take = hasPaging ? limit : 200;
+    const skip = hasPaging ? (page - 1) * limit : 0;
+
     const where: Record<string, unknown> = {};
     if (status) where.status = status;
     else if (!includeAll) where.status = { notIn: ['COMPLETED', 'CANCELLED'] };
@@ -66,15 +81,19 @@ export async function GET(request: NextRequest) {
       ];
     }
 
-    const jobs = await db.workshopJob.findMany({
-      where,
-      orderBy: { checkedInAt: 'desc' },
-      take: 200,
-      include: {
-        vehicle: { select: { vehicleNumber: true, model: true, vehicleType: true, cceOwner: true } },
-        createdBy: { select: { fullName: true } },
-      },
-    });
+    const [jobs, total] = await Promise.all([
+      db.workshopJob.findMany({
+        where,
+        orderBy: { checkedInAt: 'desc' },
+        skip,
+        take,
+        include: {
+          vehicle: { select: { vehicleNumber: true, model: true, vehicleType: true, cceOwner: true } },
+          createdBy: { select: { fullName: true } },
+        },
+      }),
+      db.workshopJob.count({ where }),
+    ]);
 
     // Compute days in workshop
     const now = Date.now();
@@ -83,7 +102,11 @@ export async function GET(request: NextRequest) {
       daysInWorkshop: Math.floor((now - j.checkedInAt.getTime()) / 86_400_000),
     }));
 
-    return NextResponse.json({ success: true, data });
+    return NextResponse.json({
+      success: true,
+      data,
+      meta: { total, page, limit: take, paginated: hasPaging },
+    });
   } catch {
     return NextResponse.json({ success: false, error: 'Failed to load workshop jobs' }, { status: 500 });
   }

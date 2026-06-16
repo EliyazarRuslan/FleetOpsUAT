@@ -1,11 +1,15 @@
 'use client';
 
 import { useRouter, usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import MobileNav from './MobileNav';
 import { NAV_ITEMS } from './nav-config';
 import { useOverlay } from '@/components/providers/OverlayProvider';
 import type { Role } from '@/types/auth';
+
+// Sorted once at module scope (longest href first) so title resolution is a
+// scan rather than a sort+scan on every render.
+const SORTED_NAV = NAV_ITEMS.toSorted((a, b) => b.href.length - a.href.length);
 
 interface HeaderProps {
   user: {
@@ -31,9 +35,10 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
 
   const toggleMenu = () => setActiveOverlay(menuOpen ? null : 'account');
   const closeMenu = () => setActiveOverlay(null);
-  const title = NAV_ITEMS
-    .toSorted((a, b) => b.href.length - a.href.length)
-    .find((item) => pathname.startsWith(item.href))?.label ?? 'FleetOps';
+  const title = useMemo(
+    () => SORTED_NAV.find((item) => pathname.startsWith(item.href))?.label ?? 'FleetOps',
+    [pathname],
+  );
 
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' });

@@ -368,6 +368,32 @@ function ExpandedDetail({ v, onSave }: { v: ReplacementVehicle; onSave: (id: str
   );
 }
 
+/** Client-side pagination controls — mirrors the GenericFleetTab footer. */
+function PaginationBar({
+  page, totalPages, pageSize, totalCount, onPrev, onNext,
+}: {
+  page: number;
+  totalPages: number;
+  pageSize: number;
+  totalCount: number;
+  onPrev: () => void;
+  onNext: () => void;
+}) {
+  if (totalPages <= 1) return null;
+  return (
+    <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-2">
+      <p className="text-xs text-neutral-500">
+        {((page - 1) * pageSize) + 1}–{Math.min(page * pageSize, totalCount)} of {totalCount.toLocaleString()}
+      </p>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={onPrev} disabled={page === 1} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Prev</button>
+        <span className="text-xs text-neutral-500">{page}/{totalPages}</span>
+        <button type="button" onClick={onNext} disabled={page >= totalPages} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Next</button>
+      </div>
+    </div>
+  );
+}
+
 /** Skeleton for the vehicles list — used across mobile/table viewports. */
 function LoadingSkeleton() {
   return (
@@ -475,12 +501,28 @@ function ReplacementPoolPageInner() {
   }, [assignVehicle, assignMutation, router]);
 
   const [sort, setSort] = useState<SortState | null>(null);
+  // Client-side pagination — keeps the DOM to one page (~50 rows) of heavy
+  // 14-cell rows instead of mounting the entire pool at once. Page is reset to
+  // 1 from the same handlers that change the result set (search/status/sort), so
+  // a narrowed list never strands the user on an out-of-range page — done in the
+  // handlers rather than an effect to avoid cascading-render setState-in-effect.
+  const PAGE_SIZE = 50;
+  const [page, setPage] = useState(1);
   const handleSort = useCallback((key: SortKey) => {
     setSort((prev) =>
       prev?.key === key
         ? prev.dir === 1 ? { key, dir: -1 } : null // asc → desc → off
         : { key, dir: 1 },
     );
+    setPage(1);
+  }, []);
+  const handleSearchChange = useCallback((value: string) => {
+    setSearch(value);
+    setPage(1);
+  }, []);
+  const handleStatusFilterChange = useCallback((value: string) => {
+    setStatusFilter(value);
+    setPage(1);
   }, []);
 
   const rawVehicles = data?.data;
@@ -491,6 +533,15 @@ function ReplacementPoolPageInner() {
   }, [rawVehicles, sort]);
   const stats = data?.stats ?? { total: 0, available: 0, replacementOut: 0, workshop: 0, reserved: 0, shortTerm: 0 };
   const statsLoading = isLoading && !data;
+
+  const totalPages = Math.max(1, Math.ceil(vehicles.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageVehicles = useMemo(
+    () => vehicles.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [vehicles, safePage],
+  );
+  const goPrev = useCallback(() => setPage((p) => Math.max(1, p - 1)), []);
+  const goNext = useCallback(() => setPage((p) => p + 1), []);
 
   return (
     <div className="space-y-4 animate-fade-in">
@@ -549,12 +600,12 @@ function ReplacementPoolPageInner() {
             type="text"
             placeholder="Search vehicle, model, customer, remarks..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => handleSearchChange(e.target.value)}
           />
         </div>
         <Select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => handleStatusFilterChange(e.target.value)}
           options={[
             { label: 'All statuses', value: '' },
             ...STATUS_OPTIONS.map((opt) => ({ label: opt, value: opt })),
@@ -605,7 +656,7 @@ function ReplacementPoolPageInner() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
-                {vehicles.map((v) => {
+                {pageVehicles.map((v) => {
                   const isExpanded = expandedId === v.id;
                   return (
                     <Fragment key={v.id}>
@@ -699,7 +750,7 @@ function ReplacementPoolPageInner() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
-                {vehicles.map((v) => {
+                {pageVehicles.map((v) => {
                   const isExpanded = expandedId === v.id;
                   return (
                     <Fragment key={v.id}>
@@ -770,7 +821,7 @@ function ReplacementPoolPageInner() {
 
           {/* Mobile cards — below md */}
           <div className="md:hidden divide-y divide-neutral-100">
-            {vehicles.map((v) => {
+            {pageVehicles.map((v) => {
               const isExpanded = expandedId === v.id;
               const isAssigning = assignMutation.isPending && assignMutation.variables?.id === v.id;
               const canAssign = Boolean(assignVehicle) && !v.replacementFor;
@@ -855,6 +906,15 @@ function ReplacementPoolPageInner() {
               );
             })}
           </div>
+
+          <PaginationBar
+            page={safePage}
+            totalPages={totalPages}
+            pageSize={PAGE_SIZE}
+            totalCount={vehicles.length}
+            onPrev={goPrev}
+            onNext={goNext}
+          />
         </div>
       )}
     </div>

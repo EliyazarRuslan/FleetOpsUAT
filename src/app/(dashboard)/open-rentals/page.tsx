@@ -79,6 +79,7 @@ export default function OpenRentalsPage() {
       return { success: true, data: merged };
     },
     refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
   });
 

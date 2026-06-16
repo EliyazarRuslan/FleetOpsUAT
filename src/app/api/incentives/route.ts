@@ -44,7 +44,10 @@ export async function GET(req: NextRequest) {
     dataReq.input('limit', sql.Int, limit);
 
     const result = await dataReq.query(`
-      SELECT i.*
+      SELECT i.id, i.user_id, i.user_name, i.incentive_type, i.wo_num,
+             i.recovery_id, i.amount, i.description, i.status, i.approved_by,
+             i.approved_at, i.paid_at, i.period_month, i.notes, i.created_by,
+             i.created_at
       FROM incentives i
       WHERE ${where}
       ORDER BY i.created_at DESC

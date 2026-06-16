@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
@@ -158,12 +158,18 @@ export default function VouchersPage() {
   }
 
   const total = listData?.meta?.total ?? vouchers.length;
-  const handleSend = (v: Voucher) => actionMutation.mutate({ id: v.id, action: 'send' });
-  const handleRedeem = (v: Voucher) => actionMutation.mutate({ id: v.id, action: 'redeem' });
-  const openVoid = (v: Voucher) => {
+  const handleSend = useCallback(
+    (v: Voucher) => actionMutation.mutate({ id: v.id, action: 'send' }),
+    [actionMutation],
+  );
+  const handleRedeem = useCallback(
+    (v: Voucher) => actionMutation.mutate({ id: v.id, action: 'redeem' }),
+    [actionMutation],
+  );
+  const openVoid = useCallback((v: Voucher) => {
     setVoidTarget({ id: v.id, ref: v.voucher_ref });
     setVoidReason('');
-  };
+  }, []);
 
   return (
     <div className="space-y-5 animate-fade-in page-container-fluid">

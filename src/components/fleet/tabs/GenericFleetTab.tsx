@@ -311,7 +311,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [page, setPage] = useState(1);
   const [showCreate, setShowCreate] = useState(false);
-  const PAGE_SIZE = 200;
+  const PAGE_SIZE = 50;
 
   const handleSort = useCallback((key: string) => {
     if (sortKey === key) {
@@ -359,36 +359,44 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
 
   useUnsavedGuard(isDirty);
 
-  const allItems: Record<string, unknown>[] = data?.data ?? [];
+  const allItems: Record<string, unknown>[] = useMemo(() => data?.data ?? [], [data]);
 
   // Filter by search
-  const filtered = search.trim()
-    ? allItems.filter((item) =>
-        columns.some((col) => {
-          const v = item[col.key];
-          return v && String(v).toLowerCase().includes(search.toLowerCase());
-        }),
-      )
-    : allItems;
+  const filtered = useMemo(
+    () =>
+      search.trim()
+        ? allItems.filter((item) =>
+            columns.some((col) => {
+              const v = item[col.key];
+              return v && String(v).toLowerCase().includes(search.toLowerCase());
+            }),
+          )
+        : allItems,
+    [allItems, search, columns],
+  );
 
   // Client-side sort (numeric when both values parse as numbers, else locale string)
-  const sorted = sortKey
-    ? filtered.toSorted((a, b) => {
-        const av = a[sortKey];
-        const bv = b[sortKey];
-        const ae = av == null || av === '';
-        const be = bv == null || bv === '';
-        if (ae && be) return 0;
-        if (ae) return 1; // empties last
-        if (be) return -1;
-        const an = Number(av);
-        const bn = Number(bv);
-        const cmp = !isNaN(an) && !isNaN(bn)
-          ? an - bn
-          : String(av).localeCompare(String(bv), undefined, { numeric: true, sensitivity: 'base' });
-        return sortDir === 'asc' ? cmp : -cmp;
-      })
-    : filtered;
+  const sorted = useMemo(
+    () =>
+      sortKey
+        ? filtered.toSorted((a, b) => {
+            const av = a[sortKey];
+            const bv = b[sortKey];
+            const ae = av == null || av === '';
+            const be = bv == null || bv === '';
+            if (ae && be) return 0;
+            if (ae) return 1; // empties last
+            if (be) return -1;
+            const an = Number(av);
+            const bn = Number(bv);
+            const cmp = !isNaN(an) && !isNaN(bn)
+              ? an - bn
+              : String(av).localeCompare(String(bv), undefined, { numeric: true, sensitivity: 'base' });
+            return sortDir === 'asc' ? cmp : -cmp;
+          })
+        : filtered,
+    [filtered, sortKey, sortDir],
+  );
 
   // Paginate
   const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));

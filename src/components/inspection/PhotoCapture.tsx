@@ -44,7 +44,7 @@ function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: ()
         role="presentation"
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- runtime user-uploaded photo from arbitrary storage URL; not optimizable via next/image */}
-        <img src={src} alt={alt} className="max-w-full max-h-[90vh] rounded-lg object-contain" />
+        <img src={src} alt={alt} loading="lazy" decoding="async" className="max-w-full max-h-[90vh] rounded-lg object-contain" />
         <p className="text-center text-white/70 text-sm mt-2">{alt}</p>
       </div>
     </div>

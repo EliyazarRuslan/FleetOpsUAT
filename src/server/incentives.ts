@@ -110,6 +110,46 @@ function mapLedgerRow(row: any): IncentiveLedgerRow {
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
+/**
+ * In-memory cache of active incentive rules for fast rate resolution on the
+ * job-completion hot path. fc_incentive_rules is tiny and rarely changes, so we
+ * load it once and reuse it for a short TTL. Invalidated on every rule upsert.
+ *
+ * Keyed by `${jobType}|${role}` → amount; only active=1 rules are stored.
+ */
+let activeRateCache: { rates: Map<string, number>; at: number } | null = null;
+const RULES_CACHE_MS = 5 * 60_000; // 5 minutes
+
+function invalidateRateCache(): void {
+  activeRateCache = null;
+}
+
+/** Load all active rules into a (jobType|role → amount) map. */
+async function loadActiveRates(): Promise<Map<string, number>> {
+  const pool = await getPool();
+  const result = await pool.request().query(`
+    SELECT job_type, role, amount
+    FROM fc_incentive_rules
+    WHERE active = 1
+  `);
+  const rates = new Map<string, number>();
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  for (const row of result.recordset as any[]) {
+    rates.set(`${row.job_type}|${row.role}`, Number(row.amount));
+  }
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+  return rates;
+}
+
+async function getActiveRates(): Promise<Map<string, number>> {
+  if (activeRateCache && Date.now() - activeRateCache.at < RULES_CACHE_MS) {
+    return activeRateCache.rates;
+  }
+  const rates = await loadActiveRates();
+  activeRateCache = { rates, at: Date.now() };
+  return rates;
+}
+
 /** All incentive rules, ordered by job type then role. */
 export async function listIncentiveRules(): Promise<IncentiveRule[]> {
   const pool = await getPool();
@@ -149,28 +189,25 @@ export async function upsertIncentiveRule(
         INSERT (job_type, role, amount, label, active, updated_by_user_id, updated_at, created_at)
         VALUES (@jobType, @role, @amount, @label, @active, @updatedBy, SYSDATETIME(), SYSDATETIME());
     `);
+  // Rules changed — drop the cached rate map so resolveRate reloads on next use.
+  invalidateRateCache();
 }
 
 /**
  * Resolve the active rate for a (jobType, role): exact match first, then the
  * (jobType, 'ANY') fallback, else 0. Only active=1 rules count.
+ *
+ * Reads from the in-memory active-rules cache (load-once with a 5min TTL,
+ * invalidated on upsert) — no per-completion DB round-trip on the hot path.
  */
 export async function resolveRate(jobType: string, role: string): Promise<number> {
-  const pool = await getPool();
-  const result = await pool
-    .request()
-    .input('jobType', sql.VarChar(40), jobType)
-    .input('role', sql.VarChar(40), role)
-    .query(`
-      SELECT TOP 1 amount
-      FROM fc_incentive_rules
-      WHERE job_type = @jobType
-        AND active = 1
-        AND role IN (@role, 'ANY')
-      ORDER BY CASE WHEN role = @role THEN 0 ELSE 1 END
-    `);
-  if (result.recordset.length === 0) return 0;
-  return Number(result.recordset[0].amount);
+  const rates = await getActiveRates();
+  // Exact (jobType, role) match wins; otherwise fall back to (jobType, 'ANY').
+  const exact = rates.get(`${jobType}|${role}`);
+  if (exact !== undefined) return exact;
+  const fallback = rates.get(`${jobType}|ANY`);
+  if (fallback !== undefined) return fallback;
+  return 0;
 }
 
 interface AccrualArgs {
@@ -240,11 +277,20 @@ export async function createIncentiveForJob(
   return accrueIncentiveForJob({ jobId, jobType, completerName: driverName });
 }
 
-/** Ledger rows, newest first, filtered by status/period/user/jobType. */
-export async function listLedger(filters: LedgerFilters = {}): Promise<IncentiveLedgerRow[]> {
+/**
+ * Ledger rows, newest first, filtered by status/period/user/jobType.
+ * Capped at `limit` rows (default 200) to keep the result bounded.
+ */
+export async function listLedger(
+  filters: LedgerFilters = {},
+  limit = 200,
+): Promise<IncentiveLedgerRow[]> {
   const pool = await getPool();
   const request = pool.request();
   const conditions: string[] = [];
+  // Clamp to a sane positive integer; FETCH NEXT requires a non-negative value.
+  const safeLimit = Math.max(1, Math.floor(Number.isFinite(limit) ? limit : 200));
+  request.input('limit', sql.Int, safeLimit);
 
   if (filters.status) {
     request.input('status', sql.VarChar(32), filters.status);
@@ -270,6 +316,7 @@ export async function listLedger(filters: LedgerFilters = {}): Promise<Incentive
     FROM fc_incentives
     ${where}
     ORDER BY created_at DESC, id DESC
+    OFFSET 0 ROWS FETCH NEXT @limit ROWS ONLY
   `);
   return result.recordset.map(mapLedgerRow);
 }
@@ -284,33 +331,36 @@ export async function getIncentiveSummary(periodMonth?: string): Promise<Incenti
     return request;
   };
 
-  const byPersonResult = await withPeriod(pool.request()).query(`
-    SELECT driver_name, user_id,
-           SUM(amount) AS total, COUNT(*) AS cnt
-    FROM fc_incentives
-    ${periodFilter}
-    GROUP BY driver_name, user_id
-    ORDER BY total DESC
-  `);
-
-  const byTypeResult = await withPeriod(pool.request()).query(`
-    SELECT job_type, SUM(amount) AS total, COUNT(*) AS cnt
-    FROM fc_incentives
-    ${periodFilter}
-    GROUP BY job_type
-    ORDER BY total DESC
-  `);
-
-  const totalsResult = await withPeriod(pool.request()).query(`
-    SELECT
-      ISNULL(SUM(amount), 0) AS total,
-      COUNT(*) AS cnt,
-      ISNULL(SUM(CASE WHEN status = 'PENDING' THEN amount ELSE 0 END), 0) AS pending,
-      ISNULL(SUM(CASE WHEN status = 'APPROVED' THEN amount ELSE 0 END), 0) AS approved,
-      ISNULL(SUM(CASE WHEN status = 'PAID' THEN amount ELSE 0 END), 0) AS paid
-    FROM fc_incentives
-    ${periodFilter}
-  `);
+  // Run the three aggregations in parallel — they are independent reads at
+  // different grains (per-person, per-type, grand totals) and all apply the
+  // same optional periodMonth filter via withPeriod().
+  const [byPersonResult, byTypeResult, totalsResult] = await Promise.all([
+    withPeriod(pool.request()).query(`
+      SELECT driver_name, user_id,
+             SUM(amount) AS total, COUNT(*) AS cnt
+      FROM fc_incentives
+      ${periodFilter}
+      GROUP BY driver_name, user_id
+      ORDER BY total DESC
+    `),
+    withPeriod(pool.request()).query(`
+      SELECT job_type, SUM(amount) AS total, COUNT(*) AS cnt
+      FROM fc_incentives
+      ${periodFilter}
+      GROUP BY job_type
+      ORDER BY total DESC
+    `),
+    withPeriod(pool.request()).query(`
+      SELECT
+        ISNULL(SUM(amount), 0) AS total,
+        COUNT(*) AS cnt,
+        ISNULL(SUM(CASE WHEN status = 'PENDING' THEN amount ELSE 0 END), 0) AS pending,
+        ISNULL(SUM(CASE WHEN status = 'APPROVED' THEN amount ELSE 0 END), 0) AS approved,
+        ISNULL(SUM(CASE WHEN status = 'PAID' THEN amount ELSE 0 END), 0) AS paid
+      FROM fc_incentives
+      ${periodFilter}
+    `),
+  ]);
 
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const byPerson: IncentivePersonSummary[] = byPersonResult.recordset.map((row: any) => ({

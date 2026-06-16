@@ -49,9 +49,23 @@ export async function GET(request: NextRequest) {
         assignedToUser: { select: { fullName: true } },
         // Mobile-submitted breakdown/accident reports (info keyed on the device)
         // plus their evidence photos, so the recoveries card can surface them.
+        // Only the latest report is shown, and only the fields the UI reads —
+        // avoids over-fetching every report + all photos.
         breakdownReports: {
           orderBy: { submittedAt: 'desc' },
-          include: { photos: { select: { id: true, url: true }, orderBy: { createdAt: 'asc' } } },
+          take: 1,
+          select: {
+            callerName: true,
+            callerPhone: true,
+            breakdownDetails: true,
+            remarks: true,
+            workshop: true,
+            towingVendor: true,
+            towPhone: true,
+            jobType: true,
+            submittedAt: true,
+            photos: { select: { id: true, url: true }, take: 20 },
+          },
         },
       },
     });

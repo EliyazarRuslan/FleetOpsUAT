@@ -102,6 +102,22 @@ function parseDraft(raw: unknown): Record<string, unknown> | null {
   }
 }
 
+/**
+ * Explicit fc_detailing_jobs (alias `j`) column list consumed by
+ * mapDetailingRow. Replaces `SELECT *` so each mobile poll skips unused wide
+ * columns. `mobile_draft` (NVARCHAR(MAX)) is kept because mapDetailingRow reads
+ * it into `draft`. A LEFT JOIN onto fc_fleet_listing (alias `fl`) supplies the
+ * live replacement-vehicle model as `live_replacement_model`.
+ */
+const DETAILING_COLUMNS = `
+  j.id, j.job_date, j.date_of_actual_detail, j.detail_id, j.vehicle_number,
+  j.vehicle_model, j.address, j.job_type, j.job_pic, j.replacement_vehicle,
+  j.replacement_vehicle_model, j.job_time, j.time_slot, j.job_timing,
+  j.username, j.contact_number, j.company, j.job_scope, j.remarks,
+  j.photo_urls, j.mobile_draft, j.attended_by, j.pick_up_by, j.status,
+  j.completed_by, j.updated_at, j.reopen_status,
+  fl.model AS live_replacement_model`;
+
 /** Map an fc_detailing_jobs row to the DetailingCard DTO. */
 function mapDetailingRow(j: Record<string, unknown>): DetailingCard {
   const jobDate = j.job_date instanceof Date
@@ -123,7 +139,12 @@ function mapDetailingRow(j: Record<string, unknown>): DetailingCard {
     purposeOfDetail: (j.job_type as string) ?? null,
     jobPic: (j.job_pic as string) ?? null,
     replacementVehicle: (j.replacement_vehicle as string) ?? null,
-    replacementVehicleModel: (j.replacement_vehicle_model as string) ?? null,
+    // Prefer the LIVE fleet model (LEFT JOIN fc_fleet_listing on
+    // replacement_vehicle = vehicle_no) so a corrected fleet model reflects on
+    // mobile; fall back to the frozen snapshot when the join finds no row.
+    replacementVehicleModel:
+      ((j.live_replacement_model as string | null) ??
+        (j.replacement_vehicle_model as string | null)) ?? null,
     startTime: (j.job_time as string) ?? null,
     timeSlot: ((j.time_slot as string) ?? (j.job_timing as string)) ?? null,
     userName: (j.username as string) ?? null,
@@ -149,26 +170,38 @@ function mapDetailingRow(j: Record<string, unknown>): DetailingCard {
   };
 }
 
+// Per-IN-query parameter cap. Cards span two sources (Prisma breakdowns +
+// raw detailing), so jobRef enrichment cannot be folded cleanly into the
+// detailing SELECT; instead the IN(...) lookup is batched to stay well under
+// SQL Server's 2100-parameter ceiling and bound the query size per poll.
+const JOB_REF_BATCH_SIZE = 500;
+
 /** Stamp each card's jobRef from fc_runner_tokens (in place). */
 async function enrichJobRefs(
   pool: Awaited<ReturnType<typeof getReadPool>>,
   cards: AssignmentCard[],
 ): Promise<void> {
   if (cards.length === 0) return;
-  const tokenReq = pool.request();
-  const inParams = cards.map((c, i) => {
-    tokenReq.input(`id${i}`, sql.NVarChar(100), c.id);
-    return `@id${i}`;
-  });
-  const tokenResult = await tokenReq.query<{ job_id: string; job_ref: string }>(
-    `SELECT job_id, MAX(job_ref) AS job_ref
-     FROM fc_runner_tokens
-     WHERE job_id IN (${inParams.join(',')})
-     GROUP BY job_id`,
-  );
-  const refMap = new Map<string, string>(
-    tokenResult.recordset.map((r) => [r.job_id, r.job_ref]),
-  );
+
+  const refMap = new Map<string, string>();
+  for (let start = 0; start < cards.length; start += JOB_REF_BATCH_SIZE) {
+    const batch = cards.slice(start, start + JOB_REF_BATCH_SIZE);
+    const tokenReq = pool.request();
+    const inParams = batch.map((c, i) => {
+      tokenReq.input(`id${i}`, sql.NVarChar(100), c.id);
+      return `@id${i}`;
+    });
+    const tokenResult = await tokenReq.query<{ job_id: string; job_ref: string }>(
+      `SELECT job_id, MAX(job_ref) AS job_ref
+       FROM fc_runner_tokens
+       WHERE job_id IN (${inParams.join(',')})
+       GROUP BY job_id`,
+    );
+    for (const r of tokenResult.recordset) {
+      refMap.set(r.job_id, r.job_ref);
+    }
+  }
+
   for (const card of cards) {
     card.jobRef = refMap.get(card.id) ?? null;
   }
@@ -196,9 +229,11 @@ export async function GET(request: NextRequest) {
     if (completedOnly) {
       const pool = await getReadPool();
       const result = await pool.request().query(
-        `SELECT TOP 100 * FROM fc_detailing_jobs
-         WHERE status = 'COMPLETED'
-         ORDER BY updated_at DESC`,
+        `SELECT TOP 100 ${DETAILING_COLUMNS}
+         FROM fc_detailing_jobs j
+         LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
+         WHERE j.status = 'COMPLETED'
+         ORDER BY j.updated_at DESC`,
       );
       for (const j of result.recordset as Record<string, unknown>[]) {
         out.push(mapDetailingRow(j));
@@ -250,9 +285,11 @@ export async function GET(request: NextRequest) {
     // optional on the report endpoint, so dispatchId can be left blank.
     const pool = await getReadPool();
     const result = await pool.request().query(
-      `SELECT TOP 200 * FROM fc_detailing_jobs
-       WHERE (status IS NULL OR status <> 'COMPLETED')
-       ORDER BY job_date DESC`,
+      `SELECT TOP 200 ${DETAILING_COLUMNS}
+       FROM fc_detailing_jobs j
+       LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
+       WHERE (j.status IS NULL OR j.status <> 'COMPLETED')
+       ORDER BY j.job_date DESC`,
     );
 
     for (const j of result.recordset as Record<string, unknown>[]) {

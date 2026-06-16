@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
@@ -128,15 +128,15 @@ export default function CustomerChargesPage() {
     },
   });
 
-  const send = (c: CustomerCharge) => {
+  const send = useCallback((c: CustomerCharge) => {
     transition.mutate({ id: c.id, path: 'send', successMsg: `${c.charge_ref} sent` });
-  };
+  }, [transition]);
 
-  const markPaid = (c: CustomerCharge) => {
+  const markPaid = useCallback((c: CustomerCharge) => {
     transition.mutate({ id: c.id, path: 'paid', successMsg: `${c.charge_ref} marked paid` });
-  };
+  }, [transition]);
 
-  const submitReason = (reason: string) => {
+  const submitReason = useCallback((reason: string) => {
     if (!reasonTarget) return;
     const path = reasonTarget.action === 'WAIVE' ? 'waive' : 'dispute';
     transition.mutate({
@@ -145,7 +145,7 @@ export default function CustomerChargesPage() {
       body: { reason },
       successMsg: `${reasonTarget.charge.charge_ref} ${path === 'waive' ? 'waived' : 'disputed'}`,
     });
-  };
+  }, [reasonTarget, transition]);
 
   return (
     <div className="space-y-5 animate-fade-in page-container-fluid">

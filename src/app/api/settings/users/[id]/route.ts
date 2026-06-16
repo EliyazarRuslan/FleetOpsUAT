@@ -109,6 +109,26 @@ export async function PATCH(
         sets.push('full_name = @computed_full_name');
       }
     }
+    // Capture the OLD email + current role set before the UPDATE so the mobile
+    // sync below can (a) re-key an existing mobile_users row when the email
+    // changes (avoid orphaning) and (b) decide active state when only status
+    // changed (no roles in this request).
+    const preUpdate = await pool.request()
+      .input('id_pre', sql.Int, userId)
+      .query<{ email: string | null; role: string | null; roles: string | null }>(
+        'SELECT email, role, roles FROM users WHERE id = @id_pre',
+      );
+    const oldEmailLower = preUpdate.recordset[0]?.email
+      ? String(preUpdate.recordset[0].email).toLowerCase()
+      : null;
+    const existingRoles = ((): string[] => {
+      const row = preUpdate.recordset[0];
+      if (!row) return [];
+      const csv = (row.roles ?? '').trim();
+      if (csv) return csv.split(',').map((r) => r.trim()).filter(Boolean);
+      return row.role ? [row.role] : [];
+    })();
+
     if (parsed.data.email) {
       const emailLower = parsed.data.email.toLowerCase();
       // Duplicate email check
@@ -125,40 +145,75 @@ export async function PATCH(
 
     await req.query(`UPDATE users SET ${sets.join(', ')} WHERE id = @id`);
 
-    // If updated roles now include a field role, ensure a mobile app account exists.
-    // PATCH never carries a plaintext password, so reuse the web password_hash
-    // (both systems store bcryptjs hashes). Never fail the request on mobile sync errors.
+    // ── Mobile (mobile_users) sync ────────────────────────────────────────
+    // Keep the driver-facing mobile account consistent with the web user on
+    // every edit. PATCH never carries a plaintext password, so reuse the web
+    // password_hash (both systems store bcryptjs hashes). Never fail the
+    // request on mobile sync errors.
+    //
+    // Effective post-update role set: the roles in this request if provided,
+    // otherwise whatever the user already held (so a name/phone/status edit
+    // still routes correctly).
     const updatedRoles = parsed.data.roles ?? (parsed.data.role ? [parsed.data.role] : null);
-    if (updatedRoles && updatedRoles.some((r) => FIELD_ROLES.includes(r))) {
-      try {
-        const userRow = await pool.request()
-          .input('id_mobile', sql.Int, userId)
-          .query('SELECT email, full_name, phone, password_hash FROM users WHERE id = @id_mobile');
-        const webUser = userRow.recordset[0];
-        if (webUser?.email && webUser.password_hash) {
-          const mobileEmail = String(webUser.email).toLowerCase();
-          await db.mobileUser.upsert({
-            where: { email: mobileEmail },
-            // Keep the existing mobile passwordHash on update — PATCH carries no
-            // new password, and the mobile one may have been changed independently.
-            update: {
-              fullName: webUser.full_name || mobileEmail,
-              phone: webUser.phone ?? null,
-              active: true,
+    const effectiveRoles = updatedRoles ?? existingRoles;
+    const holdsFieldRole = effectiveRoles.some((r) => FIELD_ROLES.includes(r));
+    // Tri-state desired active flag derived only from an explicit status edit:
+    //   - status -> not active  => force mobile active=false (lock driver out)
+    //   - status -> active      => force mobile active=true (only if field role)
+    //   - no status change      => leave existing mobile active untouched
+    const desiredActive: boolean | null = parsed.data.status
+      ? parsed.data.status === 'active' && holdsFieldRole
+      : null;
+
+    try {
+      const userRow = await pool.request()
+        .input('id_mobile', sql.Int, userId)
+        .query<{ email: string | null; full_name: string | null; phone: string | null; password_hash: string | null }>(
+          'SELECT email, full_name, phone, password_hash FROM users WHERE id = @id_mobile',
+        );
+      const webUser = userRow.recordset[0];
+      const newEmail = webUser?.email ? String(webUser.email).toLowerCase() : null;
+
+      if (newEmail) {
+        // Locate the existing mobile row, preferring a match on the OLD email
+        // (handles an in-flight email change) then the new email.
+        const existingMobile =
+          (oldEmailLower
+            ? await db.mobileUser.findUnique({ where: { email: oldEmailLower } })
+            : null) ?? (await db.mobileUser.findUnique({ where: { email: newEmail } }));
+
+        if (existingMobile) {
+          // Row exists → always sync fullName/phone, re-key the email if it
+          // changed (so the old row is not orphaned), and apply the desired
+          // active flag when status changed.
+          await db.mobileUser.update({
+            where: { id: existingMobile.id },
+            data: {
+              email: newEmail,
+              fullName: webUser?.full_name || newEmail,
+              phone: webUser?.phone ?? null,
+              ...(desiredActive === null ? {} : { active: desiredActive }),
             },
-            create: {
-              email: mobileEmail,
+          });
+        } else if (holdsFieldRole && webUser?.password_hash) {
+          // No mobile row yet → create one only when the user holds a mobile/
+          // field role (preserves the original role-gated CREATE behavior).
+          await db.mobileUser.create({
+            data: {
+              email: newEmail,
               passwordHash: webUser.password_hash,
-              fullName: webUser.full_name || mobileEmail,
+              fullName: webUser.full_name || newEmail,
               phone: webUser.phone ?? null,
               role: 'FIELD_OFFICER',
-              active: true,
+              // A brand-new account follows the status edit when present,
+              // otherwise defaults to active.
+              active: desiredActive === null ? true : desiredActive,
             },
           });
         }
-      } catch (mobileError) {
-        console.error('[settings/users PATCH] mobile user sync failed (web user updated):', mobileError);
       }
+    } catch (mobileError) {
+      console.error('[settings/users PATCH] mobile user sync failed (web user updated):', mobileError);
     }
 
     return NextResponse.json({ success: true });

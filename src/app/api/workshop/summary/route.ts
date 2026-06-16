@@ -129,12 +129,13 @@ async function loadSummary(): Promise<SummaryPayload> {
       ORDER BY days_in DESC
     `),
     pool.request().query(`
-      SELECT v.vehicle_number, wj.next_workshop_job, wj.estimated_ready_at
+      SELECT TOP 50 v.vehicle_number, wj.next_workshop_job, wj.estimated_ready_at
       FROM workshop_jobs wj
       INNER JOIN vehicles v ON v.id = wj.vehicle_id
       WHERE wj.next_workshop_job IS NOT NULL
         AND wj.next_workshop_job <> ''
         AND wj.status NOT IN ('CANCELLED')
+      ORDER BY wj.estimated_ready_at ASC
     `),
   ]);
 

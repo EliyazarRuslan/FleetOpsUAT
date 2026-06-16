@@ -17,17 +17,19 @@ import type {
  * This endpoint is polled every 60s as a fallback and invalidated
  * in real-time via Socket.io events. Monitor latency closely;
  * all queries run in parallel via Promise.all.
+ *
+ * Responses are cached in-process for 30s (same pattern as
+ * /api/workshop/summary). The payload is not user-specific — all
+ * authenticated users see the same dashboard data — so a single
+ * module-level cache is safe.
  */
-export async function GET(request: NextRequest) {
-  try {
-    const user = await getUserFromRequest(request);
-    if (!user) {
-      return NextResponse.json(
-        { success: false, error: 'Not authenticated' },
-        { status: 401 },
-      );
-    }
 
+type CommandCenterPayload = Awaited<ReturnType<typeof loadData>>;
+
+let cache: { payload: CommandCenterPayload; at: number } | null = null;
+const CACHE_MS = 30_000;
+
+async function loadData() {
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const todayEnd = new Date(todayStart.getTime() + 86_400_000);
@@ -44,7 +46,6 @@ export async function GET(request: NextRequest) {
       recentEvents,
       fleetDisposition,
       servicingRecords,
-      pendingCceCases,
     ] = await Promise.all([
       // Replacement pool counts by status
       db.replacementAssignment.groupBy({
@@ -70,13 +71,14 @@ export async function GET(request: NextRequest) {
         },
       }),
 
-      // Breakdown desk: open cases with vehicle (also used for openBreakdowns hero)
+      // Breakdown desk: open cases with vehicle (also used for openBreakdowns hero
+      // AND for deriving pendingCceCases below — cceOwner is selected for that use)
       db.breakdownCase.findMany({
         where: { status: 'OPEN' },
         orderBy: { reportedAt: 'desc' },
         take: 50,
         include: {
-          vehicle: { select: { vehicleNumber: true } },
+          vehicle: { select: { vehicleNumber: true, cceOwner: true } },
         },
       }),
 
@@ -108,15 +110,11 @@ export async function GET(request: NextRequest) {
         where: { nextServiceDate: { not: null } },
         select: { nextServiceDate: true },
       }),
-
-      // Pending CCE: open breakdowns + workshop jobs needing CCE attention
-      db.breakdownCase.findMany({
-        where: { status: 'OPEN' },
-        select: { id: true, severity: true, summary: true, vehicleId: true, vehicle: { select: { vehicleNumber: true, cceOwner: true } } },
-        orderBy: { reportedAt: 'desc' },
-        take: 10,
-      }),
     ]);
+
+    // Pending CCE: derived from the already-fetched OPEN breakdownCases (same
+    // where + orderBy as before), top 10 — avoids a duplicate findMany round-trip.
+    const pendingCceCases = breakdownCases.slice(0, 10);
 
     // Derive counts from the already-fetched lists (avoids 2 extra DB round-trips)
     const jobCounts = todaysJobs.length;
@@ -244,10 +242,34 @@ export async function GET(request: NextRequest) {
       refreshedAt: now.toISOString(),
     };
 
-    // Cache for 5s — prevents duplicate hits on browser refresh.
-    // Socket events handle real-time invalidation on the client.
+    return data;
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: 'Not authenticated' },
+        { status: 401 },
+      );
+    }
+
+    // 30s in-process cache — payload is shared across all users. Avoids
+    // re-running the parallel query band on every poll. Socket events
+    // handle real-time invalidation on the client.
+    let payload: CommandCenterPayload;
+    if (cache && Date.now() - cache.at < CACHE_MS) {
+      payload = cache.payload;
+    } else {
+      payload = await loadData();
+      cache = { payload, at: Date.now() };
+    }
+
+    // Cache for 5s at the HTTP layer too — prevents duplicate hits on
+    // browser refresh.
     return NextResponse.json(
-      { success: true, data },
+      { success: true, data: payload },
       { headers: { 'Cache-Control': 'private, max-age=5' } },
     );
   } catch (error) {

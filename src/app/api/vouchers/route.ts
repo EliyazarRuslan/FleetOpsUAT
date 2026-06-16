@@ -134,20 +134,16 @@ export async function POST(request: NextRequest) {
 
     const pool = await getPool();
 
-    async function nextRef(): Promise<string> {
-      const countResult = await pool
-        .request()
-        .input('startOfDay', sql.DateTime2, startOfTodayIso())
-        .query('SELECT COUNT(*) AS c FROM fc_vouchers WHERE issued_at >= @startOfDay');
-      const seq = (countResult.recordset[0]?.c ?? 0) + 1;
-      return `V-${todayYmd()}-${String(seq).padStart(4, '0')}`;
-    }
-
-    async function insertOnce(voucherRef: string) {
+    // Atomic ref allocation: COUNT + INSERT in one statement under a locking hint
+    // so concurrent issuers serialize on the day's row range instead of racing a
+    // read-modify-write. The voucher_ref format is built in SQL to match exactly
+    // `V-YYYYMMDD-0001` (prefix from todayYmd(), 4-digit zero-padded daily sequence).
+    async function insertOnce() {
       const id = cuid();
       const req = pool.request()
         .input('id', sql.NVarChar(100), id)
-        .input('voucher_ref', sql.NVarChar(50), voucherRef)
+        .input('ref_prefix', sql.NVarChar(20), `V-${todayYmd()}-`)
+        .input('startOfDay', sql.DateTime2, startOfTodayIso())
         .input('type', sql.NVarChar(32), data.type)
         .input('status', sql.NVarChar(32), 'ISSUED')
         .input('breakdown_id', sql.NVarChar(100), data.breakdownId ?? null)
@@ -167,23 +163,26 @@ export async function POST(request: NextRequest) {
           issued_at, notes, created_at, updated_at
         )
         OUTPUT INSERTED.*
-        VALUES (
-          @id, @voucher_ref, @type, @status, @breakdown_id, @job_id, @customer_code,
+        SELECT
+          @id,
+          @ref_prefix + RIGHT('0000' + CAST(COUNT(*) + 1 AS varchar(10)), 4),
+          @type, @status, @breakdown_id, @job_id, @customer_code,
           @customer_name, @vehicle_id, @amount, @valid_until, @issued_by_user_id,
           GETDATE(), @notes, GETDATE(), GETDATE()
-        )
+        FROM fc_vouchers WITH (UPDLOCK, HOLDLOCK)
+        WHERE issued_at >= @startOfDay
       `);
       return result.recordset[0];
     }
 
     let row;
     try {
-      row = await insertOnce(await nextRef());
+      row = await insertOnce();
     } catch (err) {
-      // UNIQUE collision on voucher_ref (race) — retry once with a freshly computed sequence
+      // UNIQUE collision on voucher_ref (race) — defense in depth: retry once
       const msg = err instanceof Error ? err.message : '';
       if (/UNIQUE|duplicate key|2627|2601/i.test(msg)) {
-        row = await insertOnce(await nextRef());
+        row = await insertOnce();
       } else {
         throw err;
       }

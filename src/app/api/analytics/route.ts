@@ -2,14 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool } from '@/lib/db';
 
-export async function GET(request: NextRequest) {
-  try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+// In-process cache (same pattern as /api/workshop/summary). The payload is
+// rebuilt at most once per CACHE_MS, so the 12 parallel aggregation queries —
+// including the full-scan COUNT(*) on vehicle_events — run once per window.
+let cache: { payload: Record<string, unknown>; at: number } | null = null;
+const CACHE_MS = 60_000;
 
-    const pool = await getReadPool();
+async function loadAnalytics(): Promise<Record<string, unknown>> {
+  const pool = await getReadPool();
 
-    const [
+  const [
       fleetCount,
       fabricCount,
       customerCount,
@@ -54,23 +56,35 @@ export async function GET(request: NextRequest) {
       `),
     ]);
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        totalVehicles: fleetCount.recordset[0]?.cnt || 0,
-        fabricVehicles: fabricCount.recordset[0]?.cnt || 0,
-        totalCustomers: customerCount.recordset[0]?.cnt || 0,
-        totalJobs: jobCount.recordset[0]?.cnt || 0,
-        totalDetailingJobs: detailingCount.recordset[0]?.cnt || 0,
-        totalEvents: eventCount.recordset[0]?.cnt || 0,
-        totalAccidents: accidentCount.recordset[0]?.cnt || 0,
-        vehiclesByType: vehiclesByType.recordset.map((r: Record<string, unknown>) => ({ type: r.type, count: r.cnt })),
-        statusBreakdown: statusBreakdown.recordset.map((r: Record<string, unknown>) => ({ code: r.code, count: r.cnt })),
-        servicingOverdue: servicingOverdue.recordset.map((r: Record<string, unknown>) => ({ level: r.level, count: r.cnt })),
-        jobsByType: jobsByType.recordset.map((r: Record<string, unknown>) => ({ type: r.type, count: r.cnt })),
-        jobsByStatus: jobsByStatus.recordset.map((r: Record<string, unknown>) => ({ status: r.status, count: r.cnt })),
-      },
-    });
+  return {
+    totalVehicles: fleetCount.recordset[0]?.cnt || 0,
+    fabricVehicles: fabricCount.recordset[0]?.cnt || 0,
+    totalCustomers: customerCount.recordset[0]?.cnt || 0,
+    totalJobs: jobCount.recordset[0]?.cnt || 0,
+    totalDetailingJobs: detailingCount.recordset[0]?.cnt || 0,
+    totalEvents: eventCount.recordset[0]?.cnt || 0,
+    totalAccidents: accidentCount.recordset[0]?.cnt || 0,
+    vehiclesByType: vehiclesByType.recordset.map((r: Record<string, unknown>) => ({ type: r.type, count: r.cnt })),
+    statusBreakdown: statusBreakdown.recordset.map((r: Record<string, unknown>) => ({ code: r.code, count: r.cnt })),
+    servicingOverdue: servicingOverdue.recordset.map((r: Record<string, unknown>) => ({ level: r.level, count: r.cnt })),
+    jobsByType: jobsByType.recordset.map((r: Record<string, unknown>) => ({ type: r.type, count: r.cnt })),
+    jobsByStatus: jobsByStatus.recordset.map((r: Record<string, unknown>) => ({ status: r.status, count: r.cnt })),
+  };
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    if (cache && Date.now() - cache.at < CACHE_MS) {
+      return NextResponse.json({ success: true, data: cache.payload });
+    }
+
+    const payload = await loadAnalytics();
+    cache = { payload, at: Date.now() };
+
+    return NextResponse.json({ success: true, data: payload });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }

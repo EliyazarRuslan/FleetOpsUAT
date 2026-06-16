@@ -105,6 +105,21 @@ export async function PATCH(request: NextRequest) {
           SET cce_customer = @cce, backup_cce = @backup, towing_vendor = @towing, tow_phone = @phone, updated_at = GETDATE()
           WHERE salesman = @sales
         `);
+
+      // Parallel cascade to the `vehicles` master so Command Center / Workshop /
+      // mobile see the same CCE owner / backup. Match the fleet-listing rows for
+      // this salesman by vehicle_no → vehicles.vehicle_number. No-op if none match.
+      await pool.request()
+        .input('sales', sql.NVarChar, updated.sales)
+        .input('cce', sql.NVarChar, updated.cce_customer || null)
+        .input('backup', sql.NVarChar, updated.backup_cce || null)
+        .query(`
+          UPDATE vehicles
+          SET cce_owner = @cce, backup_owner = @backup, updated_at = GETDATE()
+          WHERE vehicle_number IN (
+            SELECT vehicle_no FROM fc_fleet_listing WHERE salesman = @sales
+          )
+        `);
     }
 
     return NextResponse.json({ success: true, data: updated });

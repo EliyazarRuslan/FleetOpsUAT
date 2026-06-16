@@ -2,15 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool } from '@/lib/db';
 
-export async function GET(request: NextRequest) {
-  try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+// In-process cache (same pattern as /api/workshop/summary). This endpoint is
+// polled ~every 15s; the 15 parallel aggregation queries are rebuilt at most
+// once per CACHE_MS.
+let cache: { payload: Record<string, unknown>; at: number } | null = null;
+const CACHE_MS = 30_000;
 
-    const pool = await getReadPool();
+async function loadDashboard(): Promise<Record<string, unknown>> {
+  const pool = await getReadPool();
 
-    // Run all aggregation queries in parallel
-    const [
+  // Run all aggregation queries in parallel
+  const [
       totalVehicles,
       statusBreakdown,
       accidentStats,
@@ -225,13 +227,11 @@ export async function GET(request: NextRequest) {
     const avp = avpStats.recordset[0] || {};
     const recall = recallStats.recordset[0] || {};
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        totalVehicles: totalVehicles.recordset[0]?.total || 0,
-        assignedVehicles: totalVehicles.recordset[0]?.assigned || 0,
-        idleVehicles: totalVehicles.recordset[0]?.idle || 0,
-        kpis: {
+    return {
+      totalVehicles: totalVehicles.recordset[0]?.total || 0,
+      assignedVehicles: totalVehicles.recordset[0]?.assigned || 0,
+      idleVehicles: totalVehicles.recordset[0]?.idle || 0,
+      kpis: {
           accidents: { total: acc.total || 0, active: acc.active || 0, recoverable: acc.recoverable || 0, nonClaimable: acc.nonClaimable || 0, avgDaysInWs: Math.round(acc.avgDaysInWs || 0), longStay: acc.longStay || 0 },
           lta: { total: lta.total || 0, overdue: lta.overdue || 0, dueSoon: lta.dueSoon || 0, ok: lta.ok || 0 },
           servicing: { total: svc.total || 0, notDue: svc.notDue || 0, dueSoon: svc.dueSoon || 0, servicingDue: svc.servicingDue || 0, overdue: svc.overdue || 0 },
@@ -245,9 +245,23 @@ export async function GET(request: NextRequest) {
           replacementPool: poolData,
           cceWorkload: cceData,
         },
-        worklists,
-      },
-    });
+      worklists,
+    };
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    if (cache && Date.now() - cache.at < CACHE_MS) {
+      return NextResponse.json({ success: true, data: cache.payload });
+    }
+
+    const payload = await loadDashboard();
+    cache = { payload, at: Date.now() };
+
+    return NextResponse.json({ success: true, data: payload });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }

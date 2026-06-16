@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MapContainer, TileLayer, Polyline, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
@@ -30,6 +30,23 @@ const BAND_COLORS: Record<number, string> = {
   1: '#dc2626', 2: '#ef4444', 3: '#f59e0b', 4: '#fbbf24',
   5: '#a3e635', 6: '#4ade80', 7: '#22c55e', 8: '#16a34a',
 };
+
+interface BandPathOptions { color: string; weight: number; opacity: number }
+
+// Stable per-band path options — same reference every render so react-leaflet
+// doesn't re-style every Polyline on each poll. Congested links thick/opaque.
+const BAND_PATH_OPTIONS: Record<number, BandPathOptions> = Object.fromEntries(
+  Array.from({ length: 8 }, (_, idx) => {
+    const band = idx + 1;
+    return [band, {
+      color: BAND_COLORS[band],
+      weight: band <= 2 ? 5 : band <= 4 ? 4 : 2.5,
+      opacity: band <= 4 ? 0.9 : 0.55,
+    }];
+  }),
+);
+
+const FALLBACK_PATH_OPTIONS: BandPathOptions = { color: '#9ca3af', weight: 2.5, opacity: 0.55 };
 
 const INCIDENT_EMOJI: Record<string, string> = {
   'Accident': '💥',
@@ -111,6 +128,7 @@ export default function TrafficLiveMap() {
       return json.data as LivePayload;
     },
     refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
     staleTime: 55_000,
   });
 
@@ -123,8 +141,9 @@ export default function TrafficLiveMap() {
       if (!res.ok || !json.success) throw new Error(json.error ?? 'Failed');
       return json.data as FleetPayload;
     },
-    refetchInterval: 30_000,
-    staleTime: 25_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    staleTime: 55_000,
   });
 
   // Congested links drawn last (on top); smooth roads thin, jams thick.
@@ -133,8 +152,28 @@ export default function TrafficLiveMap() {
     [data?.speedBands],
   );
 
-  const toggle = (key: LayerKey) =>
+  // Precompute fleet markers (incl. their L.DivIcon) so icons aren't recreated
+  // on every render — only when the fleet feed or its timestamp actually changes.
+  const fleetMarkers = useMemo(
+    () =>
+      (fleetData?.live ?? []).map((f, i) => {
+        const stale = fleetUpdatedAt - new Date(f.at).getTime() > STALE_AFTER_MS;
+        return {
+          key: `fleet-${f.userName}-${f.at}-${i}`,
+          position: [f.lat, f.lon] as [number, number],
+          icon: fleetIcon(f.vehicle, stale),
+          userName: f.userName,
+          vehicle: f.vehicle,
+          jobId: f.jobId,
+          ageMin: minutesAgo(f.at, fleetUpdatedAt),
+        };
+      }),
+    [fleetData?.live, fleetUpdatedAt],
+  );
+
+  const toggle = useCallback((key: LayerKey) => {
     setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, []);
 
   return (
     <div className="card overflow-hidden p-0">
@@ -185,11 +224,7 @@ export default function TrafficLiveMap() {
             <Polyline
               key={i}
               positions={[[b.startLat, b.startLon], [b.endLat, b.endLon]]}
-              pathOptions={{
-                color: BAND_COLORS[b.band] ?? '#9ca3af',
-                weight: b.band <= 2 ? 5 : b.band <= 4 ? 4 : 2.5,
-                opacity: b.band <= 4 ? 0.9 : 0.55,
-              }}
+              pathOptions={BAND_PATH_OPTIONS[b.band] ?? FALLBACK_PATH_OPTIONS}
             />
           ))}
 
@@ -212,24 +247,16 @@ export default function TrafficLiveMap() {
             </Marker>
           ))}
 
-          {layers.fleet && (fleetData?.live ?? []).map((f, i) => {
-            const ageMin = minutesAgo(f.at, fleetUpdatedAt);
-            const stale = fleetUpdatedAt - new Date(f.at).getTime() > STALE_AFTER_MS;
-            return (
-              <Marker
-                key={`fleet-${f.userName}-${f.at}-${i}`}
-                position={[f.lat, f.lon]}
-                icon={fleetIcon(f.vehicle, stale)}
-              >
-                <Popup>
-                  <p className="text-xs font-bold">{f.userName}</p>
-                  {f.vehicle && <p className="text-xs">{f.vehicle}</p>}
-                  {f.jobId && <p className="text-xs text-neutral-500">Job {f.jobId}</p>}
-                  <p className="text-xs text-neutral-400">{ageMin === 0 ? 'just now' : `${ageMin} min ago`}</p>
-                </Popup>
-              </Marker>
-            );
-          })}
+          {layers.fleet && fleetMarkers.map((m) => (
+            <Marker key={m.key} position={m.position} icon={m.icon}>
+              <Popup>
+                <p className="text-xs font-bold">{m.userName}</p>
+                {m.vehicle && <p className="text-xs">{m.vehicle}</p>}
+                {m.jobId && <p className="text-xs text-neutral-500">Job {m.jobId}</p>}
+                <p className="text-xs text-neutral-400">{m.ageMin === 0 ? 'just now' : `${m.ageMin} min ago`}</p>
+              </Popup>
+            </Marker>
+          ))}
 
           {layers.heatmap && <HeatLayer points={fleetData?.heat ?? []} />}
 
