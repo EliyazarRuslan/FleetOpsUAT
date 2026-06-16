@@ -15,6 +15,7 @@ import { toast } from '@/components/ui/Toast';
 import ChargeFormModal from './_components/ChargeFormModal';
 import ReasonDialog from './_components/ReasonDialog';
 import ChargesTable from './_components/ChargesTable';
+import ClaimsTab from './_components/ClaimsTab';
 import {
   CATEGORY_OPTIONS,
   STATUS_OPTIONS,
@@ -39,6 +40,8 @@ export default function CustomerChargesPage() {
   const [customerCode, setCustomerCode] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+
+  const [activeTab, setActiveTab] = useState<'charges' | 'claims'>('charges');
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<CustomerCharge | null>(null);
@@ -157,6 +160,19 @@ export default function CustomerChargesPage() {
         }
       />
 
+      <div role="tablist" aria-label="Customer charges sections" className="flex gap-1 border-b border-neutral-200">
+        <TabButton active={activeTab === 'charges'} onClick={() => setActiveTab('charges')}>
+          Charges
+        </TabButton>
+        <TabButton active={activeTab === 'claims'} onClick={() => setActiveTab('claims')}>
+          Field Claims
+        </TabButton>
+      </div>
+
+      {activeTab === 'claims' ? (
+        <ClaimsTab />
+      ) : (
+        <>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard
           title="Drafts"
@@ -287,6 +303,26 @@ export default function CustomerChargesPage() {
         onClose={() => setReasonTarget(null)}
         onSubmit={submitReason}
       />
+        </>
+      )}
     </div>
+  );
+}
+
+function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={`interactive -mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
+        active
+          ? 'border-[var(--color-primary)] text-[var(--color-neutral-800)]'
+          : 'border-transparent text-neutral-500 hover:text-neutral-700'
+      }`}
+    >
+      {children}
+    </button>
   );
 }

@@ -5,6 +5,7 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
 import { mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
+import { accrueIncentiveForJob } from '@/server/incentives';
 
 /**
  * POST /api/mobile/detailing-reports
@@ -320,6 +321,20 @@ export async function POST(request: NextRequest) {
           SET status = 'COMPLETED', completed_by = @completed_by, updated_at = GETDATE()
           WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS'))
         `);
+
+      // Best-effort incentive accrual for the completing CCR. Never throws, but
+      // guard anyway so a failure here can't break the detailing completion.
+      try {
+        await accrueIncentiveForJob({
+          jobType: 'DETAILING',
+          jobId: data.detailingJobId,
+          completerName: mobileUser.fullName || mobileUser.email,
+          role: 'ccr',
+          sourceRef: data.detailingJobId,
+        }).catch(() => {});
+      } catch {
+        // swallow — accrual is non-critical
+      }
 
       // If the report carries any claim or trip-allowance signal, create a
       // PENDING entry in fc_runner_submissions so it surfaces under

@@ -168,6 +168,21 @@ export interface VoucherDto {
   notes?: string | null;
 }
 
+// ── Customer Claims (GET /api/mobile/customer-claims) ─────────────────────────
+
+/** A single customer claim raised by this mobile user. */
+export interface CustomerClaimDto {
+  id: string;
+  claimRef: string;
+  category: 'ERP' | 'PARKING' | 'PETROL' | 'DAMAGES';
+  amount: number;
+  description?: string | null;
+  status: string;
+  createdAt: string | null;
+  /** App-relative `/uploads/` photo paths attached to the claim. */
+  photoUrls?: string[];
+}
+
 // ── Customer Charges ───────────────────────────────────────────────────────────
 
 export interface CustomerChargeDto {

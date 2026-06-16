@@ -15,6 +15,8 @@ import Field from '@/components/ui/Field';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import RunnerClaimsTab from '@/components/incentives/RunnerClaimsTab';
 import BreakdownClaimsTab from '@/components/incentives/BreakdownClaimsTab';
+import LedgerTab from '@/components/incentives/LedgerTab';
+import IncentiveSummaryTab from '@/components/incentives/IncentiveSummaryTab';
 
 interface Incentive {
   id: number;
@@ -38,7 +40,7 @@ interface Incentive {
 const STATUSES = ['pending_cce', 'approved', 'rejected', 'paid'];
 const INCENTIVE_TYPES = ['ccr', 'recovery', 'performance', 'other'];
 
-type Tab = 'runner_claims' | 'breakdown_claims';
+type Tab = 'runner_claims' | 'breakdown_claims' | 'ledger' | 'summary';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- tab-host page; each tab is already a separate component; parent owns tab routing + shared filters
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed tab/data/filter/UI concerns; each tab's state is independent
@@ -264,7 +266,13 @@ export default function IncentivesPage() {
         eyebrow="Finance"
         title="Incentives"
         description={
-          activeTab === 'runner_claims' ? 'CCR claim approvals' : 'SRT claim approvals'
+          activeTab === 'runner_claims'
+            ? 'CCR claim approvals'
+            : activeTab === 'breakdown_claims'
+              ? 'SRT claim approvals'
+              : activeTab === 'ledger'
+                ? 'Accrued incentive ledger'
+                : 'Incentive payout summary'
         }
         actions={null}
       />
@@ -276,13 +284,18 @@ export default function IncentivesPage() {
         <TabButton active={activeTab === 'breakdown_claims'} onClick={() => setActiveTab('breakdown_claims')}>
           SRT Claims
         </TabButton>
+        <TabButton active={activeTab === 'ledger'} onClick={() => setActiveTab('ledger')}>
+          Ledger
+        </TabButton>
+        <TabButton active={activeTab === 'summary'} onClick={() => setActiveTab('summary')}>
+          Summary
+        </TabButton>
       </div>
 
-      {activeTab === 'runner_claims' ? (
-        <RunnerClaimsTab />
-      ) : (
-        <BreakdownClaimsTab />
-      )}
+      {activeTab === 'runner_claims' && <RunnerClaimsTab />}
+      {activeTab === 'breakdown_claims' && <BreakdownClaimsTab />}
+      {activeTab === 'ledger' && <LedgerTab />}
+      {activeTab === 'summary' && <IncentiveSummaryTab />}
     </div>
   );
 }

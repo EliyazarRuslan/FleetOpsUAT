@@ -15,6 +15,7 @@ import CceUsersSection from './_components/CceUsersSection';
 import SalespersonsSection from './_components/SalespersonsSection';
 import ApprovalsSection from './_components/ApprovalsSection';
 import WorkflowsSection from './_components/workflows/WorkflowsSection';
+import IncentiveRulesSection from './_components/IncentiveRulesSection';
 import FieldPermissionsSection from './_components/FieldPermissionsSection';
 import AuditLogSection from './_components/AuditLogSection';
 
@@ -36,6 +37,7 @@ const SETTINGS_NAV: SettingsNavItem[] = [
   { id: 'salespersons', label: 'Salespersons', icon: 'M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z', role: 'super_admin' },
   { id: 'approvals', label: 'Approvals', icon: 'M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z', role: 'super_admin' },
   { id: 'workflows', label: 'Workflows', icon: 'M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5M9 11.25v1.5M12 9v3.75m3-6v6', role: 'super_admin' },
+  { id: 'incentive-rules', label: 'Incentive Rules', icon: 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0zM9.75 9.75a2.25 2.25 0 104.5 0 2.25 2.25 0 00-4.5 0z', role: 'super_admin' },
   { id: 'field-permissions', label: 'Field Permissions', icon: 'M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z' },
   { id: 'audit-log', label: 'Audit Log', icon: 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z' },
 ];
@@ -186,6 +188,7 @@ export default function SettingsPage() {
         {activeSection === 'salespersons' && currentRoles.includes('super_admin') && <SalespersonsSection />}
         {activeSection === 'approvals' && currentRoles.includes('super_admin') && <ApprovalsSection />}
         {activeSection === 'workflows' && currentRoles.includes('super_admin') && <WorkflowsSection />}
+        {activeSection === 'incentive-rules' && currentRoles.includes('super_admin') && <IncentiveRulesSection />}
         {activeSection === 'field-permissions' && <FieldPermissionsSection />}
         {activeSection === 'audit-log' && <AuditLogSection />}
       </div>

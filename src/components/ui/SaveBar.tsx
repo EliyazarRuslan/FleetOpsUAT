@@ -11,30 +11,39 @@ interface SaveBarProps {
 }
 
 /**
- * Sticky page-level save affordance for staged-edit surfaces. Pinned to the TOP
- * of the surface so the Save control sits by the page header. Always present so
- * the page reads as "edit then Save". Save is disabled while clean; Discard and
- * the unsaved-count only appear once there are pending edits.
+ * Floating save affordance for staged-edit surfaces. Hidden while clean so it
+ * does not interrupt dense pages; appears near the viewport edge once edits are
+ * pending and stays visible while the save request is in flight.
  */
 export default function SaveBar({ count, saving, onSave, onDiscard }: SaveBarProps) {
   const dirty = count > 0;
 
+  if (!dirty && !saving) return null;
+
   return (
-    <div className="sticky top-0 z-30 flex items-center justify-end gap-3 border-b border-neutral-200 bg-white/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-white/80">
-      {dirty && (
-        <span className="mr-auto inline-flex items-center gap-1.5 text-xs font-medium text-amber-700">
-          <span className="size-1.5 rounded-full bg-amber-500" aria-hidden />
-          {count} unsaved change{count === 1 ? '' : 's'}
+    <div
+      className="animate-slide-up fixed left-4 right-4 z-40 flex items-center justify-between gap-3 rounded-2xl border border-[var(--color-primary)]/30 bg-white/95 px-3 py-3 shadow-[0_18px_45px_rgba(28,28,30,0.16)] backdrop-blur supports-[backdrop-filter]:bg-white/85 sm:left-auto sm:right-20 sm:min-w-[24rem] sm:px-4"
+      style={{
+        bottom: 'calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px))',
+      }}
+      role="status"
+    >
+      <span className="inline-flex min-w-0 items-center gap-2 text-xs font-semibold text-[var(--color-primary-accessible)]">
+        <span className="size-2 shrink-0 rounded-full bg-[var(--color-primary)] shadow-[0_0_0_4px_rgba(245,166,35,0.16)]" aria-hidden="true" />
+        <span className="truncate">
+          {saving
+            ? 'Saving changes...'
+            : `${count} unsaved change${count === 1 ? '' : 's'}`}
         </span>
-      )}
-      {dirty && (
+      </span>
+      <div className="flex shrink-0 items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onDiscard} disabled={saving}>
           Discard
         </Button>
-      )}
-      <Button size="sm" onClick={onSave} disabled={!dirty} loading={saving}>
-        Save{dirty ? ` (${count})` : ''}
-      </Button>
+        <Button size="sm" onClick={onSave} disabled={!dirty} loading={saving}>
+          Save{dirty ? ` (${count})` : ''}
+        </Button>
+      </div>
     </div>
   );
 }

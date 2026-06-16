@@ -4,6 +4,7 @@ import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
 import { recordGeocodedPing } from '@/server/geocode';
+import { accrueIncentiveForJob } from '@/server/incentives';
 
 /**
  * Optional ISO date string — we accept "YYYY-MM-DD" or full ISO and coerce
@@ -329,6 +330,20 @@ export async function POST(request: NextRequest) {
           '[mobile-breakdown-reports] auto-flow SRT claim insert failed:',
           claimErr,
         );
+      }
+
+      // Best-effort incentive accrual for the responding SRT. Never throws, but
+      // guard anyway so a failure here can't break the breakdown completion.
+      try {
+        await accrueIncentiveForJob({
+          jobType: 'BREAKDOWN_RESPONSE',
+          jobId: input.breakdownCaseId,
+          completerName: user.fullName || user.email,
+          role: 'srt',
+          sourceRef: input.breakdownCaseId,
+        }).catch(() => {});
+      } catch {
+        // swallow — accrual is non-critical
       }
     }
 

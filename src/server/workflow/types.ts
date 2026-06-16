@@ -7,7 +7,11 @@
  */
 
 /** Domain objects an approval process can be attached to. */
-export type WorkflowObjectType = 'QUOTATION' | 'DETAILING_REOPEN' | 'USER_REGISTRATION';
+export type WorkflowObjectType =
+  | 'QUOTATION'
+  | 'DETAILING_REOPEN'
+  | 'USER_REGISTRATION'
+  | 'CUSTOMER_BILL';
 
 /** Lifecycle status of a running instance. */
 export type WorkflowStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';

@@ -21,7 +21,7 @@ const CRUD_ROLES: Role[] = [
   'branch_manager',
 ];
 
-const SOURCE_TYPES = ['BREAKDOWN', 'JOB', 'QUOTATION'] as const;
+const SOURCE_TYPES = ['BREAKDOWN', 'JOB', 'QUOTATION', 'CLAIM'] as const;
 
 function newId(): string {
   return `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;

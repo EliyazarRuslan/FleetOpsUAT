@@ -16,6 +16,7 @@ import type { WorkflowObjectType, WorkflowStatus } from '../types';
 import { quotationProjector } from './quotation';
 import { detailingReopenProjector } from './detailingReopen';
 import { userRegistrationProjector } from './userRegistration';
+import { customerBillProjector } from './customerBill';
 
 /** Context handed to every projector hook. */
 export interface ProjectionContext {
@@ -45,6 +46,7 @@ const PROJECTORS: Record<WorkflowObjectType, Projector> = {
   QUOTATION: quotationProjector,
   DETAILING_REOPEN: detailingReopenProjector,
   USER_REGISTRATION: userRegistrationProjector,
+  CUSTOMER_BILL: customerBillProjector,
 };
 
 /** Resolve the projector for an object type (returns an empty projector if none). */

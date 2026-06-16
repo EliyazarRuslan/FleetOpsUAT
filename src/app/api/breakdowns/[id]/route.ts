@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
+import { accrueIncentiveForJob } from '@/server/incentives';
 import { z } from 'zod';
 
 const updateSchema = z.object({
@@ -130,6 +131,25 @@ export async function PATCH(
             eventSummary: `Breakdown resolved for case ${id}`,
           },
         });
+      }
+
+      // Best-effort incentive accrual for the recovery team on resolution.
+      // Credits the named recovery team (incoming override or the value already
+      // on the case). Skips when no team is recorded — nobody to credit. Never
+      // throws, but guard anyway so accrual can't break the resolution.
+      const recoveryCompleter = parsed.data.recoveryTeam ?? existing.recoveryTeam;
+      if (recoveryCompleter) {
+        try {
+          await accrueIncentiveForJob({
+            jobType: 'RECOVERY',
+            jobId: id,
+            completerName: recoveryCompleter,
+            role: 'recovery_team',
+            sourceRef: id,
+          }).catch(() => {});
+        } catch {
+          // swallow — accrual is non-critical
+        }
       }
     }
 

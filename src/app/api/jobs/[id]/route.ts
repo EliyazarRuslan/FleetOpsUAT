@@ -64,7 +64,12 @@ export async function PATCH(
       });
     }
 
-    // Auto-create incentive on completion
+    // Auto-create incentive on completion. createIncentiveForJob is the compat
+    // shim over accrueIncentiveForJob, so this now flows through the real
+    // incentive ledger. NOTE: this passes the generic job `jobType` with no
+    // explicit role (resolves against the (jobType,'ANY') rule); if these
+    // jobType values don't match a seeded fc_incentive_rules row the resolved
+    // rate is 0 and accrual is silently skipped — non-fatal by design.
     if (parsed.data.status === 'COMPLETED' && existing.coordinatorName) {
       await createIncentiveForJob(id, existing.coordinatorName, existing.jobType).catch(() => {});
     }
