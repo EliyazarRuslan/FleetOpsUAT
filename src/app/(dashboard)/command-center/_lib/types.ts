@@ -12,6 +12,8 @@ export interface DetailingJob {
   vehicleModel: string | null;
   replacementVehicle: string | null;
   replacementVehicleModel: string | null;
+  /** Explicit Yes/No decision: 'NONE' = no replacement needed; null = pending (when no vehicle assigned). */
+  replacementDecision?: string | null;
   backToBack: string | null;
   company: string | null;
   address: string | null;

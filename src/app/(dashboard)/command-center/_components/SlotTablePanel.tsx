@@ -254,20 +254,46 @@ export default function SlotTablePanel({
                             <FieldRow label="Replacement">
                               {s(j.replacementVehicle) ? (
                                 <span className="text-xs font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                              ) : j.replacementDecision === 'NONE' ? (
+                                <span className="inline-flex items-center gap-1.5">
+                                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-500">
+                                    No replacement
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSave(j.id, 'replacementDecision', '')}
+                                    className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-charcoal hover:underline"
+                                    aria-label={`Undo no-replacement decision for ${s(j.vehicleNumber) || 'job'}`}
+                                  >
+                                    undo
+                                  </button>
+                                </span>
                               ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setAssignTarget(s(j.vehicleNumber))}
-                                  disabled={!s(j.vehicleNumber)}
-                                  className="interactive inline-flex h-6 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
-                                  title="Assign replacement vehicle"
-                                  aria-label={`Assign replacement vehicle for ${s(j.vehicleNumber) || 'job'}`}
-                                >
-                                  <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                                  </svg>
-                                  Assign
-                                </button>
+                                <span className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setAssignTarget(s(j.vehicleNumber))}
+                                    disabled={!s(j.vehicleNumber)}
+                                    className="interactive inline-flex h-6 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+                                    title="Assign replacement vehicle"
+                                    aria-label={`Assign replacement vehicle for ${s(j.vehicleNumber) || 'job'}`}
+                                  >
+                                    <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                    </svg>
+                                    Assign
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSave(j.id, 'replacementDecision', 'NONE')}
+                                    disabled={!s(j.vehicleNumber)}
+                                    className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+                                    title="No replacement needed"
+                                    aria-label={`Mark no replacement needed for ${s(j.vehicleNumber) || 'job'}`}
+                                  >
+                                    No needed
+                                  </button>
+                                </span>
                               )}
                             </FieldRow>
                             <div className="col-span-2">
@@ -404,23 +430,50 @@ export default function SlotTablePanel({
                                       <span className="block text-xs text-neutral-500">{s(j.rplVehLocation)}</span>
                                     )}
                                   </>
+                                ) : j.replacementDecision === 'NONE' ? (
+                                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-500">
+                                    No replacement
+                                  </span>
                                 ) : (
                                   <span className="text-neutral-300">-</span>
                                 )}
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => setAssignTarget(s(j.vehicleNumber))}
-                                disabled={!s(j.vehicleNumber)}
-                                className="interactive inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
-                                title="Assign replacement vehicle"
-                                aria-label={`Assign replacement vehicle for ${s(j.vehicleNumber) || 'job'}`}
-                              >
-                                <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                                </svg>
-                                Assign
-                              </button>
+                              {s(j.replacementVehicle) ? null : j.replacementDecision === 'NONE' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSave(j.id, 'replacementDecision', '')}
+                                  className="interactive shrink-0 self-center text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-charcoal hover:underline"
+                                  aria-label={`Undo no-replacement decision for ${s(j.vehicleNumber) || 'job'}`}
+                                >
+                                  undo
+                                </button>
+                              ) : (
+                                <div className="flex shrink-0 items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setAssignTarget(s(j.vehicleNumber))}
+                                    disabled={!s(j.vehicleNumber)}
+                                    className="interactive inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+                                    title="Assign replacement vehicle"
+                                    aria-label={`Assign replacement vehicle for ${s(j.vehicleNumber) || 'job'}`}
+                                  >
+                                    <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                    </svg>
+                                    Assign
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSave(j.id, 'replacementDecision', 'NONE')}
+                                    disabled={!s(j.vehicleNumber)}
+                                    className="interactive inline-flex h-6 shrink-0 items-center rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+                                    title="No replacement needed"
+                                    aria-label={`Mark no replacement needed for ${s(j.vehicleNumber) || 'job'}`}
+                                  >
+                                    No needed
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           </td>
                           <td className="px-3 py-2.5">

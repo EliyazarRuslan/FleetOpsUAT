@@ -3,7 +3,7 @@ import { randomBytes } from 'crypto';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
-import { filterEditableFields } from '@/server/fieldPermissions';
+import { filterEditableFields, canEditField } from '@/server/fieldPermissions';
 import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
 import { pushDetailingAdded } from '@/server/events';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
@@ -60,6 +60,7 @@ export async function GET(request: NextRequest) {
         jobPic: r.job_pic, username: r.username, contactNumber: r.contact_number,
         vehicleNumber: r.vehicle_number, vehicleModel: r.vehicle_model,
         replacementVehicle: r.replacement_vehicle, replacementVehicleModel: r.replacement_vehicle_model,
+        replacementDecision: r.replacement_decision ?? null,
         backToBack: r.back_to_back, company: r.company, address: r.address,
         jobTime: r.job_time, jobScope: r.job_scope, sendToWorkshop: r.send_to_workshop,
         pickUpBy: r.pick_up_by, retBy: r.ret_by, remarks: r.remarks,
@@ -124,10 +125,27 @@ export async function PATCH(request: NextRequest) {
     const { id, ...rawFields } = body;
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
 
+    // The replacement Yes/No decision is an operational action — gated on the
+    // same right as assigning a replacement vehicle, not a generic data-field
+    // edit. Pull it out before the editable-field filter (which is deny-by-
+    // default and would otherwise 403 every non-super_admin).
+    const hasReplacementDecision = Object.prototype.hasOwnProperty.call(rawFields, 'replacementDecision');
+    const replacementDecisionVal = hasReplacementDecision ? rawFields.replacementDecision : undefined;
+    delete rawFields.replacementDecision;
+
     // Filter fields by role permissions
     const { allowed: fields, denied } = await filterEditableFields(user.role, 'detailing', rawFields, EDITABLE_FIELDS);
-    if (denied.length > 0 && Object.keys(fields).length === 0) {
+    if (denied.length > 0 && Object.keys(fields).length === 0 && !hasReplacementDecision) {
       return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
+    }
+
+    let decisionAllowed = false;
+    if (hasReplacementDecision) {
+      decisionAllowed =
+        user.role === 'super_admin' || (await canEditField(user.role, 'detailing', 'replacementVehicle'));
+      if (!decisionAllowed && Object.keys(fields).length === 0) {
+        return NextResponse.json({ success: false, error: 'No permission to set replacement decision' }, { status: 403 });
+      }
     }
 
     const pool = await getPool();
@@ -162,6 +180,14 @@ export async function PATCH(request: NextRequest) {
       const p = `p${pi++}`;
       setClauses.push(`${col} = @${p}`);
       req.input(p, sql.NVarChar, value == null ? null : String(value));
+    }
+
+    // Replacement decision: 'NONE' = no replacement needed; '' / null = clear (back to pending).
+    if (hasReplacementDecision && decisionAllowed) {
+      const p = `p${pi++}`;
+      setClauses.push(`replacement_decision = @${p}`);
+      const v = replacementDecisionVal;
+      req.input(p, sql.NVarChar, v == null || v === '' ? null : String(v));
     }
 
     if (setClauses.length === 0) return NextResponse.json({ success: false, error: 'No valid fields' }, { status: 400 });

@@ -277,6 +277,7 @@ export async function PATCH(request: NextRequest) {
               SET replacement_vehicle = @rv,
                   replacement_vehicle_model = @rm,
                   rpl_veh_location = @rl,
+                  replacement_decision = NULL,
                   updated_at = GETDATE()
               WHERE id = (
                 SELECT TOP 1 id FROM fc_detailing_jobs
