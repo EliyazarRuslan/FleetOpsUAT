@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import AssignmentCard from '@/components/mobile/AssignmentCard';
+import MyStatsBar from '@/components/mobile/MyStatsBar';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
@@ -111,6 +112,9 @@ export default function AssignmentsPage() {
           <div className="h-full animate-[progress_1.2s_ease-in-out_infinite] bg-[var(--color-primary)]" />
         </div>
       )}
+
+      {/* ── My Jobs summary strip ─────────────────────────────────────── */}
+      <MyStatsBar />
 
       {/* ── Active / Completed tabs (segmented control) ───────────────── */}
       <div className="px-4 pt-3">

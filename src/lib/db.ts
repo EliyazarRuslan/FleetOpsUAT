@@ -15,7 +15,10 @@ function buildConfig(prefix: 'DB' | 'PLATFORM'): sql.config {
     password: process.env[`${prefix}_PASSWORD`],
     port: parseInt(process.env[`${prefix}_PORT`] || '1433'),
     options: {
-      encrypt: false,
+      // Encrypt the connection (TLS). Env-driven so deployments can opt out for
+      // legacy relays; defaults ON. trustServerCertificate stays true to allow
+      // self-signed certs on the internal SQL host.
+      encrypt: !/^(0|false|no|off)$/i.test(process.env[`${prefix}_ENCRYPT`] ?? 'true'),
       trustServerCertificate: true,
     },
     pool: {

@@ -18,6 +18,8 @@ interface LtaTableProps {
   onStatusChange: (row: LtaInspection, status: LtaStatus) => void;
   /** Persist an edited remark for a row. */
   onRemarksSave: (row: LtaInspection, remarks: string) => void;
+  /** Open the documents manager for a row. */
+  onOpenDocs: (row: LtaInspection) => void;
 }
 
 function fmtDate(value: string | null): string {
@@ -34,7 +36,7 @@ function fmtDate(value: string | null): string {
  * - Remarks is an inline-editable cell: click to edit, blur / Enter to commit,
  *   Escape to cancel. Only fires `onRemarksSave` when the value actually changed.
  */
-export default function LtaTable({ rows, busy, onStatusChange, onRemarksSave }: LtaTableProps) {
+export default function LtaTable({ rows, busy, onStatusChange, onRemarksSave, onOpenDocs }: LtaTableProps) {
   return (
     <div className="card overflow-hidden p-0">
       <div className="overflow-x-auto">
@@ -48,6 +50,7 @@ export default function LtaTable({ rows, busy, onStatusChange, onRemarksSave }: 
               <th className="label-th px-4 py-2.5 text-right">Svc Days Left</th>
               <th className="label-th px-4 py-2.5 text-left">Road Tax Expiry</th>
               <th className="label-th px-4 py-2.5 text-left">Remarks</th>
+              <th className="label-th px-4 py-2.5 text-right">Docs</th>
             </tr>
           </thead>
           <tbody className={cn('divide-y divide-neutral-100', busy && 'opacity-60')}>
@@ -58,6 +61,7 @@ export default function LtaTable({ rows, busy, onStatusChange, onRemarksSave }: 
                 disabled={busy}
                 onStatusChange={onStatusChange}
                 onRemarksSave={onRemarksSave}
+                onOpenDocs={onOpenDocs}
               />
             ))}
           </tbody>
@@ -72,9 +76,10 @@ interface LtaRowProps {
   disabled: boolean;
   onStatusChange: (row: LtaInspection, status: LtaStatus) => void;
   onRemarksSave: (row: LtaInspection, remarks: string) => void;
+  onOpenDocs: (row: LtaInspection) => void;
 }
 
-function LtaRow({ row, disabled, onStatusChange, onRemarksSave }: LtaRowProps) {
+function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: LtaRowProps) {
   const [editingRemarks, setEditingRemarks] = useState(false);
   const [draft, setDraft] = useState(row.remarks ?? '');
 
@@ -176,6 +181,24 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave }: LtaRowProps) {
             {row.remarks || 'Add remarks…'}
           </button>
         )}
+      </td>
+
+      <td className="px-4 py-2.5 text-right">
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onOpenDocs(row)}
+          aria-label={`Documents for ${row.vehicleNumber}`}
+          className={cn(
+            'inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
+            'text-charcoal hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50',
+          )}
+        >
+          <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+          </svg>
+          Docs
+        </button>
       </td>
     </tr>
   );

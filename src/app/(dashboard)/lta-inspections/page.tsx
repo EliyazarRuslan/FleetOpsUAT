@@ -14,6 +14,7 @@ import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
 import LtaTable from './_components/LtaTable';
 import LogTestDriveModal from './_components/LogTestDriveModal';
+import LtaDocumentsModal from './_components/LtaDocumentsModal';
 import {
   STATUS_OPTIONS,
   type LtaInspection,
@@ -32,6 +33,7 @@ export default function LtaInspectionsPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('');
   const [dueSoonOnly, setDueSoonOnly] = useState(false);
   const [showTestDrive, setShowTestDrive] = useState(false);
+  const [docsRow, setDocsRow] = useState<LtaInspection | null>(null);
 
   const queryKey = ['lta-inspections', { statusFilter, dueSoonOnly }] as const;
 
@@ -209,7 +211,12 @@ export default function LtaInspectionsPage() {
           busy={patch.isPending || isFetching}
           onStatusChange={onStatusChange}
           onRemarksSave={onRemarksSave}
+          onOpenDocs={setDocsRow}
         />
+      )}
+
+      {docsRow && (
+        <LtaDocumentsModal inspection={docsRow} onClose={() => setDocsRow(null)} />
       )}
 
       <FAB label="Log Test Drive" onClick={() => setShowTestDrive(true)} />

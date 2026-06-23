@@ -1,9 +1,30 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import SettingsSection from '@/components/settings/SettingsSection';
+
+interface PoolInfo {
+  server: string | null;
+  database: string | null;
+  user: string | null;
+  encrypt: boolean;
+}
+interface SystemResponse {
+  success: boolean;
+  data?: { read: PoolInfo; write: PoolInfo };
+}
 
 /** Read-only environment summary: framework, DB, realtime transport. */
 export default function SystemSection() {
+  const { data } = useQuery<SystemResponse>({
+    queryKey: ['settings', 'system'],
+    queryFn: async () => {
+      const res = await fetch('/api/settings/system');
+      return res.json();
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+  const db = data?.data?.read;
   return (
     <SettingsSection
       eyebrow="Environment"
@@ -34,14 +55,14 @@ export default function SystemSection() {
               <svg className="size-4 text-primary-accessible" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" /></svg>
             </div>
             <div>
-              <p className="text-sm font-semibold text-charcoal">GBCR_Platform</p>
+              <p className="text-sm font-semibold text-charcoal">{db?.database ?? 'GBCR_Platform'}</p>
               <p className="text-xs text-neutral-500">MSSQL Database</p>
             </div>
           </div>
           <div className="space-y-1.5 text-xs text-neutral-600">
-            <div className="flex justify-between"><span className="text-neutral-400">Server</span><span className="font-mono text-xs">GBITR01V</span></div>
-            <div className="flex justify-between"><span className="text-neutral-400">User</span><span>ReadUser</span></div>
-            <div className="flex justify-between"><span className="text-neutral-400">Encrypt</span><span>Off</span></div>
+            <div className="flex justify-between"><span className="text-neutral-400">Server</span><span className="font-mono text-xs">{db?.server ?? 'GBITR01V'}</span></div>
+            <div className="flex justify-between"><span className="text-neutral-400">User</span><span>{db?.user ?? 'ReadUser'}</span></div>
+            <div className="flex justify-between"><span className="text-neutral-400">Encrypt</span><span className={db?.encrypt ? 'text-emerald-700 font-medium' : ''}>{db ? (db.encrypt ? 'On' : 'Off') : 'On'}</span></div>
           </div>
         </div>
 

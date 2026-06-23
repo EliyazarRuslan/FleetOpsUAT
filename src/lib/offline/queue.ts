@@ -161,6 +161,18 @@ export async function removeQueued(id: string): Promise<void> {
   });
 }
 
+/** Removes ALL queued items. Used by the manual "Clear queue" control. */
+export async function clearQueue(): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Failed to clear queue'));
+    tx.onabort = () => reject(tx.error ?? new Error('Clear transaction aborted'));
+  });
+}
+
 /** Returns the number of items currently queued. */
 export async function queueCount(): Promise<number> {
   try {

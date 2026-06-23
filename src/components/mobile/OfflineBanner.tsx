@@ -16,9 +16,20 @@ import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 const SYNCED_FLASH_MS = 2500;
 
 export default function OfflineBanner() {
-  const { online, pending } = useOfflineQueue();
+  const { online, pending, flush, clear } = useOfflineQueue();
   const [showSynced, setShowSynced] = useState(false);
+  const [busy, setBusy] = useState(false);
   const prevPending = useRef(0);
+
+  const onRetry = async () => {
+    setBusy(true);
+    try { await flush(); } finally { setBusy(false); }
+  };
+  const onClear = async () => {
+    if (!window.confirm('Discard all queued submissions? This cannot be undone.')) return;
+    setBusy(true);
+    try { await clear(); } finally { setBusy(false); }
+  };
 
   // Flash "Synced" when the queue transitions from non-empty to empty.
   useEffect(() => {
@@ -54,7 +65,27 @@ export default function OfflineBanner() {
           className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
           style={{ background: '#92400E' }}
         />
-        {label}
+        <span>{label}</span>
+        {pending > 0 && (
+          <span className="ml-1 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onRetry}
+              disabled={busy || !online}
+              className="rounded-full border border-current px-2 py-0.5 text-[11px] font-semibold disabled:opacity-40"
+            >
+              {busy ? '…' : 'Retry now'}
+            </button>
+            <button
+              type="button"
+              onClick={onClear}
+              disabled={busy}
+              className="rounded-full px-2 py-0.5 text-[11px] font-semibold underline disabled:opacity-40"
+            >
+              Clear
+            </button>
+          </span>
+        )}
       </div>
     );
   }

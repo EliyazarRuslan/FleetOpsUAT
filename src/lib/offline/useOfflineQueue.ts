@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getMobileToken } from '@/lib/mobile/client';
-import { flushQueue, queueCount } from './queue';
+import { flushQueue, queueCount, clearQueue } from './queue';
 
 export interface OfflineQueueState {
   /** Whether the browser currently reports an online connection. */
@@ -23,6 +23,8 @@ export interface OfflineQueueState {
    * the pass (or zeros while a flush is already running).
    */
   flush: () => Promise<{ sent: number; failed: number }>;
+  /** Drops all queued items without sending. For the manual "Clear" control. */
+  clear: () => Promise<void>;
 }
 
 /** Poll interval for the pending count (ms). Cheap IndexedDB `count()`. */
@@ -51,6 +53,11 @@ export function useOfflineQueue(): OfflineQueueState {
     } finally {
       flushingRef.current = false;
     }
+  }, [refreshCount]);
+
+  const clear = useCallback(async (): Promise<void> => {
+    await clearQueue();
+    await refreshCount();
   }, [refreshCount]);
 
   useEffect(() => {
@@ -82,5 +89,5 @@ export function useOfflineQueue(): OfflineQueueState {
     };
   }, [flush, refreshCount]);
 
-  return { online, pending, flush };
+  return { online, pending, flush, clear };
 }
