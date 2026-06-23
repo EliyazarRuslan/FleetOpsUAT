@@ -6,9 +6,9 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "next dev -H 0.0.0.0 -p 4010 --webpack",
+    "dev": "next dev -H 0.0.0.0 -p 4010 --turbopack",
     "socket": "tsx server.ts",
-    "dev:all": "npx tsx server.ts & next dev -p 4010",
+    "dev:all": "npx tsx server.ts & next dev -p 4010 --turbopack",
     "build": "next build",
     "start": "next start -p 4010",
     "lint": "eslint",
