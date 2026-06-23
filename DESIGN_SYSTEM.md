@@ -1,0 +1,114 @@
+# FleetOps — Design System & UI Guide
+
+The visual + interaction standard for FleetOps. Binding for designers, developers, and AI
+agents. Source of truth for tokens: `src/app/globals.css`. Reject template UI; build with intent.
+
+_Last updated: 2026-06-23_
+
+## 1. Design Direction
+
+Warm, operational, "control-room" feel — **gold-on-charcoal over a cream canvas**, not the
+generic gray-on-white SaaS dashboard. Dense data surfaces (tables, slot boards, dashboards) stay
+legible through scale contrast, warm borders, and a single decisive accent (gold).
+
+## 2. Color Tokens
+
+All defined as CSS variables in `globals.css`. **Never hardcode hex** — reference the token.
+
+| Token | Value | Use |
+|-------|-------|-----|
+| `--color-primary` | `#F5A623` | gold — primary action, active nav, brand |
+| `--color-primary-light` | `#F6B243` | gradient top |
+| `--color-primary-dark` / `-hover` | `#D48E1A` | hover / active |
+| `--color-primary-50` | `#FAF7F4` | pill / badge background |
+| `--color-primary-100` | `#FDEBC2` | subtle gold fill |
+| `--color-primary-accessible` | `#8A5A00` | gold text/icon on light bg (contrast-safe) |
+| `--color-charcoal` | `#1C1C1E` | headings, sidebar, dark bands |
+| `--color-cream` / `--color-surface` | `#F5F0EB` | page background |
+| `--color-surface-raised` | `#FFFFFF` | cards |
+| `--color-warm-border` | `#E8E0D8` | borders, dividers |
+| `--color-muted-bg` | `#FCFAF7` | card hover, alt row |
+| `--color-success` | `#15803D` | ok / completed |
+| `--color-warning` | `#92400E` | caution / pending |
+| `--color-danger` | `#DC2626` | alert / overdue / reject |
+
+Neutrals `--color-neutral-50…900` blend warm (cream/border) into cool slate for body text.
+A parallel `--color-gb-*` brand set mirrors these for the marketing/brand layer.
+
+### When to use gold
+Primary CTA, the active nav item, key metric highlights, the dark band accent bar. **Not** for
+large fills, body text, or decorative blocks — it loses signal. Gold text on light bg → use
+`--color-primary-accessible` for contrast.
+
+## 3. Typography
+
+Three tiers, no free-floating sizes. Letter-spacing utilities from tokens:
+`--tracking-eyebrow` (`0.25em`, eyebrow tags/brand), `--tracking-label` (`0.08em`, form labels /
+table headers). Headings use the display font; body uses the system sans. Minimum chart text is
+clamped (`CHART_TEXT_MIN`). Don't introduce `text-[13px]`-style one-offs.
+
+## 4. Spacing
+
+Stay on the rhythm — card padding `p-5`, section gaps via grid `gap-3`/`gap-4`. Avoid off-grid
+values (`gap-2.5`, `px-3.5`). Dense tables use tighter row padding but keep column rhythm.
+
+## 5. Buttons
+
+Primary = gold (`bg-[var(--color-primary)]` + `hover:bg-[var(--color-primary-dark)]`, black
+text). Secondary = white with warm border. Every interactive control carries the `.interactive`
+class for consistent hover/focus/active + `focus-visible` ring. Disabled = `opacity-50` +
+`cursor-not-allowed`. Always set `type="button"` on non-submit buttons.
+
+## 6. Card / Panel Pattern
+
+`.card` shell = `rounded-xl border border-[var(--color-warm-border)] bg-white`. Dark header bands
+use `bg-[var(--color-band-bg)]` with a gold bottom accent (`border-b-[3px]`) and an eyebrow label
+(`tracking-eyebrow`, gold) above an `h2` title. Command Center slot panels follow this exactly.
+
+## 7. Tables / List Pages
+
+Header row: `label-th` cells, `tracking-label`, neutral bg. Mobile collapses to stacked cards
+(see `ResponsiveTable`, `SlotTablePanel` mobile view). Expandable rows reveal a detail grid.
+Loading → `SkeletonRow` shimmer.
+
+## 8. Detail / Form Pages
+
+Gold-accented header band, sectioned body, `Field` label wrapper for inputs. Don't add fields
+just because the DB has the column. Inputs need a programmatic label (`Field` visual label +
+`aria-label` where not associated).
+
+## 9. Status Badges
+
+Use `StatusBadge` with a `tone` (neutral / success / warning / danger / info) + `size`. Map
+domain status → tone centrally (`STATUS_TONE` / `STATUS_LABEL` constants), never inline color.
+
+| Tone | Token | Example status |
+|------|-------|----------------|
+| success | `--color-success` | COMPLETED, APPROVED, AVAILABLE |
+| warning | `--color-warning` | PENDING, ONGOING, ADDITIONAL_QUOTE |
+| danger | `--color-danger` | REJECTED, BREAKDOWN, overdue |
+| neutral | slate | DRAFT, UNKNOWN |
+
+## 10. Mobile / Responsive
+
+Breakpoints: 320 / 375 / 768 / 1024 / 1440. Tables → cards under `md`. Touch targets ≥ 36–44px
+(mobile selects use `h-9`). No horizontal page scroll; wide content scrolls inside its own
+container. Offline state shown via `OfflineBanner`.
+
+## 11. Iconography
+
+Inline SVG (stroke icons, `strokeWidth` 2–2.5) sized with `size-*`. `leaflet` for maps,
+`recharts` for charts (themed via `chart-tokens.ts`). Keep icon weight consistent within a view.
+
+## 12. What NOT to Do
+
+1. No hardcoded hex — use tokens.
+2. No gold as a large fill or body color.
+3. No off-grid spacing (`gap-2.5`, `px-3.5`, `text-[13px]`).
+4. No default Tailwind/template card grids with uniform emphasis and no hierarchy.
+5. No inline status colors — go through `StatusBadge` + tone map.
+6. No interactive `<div>` without keyboard handling / focusable affordance.
+7. No custom modal where a labelled dialog pattern fits (give every dialog an accessible name).
+8. No form field added just because a DB column exists.
+9. No control without a programmatic label (`aria-label` / associated `<label>`).
+10. No new font sizes outside the three tiers.
