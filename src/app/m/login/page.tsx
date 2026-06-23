@@ -37,6 +37,7 @@ export default function MobileLoginPage() {
   // mount to avoid a Suspense/useSearchParams hydration boundary).
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get('error');
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot read of ?error= after mount; pre-existing pattern, flagged after react-hooks plugin bump
     if (code) setError(SSO_ERRORS[code] ?? 'Sign-in failed. Try again.');
   }, []);
 

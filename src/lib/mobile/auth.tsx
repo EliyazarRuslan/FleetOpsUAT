@@ -68,8 +68,8 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     const token = getMobileToken();
     const stored = readStoredUser();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot session restore from localStorage on mount; pre-existing pattern, flagged after react-hooks plugin bump
     if (token && stored) setUser(stored);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(false);
   }, []);
 

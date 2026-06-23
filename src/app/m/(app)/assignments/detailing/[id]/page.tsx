@@ -308,6 +308,7 @@ export default function DetailingFormPage() {
   }, [assignmentId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- async prefill sets state on completion; pre-existing pattern, flagged after react-hooks plugin bump
     void prefill();
   }, [prefill]);
 
