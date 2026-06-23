@@ -1,5 +1,6 @@
 'use client';
 
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -16,37 +17,129 @@ interface NavListProps {
 
 const GROUP_ORDER: NavGroup[] = ['core', 'operations', 'finance', 'admin'];
 
+// Groups that render a clickable header and can be collapsed. 'core' has no header.
+const COLLAPSIBLE_GROUPS: NavGroup[] = ['operations', 'finance', 'admin'];
+
+const STORAGE_KEY = 'fleetops:nav-collapsed-groups';
+
+function readCollapsedGroups(): Set<NavGroup> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw) as NavGroup[];
+    return new Set(parsed);
+  } catch {
+    return new Set();
+  }
+}
+
 export function NavList({ userRoles, onItemClick, variant = 'sidebar', collapsed = false }: NavListProps) {
   const pathname = usePathname();
   const items = useVisibleNav(userRoles);
 
-  const grouped = items.reduce<Partial<Record<NavGroup, NavItem[]>>>((acc, item) => {
-    const group = item.group ?? 'core';
-    acc[group] = acc[group] || [];
-    acc[group].push(item);
-    return acc;
-  }, {});
+  const grouped = useMemo(
+    () =>
+      items.reduce<Partial<Record<NavGroup, NavItem[]>>>((acc, item) => {
+        const group = item.group ?? 'core';
+        acc[group] = acc[group] || [];
+        acc[group]!.push(item);
+        return acc;
+      }, {}),
+    [items],
+  );
+
+  const isItemActive = useCallback(
+    (item: NavItem) =>
+      item.href === '/command-center'
+        ? pathname === '/' || pathname.startsWith('/command-center')
+        : pathname.startsWith(item.href),
+    [pathname],
+  );
+
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<NavGroup>>(() => new Set());
+
+  // Hydrate persisted state after mount (avoids SSR mismatch).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot hydrate of persisted state after mount; pre-existing pattern, flagged after react-hooks plugin bump
+    setCollapsedGroups(readCollapsedGroups());
+  }, []);
+
+  // Group holding the active route is force-expanded so the current page is reachable.
+  const activeGroup = useMemo<NavGroup | null>(() => {
+    for (const group of GROUP_ORDER) {
+      if (grouped[group]?.some(isItemActive)) return group;
+    }
+    return null;
+  }, [grouped, isItemActive]);
+
+  const toggleGroup = useCallback((group: NavGroup) => {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(group)) next.delete(group);
+      else next.add(group);
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...next]));
+      } catch {
+        // ignore persistence failures
+      }
+      return next;
+    });
+  }, []);
 
   return (
     <>
       {GROUP_ORDER.map((group) => {
         const groupItems = grouped[group];
         if (!groupItems?.length) return null;
+
+        const isCollapsibleGroup = !collapsed && COLLAPSIBLE_GROUPS.includes(group);
+        const isGroupCollapsed =
+          isCollapsibleGroup && collapsedGroups.has(group) && group !== activeGroup;
+
         return (
           <div key={group} className="mb-1">
             {!collapsed && group !== 'core' && (
-              <div className="px-3 pt-3 pb-1">
-                <span className="text-xs font-bold text-neutral-400 uppercase tracking-section">
-                  {GROUP_LABELS[group]}
-                </span>
-              </div>
+              isCollapsibleGroup ? (
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group)}
+                  aria-expanded={!isGroupCollapsed}
+                  className="group/header flex w-full items-center justify-between rounded-lg px-3 pt-3 pb-1 text-left transition-colors hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+                >
+                  <span className="text-xs font-bold uppercase tracking-section text-neutral-400 group-hover/header:text-neutral-600">
+                    {GROUP_LABELS[group]}
+                  </span>
+                  <svg
+                    className={cn(
+                      'h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform duration-200',
+                      isGroupCollapsed ? '-rotate-90' : 'rotate-0',
+                    )}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+              ) : (
+                <div className="px-3 pt-3 pb-1">
+                  <span className="text-xs font-bold text-neutral-400 uppercase tracking-section">
+                    {GROUP_LABELS[group]}
+                  </span>
+                </div>
+              )
             )}
-            <div className="space-y-0.5">
+            <div
+              className={cn(
+                'space-y-0.5 overflow-hidden transition-all duration-200 ease-out',
+                isGroupCollapsed ? 'max-h-0 opacity-0' : 'max-h-[1000px] opacity-100',
+              )}
+            >
               {groupItems.map((item) => {
-                const isActive =
-                  item.href === '/command-center'
-                    ? pathname === '/' || pathname.startsWith('/command-center')
-                    : pathname.startsWith(item.href);
+                const isActive = isItemActive(item);
 
                 return (
                   <Link

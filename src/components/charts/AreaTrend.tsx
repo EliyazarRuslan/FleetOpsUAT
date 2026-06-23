@@ -3,6 +3,9 @@
 import { useState } from 'react';
 import { CHART, CHART_LAYOUT, CHART_TEXT_MIN } from './chart-tokens';
 
+// Static grid fractions — hoisted so they aren't reallocated every render.
+const GRID_LINES = [0, 0.25, 0.5, 0.75, 1];
+
 export interface AreaTrendSeries {
   date: string;
   values: Record<string, number>;
@@ -60,7 +63,7 @@ export default function AreaTrend({ series, keys, period, height = 180 }: AreaTr
     return { key: k.key, color: k.color, d: `${top} ${bottomPts} Z` };
   });
 
-  const gridLines = [0, 0.25, 0.5, 0.75, 1];
+  const gridLines = GRID_LINES;
   const xTicks = [0, Math.floor((series.length - 1) / 2), series.length - 1].filter((n, i, a) => a.indexOf(n) === i);
 
   const fmtDate = (iso: string) => {

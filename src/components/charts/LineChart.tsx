@@ -3,6 +3,9 @@
 import { useState } from 'react';
 import { CHART, CHART_LAYOUT, CHART_TEXT_MIN } from './chart-tokens';
 
+// Static grid fractions — hoisted so they aren't reallocated every render.
+const GRID_LINES = [0, 0.25, 0.5, 0.75, 1];
+
 export interface LineChartProps {
   points: { date: string; count: number }[];
   height?: number;
@@ -30,7 +33,7 @@ export default function LineChart({ points, height = 180, label = 'Jobs created 
   const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(p.count)}`).join(' ');
   const area = `${path} L${x(points.length - 1)},${PAD_T + innerH} L${x(0)},${PAD_T + innerH} Z`;
 
-  const gridLines = [0, 0.25, 0.5, 0.75, 1];
+  const gridLines = GRID_LINES;
   const xTicks = [0, Math.floor((points.length - 1) / 2), points.length - 1].filter((n, i, a) => a.indexOf(n) === i);
 
   const fmtDate = (iso: string) => {

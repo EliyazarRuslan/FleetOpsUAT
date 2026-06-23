@@ -78,6 +78,7 @@ export default function RunnerRevokeModal({ state, revoking, onClose, onConfirm 
         <div
           role="dialog"
           aria-modal="true"
+          aria-label="Revoke runner link"
           className="pointer-events-auto w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}

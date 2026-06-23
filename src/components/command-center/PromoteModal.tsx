@@ -59,8 +59,7 @@ export default function PromoteModal({
   useEffect(() => {
     // SSR-safe portal mount flag.
     // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change -- `mounted` is a one-time client-mount flag for the createPortal gate, not state synced from a prop.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time client-mount flag for the createPortal gate; pre-existing pattern, flagged after react-hooks plugin bump
-    setMounted(true);
+    setMounted(true); // eslint-disable-line react-hooks/set-state-in-effect -- one-time client-mount flag for the createPortal gate; pre-existing pattern, flagged after react-hooks plugin bump
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
     }
