@@ -16,6 +16,7 @@ import Dialog from '@/components/ui/Dialog';
 import EmptyState from '@/components/ui/EmptyState';
 import { toast } from '@/components/ui/Toast';
 import ExportButton from '@/components/ui/ExportButton';
+import RequestQuotationModal from './_components/RequestQuotationModal';
 
 interface QuotationItem {
   id?: number;
@@ -58,6 +59,7 @@ export default function QuotationsPage() {
   const [slowLoad, setSlowLoad] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
   const [showCreate, setShowCreate] = useState(false);
+  const [showRequest, setShowRequest] = useState(false);
   const [pagination, setPagination] = useState({ page: 1, total: 0, pages: 0 });
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -167,6 +169,9 @@ export default function QuotationsPage() {
         actions={
           <>
             <ExportButton items={[{ type: 'quotations', label: 'Quotations' }]} />
+            <Button variant="secondary" onClick={() => setShowRequest(true)} className="hidden md:inline-flex">
+              Request from Workshop
+            </Button>
             <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
               New Quotation
             </Button>
@@ -354,6 +359,8 @@ export default function QuotationsPage() {
           </div>
         </div>
       </Dialog>
+
+      {showRequest && <RequestQuotationModal onClose={() => setShowRequest(false)} />}
 
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="New Quotation" size="xl">
         <CreateQuotationForm onClose={() => setShowCreate(false)} onCreated={() => { setShowCreate(false); fetchQuotations(); }} />
