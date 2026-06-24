@@ -3,21 +3,23 @@ import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { getDb } from '@/server/db';
 
 /**
- * GET /api/fleet/[vehicle]/workshop-history
+ * GET /api/fleet/[id]/workshop-history
  *
  * Full workshop history for one vehicle — every workshop_jobs row (a vehicle
- * can visit multiple workshops over its life), newest first.
+ * can visit multiple workshops over its life), newest first. The `[id]` segment
+ * carries the vehicle NUMBER (matches the sibling /api/fleet/[id] slug name;
+ * Next forbids differing slug names at the same path position).
  */
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ vehicle: string }> },
+  { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
-    const { vehicle } = await params;
-    const vehicleNumber = decodeURIComponent(vehicle).trim().toUpperCase();
+    const { id } = await params;
+    const vehicleNumber = decodeURIComponent(id).trim().toUpperCase();
 
     const db = getDb();
     const v = await db.vehicle.findUnique({
