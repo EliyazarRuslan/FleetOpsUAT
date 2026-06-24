@@ -7,6 +7,7 @@ import Spinner from '@/components/ui/spinner';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import SaveBar from '@/components/ui/SaveBar';
 import DispatchCell from '@/components/fleet/DispatchCell';
+import WorkshopHistoryPanel from '@/components/fleet/WorkshopHistoryPanel';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 import { toISODate } from '@/lib/dateField';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
@@ -523,6 +524,13 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
                                     </div>
                                   </div>
 
+                                  {/* Workshop History Card */}
+                                  <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                                    <div className="px-4 py-3">
+                                      <WorkshopHistoryPanel vehicleNumber={s(v.vehicleNumber)} />
+                                    </div>
+                                  </div>
+
                                   {/* Keys Card (revamped) */}
                                   <KeysCard v={v} onSave={handleSave} />
 
@@ -640,6 +648,12 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
                         <div className="px-3 py-2 space-y-2">
                           <div><span className="text-xs text-neutral-500 block mb-1">Warranty</span><EditArea value={s(v.warrantyRemarks)} rowId={v.id} field="warrantyRemarks" onSave={handleSave} /></div>
                           <div><span className="text-xs text-neutral-500 block mb-1">User Remarks</span><EditArea value={s(v.userRemarks)} rowId={v.id} field="userRemarks" onSave={handleSave} /></div>
+                        </div>
+                      </div>
+                      {/* Workshop History */}
+                      <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                        <div className="px-3 py-2">
+                          <WorkshopHistoryPanel vehicleNumber={s(v.vehicleNumber)} />
                         </div>
                       </div>
                     </div>
