@@ -15,6 +15,8 @@ import SkeletonCard from '@/components/ui/SkeletonCard';
 import CustomerUpdateButton from './_components/CustomerUpdateButton';
 import QuotationPanel from './_components/QuotationPanel';
 import WorkshopSummary from './_components/WorkshopSummary';
+import Modal from '@/components/ui/modal';
+import WorkshopHistoryPanel from '@/components/fleet/WorkshopHistoryPanel';
 
 interface WorkshopJob {
   id: string;
@@ -200,6 +202,7 @@ export default function WorkshopPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [groupBy, setGroupBy] = useState<GroupBy>('');
   const [quoteJob, setQuoteJob] = useState<WorkshopJob | null>(null);
+  const [historyVehicle, setHistoryVehicle] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const searchId = useId();
   const statusFilterId = useId();
@@ -510,7 +513,7 @@ export default function WorkshopPage() {
                         <EditableNextJob value={j.nextWorkshopJob} onSave={(next) => updateMutation.mutate({ id: j.id, payload: { nextWorkshopJob: next } })} />
                       </td>
                       <td className="px-4 py-3 text-xs">{j.quotationAmount ? `$${j.quotationAmount.toLocaleString()}` : '—'}{j.quotationStatus && <StatusBadge status={j.quotationStatus} size="sm" className="ml-1" />}</td>
-                      <td className="px-4 py-3 min-w-[140px]"><div className="flex items-center gap-2">{(() => { const ts = transitionsFor(j); return ts.length > 0 && <Select aria-label={`Change status for workshop job ${j.vehicle.vehicleNumber}`} value="" onChange={(e) => { if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } }); }} options={[{ label: 'Action...', value: '' }, ...ts.map((t) => ({ label: t.label, value: t.value }))]} />; })()}<Button variant="outline" size="sm" onClick={() => setQuoteJob(j)} aria-label={`View quotations for workshop job ${j.vehicle.vehicleNumber}`}>Quote</Button><CustomerUpdateButton job={j} /></div></td>
+                      <td className="px-4 py-3 min-w-[140px]"><div className="flex items-center gap-2">{(() => { const ts = transitionsFor(j); return ts.length > 0 && <Select aria-label={`Change status for workshop job ${j.vehicle.vehicleNumber}`} value="" onChange={(e) => { if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } }); }} options={[{ label: 'Action...', value: '' }, ...ts.map((t) => ({ label: t.label, value: t.value }))]} />; })()}<Button variant="outline" size="sm" onClick={() => setQuoteJob(j)} aria-label={`View quotations for workshop job ${j.vehicle.vehicleNumber}`}>Quote</Button><Button variant="outline" size="sm" onClick={() => setHistoryVehicle(j.vehicle.vehicleNumber)} aria-label={`Workshop history for ${j.vehicle.vehicleNumber}`}>History</Button><CustomerUpdateButton job={j} /></div></td>
                     </tr>
                       ))}
                     </Fragment>
@@ -574,6 +577,14 @@ export default function WorkshopPage() {
                     >
                       Quote
                     </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setHistoryVehicle(j.vehicle.vehicleNumber)}
+                      aria-label={`Workshop history for ${j.vehicle.vehicleNumber}`}
+                    >
+                      History
+                    </Button>
                   </div>
                 </div>
                   ))}
@@ -581,6 +592,12 @@ export default function WorkshopPage() {
               ))}
             </div>
         </div>
+      )}
+
+      {historyVehicle && (
+        <Modal open onClose={() => setHistoryVehicle(null)} title={`Workshop history — ${historyVehicle}`}>
+          <WorkshopHistoryPanel vehicleNumber={historyVehicle} />
+        </Modal>
       )}
 
       {quoteJob && (
