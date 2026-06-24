@@ -5,6 +5,7 @@ import { getPool, sql } from '@/lib/db';
 import { getDb } from '@/server/db';
 import { saveFile } from '@/lib/file-storage';
 import { insertQuotation, getQuotationById } from '@/server/workshopQuotations';
+import { checkRateLimit } from '@/lib/rate-limit';
 import {
   verifyQuotationToken,
   incrementTokenSubmissions,
@@ -49,6 +50,18 @@ export async function POST(
 ) {
   try {
     const { token } = await params;
+
+    // Rate-limit by client IP (proxy sets X-Forwarded-For) — this is a public,
+    // unauthenticated endpoint, so throttle both abuse and token-guessing.
+    const ip = (request.headers.get('x-forwarded-for')?.split(',')[0] ?? request.headers.get('x-real-ip') ?? 'unknown').trim();
+    const rl = await checkRateLimit(`qportal-submit:${ip}`);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, error: 'Too many attempts. Please wait a few minutes and try again.' },
+        { status: 429, headers: { 'Retry-After': String(Math.ceil(rl.resetIn / 1000)) } },
+      );
+    }
+
     const verified = await verifyQuotationToken(token);
     if (!verified) {
       return NextResponse.json({ success: false, error: 'This quotation link is invalid or has expired.' }, { status: 404 });

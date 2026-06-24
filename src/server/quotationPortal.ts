@@ -45,7 +45,12 @@ export function computeQuotationTotals(raw: PortalLineItem[]): QuotationTotals {
 }
 
 export function resolveBaseUrl(): string {
-  const envUrl = process.env.NEXT_PUBLIC_APP_URL;
+  // The workshop portal is the only PUBLIC surface, served via the DMZ reverse
+  // proxy under its own hostname (PORTAL_PUBLIC_URL, e.g.
+  // https://quote.goldbell.com.sg). Falls back to the internal app URL so dev
+  // still works. Keep this distinct from runner links (NEXT_PUBLIC_APP_URL),
+  // which stay on the internal/VPN host.
+  const envUrl = process.env.PORTAL_PUBLIC_URL || process.env.NEXT_PUBLIC_APP_URL;
   if (envUrl && envUrl.trim().length > 0) return envUrl.replace(/\/+$/u, '');
   return 'https://portal.goldbell.com.sg:4010';
 }

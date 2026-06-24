@@ -9,6 +9,25 @@ const nextConfig: NextConfig = {
     root: path.resolve(__dirname),
   },
   serverExternalPackages: ['mssql'],
+  // Defense-in-depth for the public workshop quotation portal (exposed via the
+  // DMZ reverse proxy). The proxy is the primary gate; these headers harden the
+  // app itself. Everything else stays VPN-only.
+  async headers() {
+    const hardened = [
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+      { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+    ];
+    return [
+      { source: '/q/:path*', headers: hardened },
+      {
+        source: '/api/quotations/portal/:path*',
+        headers: [...hardened, { key: 'Cache-Control', value: 'no-store' }],
+      },
+    ];
+  },
 };
 
 export default nextConfig;
