@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { Sora, JetBrains_Mono, Archivo } from 'next/font/google';
+import { Inter_Tight, JetBrains_Mono, Fraunces } from 'next/font/google';
 import './globals.css';
 
-const sora = Sora({
-  variable: '--font-sora',
+// Aligned with the GBCR CRM type system: Inter Tight (sans body) + Fraunces
+// (serif display/headings).
+const interTight = Inter_Tight({
+  variable: '--font-inter-tight',
   subsets: ['latin'],
-  weight: ['200', '300', '400', '500', '600', '700', '800'],
+  weight: ['400', '500', '600', '700'],
   display: 'swap',
 });
 
@@ -16,10 +18,10 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
-const archivo = Archivo({
-  variable: '--font-archivo',
+const fraunces = Fraunces({
+  variable: '--font-fraunces',
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800', '900'],
+  weight: ['400', '500', '600', '700'],
   display: 'swap',
 });
 
@@ -43,7 +45,7 @@ export default function RootLayout({
   return (
     <html
       lang="en-GB"
-      className={`${sora.variable} ${jetbrainsMono.variable} ${archivo.variable} h-full antialiased`}
+      className={`${interTight.variable} ${jetbrainsMono.variable} ${fraunces.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">{children}</body>

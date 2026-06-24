@@ -64,9 +64,9 @@
   --text-xl: 1.5rem;       /* 24px — page titles */
   --text-2xl: 1.875rem;    /* 30px — hero metrics */
 
-  --font-sans: var(--font-sora), 'Sora', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-inter-tight), 'Inter Tight', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace;
-  --font-display: var(--font-archivo), 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), 'Fraunces', 'Times New Roman', Georgia, serif;
 
   /* Letter-spacing scale — consolidated to 3 canonical tracking values.
      Generates .tracking-label / .tracking-section / .tracking-eyebrow utilities. */

@@ -13,9 +13,8 @@ export default function Sidebar({ userRoles, collapsed }: SidebarProps) {
     <aside className={`hidden lg:flex flex-col bg-surface-raised text-charcoal shrink-0 border-r border-neutral-200 transition-all duration-200 ${collapsed ? 'w-16' : 'w-56'}`}>
       <div className={`relative flex h-16 items-center border-b border-neutral-200 ${collapsed ? 'justify-center px-2' : 'gap-3 px-5'}`}>
         <span className="absolute bottom-0 left-0 h-[2px] w-full bg-[var(--color-primary)]" aria-hidden />
-        <div className="font-display flex size-8 shrink-0 items-center justify-center rounded-sm bg-[var(--color-primary)] text-xs font-black leading-none text-black">
-          GB
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element -- small static brand SVG; Next Image is overkill and needs SVG config */}
+        <img src="/goldbell-group-logo.svg" alt="Goldbell" className="size-8 shrink-0" />
         {!collapsed && (
           <div className="flex flex-col leading-none">
             <span className="text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">Goldbell</span>
