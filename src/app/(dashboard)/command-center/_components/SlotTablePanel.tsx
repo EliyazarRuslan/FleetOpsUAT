@@ -291,7 +291,7 @@ export default function SlotTablePanel({
                                     title="No replacement needed"
                                     aria-label={`Mark no replacement needed for ${s(j.vehicleNumber) || 'job'}`}
                                   >
-                                    No needed
+                                    Not Needed
                                   </button>
                                 </span>
                               )}
@@ -470,7 +470,7 @@ export default function SlotTablePanel({
                                     title="No replacement needed"
                                     aria-label={`Mark no replacement needed for ${s(j.vehicleNumber) || 'job'}`}
                                   >
-                                    No needed
+                                    Not Needed
                                   </button>
                                 </div>
                               )}
