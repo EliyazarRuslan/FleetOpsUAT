@@ -52,6 +52,9 @@ export default function SendToBreakdownRunnerModal({
   // react-doctor-disable-next-line react-doctor/prefer-useReducer -- modal form with independent slices (runner fields, link, UI flags); reducer would not improve cohesion
   const [runnerName, setRunnerName] = useState<string>('');
   const [runnerPhone, setRunnerPhone] = useState<string>('');
+  // Web users.id of the picked CCR/SRT — scopes the breakdown to them in the
+  // mobile webapp (fc_mobile_dispatches). null when free-typed.
+  const [runnerUserId, setRunnerUserId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
@@ -89,6 +92,7 @@ export default function SendToBreakdownRunnerModal({
   function handleRunnerSelect(name: string) {
     setRunnerName(name);
     const runner = runners.find((r) => r.name === name);
+    setRunnerUserId(runner?.id ?? null);
     if (runner?.phone) setRunnerPhone(runner.phone);
   }
 
@@ -110,6 +114,7 @@ export default function SendToBreakdownRunnerModal({
           jobId: String(breakdownCaseId),
           runnerName: runnerName.trim(),
           runnerPhone: runnerPhone.trim(),
+          ...(runnerUserId ? { runnerUserId } : {}),
         }),
       });
       const json: LinkResponse = await res.json().catch(() => ({ success: false }));

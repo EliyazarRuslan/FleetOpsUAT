@@ -207,6 +207,20 @@ async function enrichJobRefs(
   }
 }
 
+/** Build a parameterized `AND j.id IN (...)` filter scoping detailing rows to a
+ *  mobile user's dispatches. `null` = admin (no restriction); `[]` = restrict to
+ *  nothing. Binds the inputs onto the given request. */
+function detailingIdFilter(req: sql.Request, ids: string[] | null): string {
+  if (ids === null) return '';
+  if (ids.length === 0) return ' AND 1 = 0';
+  const params = ids.map((id, i) => {
+    const p = `dsid${i}`;
+    req.input(p, sql.NVarChar(100), id);
+    return `@${p}`;
+  });
+  return ` AND j.id IN (${params.join(', ')})`;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const mobileUser = await getMobileUserFromRequest(request);
@@ -217,9 +231,21 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Mobile runners (CCR/SRT) see the FULL open queue, not a per-user slice.
-    // Any authenticated mobile session may view + action every open job.
-    void mobileUser;
+    // Scope jobs to the CCR/SRT they were assigned to (fc_mobile_dispatches,
+    // written when a CCE sends/dispatches a job). Admins/managers see all.
+    const isAdmin = mobileUser.role === 'super_admin' || mobileUser.role === 'branch_manager';
+    let detailingIds: string[] | null = null; // null = no restriction (admin)
+    let breakdownIds: string[] | null = null;
+    if (!isAdmin) {
+      const dispatches = await db.mobileDispatch.findMany({
+        where: { mobileUserId: mobileUser.id, status: { not: 'CANCELLED' } },
+        select: { caseType: true, caseId: true },
+      });
+      detailingIds = dispatches.filter((d) => d.caseType === 'DETAILING').map((d) => d.caseId);
+      breakdownIds = dispatches
+        .filter((d) => d.caseType === 'BREAKDOWN' || d.caseType === 'ACCIDENT')
+        .map((d) => d.caseId);
+    }
     const out: AssignmentCard[] = [];
 
     // ── Completed history (?completed=1) ──────────────────────────────────
@@ -228,11 +254,13 @@ export async function GET(request: NextRequest) {
       new URL(request.url).searchParams.get('completed') === '1';
     if (completedOnly) {
       const pool = await getReadPool();
-      const result = await pool.request().query(
+      const req = pool.request();
+      const filter = detailingIdFilter(req, detailingIds);
+      const result = await req.query(
         `SELECT TOP 100 ${DETAILING_COLUMNS}
          FROM fc_detailing_jobs j
          LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
-         WHERE j.status = 'COMPLETED'
+         WHERE j.status = 'COMPLETED'${filter}
          ORDER BY j.updated_at DESC`,
       );
       for (const j of result.recordset as Record<string, unknown>[]) {
@@ -244,7 +272,7 @@ export async function GET(request: NextRequest) {
 
     // ── 1. All OPEN breakdown / accident cases ───────────────────────────
     const cases = await db.breakdownCase.findMany({
-      where: { status: 'OPEN' },
+      where: { status: 'OPEN', ...(breakdownIds === null ? {} : { id: { in: breakdownIds } }) },
       orderBy: { reportedAt: 'desc' },
       take: 200,
       include: {
@@ -284,11 +312,13 @@ export async function GET(request: NextRequest) {
     // that runners share one queue. Both detailingJobId and dispatchId are
     // optional on the report endpoint, so dispatchId can be left blank.
     const pool = await getReadPool();
-    const result = await pool.request().query(
+    const req = pool.request();
+    const filter = detailingIdFilter(req, detailingIds);
+    const result = await req.query(
       `SELECT TOP 200 ${DETAILING_COLUMNS}
        FROM fc_detailing_jobs j
        LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
-       WHERE (j.status IS NULL OR j.status <> 'COMPLETED')
+       WHERE (j.status IS NULL OR j.status <> 'COMPLETED')${filter}
        ORDER BY j.job_date DESC`,
     );
 

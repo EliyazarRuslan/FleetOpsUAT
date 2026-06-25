@@ -21,6 +21,10 @@ const linkSchema = z.object({
   jobType: z.enum(['DETAILING', 'BREAKDOWN']).default('DETAILING'),
   runnerName: z.string().max(100).optional(),
   runnerPhone: z.string().max(32).optional(),
+  // Web users.id of the picked CCR/SRT — used to scope the job to that person
+  // in the mobile webapp (fc_mobile_dispatches). Optional: free-typed names
+  // (not in the roster) skip mobile scoping and just get the WhatsApp link.
+  runnerUserId: z.number().int().positive().optional(),
   // PIN is being phased out of the dispatch flow. When absent, the token is
   // minted with a NULL pin_hash and verified by token alone.
   pin: z
@@ -66,7 +70,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const { jobId, jobType, runnerName, runnerPhone, pin: suppliedPin } = parsed.data;
+    const { jobId, jobType, runnerName, runnerPhone, runnerUserId, pin: suppliedPin } = parsed.data;
 
     const pool = await getPool();
 
@@ -132,6 +136,44 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           @created_by, @job_ref, SYSUTCDATETIME(), DATEADD(HOUR, 48, SYSUTCDATETIME()), 0
         )
       `);
+
+    // Scope this job to the assigned CCR/SRT in the mobile webapp: mirror the
+    // assignment into fc_mobile_dispatches so only they (and admins) see it.
+    // Best-effort — never fail the link if the runner has no resolvable mobile
+    // identity (e.g. free-typed name, or email missing).
+    if (runnerUserId) {
+      try {
+        const db = getDb();
+        const webUserRes = await pool
+          .request()
+          .input('uid', sql.Int, runnerUserId)
+          .query<{ email: string | null; full_name: string | null }>(
+            'SELECT email, full_name FROM users WHERE id = @uid',
+          );
+        const email = webUserRes.recordset[0]?.email?.trim().toLowerCase();
+        if (email && email.includes('@')) {
+          const mobileUser = await db.mobileUser.upsert({
+            where: { email },
+            update: {},
+            create: {
+              email,
+              fullName: webUserRes.recordset[0]?.full_name || email.split('@')[0],
+              passwordHash: 'sso:azure-ad', // SSO sentinel — matches /api/mobile/auth/from-web
+              role: 'FIELD_OFFICER',
+              active: true,
+            },
+          });
+          const caseType = jobType === 'BREAKDOWN' ? 'BREAKDOWN' : 'DETAILING';
+          await db.mobileDispatch.upsert({
+            where: { caseType_caseId_mobileUserId: { caseType, caseId: jobId, mobileUserId: mobileUser.id } },
+            update: { status: 'DISPATCHED', cancelledAt: null },
+            create: { caseType, caseId: jobId, mobileUserId: mobileUser.id, dispatchedBy: user.userId, status: 'DISPATCHED' },
+          });
+        }
+      } catch (dispatchErr) {
+        console.error('[runner link] mobile dispatch mirror failed:', dispatchErr);
+      }
+    }
 
     const base = resolveBaseUrl();
     const url = `${base}/m`;

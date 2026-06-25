@@ -54,6 +54,9 @@ export default function SendToRunnerModal({
   // react-doctor-disable-next-line react-doctor/prefer-useReducer -- modal form with independent slices (runner fields, link gen, UI); reducer would not improve cohesion
   const [runnerName, setRunnerName] = useState<string>(defaultName ?? '');
   const [runnerPhone, setRunnerPhone] = useState<string>(defaultPhone ?? '');
+  // Web users.id of the picked CCR/SRT — sent so the server can scope the job
+  // to that person in the mobile webapp. null when the name is free-typed.
+  const [runnerUserId, setRunnerUserId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
@@ -102,9 +105,12 @@ export default function SendToRunnerModal({
   if (!autoFilled && runners.length > 0) {
     setAutoFilled(true);
     const trimmedName = runnerName.trim().toLowerCase();
-    if (trimmedName && !runnerPhone.trim()) {
+    if (trimmedName) {
       const match = runners.find((r) => r.name.trim().toLowerCase() === trimmedName);
-      if (match?.phone) setRunnerPhone(match.phone);
+      if (match) {
+        setRunnerUserId(match.id);
+        if (match.phone && !runnerPhone.trim()) setRunnerPhone(match.phone);
+      }
     }
   }
 
@@ -125,6 +131,7 @@ export default function SendToRunnerModal({
           jobId,
           runnerName: runnerName.trim(),
           runnerPhone: runnerPhone.trim(),
+          ...(runnerUserId ? { runnerUserId } : {}),
         }),
       });
       const json: LinkResponse = await res.json().catch(() => ({ success: false }));
@@ -203,6 +210,7 @@ export default function SendToRunnerModal({
                 const name = e.target.value;
                 setRunnerName(name);
                 const match = runners.find((r) => r.name === name);
+                setRunnerUserId(match?.id ?? null);
                 if (match?.phone) setRunnerPhone(match.phone);
               }}
               className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
