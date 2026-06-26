@@ -4,7 +4,7 @@ export const SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
   { key: '0930', label: '0930 - 1000', maxSlots: 9 },
   { key: '1130', label: '1130 - 1200', maxSlots: 9 },
   { key: '1330', label: '1330 - 1400', maxSlots: 7 },
-  { key: 'RETURNS', label: 'Rental' },
+  { key: 'RETURNS', label: 'Open Rental' },
   { key: 'WAITLIST', label: 'Wait List' },
   { key: 'BREAKDOWN', label: 'Breakdown' },
 ];

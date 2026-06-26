@@ -44,7 +44,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     // Filters apply per-source (column names differ) but reuse the same bound
     // params across both sub-selects of the UNION.
-    const dCond: string[] = ["j.status = 'COMPLETED'"]; // completed detailing jobs
+    // Completed detailing jobs — but NOT Open Rental jobs (time_slot='RETURNS').
+    // Rentals live in the Open/Close Rentals pages, not Job Completed.
+    const dCond: string[] = [
+      "j.status = 'COMPLETED'",
+      "(j.time_slot IS NULL OR j.time_slot <> 'RETURNS')",
+    ];
     const rCond: string[] = ["b.status = 'RESOLVED'"];   // closed recovery cases
 
     const bind = (name: string, value: string) => {

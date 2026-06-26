@@ -81,7 +81,7 @@ export default function BacklogRail({
 
       {/* Rental — small, plain section */}
       <BacklogSection
-        title="Rental"
+        title="Open Rental"
         subtitle=""
         jobs={returns}
         empty="No rental jobs today"

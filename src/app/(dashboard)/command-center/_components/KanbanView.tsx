@@ -81,7 +81,7 @@ export default function KanbanView({
         },
         {
           key: 'RETURNS',
-          label: 'Rental',
+          label: 'Open Rental',
           tone: 'neutral' as const,
           dropKey: 'RETURNS',
           draggable: true,
@@ -119,7 +119,7 @@ export default function KanbanView({
         const source = timedJob ?? returnsJob;
         if (source) {
           const slotLabel = TIMED_SLOT_META.find((m) => source && (detail.slots[m.key] ?? []).includes(source))?.label
-            ?? (returnsJob ? 'Rental' : null);
+            ?? (returnsJob ? 'Open Rental' : null);
           setExpandedKanbanJob({
             id: source.id,
             vehicleNumber: source.vehicleNumber,
@@ -178,7 +178,7 @@ export default function KanbanView({
           });
           const json = await res.json();
           if (!res.ok || !json.success) throw new Error(json.error || 'Move failed');
-          toast.success(`Moved to ${targetKey === 'WAITLIST' ? 'Wait List' : targetKey === 'RETURNS' ? 'Rental' : targetKey}`);
+          toast.success(`Moved to ${targetKey === 'WAITLIST' ? 'Wait List' : targetKey === 'RETURNS' ? 'Open Rental' : targetKey}`);
           queryClient.invalidateQueries({ queryKey: ['detailing'] });
           queryClient.invalidateQueries({ queryKey: ['detailing-waitlist'] });
         } catch (err) {

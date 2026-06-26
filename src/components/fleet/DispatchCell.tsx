@@ -116,7 +116,7 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
     onSuccess: (_data, customer) => {
       queryClient.invalidateQueries({ queryKey: ['detailing'] });
       queryClient.invalidateQueries({ queryKey: ['command-center'] });
-      toast.success(`${vehicleNumber} → Rental for ${customer.trim() || 'customer'} (Command Center)`);
+      toast.success(`${vehicleNumber} → Open Rental for ${customer.trim() || 'customer'} (Command Center)`);
     },
     onError: (err: Error) => {
       toast.error(err.message);
@@ -246,10 +246,10 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
             }}
             disabled={pending}
             className="interactive inline-flex items-center gap-1 rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
-            title="Assign to a customer → Rental in Command Center"
+            title="Assign to a customer → Open Rental in Command Center"
           >
             <span className="size-1.5 rounded-full bg-sky-500" aria-hidden />
-            Rental
+            Open Rental
           </button>
         )}
       </div>
