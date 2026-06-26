@@ -353,6 +353,53 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Open Rental bridge: a Command Center "Open Rental" dispatch (RETURNS slot,
+    // jobScope='Rental') also surfaces on the Open Rentals page as an unassigned
+    // OPEN_RENTAL_HANDOFF job. Best-effort + de-duped per vehicle (one open
+    // handoff at a time). Never fails the detailing create.
+    if (
+      effectiveSlot === 'RETURNS' &&
+      String(fields.jobScope ?? '').toLowerCase() === 'rental' &&
+      vehicleNumber
+    ) {
+      try {
+        const vres = await pool
+          .request()
+          .input('vn', sql.NVarChar(50), vehicleNumber)
+          .query('SELECT TOP 1 id FROM vehicles WHERE UPPER(LTRIM(RTRIM(vehicle_number))) = @vn');
+        const vehicleId: string | undefined = vres.recordset[0]?.id;
+        if (vehicleId) {
+          const dup = await pool
+            .request()
+            .input('vid', sql.NVarChar(100), vehicleId)
+            .query(
+              `SELECT TOP 1 id FROM jobs WHERE job_type = 'OPEN_RENTAL_HANDOFF' AND source_vehicle_id = @vid AND status IN ('PENDING','IN_PROGRESS')`,
+            );
+          if (dup.recordset.length === 0) {
+            const company = fields.company ? String(fields.company) : null;
+            const ojId = `j${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
+            await pool
+              .request()
+              .input('id', sql.NVarChar(100), ojId)
+              .input('title', sql.NVarChar(255), `Open Rental: ${company || 'Unknown customer'}`.slice(0, 255))
+              .input('vid', sql.NVarChar(100), vehicleId)
+              .input('createdBy', sql.Int, user.userId)
+              .query(`
+                INSERT INTO jobs (
+                  id, job_type, status, priority, title, source_vehicle_id,
+                  created_by_user_id, created_at, updated_at
+                ) VALUES (
+                  @id, 'OPEN_RENTAL_HANDOFF', 'PENDING', 'NORMAL', @title, @vid,
+                  @createdBy, GETDATE(), GETDATE()
+                )
+              `);
+          }
+        }
+      } catch (bridgeErr) {
+        console.error('[detailing POST] open-rental bridge failed:', bridgeErr);
+      }
+    }
+
     const movedToWaitlist = effectiveSlot !== timeSlot;
 
     // Broadcast to all connected clients for top-right toast
