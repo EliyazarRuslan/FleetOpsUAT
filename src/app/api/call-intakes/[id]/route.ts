@@ -5,13 +5,15 @@ import { getPool, getReadPool, sql } from '@/lib/db';
 
 const CCE_SIDE_ROLES = ['cce', 'customer_service', 'super_admin', 'branch_manager'] as const;
 const CLASSIFICATIONS = ['RECOVERY', 'NON_RECOVERY', 'OPEN_RENTAL', 'SELF_COLLECT'] as const;
-const URGENCIES = ['URGENT', 'NON_URGENT'] as const;
+const URGENCIES = ['URGENT', 'NON_URGENT', 'APPOINTMENT'] as const;
+const CHANNELS = ['CALL', 'SMS', 'EMAIL', 'WHATSAPP'] as const;
 
 const updateSchema = z.object({
   customerCode: z.string().max(50).nullable().optional(),
   customerName: z.string().max(255).nullable().optional(),
   customerPhone: z.string().max(50).nullable().optional(),
   vehicleId: z.string().max(100).nullable().optional(),
+  channel: z.enum(CHANNELS).nullable().optional(),
   summary: z.string().max(1000).nullable().optional(),
   classification: z.enum(CLASSIFICATIONS).nullable().optional(),
   urgency: z.enum(URGENCIES).nullable().optional(),
@@ -111,6 +113,10 @@ export async function PATCH(
     if (data.vehicleId !== undefined) {
       setClauses.push('vehicle_id = @vehicleId');
       req.input('vehicleId', sql.NVarChar(100), data.vehicleId);
+    }
+    if (data.channel !== undefined) {
+      setClauses.push('channel = @channel');
+      req.input('channel', sql.NVarChar(20), data.channel);
     }
     if (data.summary !== undefined) {
       setClauses.push('summary = @summary');

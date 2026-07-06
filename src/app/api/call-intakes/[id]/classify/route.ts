@@ -6,7 +6,7 @@ import { getPool, sql } from '@/lib/db';
 const CCE_SIDE_ROLES = ['cce', 'customer_service', 'super_admin', 'branch_manager'] as const;
 
 const CLASSIFICATIONS = ['RECOVERY', 'NON_RECOVERY', 'OPEN_RENTAL', 'SELF_COLLECT'] as const;
-const URGENCIES = ['URGENT', 'NON_URGENT'] as const;
+const URGENCIES = ['URGENT', 'NON_URGENT', 'APPOINTMENT'] as const;
 
 const classifySchema = z.object({
   classification: z.enum(CLASSIFICATIONS),
@@ -17,6 +17,10 @@ function resolveUrgency(
   classification: (typeof CLASSIFICATIONS)[number],
   supplied: (typeof URGENCIES)[number] | undefined,
 ): { ok: true; urgency: (typeof URGENCIES)[number] } | { ok: false; error: string } {
+  // APPOINTMENT is a NON_RECOVERY-only sub-type (Non-Urgent / Urgent / Appointment).
+  if (supplied === 'APPOINTMENT' && classification !== 'NON_RECOVERY') {
+    return { ok: false, error: 'APPOINTMENT urgency is only valid for NON_RECOVERY' };
+  }
   switch (classification) {
     case 'RECOVERY':
       return { ok: true, urgency: supplied ?? 'URGENT' };
