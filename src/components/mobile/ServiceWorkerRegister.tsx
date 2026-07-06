@@ -17,9 +17,24 @@ export default function ServiceWorkerRegister(): null {
     }
 
     const register = () => {
-      navigator.serviceWorker.register('/sw.js').catch(() => {
-        // Non-fatal: offline page caching simply won't be available.
-      });
+      navigator.serviceWorker
+        .register('/sw.js')
+        .then((registration) => {
+          registration.update().catch(() => undefined);
+
+          registration.addEventListener('updatefound', () => {
+            const worker = registration.installing;
+            if (!worker) return;
+            worker.addEventListener('statechange', () => {
+              if (worker.state === 'activated' && navigator.serviceWorker.controller) {
+                window.location.reload();
+              }
+            });
+          });
+        })
+        .catch(() => {
+          // Non-fatal: offline page caching simply won't be available.
+        });
     };
 
     // Defer until the page has loaded so SW install never competes with

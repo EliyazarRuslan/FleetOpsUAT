@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { getUserFromRequest } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
 import { getDb } from '@/server/db';
+import { isOpenRentalDetailingJob } from '@/lib/openRental';
 import type { Role } from '@/types/auth';
 
 const ALLOWED_ROLES: Role[] = [
@@ -38,11 +39,11 @@ function generateToken(): string {
 }
 
 function resolveBaseUrl(): string {
-  const envUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const envUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.PUBLIC_APP_URL;
   if (envUrl && envUrl.trim().length > 0) {
     return envUrl.replace(/\/+$/u, '');
   }
-  return 'https://portal.goldbell.com.sg:4010';
+  return 'https://fleetopsuat.goldbell.com.sg:4010';
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -77,19 +78,37 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // Validate job existence + pick the right sequence for the job ref.
     let seqSql: string;
     let prefix: string;
+    let isOpenRental = false;
     if (jobType === 'DETAILING') {
       const jobResult = await pool
         .request()
         .input('id', sql.VarChar(100), jobId)
-        .query('SELECT TOP 1 id FROM fc_detailing_jobs WHERE id = @id');
+        .query<{ id: string; job_type: string | null; job_scope: string | null; time_slot: string | null }>(
+          'SELECT TOP 1 id, job_type, job_scope, time_slot FROM fc_detailing_jobs WHERE id = @id',
+        );
       if (jobResult.recordset.length === 0) {
         return NextResponse.json(
           { success: false, error: 'Detailing job not found' },
           { status: 404 },
         );
       }
-      seqSql = 'SELECT NEXT VALUE FOR seq_crsvc_job_ref AS next';
-      prefix = 'CRSVC';
+      const jobRow = jobResult.recordset[0];
+      isOpenRental = isOpenRentalDetailingJob({
+        purposeOfDetail: jobRow.job_type,
+        jobScope: jobRow.job_scope,
+        timeSlot: jobRow.time_slot,
+      });
+      if (isOpenRental) {
+        await pool.request().query(`
+          IF NOT EXISTS (SELECT 1 FROM sys.sequences WHERE name = 'seq_crrtl_job_ref')
+            CREATE SEQUENCE seq_crrtl_job_ref AS INT START WITH 1 INCREMENT BY 1;
+        `);
+        seqSql = 'SELECT NEXT VALUE FOR seq_crrtl_job_ref AS next';
+        prefix = 'CRRTL';
+      } else {
+        seqSql = 'SELECT NEXT VALUE FOR seq_crsvc_job_ref AS next';
+        prefix = 'CRSVC';
+      }
     } else {
       // BREAKDOWN — validate via Prisma.
       const db = getDb();
@@ -137,6 +156,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         )
       `);
 
+    if (jobType === 'DETAILING') {
+      await pool
+        .request()
+        .input('id', sql.VarChar(100), jobId)
+        .input('detail_id', sql.VarChar(100), jobRef)
+        .query(`
+          UPDATE fc_detailing_jobs
+          SET detail_id = @detail_id
+          WHERE id = @id
+            AND (detail_id IS NULL OR LTRIM(RTRIM(detail_id)) = '')
+        `);
+    }
+
     // Scope this job to the assigned CCR/SRT in the mobile webapp: mirror the
     // assignment into fc_mobile_dispatches so only they (and admins) see it.
     // Best-effort — never fail the link if the runner has no resolvable mobile
@@ -176,7 +208,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     const base = resolveBaseUrl();
-    const url = `${base}/m`;
+    const url = isOpenRental
+      ? `${base}/m/rentals?jobId=${encodeURIComponent(jobId)}`
+      : `${base}/m`;
 
     return NextResponse.json({
       success: true,

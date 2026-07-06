@@ -1,17 +1,24 @@
 /**
- * Redis-backed sliding-window-ish rate limiter (INCR + EXPIRE).
+ * Sliding-window-ish rate limiter (INCR + EXPIRE) with a resilient fallback.
  *
  * Dependencies:
  *   - ioredis (npm package)
  *   - REDIS_URL env var (default: redis://localhost:6379, see docker-compose.yml)
  *
  * Behavior:
- *   - Uses a single atomic pipeline: INCR <key> ; EXPIRE <key> <window-seconds> NX
+ *   - When Redis is reachable, uses a single atomic pipeline:
+ *       INCR <key> ; PEXPIRE <key> <window-ms> NX ; PTTL <key>
  *     so the TTL is only set on the very first hit of a window.
- *   - In NODE_ENV === 'test', falls back to an in-memory map so tests don't need a
- *     live Redis instance (matches existing vitest setup).
- *   - If Redis is unreachable / errors out, we log a warning and ALLOW the request.
- *     Preferring availability over lockout in production; ops alerts on the warning.
+ *   - When Redis is NOT configured/reachable (e.g. bare-metal Windows deploy with
+ *     no docker-compose redis), we DO NOT fail open. We fall back to an in-memory
+ *     limiter that still enforces per-process limits. This keeps brute-force
+ *     protection working without a live Redis.
+ *   - Redis connection failures are detected once, after which we stop retrying
+ *     (retryStrategy gives up) and stop creating new clients. This is critical:
+ *     an infinite reconnect loop + per-request warning logs can flood a piped
+ *     stdout (stdio: 'inherit'), and a full pipe buffer turns console.* into a
+ *     BLOCKING write that freezes the Node event loop — hanging every request.
+ *   - All warnings are throttled (at most once per minute) for the same reason.
  *
  * The function signature is async — callers must `await checkRateLimit(...)`.
  */
@@ -32,35 +39,73 @@ interface RateLimitResult {
 const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_ATTEMPTS = 5;
 const KEY_PREFIX = 'rl:';
+const MAX_REDIS_CONNECT_RETRIES = 5;
 
-// In-memory fallback (used in tests, and as a transient cache key for warnings).
+// In-memory store: used in tests, AND as the live fallback when Redis is down.
 const memoryStore = new Map<string, RateLimitEntry>();
 
 let redisClient: Redis | null = null;
-let redisInitFailed = false;
+let redisUnavailable = false;
+
+// Throttled logging — a full piped stdout makes console.* block synchronously
+// and can freeze the event loop, so never log on a hot path more than once/min.
+let lastWarnAt = 0;
+function warnThrottled(message: string): void {
+  const now = Date.now();
+  if (now - lastWarnAt < 60_000) return;
+  lastWarnAt = now;
+  console.warn(message);
+}
 
 function getRedis(): Redis | null {
-  if (redisInitFailed) return null;
+  if (redisUnavailable) return null;
   if (redisClient) return redisClient;
 
   try {
     const url = process.env.REDIS_URL || 'redis://localhost:6379';
     redisClient = new Redis(url, {
-      // Don't retry forever — fail fast and let us fall through to "allow + warn".
+      // Per-command retry budget — fail fast and fall back to in-memory.
       maxRetriesPerRequest: 1,
       enableOfflineQueue: false,
       lazyConnect: false,
+      // Give up reconnecting after a handful of attempts. Returning null stops
+      // ioredis from retrying forever (which would flood logs + churn sockets).
+      retryStrategy: (times: number) => {
+        if (times > MAX_REDIS_CONNECT_RETRIES) {
+          markRedisUnavailable();
+          return null;
+        }
+        return Math.min(times * 200, 2000);
+      },
     });
     redisClient.on('error', (err: Error) => {
-      // ioredis emits 'error' on transient network blips; log once per minute-ish
-      // to avoid log floods. Keep simple: console.warn each time, ops can throttle.
-      console.warn('[rate-limit] Redis error:', err.message);
+      warnThrottled(`[rate-limit] Redis error (falling back to in-memory): ${err.message}`);
+    });
+    redisClient.on('end', () => {
+      // Connection closed for good (retryStrategy gave up).
+      markRedisUnavailable();
     });
     return redisClient;
   } catch (err) {
-    console.warn('[rate-limit] Failed to initialize Redis client; allowing all requests:', err);
-    redisInitFailed = true;
+    warnThrottled(`[rate-limit] Failed to init Redis; using in-memory limiter: ${err}`);
+    markRedisUnavailable();
     return null;
+  }
+}
+
+function markRedisUnavailable(): void {
+  if (redisUnavailable) return;
+  redisUnavailable = true;
+  warnThrottled('[rate-limit] Redis unavailable — using in-memory rate limiter.');
+  if (redisClient) {
+    try {
+      // Detach handlers and tear down so no further reconnects/logs occur.
+      redisClient.removeAllListeners();
+      redisClient.disconnect();
+    } catch {
+      // best-effort teardown
+    }
+    redisClient = null;
   }
 }
 
@@ -93,9 +138,9 @@ export async function checkRateLimit(key: string): Promise<RateLimitResult> {
   }
 
   const redis = getRedis();
-  if (!redis) {
-    console.warn(`[rate-limit] Redis unavailable for key=${key}; allowing request (fail-open).`);
-    return { allowed: true, remaining: MAX_ATTEMPTS, resetIn: WINDOW_MS };
+  // No Redis → enforce limits in-memory rather than failing open.
+  if (!redis || redis.status !== 'ready') {
+    return checkInMemory(key);
   }
 
   const redisKey = `${KEY_PREFIX}${key}`;
@@ -109,19 +154,15 @@ export async function checkRateLimit(key: string): Promise<RateLimitResult> {
     const results = await pipeline.exec();
 
     if (!results) {
-      console.warn(`[rate-limit] Empty pipeline result for key=${key}; allowing request.`);
-      return { allowed: true, remaining: MAX_ATTEMPTS, resetIn: WINDOW_MS };
+      return checkInMemory(key);
     }
 
     // results: [[err, count], [err, expireResult], [err, ttlMs]]
     const incrErr = results[0]?.[0];
     const ttlErr = results[2]?.[0];
     if (incrErr || ttlErr) {
-      console.warn(
-        `[rate-limit] Redis pipeline error for key=${key}; allowing request:`,
-        incrErr || ttlErr,
-      );
-      return { allowed: true, remaining: MAX_ATTEMPTS, resetIn: WINDOW_MS };
+      warnThrottled(`[rate-limit] Redis pipeline error; using in-memory: ${incrErr || ttlErr}`);
+      return checkInMemory(key);
     }
 
     const count = Number(results[0]?.[1] ?? 0);
@@ -138,16 +179,18 @@ export async function checkRateLimit(key: string): Promise<RateLimitResult> {
       resetIn,
     };
   } catch (err) {
-    // Fail open — better to allow than to lock out the world if Redis goes down.
+    // Redis blipped mid-request — enforce in-memory instead of failing open.
     const message = err instanceof Error ? err.message : String(err);
-    console.warn(`[rate-limit] Redis call failed for key=${key}; allowing request: ${message}`);
-    return { allowed: true, remaining: MAX_ATTEMPTS, resetIn: WINDOW_MS };
+    warnThrottled(`[rate-limit] Redis call failed; using in-memory: ${message}`);
+    return checkInMemory(key);
   }
 }
 
-// Cleanup stale in-memory entries (test path only). The Redis path uses TTLs.
-if (typeof setInterval !== 'undefined' && process.env.NODE_ENV === 'test') {
-  setInterval(() => {
+// Cleanup stale in-memory entries. Runs whenever the in-memory path can be used
+// (tests, or production fallback when Redis is down) to keep the map bounded.
+// `unref()` so this timer never holds the process open on its own.
+if (typeof setInterval !== 'undefined') {
+  const cleanup = setInterval(() => {
     const now = Date.now();
     for (const [key, entry] of memoryStore) {
       if (now > entry.resetAt) {
@@ -155,4 +198,5 @@ if (typeof setInterval !== 'undefined' && process.env.NODE_ENV === 'test') {
       }
     }
   }, 5 * 60 * 1000);
+  if (typeof cleanup.unref === 'function') cleanup.unref();
 }

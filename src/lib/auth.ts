@@ -71,11 +71,18 @@ export function setTokenCookie(
   return response;
 }
 
+function isSecureCookie(): boolean {
+  // Explicit opt-out for demos over plain HTTP (e.g. fleetopsuat.goldbell.com.sg:4010)
+  if (process.env.COOKIE_SECURE === 'false') return false;
+  if (process.env.COOKIE_SECURE === 'true') return true;
+  return process.env.NODE_ENV === 'production';
+}
+
 export function clearTokenCookie(response: NextResponse): NextResponse {
   response.cookies.set(COOKIE_NAME, '', {
     httpOnly: true,
     sameSite: 'strict',
-    secure: process.env.NODE_ENV === 'production',
+    secure: isSecureCookie(),
     maxAge: 0,
     path: '/',
   });

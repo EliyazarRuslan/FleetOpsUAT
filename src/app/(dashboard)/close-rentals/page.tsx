@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
@@ -50,9 +51,28 @@ function deriveStatus(events: RentalEvent[]): 'out' | 'returned' | 'unknown' {
 }
 
 export default function CloseRentalsPage() {
+  const searchParams = useSearchParams();
   const [searchInput, setSearchInput] = useState('');
   const [activeVehicle, setActiveVehicle] = useState<string | null>(null);
   const [checkInTarget, setCheckInTarget] = useState<string | null>(null);
+  const [openRentalJobId, setOpenRentalJobId] = useState<string | null>(null);
+  const [closeRentalFlow, setCloseRentalFlow] = useState(false);
+
+  useEffect(() => {
+    const vehicle = searchParams.get('vehicle')?.trim();
+    const jobId = searchParams.get('jobId')?.trim() || null;
+    const autoCheckIn = searchParams.get('checkIn') === '1';
+    if (!vehicle) return;
+
+    const vn = vehicle.toUpperCase();
+    setSearchInput(vn);
+    setActiveVehicle(vn);
+    if (autoCheckIn) {
+      setCheckInTarget(vn);
+      setOpenRentalJobId(jobId);
+      setCloseRentalFlow(Boolean(jobId));
+    }
+  }, [searchParams]);
 
   // Best-effort list of vehicles currently out via a dedicated job type. The
   // endpoint may not exist yet (agent-rental-api builds concurrently) — we
@@ -174,8 +194,14 @@ export default function CloseRentalsPage() {
       <CheckInModal
         open={checkInTarget !== null}
         vehicleNumber={checkInTarget}
-        onClose={() => setCheckInTarget(null)}
-        invalidateKeys={[['close-rentals']]}
+        openRentalJobId={openRentalJobId}
+        moveToIdle={closeRentalFlow}
+        onClose={() => {
+          setCheckInTarget(null);
+          setOpenRentalJobId(null);
+          setCloseRentalFlow(false);
+        }}
+        invalidateKeys={[['close-rentals'], ['open-rentals']]}
       />
     </div>
   );

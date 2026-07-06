@@ -1,5 +1,5 @@
 import sql from 'mssql';
-import { getFabricToken, getFabricServer } from './fabric-auth';
+import { buildFabricSqlConfig, usesFabricPasswordAuth } from './fabric-auth';
 
 const globalForDb = globalThis as unknown as {
   maxPool: sql.ConnectionPool | undefined;
@@ -8,18 +8,9 @@ const globalForDb = globalThis as unknown as {
 };
 
 async function buildConfig(): Promise<sql.config> {
-  const token = await getFabricToken();
+  const fabric = await buildFabricSqlConfig();
   return {
-    server: getFabricServer(),
-    database: process.env.FABRIC_MX_DATABASE || 'GBMXDB01V',
-    options: {
-      encrypt: true,
-      trustServerCertificate: false,
-    },
-    authentication: {
-      type: 'azure-active-directory-access-token',
-      options: { token },
-    },
+    ...fabric,
     pool: { max: 10, min: 0, idleTimeoutMillis: 30000 },
     requestTimeout: 120000,
     connectionTimeout: 15000,
@@ -27,8 +18,8 @@ async function buildConfig(): Promise<sql.config> {
 }
 
 export async function getMaxPool(): Promise<sql.ConnectionPool> {
-  // Refresh pool every 45 minutes (tokens expire at 60 min)
   const now = Date.now();
+  const poolTtlMs = usesFabricPasswordAuth() ? 12 * 60 * 60 * 1000 : 45 * 60 * 1000;
   if (globalForDb.maxPool?.connected && globalForDb.maxTokenExpiry > now) {
     return globalForDb.maxPool;
   }
@@ -48,7 +39,7 @@ export async function getMaxPool(): Promise<sql.ConnectionPool> {
     .then((config) => new sql.ConnectionPool(config).connect())
     .then((pool) => {
       globalForDb.maxPool = pool;
-      globalForDb.maxTokenExpiry = now + 45 * 60 * 1000;
+      globalForDb.maxTokenExpiry = now + poolTtlMs;
       pool.on('error', () => {
         globalForDb.maxPool = undefined;
         globalForDb.maxPoolPromise = undefined;

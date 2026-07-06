@@ -21,6 +21,10 @@ interface CheckInModalProps {
   open: boolean;
   vehicleNumber: string | null;
   bookingId?: string | null;
+  /** OPEN_RENTAL_HANDOFF job — completed on successful check-in. */
+  openRentalJobId?: string | null;
+  /** Move vehicle to IDLE Vehicles in fleet listing after check-in. */
+  moveToIdle?: boolean;
   onClose: () => void;
   /** Query keys to invalidate on success. */
   invalidateKeys?: readonly string[][];
@@ -35,6 +39,8 @@ export default function CheckInModal({
   open,
   vehicleNumber,
   bookingId,
+  openRentalJobId,
+  moveToIdle = false,
   onClose,
   invalidateKeys = [['close-rentals']],
 }: CheckInModalProps) {
@@ -50,7 +56,11 @@ export default function CheckInModal({
   const mutation = useMutation({
     mutationFn: async (): Promise<CheckInResponse> => {
       if (!vehicleNumber) throw new Error('No vehicle selected');
-      const payload = buildRentalPayload(vehicleNumber, value, bookingId ?? undefined);
+      const payload = {
+        ...buildRentalPayload(vehicleNumber, value, bookingId ?? undefined),
+        ...(moveToIdle ? { moveToIdle: true } : {}),
+        ...(openRentalJobId ? { openRentalJobId } : {}),
+      };
       const res = await fetch('/api/rentals/check-in', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -62,7 +72,11 @@ export default function CheckInModal({
     },
     onSuccess: (json) => {
       const voucherRef = json.data?.voucherRef;
-      toast.success(voucherRef ? `Checked in — voucher ${voucherRef} issued` : 'Vehicle checked in');
+      toast.success(
+        moveToIdle
+          ? (voucherRef ? `Rental closed — vehicle moved to IDLE (voucher ${voucherRef})` : 'Rental closed — vehicle moved to IDLE')
+          : (voucherRef ? `Checked in — voucher ${voucherRef} issued` : 'Vehicle checked in'),
+      );
       for (const key of invalidateKeys) queryClient.invalidateQueries({ queryKey: key });
       if (vehicleNumber) queryClient.invalidateQueries({ queryKey: ['rental-events', vehicleNumber] });
       onClose();
@@ -81,7 +95,9 @@ export default function CheckInModal({
       ariaLabel="Check in vehicle"
       header={
         <div>
-          <p className="text-base font-semibold text-charcoal">Check In Vehicle</p>
+          <p className="text-base font-semibold text-charcoal">
+            {moveToIdle ? 'Close Rental — Check In' : 'Check In Vehicle'}
+          </p>
           <p className="mt-0.5 text-xs text-neutral-500">{vehicleNumber ?? '—'}</p>
         </div>
       }
@@ -89,7 +105,7 @@ export default function CheckInModal({
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
           <Button onClick={() => mutation.mutate()} loading={mutation.isPending} disabled={!vehicleNumber}>
-            Confirm Check In
+            {moveToIdle ? 'Confirm Close Rental' : 'Confirm Check In'}
           </Button>
         </div>
       }

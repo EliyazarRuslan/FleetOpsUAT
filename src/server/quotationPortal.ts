@@ -52,7 +52,7 @@ export function resolveBaseUrl(): string {
   // which stay on the internal/VPN host.
   const envUrl = process.env.PORTAL_PUBLIC_URL || process.env.NEXT_PUBLIC_APP_URL;
   if (envUrl && envUrl.trim().length > 0) return envUrl.replace(/\/+$/u, '');
-  return 'https://portal.goldbell.com.sg:4010';
+  return 'https://fleetopsuat.goldbell.com.sg:4010';
 }
 
 /** Mint a QUOTATION token for a workshop job. Returns the token + public URL. */

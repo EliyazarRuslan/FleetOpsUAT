@@ -269,11 +269,11 @@ export default function DetailingFormPage() {
       }
       setIsCompleted(card.status === 'COMPLETED');
       setReopenStatus(card.reopenStatus ?? null);
+      const detailNo = card.detailNo ?? card.jobRef ?? '';
       setForm((prev) => ({
         ...prev,
         detailingJobId: card.id,
         dispatchId: card.dispatchId,
-        detailNo: card.detailNo ?? '',
         vehicleNumber: card.vehicleNumber ?? '',
         vehicleModel: card.vehicleModel ?? '',
         addressOfDetail: card.addressOfDetail ?? '',
@@ -293,6 +293,9 @@ export default function DetailingFormPage() {
         // A saved mid-job draft restores the exact form state — it wins over
         // the job-card values for every field it carries.
         ...hydrateDraft(card.draft),
+        // Detail No. is the CRSVC running number from the dispatch/job ref.
+        // Keep it stable even if an older draft had a blank manual value.
+        detailNo,
       }));
       setSavedPhotoUrls(card.photoUrls ?? []);
       setAttendedBy(card.attendedBy ?? null);
@@ -730,8 +733,8 @@ export default function DetailingFormPage() {
               inputSize="lg"
               value={form.detailNo}
               onChange={(e) => set('detailNo', e.target.value)}
-              readOnly={isCompleted}
-              placeholder="e.g. D-2401"
+              readOnly
+              placeholder="CRSVC00019"
             />
 
             <div className="flex flex-col gap-1.5">

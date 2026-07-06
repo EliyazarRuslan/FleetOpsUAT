@@ -6,6 +6,7 @@ import { useMobileAuth } from '@/lib/mobile/auth';
 import BottomNav from '@/components/mobile/BottomNav';
 import OfflineBanner from '@/components/mobile/OfflineBanner';
 import ServiceWorkerRegister from '@/components/mobile/ServiceWorkerRegister';
+import ChunkErrorRecovery from '@/components/ChunkErrorRecovery';
 import Spinner from '@/components/ui/spinner';
 
 /**
@@ -37,6 +38,7 @@ export default function MobileAppLayout({
 
   return (
     <>
+      <ChunkErrorRecovery />
       <ServiceWorkerRegister />
       <OfflineBanner />
       <div className="flex flex-1 flex-col overflow-y-auto">{children}</div>

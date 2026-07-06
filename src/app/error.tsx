@@ -4,14 +4,25 @@
 
 import Link from 'next/link';
 import { useEffect } from 'react';
+import { isChunkLoadError, reloadForStaleChunks } from '@/lib/chunkErrorRecovery';
 
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const staleBundle = isChunkLoadError(error);
+
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production') {
-      // surface in dev console for triage
       console.error('App error:', error);
     }
-  }, [error]);
+    if (staleBundle) reloadForStaleChunks();
+  }, [error, staleBundle]);
+
+  const handleRetry = () => {
+    if (staleBundle) {
+      reloadForStaleChunks();
+      return;
+    }
+    reset();
+  };
 
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-surface px-4">
@@ -24,7 +35,9 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         <p className="label-eyebrow text-red-600">Error</p>
         <h1 className="mt-2 text-2xl font-semibold text-charcoal">Something went wrong</h1>
         <p className="mt-2 text-sm text-neutral-500">
-          {error.message || 'An unexpected error occurred. Please try again.'}
+          {staleBundle
+            ? 'The app was updated — refreshing to load the latest version…'
+            : error.message || 'An unexpected error occurred. Please try again.'}
         </p>
         {error.digest && (
           <p className="mt-2 text-xs text-neutral-400 font-mono">Ref: {error.digest}</p>
@@ -38,10 +51,10 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
           </Link>
           <button
             type="button"
-            onClick={reset}
+            onClick={handleRetry}
             className="min-h-[40px] inline-flex items-center justify-center rounded-xl bg-charcoal px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800"
           >
-            Try again
+            {staleBundle ? 'Refresh now' : 'Try again'}
           </button>
         </div>
       </div>

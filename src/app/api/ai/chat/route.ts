@@ -9,7 +9,7 @@ import OpenAI from 'openai';
 let openaiClient: OpenAI | null = null;
 
 function getOpenAI(): OpenAI {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) throw new Error('OPENAI_API_KEY not configured');
   if (!openaiClient) openaiClient = new OpenAI({ apiKey });
   return openaiClient;
@@ -46,6 +46,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { success: false, error: 'Rate limit exceeded' },
         { status: 429, headers: { 'Retry-After': String(Math.ceil(rl.resetIn / 1000)) } },
+      );
+    }
+
+    if (!process.env.OPENAI_API_KEY?.trim()) {
+      return NextResponse.json(
+        { success: false, error: 'AI chat is not configured (missing OPENAI_API_KEY)' },
+        { status: 503 },
       );
     }
 

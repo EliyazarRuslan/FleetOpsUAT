@@ -4,21 +4,21 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Modal from '@/components/ui/modal';
 import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import { toast } from '@/components/ui/Toast';
 
-interface UserRow {
+interface AssigneeRow {
   id: number;
   email: string;
   full_name: string;
   role: string;
+  roles: string[];
   status: string;
 }
 
-interface UsersResponse {
+interface AssigneesResponse {
   success: boolean;
-  data?: UserRow[];
+  data?: AssigneeRow[];
   error?: string;
 }
 
@@ -26,17 +26,14 @@ interface AssignSalesModalProps {
   open: boolean;
   jobId: string | null;
   jobTitle: string;
-  /** When true, prefer the rich Select sourced from /api/settings/users. */
-  canListUsers: boolean;
   onClose: () => void;
 }
 
 /**
- * Modal for CCE / branch_manager / super_admin to assign a sales exec to an
- * OPEN_RENTAL_HANDOFF job. When the viewer is super_admin we fetch the user
- * list; otherwise we fall back to a free-text user id input (v1 acceptable).
+ * Modal for CCE / customer_service / branch_manager / super_admin to assign a
+ * Customer Service user as the sales exec on an OPEN_RENTAL_HANDOFF job.
  */
-export default function AssignSalesModal({ open, jobId, jobTitle, canListUsers, onClose }: AssignSalesModalProps) {
+export default function AssignSalesModal({ open, jobId, jobTitle, onClose }: AssignSalesModalProps) {
   const queryClient = useQueryClient();
   const [selectedUserId, setSelectedUserId] = useState('');
 
@@ -46,25 +43,24 @@ export default function AssignSalesModal({ open, jobId, jobTitle, canListUsers, 
   if (!open && lastOpen) { setLastOpen(false); }
 
   const {
-    data: usersData,
-    isError: usersIsError,
-    isSuccess: usersIsSuccess,
-  } = useQuery<UsersResponse>({
-    queryKey: ['settings-users'],
+    data: assigneesData,
+    isError: assigneesIsError,
+    isPending: assigneesIsPending,
+    isSuccess: assigneesIsSuccess,
+  } = useQuery<AssigneesResponse>({
+    queryKey: ['open-rental-assignees'],
     queryFn: async () => {
-      const res = await fetch('/api/settings/users');
-      const json = (await res.json()) as UsersResponse;
+      const res = await fetch('/api/jobs/open-rental/assignees');
+      const json = (await res.json()) as AssigneesResponse;
       if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
       return json;
     },
-    enabled: open && canListUsers,
+    enabled: open,
     staleTime: 5 * 60_000,
     retry: false,
   });
 
-  const salesExecUsers = (usersData?.data ?? []).filter(
-    (u) => u.role === 'sales_exec' && u.status === 'active',
-  );
+  const assignees = assigneesData?.data ?? [];
 
   const assignMutation = useMutation({
     mutationFn: async (salesExecUserId: number) => {
@@ -91,25 +87,19 @@ export default function AssignSalesModal({ open, jobId, jobTitle, canListUsers, 
   const submit = () => {
     const id = parseInt(selectedUserId, 10);
     if (Number.isNaN(id) || id <= 0) {
-      toast.error('Enter a valid sales exec user ID');
+      toast.error('Select a customer service user');
       return;
     }
     assignMutation.mutate(id);
   };
 
-  // Build options for the Select (when allowed and loaded).
-  const selectOptions = salesExecUsers.length > 0
-    ? [
-        { label: 'Select sales exec…', value: '' },
-        ...salesExecUsers.map((u) => ({
-          label: `${u.full_name} (${u.email})`,
-          value: String(u.id),
-        })),
-      ]
-    : null;
-
-  // Allowed to list, but request returned 403 → fall back to text input.
-  const useFallback = !canListUsers || usersIsError || (usersIsSuccess && salesExecUsers.length === 0);
+  const selectOptions = [
+    { label: 'Select customer service user…', value: '' },
+    ...assignees.map((u) => ({
+      label: `${u.full_name} (${u.email})`,
+      value: String(u.id),
+    })),
+  ];
 
   return (
     <Modal open={open} onClose={onClose} title="Assign Sales Exec" size="sm">
@@ -118,42 +108,33 @@ export default function AssignSalesModal({ open, jobId, jobTitle, canListUsers, 
           Job <span className="font-semibold text-charcoal">{jobTitle}</span>
         </p>
 
-        {!useFallback && selectOptions ? (
+        {assigneesIsPending ? (
+          <p className="text-sm text-neutral-500">Loading customer service users…</p>
+        ) : assigneesIsError ? (
+          <p className="text-sm text-red-600">
+            Could not load customer service users. Please try again.
+          </p>
+        ) : assigneesIsSuccess && assignees.length === 0 ? (
+          <p className="text-sm text-amber-700">
+            No active Customer Service users found. Add users with the Customer Service role in Settings.
+          </p>
+        ) : (
           <Select
-            label="Sales Executive"
+            label="Customer Service"
             required
             value={selectedUserId}
             onChange={(e) => setSelectedUserId(e.target.value)}
             options={selectOptions}
           />
-        ) : (
-          <>
-            <Input
-              label="Sales Exec User ID"
-              required
-              type="number"
-              min="1"
-              step="1"
-              value={selectedUserId}
-              onChange={(e) => setSelectedUserId(e.target.value)}
-              placeholder="e.g. 42"
-            />
-            {canListUsers && usersIsError && (
-              <p className="text-xs text-amber-700">
-                Could not load user list — enter the sales exec user ID manually.
-              </p>
-            )}
-            {!canListUsers && (
-              <p className="text-xs text-neutral-500">
-                User directory is restricted. Enter the sales exec user ID directly.
-              </p>
-            )}
-          </>
         )}
 
         <div className="flex justify-end gap-2 pt-2 border-t border-neutral-100">
           <Button variant="outline" onClick={onClose} disabled={assignMutation.isPending}>Cancel</Button>
-          <Button onClick={submit} loading={assignMutation.isPending} disabled={!selectedUserId}>
+          <Button
+            onClick={submit}
+            loading={assignMutation.isPending}
+            disabled={!selectedUserId || assigneesIsPending || assigneesIsError || assignees.length === 0}
+          >
             Assign
           </Button>
         </div>

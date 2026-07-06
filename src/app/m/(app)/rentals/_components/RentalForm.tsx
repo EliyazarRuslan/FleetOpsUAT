@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobilePhotoPicker, { type PickedPhoto } from '@/components/mobile/MobilePhotoPicker';
 import Button from '@/components/ui/Button';
@@ -108,9 +108,14 @@ const MODE_COPY = {
 
 export default function RentalForm({ mode }: RentalFormProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const copy = MODE_COPY[mode];
 
-  const [vehicleNumber, setVehicleNumber] = useState('');
+  const presetVehicle = searchParams.get('vehicle')?.trim().toUpperCase() ?? '';
+  const presetDetailNo = searchParams.get('detailNo')?.trim() ?? '';
+  const presetJobId = searchParams.get('jobId')?.trim() ?? '';
+
+  const [vehicleNumber, setVehicleNumber] = useState(presetVehicle);
   const [mileage, setMileage] = useState('');
   const [fuelLevel, setFuelLevel] = useState('');
   const [checklist, setChecklist] = useState<ChecklistState>(EMPTY_CHECKLIST);
@@ -150,6 +155,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
 
       await mobileApi.post<{ eventId: string }>(copy.endpoint, {
         vehicleNumber: vehicleNumber.trim(),
+        bookingId: presetJobId || undefined,
         mileage: Number.isFinite(parsedMileage) ? parsedMileage : undefined,
         fuelLevel: fuelLevel || undefined,
         checklist,
@@ -157,9 +163,12 @@ export default function RentalForm({ mode }: RentalFormProps) {
         photoUrls: photoUrls.length > 0 ? photoUrls : undefined,
         customerConfirmed,
         customerName: customerName.trim() || undefined,
+        ...(mode === 'check-in' && presetJobId
+          ? { moveToIdle: true, detailingJobId: presetJobId }
+          : {}),
       });
 
-      router.replace('/m/rentals');
+      router.replace(presetJobId ? `/m/rentals?jobId=${encodeURIComponent(presetJobId)}` : '/m/rentals');
     } catch (err) {
       setError(
         err instanceof MobileApiError ? err.message : 'Submission failed. Please try again.',
@@ -190,6 +199,11 @@ export default function RentalForm({ mode }: RentalFormProps) {
         <div className="mx-auto max-w-lg px-4 py-5">
           {/* ── Vehicle ─────────────────────────────────────────── */}
           <SectionHeader title="Vehicle" />
+          {presetDetailNo && (
+            <p className="mb-3 text-xs font-semibold text-neutral-600">
+              Detail No. <span className="font-mono">{presetDetailNo}</span>
+            </p>
+          )}
           <div className="flex flex-col gap-4">
             <Input
               label="Vehicle No."
@@ -204,6 +218,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
               autoComplete="off"
               error={vehicleError}
               required
+              readOnly={Boolean(presetVehicle)}
             />
 
             <Input

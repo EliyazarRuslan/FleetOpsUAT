@@ -22,7 +22,7 @@ export default async function ShortRefRedirect({
   params: Promise<{ ref: string }>;
 }) {
   const { ref } = await params;
-  if (!/^(CRSVC|CRBD)\d{5,}$/u.test(ref)) notFound();
+  if (!/^(CRSVC|CRBD|CRRTL)\d{5,}$/u.test(ref)) notFound();
 
   const pool = await getPool();
   const r = await pool

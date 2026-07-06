@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
@@ -37,6 +38,7 @@ interface MeResponse {
 const ELEVATED_ROLES = new Set(['super_admin', 'branch_manager']);
 
 export default function OpenRentalsPage() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<OpenRentalTab>('unassigned');
   const [assignTarget, setAssignTarget] = useState<{ jobId: string; title: string } | null>(null);
@@ -105,10 +107,15 @@ export default function OpenRentalsPage() {
     return { unassigned, awaiting, accepted };
   }, [allJobs]);
 
-  // Sales execs only see their own awaiting jobs (elevated viewers see everyone's).
+  // Customer Service users only see their own awaiting jobs (elevated viewers see everyone's).
   const visibleAwaiting = useMemo(() => {
     if (!me || isElevated) return buckets.awaiting;
-    if (meRoles.includes('sales_exec') && !isElevated) return buckets.awaiting.filter((j) => j.assignedSalesExecId === me.id);
+    if (meRoles.includes('customer_service') && !isElevated) {
+      return buckets.awaiting.filter((j) => j.assignedSalesExecId === me.id);
+    }
+    if (meRoles.includes('sales_exec') && !isElevated) {
+      return buckets.awaiting.filter((j) => j.assignedSalesExecId === me.id);
+    }
     return buckets.awaiting;
   }, [buckets.awaiting, me, meRoles, isElevated]);
 
@@ -216,6 +223,16 @@ export default function OpenRentalsPage() {
             const vn = job.sourceVehicle?.vehicleNumber;
             if (vn) setCheckOutTarget({ vehicleNumber: vn, title: job.title });
           }}
+          onCloseRental={(job) => {
+            const vn = job.sourceVehicle?.vehicleNumber;
+            if (!vn) return;
+            const params = new URLSearchParams({
+              vehicle: vn,
+              jobId: job.id,
+              checkIn: '1',
+            });
+            router.push(`/close-rentals?${params.toString()}`);
+          }}
           accepting={acceptMutation.isPending}
         />
       )}
@@ -224,7 +241,6 @@ export default function OpenRentalsPage() {
         open={assignTarget !== null}
         jobId={assignTarget?.jobId ?? null}
         jobTitle={assignTarget?.title ?? ''}
-        canListUsers={meRoles.includes('super_admin')}
         onClose={() => setAssignTarget(null)}
       />
 

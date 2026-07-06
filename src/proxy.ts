@@ -75,6 +75,10 @@ function addSecurityHeaders(response: NextResponse): void {
   const scriptSrc = isDev
     ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
     : "script-src 'self' 'unsafe-inline'";
+  const configuredSocketUrl = process.env.NEXT_PUBLIC_SOCKET_URL?.trim();
+  const socketConnectSrc = configuredSocketUrl
+    ? `${configuredSocketUrl.replace(/^http:/, 'ws:').replace(/^https:/, 'wss:')} ${configuredSocketUrl}`
+    : '';
 
   response.headers.set(
     'Content-Security-Policy',
@@ -85,7 +89,18 @@ function addSecurityHeaders(response: NextResponse): void {
       // cartocdn = live-traffic basemap tiles · amazonaws = LTA camera snapshots
       "img-src 'self' data: blob: https://*.basemaps.cartocdn.com https://dm-traffic-camera-itsc.s3.ap-southeast-1.amazonaws.com",
       "font-src 'self'",
-      "connect-src 'self' ws://localhost:3002 http://localhost:3002 ws://10.10.0.213:3002 http://10.10.0.213:3002",
+      [
+        "connect-src 'self'",
+        socketConnectSrc,
+        'wss://fleetopsuat.goldbell.com.sg:4010',
+        'https://fleetopsuat.goldbell.com.sg:4010',
+        'wss://10.88.0.69:4010',
+        'https://10.88.0.69:4010',
+        'ws://localhost:3002',
+        'http://localhost:3002',
+        'ws://10.10.0.213:3002',
+        'http://10.10.0.213:3002',
+      ].filter(Boolean).join(' '),
       "frame-src 'none'",
       "object-src 'none'",
       "base-uri 'self'",

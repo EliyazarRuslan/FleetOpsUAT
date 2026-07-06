@@ -72,18 +72,31 @@ export async function GET(request: NextRequest) {
   const state = await verifyState(rawState);
   const error = request.nextUrl.searchParams.get('error');
 
-  // Build base from a trusted public URL — never from attacker-controllable
-  // Host / X-Forwarded-* headers in production. The redirect_uri sent to the IdP
-  // must match exactly what the initiation route used.
-  const base = resolvePublicAppUrl(request);
-  if (!base) {
-    console.error(
-      '[sso/callback] PUBLIC_APP_URL is not set in production; refusing to build redirect URI from request headers',
-    );
-    return NextResponse.json(
-      { success: false, error: 'SSO not configured: PUBLIC_APP_URL is required in production' },
-      { status: 500 },
-    );
+  // Base URL for post-login redirects. Prefer origin of AZURE_AD_REDIRECT_URI when set
+  // (matches Entra registration + initiation route). Else use PUBLIC_APP_URL / dev headers.
+  const staticUri = STATIC_REDIRECT_URI?.trim();
+  let base: string;
+  if (staticUri) {
+    try {
+      base = new URL(staticUri).origin;
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'SSO not configured: invalid AZURE_AD_REDIRECT_URI' },
+        { status: 500 },
+      );
+    }
+  } else {
+    const resolved = resolvePublicAppUrl(request);
+    if (!resolved) {
+      console.error(
+        '[sso/callback] PUBLIC_APP_URL is not set in production; refusing to build redirect URI from request headers',
+      );
+      return NextResponse.json(
+        { success: false, error: 'SSO not configured: PUBLIC_APP_URL is required in production' },
+        { status: 500 },
+      );
+    }
+    base = resolved;
   }
 
   const dynamicRedirectUri = `${base}/api/auth/sso/callback`;

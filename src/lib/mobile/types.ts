@@ -88,9 +88,22 @@ export interface DetailingCard {
   completedAt?: string | null;
   /** 'PENDING' while a reopen request awaits approval; null otherwise. */
   reopenStatus?: string | null;
+  /** Open Rental handoff — tap opens Rentals tab with vehicle list. */
+  isOpenRental?: boolean;
 }
 
 export type AssignmentCard = BreakdownCard | DetailingCard;
+
+// ── Rentals (open rental vehicle picker) ─────────────────────────────────────
+
+export interface OpenRentalVehicle {
+  vehicleNumber: string;
+  vehicleModel: string | null;
+  role: 'primary' | 'replacement';
+  jobId: string;
+  detailNo: string | null;
+  customerName: string | null;
+}
 
 // ── Recoveries ───────────────────────────────────────────────────────────────
 

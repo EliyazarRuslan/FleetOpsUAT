@@ -512,7 +512,16 @@ export default function WorkshopPage() {
                       <td className="px-4 py-3 text-xs text-neutral-500">
                         <EditableNextJob value={j.nextWorkshopJob} onSave={(next) => updateMutation.mutate({ id: j.id, payload: { nextWorkshopJob: next } })} />
                       </td>
-                      <td className="px-4 py-3 text-xs">{j.quotationAmount ? `$${j.quotationAmount.toLocaleString()}` : '—'}{j.quotationStatus && <StatusBadge status={j.quotationStatus} size="sm" className="ml-1" />}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="text-xs font-medium text-neutral-700 tabular-nums">
+                            {j.quotationAmount ? `$${j.quotationAmount.toLocaleString()}` : '—'}
+                          </span>
+                          {j.quotationStatus && (
+                            <StatusBadge status={j.quotationStatus} size="sm" />
+                          )}
+                        </div>
+                      </td>
                       <td className="px-4 py-3 min-w-[140px]"><div className="flex items-center gap-2">{(() => { const ts = transitionsFor(j); return ts.length > 0 && <Select aria-label={`Change status for workshop job ${j.vehicle.vehicleNumber}`} value="" onChange={(e) => { if (e.target.value) updateMutation.mutate({ id: j.id, payload: { status: e.target.value } }); }} options={[{ label: 'Action...', value: '' }, ...ts.map((t) => ({ label: t.label, value: t.value }))]} />; })()}<Button variant="outline" size="sm" onClick={() => setQuoteJob(j)} aria-label={`View quotations for workshop job ${j.vehicle.vehicleNumber}`}>Quote</Button><Button variant="outline" size="sm" onClick={() => setHistoryVehicle(j.vehicle.vehicleNumber)} aria-label={`Workshop history for ${j.vehicle.vehicleNumber}`}>History</Button><CustomerUpdateButton job={j} /></div></td>
                     </tr>
                       ))}
@@ -552,8 +561,18 @@ export default function WorkshopPage() {
                     <span>{j.workshopName}</span>
                     <StatusBadge tone="neutral" size="sm">{j.repairType.replace(/_/g, ' ')}</StatusBadge>
                     {(() => { const days = durationDays(j); return <span className={`font-medium ${durationClass(days)}`}>{formatDuration(days)}d</span>; })()}
-                    {j.quotationAmount && <span>${j.quotationAmount.toLocaleString()}</span>}
-                    {j.quotationStatus && <StatusBadge status={j.quotationStatus} size="sm" />}
+                    {j.quotationAmount || j.quotationStatus ? (
+                      <span className="inline-flex flex-col items-start gap-1">
+                        {j.quotationAmount ? (
+                          <span className="font-medium text-neutral-700 tabular-nums">
+                            ${j.quotationAmount.toLocaleString()}
+                          </span>
+                        ) : null}
+                        {j.quotationStatus ? (
+                          <StatusBadge status={j.quotationStatus} size="sm" />
+                        ) : null}
+                      </span>
+                    ) : null}
                     <span className="inline-flex items-center gap-1">Ready:<EditableReadyDate value={j.estimatedReadyAt} onSave={(iso) => updateMutation.mutate({ id: j.id, payload: { estimatedReadyAt: iso } })} /></span>
                     <span className="inline-flex items-center gap-1">Next:<EditableNextJob value={j.nextWorkshopJob} onSave={(next) => updateMutation.mutate({ id: j.id, payload: { nextWorkshopJob: next } })} /></span>
                   </div>

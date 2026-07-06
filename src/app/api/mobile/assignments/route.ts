@@ -3,6 +3,8 @@ import { db } from '@/server/db';
 import { getReadPool, sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
+import { isOpenRentalDetailingJob } from '@/lib/openRental';
+import { getVehiclesWithClosedOpenRentalHandoff } from '@/server/closeRental';
 
 /**
  * GET /api/mobile/assignments
@@ -85,6 +87,8 @@ interface DetailingCard {
   completedAt: string | null;
   /** Reopen-request state (fc_detailing_jobs.reopen_status, e.g. 'PENDING'). */
   reopenStatus: string | null;
+  /** Open Rental handoff — routes to Rentals tab instead of detailing form. */
+  isOpenRental: boolean;
 }
 
 type AssignmentCard = BreakdownCard | DetailingCard;
@@ -167,6 +171,11 @@ function mapDetailingRow(j: Record<string, unknown>): DetailingCard {
       ? j.updated_at.toISOString()
       : (j.updated_at as string | null) ?? null,
     reopenStatus: (j.reopen_status as string) ?? null,
+    isOpenRental: isOpenRentalDetailingJob({
+      purposeOfDetail: j.job_type as string | null,
+      jobScope: j.job_scope as string | null,
+      timeSlot: ((j.time_slot as string) ?? (j.job_timing as string)) ?? null,
+    }),
   };
 }
 
@@ -204,6 +213,9 @@ async function enrichJobRefs(
 
   for (const card of cards) {
     card.jobRef = refMap.get(card.id) ?? null;
+    if (card.type === 'DETAILING' && !card.detailNo) {
+      card.detailNo = card.jobRef;
+    }
   }
 }
 
@@ -238,7 +250,7 @@ export async function GET(request: NextRequest) {
     let breakdownIds: string[] | null = null;
     if (!isAdmin) {
       const dispatches = await db.mobileDispatch.findMany({
-        where: { mobileUserId: mobileUser.id, status: { not: 'CANCELLED' } },
+        where: { mobileUserId: mobileUser.id, status: { notIn: ['CANCELLED', 'COMPLETED'] } },
         select: { caseType: true, caseId: true },
       });
       detailingIds = dispatches.filter((d) => d.caseType === 'DETAILING').map((d) => d.caseId);
@@ -324,6 +336,23 @@ export async function GET(request: NextRequest) {
 
     for (const j of result.recordset as Record<string, unknown>[]) {
       out.push(mapDetailingRow(j));
+    }
+
+    const openRentalCards = out.filter(
+      (c): c is DetailingCard => c.type === 'DETAILING' && c.isOpenRental && Boolean(c.vehicleNumber),
+    );
+    if (openRentalCards.length > 0) {
+      const closedHandoffs = await getVehiclesWithClosedOpenRentalHandoff(
+        openRentalCards.map((c) => c.vehicleNumber as string),
+      );
+      if (closedHandoffs.size > 0) {
+        const filtered = out.filter((c) => {
+          if (c.type !== 'DETAILING' || !c.isOpenRental || !c.vehicleNumber) return true;
+          return !closedHandoffs.has(c.vehicleNumber.toUpperCase());
+        });
+        out.length = 0;
+        out.push(...filtered);
+      }
     }
 
     // ── 3. Enrich each card with its job ref from fc_runner_tokens ─────────

@@ -4,6 +4,7 @@ import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { recordRentalEvent } from '@/server/rentalEvents';
 import { issueVoucher } from '@/server/voucherIssue';
+import { finalizeOpenRentalClose } from '@/server/closeRental';
 import { z } from 'zod';
 
 const checkInSchema = z.object({
@@ -18,6 +19,12 @@ const checkInSchema = z.object({
   issueVoucher: z.boolean().optional(),
   voucherType: z.string().max(32).optional(),
   voucherAmount: z.number().nonnegative().optional(),
+  /** When true, free the vehicle in fleet listing (customer → IDLE). */
+  moveToIdle: z.boolean().optional(),
+  /** OPEN_RENTAL_HANDOFF job to complete after a successful return. */
+  openRentalJobId: z.string().max(100).optional(),
+  /** Planner detailing job id (mobile open-rental flow). */
+  detailingJobId: z.string().max(100).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -66,6 +73,18 @@ export async function POST(request: NextRequest) {
       actorUserId: user.userId,
       notes: data.bookingId ? `Rental check-in: ${data.bookingId}` : 'Rental check-in',
     }).catch(() => {});
+
+    if (data.moveToIdle || data.openRentalJobId || data.detailingJobId) {
+      await finalizeOpenRentalClose({
+        vehicleNumber: data.vehicleNumber,
+        actorUserId: user.userId,
+        moveToIdle: data.moveToIdle ?? false,
+        openRentalJobId: data.openRentalJobId,
+        detailingJobId: data.detailingJobId,
+      }).catch((err) => {
+        console.error('check-in finalizeOpenRentalClose failed:', err);
+      });
+    }
 
     let voucherRef: string | undefined;
     if (data.issueVoucher) {

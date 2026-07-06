@@ -24,6 +24,8 @@ import { getMaxPool } from '@/lib/maxdb';
 import { getPool } from '@/lib/db';
 
 const SOURCE_KEY = 'fleet-listing-maximo';
+const DELETE_STALE_ENABLED =
+  /^(1|true|yes|on)$/i.test(process.env.FLEET_LISTING_DELETE_STALE ?? '');
 
 const FILTER_WHERE = `
   a.siteid = 'GBCR'
@@ -444,8 +446,10 @@ export async function runFleetListingImport(opts: { force?: boolean } = {}): Pro
     }
   }
 
-  // 3. Wipe rows that no longer appear in the Maximo result set.
-  if (incomingPlates.size > 0) {
+  // 3. Wipe rows that no longer appear in the Maximo result set only when
+  // explicitly approved. During UAT, a bad Fabric filter or partial upstream
+  // response should not be able to remove local fleet rows.
+  if (DELETE_STALE_ENABLED && incomingPlates.size > 0) {
     try {
       const platesJson = JSON.stringify(Array.from(incomingPlates));
       const del = await localPool
@@ -461,6 +465,8 @@ export async function runFleetListingImport(opts: { force?: boolean } = {}): Pro
       console.warn('[fleet-listing-import] stale wipe failed:', msg);
       errors.push(`stale wipe failed: ${msg}`);
     }
+  } else if (!DELETE_STALE_ENABLED) {
+    console.log('[fleet-listing-import] stale delete skipped (FLEET_LISTING_DELETE_STALE is not enabled)');
   }
 
   const elapsedMs = Date.now() - startedAt;

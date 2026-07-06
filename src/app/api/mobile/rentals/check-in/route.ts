@@ -4,6 +4,8 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { db } from '@/server/db';
 import { resolveWebUserId } from '@/lib/mobile/resolveWebUserId';
 import { recordRentalEvent } from '@/server/rentalEvents';
+import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
+import { finalizeOpenRentalClose } from '@/server/closeRental';
 
 /**
  * POST /api/mobile/rentals/check-in
@@ -41,6 +43,9 @@ const bodySchema = z.object({
     .optional(),
   customerConfirmed: z.boolean().optional(),
   customerName: z.string().max(255).optional(),
+  moveToIdle: z.boolean().optional(),
+  openRentalJobId: z.string().max(100).optional(),
+  detailingJobId: z.string().max(100).optional(),
 });
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -89,7 +94,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const eventId = await recordRentalEvent({
       eventType: 'CHECK_IN',
       assetId: vehicle.id,
-      bookingId: data.bookingId ?? null,
+      bookingId: data.bookingId ?? data.detailingJobId ?? null,
       vehicleStatus: 'AVAILABLE',
       mileageReading: data.mileage ?? null,
       fuelLevel: data.fuelLevel ?? null,
@@ -98,6 +103,26 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       notes: data.notes ?? null,
       performedBy,
     });
+
+    await changeVehicleStatus({
+      vehicleId: vehicle.id,
+      newCode: 'AVAILABLE',
+      source: 'RENTAL_CHECK_IN',
+      actorUserId: performedBy,
+      notes: data.bookingId ? `Rental check-in: ${data.bookingId}` : 'Rental check-in',
+    }).catch(() => {});
+
+    if (data.moveToIdle || data.openRentalJobId || data.detailingJobId || data.bookingId) {
+      await finalizeOpenRentalClose({
+        vehicleNumber: data.vehicleNumber,
+        actorUserId: performedBy,
+        moveToIdle: data.moveToIdle ?? Boolean(data.detailingJobId || data.bookingId),
+        openRentalJobId: data.openRentalJobId,
+        detailingJobId: data.detailingJobId ?? data.bookingId,
+      }).catch((err) => {
+        console.error('[mobile rentals/check-in] finalizeOpenRentalClose failed:', err);
+      });
+    }
 
     return NextResponse.json({ success: true, data: { eventId } });
   } catch (err) {

@@ -4,6 +4,7 @@ import { resolvePublicAppUrl } from '@/lib/public-url';
 
 const TENANT_ID = process.env.AZURE_AD_TENANT_ID;
 const CLIENT_ID = process.env.AZURE_AD_CLIENT_ID;
+const STATIC_REDIRECT_URI = process.env.AZURE_AD_REDIRECT_URI;
 
 function sanitizeRedirect(url: string | null): string {
   if (!url) return '/';
@@ -35,20 +36,26 @@ export async function GET(request: NextRequest) {
 
   const safeRedirect = sanitizeRedirect(request.nextUrl.searchParams.get('redirect'));
 
-  // Build the redirect URI from a trusted public URL — never from attacker-controllable
-  // Host / X-Forwarded-* headers in production. Initiation and callback MUST agree.
-  const base = resolvePublicAppUrl(request);
-  if (!base) {
-    console.error(
-      '[sso] PUBLIC_APP_URL is not set in production; refusing to build redirect URI from request headers',
-    );
-    return NextResponse.json(
-      { success: false, error: 'SSO not configured: PUBLIC_APP_URL is required in production' },
-      { status: 500 },
-    );
+  const staticUri = STATIC_REDIRECT_URI?.trim();
+  let redirectUri: string;
+  if (staticUri) {
+    // Explicit match to Entra app registration (recommended for HTTPS + custom port).
+    redirectUri = staticUri;
+  } else {
+    // Build from trusted public URL — never from attacker-controllable Host /
+    // X-Forwarded-* in production. Initiation and callback MUST agree.
+    const base = resolvePublicAppUrl(request);
+    if (!base) {
+      console.error(
+        '[sso] PUBLIC_APP_URL is not set in production; refusing to build redirect URI from request headers',
+      );
+      return NextResponse.json(
+        { success: false, error: 'SSO not configured: PUBLIC_APP_URL is required in production' },
+        { status: 500 },
+      );
+    }
+    redirectUri = `${base}/api/auth/sso/callback`;
   }
-
-  const redirectUri = `${base}/api/auth/sso/callback`;
 
   const params = new URLSearchParams({
     client_id: CLIENT_ID,

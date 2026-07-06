@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireRole, AuthError } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
-import type { Role } from '@/types/auth';
+import { parseRolesCsv, type Role } from '@/types/auth';
 
 const ASSIGN_ROLES: Role[] = [
   'cce',
@@ -50,14 +50,21 @@ export async function POST(
 
     const userRes = await pool.request()
       .input('uid', sql.Int, salesExecUserId)
-      .query('SELECT id, role, status FROM users WHERE id = @uid');
+      .query('SELECT id, role, roles, status FROM users WHERE id = @uid');
     if (userRes.recordset.length === 0) {
-      return NextResponse.json({ success: false, error: 'Sales exec user not found' }, { status: 404 });
+      return NextResponse.json({ success: false, error: 'Assignee not found' }, { status: 404 });
     }
     const target = userRes.recordset[0];
-    if (target.role !== 'sales_exec') {
+    const targetRoles = parseRolesCsv(target.roles as string | null, target.role as Role);
+    if (!targetRoles.includes('customer_service')) {
       return NextResponse.json(
-        { success: false, error: 'Target user is not a sales_exec' },
+        { success: false, error: 'Target user must have the Customer Service role' },
+        { status: 400 },
+      );
+    }
+    if (target.status !== 'active') {
+      return NextResponse.json(
+        { success: false, error: 'Target user is not active' },
         { status: 400 },
       );
     }

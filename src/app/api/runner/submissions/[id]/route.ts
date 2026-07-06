@@ -43,11 +43,13 @@ export async function GET(
                t.runner_name, t.runner_phone,
                t.created_at AS token_created_at,
                t.created_by AS token_created_by,
+               mu.full_name AS mobile_user_name, mu.email AS mobile_user_email,
                sender.full_name AS sender_name, sender.email AS sender_email,
                approver.full_name AS approver_name, approver.email AS approver_email
         FROM fc_runner_submissions s
         LEFT JOIN fc_detailing_jobs j ON j.id = s.job_id
         LEFT JOIN fc_runner_tokens t ON t.token = s.token
+        LEFT JOIN mobile_users mu ON mu.id = s.mobile_user_id
         LEFT JOIN users sender ON sender.id = t.created_by
         LEFT JOIN users approver ON approver.id = s.approved_by
         WHERE s.id = @id
@@ -85,11 +87,11 @@ export async function GET(
         rejectionReason: s.rejection_reason,
         timeline: {
           linkSentAt: s.token_created_at instanceof Date ? s.token_created_at.toISOString() : s.token_created_at,
-          linkSentByName: s.sender_name,
-          linkSentByEmail: s.sender_email,
+          linkSentByName: s.sender_name ?? s.mobile_user_name,
+          linkSentByEmail: s.sender_email ?? s.mobile_user_email,
           submittedAt: s.submitted_at instanceof Date ? s.submitted_at.toISOString() : s.submitted_at,
           submittedByEmail: s.ccr_email,
-          submittedByRunnerName: s.runner_name,
+          submittedByRunnerName: s.runner_name ?? s.mobile_user_name,
           approvedAt: s.approved_at instanceof Date ? s.approved_at.toISOString() : s.approved_at,
           approvedByName: s.approver_name,
           approvedByEmail: s.approver_email,
@@ -129,7 +131,7 @@ export async function GET(
           replacementVehicle: s.replacement_vehicle,
           replacementVehicleModel: s.replacement_vehicle_model,
           jobRemarks: s.job_remarks,
-          runnerName: s.runner_name,
+          runnerName: s.runner_name ?? s.mobile_user_name,
           runnerPhone: s.runner_phone,
         },
         photos: photosResult.recordset.map((p) => ({

@@ -22,9 +22,13 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
   function handleClick() {
     if (assignment.type === 'BREAKDOWN') {
       router.push(`/m/assignments/breakdown/${assignment.id}`);
-    } else {
-      router.push(`/m/assignments/detailing/${assignment.id}`);
+      return;
     }
+    if (assignment.isOpenRental) {
+      router.push(`/m/rentals?jobId=${encodeURIComponent(assignment.id)}`);
+      return;
+    }
+    router.push(`/m/assignments/detailing/${assignment.id}`);
   }
 
   const isBreakdown = assignment.type === 'BREAKDOWN';
@@ -39,9 +43,13 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
   const vehicleNumber =
     (isBreakdown ? assignment.vehicleNumber : (assignment.vehicleNumber ?? '—')) || '—';
 
+  const isOpenRental = !isBreakdown && Boolean(assignment.isOpenRental);
+
   const summary = isBreakdown
     ? assignment.summary
-    : (() => {
+    : isOpenRental
+      ? `Open Rental${assignment.detailNo || assignment.jobRef ? ` • ${assignment.detailNo ?? assignment.jobRef}` : ''}`
+      : (() => {
         const parts = [assignment.purposeOfDetail, assignment.jobScope].filter(Boolean);
         return parts.length > 0 ? parts.join(' • ') : 'Detailing job';
       })();
@@ -57,6 +65,9 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
   const relative = formatRelative(timestamp);
 
   const meta = [location, relative].filter(Boolean).join(' • ');
+  const detailNo = !isBreakdown
+    ? (assignment.detailNo ?? assignment.jobRef ?? '').trim() || null
+    : null;
 
   // Traffic-assigned CCR/SRT ("Pick Up By"). Shown on active detailing cards
   // only — completed cards already carry status badges.
@@ -80,7 +91,7 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
           <span className="truncate text-sm font-semibold text-[var(--color-charcoal)]">
             {vehicleNumber}
           </span>
-          <TypeBadge type={assignment.type} />
+          <TypeBadge type={assignment.type} openRental={isOpenRental} />
           {assignment.jobRef && (
             <span className="font-mono text-[10px] text-neutral-500">
               {assignment.jobRef}
@@ -107,6 +118,12 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
         {summary}
       </p>
 
+      {!isBreakdown && detailNo && (
+        <p className="mt-1 text-xs font-semibold text-neutral-600">
+          Detail No. <span className="font-mono">{detailNo}</span>
+        </p>
+      )}
+
       {/* ── Assignment status: Pick Up By (active detailing jobs only) ── */}
       {showAssignmentStatus && (
         <p
@@ -129,7 +146,7 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
 
 // ── Internal presentational sub-components ────────────────────────────────────
 
-function TypeBadge({ type }: { type: 'BREAKDOWN' | 'DETAILING' }) {
+function TypeBadge({ type, openRental }: { type: 'BREAKDOWN' | 'DETAILING'; openRental?: boolean }) {
   const isBreakdown = type === 'BREAKDOWN';
   return (
     <span
@@ -137,10 +154,12 @@ function TypeBadge({ type }: { type: 'BREAKDOWN' | 'DETAILING' }) {
         'inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em]',
         isBreakdown
           ? 'bg-red-50 text-red-600'
-          : 'bg-[var(--color-primary-50,#FEF3E2)] text-[var(--color-primary-dark,#B37A0E)]',
+          : openRental
+            ? 'bg-sky-50 text-sky-700'
+            : 'bg-[var(--color-primary-50,#FEF3E2)] text-[var(--color-primary-dark,#B37A0E)]',
       )}
     >
-      {isBreakdown ? 'Breakdown' : 'Detailing'}
+      {isBreakdown ? 'Breakdown' : openRental ? 'Open Rental' : 'Detailing'}
     </span>
   );
 }

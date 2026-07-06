@@ -70,3 +70,6 @@ backups/
 
 # Runtime-uploaded files (photos from mobile web)
 public/uploads/
+
+# Server runtime logs
+/logs/

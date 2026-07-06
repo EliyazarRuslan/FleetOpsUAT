@@ -16,6 +16,26 @@ import http from 'http';
 
 let io: SocketServer | null = null;
 
+function configuredOrigins(): string[] {
+  const defaults = [
+    'http://localhost:4015',
+    'http://10.10.0.213:4015',
+    'http://localhost:4010',
+    'http://localhost:3000',
+    'http://127.0.0.1:4015',
+    'http://127.0.0.1:4010',
+    'https://fleetopsuat.goldbell.com.sg:4010',
+    'https://10.88.0.69:4010',
+  ];
+  const envOrigins = [
+    process.env.PUBLIC_APP_URL,
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.NEXT_PUBLIC_SOCKET_URL,
+  ].filter(Boolean) as string[];
+
+  return Array.from(new Set([...defaults, ...envOrigins].map((origin) => origin.replace(/\/$/, ''))));
+}
+
 export function initSocketServer(): SocketServer {
   if (io) return io;
 
@@ -24,7 +44,7 @@ export function initSocketServer(): SocketServer {
 
   io = new SocketServer(server, {
     cors: {
-      origin: ['http://localhost:4015', 'http://10.10.0.213:4015', 'http://localhost:4010', 'http://localhost:3000', 'http://127.0.0.1:4015', 'http://127.0.0.1:4010'],
+      origin: configuredOrigins(),
       credentials: true,
     },
   });

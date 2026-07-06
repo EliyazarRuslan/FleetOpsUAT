@@ -3,7 +3,7 @@ import { requireRole, AuthError } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
 import type { Role } from '@/types/auth';
 
-const ACCEPT_ROLES: Role[] = ['sales_exec', 'super_admin', 'branch_manager'];
+const ACCEPT_ROLES: Role[] = ['customer_service', 'sales_exec', 'super_admin', 'branch_manager'];
 const OVERRIDE_ROLES: Role[] = ['super_admin', 'branch_manager'];
 
 export async function POST(

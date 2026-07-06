@@ -310,7 +310,9 @@ export async function POST(request: NextRequest) {
       }
 
       // Flip the detailing job to COMPLETED so the planner row + completed list
-      // update, stamping the submitting CCR/SRT as the actual completer.
+      // update, stamping the submitting CCR/SRT as the actual completer. Also
+      // close out runner_status (set to IN_PROGRESS at mobile check-in) so the
+      // CCR/SRT column matches web runner completion (DELIVERED).
       const pool = await getPool();
       await pool
         .request()
@@ -318,7 +320,11 @@ export async function POST(request: NextRequest) {
         .input('completed_by', sql.NVarChar(255), mobileUser.fullName || mobileUser.email)
         .query(`
           UPDATE fc_detailing_jobs
-          SET status = 'COMPLETED', completed_by = @completed_by, updated_at = GETDATE()
+          SET status = 'COMPLETED',
+              runner_status = 'DELIVERED',
+              task_status = 'DONE',
+              completed_by = @completed_by,
+              updated_at = GETDATE()
           WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS'))
         `);
 

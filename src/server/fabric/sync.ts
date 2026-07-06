@@ -15,6 +15,7 @@
 
 import sql from 'mssql';
 import crypto from 'crypto';
+import { buildFabricSqlConfig } from '@/lib/fabric-auth';
 import type { FabricVehicleRow, FabricSyncResult } from './types';
 
 function cuid(): string {
@@ -31,20 +32,10 @@ function clean(val: unknown): string | null {
 
 /** Connect to Fabric SQL analytics endpoint (Azure AD auth) */
 async function getFabricPool(): Promise<sql.ConnectionPool> {
-  const endpoint = process.env.FABRIC_SQL_ENDPOINT;
-  if (!endpoint) throw new Error('FABRIC_SQL_ENDPOINT not configured');
-
+  const fabric = await buildFabricSqlConfig();
   const config: sql.config = {
-    server: endpoint,
-    database: process.env.FABRIC_MX_DATABASE || 'GBMXDB01V',
-    authentication: {
-      type: 'azure-active-directory-default',
-      options: {},
-    },
-    options: {
-      encrypt: true,
-      port: 1433,
-    },
+    ...fabric,
+    options: { ...fabric.options, port: 1433 },
     requestTimeout: 60000,
     connectionTimeout: 30000,
   };
