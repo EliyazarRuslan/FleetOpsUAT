@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FleetOps UAT Test Cases</title>
+<style>
+  :root{
+    --gold:#F5A623; --charcoal:#1C1C1E; --cream:#F5F0EB;
+    --border:#E8E0D8; --success:#15803D; --warning:#92400E; --danger:#DC2626;
+    --muted:#6b6459;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  body{
+    font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--charcoal); margin:0; font-size:10.5px; line-height:1.5;
+  }
+  h1,h2,h3{margin:0; font-weight:700; letter-spacing:-0.01em;}
+  .eyebrow{
+    text-transform:uppercase; letter-spacing:0.25em; font-size:9px;
+    color:var(--gold); font-weight:700;
+  }
+  .label{text-transform:uppercase; letter-spacing:0.08em; font-size:8.5px; color:var(--muted); font-weight:700;}
+
+  /* Cover */
+  .cover{
+    height:1000px; background:var(--charcoal); color:var(--cream);
+    padding:70px 64px; display:flex; flex-direction:column; justify-content:space-between;
+    page-break-after:always; position:relative; overflow:hidden;
+  }
+  .cover .bar{width:60px; height:6px; background:var(--gold); margin-bottom:28px;}
+  .cover h1{font-size:52px; line-height:1.05; color:#fff;}
+  .cover h1 span{color:var(--gold);}
+  .cover .sub{font-size:15px; color:#cbc3b8; margin-top:18px; max-width:540px;}
+  .cover .meta{display:grid; grid-template-columns:1fr 1fr; gap:18px 40px; max-width:620px;}
+  .cover .meta .k{font-size:8.5px; letter-spacing:0.2em; text-transform:uppercase; color:var(--gold);}
+  .cover .meta .v{font-size:14px; color:#fff; margin-top:3px;}
+  .cover .glow{position:absolute; right:-160px; top:-120px; width:520px; height:520px;
+    background:radial-gradient(circle, rgba(245,166,35,0.22), transparent 68%); border-radius:50%;}
+
+  /* Page frame */
+  .page{padding:34px 40px 48px;}
+  .section-head{border-bottom:2px solid var(--charcoal); padding-bottom:10px; margin-bottom:16px;
+    display:flex; align-items:flex-end; justify-content:space-between; page-break-after:avoid;}
+  .section-head h2{font-size:20px;}
+  .section-head .tag{font-size:9px; letter-spacing:0.15em; text-transform:uppercase;
+    background:var(--gold); color:var(--charcoal); padding:4px 10px; border-radius:4px; font-weight:700;}
+
+  p.lead{color:var(--muted); margin:0 0 16px;}
+
+  /* Tables */
+  table{width:100%; border-collapse:collapse; margin:0 0 20px; page-break-inside:auto;}
+  thead{display:table-header-group;}
+  th{background:var(--charcoal); color:#fff; text-align:left; font-size:8.5px;
+    text-transform:uppercase; letter-spacing:0.06em; padding:7px 8px; font-weight:700;}
+  td{border-bottom:1px solid var(--border); padding:7px 8px; vertical-align:top;}
+  tr{page-break-inside:avoid;}
+  tbody tr:nth-child(even){background:#faf7f3;}
+  .tc-id{font-weight:700; color:var(--charcoal); white-space:nowrap; font-variant-numeric:tabular-nums;}
+  td ol{margin:0; padding-left:15px;}
+  td ol li{margin-bottom:2px;}
+  .result{color:var(--muted);}
+
+  .col-id{width:52px;} .col-steps{width:38%;} .col-exp{width:32%;} .col-pf{width:60px;}
+  .pf-cell{text-align:center; color:var(--muted); font-size:8px;}
+
+  .info-table td{border:1px solid var(--border);}
+  .info-table .k{background:#faf7f3; font-weight:700; width:170px; text-transform:uppercase;
+    font-size:8.5px; letter-spacing:0.06em; color:var(--muted);}
+
+  .pill{display:inline-block; font-size:8px; font-weight:700; padding:2px 7px; border-radius:99px;
+    text-transform:uppercase; letter-spacing:0.04em;}
+  .p-high{background:#fdecec; color:var(--danger);}
+  .p-med{background:#fdf1e3; color:var(--warning);}
+  .p-low{background:#eaf3ec; color:var(--success);}
+
+  .page-break{page-break-before:always;}
+  .note{background:#faf7f3; border-left:3px solid var(--gold); padding:10px 14px; margin:0 0 18px;
+    font-size:9.5px; color:var(--muted);}
+  footer{position:fixed; bottom:12px; left:40px; right:40px; font-size:8px; color:var(--muted);
+    display:flex; justify-content:space-between; border-top:1px solid var(--border); padding-top:5px;}
+  .sign-grid{display:grid; grid-template-columns:1fr 1fr; gap:26px 40px; margin-top:24px;}
+  .sign-box{border:1px solid var(--border); border-radius:6px; padding:16px 18px 40px;}
+  .sign-box .role{font-weight:700; font-size:11px;}
+  .sign-box .line{border-bottom:1px solid var(--charcoal); margin-top:34px;}
+  .sign-box .cap{font-size:8px; text-transform:uppercase; letter-spacing:0.1em; color:var(--muted); margin-top:5px;}
+</style>
+</head>
+<body>
+
+<!-- ===== COVER ===== -->
+<section class="cover">
+  <div class="glow"></div>
+  <div>
+    <div class="bar"></div>
+    <div class="eyebrow">GBCR After-Sales Operations Hub</div>
+    <h1 style="margin-top:14px;">User Acceptance<br><span>Test Cases</span></h1>
+    <div class="sub">Phase 1 UAT script for the FleetOps Command Center — intake, recovery, workshop, traffic, mobile field capture, claims, billing and incentives. Execute each case, record actual result, mark Pass / Fail, and sign off per module.</div>
+  </div>
+  <div>
+    <div class="meta">
+      <div><div class="k">System</div><div class="v">FleetOps Command Center</div></div>
+      <div><div class="k">Release</div><div class="v">Phase 1 — Go-Live 01 Sep 2026</div></div>
+      <div><div class="k">Document</div><div class="v">UAT-FO-P1 · v1.0</div></div>
+      <div><div class="k">Date issued</div><div class="v">01 Jul 2026</div></div>
+      <div><div class="k">Scope</div><div class="v">Modules A – J</div></div>
+      <div><div class="k">Classification</div><div class="v">Internal — GBCR</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== HOW TO USE ===== -->
+<div class="page">
+  <div class="section-head"><h2>How to Use This Document</h2><span class="tag">Instructions</span></div>
+  <p class="lead">One row per test case. Testers execute the steps against the UAT environment and record the outcome. A case only passes when the Actual Result matches the Expected Result exactly.</p>
+
+  <table class="info-table">
+    <tr><td class="k">Test Case ID</td><td>Format <b>UAT-&lt;Module&gt;-&lt;NN&gt;</b>. Module letter matches the scope map (A–J).</td></tr>
+    <tr><td class="k">Priority</td><td><span class="pill p-high">High</span> business-critical, blocks go-live · <span class="pill p-med">Med</span> important · <span class="pill p-low">Low</span> nice-to-have.</td></tr>
+    <tr><td class="k">Preconditions</td><td>State that must exist before the steps run (logged-in role, seeded data, prior case passed).</td></tr>
+    <tr><td class="k">Pass / Fail</td><td>Tester writes <b>P</b> or <b>F</b>. Any <b>F</b> needs a defect logged with the ID and screenshot.</td></tr>
+    <tr><td class="k">Roles</td><td>super_admin, branch_manager, finance, traffic_controller, rental_officer, recovery_team, inspector, wash, CCE.</td></tr>
+    <tr><td class="k">Environment</td><td>UAT web console + mobile web/Android. Money shown as SGD, 2 decimals. RBAC deny-by-default.</td></tr>
+  </table>
+
+  <div class="note"><b>Exit criteria:</b> All <span class="pill p-high">High</span> cases Pass · zero open Critical/High defects · dual vehicle-master cascade verified · money convention (DECIMAL SGD) verified · sign-off collected from each module owner on the final page.</div>
+
+  <table>
+    <thead><tr><th>Module</th><th>Area</th><th>Cases</th><th>Owner (assign)</th></tr></thead>
+    <tbody>
+      <tr><td class="tc-id">A</td><td>Fleet Listing &amp; Dual Vehicle Master</td><td>4</td><td></td></tr>
+      <tr><td class="tc-id">B</td><td>Customer &amp; Job Intake</td><td>4</td><td></td></tr>
+      <tr><td class="tc-id">C</td><td>Recovery, Breakdown &amp; Tow</td><td>4</td><td></td></tr>
+      <tr><td class="tc-id">D</td><td>Traffic, Command Center, Rentals, LTA</td><td>6</td><td></td></tr>
+      <tr><td class="tc-id">E</td><td>Workshop &amp; Quotation Approval</td><td>4</td><td></td></tr>
+      <tr><td class="tc-id">F</td><td>Claims, Billing &amp; Incentives</td><td>5</td><td></td></tr>
+      <tr><td class="tc-id">G</td><td>Mobile &amp; Offline Field Capture</td><td>4</td><td></td></tr>
+      <tr><td class="tc-id">H</td><td>Master Data &amp; RBAC</td><td>3</td><td></td></tr>
+      <tr><td class="tc-id">I</td><td>Integrations (Fabric read-only)</td><td>2</td><td></td></tr>
+      <tr><td class="tc-id">J</td><td>Dashboards, Reporting &amp; Export</td><td>4</td><td></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===== MODULE A ===== -->
+<div class="page page-break">
+  <div class="section-head"><h2>Module A — Fleet Listing &amp; Dual Vehicle Master</h2><span class="tag">A</span></div>
+  <p class="lead">Fleet register, vehicle status, and the protected cascade between <code>fc_fleet_listing</code> and the modelled <code>Vehicle</code> / <code>vehicle_statuses</code> store.</p>
+  <table>
+    <thead><tr>
+      <th class="col-id">ID</th><th>Title / Priority</th><th>Preconditions</th>
+      <th class="col-steps">Steps</th><th class="col-exp">Expected Result</th>
+      <th>Actual</th><th class="col-pf">P/F</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td class="tc-id">A-01</td>
+        <td>View &amp; search fleet listing<br><span class="pill p-high">High</span></td>
+        <td>Logged in; fleet seeded.</td>
+        <td><ol><li>Open <b>Fleet</b>.</li><li>Search a known plate.</li><li>Open the vehicle row.</li></ol></td>
+        <td>List loads with plate, model, status; search filters to the vehicle; detail shows current status.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">A-02</td>
+        <td>Change vehicle status cascades to both masters<br><span class="pill p-high">High</span></td>
+        <td>super_admin / branch_manager.</td>
+        <td><ol><li>Pick an AVAILABLE vehicle.</li><li>Set status to WORKSHOP.</li><li>Re-open the vehicle.</li></ol></td>
+        <td>Status = WORKSHOP; <code>vehicle_statuses</code> is_current updated AND legacy <code>fc_fleet_listing</code> reflects change. No divergence.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">A-03</td>
+        <td>Derived composite status priority<br><span class="pill p-med">Med</span></td>
+        <td>Vehicle with an OPEN breakdown case.</td>
+        <td><ol><li>Open a vehicle that has an OPEN breakdown.</li><li>Read composite status.</li></ol></td>
+        <td>Status resolves to <b>BREAKDOWN</b> (breakdown outranks manual/replacement).</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">A-04</td>
+        <td>Analytics vehicle counts<br><span class="pill p-low">Low</span></td>
+        <td>Analytics accessible.</td>
+        <td><ol><li>Open Analytics / dashboard.</li><li>Read total vs Fabric vehicle counts.</li></ol></td>
+        <td><code>totalVehicles</code> (legacy) and <code>fabricVehicles</code> (modelled) both shown; numbers reconcile to source.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===== MODULE B ===== -->
+<div class="page page-break">
+  <div class="section-head"><h2>Module B — Customer &amp; Job Intake</h2><span class="tag">B</span></div>
+  <p class="lead">Call/SMS/email/WhatsApp intake, classification, and routing to downstream breakdown or job records.</p>
+  <table>
+    <thead><tr>
+      <th class="col-id">ID</th><th>Title / Priority</th><th>Preconditions</th>
+      <th class="col-steps">Steps</th><th class="col-exp">Expected Result</th>
+      <th>Actual</th><th class="col-pf">P/F</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td class="tc-id">B-01</td>
+        <td>Create call intake<br><span class="pill p-high">High</span></td>
+        <td>CCE role logged in.</td>
+        <td><ol><li>Open <b>Call Intakes</b>.</li><li>New intake: customer, plate, channel, notes.</li><li>Save.</li></ol></td>
+        <td>Intake saved with status <b>OPEN</b>; appears at top of list.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">B-02</td>
+        <td>Classify — Recovery default Urgent<br><span class="pill p-high">High</span></td>
+        <td>B-01 passed (OPEN intake).</td>
+        <td><ol><li>Open the intake.</li><li>Classify as <b>RECOVERY/BREAKDOWN</b>.</li></ol></td>
+        <td>Classification saved; priority smart-defaults to <b>URGENT</b>.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">B-03</td>
+        <td>Route recovery → breakdown case<br><span class="pill p-high">High</span></td>
+        <td>B-02 passed.</td>
+        <td><ol><li>Route-to-downstream.</li><li>Open the created breakdown.</li></ol></td>
+        <td>New <code>breakdown_cases</code> row (OPEN); intake status <b>ROUTED</b> with outcome_breakdown_id linked.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">B-04</td>
+        <td>Route self-collect → job<br><span class="pill p-med">Med</span></td>
+        <td>OPEN intake classified SELF_COLLECT.</td>
+        <td><ol><li>Confirm priority default = NON_URGENT.</li><li>Route-to-downstream.</li></ol></td>
+        <td>Job created (SELF_COLLECT_PREP); intake ROUTED with outcome_job_id.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===== MODULE C ===== -->
+<div class="page page-break">
+  <div class="section-head"><h2>Module C — Recovery, Breakdown &amp; Tow</h2><span class="tag">C</span></div>
+  <p class="lead">Breakdown handling, tow-dispatch lifecycle, and dispatch to the recovery team mobile app.</p>
+  <table>
+    <thead><tr>
+      <th class="col-id">ID</th><th>Title / Priority</th><th>Preconditions</th>
+      <th class="col-steps">Steps</th><th class="col-exp">Expected Result</th>
+      <th>Actual</th><th class="col-pf">P/F</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td class="tc-id">C-01</td>
+        <td>Raise tow dispatch<br><span class="pill p-high">High</span></td>
+        <td>OPEN breakdown case; tow vendor exists.</td>
+        <td><ol><li>Open breakdown.</li><li>Create tow-dispatch, pick vendor.</li></ol></td>
+        <td>Dispatch created status <b>REQUESTED</b>; breakdown mirrors tow_required + vendor.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">C-02</td>
+        <td>Tow status lifecycle + timestamps<br><span class="pill p-high">High</span></td>
+        <td>C-01 passed.</td>
+        <td><ol><li>Advance REQUESTED→DISPATCHED→ARRIVED.</li><li>Set COMPLETED with cost.</li></ol></td>
+        <td>arrived_at/completed_at auto-stamp; COMPLETED blocked until costAmount entered.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">C-03</td>
+        <td>Cancel tow mid-flow<br><span class="pill p-med">Med</span></td>
+        <td>Dispatch in DISPATCHED.</td>
+        <td><ol><li>Set status CANCELLED.</li></ol></td>
+        <td>Status = CANCELLED; no cost required; audit trail records the change.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">C-04</td>
+        <td>Dispatch to recovery mobile<br><span class="pill p-med">Med</span></td>
+        <td>OPEN breakdown; mobile user exists.</td>
+        <td><ol><li>Dispatch to mobile.</li><li>Check recovery-team app inbox.</li></ol></td>
+        <td><code>mobile_dispatches</code> row (DISPATCHED); FCM push fires; job visible in app.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===== MODULE D ===== -->
+<div class="page page-break">
+  <div class="section-head"><h2>Module D — Traffic, Command Center, Rentals &amp; LTA</h2><span class="tag">D</span></div>
+  <p class="lead">Detailing board with time-slot scheduling, replacement decision gate, rental event log, and LTA inspection tracking.</p>
+  <table>
+    <thead><tr>
+      <th class="col-id">ID</th><th>Title / Priority</th><th>Preconditions</th>
+      <th class="col-steps">Steps</th><th class="col-exp">Expected Result</th>
+      <th>Actual</th><th class="col-pf">P/F</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td class="tc-id">D-01</td>
+        <td>Detailing board slot limits<br><span class="pill p-high">High</span></td>
+        <td>traffic_controller; today's board.</td>
+        <td><ol><li>Open Command Center for today.</li><li>Fill 0930 slot past 9 jobs.</li></ol></td>
+        <td>Slots 0930/1130/1330 cap at 9/9/7; overflow lands in <b>WAITLIST</b>.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">D-02</td>
+        <td>Slot hard cutoff<br><span class="pill p-med">Med</span></td>
+        <td>Current time after 11:00.</td>
+        <td><ol><li>Try to add to 0930 slot.</li></ol></td>
+        <td>0930 closed after 11:00 (1130 after 14:00, 1330 after 15:00); add blocked with message.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">D-03</td>
+        <td>Assign replacement vehicle cascade<br><span class="pill p-high">High</span></td>
+        <td>Detailing job pending replacement decision.</td>
+        <td><ol><li>Click <b>Assign</b>, pick a pool vehicle.</li><li>Save.</li></ol></td>
+        <td>Pool status→Replacement; detailing replacement_vehicle set; <code>vehicle_statuses</code> = REPLACEMENT_OUT.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">D-04</td>
+        <td>"No replacement needed" gate<br><span class="pill p-low">Low</span></td>
+        <td>Pending replacement decision job.</td>
+        <td><ol><li>Click <b>No needed</b>.</li></ol></td>
+        <td>replacement_decision = NONE; job leaves pending; no vehicle reserved.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">D-05</td>
+        <td>Rental check-out → RENTED<br><span class="pill p-high">High</span></td>
+        <td>rental_officer; AVAILABLE vehicle.</td>
+        <td><ol><li>Check-out: mileage, fuel, checklist.</li><li>Save.</li></ol></td>
+        <td><code>rental_events</code> CHECK_OUT logged (immutable); vehicle status → <b>RENTED</b>.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">D-06</td>
+        <td>LTA inspection due tracking<br><span class="pill p-med">Med</span></td>
+        <td>inspector; vehicles with expiry dates.</td>
+        <td><ol><li>Open LTA Inspections, filter dueWithinDays=30.</li><li>Upload an inspection cert.</li></ol></td>
+        <td>daysLeft + road-tax expiry shown; cert (≤15MB) uploads under <code>/uploads/</code>.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===== MODULE E ===== -->
+<div class="page page-break">
+  <div class="section-head"><h2>Module E — Workshop &amp; Quotation Approval</h2><span class="tag">E</span></div>
+  <p class="lead">Workshop job lifecycle, quotation creation with GST, and approval through the workflow engine.</p>
+  <table>
+    <thead><tr>
+      <th class="col-id">ID</th><th>Title / Priority</th><th>Preconditions</th>
+      <th class="col-steps">Steps</th><th class="col-exp">Expected Result</th>
+      <th>Actual</th><th class="col-pf">P/F</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td class="tc-id">E-01</td>
+        <td>Workshop check-in<br><span class="pill p-high">High</span></td>
+        <td>Vehicle not already in workshop.</td>
+        <td><ol><li>Open Workshop, Check-In a vehicle.</li></ol></td>
+        <td>workshopJob CHECK_IN created; vehicle status → <b>WORKSHOP</b>.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">E-02</td>
+        <td>Job status progression<br><span class="pill p-med">Med</span></td>
+        <td>E-01 passed.</td>
+        <td><ol><li>Advance CHECK_IN→PENDING→ONGOING.</li><li>Set estimatedReadyAt + mileage.</li></ol></td>
+        <td>Each transition saves; estimated-ready and mileage persisted.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">E-03</td>
+        <td>Quotation with 9% GST<br><span class="pill p-high">High</span></td>
+        <td>ONGOING workshop job.</td>
+        <td><ol><li>Add quotation: 2 line items, validUntil.</li><li>Save.</li></ol></td>
+        <td>Quotation PENDING; total = items + <b>9% GST</b>; amounts SGD 2dp.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">E-04</td>
+        <td>Quotation approval via engine<br><span class="pill p-high">High</span></td>
+        <td>Approver in QUOTATION_APPROVERS group.</td>
+        <td><ol><li>Approver opens <b>My Approvals</b>.</li><li>Approve the quotation.</li></ol></td>
+        <td>GB_QUOTA instance PENDING→APPROVED; quotation + workshop_job updated in one txn; action logged.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===== MODULE F ===== -->
+<div class="page page-break">
+  <div class="section-head"><h2>Module F — Claims, Billing &amp; Incentives</h2><span class="tag">F</span></div>
+  <p class="lead">Money flow: mobile claim → charge → customer bill (finance approval) → incentive accrual. All amounts DECIMAL(12,2) SGD.</p>
+  <table>
+    <thead><tr>
+      <th class="col-id">ID</th><th>Title / Priority</th><th>Preconditions</th>
+      <th class="col-steps">Steps</th><th class="col-exp">Expected Result</th>
+      <th>Actual</th><th class="col-pf">P/F</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td class="tc-id">F-01</td>
+        <td>Submit customer claim (mobile)<br><span class="pill p-high">High</span></td>
+        <td>Mobile user logged in.</td>
+        <td><ol><li>New claim: type DAMAGES, amount, photo.</li><li>Submit.</li></ol></td>
+        <td>Claim SUBMITTED; ref CLM-YYYYMMDD-NNNN; photo stored under <code>/uploads/</code>.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">F-02</td>
+        <td>Claim idempotency<br><span class="pill p-med">Med</span></td>
+        <td>F-01 submitted.</td>
+        <td><ol><li>Re-submit same claim (same clientClaimId).</li></ol></td>
+        <td>No duplicate created; server dedupes on mobileUserId+clientClaimId.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">F-03</td>
+        <td>Promote claim → charge<br><span class="pill p-high">High</span></td>
+        <td>Claim APPROVED.</td>
+        <td><ol><li>Approve claim.</li><li>Promote to charge.</li></ol></td>
+        <td>Atomic <code>fc_customer_charges</code> DRAFT, ref CC-…; source_type = CLAIM.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">F-04</td>
+        <td>Customer bill finance approval<br><span class="pill p-high">High</span></td>
+        <td>finance role; charge exists.</td>
+        <td><ol><li>Create bill from charge, SUBMIT.</li><li>Finance approves in My Approvals.</li></ol></td>
+        <td>GB_BILL SUBMITTED→APPROVED; ref CB-…; totals SGD 2dp; state machine enforced.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">F-05</td>
+        <td>Incentive accrual on job completion<br><span class="pill p-med">Med</span></td>
+        <td>Incentive rules seeded; CCR job.</td>
+        <td><ol><li>Complete a qualifying job.</li><li>Open Incentive Ledger.</li></ol></td>
+        <td>fc_incentives PENDING accrued (idempotent), bucketed to period_month; rate from rules.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===== MODULE G ===== -->
+<div class="page page-break">
+  <div class="section-head"><h2>Module G — Mobile &amp; Offline Field Capture</h2><span class="tag">G</span></div>
+  <p class="lead">Mobile console + native Android field capture with the IndexedDB offline queue and idempotent replay.</p>
+  <table>
+    <thead><tr>
+      <th class="col-id">ID</th><th>Title / Priority</th><th>Preconditions</th>
+      <th class="col-steps">Steps</th><th class="col-exp">Expected Result</th>
+      <th>Actual</th><th class="col-pf">P/F</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td class="tc-id">G-01</td>
+        <td>Mobile login from web bridge<br><span class="pill p-high">High</span></td>
+        <td>Valid web session.</td>
+        <td><ol><li>Open /m, sign in via web bridge.</li></ol></td>
+        <td>30-day mobile JWT minted; assignments list loads.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">G-02</td>
+        <td>Breakdown report capture<br><span class="pill p-high">High</span></td>
+        <td>Assigned breakdown in app.</td>
+        <td><ol><li>Open assignment.</li><li>Capture photos + remarks, submit.</li></ol></td>
+        <td>Report saved; vehicle_events trail written; dispatch marked handled.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">G-03</td>
+        <td>Offline queue &amp; auto-flush<br><span class="pill p-high">High</span></td>
+        <td>Airplane mode / no network.</td>
+        <td><ol><li>Submit a claim offline.</li><li>See OfflineBanner count.</li><li>Restore network.</li></ol></td>
+        <td>Item queued (IndexedDB FIFO); banner shows count; auto-flushes on <code>online</code>; 2xx/409 dropped.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">G-04</td>
+        <td>Runner link (no login)<br><span class="pill p-med">Med</span></td>
+        <td>Runner token generated.</td>
+        <td><ol><li>Open /r/[token] on phone.</li><li>Upload photos + remarks.</li></ol></td>
+        <td>Token-gated page loads (48h expiry); submission saved to fc_runner_submissions.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===== MODULE H ===== -->
+<div class="page page-break">
+  <div class="section-head"><h2>Module H — Master Data &amp; RBAC</h2><span class="tag">H</span></div>
+  <p class="lead">Fleet upload, vendor/customer master, and per-field deny-by-default role permissions.</p>
+  <table>
+    <thead><tr>
+      <th class="col-id">ID</th><th>Title / Priority</th><th>Preconditions</th>
+      <th class="col-steps">Steps</th><th class="col-exp">Expected Result</th>
+      <th>Actual</th><th class="col-pf">P/F</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td class="tc-id">H-01</td>
+        <td>Fleet Excel upload<br><span class="pill p-med">Med</span></td>
+        <td>super_admin; Settings open.</td>
+        <td><ol><li>Settings → Fleet upload.</li><li>Upload valid xlsx.</li></ol></td>
+        <td>Rows imported/updated; validation errors reported per row; no partial corruption.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">H-02</td>
+        <td>RBAC deny-by-default<br><span class="pill p-high">High</span></td>
+        <td>wash role (limited).</td>
+        <td><ol><li>Log in as wash.</li><li>Try to edit a finance-only field.</li></ol></td>
+        <td>Field read-only/hidden; edit denied (no fc_field_permissions grant).</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">H-03</td>
+        <td>super_admin bypass<br><span class="pill p-med">Med</span></td>
+        <td>super_admin.</td>
+        <td><ol><li>Open the same field as H-02.</li></ol></td>
+        <td>Field editable; super_admin bypasses field permissions.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===== MODULE I ===== -->
+<div class="page page-break">
+  <div class="section-head"><h2>Module I — Integrations (Fabric, read-only)</h2><span class="tag">I</span></div>
+  <p class="lead">Phase 1 upstream master data from Microsoft Fabric (Maximo MX + AX/Dataverse) is read-only.</p>
+  <table>
+    <thead><tr>
+      <th class="col-id">ID</th><th>Title / Priority</th><th>Preconditions</th>
+      <th class="col-steps">Steps</th><th class="col-exp">Expected Result</th>
+      <th>Actual</th><th class="col-pf">P/F</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td class="tc-id">I-01</td>
+        <td>Fabric vehicle master read<br><span class="pill p-med">Med</span></td>
+        <td>Fabric endpoint configured.</td>
+        <td><ol><li>Open a vehicle sourced from Fabric MX.</li><li>Compare fields to source.</li></ol></td>
+        <td>Vehicle + agreement data displayed correctly; no write path exposed.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">I-02</td>
+        <td>Read-only enforcement<br><span class="pill p-high">High</span></td>
+        <td>Any role.</td>
+        <td><ol><li>Attempt to edit a Fabric-sourced master field.</li></ol></td>
+        <td>No edit possible in Phase 1; upstream remains source of truth.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===== MODULE J ===== -->
+<div class="page page-break">
+  <div class="section-head"><h2>Module J — Dashboards, Reporting &amp; Export</h2><span class="tag">J</span></div>
+  <p class="lead">Management/traffic/workshop/admin dashboards, analytics, and role-gated Excel export.</p>
+  <table>
+    <thead><tr>
+      <th class="col-id">ID</th><th>Title / Priority</th><th>Preconditions</th>
+      <th class="col-steps">Steps</th><th class="col-exp">Expected Result</th>
+      <th>Actual</th><th class="col-pf">P/F</th>
+    </tr></thead>
+    <tbody>
+      <tr>
+        <td class="tc-id">J-01</td>
+        <td>Management dashboard<br><span class="pill p-high">High</span></td>
+        <td>branch_manager.</td>
+        <td><ol><li>Open Management dashboard.</li><li>Change period filter.</li></ol></td>
+        <td>Run-rate, cost (charges+tow+workshop), status counts, incentives, bills value render and re-filter.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">J-02</td>
+        <td>Traffic / recovery dashboard<br><span class="pill p-med">Med</span></td>
+        <td>traffic_controller.</td>
+        <td><ol><li>Open Traffic/Recovery dashboard.</li></ol></td>
+        <td>Volume trend, per-driver productivity + incentive, avg recovery hours, pending/new all populate.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">J-03</td>
+        <td>Excel export + row cap<br><span class="pill p-med">Med</span></td>
+        <td>Role permitted for export type.</td>
+        <td><ol><li>Export <b>customer-bills</b> to xlsx.</li><li>Open the file.</li></ol></td>
+        <td>Valid xlsx downloads; columns correct; row cap respected; amounts SGD 2dp.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+      <tr>
+        <td class="tc-id">J-04</td>
+        <td>Export role gating<br><span class="pill p-high">High</span></td>
+        <td>Role NOT permitted.</td>
+        <td><ol><li>Attempt a restricted export type.</li></ol></td>
+        <td>Export blocked / 403; no data leaked.</td>
+        <td class="result"></td><td class="pf-cell"></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===== DEFECT LOG ===== -->
+<div class="page page-break">
+  <div class="section-head"><h2>Defect Log</h2><span class="tag">Defects</span></div>
+  <p class="lead">Log every failed case. Severity: Critical (blocks go-live) · High · Medium · Low.</p>
+  <table>
+    <thead><tr><th style="width:60px;">Def #</th><th style="width:80px;">Case ID</th><th>Description</th><th style="width:80px;">Severity</th><th style="width:90px;">Status</th><th style="width:110px;">Owner</th></tr></thead>
+    <tbody>
+      <tr><td style="height:26px;"></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td style="height:26px;"></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td style="height:26px;"></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td style="height:26px;"></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td style="height:26px;"></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td style="height:26px;"></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td style="height:26px;"></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td style="height:26px;"></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td style="height:26px;"></td><td></td><td></td><td></td><td></td><td></td></tr>
+      <tr><td style="height:26px;"></td><td></td><td></td><td></td><td></td><td></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ===== SIGN-OFF ===== -->
+<div class="page page-break">
+  <div class="section-head"><h2>UAT Sign-Off</h2><span class="tag">Approval</span></div>
+  <div class="note">Sign-off confirms all High-priority cases passed, no open Critical/High defects remain, and the module is accepted for Phase 1 go-live (01 Sep 2026).</div>
+
+  <table>
+    <thead><tr><th>Module</th><th style="width:70px;">Cases</th><th style="width:70px;">Passed</th><th style="width:70px;">Failed</th><th>Module Owner</th><th style="width:90px;">Accepted?</th></tr></thead>
+    <tbody>
+      <tr><td>A — Fleet Listing</td><td>4</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>B — Intake</td><td>4</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>C — Recovery/Tow</td><td>4</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>D — Traffic/Rentals/LTA</td><td>6</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>E — Workshop</td><td>4</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>F — Claims/Billing/Incentives</td><td>5</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>G — Mobile/Offline</td><td>4</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>H — Master Data/RBAC</td><td>3</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>I — Integrations</td><td>2</td><td></td><td></td><td></td><td></td></tr>
+      <tr><td>J — Dashboards/Export</td><td>4</td><td></td><td></td><td></td><td></td></tr>
+    </tbody>
+  </table>
+
+  <div class="sign-grid">
+    <div class="sign-box"><div class="role">UAT Lead</div><div class="line"></div><div class="cap">Name / Signature / Date</div></div>
+    <div class="sign-box"><div class="role">Operations Manager</div><div class="line"></div><div class="cap">Name / Signature / Date</div></div>
+    <div class="sign-box"><div class="role">Finance Representative</div><div class="line"></div><div class="cap">Name / Signature / Date</div></div>
+    <div class="sign-box"><div class="role">Project Sponsor</div><div class="line"></div><div class="cap">Name / Signature / Date</div></div>
+  </div>
+</div>
+
+</body>
+</html>
