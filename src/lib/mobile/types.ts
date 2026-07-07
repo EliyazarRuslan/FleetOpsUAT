@@ -173,6 +173,7 @@ export interface VoucherDto {
   customerCode?: string | null;
   customerName?: string | null;
   vehicleId?: string | null;
+  vehicleNumber?: string | null;
   amount?: number | null;
   validUntil?: string | null;
   issuedAt: string;

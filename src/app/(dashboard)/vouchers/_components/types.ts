@@ -8,6 +8,7 @@ export interface Voucher {
   customer_code: string | null;
   customer_name: string | null;
   vehicle_id: string | null;
+  vehicle_number: string | null;
   amount: number | null;
   valid_until: string | null;
   issued_by_user_id: number | null;

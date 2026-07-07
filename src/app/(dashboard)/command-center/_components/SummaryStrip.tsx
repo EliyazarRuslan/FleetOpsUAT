@@ -5,15 +5,16 @@ import { TIMED_SLOT_META } from '../_lib/constants';
 
 interface SummaryStripProps {
   summary: { total: number; picCount: number; completed: number };
-  completionPct: number;
   detail: { slots: Record<string, unknown[]> } | undefined;
   waitlistCount: number;
   breakdownCount: number;
   isSaving: boolean;
+  onBreakdownClick?: () => void;
 }
 
 /** KPI rail rendered above the search bar. Two layouts share the same KpiCard. */
-export default function SummaryStrip({ summary, completionPct, detail, waitlistCount, breakdownCount, isSaving }: SummaryStripProps) {
+export default function SummaryStrip({ summary, detail, waitlistCount, breakdownCount, isSaving, onBreakdownClick }: SummaryStripProps) {
+  const openRentalCount = (detail?.slots.RETURNS ?? []).length;
   return (
     <>
       {/* Narrow viewports (<md): responsive grid that expands from 2-up
@@ -23,13 +24,13 @@ export default function SummaryStrip({ summary, completionPct, detail, waitlistC
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 md:hidden">
         <KpiCard label="Total Jobs" value={summary.total} />
         <KpiCard label="PICs" value={summary.picCount} />
-        <KpiCard label="Ready" value={`${completionPct}%`} accent className="col-span-2 sm:col-span-1" />
         {detail && TIMED_SLOT_META.map((sm) => {
           const count = (detail.slots[sm.key] ?? []).length;
           return <KpiCard key={sm.key} label={sm.label} value={count} />;
         })}
         <KpiCard label="Waitlist" value={waitlistCount} />
-        <KpiCard label="Breakdown" value={breakdownCount} />
+        <KpiCard label="Open Rental" value={openRentalCount} accent />
+        <KpiCard label="Breakdown" value={breakdownCount} danger onClick={onBreakdownClick} />
         {isSaving && <span className="col-span-2 sm:col-span-3 text-center text-xs text-[var(--color-gb-ink-soft)] animate-pulse">Saving…</span>}
       </div>
 
@@ -38,13 +39,13 @@ export default function SummaryStrip({ summary, completionPct, detail, waitlistC
         <div className="flex flex-wrap gap-2 pb-1">
           <KpiCard label="Total Jobs" value={summary.total} size="lg" />
           <KpiCard label="PICs" value={summary.picCount} size="lg" />
-          <KpiCard label="Ready" value={`${completionPct}%`} accent size="lg" />
           {detail && TIMED_SLOT_META.map((sm) => {
             const count = (detail.slots[sm.key] ?? []).length;
             return <KpiCard key={sm.key} label={sm.label} value={count} size="lg" />;
           })}
           <KpiCard label="Wait List" value={waitlistCount} size="lg" />
-          <KpiCard label="Breakdown" value={breakdownCount} size="lg" />
+          <KpiCard label="Open Rental" value={openRentalCount} accent size="lg" />
+          <KpiCard label="Breakdown" value={breakdownCount} danger size="lg" onClick={onBreakdownClick} />
           {isSaving && <span className="self-center text-xs text-[var(--color-gb-ink-soft)] animate-pulse">Saving…</span>}
         </div>
       </div>

@@ -18,6 +18,7 @@ interface VoucherDto {
   customerCode: string | null;
   customerName: string | null;
   vehicleId: string | null;
+  vehicleNumber: string | null;
   amount: number | null;
   validUntil: string | null;
   issuedAt: string;
@@ -54,23 +55,24 @@ export async function GET(request: NextRequest) {
     const pool = await getReadPool();
     const req = pool.request();
     if (type) {
-      conditions.push('type = @type');
+      conditions.push('v.type = @type');
       req.input('type', sql.NVarChar(32), type);
     }
     if (status) {
-      conditions.push('status = @status');
+      conditions.push('v.status = @status');
       req.input('status', sql.NVarChar(32), status);
     }
     req.input('limit', sql.Int, limit);
 
     const result = await req.query(`
       SELECT TOP (@limit)
-        id, voucher_ref, type, status, breakdown_id, customer_code,
-        customer_name, vehicle_id, amount, valid_until, issued_at,
-        sent_at, redeemed_at, notes
-      FROM fc_vouchers
+        v.id, v.voucher_ref, v.type, v.status, v.breakdown_id, v.customer_code,
+        v.customer_name, v.vehicle_id, v.amount, v.valid_until, v.issued_at,
+        v.sent_at, v.redeemed_at, v.notes, veh.vehicle_number
+      FROM fc_vouchers v
+      LEFT JOIN vehicles veh ON veh.id = v.vehicle_id
       WHERE ${conditions.join(' AND ')}
-      ORDER BY issued_at DESC
+      ORDER BY v.issued_at DESC
     `);
 
     const data: VoucherDto[] = result.recordset.map((r) => ({
@@ -82,6 +84,7 @@ export async function GET(request: NextRequest) {
       customerCode: r.customer_code ?? null,
       customerName: r.customer_name ?? null,
       vehicleId: r.vehicle_id ?? null,
+      vehicleNumber: r.vehicle_number ?? null,
       amount: r.amount == null ? null : Number(r.amount),
       validUntil: toIso(r.valid_until),
       issuedAt: toIso(r.issued_at) ?? new Date().toISOString(),

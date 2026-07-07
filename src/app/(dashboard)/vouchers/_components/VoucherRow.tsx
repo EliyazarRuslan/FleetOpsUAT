@@ -49,7 +49,9 @@ export function VoucherRow({ voucher, busy, onSend, onRedeem, onVoid }: RowProps
           <div className="text-xs text-neutral-400 font-mono">{voucher.customer_code}</div>
         )}
       </td>
-      <td className="px-4 py-3 text-neutral-600 font-mono text-xs">{voucher.vehicle_id || '—'}</td>
+      <td className="px-4 py-3 text-neutral-600 font-mono text-xs">
+        {voucher.vehicle_number || voucher.vehicle_id || '—'}
+      </td>
       <td className="px-4 py-3 text-neutral-700 font-semibold">
         {voucher.amount != null ? formatCurrency(voucher.amount) : '—'}
       </td>
@@ -107,7 +109,9 @@ export function VoucherCard({ voucher, busy, onSend, onRedeem, onVoid }: RowProp
       </div>
       <div className="mt-2 flex items-center gap-2 text-xs font-medium text-neutral-500">
         <StatusBadge status={voucher.type} size="sm" />
-        {voucher.vehicle_id && <span>{voucher.vehicle_id}</span>}
+        {(voucher.vehicle_number || voucher.vehicle_id) && (
+          <span>{voucher.vehicle_number || voucher.vehicle_id}</span>
+        )}
       </div>
       <div className="mt-2 flex items-center justify-between">
         <span className="text-sm font-bold text-neutral-900">

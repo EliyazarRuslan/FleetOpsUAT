@@ -90,9 +90,10 @@ export async function GET(request: NextRequest) {
     dataReq.input('limit', sql.Int, limit);
 
     const result = await dataReq.query(`
-      SELECT v.*, u.full_name AS issued_by_full_name
+      SELECT v.*, u.full_name AS issued_by_full_name, veh.vehicle_number
       FROM fc_vouchers v
       LEFT JOIN users u ON u.id = v.issued_by_user_id
+      LEFT JOIN vehicles veh ON veh.id = v.vehicle_id
       WHERE ${where}
       ORDER BY v.issued_at DESC
       OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
