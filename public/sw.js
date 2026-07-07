@@ -8,7 +8,7 @@
  * queue handles replaying those.
  */
 
-const CACHE = 'fleetops-shell-v1';
+const CACHE = 'fleetops-shell-v2';
 const OFFLINE_FALLBACK = '/m';
 
 self.addEventListener('install', (event) => {
@@ -32,6 +32,10 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function isJsChunk(pathname) {
+  return pathname.startsWith('/_next/static/chunks/') || pathname.endsWith('.js');
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
@@ -44,9 +48,13 @@ self.addEventListener('fetch', (event) => {
   // Never cache API traffic — the offline queue owns writes; reads stay live.
   if (url.pathname.startsWith('/api/')) return;
 
-  // Skip Next.js internals: chunk/RSC payloads change per build/render and must
-  // never be served stale. Public static assets under /_next/static/* are still
-  // fine to cache (content-hashed filenames).
+  // JS chunks and RSC payloads change every deploy — always fetch from network.
+  if (isJsChunk(url.pathname)) {
+    event.respondWith(fetch(request));
+    return;
+  }
+
+  // Skip other Next.js internals that must stay fresh.
   if (url.pathname.startsWith('/_next/') && !url.pathname.includes('/static/')) return;
   if (url.searchParams.has('_rsc')) return;
 

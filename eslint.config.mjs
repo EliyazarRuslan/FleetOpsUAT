@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Operational launch/maintenance scripts are CommonJS so they can run
+    // directly under Node on the Windows UAT host.
+    "scripts/**/*.js",
+    "iis/**",
   ]),
 ]);
 

@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
       SELECT *
       FROM fc_detailing_jobs
       WHERE time_slot = 'WAITLIST'
+        AND (status IS NULL OR status NOT IN ('CANCELLED', 'COMPLETED'))
       ORDER BY job_date ASC, slot_order ASC
     `);
 

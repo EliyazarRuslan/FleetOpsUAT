@@ -238,6 +238,47 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
+// DELETE — cancel a detailing job (soft-cancel). Used by the Wait List
+// "Cancel" action to remove a parked job from the backlog. Keeps the row for
+// audit but flags it CANCELLED so it drops out of the Wait List and boards.
+export async function DELETE(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const body = await request.json().catch(() => null);
+    const id = body?.id as string | undefined;
+    if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
+
+    const pool = await getPool();
+    const result = await pool.request()
+      .input('id', sql.VarChar(100), id)
+      .query(`
+        UPDATE fc_detailing_jobs
+        SET status = 'CANCELLED', updated_at = GETDATE()
+        WHERE id = @id AND (status IS NULL OR status <> 'CANCELLED');
+        SELECT @@ROWCOUNT AS rows;
+      `);
+
+    if ((result.recordset[0]?.rows ?? 0) === 0) {
+      return NextResponse.json({ success: false, error: 'Job not found or already cancelled' }, { status: 404 });
+    }
+
+    logPatchAudit(
+      user,
+      'detailing',
+      'fc_detailing_jobs',
+      id,
+      { status: 'CANCELLED' },
+      EDITABLE_FIELDS,
+    ).catch((e) => console.error('[detailing DELETE] audit failed:', e));
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}
+
 // Slot cutoff enforcement (current-day only).
 //   0930 slot unavailable after 11:00
 //   1130 slot unavailable after 14:00

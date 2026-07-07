@@ -308,6 +308,25 @@ export default function CommandCenterPage() {
             waitingSince: w.jobDate,
           }))}
           onJobClick={(id) => setExpandedId(id)}
+          onCancel={async (id) => {
+            const job = (waitlistData?.data ?? []).find((w) => w.id === id);
+            const label = job?.vehicleNumber || 'this job';
+            if (!window.confirm(`Cancel ${label} and remove it from the Wait List?`)) return;
+            try {
+              const res = await fetch('/api/detailing', {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id }),
+              });
+              const json = await res.json();
+              if (!res.ok || !json.success) throw new Error(json.error || 'Cancel failed');
+              toast.success(`${label} removed from Wait List`);
+              queryClient.invalidateQueries({ queryKey: ['detailing-waitlist'] });
+              queryClient.invalidateQueries({ queryKey: ['detailing'] });
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : 'Cancel failed');
+            }
+          }}
           onPromote={(id) => {
             // Lookup in Wait List first, then in Rental (RETURNS slot).
             const waitlistJob = (waitlistData?.data ?? []).find((w) => w.id === id);

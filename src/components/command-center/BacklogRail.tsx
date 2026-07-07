@@ -61,11 +61,13 @@ export default function BacklogRail({
   waitlist,
   onJobClick,
   onPromote,
+  onCancel,
 }: {
   returns: BacklogJob[];
   waitlist: BacklogJob[];
   onJobClick?: (jobId: string) => void;
   onPromote?: (jobId: string) => void;
+  onCancel?: (jobId: string) => void;
 }) {
   return (
     <aside
@@ -77,6 +79,7 @@ export default function BacklogRail({
         jobs={waitlist}
         onJobClick={onJobClick}
         onPromote={onPromote}
+        onCancel={onCancel}
       />
 
       {/* Rental — small, plain section */}
@@ -116,10 +119,12 @@ function WaitListSection({
   jobs,
   onJobClick,
   onPromote,
+  onCancel,
 }: {
   jobs: BacklogJob[];
   onJobClick?: (jobId: string) => void;
   onPromote?: (jobId: string) => void;
+  onCancel?: (jobId: string) => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [search, setSearch] = useState('');
@@ -292,6 +297,7 @@ function WaitListSection({
                   jobs={critical}
                   onJobClick={onJobClick}
                   onPromote={onPromote}
+                  onCancel={onCancel}
                 />
               )}
               {rest.length > 0 && (
@@ -302,6 +308,7 @@ function WaitListSection({
                       job={j}
                       onJobClick={onJobClick}
                       onPromote={onPromote}
+                      onCancel={onCancel}
                     />
                   ))}
                 </ul>
@@ -318,10 +325,12 @@ function CriticalGroup({
   jobs,
   onJobClick,
   onPromote,
+  onCancel,
 }: {
   jobs: Array<BacklogJob & { days: number | null; bucket: AgeBucket | null }>;
   onJobClick?: (id: string) => void;
   onPromote?: (id: string) => void;
+  onCancel?: (id: string) => void;
 }) {
   const [open, setOpen] = useState(true);
   return (
@@ -350,6 +359,7 @@ function CriticalGroup({
               job={j}
               onJobClick={onJobClick}
               onPromote={onPromote}
+              onCancel={onCancel}
             />
           ))}
         </ul>
@@ -362,10 +372,12 @@ function WaitJobRow({
   job,
   onJobClick,
   onPromote,
+  onCancel,
 }: {
   job: BacklogJob & { days?: number | null; bucket?: AgeBucket | null };
   onJobClick?: (id: string) => void;
   onPromote?: (id: string) => void;
+  onCancel?: (id: string) => void;
 }) {
   const getFresh = useFreshRegistry();
   const days = job.days ?? null;
@@ -409,7 +421,7 @@ function WaitJobRow({
               </p>
             )}
           </div>
-          <div className="shrink-0">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={(e) => {
@@ -425,6 +437,23 @@ function WaitJobRow({
               </svg>
               Promote
             </button>
+            {onCancel && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCancel(job.id);
+                }}
+                className="interactive inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2 py-1 text-xs font-semibold text-red-600 transition-colors hover:bg-red-50"
+                title="Cancel and remove from wait list"
+                aria-label={`Cancel ${job.vehicleNumber || 'job'} and remove from wait list`}
+              >
+                <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+                Cancel
+              </button>
+            )}
           </div>
         </div>
       </div>
