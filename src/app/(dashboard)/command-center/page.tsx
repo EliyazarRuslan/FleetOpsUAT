@@ -151,9 +151,17 @@ export default function CommandCenterPage() {
 
   const detail = data?.data;
   const summary = detail?.summary;
-  const completionPct = summary && summary.total > 0 ? Math.round((summary.completed / summary.total) * 100) : 0;
   const invalidateDetailing = () => queryClient.invalidateQueries({ queryKey: ['detailing'] });
   const toggleCollapse = (key: string) => setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
+
+  // Breakdown KPI → jump to the Breakdown Jobs section (table view only renders it).
+  const jumpToBreakdowns = () => {
+    if (view !== 'table') setViewPersist('table');
+    setCollapsed((prev) => ({ ...prev, BREAKDOWNS: false }));
+    setTimeout(() => {
+      document.getElementById('breakdown-jobs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  };
 
   return (
     <div className="page-container-fluid space-y-3 animate-fade-in">
@@ -174,11 +182,11 @@ export default function CommandCenterPage() {
       {summary && (
         <SummaryStrip
           summary={summary}
-          completionPct={completionPct}
           detail={detail}
           waitlistCount={waitlistCount}
           breakdownCount={breakdownCount}
           isSaving={saving}
+          onBreakdownClick={jumpToBreakdowns}
         />
       )}
 
@@ -435,10 +443,12 @@ export default function CommandCenterPage() {
 
       {/* ── BREAKDOWN JOBS SECTION ── */}
       {view === 'table' && (
-        <BreakdownJobsSection
-          collapsed={!!collapsed['BREAKDOWNS']}
-          onToggle={() => toggleCollapse('BREAKDOWNS')}
-        />
+        <div id="breakdown-jobs" className="scroll-mt-20">
+          <BreakdownJobsSection
+            collapsed={!!collapsed['BREAKDOWNS']}
+            onToggle={() => toggleCollapse('BREAKDOWNS')}
+          />
+        </div>
       )}
 
       {/* ── CREATE JOB MODAL ── */}
