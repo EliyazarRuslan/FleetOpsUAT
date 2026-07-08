@@ -1,0 +1,54 @@
+import { formatDate } from '@/lib/utils';
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}/;
+const DAY_MS = 86_400_000;
+
+/** Days-out beyond this renders in danger tone. */
+export const DAYS_OUT_DANGER_THRESHOLD = 60;
+
+/** Contract-end within this many days renders in warning tone. */
+export const CONTRACT_END_SOON_DAYS = 90;
+
+/** NVARCHAR date columns may hold non-ISO strings — only format real ISO dates. */
+export function displayDate(value: string | null): string {
+  if (!value || !value.trim()) return '—';
+  return ISO_DATE_RE.test(value.trim()) ? formatDate(value.trim()) : value;
+}
+
+export function displayText(value: string | null): string {
+  return value?.trim() ? value : '—';
+}
+
+/** Collapse whitespace + lowercase so 'Reserved  for Short Term' matches deterministically. */
+export function normalizeStatusKey(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function daysOutClass(daysOut: string | null): string {
+  const n = Number(daysOut);
+  return Number.isFinite(n) && n > DAYS_OUT_DANGER_THRESHOLD
+    ? 'font-mono tabular-nums font-semibold text-[var(--color-danger)]'
+    : 'font-mono tabular-nums text-neutral-600';
+}
+
+export function contractEndClass(value: string | null): string {
+  const t = parseIsoDateMs(value);
+  if (t == null) return 'text-neutral-600';
+  const now = Date.now();
+  if (t < now) return 'font-semibold text-[var(--color-danger)]';
+  if (t - now <= CONTRACT_END_SOON_DAYS * DAY_MS) return 'font-medium text-amber-600';
+  return 'text-neutral-600';
+}
+
+/** Past-due or ending within CONTRACT_END_SOON_DAYS. */
+export function isEndingSoon(value: string | null): boolean {
+  const t = parseIsoDateMs(value);
+  if (t == null) return false;
+  return t - Date.now() <= CONTRACT_END_SOON_DAYS * DAY_MS;
+}
+
+function parseIsoDateMs(value: string | null): number | null {
+  if (!value || !ISO_DATE_RE.test(value.trim())) return null;
+  const t = new Date(value.trim()).getTime();
+  return Number.isNaN(t) ? null : t;
+}
