@@ -481,6 +481,10 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
                                         <div><span className="text-xs text-neutral-500">Cannot Miss</span><div className="mt-0.5"><EditCell value={s(v.servicingCannotMiss)} rowId={v.id} field="servicingCannotMiss" onSave={handleSave} /></div></div>
                                         <div><span className="text-xs text-neutral-500">FMP</span><div className="mt-0.5"><EditCell value={s(v.dpsFmp)} rowId={v.id} field="dpsFmp" onSave={handleSave} /></div></div>
                                       </div>
+                                      <div className="grid grid-cols-3 gap-3 mt-3 text-xs">
+                                        <InfoCell label="Due Month" value={s(v.servicingDueMonth) ? `${s(v.servicingDueMonth)} ${s(v.servicingDueYear)}`.trim() : ''} />
+                                        <InfoCell label="Work Week" value={v.workWeek} />
+                                      </div>
                                     </div>
                                   </div>
 
@@ -499,6 +503,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
                                       <InfoCell label="Vehicle Recall" value={v.vehicleRecall} />
                                       <InfoCell label="Car Track" value={v.withCarTrack} />
                                       <InfoCell label="OBU By" value={v.obuInstallBy} />
+                                      <InfoCell label="OBU Number" value={v.obuNumber} />
                                     </div>
                                   </div>
                                 </div>
@@ -513,6 +518,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
                                     <div className="px-4 py-3 grid grid-cols-3 gap-3">
                                       <InfoCell label="Reg Date" value={v.regDate} />
                                       <InfoCell label="Type" value={v.typeOfVehicle} />
+                                      <InfoCell label="Fuel Type" value={v.fuelType} />
                                       <InfoCell label="Age" value={v.ageOfVehicle ? `${Number(Number(v.ageOfVehicle).toFixed(1))} yrs` : ''} />
                                       <InfoCell label="Contract Start" value={v.contractStartDate} />
                                       <InfoCell label="Contract End" value={v.contractEndDate} />
