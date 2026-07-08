@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool } from '@/lib/db';
+import { getMaxPool } from '@/lib/maxdb';
+import { fetchGbcrFleetSummary } from '@/lib/fleet-stats';
 
 // In-process cache (same pattern as /api/workshop/summary). This endpoint is
 // polled ~every 15s; the 15 parallel aggregation queries are rebuilt at most
@@ -29,13 +31,29 @@ async function loadDashboard(): Promise<Record<string, unknown>> {
       avpWorklist,
       ltaWorklist,
     ] = await Promise.all([
-      // Total + utilization (assigned to a customer vs idle/unassigned)
-      pool.request().query(`
-        SELECT COUNT(*) AS total,
-          SUM(CASE WHEN customer_name IS NOT NULL AND customer_name <> '' AND UPPER(customer_name) <> 'IDLE' THEN 1 ELSE 0 END) AS assigned,
-          SUM(CASE WHEN customer_name IS NULL OR customer_name = '' OR UPPER(customer_name) = 'IDLE' THEN 1 ELSE 0 END) AS idle
-        FROM fc_fleet_listing
-      `),
+      // Total + utilization — Maximo is the source of truth, using the same
+      // definition as sp_CalcDailyUtilization: hired out = asset on an ACTIVE
+      // pluspagreement (agreement NOT LIKE '%~%'), over eligible GBCR fleet
+      // (parent NULL, gb_fixedasset set, status not PDI/SOLD/DECOMMISSIONED).
+      // Falls back to the fc_fleet_listing customer-name proxy if the Maximo
+      // mirror is unreachable so the dashboard never blanks out.
+      (async () => {
+        try {
+          const maxPool = await getMaxPool();
+          const s = await fetchGbcrFleetSummary(maxPool);
+          return { total: s.total, assigned: s.hiredOut, idle: s.total - s.hiredOut, source: 'maximo' };
+        } catch (err) {
+          console.error('[fleet dashboard] Maximo utilization failed, using fc_fleet_listing proxy:', err);
+          const r = await pool.request().query(`
+            SELECT COUNT(*) AS total,
+              SUM(CASE WHEN customer_name IS NOT NULL AND customer_name <> '' AND UPPER(customer_name) <> 'IDLE' THEN 1 ELSE 0 END) AS assigned,
+              SUM(CASE WHEN customer_name IS NULL OR customer_name = '' OR UPPER(customer_name) = 'IDLE' THEN 1 ELSE 0 END) AS idle
+            FROM fc_fleet_listing
+          `);
+          const row = r.recordset[0] ?? {};
+          return { total: Number(row.total || 0), assigned: Number(row.assigned || 0), idle: Number(row.idle || 0), source: 'fleet-listing' };
+        }
+      })(),
 
       // Vehicle status breakdown (current statuses)
       pool.request().query(`
@@ -228,9 +246,10 @@ async function loadDashboard(): Promise<Record<string, unknown>> {
     const recall = recallStats.recordset[0] || {};
 
     return {
-      totalVehicles: totalVehicles.recordset[0]?.total || 0,
-      assignedVehicles: totalVehicles.recordset[0]?.assigned || 0,
-      idleVehicles: totalVehicles.recordset[0]?.idle || 0,
+      totalVehicles: totalVehicles.total,
+      assignedVehicles: totalVehicles.assigned,
+      idleVehicles: totalVehicles.idle,
+      utilizationSource: totalVehicles.source,
       kpis: {
           accidents: { total: acc.total || 0, active: acc.active || 0, recoverable: acc.recoverable || 0, nonClaimable: acc.nonClaimable || 0, avgDaysInWs: Math.round(acc.avgDaysInWs || 0), longStay: acc.longStay || 0 },
           lta: { total: lta.total || 0, overdue: lta.overdue || 0, dueSoon: lta.dueSoon || 0, ok: lta.ok || 0 },
