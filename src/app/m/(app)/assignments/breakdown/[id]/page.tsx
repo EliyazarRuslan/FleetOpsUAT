@@ -22,6 +22,7 @@ import WorkshopSection from '@/components/mobile/breakdown/WorkshopSection';
 import ServiceInfoSection from '@/components/mobile/breakdown/ServiceInfoSection';
 import {
   INITIAL_BREAKDOWN_STATE,
+  sanitizePrefill,
   toRichNotes,
   validateBreakdown,
   type BreakdownFormState,
@@ -104,18 +105,24 @@ export default function BreakdownFormPage({
   // render (React's documented prefill pattern) instead of a setState-in-effect
   // — only fills blanks, so it never clobbers anything the user typed (mirrors
   // native `prefillFromAssignment`).
+  // Precedence: CCE-entered SRT form (card.prefill, keyed on the desktop
+  // Recoveries page before the runner link was sent) → case-level facts.
   if (!prefilled && breakdownCard) {
     setPrefilled(true);
-    setState((prev) => ({
-      ...prev,
-      vehicleNumber: prev.vehicleNumber || breakdownCard.vehicleNumber,
-      model: prev.model || breakdownCard.vehicleModel,
-      company: prev.company || (breakdownCard.customerName ?? ''),
-      callerName: prev.callerName || (breakdownCard.customerName ?? ''),
-      callerPhone: prev.callerPhone || (breakdownCard.customerPhone ?? ''),
-      location: prev.location || (breakdownCard.location ?? ''),
-      jobType: breakdownCard.category || prev.jobType,
-    }));
+    const cce = sanitizePrefill(breakdownCard.prefill);
+    setState((prev) => {
+      const merged = { ...prev, ...cce };
+      return {
+        ...merged,
+        vehicleNumber: merged.vehicleNumber || breakdownCard.vehicleNumber,
+        model: merged.model || breakdownCard.vehicleModel,
+        company: merged.company || (breakdownCard.customerName ?? ''),
+        callerName: merged.callerName || (breakdownCard.customerName ?? ''),
+        callerPhone: merged.callerPhone || (breakdownCard.customerPhone ?? ''),
+        location: merged.location || (breakdownCard.location ?? ''),
+        jobType: merged.jobType || breakdownCard.category,
+      };
+    });
   }
 
   const handleChange = useCallback(

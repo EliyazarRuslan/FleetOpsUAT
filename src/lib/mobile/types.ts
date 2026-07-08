@@ -45,6 +45,8 @@ export interface BreakdownCard {
   reportedAt: string;
   appointmentAt: string | null;
   jobRef: string | null;
+  /** CCE-entered SRT form payload (fc_breakdown_prefills) — pre-populates the breakdown form. */
+  prefill?: Record<string, unknown> | null;
 }
 
 export interface DetailingCard {
