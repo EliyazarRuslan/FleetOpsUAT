@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { requireRole, getUserFromRequest, AuthError } from '@/lib/auth';
+import { requireRole, AuthError } from '@/lib/auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
 
 const CCE_SIDE_ROLES = ['cce', 'customer_service', 'super_admin', 'branch_manager'] as const;
