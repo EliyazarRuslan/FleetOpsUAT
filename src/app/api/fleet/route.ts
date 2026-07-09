@@ -233,6 +233,8 @@ export async function GET(request: NextRequest) {
       keyRemarks: r.key_remarks,
       keysMissing: Boolean(r.keys_missing),
       obuInstallBy: r.obu_install_by,
+      obuNumber: r.obu_number,
+      fuelType: r.fuel_type,
       servicingDueMonth: r.servicing_due_month,
       servicingDueYear: r.servicing_due_year,
       workWeek: r.work_week,

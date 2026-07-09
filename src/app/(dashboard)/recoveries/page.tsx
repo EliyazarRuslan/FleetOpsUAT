@@ -12,6 +12,7 @@ import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Spinner from '@/components/ui/spinner';
 import SendToBreakdownRunnerModal from '@/components/recoveries/SendToBreakdownRunnerModal';
+import SrtFormModal from '@/components/recoveries/SrtFormModal';
 import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
 
 interface BreakdownCase {
@@ -31,6 +32,7 @@ interface BreakdownCase {
   appointmentAt: string | null;
   customerName: string | null;
   customerPhone: string | null;
+  incidentType: string | null;
   claimType: string | null;
   assignedTo: number | null;
   assignedCce: string | null;
@@ -81,6 +83,9 @@ export default function RecoveriesPage() {
     customerName: string | null;
     severity: string | null;
   } | null>(null);
+  // SRT form gate — the CCE keys in the job info here BEFORE the runner link
+  // can be sent; saved to fc_breakdown_prefills and served to the mobile form.
+  const [srtTarget, setSrtTarget] = useState<BreakdownCase | null>(null);
   const [dispatchTarget, setDispatchTarget] = useState<{
     caseId: string;
     vehicleNumber: string | null;
@@ -310,15 +315,8 @@ export default function RecoveriesPage() {
                   </Button>
                   <Button
                     size="compact"
-                    onClick={() =>
-                      setRunnerLink({
-                        caseId: c.id,
-                        vehicleNumber: c.vehicle.vehicleNumber,
-                        customerName: c.customerName,
-                        severity: c.severity,
-                      })
-                    }
-                    aria-label={`Send CCR/SRT link for breakdown ${c.vehicle.vehicleNumber}`}
+                    onClick={() => setSrtTarget(c)}
+                    aria-label={`Fill SRT form and send CCR/SRT link for breakdown ${c.vehicle.vehicleNumber}`}
                   >
                     Send Runner Link
                   </Button>
@@ -479,6 +477,28 @@ export default function RecoveriesPage() {
           }
         }}
       />
+
+      {srtTarget && (
+        <SrtFormModal
+          breakdownCaseId={srtTarget.id}
+          vehicleNumber={srtTarget.vehicle.vehicleNumber}
+          vehicleModel={srtTarget.vehicle.model}
+          customerName={srtTarget.customerName}
+          customerPhone={srtTarget.customerPhone}
+          location={srtTarget.location}
+          incidentType={srtTarget.incidentType}
+          onClose={() => setSrtTarget(null)}
+          onSendRunnerLink={() => {
+            setRunnerLink({
+              caseId: srtTarget.id,
+              vehicleNumber: srtTarget.vehicle.vehicleNumber,
+              customerName: srtTarget.customerName,
+              severity: srtTarget.severity,
+            });
+            setSrtTarget(null);
+          }}
+        />
+      )}
 
       {runnerLink && (
         <SendToBreakdownRunnerModal

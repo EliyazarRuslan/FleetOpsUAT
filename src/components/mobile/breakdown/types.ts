@@ -87,6 +87,31 @@ export const INITIAL_BREAKDOWN_STATE: BreakdownFormState = {
 };
 
 /**
+ * Coerce an untrusted prefill payload (fc_breakdown_prefills JSON, entered by
+ * the CCE on the desktop Recoveries page) into a Partial<BreakdownFormState>.
+ * Only known keys with the exact expected type survive; blank strings are
+ * dropped so they never clobber a better fallback.
+ */
+export function sanitizePrefill(raw: Record<string, unknown> | null | undefined): Partial<BreakdownFormState> {
+  if (!raw) return {};
+  const out: Partial<BreakdownFormState> = {};
+  for (const key of Object.keys(INITIAL_BREAKDOWN_STATE) as (keyof BreakdownFormState)[]) {
+    const value = raw[key];
+    if (key === 'replacementNeeded') {
+      if (typeof value === 'boolean' || value === null) out.replacementNeeded = value as boolean | null;
+      continue;
+    }
+    const initial = INITIAL_BREAKDOWN_STATE[key];
+    if (typeof initial === 'boolean') {
+      if (typeof value === 'boolean') (out as Record<string, unknown>)[key] = value;
+    } else if (typeof value === 'string' && value.trim() !== '') {
+      (out as Record<string, unknown>)[key] = value;
+    }
+  }
+  return out;
+}
+
+/**
  * Validate the required fields. Returns a map of field → message; an empty
  * object means the form may be submitted. Mirrors native
  * `BreakdownFormViewModel.validate`.

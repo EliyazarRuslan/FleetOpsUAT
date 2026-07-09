@@ -1,0 +1,225 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import StatusBadge from '@/components/ui/StatusBadge';
+import { availabilityStatusTone } from '@/lib/availabilityStatus';
+import { contractEndClass, displayDate, displayText } from './helpers';
+import { EditCell, EditDate, RemarksArea, StatusSelect } from './InlineEditors';
+import type { AvailabilityRow, AvailabilitySave } from './types';
+
+/** Matches FLEET_LISTING_PAGE_SIZE precedent. */
+const LONG_TERM_PAGE_SIZE = 200;
+
+type SortKey = 'vehicleNo' | 'company' | 'contractEndDate' | 'dateOut';
+
+interface SortState {
+  key: SortKey;
+  dir: 1 | -1;
+}
+
+function compareRows(a: AvailabilityRow, b: AvailabilityRow, sort: SortState): number {
+  const va = (a[sort.key] ?? '').trim();
+  const vb = (b[sort.key] ?? '').trim();
+  if (!va && !vb) return 0;
+  if (!va) return 1; // nulls/empties last regardless of direction
+  if (!vb) return -1;
+  return va.localeCompare(vb, undefined, { numeric: true, sensitivity: 'base' }) * sort.dir;
+}
+
+function SortableTh({
+  label,
+  sortKey,
+  sort,
+  onSort,
+  className,
+}: {
+  label: string;
+  sortKey: SortKey;
+  sort: SortState | null;
+  onSort: (key: SortKey) => void;
+  className?: string;
+}) {
+  const active = sort?.key === sortKey;
+  const ariaSort = active ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none';
+  return (
+    <th aria-sort={ariaSort} className={`p-0 ${className ?? ''}`}>
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        className="label-th interactive flex w-full items-center gap-1 p-3 text-left"
+      >
+        {label}
+        <span className={active ? 'text-amber-600' : 'text-neutral-300'} aria-hidden>
+          {active ? (sort.dir === 1 ? '▲' : '▼') : '⇅'}
+        </span>
+      </button>
+    </th>
+  );
+}
+
+interface LongTermTableProps {
+  rows: AvailabilityRow[];
+  /** When provided, status/remarks become inline-editable (staged). */
+  onSave?: AvailabilitySave;
+}
+
+export default function LongTermTable({ rows, onSave }: LongTermTableProps) {
+  const [sort, setSort] = useState<SortState | null>(null);
+  const [page, setPage] = useState(1);
+
+  const handleSort = (key: SortKey) => {
+    setSort((prev) => {
+      if (prev?.key !== key) return { key, dir: 1 };
+      if (prev.dir === 1) return { key, dir: -1 };
+      return null; // asc → desc → off
+    });
+    setPage(1);
+  };
+
+  const sorted = useMemo(() => {
+    if (!sort) return rows;
+    return [...rows].sort((a, b) => compareRows(a, b, sort));
+  }, [rows, sort]);
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / LONG_TERM_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageRows = useMemo(
+    () => sorted.slice((safePage - 1) * LONG_TERM_PAGE_SIZE, safePage * LONG_TERM_PAGE_SIZE),
+    [sorted, safePage],
+  );
+
+  return (
+    <div className="card overflow-hidden">
+      {/* Desktop */}
+      <div className="crm-list-table rt-scroll rt-sticky-first hidden md:block">
+        <table className="w-full text-xs">
+          <thead>
+            <tr>
+              <SortableTh label="Vehicle" sortKey="vehicleNo" sort={sort} onSort={handleSort} />
+              <th className="label-th p-3 text-left">Model</th>
+              <th className="label-th hidden p-3 text-left xl:table-cell">Colour</th>
+              <SortableTh label="Company" sortKey="company" sort={sort} onSort={handleSort} />
+              <th className="label-th hidden p-3 text-left lg:table-cell">Sales</th>
+              <th className="label-th hidden p-3 text-left xl:table-cell">ORD</th>
+              <SortableTh label="Date Out" sortKey="dateOut" sort={sort} onSort={handleSort} />
+              <SortableTh label="Contract End" sortKey="contractEndDate" sort={sort} onSort={handleSort} />
+              <th className="label-th p-3 text-left">Status</th>
+              {onSave && <th className="label-th hidden p-3 text-left xl:table-cell">Remarks</th>}
+              <th className="label-th hidden p-3 text-left lg:table-cell">OBU</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-100">
+            {pageRows.map((r) => (
+              <tr key={r.id} className="transition-colors hover:bg-amber-50/30">
+                <td className="px-3 py-2.5 font-bold text-charcoal">{r.vehicleNo}</td>
+                <td className="max-w-[200px] truncate px-3 py-2.5 text-neutral-600" title={r.makeModel ?? undefined}>
+                  {displayText(r.makeModel)}
+                </td>
+                <td className="hidden truncate px-3 py-2.5 text-neutral-600 xl:table-cell">{displayText(r.colour)}</td>
+                <td className="max-w-[220px] truncate px-3 py-2.5 text-neutral-600" title={r.company ?? undefined}>
+                  {onSave ? <EditCell row={r} field="company" value={r.company} onSave={onSave} /> : displayText(r.company)}
+                </td>
+                <td className="hidden truncate px-3 py-2.5 text-xs uppercase text-neutral-600 lg:table-cell">
+                  {onSave ? <EditCell row={r} field="sales" value={r.sales} onSave={onSave} /> : displayText(r.sales)}
+                </td>
+                <td className="hidden px-3 py-2.5 text-neutral-600 xl:table-cell">
+                  {onSave ? (
+                    <EditDate row={r} field="ordDate" value={r.ordDate} display={displayDate(r.ordDate)} onSave={onSave} />
+                  ) : (
+                    displayDate(r.ordDate)
+                  )}
+                </td>
+                <td className="px-3 py-2.5 text-neutral-600">
+                  {onSave ? (
+                    <EditDate row={r} field="dateOut" value={r.dateOut} display={displayDate(r.dateOut)} onSave={onSave} />
+                  ) : (
+                    displayDate(r.dateOut)
+                  )}
+                </td>
+                <td className={`px-3 py-2.5 ${contractEndClass(r.contractEndDate)}`}>
+                  {onSave ? (
+                    <EditDate
+                      row={r}
+                      field="contractEndDate"
+                      value={r.contractEndDate}
+                      display={displayDate(r.contractEndDate)}
+                      onSave={onSave}
+                      className={contractEndClass(r.contractEndDate)}
+                    />
+                  ) : (
+                    displayDate(r.contractEndDate)
+                  )}
+                </td>
+                <td className="px-3 py-2.5">
+                  {onSave ? (
+                    <StatusSelect row={r} value={r.status} onSave={onSave} />
+                  ) : r.status?.trim() ? (
+                    <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
+                      {r.status}
+                    </StatusBadge>
+                  ) : (
+                    '—'
+                  )}
+                </td>
+                {onSave && (
+                  <td className="hidden max-w-[220px] px-3 py-2.5 xl:table-cell">
+                    <RemarksArea row={r} value={r.remarks} onSave={onSave} />
+                  </td>
+                )}
+                <td className="hidden truncate px-3 py-2.5 font-mono text-neutral-500 lg:table-cell">
+                  {displayText(r.obuUnit)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Mobile */}
+      <div className="divide-y divide-neutral-100 md:hidden">
+        {pageRows.map((r) => (
+          <div key={r.id} className="px-4 py-3">
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-charcoal">{r.vehicleNo}</span>
+              {r.status?.trim() && (
+                <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
+                  {r.status}
+                </StatusBadge>
+              )}
+            </div>
+            <p className="mt-0.5 truncate text-xs text-neutral-500">{displayText(r.company)}</p>
+            <p className="mt-0.5 text-xs">
+              <span className="text-neutral-400">Contract end: </span>
+              <span className={contractEndClass(r.contractEndDate)}>{displayDate(r.contractEndDate)}</span>
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* Pagination */}
+      <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-2">
+        <p className="text-xs text-neutral-500">
+          Page {safePage} of {totalPages} · {sorted.length.toLocaleString()} vehicles
+        </p>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setPage(safePage - 1)}
+            disabled={safePage <= 1}
+            className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40"
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            onClick={() => setPage(safePage + 1)}
+            disabled={safePage >= totalPages}
+            className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

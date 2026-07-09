@@ -9,7 +9,7 @@ import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import SaveBar from '@/components/ui/SaveBar';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
-import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
+import { normalizeSalesperson } from '@/lib/salesperson';
 
 interface AccidentRow { id: string; [key: string]: unknown; }
 interface AccidentResponse { success: boolean; data: AccidentRow[]; }

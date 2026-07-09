@@ -44,6 +44,8 @@ interface BreakdownCard {
   reportedAt: string;
   appointmentAt: string | null;
   jobRef: string | null;
+  /** CCE-entered SRT form payload (fc_breakdown_prefills) — pre-populates the mobile form. */
+  prefill: Record<string, unknown> | null;
 }
 
 interface DetailingCard {
@@ -291,6 +293,29 @@ export async function GET(request: NextRequest) {
         vehicle: { select: { vehicleNumber: true, model: true, cceOwner: true } },
       },
     });
+    // CCE-entered SRT form payloads (fc_breakdown_prefills) — served with each
+    // breakdown card so the mobile form opens pre-completed with what the CCE
+    // keyed in on the Recoveries page before sending the runner link.
+    const prefillByCase = new Map<string, Record<string, unknown>>();
+    if (cases.length > 0) {
+      const prefillPool = await getReadPool();
+      const prefillReq = prefillPool.request();
+      const inList = cases.map((c, i) => {
+        prefillReq.input(`pc${i}`, sql.NVarChar(100), c.id);
+        return `@pc${i}`;
+      });
+      const prefillRows = await prefillReq.query(
+        `SELECT breakdown_case_id, payload FROM fc_breakdown_prefills WHERE breakdown_case_id IN (${inList.join(', ')})`,
+      );
+      for (const r of prefillRows.recordset as { breakdown_case_id: string; payload: string }[]) {
+        try {
+          prefillByCase.set(r.breakdown_case_id, JSON.parse(r.payload));
+        } catch {
+          // Corrupt payload — skip; the runner still gets the case-level prefill.
+        }
+      }
+    }
+
     for (const c of cases) {
       // category: ACCIDENT if incident_type is ACCIDENT, otherwise BREAKDOWN
       // (covers BREAKDOWN explicit + legacy NULL incidentType rows).
@@ -316,6 +341,7 @@ export async function GET(request: NextRequest) {
         reportedAt: c.reportedAt.toISOString(),
         appointmentAt: c.appointmentAt ? c.appointmentAt.toISOString() : null,
         jobRef: null,
+        prefill: prefillByCase.get(c.id) ?? null,
       });
     }
 
