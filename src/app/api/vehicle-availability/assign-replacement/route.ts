@@ -1,0 +1,183 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getUserFromRequest } from '@/lib/auth';
+import { getPool, sql } from '@/lib/db';
+import { logPatchAudit } from '@/server/audit';
+import { db } from '@/server/db';
+import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
+
+/**
+ * POST /api/vehicle-availability/assign-replacement
+ *
+ * Assign a vehicle from the Vehicle Availability register as the replacement
+ * for a fleet vehicle. Mirrors the Replacement Pool assign flow
+ * (PATCH /api/fleet/replacements with replacementFor):
+ *
+ *   1. fc_vehicle_availability row → status 'Replacement', replacement_info,
+ *      customer (from the target's fleet listing), date_out = today.
+ *   2. Most recent fc_detailing_jobs row for the target vehicle gets
+ *      replacement_vehicle / model / location, decision reset.
+ *   3. Matching fc_replacement_pool row (same plate), if any, is kept in
+ *      sync so both registers agree.
+ *   4. Canonical vehicle_statuses gets REPLACEMENT_OUT via
+ *      changeVehicleStatus() — best-effort, never fails the assign.
+ */
+
+const bodySchema = z.object({
+  id: z.number().int().positive(),
+  replacementFor: z.string().trim().min(1).max(20),
+});
+
+export async function POST(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: 'Invalid body' }, { status: 400 });
+    }
+    const { id } = parsed.data;
+    const replacementFor = parsed.data.replacementFor.toUpperCase();
+
+    const pool = await getPool();
+
+    const rowResult = await pool.request()
+      .input('id', sql.Int, id)
+      .query(`
+        SELECT va.vehicle_no, va.status,
+               COALESCE(fl.model, va.make_model) AS make_model,
+               COALESCE(va.car_park_location, va.location) AS location
+        FROM fc_vehicle_availability va
+        LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = va.vehicle_no
+        WHERE va.id = @id
+      `);
+    const row = rowResult.recordset[0] as
+      | { vehicle_no: string | null; status: string | null; make_model: string | null; location: string | null }
+      | undefined;
+    if (!row) return NextResponse.json({ success: false, error: 'Row not found' }, { status: 404 });
+    if (!row.vehicle_no) {
+      return NextResponse.json({ success: false, error: 'Availability row has no vehicle number' }, { status: 400 });
+    }
+    const vehicleNo = String(row.vehicle_no).trim().toUpperCase();
+
+    // Customer of the vehicle being replaced — fleet listing is the master.
+    const custResult = await pool.request()
+      .input('veh', sql.NVarChar(20), replacementFor)
+      .query('SELECT customer_name FROM fc_fleet_listing WHERE vehicle_no = @veh');
+    const customer: string | null = custResult.recordset[0]?.customer_name ?? null;
+
+    const today = new Date().toISOString().slice(0, 10);
+    const replacementInfo = `Replacement for ${replacementFor}`;
+
+    await pool.request()
+      .input('id', sql.Int, id)
+      .input('info', sql.NVarChar(255), replacementInfo)
+      .input('cust', sql.NVarChar(255), customer)
+      .input('out', sql.NVarChar(20), today)
+      .query(`
+        UPDATE fc_vehicle_availability
+        SET status = 'Replacement',
+            replacement_info = @info,
+            customer = @cust,
+            date_out = @out,
+            updated_at = SYSUTCDATETIME()
+        WHERE id = @id
+      `);
+
+    // Audit log — best-effort, non-blocking.
+    logPatchAudit(
+      user,
+      'vehicle-availability',
+      'fc_vehicle_availability',
+      String(id),
+      { status: 'Replacement', replacementInfo, customer: customer ?? '', dateOut: today },
+      { status: 'status', replacementInfo: 'replacement_info', customer: 'customer', dateOut: 'date_out' },
+    ).catch((e) => console.error('[availability assign] audit failed:', e));
+
+    // Sync the most recent detailing job for the target vehicle — same shape
+    // as the Replacement Pool sync in /api/fleet/replacements PATCH.
+    try {
+      const result = await pool.request()
+        .input('veh', sql.NVarChar(20), replacementFor)
+        .input('rv', sql.NVarChar(50), vehicleNo)
+        .input('rm', sql.NVarChar(255), row.make_model)
+        .input('rl', sql.NVarChar(100), row.location)
+        .query(`
+          UPDATE fc_detailing_jobs
+          SET replacement_vehicle = @rv,
+              replacement_vehicle_model = @rm,
+              rpl_veh_location = @rl,
+              replacement_decision = NULL,
+              updated_at = GETDATE()
+          WHERE id = (
+            SELECT TOP 1 id FROM fc_detailing_jobs
+            WHERE vehicle_number = @veh
+            ORDER BY job_date DESC, created_at DESC
+          )
+        `);
+      if (result.rowsAffected[0] === 0) {
+        console.log(`[availability assign] No detailing job found for ${replacementFor}`);
+      }
+    } catch (syncErr) {
+      console.error('[availability assign] detailing sync failed:', syncErr);
+    }
+
+    // Keep a matching Replacement Pool row (same plate) consistent — update
+    // only, never insert; the pool remains its own curated register. The
+    // replacement_for audit row is what powers Replacement History's
+    // "assigned by", so log it whenever a pool row was synced.
+    try {
+      const poolRowResult = await pool.request()
+        .input('rv0', sql.NVarChar(50), vehicleNo)
+        .query('SELECT id FROM fc_replacement_pool WHERE vehicle = @rv0');
+      const poolRowId: string | undefined = poolRowResult.recordset[0]?.id;
+      if (poolRowId) {
+        await pool.request()
+          .input('rid', sql.NVarChar(100), poolRowId)
+          .input('rf', sql.NVarChar(20), replacementFor)
+          .query(`
+            UPDATE fc_replacement_pool
+            SET status = 'Replacement', replacement_for = @rf, updated_at = GETDATE()
+            WHERE id = @rid
+          `);
+        logPatchAudit(
+          user,
+          'replacements',
+          'fc_replacement_pool',
+          poolRowId,
+          { replacementFor, status: 'Replacement' },
+          { replacementFor: 'replacement_for', status: 'status' },
+        ).catch((e) => console.error('[availability assign] pool audit failed:', e));
+      }
+    } catch (poolSyncErr) {
+      console.error('[availability assign] pool sync failed:', poolSyncErr);
+    }
+
+    // DATA CONSISTENCY: cascade to the canonical vehicle_statuses store so
+    // Command Center disposition counts stay fresh. Best-effort — a missing
+    // vehicles row or invalid transition must never fail the assign.
+    try {
+      const vehicle = await db.vehicle.findUnique({
+        where: { vehicleNumber: vehicleNo },
+        select: { id: true },
+      });
+      if (vehicle) {
+        await changeVehicleStatus({
+          vehicleId: vehicle.id,
+          newCode: 'REPLACEMENT_OUT',
+          source: 'VEHICLE_AVAILABILITY',
+          actorUserId: user.userId,
+        });
+      } else {
+        console.error(`[availability assign] No vehicles row for "${vehicleNo}" — skipped canonical sync`);
+      }
+    } catch (statusSyncErr) {
+      console.error('[availability assign] canonical status sync failed:', statusSyncErr);
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}
