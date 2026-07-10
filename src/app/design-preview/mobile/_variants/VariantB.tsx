@@ -51,6 +51,13 @@ const CHARGES = [
   { ref: 'C-20260524-0108', customer: 'ANG MO KIO INDUSTRIAL', category: 'LATE RETURN', amount: 'SGD 35.00', status: 'WAIVED' as const },
 ];
 
+const CHARGE_STATS: { label: string; value: string; tinted: boolean }[] = [
+  { label: 'DRAFT', value: '04', tinted: false },
+  { label: 'SENT', value: '11', tinted: true },
+  { label: 'PAID', value: '23', tinted: false },
+  { label: 'WAIVED', value: '02', tinted: false },
+];
+
 // ─── Status pill helper (square, mono, hard border) ─────────
 
 function StatusSquare({ label, tone }: { label: string; tone: 'gold' | 'red' | 'black' | 'green' | 'white' }) {
@@ -255,19 +262,12 @@ function VouchersScreen() {
 }
 
 function ChargesScreen() {
-  const stats: { label: string; value: string; tinted: boolean }[] = [
-    { label: 'DRAFT', value: '04', tinted: false },
-    { label: 'SENT', value: '11', tinted: true },
-    { label: 'PAID', value: '23', tinted: false },
-    { label: 'WAIVED', value: '02', tinted: false },
-  ];
-
   return (
     <>
       <HeaderBar title="CHARGES" counter="40" />
 
       <div className="grid grid-cols-2 gap-3 px-4 pt-3" style={{ background: C.bg }}>
-        {stats.map((s) => (
+        {CHARGE_STATS.map((s) => (
           <div
             key={s.label}
             className="border-2 p-3"

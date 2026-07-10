@@ -4,6 +4,7 @@ import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
 import { formatDate } from '@/lib/utils';
+import { TAB_LABELS } from './labels';
 
 export interface OpenRentalJob {
   id: string;
@@ -24,12 +25,6 @@ export interface OpenRentalJob {
 }
 
 export type OpenRentalTab = 'unassigned' | 'awaiting' | 'accepted';
-
-export const TAB_LABELS: Record<OpenRentalTab, string> = {
-  unassigned: 'Unassigned',
-  awaiting: 'Awaiting Acceptance',
-  accepted: 'Accepted',
-};
 
 interface JobListProps {
   tab: OpenRentalTab;

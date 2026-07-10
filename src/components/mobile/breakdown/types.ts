@@ -23,6 +23,8 @@ export interface BreakdownFormState {
   breakdownDetails: string;
   remarks: string;
   replacementNeeded: boolean | null;
+  /** Plate of the chosen replacement vehicle; "" until the CCE/runner picks one. */
+  replacementVehicle: string;
 
   // ── Workshop Information ──────────────────────────────────────────────
   workshop: string;
@@ -70,6 +72,7 @@ export const INITIAL_BREAKDOWN_STATE: BreakdownFormState = {
   breakdownDetails: '',
   remarks: '',
   replacementNeeded: null,
+  replacementVehicle: '',
   workshop: '',
   accidentTo: '',
   towingVendor: '',
@@ -158,6 +161,7 @@ export function toRichNotes(s: BreakdownFormState, assignmentId: string) {
     breakdownDetails: s.breakdownDetails.trim(),
     remarks: s.remarks.trim(),
     needReplacementVehicle: s.replacementNeeded === true,
+    replacementVehicle: trimOrNull(s.replacementVehicle),
     workshop: trimOrNull(s.workshop),
     accidentTo: trimOrNull(s.accidentTo),
     towingVendor: trimOrNull(s.towingVendor),

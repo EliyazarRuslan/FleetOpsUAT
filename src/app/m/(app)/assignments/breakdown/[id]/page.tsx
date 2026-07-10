@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileCheckInGate from '@/components/mobile/MobileCheckInGate';
-import MobilePhotoPicker, {
+import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
+import {
   uploadBreakdownPhotos,
   uploadOrQueuePhotos,
   type PickedPhoto,
-} from '@/components/mobile/MobilePhotoPicker';
+} from '@/lib/mobile/photoUpload';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';

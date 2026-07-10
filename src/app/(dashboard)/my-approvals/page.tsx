@@ -7,9 +7,9 @@ import Button from '@/components/ui/Button';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import EmptyState from '@/components/ui/EmptyState';
 import ApprovalQueueCard, {
-  MY_APPROVALS_KEY,
   type PendingItem,
 } from './_components/ApprovalQueueCard';
+import { MY_APPROVALS_KEY } from './_lib/query-keys';
 
 interface MyApprovalsResponse {
   success: boolean;

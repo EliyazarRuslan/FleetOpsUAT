@@ -41,6 +41,13 @@ interface Incentive {
 const STATUSES = ['pending_cce', 'approved', 'rejected', 'paid'];
 const INCENTIVE_TYPES = ['ccr', 'recovery', 'performance', 'other'];
 
+const formatType = (t: string): string => {
+  const map: Record<string, string> = { ccr: 'CCR', recovery: 'Recovery', performance: 'Performance', other: 'Other' };
+  return map[t] || t;
+};
+
+const formatStatus = (s: string): string => s.replace(/_/g, ' ').toUpperCase();
+
 type Tab = 'runner_claims' | 'breakdown_claims' | 'ledger' | 'summary';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- tab-host page; each tab is already a separate component; parent owns tab routing + shared filters
@@ -117,13 +124,6 @@ export default function IncentivesPage() {
       .filter(i => i.status === 'paid')
       .reduce((sum, i) => sum + (i.amount || 0), 0),
   };
-
-  const formatType = (t: string) => {
-    const map: Record<string, string> = { ccr: 'CCR', recovery: 'Recovery', performance: 'Performance', other: 'Other' };
-    return map[t] || t;
-  };
-
-  const formatStatus = (s: string) => s.replace(/_/g, ' ').toUpperCase();
 
   const renderActions = (inc: Incentive) => {
     if (inc.status === 'pending_cce') {

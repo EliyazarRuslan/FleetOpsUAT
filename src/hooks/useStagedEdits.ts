@@ -1,8 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
+
+/** Debounce window for auto-save — rapid edits across fields batch into one flush. */
+const AUTOSAVE_DELAY_MS = 800;
 
 /** Pending edits keyed by row id → { field: value }. */
 export type StagedEdits = Record<string, Record<string, string>>;
@@ -51,10 +54,11 @@ export interface StagedEditsApi {
 }
 
 /**
- * Staged-edit buffer for inline-edit table surfaces. Replaces silent
- * auto-save-on-blur: edits accumulate locally (shown optimistically) and only
- * persist when `save()` runs. Shape-agnostic — each surface supplies its own
- * `applyOptimistic` and `patchRow`.
+ * Auto-saving edit buffer for inline-edit table surfaces. Edits are shown
+ * optimistically and flushed automatically after a short debounce
+ * (AUTOSAVE_DELAY_MS) — rapid edits batch into one PATCH per row. `save()` and
+ * `discard()` remain for programmatic use. Shape-agnostic — each surface
+ * supplies its own `applyOptimistic` and `patchRow`.
  */
 export function useStagedEdits({
   queryKey,
@@ -66,15 +70,29 @@ export function useStagedEdits({
   const [edits, setEdits] = useState<StagedEdits>({});
   const [saving, setSaving] = useState(false);
 
+  // Auto-save plumbing: the timer schedules the LATEST save closure (via ref)
+  // so a flush never persists a stale edits snapshot.
+  const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveRef = useRef<() => Promise<void>>(async () => {});
+
   const stage = useCallback(
     (id: string, field: string, value: string) => {
       setEdits((prev) => ({ ...prev, [id]: { ...(prev[id] ?? {}), [field]: value } }));
       queryClient.setQueriesData({ queryKey }, (old) => applyOptimistic(old, id, field, value));
+      if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+      autosaveTimer.current = setTimeout(() => {
+        autosaveTimer.current = null;
+        void saveRef.current();
+      }, AUTOSAVE_DELAY_MS);
     },
     [queryClient, queryKey, applyOptimistic],
   );
 
   const discard = useCallback(() => {
+    if (autosaveTimer.current) {
+      clearTimeout(autosaveTimer.current);
+      autosaveTimer.current = null;
+    }
     setEdits({});
     queryClient.invalidateQueries({ queryKey });
   }, [queryClient, queryKey]);
@@ -128,6 +146,23 @@ export function useStagedEdits({
       toast.error(`Failed to save ${failed.length} row${failed.length === 1 ? '' : 's'} — still pending`);
     }
   }, [edits, patchRow, queryClient, queryKey, entityLabel]);
+
+  // Keep the ref pointing at the newest save closure (fresh `edits` snapshot).
+  useEffect(() => {
+    saveRef.current = save;
+  }, [save]);
+
+  // Unmount with a pending debounce → flush immediately (fire-and-forget) so
+  // in-page tab switches don't drop the last keystrokes.
+  useEffect(() => {
+    return () => {
+      if (autosaveTimer.current) {
+        clearTimeout(autosaveTimer.current);
+        autosaveTimer.current = null;
+        void saveRef.current();
+      }
+    };
+  }, []);
 
   const count = useMemo(
     () => Object.values(edits).reduce((acc, fields) => acc + Object.keys(fields).length, 0),

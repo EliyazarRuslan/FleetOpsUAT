@@ -23,6 +23,8 @@ function useCount(queryKey: readonly unknown[], path: string): number | null {
   return data ? data.length : null;
 }
 
+const fmt = (n: number | null): string => (n == null ? '—' : String(n));
+
 function Stat({ label, value, tone }: { label: string; value: string; tone: string }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-[var(--color-warm-border)] bg-[#FDFBF8] px-2 py-2">
@@ -36,8 +38,6 @@ export default function MyStatsBar() {
   const active = useCount(['mobile-assignments'], '/api/mobile/assignments');
   const completed = useCount(['mobile-assignments', 'completed'], '/api/mobile/assignments?completed=1');
   const { pending } = useOfflineQueue();
-
-  const fmt = (n: number | null) => (n == null ? '—' : String(n));
 
   return (
     <div className="flex gap-2 px-4 pt-3">

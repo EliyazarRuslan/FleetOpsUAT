@@ -67,8 +67,8 @@ export default function SendToRunnerModal({
   });
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
-    setMounted(true);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
+    setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; lazy init would mismatch hydration
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onEscape();
     }
@@ -179,6 +179,7 @@ export default function SendToRunnerModal({
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !submitting) onClose();
       }}
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires success/error toasts on send that a top-layer native <dialog> would occlude; keeps the z-[60] custom-overlay stacking and animate-fade-in/scale-in entry used elsewhere; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
       role="dialog"
       aria-modal="true"
       aria-labelledby="send-runner-title"

@@ -137,6 +137,7 @@ export default function BottomNav() {
           />
           {/* Slide-up sheet anchored above the bar. */}
           <div
+            // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- dismissible bottom-sheet nav menu anchored above the tab bar (not aria-modal, not full-screen); native <dialog>'s top-layer promotion + showModal lifecycle conflict with the anchored positioning and the pathname-derived open state, and the repo intentionally avoids native <dialog> (see components/ui/Dialog.tsx)
             role="dialog"
             aria-label="More destinations"
             className="animate-slide-up absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-[var(--color-warm-border)] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.12)]"

@@ -118,7 +118,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
         </button>
 
         {pics.length > 0 && (
-          <select value={picFilter} onChange={(e) => setPicFilter(e.target.value)} className="h-8 rounded-lg bg-neutral-100 px-2 text-xs text-charcoal border-none focus:outline-none focus:ring-2 focus:ring-charcoal/30 ">
+          <select aria-label="Filter by PIC" value={picFilter} onChange={(e) => setPicFilter(e.target.value)} className="h-8 rounded-lg bg-neutral-100 px-2 text-xs text-charcoal border-none focus:outline-none focus:ring-2 focus:ring-charcoal/30 ">
             <option value="">All PICs</option>
             {pics.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import Modal from '@/components/ui/modal';
 import { toast } from '@/components/ui/Toast';
 
@@ -12,27 +13,29 @@ interface WorkshopJob {
   vehicleNumber?: string | null;
 }
 
+const reg = (j: WorkshopJob): string => j.vehicle?.vehicleNumber ?? j.vehicleNumber ?? '—';
+
 /**
  * Staff action: mint a login-less quotation link for a workshop job and share
  * it (copy / WhatsApp). The workshop submits at /q/<token>; the result lands
  * as a PENDING quotation in the approval queue.
  */
 export default function RequestQuotationModal({ onClose }: { onClose: () => void }) {
-  const [jobs, setJobs] = useState<WorkshopJob[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [minting, setMinting] = useState<string | null>(null);
   const [link, setLink] = useState<{ url: string; vehicle: string } | null>(null);
 
-  useEffect(() => {
-    fetch('/api/workshop')
-      .then((r) => r.json())
-      .then((j) => setJobs(j.success ? (j.data ?? []) : []))
-      .catch(() => setJobs([]))
-      .finally(() => setLoading(false));
-  }, []);
+  // Open workshop jobs to mint a quotation link for. Errors degrade to an empty
+  // list (same as the previous effect's catch) — the modal has no error surface.
+  const { data: jobs = [], isLoading: loading } = useQuery<WorkshopJob[]>({
+    queryKey: ['workshop', 'open-jobs'],
+    queryFn: async () => {
+      const res = await fetch('/api/workshop');
+      const j = await res.json();
+      return j.success ? (j.data ?? []) : [];
+    },
+  });
 
-  const reg = (j: WorkshopJob) => j.vehicle?.vehicleNumber ?? j.vehicleNumber ?? '—';
   const q = search.trim().toLowerCase();
   const rows = q
     ? jobs.filter((j) => `${reg(j)} ${j.workshopName ?? ''}`.toLowerCase().includes(q))

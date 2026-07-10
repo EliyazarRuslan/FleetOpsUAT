@@ -12,10 +12,10 @@ import CheckOutModal from './_components/CheckOutModal';
 import ExchangeButton from './_components/ExchangeButton';
 import ExportButton from '@/components/ui/ExportButton';
 import JobList, {
-  TAB_LABELS,
   type OpenRentalJob,
   type OpenRentalTab,
 } from './_components/JobCard';
+import { TAB_LABELS } from './_components/labels';
 
 interface JobsResponse {
   success: boolean;

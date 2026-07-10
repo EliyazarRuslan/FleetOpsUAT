@@ -62,7 +62,7 @@ interface Agreement {
 
 function fmtDate(v: string | null) {
   if (!v) return '—';
-  return new Date(v).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(v).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
 }
 
 function fmtMoney(v: number | null) {
@@ -354,7 +354,15 @@ export default function CustomersPage() {
                     <Fragment key={c.id}>
                       <tr
                         className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                        tabIndex={0}
                         onClick={() => { setExpandedId(isExpanded ? null : c.id); setExpandedCode(isExpanded ? null : c.code); }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setExpandedId(isExpanded ? null : c.id);
+                            setExpandedCode(isExpanded ? null : c.code);
+                          }
+                        }}
                       >
                         <td className="px-4 py-2.5">
                           <span className="flex items-center gap-1.5">

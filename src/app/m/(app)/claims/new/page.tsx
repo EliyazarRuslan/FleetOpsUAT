@@ -4,10 +4,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
-import MobilePhotoPicker, {
-  uploadOrQueuePhotos,
-  type PickedPhoto,
-} from '@/components/mobile/MobilePhotoPicker';
+import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
+import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';

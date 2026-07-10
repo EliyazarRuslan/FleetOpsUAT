@@ -22,14 +22,54 @@ interface PoolResponse {
   data: PoolVehicle[];
 }
 
+interface AvailabilityVehicle {
+  id: number;
+  vehicleNo: string | null;
+  makeModel: string | null;
+  colour: string | null;
+  status: string | null;
+  category: string | null;
+  location: string | null;
+  carParkLocation: string | null;
+  ordDate: string | null;
+}
+
+interface AvailabilityResponse {
+  success: boolean;
+  data: AvailabilityVehicle[];
+}
+
+/** One candidate row — from the Replacement Pool or the Vehicle Availability register. */
+interface Candidate {
+  key: string;
+  source: 'pool' | 'availability';
+  assignId: string | number;
+  vehicle: string | null;
+  makeModel: string | null;
+  colour: string | null;
+  tag: string | null;
+  location: string | null;
+  ord: string | null;
+}
+
+type SourceTab = 'pool' | 'availability';
+
+const SOURCE_TABS: { key: SourceTab; label: string }[] = [
+  { key: 'pool', label: 'Replacement Pool' },
+  { key: 'availability', label: 'Vehicle Availability' },
+];
+
 interface Props {
   sourceVehicleNumber: string;
   onClose: () => void;
+  /** Called with the assigned plate after a successful assign (e.g. the SRT form fills its field). */
+  onAssigned?: (vehicle: string) => void;
 }
 
-export default function AssignReplacementModal({ sourceVehicleNumber, onClose }: Props) {
+export default function AssignReplacementModal({ sourceVehicleNumber, onClose, onAssigned }: Props) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
+  const [tab, setTab] = useState<SourceTab>('pool');
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -48,7 +88,24 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose }:
     },
   });
 
-  const assignMutation = useMutation({
+  // Vehicle Availability register — only rows still on 'Available' status.
+  const { data: availData, isLoading: availLoading, isError: availError } = useQuery<AvailabilityResponse>({
+    queryKey: ['vehicle-availability', 'available', 'Available'],
+    queryFn: async () => {
+      const res = await fetch(`/api/vehicle-availability?tab=available&status=Available`);
+      if (!res.ok) throw new Error('Failed to load availability');
+      return res.json();
+    },
+  });
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ['replacements'] });
+    queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
+    queryClient.invalidateQueries({ queryKey: ['command-center'] });
+    queryClient.invalidateQueries({ queryKey: ['detailing'] });
+  };
+
+  const assignPoolMutation = useMutation({
     mutationFn: async (poolId: string) => {
       const res = await fetch('/api/fleet/replacements', {
         method: 'PATCH',
@@ -59,10 +116,8 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose }:
       if (!res.ok || !json.success) throw new Error(json.error || 'Assign failed');
       return json.data;
     },
-    onSuccess: (_data, _poolId) => {
-      queryClient.invalidateQueries({ queryKey: ['replacements'] });
-      queryClient.invalidateQueries({ queryKey: ['command-center'] });
-      queryClient.invalidateQueries({ queryKey: ['detailing'] });
+    onSuccess: () => {
+      invalidateAll();
       toast.success(`Assigned replacement to ${sourceVehicleNumber}`);
       onClose();
     },
@@ -71,14 +126,74 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose }:
     },
   });
 
-  const all = data?.data ?? [];
+  const assignAvailabilityMutation = useMutation({
+    mutationFn: async (availabilityId: number) => {
+      const res = await fetch('/api/vehicle-availability/assign-replacement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: availabilityId, replacementFor: sourceVehicleNumber }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Assign failed');
+      return json;
+    },
+    onSuccess: () => {
+      invalidateAll();
+      toast.success(`Assigned replacement to ${sourceVehicleNumber}`);
+      onClose();
+    },
+    onError: (err: Error) => {
+      toast.error(err.message);
+    },
+  });
+
+  const assigning = assignPoolMutation.isPending || assignAvailabilityMutation.isPending;
+
+  const poolRows: Candidate[] = (data?.data ?? []).map((v) => ({
+    key: `pool-${v.id}`,
+    source: 'pool',
+    assignId: v.id,
+    vehicle: v.vehicle,
+    makeModel: v.makeModel,
+    colour: v.colour,
+    tag: v.allocation,
+    location: v.carParkLocation || v.location,
+    ord: v.ord,
+  }));
+  const availRows: Candidate[] = (availData?.data ?? []).map((v) => ({
+    key: `avail-${v.id}`,
+    source: 'availability',
+    assignId: v.id,
+    vehicle: v.vehicleNo,
+    makeModel: v.makeModel,
+    colour: v.colour,
+    tag: v.category,
+    location: v.carParkLocation || v.location,
+    ord: v.ordDate,
+  }));
+
+  const activeRows = tab === 'pool' ? poolRows : availRows;
+  const activeLoading = tab === 'pool' ? isLoading : availLoading;
+  const activeError = tab === 'pool' ? isError : availError;
+
   const q = search.trim().toLowerCase();
   const rows = q
-    ? all.filter((v) =>
-        [v.vehicle, v.makeModel, v.colour, v.allocation, v.location, v.carParkLocation]
+    ? activeRows.filter((v) =>
+        [v.vehicle, v.makeModel, v.colour, v.tag, v.location]
           .some((f) => (f ?? '').toLowerCase().includes(q)),
       )
-    : all;
+    : activeRows;
+
+  const handleAssign = (row: Candidate) => {
+    const notify = () => {
+      if (row.vehicle) onAssigned?.(row.vehicle);
+    };
+    if (row.source === 'pool') {
+      assignPoolMutation.mutate(String(row.assignId), { onSuccess: notify });
+    } else {
+      assignAvailabilityMutation.mutate(Number(row.assignId), { onSuccess: notify });
+    }
+  };
 
   return (
     <div
@@ -87,6 +202,7 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose }:
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
       }}
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires success/error toasts on assign that a top-layer native <dialog> would occlude; keeps the z-[60] custom-overlay stacking used elsewhere; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
       role="dialog"
       aria-modal="true"
       aria-labelledby="assign-replacement-title"
@@ -106,25 +222,55 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose }:
           </h2>
         </div>
 
+        <div role="tablist" aria-label="Replacement source" className="flex border-b border-neutral-200 bg-white px-5 pt-2 gap-1">
+          {SOURCE_TABS.map((t) => {
+            const count = t.key === 'pool' ? poolRows.length : availRows.length;
+            const active = tab === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(t.key)}
+                className={`interactive relative -mb-px rounded-t-lg border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
+                  active
+                    ? 'border-neutral-200 border-b-white bg-white text-charcoal'
+                    : 'border-transparent text-neutral-500 hover:text-charcoal'
+                }`}
+              >
+                {t.label}
+                <span
+                  className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                    active ? 'bg-[var(--color-primary)]/15 text-charcoal' : 'bg-neutral-100 text-neutral-500'
+                  }`}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="px-5 py-3 border-b border-neutral-200 bg-neutral-50">
           <input
             type="text"
-            aria-label="Search replacement pool vehicles"
+            aria-label="Search replacement vehicles"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search vehicle, model, colour, location..."
             className="h-8 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
           />
           <p className="mt-1.5 text-xs text-neutral-500">
-            Showing {rows.length} available · pool status = Available
+            Showing {rows.length} available · {tab === 'pool' ? 'pool status = Available' : 'availability status = Available'}
           </p>
         </div>
 
         <div className="max-h-[60vh] overflow-y-auto">
-          {isLoading ? (
+          {activeLoading ? (
             <div className="flex items-center justify-center py-12"><Spinner size="sm" /></div>
-          ) : isError ? (
-            <div className="px-5 py-8 text-center text-sm text-red-600">Failed to load pool</div>
+          ) : activeError ? (
+            <div className="px-5 py-8 text-center text-sm text-red-600">Failed to load vehicles</div>
           ) : rows.length === 0 ? (
             <div className="px-5 py-8 text-center text-sm text-neutral-500">
               No available replacement vehicles match
@@ -132,12 +278,12 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose }:
           ) : (
             <ul className="divide-y divide-neutral-100">
               {rows.map((v) => (
-                <li key={v.id} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-amber-50/40">
+                <li key={v.key} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-amber-50/40">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-charcoal text-sm">{v.vehicle || '—'}</span>
-                      {v.allocation && (
-                        <span className="rounded-md bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600">{v.allocation}</span>
+                      {v.tag && (
+                        <span className="rounded-md bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600">{v.tag}</span>
                       )}
                       <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                         Available
@@ -146,17 +292,17 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose }:
                     <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-neutral-500">
                       {v.makeModel && <span>{v.makeModel}</span>}
                       {v.colour && <span>{v.colour}</span>}
-                      {(v.carParkLocation || v.location) && <span>📍 {v.carParkLocation || v.location}</span>}
+                      {v.location && <span>📍 {v.location}</span>}
                       {v.ord && <span>ORD: {v.ord}</span>}
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => assignMutation.mutate(v.id)}
-                    disabled={assignMutation.isPending}
+                    onClick={() => handleAssign(v)}
+                    disabled={assigning}
                     className="interactive shrink-0 inline-flex items-center gap-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
                   >
-                    {assignMutation.isPending ? 'Assigning…' : 'Assign'}
+                    {assigning ? 'Assigning…' : 'Assign'}
                   </button>
                 </li>
               ))}

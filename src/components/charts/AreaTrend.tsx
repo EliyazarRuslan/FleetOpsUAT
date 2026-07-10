@@ -57,8 +57,10 @@ export default function AreaTrend({ series, keys, period, height = 180 }: AreaTr
   const bands = keys.map((k, ki) => {
     const top = series.map((s, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(cumulativeBelow(i, ki) + (s.values[k.key] ?? 0))}`).join(' ');
     const bottomPts = series
-      .map((_, i) => series.length - 1 - i)
-      .map((i) => `L${x(i)},${y(cumulativeBelow(i, ki))}`)
+      .map((_, i) => {
+        const idx = series.length - 1 - i;
+        return `L${x(idx)},${y(cumulativeBelow(idx, ki))}`;
+      })
       .join(' ');
     return { key: k.key, color: k.color, d: `${top} ${bottomPts} Z` };
   });
@@ -69,8 +71,8 @@ export default function AreaTrend({ series, keys, period, height = 180 }: AreaTr
   const fmtDate = (iso: string) => {
     try {
       const d = new Date(iso);
-      if (period === 'month') return d.toLocaleDateString('en-SG', { month: 'short', year: '2-digit' });
-      return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short' });
+      if (period === 'month') return d.toLocaleDateString('en-SG', { month: 'short', year: '2-digit', timeZone: 'Asia/Singapore' });
+      return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
     } catch { return iso; }
   };
 

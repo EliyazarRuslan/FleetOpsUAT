@@ -9,6 +9,12 @@ const nextConfig: NextConfig = {
     root: path.resolve(__dirname),
   },
   serverExternalPackages: ['mssql'],
+  experimental: {
+    // Proxy buffers request bodies (10MB default) — CCE fleet listing Excel
+    // uploads run ~13MB, which truncated the multipart body and broke
+    // FormData parsing on /api/fleet/upload/preview.
+    proxyClientMaxBodySize: '25mb',
+  },
   // Defense-in-depth for the public workshop quotation portal (exposed via the
   // DMZ reverse proxy). The proxy is the primary gate; these headers harden the
   // app itself. Everything else stays VPN-only.

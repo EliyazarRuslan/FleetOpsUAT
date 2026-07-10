@@ -18,6 +18,7 @@ const PUBLIC_PATHS = new Set([
 // Server-side role enforcement — routes only accessible to specific roles
 const ROLE_PROTECTED_PATHS: Record<string, Role[]> = {
   '/settings': ['super_admin'],
+  '/data-load': ['super_admin'],
   '/analytics': ['super_admin', 'branch_manager', 'finance'],
   '/traffic': ['super_admin', 'branch_manager', 'traffic_controller'],
   '/workshop': ['super_admin', 'branch_manager', 'workshop_staff'],

@@ -407,6 +407,17 @@ export default function ResponsiveTable<T>({
                           : undefined
                       }
                       onClick={clickable ? () => handleSort(col) : undefined}
+                      onKeyDown={
+                        clickable
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleSort(col);
+                              }
+                            }
+                          : undefined
+                      }
+                      tabIndex={clickable ? 0 : undefined}
                       className={cn(
                         'label-th px-4 py-3 text-left',
                         col.widthClass,
@@ -439,6 +450,18 @@ export default function ResponsiveTable<T>({
                   <Fragment key={key}>
                     <tr
                       onClick={clickable ? handleRowClick : undefined}
+                      onKeyDown={
+                        clickable
+                          ? (e) => {
+                              if (e.target !== e.currentTarget) return;
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleRowClick();
+                              }
+                            }
+                          : undefined
+                      }
+                      tabIndex={clickable ? 0 : undefined}
                       className={cn(
                         'transition-colors',
                         clickable && (variant === 'list'

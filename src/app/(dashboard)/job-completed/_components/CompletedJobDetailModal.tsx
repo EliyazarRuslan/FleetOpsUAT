@@ -89,7 +89,7 @@ function fmtDate(v: string | null): string {
   if (!v) return '—';
   const d = new Date(v);
   if (isNaN(d.getTime())) return v;
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
 }
 
 function fmtDateTime(v: string | null): string {
@@ -103,6 +103,7 @@ function fmtDateTime(v: string | null): string {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
+    timeZone: 'Asia/Singapore',
   });
 }
 
@@ -320,8 +321,8 @@ function Timeline({ events }: { events: TimelineEvent[] }) {
 
   return (
     <ol className="relative space-y-3 border-l border-neutral-200 pl-5">
-      {sorted.map((ev, i) => (
-        <li key={`${ev.type}-${ev.createdAt}-${i}`} className="relative">
+      {sorted.map((ev) => (
+        <li key={`${ev.type}-${ev.createdAt ?? 'na'}-${ev.status ?? ''}-${ev.runnerName ?? ''}`} className="relative">
           <span
             aria-hidden="true"
             className="absolute -left-[1.45rem] top-1.5 size-2 rounded-full bg-[var(--color-primary)] ring-2 ring-white"

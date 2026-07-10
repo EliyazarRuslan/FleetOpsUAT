@@ -60,8 +60,8 @@ const MAX_PHOTO_BYTES = 500 * 1024;
 function formatEventTime(iso: string): string {
   try {
     const d = new Date(iso);
-    return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' · ' +
-      d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' }) + ' · ' +
+      d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'Asia/Singapore' });
   } catch {
     return iso;
   }

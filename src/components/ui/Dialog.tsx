@@ -79,8 +79,8 @@ export default function Dialog({
   // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- intentional SSR-safe portal mount gate; server renders null, client mounts via createPortal — flicker is unavoidable and correct
   useEffect(() => {
     // SSR-safe portal mount flag.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMounted(true);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- portal mount flag set once on mount; SSR-safe gate for this shared Dialog primitive
+    setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate: server renders null, `mounted` flips after hydration so createPortal(document.body) runs client-side only; the extra mount render is intentional
   }, []);
 
   // Capture previously focused element when opening

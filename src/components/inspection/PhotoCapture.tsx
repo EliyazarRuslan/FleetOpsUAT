@@ -30,6 +30,7 @@ function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: ()
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
       }}
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fullscreen dark media viewer (bg-black/80, object-contain at natural aspect); the app Dialog primitive's white rounded max-w panel is the wrong shell here, and the repo intentionally avoids native <dialog> (see components/ui/Dialog.tsx). Provides its own Escape + backdrop dismiss + body scroll lock.
       role="dialog"
       aria-modal="true"
       aria-label="Photo lightbox"
@@ -43,7 +44,7 @@ function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: ()
         onKeyDown={(e) => e.stopPropagation()}
         role="presentation"
       >
-        {/* eslint-disable-next-line @next/next/no-img-element -- runtime user-uploaded photo from arbitrary storage URL; not optimizable via next/image */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- runtime user-uploaded photo from arbitrary storage URL; not optimizable via next/image */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- src is a FileReader data-URL preview or an arbitrary /uploads storage URL, shown at natural aspect (object-contain, full-viewport); next/image's sized-container model does not fit and adds no value */}
         <img src={src} alt={alt} loading="lazy" decoding="async" className="max-w-full max-h-[90vh] rounded-lg object-contain" />
         <p className="text-center text-white/70 text-sm mt-2">{alt}</p>
       </div>

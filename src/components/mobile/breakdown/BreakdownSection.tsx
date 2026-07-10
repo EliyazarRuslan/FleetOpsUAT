@@ -12,6 +12,12 @@ interface SectionProps {
   errors: ValidationErrors;
   onChange: <K extends keyof BreakdownFormState>(key: K, value: BreakdownFormState[K]) => void;
   disabled?: boolean;
+  /**
+   * Opens a replacement-vehicle picker (desktop SRT form passes the Assign
+   * Replacement modal). When absent — e.g. the mobile runner form, whose auth
+   * cannot reach the pool APIs — the plate stays manually editable.
+   */
+  onPickReplacement?: () => void;
 }
 
 /**
@@ -19,7 +25,7 @@ interface SectionProps {
  * field-for-field: activation metadata, caller details, narrative, and the
  * tri-valued replacement-needed question.
  */
-export default function BreakdownSection({ state, errors, onChange, disabled }: SectionProps) {
+export default function BreakdownSection({ state, errors, onChange, disabled, onPickReplacement }: SectionProps) {
   return (
     <div className="flex flex-col gap-3">
       <Field label="Activation Date">
@@ -141,6 +147,37 @@ export default function BreakdownSection({ state, errors, onChange, disabled }: 
         disabled={disabled}
         onChange={(v) => onChange('replacementNeeded', v)}
       />
+
+      {/* Replacement vehicle — only when "Yes". Optional: the CCE/runner may
+          answer Yes now and pick the actual vehicle later. */}
+      {state.replacementNeeded === true && (
+        <Field label="Replacement Vehicle">
+          <div className="flex items-stretch gap-2">
+            <Input
+              placeholder="Not chosen yet — enter plate or pick"
+              value={state.replacementVehicle}
+              disabled={disabled}
+              onChange={(e) => onChange('replacementVehicle', e.target.value.toUpperCase())}
+              className="flex-1"
+            />
+            {onPickReplacement && (
+              <button
+                type="button"
+                onClick={onPickReplacement}
+                disabled={disabled}
+                aria-label="Pick a replacement vehicle from the pool"
+                title="Pick from Replacement Pool / Vehicle Availability"
+                className="interactive shrink-0 rounded-lg border border-neutral-200 bg-white px-3 text-lg font-semibold text-charcoal hover:border-charcoal disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+              >
+                +
+              </button>
+            )}
+          </div>
+          <p className="mt-1 text-xs text-neutral-400">
+            Optional — leave blank if the replacement will be arranged later.
+          </p>
+        </Field>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useEffect, useState } from 'react';
+import { use, useEffect, useRef, useState } from 'react';
 
 interface JobContext {
   workshopName: string | null;
@@ -12,13 +12,17 @@ interface JobContext {
 }
 
 interface LineItem {
+  /** Client-only row identity for stable React keys; not part of the payload. */
+  uid: number;
   description: string;
   quantity: string;
   unitPrice: string;
 }
 
 const GST_RATE = 0.09;
-const blankItem = (): LineItem => ({ description: '', quantity: '1', unitPrice: '' });
+// Module counter keeps uids deterministic across SSR + hydration (both start at 1).
+let lineItemUid = 0;
+const blankItem = (): LineItem => ({ uid: ++lineItemUid, description: '', quantity: '1', unitPrice: '' });
 
 function money(n: number): string {
   return n.toLocaleString('en-SG', { style: 'currency', currency: 'SGD' });
@@ -29,17 +33,37 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
   const [ctx, setCtx] = useState<JobContext | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [items, setItems] = useState<LineItem[]>([blankItem()]);
-  const [file, setFile] = useState<File | null>(null);
+  // File never drives render (the input is uncontrolled, no filename shown), so
+  // a ref avoids a re-render on every pick.
+  const fileRef = useRef<File | null>(null);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitErr, setSubmitErr] = useState<string | null>(null);
   const [done, setDone] = useState<{ ref: string; total: number } | null>(null);
 
+  // Public portal route — renders under the root layout, which has no
+  // QueryClientProvider, so useQuery is unavailable here. Instead the effect is
+  // hardened: an AbortController + ignore flag drop any stale/in-flight response
+  // when the token changes or the component unmounts, so a late reply can't
+  // clobber newer state or leak a setState after unmount.
   useEffect(() => {
-    fetch(`/api/quotations/portal/${token}`)
+    const controller = new AbortController();
+    let ignore = false;
+    fetch(`/api/quotations/portal/${token}`, { signal: controller.signal })
       .then((r) => r.json())
-      .then((j) => (j.success ? setCtx(j.data) : setLoadErr(j.error || 'Invalid link')))
-      .catch(() => setLoadErr('Could not load this quotation link.'));
+      .then((j) => {
+        if (ignore) return;
+        if (j.success) setCtx(j.data);
+        else setLoadErr(j.error || 'Invalid link');
+      })
+      .catch((e) => {
+        if (ignore || (e instanceof Error && e.name === 'AbortError')) return;
+        setLoadErr('Could not load this quotation link.');
+      });
+    return () => {
+      ignore = true;
+      controller.abort();
+    };
   }, [token]);
 
   const subtotal = items.reduce((s, it) => s + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0), 0);
@@ -72,7 +96,7 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
         ),
       );
       if (notes.trim()) fd.append('notes', notes.trim());
-      if (file) fd.append('file', file);
+      if (fileRef.current) fd.append('file', fileRef.current);
       const res = await fetch(`/api/quotations/portal/${token}/submit`, { method: 'POST', body: fd });
       const j = await res.json();
       if (!res.ok || !j.success) throw new Error(j.error || 'Submission failed');
@@ -129,7 +153,7 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
               <p className="mb-3 text-xs font-bold uppercase tracking-label text-neutral-400">Line items</p>
               <div className="space-y-2">
                 {items.map((it, i) => (
-                  <div key={i} className="grid grid-cols-12 gap-2">
+                  <div key={it.uid} className="grid grid-cols-12 gap-2">
                     <input
                       aria-label="Description"
                       placeholder="Description (e.g. brake pads)"
@@ -174,17 +198,19 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
             {/* PDF + notes */}
             <div className="rounded-xl border border-[var(--color-warm-border)] bg-white p-5 space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-bold uppercase tracking-label text-neutral-400">Attach quotation PDF (optional)</label>
+                <label htmlFor="quote-pdf" className="mb-1 block text-xs font-bold uppercase tracking-label text-neutral-400">Attach quotation PDF (optional)</label>
                 <input
-                  type="file" aria-label="Attach quotation PDF"
+                  id="quote-pdf"
+                  type="file"
                   accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif"
-                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  onChange={(e) => { fileRef.current = e.target.files?.[0] ?? null; }}
                   className="block w-full text-sm text-neutral-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--color-primary)] file:px-3 file:py-2 file:text-sm file:font-bold file:text-black"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold uppercase tracking-label text-neutral-400">Notes (optional)</label>
+                <label htmlFor="quote-notes" className="mb-1 block text-xs font-bold uppercase tracking-label text-neutral-400">Notes (optional)</label>
                 <textarea
+                  id="quote-notes"
                   value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
                   className="w-full rounded-lg border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
                 />

@@ -51,7 +51,7 @@ function formatDateTime(iso: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '—';
-  return `${formatDate(iso)} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+  return `${formatDate(iso)} · ${d.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' })}`;
 }
 
 function durationDays(startIso: string | null, endIso: string | null): string {
@@ -147,12 +147,19 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                       )}
                     </dd>
                   </div>
-                  {ev.assignedBy && (
-                    <div className="flex gap-1.5 min-w-0">
-                      <dt className="text-neutral-400 shrink-0">By:</dt>
-                      <dd className="text-neutral-700 truncate">{ev.assignedBy}</dd>
-                    </div>
-                  )}
+                  <div className="flex gap-1.5 min-w-0">
+                    <dt className="text-neutral-400 shrink-0">By:</dt>
+                    <dd className="text-neutral-700 truncate">
+                      {ev.assignedBy ?? (
+                        <span
+                          className="text-neutral-400 italic"
+                          title="Recorded before the audit trail — no user captured"
+                        >
+                          Unknown
+                        </span>
+                      )}
+                    </dd>
+                  </div>
                   {ev.reason && (
                     <div className="flex gap-1.5 min-w-0">
                       <dt className="text-neutral-400 shrink-0">Reason:</dt>

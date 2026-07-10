@@ -1,15 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { toast } from '@/components/ui/Toast';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import SaveBar from '@/components/ui/SaveBar';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
-import NeedsYouStrip, {
-  type NeedsYouCategory,
-} from '@/components/command-center/NeedsYouStrip';
+import NeedsYouStrip from '@/components/command-center/NeedsYouStrip';
+import type { NeedsYouCategory } from '@/components/command-center/needsYou';
 import BacklogRail from '@/components/command-center/BacklogRail';
 import SlaBreachBanner from '@/components/dashboard/SlaBreachBanner';
 import PromoteModal from '@/components/command-center/PromoteModal';
@@ -30,8 +30,10 @@ import BreakdownJobsSection from './_components/BreakdownJobsSection';
 // react-doctor-disable-next-line react-doctor/no-giant-component -- dashboard orchestrator coordinating kanban/table/breakdown sections; sub-components already extracted, parent holds modal targets
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- 15 useStates are independent modal target slots (promote, send, revoke, etc.); each modal owns its own data shape
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
-export default function CommandCenterPage() {
+function CommandCenterPageInner() {
   const queryClient = useQueryClient();
+  // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
+  const searchParams = useSearchParams();
   // TODO: refactor to useReducer (15 useState — large dashboard with mixed modal/view/filter/dnd concerns)
   const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
   const [sendTarget, setSendTarget] = useState<{ job: DetailingJob; timeSlot: string } | null>(null);
@@ -46,7 +48,17 @@ export default function CommandCenterPage() {
     setView(v);
     try { localStorage.setItem('cc-view', v); } catch {}
   };
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  // Deep-link support: /command-center?date=YYYY-MM-DD (e.g. from SLA breach banner).
+  const dateParam = searchParams.get('date');
+  const validDateParam = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : null;
+  const [date, setDate] = useState(() => validDateParam ?? new Date().toISOString().slice(0, 10));
+  // Same-route navigation (banner rendered on this page) updates the param
+  // without remounting — adjust state during render to follow it.
+  const [seenDateParam, setSeenDateParam] = useState(validDateParam);
+  if (validDateParam !== seenDateParam) {
+    setSeenDateParam(validDateParam);
+    if (validDateParam) setDate(validDateParam);
+  }
   const [picFilter, setPicFilter] = useState('');
   const [search, setSearch] = useState('');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -481,5 +493,14 @@ export default function CommandCenterPage() {
         />
       )}
     </div>
+  );
+}
+
+// useSearchParams requires a Suspense boundary when the route is prerendered.
+export default function CommandCenterPage() {
+  return (
+    <Suspense fallback={null}>
+      <CommandCenterPageInner />
+    </Suspense>
   );
 }

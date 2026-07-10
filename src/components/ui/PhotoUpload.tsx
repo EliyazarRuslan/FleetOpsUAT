@@ -124,9 +124,9 @@ export default function PhotoUpload({
       {/* Already uploaded thumbnails */}
       {uploaded.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {uploaded.map((p) => (
-            <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="block size-16 rounded-lg overflow-hidden border border-neutral-200">
-              {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded thumbnail from arbitrary storage URL; not whitelisted for next/image optimization */}
+          {uploaded.map((p, i) => (
+            <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" aria-label={`View uploaded photo ${i + 1}`} className="block size-16 rounded-lg overflow-hidden border border-neutral-200">
+              {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded thumbnail from arbitrary storage URL; not whitelisted for next/image optimization */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded thumbnail from arbitrary storage URL; not whitelisted for next/image optimization */}
               <img src={p.url} alt="" width={64} height={64} loading="lazy" className="size-full object-cover" />
             </a>
           ))}
@@ -142,7 +142,7 @@ export default function PhotoUpload({
                 key={`${pf.file.name}-${pf.file.lastModified}-${pf.file.size}`}
                 className="relative rounded-xl border border-neutral-200 bg-white overflow-hidden"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview from URL.createObjectURL; cannot be optimized by next/image */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL preview from URL.createObjectURL; cannot be optimized by next/image */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- blob: URL preview from URL.createObjectURL; cannot be optimized by next/image */}
                 <img src={pf.preview} alt="" className="w-full h-24 object-cover" />
                 <button
                   type="button"

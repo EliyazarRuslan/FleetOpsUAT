@@ -97,8 +97,8 @@ function ExchangeDialog({
   const [issueVoucher, setIssueVoucher] = useState(false);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- portal mount gate (SSR-safe), pattern shared with SendToRunnerModal
-    setMounted(true);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- portal mount gate (SSR-safe), pattern shared with SendToRunnerModal
+    setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; lazy init would mismatch hydration
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape' && !submitting) onClose();
     }
@@ -175,6 +175,7 @@ function ExchangeDialog({
     <div
       className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-16 pb-8 animate-fade-in backdrop-blur-sm sm:pt-24"
       onClick={() => (submitting ? undefined : onClose())}
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- hand-rolled modal matching the app's Dialog.tsx primitive (see Dialog.tsx:207): already provides Escape, backdrop-click close, body scroll lock, and portal + z-[60] layering; native <dialog> showModal() elevates to the top layer and conflicts with the app's z-index overlay stack
       role="dialog"
       aria-modal="true"
       aria-labelledby="exchange-title"

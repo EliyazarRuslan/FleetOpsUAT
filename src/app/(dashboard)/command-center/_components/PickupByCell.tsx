@@ -31,6 +31,7 @@ export default function PickupByCell({ value, runners, jobId, onSave }: PickupBy
   return (
     <select
       ref={(el) => { el?.focus(); }}
+      aria-label="Pick up person"
       value={value}
       onClick={(e) => e.stopPropagation()}
       onBlur={() => setEditing(false)}

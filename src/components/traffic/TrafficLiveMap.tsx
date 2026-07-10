@@ -202,7 +202,7 @@ export default function TrafficLiveMap() {
             </button>
           ))}
           <span className="ml-2 hidden text-[10px] uppercase tracking-wider text-neutral-400 sm:inline">
-            {isLoading ? 'Loading…' : isError ? 'Feed error' : `Updated ${new Date(dataUpdatedAt).toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit' })}`}
+            {isLoading ? 'Loading…' : isError ? 'Feed error' : `Updated ${new Date(dataUpdatedAt).toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' })}`}
           </span>
         </div>
       </div>
@@ -220,9 +220,9 @@ export default function TrafficLiveMap() {
             url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
           />
 
-          {layers.bands && sortedBands.map((b, i) => (
+          {layers.bands && sortedBands.map((b) => (
             <Polyline
-              key={i}
+              key={`${b.roadName}-${b.startLat}-${b.startLon}-${b.endLat}-${b.endLon}`}
               positions={[[b.startLat, b.startLon], [b.endLat, b.endLon]]}
               pathOptions={BAND_PATH_OPTIONS[b.band] ?? FALLBACK_PATH_OPTIONS}
             />
@@ -241,7 +241,7 @@ export default function TrafficLiveMap() {
             <Marker key={`cam-${cam.id}`} position={[cam.latitude, cam.longitude]} icon={CAMERA_ICON}>
               <Popup maxWidth={340}>
                 <p className="mb-1 text-xs font-bold">Camera {cam.id}</p>
-                {/* eslint-disable-next-line @next/next/no-img-element -- live LTA camera snapshot */}
+                {/* eslint-disable-next-line @next/next/no-img-element -- live LTA camera snapshot */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- remote LTA camera snapshot URL; arbitrary host/size, next/image would need remote-patterns config for a live feed */}
                 <img src={cam.imageUrl} alt={`Traffic camera ${cam.id}`} width={320} className="rounded" />
               </Popup>
             </Marker>

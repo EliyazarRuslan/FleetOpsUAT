@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
@@ -53,8 +53,10 @@ export default function SendToBreakdownRunnerModal({
   const [runnerName, setRunnerName] = useState<string>('');
   const [runnerPhone, setRunnerPhone] = useState<string>('');
   // Web users.id of the picked CCR/SRT — scopes the breakdown to them in the
-  // mobile webapp (fc_mobile_dispatches). null when free-typed.
-  const [runnerUserId, setRunnerUserId] = useState<number | null>(null);
+  // mobile webapp (fc_mobile_dispatches). null when free-typed. Held in a ref,
+  // not state: it is only written in the select handler and read at submit,
+  // never during render, so it needs no re-render.
+  const runnerUserIdRef = useRef<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
@@ -66,7 +68,7 @@ export default function SendToBreakdownRunnerModal({
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
-    setMounted(true);
+    setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; mounted IS read in render (`if (!mounted) return null`); a lazy useState initializer would evaluate true on the client but false on the server and mismatch hydration
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onEscape();
     }
@@ -92,7 +94,7 @@ export default function SendToBreakdownRunnerModal({
   function handleRunnerSelect(name: string) {
     setRunnerName(name);
     const runner = runners.find((r) => r.name === name);
-    setRunnerUserId(runner?.id ?? null);
+    runnerUserIdRef.current = runner?.id ?? null;
     if (runner?.phone) setRunnerPhone(runner.phone);
   }
 
@@ -114,7 +116,7 @@ export default function SendToBreakdownRunnerModal({
           jobId: String(breakdownCaseId),
           runnerName: runnerName.trim(),
           runnerPhone: runnerPhone.trim(),
-          ...(runnerUserId ? { runnerUserId } : {}),
+          ...(runnerUserIdRef.current ? { runnerUserId: runnerUserIdRef.current } : {}),
         }),
       });
       const json: LinkResponse = await res.json().catch(() => ({ success: false }));
@@ -159,6 +161,7 @@ export default function SendToBreakdownRunnerModal({
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !submitting) onClose();
       }}
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires toast.success/error (z-[70] portal) on link send that a top-layer native <dialog> shown via showModal() would occlude; preserves backdrop-click close, animate-fade-in/scale-in, and z-[60] overlay stacking per the documented Dialog primitive rationale
       role="dialog"
       aria-modal="true"
       aria-labelledby="send-breakdown-runner-title"

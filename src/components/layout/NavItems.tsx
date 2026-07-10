@@ -60,9 +60,10 @@ export function NavList({ userRoles, onItemClick, variant = 'sidebar', collapsed
   const [collapsedGroups, setCollapsedGroups] = useState<Set<NavGroup>>(() => new Set());
 
   // Hydrate persisted state after mount (avoids SSR mismatch).
+  // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- nav collapse state from localStorage must flip post-hydration to avoid an SSR mismatch; server has no access to the persisted set
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot hydrate of persisted state after mount; pre-existing pattern, flagged after react-hooks plugin bump
-    setCollapsedGroups(readCollapsedGroups());
+    setCollapsedGroups(readCollapsedGroups()); // react-doctor-disable-line react-doctor/no-initialize-state -- nav collapse state from localStorage must flip post-hydration to avoid an SSR mismatch; server has no access to the persisted set
   }, []);
 
   // Group holding the active route is force-expanded so the current page is reachable.

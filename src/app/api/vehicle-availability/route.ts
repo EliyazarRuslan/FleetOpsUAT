@@ -244,6 +244,39 @@ export async function PATCH(request: NextRequest) {
     logPatchAudit(user, 'vehicle-availability', 'fc_vehicle_availability', String(id), audited, AUDIT_FIELD_MAP)
       .catch((e) => console.error('[vehicle-availability PATCH] audit failed:', e));
 
+    // Status back to Available = unassign — mirror the Replacement Pool clear:
+    // wipe replacement_info here, detach from any detailing job, and reset a
+    // matching pool row. Best-effort; never fails the PATCH.
+    if (audited.status === 'Available') {
+      try {
+        const rowResult = await pool.request()
+          .input('rid', sql.Int, id)
+          .query('SELECT vehicle_no, replacement_info FROM fc_vehicle_availability WHERE id = @rid');
+        const row = rowResult.recordset[0];
+        if (row?.vehicle_no && row?.replacement_info) {
+          await pool.request()
+            .input('rid2', sql.Int, id)
+            .query('UPDATE fc_vehicle_availability SET replacement_info = NULL, updated_at = SYSUTCDATETIME() WHERE id = @rid2');
+          await pool.request()
+            .input('rv', sql.NVarChar(50), row.vehicle_no)
+            .query(`
+              UPDATE fc_detailing_jobs
+              SET replacement_vehicle = NULL, replacement_vehicle_model = NULL, rpl_veh_location = NULL, updated_at = GETDATE()
+              WHERE replacement_vehicle = @rv
+            `);
+          await pool.request()
+            .input('rv2', sql.NVarChar(50), row.vehicle_no)
+            .query(`
+              UPDATE fc_replacement_pool
+              SET status = 'Available', replacement_for = NULL, updated_at = GETDATE()
+              WHERE vehicle = @rv2 AND status = 'Replacement'
+            `);
+        }
+      } catch (clearErr) {
+        console.error('[vehicle-availability status→Available clear]', clearErr);
+      }
+    }
+
     return NextResponse.json({ success: true });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });

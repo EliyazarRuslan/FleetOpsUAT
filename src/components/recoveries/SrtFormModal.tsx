@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
 import { toast } from '@/components/ui/Toast';
 import BreakdownSection from '@/components/mobile/breakdown/BreakdownSection';
+import AssignReplacementModal from '@/app/(dashboard)/command-center/_components/AssignReplacementModal';
 import WorkshopSection from '@/components/mobile/breakdown/WorkshopSection';
 import ServiceInfoSection from '@/components/mobile/breakdown/ServiceInfoSection';
 import {
@@ -50,11 +51,13 @@ export default function SrtFormModal({
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [seeded, setSeeded] = useState(false);
   const [saving, setSaving] = useState<'save' | 'send' | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
+  // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- intentional SSR-safe portal mount gate; server renders null, client mounts via createPortal
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR-safe portal gate; same pattern as SendToBreakdownRunnerModal
-    setMounted(true);
+    setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; a lazy useState initializer would evaluate true on the client but false on the server and mismatch hydration
   }, []);
 
   const { data: existing, isLoading } = useQuery<Partial<BreakdownFormState> | null>({
@@ -87,13 +90,21 @@ export default function SrtFormModal({
     });
   }
 
+  // Escape closes unless a save is in flight. Wrapped as an effect event so the
+  // keydown listener subscribes once on mount instead of re-binding whenever
+  // `onClose` identity or `saving` changes; the event always sees the latest.
+  const onEscape = useEffectEvent(() => {
+    // When the replacement picker is stacked on top, Escape belongs to it.
+    if (!saving && !pickerOpen) onClose();
+  });
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !saving) onClose();
+      if (e.key === 'Escape') onEscape();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, saving]);
+  }, []);
 
   const handleChange = <K extends keyof BreakdownFormState>(key: K, value: BreakdownFormState[K]) => {
     setState((prev) => ({ ...prev, [key]: value }));
@@ -144,6 +155,7 @@ export default function SrtFormModal({
     <div
       className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-10 pb-8 animate-fade-in backdrop-blur-sm"
       onClick={() => (saving ? undefined : onClose())}
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires toast.success/error (z-[70] portal) on save that a top-layer native <dialog> shown via showModal() would occlude; keeps backdrop-click close, the Escape-disabled-while-saving useEffectEvent handler, animate-fade-in/scale-in, and z-[60] overlay stacking per the documented Dialog primitive rationale
       role="dialog"
       aria-modal="true"
       aria-labelledby="srt-form-title"
@@ -173,7 +185,13 @@ export default function SrtFormModal({
           <div className="max-h-[65vh] space-y-6 overflow-y-auto p-5">
             <section>
               <h3 className="label-section mb-3 text-[var(--color-gb-ink-soft)]">Breakdown / Accident</h3>
-              <BreakdownSection state={state} errors={errors} onChange={handleChange} disabled={!!saving} />
+              <BreakdownSection
+                state={state}
+                errors={errors}
+                onChange={handleChange}
+                disabled={!!saving}
+                onPickReplacement={() => setPickerOpen(true)}
+              />
             </section>
             <section>
               <h3 className="label-section mb-3 text-[var(--color-gb-ink-soft)]">Workshop Information</h3>
@@ -201,5 +219,20 @@ export default function SrtFormModal({
     </div>
   );
 
-  return createPortal(modal, document.body);
+  return createPortal(
+    <>
+      {modal}
+      {/* Renders after the SRT modal so it stacks above at the same z-[60].
+          Assigning here is a real pool assignment (register sync + audit);
+          the chosen plate is copied into the form's Replacement Vehicle field. */}
+      {pickerOpen && (
+        <AssignReplacementModal
+          sourceVehicleNumber={state.vehicleNumber || vehicleNumber}
+          onClose={() => setPickerOpen(false)}
+          onAssigned={(v) => handleChange('replacementVehicle', v)}
+        />
+      )}
+    </>,
+    document.body,
+  );
 }

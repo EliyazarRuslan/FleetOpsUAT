@@ -376,7 +376,10 @@ function AddClaimsSection({ bill, adding, onAddClaims }: AddClaimsSectionProps) 
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const alreadyLinked = useMemo(
-    () => new Set(bill.lines.filter((l) => l.sourceKind === 'CLAIM' && l.claimId).map((l) => l.claimId)),
+    () =>
+      new Set(
+        bill.lines.flatMap((l) => (l.sourceKind === 'CLAIM' && l.claimId ? [l.claimId] : [])),
+      ),
     [bill.lines],
   );
 

@@ -175,6 +175,7 @@ function EditableCell({
     return (
       <select
         ref={(el) => { el?.focus(); }}
+        aria-label={`Edit ${column.label}`}
         value={draft}
         onChange={(e) => { setDraft(e.target.value); }}
         onBlur={commit}

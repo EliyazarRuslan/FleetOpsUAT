@@ -10,7 +10,7 @@ interface BreakdownJobsSectionProps {
 }
 
 function fmtTime(iso: string): string {
-  try { return new Date(iso).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { return iso; }
+  try { return new Date(iso).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' }); } catch { return iso; }
 }
 
 function urgencyTone(u: string | null, sev: string): string {

@@ -830,16 +830,23 @@ function CapacityPips({ used, max, fill, bgDim }: { used: number; max: number; f
   );
 }
 
+const CLASSIC_STATUS_MAP: Record<string, { bg: string; fg: string }> = {
+  pending: { bg: BRAND.surface, fg: BRAND.inkSoft },
+  'in progress': { bg: BRAND.gold, fg: BRAND.black },
+  ready: { bg: BRAND.okSoft, fg: BRAND.ok },
+};
+
+const DARK_STATUS_MAP: Record<string, { bg: string; fg: string }> = {
+  pending: { bg: BRAND.dark3, fg: '#BDBDBD' },
+  'in progress': { bg: BRAND.gold, fg: BRAND.black },
+  ready: { bg: 'rgba(47,125,58,0.18)', fg: '#4FAE5C' },
+};
+
 function StatusPill({ status, variant }: { status: string; variant: DirectionKey }) {
   const s = status.toLowerCase();
 
   if (variant === 'classic') {
-    const map: Record<string, { bg: string; fg: string }> = {
-      pending: { bg: BRAND.surface, fg: BRAND.inkSoft },
-      'in progress': { bg: BRAND.gold, fg: BRAND.black },
-      ready: { bg: BRAND.okSoft, fg: BRAND.ok },
-    };
-    const c = map[s] ?? map.pending;
+    const c = CLASSIC_STATUS_MAP[s] ?? CLASSIC_STATUS_MAP.pending;
     return (
       <span
         style={{ background: c.bg, color: c.fg, fontFamily: 'var(--f-plex-mono)' }}
@@ -851,12 +858,7 @@ function StatusPill({ status, variant }: { status: string; variant: DirectionKey
   }
 
   if (variant === 'dark') {
-    const map: Record<string, { bg: string; fg: string }> = {
-      pending: { bg: BRAND.dark3, fg: '#BDBDBD' },
-      'in progress': { bg: BRAND.gold, fg: BRAND.black },
-      ready: { bg: 'rgba(47,125,58,0.18)', fg: '#4FAE5C' },
-    };
-    const c = map[s] ?? map.pending;
+    const c = DARK_STATUS_MAP[s] ?? DARK_STATUS_MAP.pending;
     return (
       <span
         style={{ background: c.bg, color: c.fg, fontFamily: 'var(--f-plex-mono)' }}

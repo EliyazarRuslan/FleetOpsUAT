@@ -30,8 +30,7 @@ export default function AttachmentGrid({ urls }: AttachmentGridProps) {
           className="block size-16 overflow-hidden rounded-lg border border-neutral-200 hover:ring-2 hover:ring-[var(--color-primary)]"
           aria-label={`Open attachment ${i + 1} in new tab`}
         >
-          {/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded photo thumbnail; fixed-size, no responsive srcset needed */}
-          {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded photo served from /api/uploads; fixed-size thumbnail, next/image adds no value */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded photo served from /api/uploads; fixed-size thumbnail, next/image adds no value */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded photo thumbnail; fixed-size, no responsive srcset needed */}
           <img src={url} alt={`Attachment ${i + 1}`} className="size-full object-cover" loading="lazy" />
         </a>
       ))}

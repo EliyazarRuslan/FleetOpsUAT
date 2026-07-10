@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
@@ -51,11 +51,14 @@ export default function RentalsLandingPage() {
 
   const hasOpenRentalVehicles = vehicles.length > 0;
 
-  const subtitle = useMemo(() => {
-    if (jobId && hasOpenRentalVehicles) return 'Select a vehicle for this open rental';
-    if (hasOpenRentalVehicles) return 'Open rental vehicles assigned to you';
-    return 'Vehicle check-out & check-in';
-  }, [jobId, hasOpenRentalVehicles]);
+  // Plain computation — a useMemo here sat below the 401 early-return and
+  // broke the Rules of Hooks (hook order changed across renders).
+  const subtitle =
+    jobId && hasOpenRentalVehicles
+      ? 'Select a vehicle for this open rental'
+      : hasOpenRentalVehicles
+        ? 'Open rental vehicles assigned to you'
+        : 'Vehicle check-out & check-in';
 
   return (
     <div className="flex flex-1 flex-col">

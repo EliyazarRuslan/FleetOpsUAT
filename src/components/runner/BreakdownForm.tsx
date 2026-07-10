@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, FormEvent } from 'react';
+import { useId, useMemo, useState, FormEvent } from 'react';
 import Button from '@/components/ui/Button';
 
 export interface BreakdownPrefill {
@@ -661,10 +661,12 @@ function Toggle({
   value: boolean;
   onChange: (v: boolean) => void;
 }) {
+  const switchId = useId();
   return (
-    <label className="flex cursor-pointer items-center justify-between rounded-lg border border-neutral-200 bg-white px-4 py-3">
+    <label htmlFor={switchId} className="flex cursor-pointer items-center justify-between rounded-lg border border-neutral-200 bg-white px-4 py-3">
       <span className="text-sm font-medium text-neutral-700">{label}</span>
       <button
+        id={switchId}
         type="button"
         role="switch"
         aria-checked={value}
@@ -702,8 +704,9 @@ function formatDateTime(iso: string | null): string {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
+      timeZone: 'Asia/Singapore',
     }) +
     ' · ' +
-    d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' })
   );
 }

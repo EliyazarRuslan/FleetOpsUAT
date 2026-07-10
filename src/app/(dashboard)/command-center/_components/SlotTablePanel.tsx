@@ -9,7 +9,7 @@ import EditSelect from '@/components/command-center/EditSelect';
 import RunnerTimeline from '@/components/command-center/RunnerTimeline';
 import AttachmentGrid from '@/components/command-center/AttachmentGrid';
 import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
-import { jobMatchesNeedsYou, type NeedsYouCategory } from '@/components/command-center/NeedsYouStrip';
+import { jobMatchesNeedsYou, type NeedsYouCategory } from '@/components/command-center/needsYou';
 
 import type { DetailingJob } from '../_lib/types';
 import {
@@ -58,6 +58,35 @@ interface SlotTablePanelProps {
     s: { job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null,
   ) => void;
   invalidateDetailing: () => void;
+}
+
+interface PickUpBySendCellProps {
+  job: DetailingJob;
+  timeSlot: string;
+  slotLabel: string;
+  onSend: (t: { job: DetailingJob; timeSlot: string }) => void;
+}
+
+/**
+ * "Pick Up By" detail cell: current assignee plus the Send-CCR/SRT-link action.
+ * Extracted from the expanded job-detail grid to keep that JSX tree readable.
+ */
+function PickUpBySendCell({ job, timeSlot, slotLabel, onSend }: PickUpBySendCellProps) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-xs text-neutral-700">{s(job.pickUpBy) || <span className="text-neutral-300">-</span>}</span>
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onSend({ job, timeSlot }); }}
+        disabled={!s(job.jobPic)}
+        title={s(job.jobPic) ? 'Send CCR/SRT link via WhatsApp' : 'Assign a PIC before sending'}
+        aria-label={`Send CCR/SRT link for ${s(job.vehicleNumber) || 'job'} (${slotLabel})`}
+        className="interactive ml-auto inline-flex h-6 shrink-0 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        Send
+      </button>
+    </div>
+  );
 }
 
 /**
@@ -396,6 +425,7 @@ export default function SlotTablePanel({
                           </td>
                           <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                             <select
+                              aria-label={`Task status for ${s(j.vehicleNumber) || 'job'}`}
                               value={s(j.taskStatus)}
                               onChange={(e) => handleSave(j.id, 'taskStatus', e.target.value)}
                               className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-1.5 text-xs font-semibold focus:border-charcoal focus:outline-none ${TASK_BADGE[s(j.taskStatus)] ?? 'bg-neutral-50 text-neutral-400'}`}
@@ -508,6 +538,7 @@ export default function SlotTablePanel({
                                         title="Move to another date"
                                       />
                                       <select
+                                        aria-label="Move to another time slot"
                                         defaultValue={sm.key}
                                         onChange={(e) => { if (e.target.value !== sm.key) handleSave(j.id, 'timeSlot', e.target.value); }}
                                         className="h-6 border-none bg-transparent text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 rounded"
@@ -518,6 +549,7 @@ export default function SlotTablePanel({
                                     </div>
                                     {/* Status */}
                                     <select
+                                      aria-label={`Status for ${s(j.vehicleNumber) || 'job'}`}
                                       value={j.status}
                                       onChange={(e) => handleSave(j.id, 'status', e.target.value)}
                                       className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${STATUS_BADGE[j.status] ?? ''}`}
@@ -555,19 +587,7 @@ export default function SlotTablePanel({
                                       </div>
                                       <FieldRow label="Send To Workshop"><EditCell value={s(j.sendToWorkshop)} jobId={j.id} field="sendToWorkshop" onSave={handleSave} /></FieldRow>
                                       <FieldRow label="Pick Up By">
-                                        <div className="flex items-center gap-2">
-                                          <span className="text-xs text-neutral-700">{s(j.pickUpBy) || <span className="text-neutral-300">-</span>}</span>
-                                          <button
-                                            type="button"
-                                            onClick={(e) => { e.stopPropagation(); setSendTarget({ job: j, timeSlot: sm.key }); }}
-                                            disabled={!s(j.jobPic)}
-                                            title={s(j.jobPic) ? 'Send CCR/SRT link via WhatsApp' : 'Assign a PIC before sending'}
-                                            aria-label={`Send CCR/SRT link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
-                                            className="interactive ml-auto inline-flex h-6 shrink-0 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
-                                          >
-                                            Send
-                                          </button>
-                                        </div>
+                                        <PickUpBySendCell job={j} timeSlot={sm.key} slotLabel={sm.label} onSend={setSendTarget} />
                                       </FieldRow>
                                       <FieldRow label="Return By"><EditCell value={s(j.retBy)} jobId={j.id} field="retBy" onSave={handleSave} /></FieldRow>
                                     </div>

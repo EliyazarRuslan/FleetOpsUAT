@@ -56,8 +56,11 @@ interface AvailabilityRowDetailProps {
   categoryOptions?: string[];
 }
 
+// Stable default so the memoized children below don't see a new [] each render.
+const NO_OPTIONS: string[] = [];
+
 /** Expanded detail — renders plain divs (no table assumptions) so mobile can reuse it. */
-export default function AvailabilityRowDetail({ row, onSave, categoryOptions = [] }: AvailabilityRowDetailProps) {
+export default function AvailabilityRowDetail({ row, onSave, categoryOptions = NO_OPTIONS }: AvailabilityRowDetailProps) {
   return (
     <div className="border-b-2 border-t border-neutral-200 bg-white px-6 py-5">
       <div className="mb-5 flex flex-wrap items-center gap-3 border-b border-neutral-100 pb-4">

@@ -306,6 +306,42 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    // Keep the Vehicle Availability register (fc_vehicle_availability) in
+    // sync with pool assignment state — same plate, update only. Best-effort;
+    // never fails the pool update.
+    if ('replacementFor' in fields || fields.status === 'Available') {
+      try {
+        const selfResult = await pool.request()
+          .input('rid', sql.NVarChar(100), id)
+          .query('SELECT vehicle, replacement_for FROM fc_replacement_pool WHERE id = @rid');
+        const self = selfResult.recordset[0];
+        if (self?.vehicle) {
+          const assignedFor = self.replacement_for ? String(self.replacement_for).trim().toUpperCase() : null;
+          if (assignedFor) {
+            await pool.request()
+              .input('veh', sql.NVarChar(20), self.vehicle)
+              .input('info', sql.NVarChar(255), `Replacement for ${assignedFor}`)
+              .input('out', sql.NVarChar(20), new Date().toISOString().slice(0, 10))
+              .query(`
+                UPDATE fc_vehicle_availability
+                SET status = 'Replacement', replacement_info = @info, date_out = @out, updated_at = SYSUTCDATETIME()
+                WHERE vehicle_no = @veh
+              `);
+          } else {
+            await pool.request()
+              .input('veh', sql.NVarChar(20), self.vehicle)
+              .query(`
+                UPDATE fc_vehicle_availability
+                SET status = 'Available', replacement_info = NULL, date_out = NULL, updated_at = SYSUTCDATETIME()
+                WHERE vehicle_no = @veh AND status = 'Replacement'
+              `);
+          }
+        }
+      } catch (availSyncErr) {
+        console.error('[replacement availability sync] Failed:', availSyncErr);
+      }
+    }
+
     return NextResponse.json({ success: true });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
