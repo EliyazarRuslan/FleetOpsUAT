@@ -14,7 +14,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireRole, AuthError } from '@/lib/auth';
 import { commitUpload } from '@/server/imports/fleetUploadImport';
 
-const MAX_SIZE = 10 * 1024 * 1024; // 10MB
+const MAX_SIZE = 25 * 1024 * 1024; // 25MB — CCE workbook exports run ~13MB
 const XLSX_EXT = /\.(xlsx|xls)$/i;
 const XLSX_TYPES = new Set([
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
       );
     }
     if (file.size > MAX_SIZE) {
-      return NextResponse.json({ success: false, error: 'File too large. Maximum 10MB.' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'File too large. Maximum 25MB.' }, { status: 400 });
     }
     if (typeof mappingRaw !== 'string' || mappingRaw.trim() === '') {
       return NextResponse.json({ success: false, error: 'Mapping is required' }, { status: 400 });
