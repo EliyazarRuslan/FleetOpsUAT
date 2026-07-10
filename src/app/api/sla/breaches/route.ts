@@ -71,6 +71,7 @@ export async function GET(request: NextRequest) {
           dj.id,
           dj.vehicle_number AS vehicle_no,
           dj.company AS customer,
+          CONVERT(VARCHAR(10), dj.job_date, 23) AS job_date,
           DATEDIFF(DAY, dj.job_date, GETDATE()) AS actual_days
         FROM fc_detailing_jobs dj
         WHERE dj.time_slot = 'WAITLIST'
@@ -125,6 +126,7 @@ export async function GET(request: NextRequest) {
       id: string;
       vehicle_no: string | null;
       customer: string | null;
+      job_date: string | null;
       actual_days: number;
     }>) {
       const sev = r.actual_days >= WAITLIST_BREACH_DAYS ? 'breach' : 'warn';
@@ -137,7 +139,9 @@ export async function GET(request: NextRequest) {
         thresholdMinutes: WAITLIST_WARN_DAYS * 1440,
         actualMinutes: r.actual_days * 1440,
         message: `Waitlist ${r.actual_days} days — needs slot or close`,
-        href: `/command-center`,
+        href: r.job_date
+          ? `/command-center?date=${encodeURIComponent(r.job_date)}`
+          : `/command-center`,
       });
     }
 
