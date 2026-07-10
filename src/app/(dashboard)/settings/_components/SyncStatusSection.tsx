@@ -1,6 +1,7 @@
 'use client';
 
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import SettingsSection from '@/components/settings/SettingsSection';
 
 interface SyncRow {
@@ -57,34 +58,26 @@ function statusStyle(status: string | null): string {
 }
 
 export default function SyncStatusSection() {
-  const [rows, setRows] = useState<SyncRow[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
 
-  async function load(): Promise<void> {
-    try {
-      setLoading(true);
-      setLoadError(null);
+  // Per-source sync health, polled every 30s. On a failed refetch react-query
+  // keeps the last good `data` while surfacing `error`, mirroring the previous
+  // load() which only replaced rows on success.
+  const { data: rows = [], error, isFetching, refetch } = useQuery<SyncRow[]>({
+    queryKey: ['imports', 'sync-state'],
+    queryFn: async () => {
       const res = await fetch('/api/imports/sync-state', { cache: 'no-store' });
       const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(json.error ?? 'Failed to load sync state');
       }
-      setRows(json.data ?? []);
-    } catch (e) {
-      setLoadError(e instanceof Error ? e.message : 'Failed to load sync state');
-    } finally {
-      setLoading(false);
-    }
-  }
+      return (json.data ?? []) as SyncRow[];
+    },
+    refetchInterval: 30_000,
+  });
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot bootstrap + 30s polling; the cleanup tears the interval down
-    load();
-    const id = setInterval(load, 30_000);
-    return () => clearInterval(id);
-  }, []);
+  const loading = isFetching;
+  const loadError = error ? (error instanceof Error ? error.message : 'Failed to load sync state') : null;
 
   return (
     <SettingsSection
@@ -100,7 +93,7 @@ export default function SyncStatusSection() {
         </p>
         <button
           type="button"
-          onClick={load}
+          onClick={() => refetch()}
           disabled={loading}
           className="h-8 rounded-lg border border-neutral-200 px-3 text-xs font-medium text-charcoal hover:bg-neutral-50 disabled:opacity-50"
         >

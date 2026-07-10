@@ -59,9 +59,17 @@ export function FollowUpRow({ followUp, busy, onEdit, onDone, onCancel }: RowPro
   return (
     <tr
       className="border-b border-neutral-50 hover:bg-amber-50/30 transition-colors cursor-pointer"
+      tabIndex={0}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest('button')) return;
         onEdit();
+      }}
+      onKeyDown={(e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onEdit();
+        }
       }}
     >
       <td className="px-4 py-3"><DueBadge iso={followUp.due_at} overdue={overdue} /></td>

@@ -74,7 +74,7 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
     }
   }
 
-  const headerDate = new Date(((form.date || date) + 'T00:00:00')).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+  const headerDate = new Date(((form.date || date) + 'T00:00:00')).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
 
   return (
     <div
@@ -84,6 +84,7 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
       }}
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- mobile bottom-sheet (items-end) + top-aligned desktop scroll container with sticky header/footer rely on this custom overlay; a native <dialog> would need UA-style resets that risk regressing the tuned layout; matches the suppressed Dialog primitive's rationale
       role="dialog"
       aria-modal="true"
       aria-label="Add new detailing job"

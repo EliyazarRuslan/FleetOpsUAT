@@ -31,6 +31,10 @@ function chargesQueryKey(status: StatusFilter) {
   return ['mobile-charges', status] as const;
 }
 
+// The query key used by ChargeRow mutations to invalidate the correct cache
+// entry after an action succeeds.
+const ROW_QUERY_KEY: unknown[] = [...chargesQueryKey('ALL')];
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 /**
@@ -109,10 +113,6 @@ export default function CustomerChargesPage() {
     if (f === 'ALL') return totalCount;
     return allCharges.filter((c) => c.status === f).length;
   };
-
-  // The query key used by ChargeRow mutations to invalidate the correct cache
-  // entry after an action succeeds.
-  const rowQueryKey: unknown[] = [...chargesQueryKey('ALL')];
 
   return (
     <div className="flex flex-1 flex-col">
@@ -217,7 +217,7 @@ export default function CustomerChargesPage() {
                   <li key={charge.id}>
                     <ChargeRow
                       charge={charge}
-                      queryKey={rowQueryKey}
+                      queryKey={ROW_QUERY_KEY}
                     />
                   </li>
                 ))}

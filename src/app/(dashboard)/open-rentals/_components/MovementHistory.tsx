@@ -37,7 +37,7 @@ export function useRentalEvents(vehicleNumber: string | null, enabled = true) {
 function formatTime(iso: string): string {
   try {
     return new Date(iso).toLocaleString('en-SG', {
-      day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit',
+      day: '2-digit', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore',
     });
   } catch {
     return iso;

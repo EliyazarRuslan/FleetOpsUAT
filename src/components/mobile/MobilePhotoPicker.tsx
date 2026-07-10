@@ -2,15 +2,9 @@
 
 import { useRef, useState } from 'react';
 import { downsampleImage } from '@/lib/mobile/image';
-import { enqueue } from '@/lib/offline/queue';
-import { genId } from '@/lib/mobile/client';
+import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 
-export interface PickedPhoto {
-  /** Resized, ready-to-upload blob wrapped as a File. */
-  file: File;
-  /** Object URL for preview — revoke on removal. */
-  previewUrl: string;
-}
+export type { PickedPhoto } from '@/lib/mobile/photoUpload';
 
 interface MobilePhotoPickerProps {
   label?: string;
@@ -113,102 +107,4 @@ export default function MobilePhotoPicker({
       {error && <p className="mt-2 text-xs font-medium text-red-600">{error}</p>}
     </div>
   );
-}
-
-/**
- * Detects a fetch-level network error (offline mid-request, DNS failure, etc.).
- * `fetch` rejects with a `TypeError` for these, distinct from an HTTP error
- * response (which resolves). Treated as "should queue".
- */
-function isNetworkError(err: unknown): boolean {
-  return err instanceof TypeError;
-}
-
-/**
- * Upload picked photos to the generic mobile photo endpoint, queueing any that
- * can't be sent right now so they survive offline + a page reload.
- *
- * Online path (identical to the previous behaviour): POST each resized blob as
- * multipart `photo` (+ optional sibling `fields`) and collect the returned
- * public URLs. Individual HTTP failures are skipped.
- *
- * Offline path: when `navigator.onLine` is false up front, OR a fetch throws a
- * network error mid-flight, the photo is ENQUEUED as a `PhotoUploadBody`
- * envelope (the Blob persists in IndexedDB across reloads) instead of being
- * lost. Queued photos contribute no URL to the return value — the caller's
- * record is created without them and the queued upload replays on reconnect.
- *
- * @returns the public URLs of photos uploaded online this call (may be empty).
- */
-export async function uploadOrQueuePhotos(
-  photos: PickedPhoto[],
-  token: string,
-  fields?: Record<string, string>,
-): Promise<string[]> {
-  if (photos.length === 0) return [];
-
-  // Already offline → queue everything up front, skip the network round-trips.
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    await Promise.all(photos.map((p) => queuePhoto(p, fields)));
-    return [];
-  }
-
-  // Concurrent uploads — serial round-trips made multi-photo submits slow on
-  // mobile connections.
-  const results = await Promise.all(
-    photos.map(async (p) => {
-      const form = new FormData();
-      form.append('photo', p.file);
-      for (const [key, value] of Object.entries(fields ?? {})) {
-        form.append(key, value);
-      }
-      try {
-        const res = await fetch('/api/mobile/photos', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-          body: form,
-        });
-        const json = await res.json().catch(() => null);
-        return res.ok && json?.success ? (json.data as string) : null;
-      } catch (err) {
-        // Connection dropped mid-upload — stash it rather than lose the photo.
-        if (isNetworkError(err)) {
-          await queuePhoto(p, fields);
-        }
-        return null;
-      }
-    }),
-  );
-  return results.filter((u): u is string => u !== null);
-}
-
-/** Enqueue one photo as a multipart-replayable envelope. */
-async function queuePhoto(p: PickedPhoto, fields?: Record<string, string>): Promise<void> {
-  await enqueue({
-    id: genId(),
-    url: '/api/mobile/photos',
-    method: 'POST',
-    kind: 'mobile-photo',
-    createdAt: Date.now(),
-    body: {
-      blob: p.file,
-      fieldName: 'photo',
-      fileName: p.file.name || 'photo.jpg',
-      ...(fields ? { fields } : {}),
-    },
-  });
-}
-
-/**
- * Upload picked photos to the generic mobile photo endpoint, attaching each to
- * the given breakdown report id. Returns the public URLs. Offline-tolerant:
- * when offline (or on a mid-flight network error) the photo is queued (with its
- * `reportId`) and replayed on reconnect — see {@link uploadOrQueuePhotos}.
- */
-export async function uploadBreakdownPhotos(
-  photos: PickedPhoto[],
-  reportId: string,
-  token: string,
-): Promise<string[]> {
-  return uploadOrQueuePhotos(photos, token, { reportId });
 }

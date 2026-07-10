@@ -47,8 +47,8 @@ export default function PromoteModal({
   const tomorrowIso = tomorrowDate.toISOString().slice(0, 10);
 
   const dateChoices: { value: string; label: string }[] = [
-    { value: todayIso, label: `Today · ${today.toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}` },
-    { value: tomorrowIso, label: `Tomorrow · ${tomorrowDate.toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}` },
+    { value: todayIso, label: `Today · ${today.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })}` },
+    { value: tomorrowIso, label: `Tomorrow · ${tomorrowDate.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })}` },
   ];
 
   const [date, setDate] = useState(todayIso);
@@ -87,6 +87,7 @@ export default function PromoteModal({
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
       }}
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- hand-managed createPortal + body scroll lock + z-[60] stacking; a native <dialog> in the top layer would change stacking against concurrent z-index layers; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
       role="dialog"
       aria-modal="true"
       aria-labelledby="promote-modal-title"

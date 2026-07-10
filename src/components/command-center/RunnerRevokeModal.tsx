@@ -25,8 +25,8 @@ export default function RunnerRevokeModal({ state, revoking, onClose, onConfirm 
   // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- intentional SSR-safe portal mount gate; server renders null, client mounts via createPortal
   useEffect(() => {
     // SSR-safe portal mount flag.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMounted(true);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; lazy init would mismatch hydration
   }, []);
 
   const onEscape = useEffectEvent(() => {
@@ -76,6 +76,7 @@ export default function RunnerRevokeModal({ state, revoking, onClose, onConfirm 
       />
       <div className="pointer-events-none fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto px-4 pt-16 pb-8 sm:pt-24">
         <div
+          // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- hand-managed createPortal with a separate backdrop button + z-[60] stacking, close guarded during async revoke; a native <dialog> in the top layer would change stacking against concurrent z-index layers; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
           role="dialog"
           aria-modal="true"
           aria-label="Revoke runner link"

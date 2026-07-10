@@ -67,7 +67,7 @@ export default function DispatchToMobileModal({
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- mounted IS read in render via `if (!mounted) return null`; SSR-safe portal gate
-    setMounted(true);
+    setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; a lazy useState initializer would evaluate true on the client but false on the server and mismatch hydration
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onEscape();
     }
@@ -124,6 +124,7 @@ export default function DispatchToMobileModal({
   const modal = (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires toast.success/error (z-[70] portal) on dispatch that a top-layer native <dialog> shown via showModal() would occlude; keeps the z-index custom-overlay stacking per the documented Dialog primitive + AssignReplacementModal rationale
       role="dialog"
       aria-modal="true"
       aria-labelledby="dispatch-modal-title"

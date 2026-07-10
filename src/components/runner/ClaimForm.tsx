@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, FormEvent } from 'react';
+import { useId, useMemo, useState, FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import PhotoUploader, { type UploadedPhoto } from './PhotoUploader';
@@ -485,10 +485,12 @@ function TextArea({ id, label, value, onChange, rows }: { id: string; label: str
 }
 
 function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  const switchId = useId();
   return (
-    <label className="mt-3 flex cursor-pointer items-center justify-between rounded-lg border border-neutral-200 bg-white px-4 py-3">
+    <label htmlFor={switchId} className="mt-3 flex cursor-pointer items-center justify-between rounded-lg border border-neutral-200 bg-white px-4 py-3">
       <span className="text-sm font-medium text-neutral-700">{label}</span>
       <button
+        id={switchId}
         type="button"
         role="switch"
         aria-checked={value}

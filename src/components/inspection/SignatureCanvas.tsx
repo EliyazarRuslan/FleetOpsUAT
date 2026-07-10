@@ -10,7 +10,7 @@ interface SignatureCanvasProps {
 
 export default function SignatureCanvas({ onSave, existingSignature }: SignatureCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [isDrawing, setIsDrawing] = useState(false);
+  const isDrawingRef = useRef(false);
   const [hasDrawn, setHasDrawn] = useState(false);
 
   const getContext = useCallback(() => {
@@ -53,13 +53,13 @@ export default function SignatureCanvas({ onSave, existingSignature }: Signature
     const pos = getPos(e);
     ctx.beginPath();
     ctx.moveTo(pos.x, pos.y);
-    setIsDrawing(true);
+    isDrawingRef.current = true;
     setHasDrawn(true);
   };
 
   const draw = (e: React.TouchEvent | React.MouseEvent) => {
     e.preventDefault();
-    if (!isDrawing) return;
+    if (!isDrawingRef.current) return;
     const ctx = getContext();
     if (!ctx) return;
     const pos = getPos(e);
@@ -69,7 +69,7 @@ export default function SignatureCanvas({ onSave, existingSignature }: Signature
 
   const endDraw = (e: React.TouchEvent | React.MouseEvent) => {
     e.preventDefault();
-    setIsDrawing(false);
+    isDrawingRef.current = false;
   };
 
   const clearCanvas = () => {

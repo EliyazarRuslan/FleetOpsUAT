@@ -45,8 +45,8 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
   const [closing, setClosing] = useState(false);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
-    setMounted(true);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
+    setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; lazy init would mismatch hydration
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     function onKey(e: KeyboardEvent) {
@@ -81,6 +81,7 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
       onKeyDown={(e) => {
         if (e.key === 'Escape') startClose();
       }}
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- custom folder-zoom entry + closing-state timed exit animation (setTimeout 220ms) with backdrop blur on a z-[70] overlay; a top-layer native <dialog> can't host the delayed-close animation gate and would change stacking; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
       role="dialog"
       aria-modal="true"
       aria-labelledby="job-expand-title"

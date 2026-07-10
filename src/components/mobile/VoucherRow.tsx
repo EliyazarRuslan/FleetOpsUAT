@@ -135,6 +135,7 @@ export default function VoucherRow({ voucher, queryKey, onError }: VoucherRowPro
                   day: '2-digit',
                   month: 'short',
                   year: 'numeric',
+                  timeZone: 'Asia/Singapore',
                 })}
               </span>
             )}

@@ -120,8 +120,8 @@ function WorklistCard({ title, accent, total, rows, href }: {
       ) : (
         <>
           <ul className="divide-y divide-neutral-100">
-            {rows.map((r, i) => (
-              <li key={`${r.plate}-${i}`} className="flex items-center gap-3 px-4 py-2">
+            {rows.map((r) => (
+              <li key={`${r.plate}-${r.sub}`} className="flex items-center gap-3 px-4 py-2">
                 <span className="font-mono text-xs font-bold text-charcoal">{r.plate}</span>
                 <span className="min-w-0 flex-1 truncate text-xs text-neutral-500" title={r.sub}>{r.sub}</span>
                 <StatusBadge tone={r.trailTone} size="sm" className="shrink-0 rounded-md">{r.trail}</StatusBadge>

@@ -323,13 +323,13 @@ function VouchersScreen() {
 // ─────────────────────────────────────────────────────────────
 // Screen 3 — Customer Charges
 // ─────────────────────────────────────────────────────────────
-function CustomerChargesScreen() {
-  const statusColor = (s: (typeof CHARGES)[number]['status']): string => {
-    if (s === 'paid') return C.gold;
-    if (s === 'draft') return C.alert;
-    return C.inkSoft;
-  };
+function chargeStatusColor(s: (typeof CHARGES)[number]['status']): string {
+  if (s === 'paid') return C.gold;
+  if (s === 'draft') return C.alert;
+  return C.inkSoft;
+}
 
+function CustomerChargesScreen() {
   return (
     <>
       <header className="px-6 pt-10 pb-4">
@@ -414,7 +414,7 @@ function CustomerChargesScreen() {
               </p>
               <p
                 className="mt-1.5 text-[10px] lowercase"
-                style={{ color: statusColor(c.status), letterSpacing: '0.08em' }}
+                style={{ color: chargeStatusColor(c.status), letterSpacing: '0.08em' }}
               >
                 {c.status}
               </p>

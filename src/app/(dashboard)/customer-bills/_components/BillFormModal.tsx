@@ -129,7 +129,7 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
   });
 
   const pickedClaimIds = useMemo(
-    () => new Set(lines.filter((l) => l.sourceKind === 'CLAIM').map((l) => l.claimId)),
+    () => new Set(lines.flatMap((l) => (l.sourceKind === 'CLAIM' ? [l.claimId] : []))),
     [lines],
   );
 

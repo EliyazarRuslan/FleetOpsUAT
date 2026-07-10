@@ -69,10 +69,10 @@ export default function DashboardsShell() {
     [meData],
   );
 
-  const visibleTabs = useMemo(
-    () => DASHBOARD_TABS.filter((tab) => tab.roles.some((r) => currentRoles.includes(r))),
-    [currentRoles],
-  );
+  const visibleTabs = useMemo(() => {
+    const roleSet = new Set(currentRoles);
+    return DASHBOARD_TABS.filter((tab) => tab.roles.some((r) => roleSet.has(r)));
+  }, [currentRoles]);
 
   const tabParam = searchParams.get('tab');
   const activeTab =

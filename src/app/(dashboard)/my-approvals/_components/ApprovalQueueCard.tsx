@@ -8,6 +8,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import Textarea from '@/components/ui/textarea';
 import { toast } from '@/components/ui/Toast';
 import ApprovalHistory from './ApprovalHistory';
+import { MY_APPROVALS_KEY } from '../_lib/query-keys';
 
 /** A pending approval item. Mirrors the API contract. */
 export interface PendingItem {
@@ -21,8 +22,6 @@ export interface PendingItem {
   initiatedByName: string | null;
   createdAt: string;
 }
-
-export const MY_APPROVALS_KEY = ['my-approvals'] as const;
 
 interface ApprovalQueueCardProps {
   item: PendingItem;
@@ -40,13 +39,17 @@ function formatAge(iso: string): string {
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return new Date(iso).toLocaleDateString('en-SG', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'Asia/Singapore',
+  });
 }
 
 function fullTimestamp(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString();
+  return d.toLocaleString('en-SG', { timeZone: 'Asia/Singapore' });
 }
 
 /**

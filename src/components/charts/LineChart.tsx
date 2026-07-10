@@ -6,6 +6,20 @@ import { CHART, CHART_LAYOUT, CHART_TEXT_MIN } from './chart-tokens';
 // Static grid fractions — hoisted so they aren't reallocated every render.
 const GRID_LINES = [0, 0.25, 0.5, 0.75, 1];
 
+// Pure — hoisted to module scope so it isn't rebuilt every render. Locale and
+// timeZone pinned so server (UTC) and client render identically (SGT).
+function fmtDate(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString('en-SG', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'Asia/Singapore',
+    });
+  } catch {
+    return iso;
+  }
+}
+
 export interface LineChartProps {
   points: { date: string; count: number }[];
   height?: number;
@@ -35,10 +49,6 @@ export default function LineChart({ points, height = 180, label = 'Jobs created 
 
   const gridLines = GRID_LINES;
   const xTicks = [0, Math.floor((points.length - 1) / 2), points.length - 1].filter((n, i, a) => a.indexOf(n) === i);
-
-  const fmtDate = (iso: string) => {
-    try { return new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' }); } catch { return iso; }
-  };
 
   const totalCount = points.reduce((s, p) => s + p.count, 0);
   const peakIdx = points.reduce((bestI, p, i, arr) => (p.count > arr[bestI].count ? i : bestI), 0);

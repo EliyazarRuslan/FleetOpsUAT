@@ -91,52 +91,52 @@ function StatusBar() {
 // ═══════════════════════════════════════════════════════════
 // RECOVERIES
 // ═══════════════════════════════════════════════════════════
-function RecoveriesScreen() {
-  const items = [
-    {
-      plate: 'SNU8247B',
-      customer: 'Teckwah Logistics',
-      time: '08:42',
-      urgency: 'URGENT' as const,
-      location: 'PIE near Adam Rd',
-    },
-    {
-      plate: 'GBL6522J',
-      customer: 'JT International',
-      time: '09:15',
-      urgency: 'URGENT' as const,
-      location: 'KJE Choa Chu Kang',
-    },
-    {
-      plate: 'SLA1234A',
-      customer: 'Ang Mo Kio Industrial',
-      time: '09:48',
-      urgency: 'OPEN' as const,
-      location: 'CTE before Braddell',
-    },
-    {
-      plate: 'SMW3697U',
-      customer: 'Satomas Pte Ltd',
-      time: '10:02',
-      urgency: 'OPEN' as const,
-      location: 'AYE near Alexandra',
-    },
-    {
-      plate: 'SPE1287B',
-      customer: 'Samsung SDS Asia',
-      time: '10:33',
-      urgency: 'OPEN' as const,
-      location: 'BKE near Dairy Farm',
-    },
-    {
-      plate: 'PC8175X',
-      customer: 'Penta Ocean',
-      time: '11:01',
-      urgency: 'URGENT' as const,
-      location: 'TPE near Punggol',
-    },
-  ];
+const RECOVERY_ITEMS = [
+  {
+    plate: 'SNU8247B',
+    customer: 'Teckwah Logistics',
+    time: '08:42',
+    urgency: 'URGENT' as const,
+    location: 'PIE near Adam Rd',
+  },
+  {
+    plate: 'GBL6522J',
+    customer: 'JT International',
+    time: '09:15',
+    urgency: 'URGENT' as const,
+    location: 'KJE Choa Chu Kang',
+  },
+  {
+    plate: 'SLA1234A',
+    customer: 'Ang Mo Kio Industrial',
+    time: '09:48',
+    urgency: 'OPEN' as const,
+    location: 'CTE before Braddell',
+  },
+  {
+    plate: 'SMW3697U',
+    customer: 'Satomas Pte Ltd',
+    time: '10:02',
+    urgency: 'OPEN' as const,
+    location: 'AYE near Alexandra',
+  },
+  {
+    plate: 'SPE1287B',
+    customer: 'Samsung SDS Asia',
+    time: '10:33',
+    urgency: 'OPEN' as const,
+    location: 'BKE near Dairy Farm',
+  },
+  {
+    plate: 'PC8175X',
+    customer: 'Penta Ocean',
+    time: '11:01',
+    urgency: 'URGENT' as const,
+    location: 'TPE near Punggol',
+  },
+];
 
+function RecoveriesScreen() {
   return (
     <>
       {/* Glass header */}
@@ -171,7 +171,7 @@ function RecoveriesScreen() {
       {/* Rows */}
       <div className="mt-3 flex-1 overflow-hidden px-5 pb-28">
         <div className="space-y-2.5">
-          {items.map((it) => (
+          {RECOVERY_ITEMS.map((it) => (
             <RecoveryRow key={it.plate} {...it} />
           ))}
         </div>
@@ -250,40 +250,40 @@ function UrgencyPill({ urgency }: { urgency: 'URGENT' | 'OPEN' }) {
 // ═══════════════════════════════════════════════════════════
 // VOUCHERS
 // ═══════════════════════════════════════════════════════════
-function VouchersScreen() {
-  const vouchers = [
-    {
-      ref: 'VCH-26041',
-      customer: 'JT International',
-      amount: 'S$ 250.00',
-      status: 'redeemed' as const,
-    },
-    {
-      ref: 'VCH-26042',
-      customer: 'Teckwah Logistics',
-      amount: 'S$ 480.00',
-      status: 'issued' as const,
-    },
-    {
-      ref: 'VCH-26043',
-      customer: 'Samsung SDS Asia',
-      amount: 'S$ 120.00',
-      status: 'sent' as const,
-    },
-    {
-      ref: 'VCH-26044',
-      customer: 'Ang Mo Kio Industrial',
-      amount: 'S$ 1,250.00',
-      status: 'issued' as const,
-    },
-    {
-      ref: 'VCH-26045',
-      customer: 'Penta Ocean',
-      amount: 'S$ 320.00',
-      status: 'sent' as const,
-    },
-  ];
+const VOUCHERS = [
+  {
+    ref: 'VCH-26041',
+    customer: 'JT International',
+    amount: 'S$ 250.00',
+    status: 'redeemed' as const,
+  },
+  {
+    ref: 'VCH-26042',
+    customer: 'Teckwah Logistics',
+    amount: 'S$ 480.00',
+    status: 'issued' as const,
+  },
+  {
+    ref: 'VCH-26043',
+    customer: 'Samsung SDS Asia',
+    amount: 'S$ 120.00',
+    status: 'sent' as const,
+  },
+  {
+    ref: 'VCH-26044',
+    customer: 'Ang Mo Kio Industrial',
+    amount: 'S$ 1,250.00',
+    status: 'issued' as const,
+  },
+  {
+    ref: 'VCH-26045',
+    customer: 'Penta Ocean',
+    amount: 'S$ 320.00',
+    status: 'sent' as const,
+  },
+];
 
+function VouchersScreen() {
   return (
     <>
       <header className="px-5 pb-3 pt-2">
@@ -323,7 +323,7 @@ function VouchersScreen() {
       {/* Rows */}
       <div className="mt-3 flex-1 overflow-hidden px-5 pb-28">
         <div className="space-y-2.5">
-          {vouchers.map((v) => (
+          {VOUCHERS.map((v) => (
             <VoucherRow key={v.ref} {...v} />
           ))}
         </div>
@@ -372,29 +372,32 @@ function VoucherRow({
   );
 }
 
+const VOUCHER_STATUS_STYLES: Record<
+  'issued' | 'sent' | 'redeemed',
+  { bg: string; shadow: string; text: string; label: string }
+> = {
+  issued: {
+    bg: 'bg-gradient-to-br from-[#FFCB52] to-[#F8B324]',
+    shadow: 'shadow-[0_3px_8px_rgba(248,179,36,0.3)]',
+    text: 'text-[#3a2900]',
+    label: 'Issued',
+  },
+  sent: {
+    bg: 'bg-gradient-to-br from-[#6DA6F7] to-[#3B82F6]',
+    shadow: 'shadow-[0_3px_8px_rgba(59,130,246,0.3)]',
+    text: 'text-white',
+    label: 'Sent',
+  },
+  redeemed: {
+    bg: 'bg-gradient-to-br from-[#45C677] to-[#1F9D55]',
+    shadow: 'shadow-[0_3px_8px_rgba(31,157,85,0.3)]',
+    text: 'text-white',
+    label: 'Redeemed',
+  },
+};
+
 function VoucherStatusPill({ status }: { status: 'issued' | 'sent' | 'redeemed' }) {
-  const styles: Record<typeof status, { bg: string; shadow: string; text: string; label: string }> =
-    {
-      issued: {
-        bg: 'bg-gradient-to-br from-[#FFCB52] to-[#F8B324]',
-        shadow: 'shadow-[0_3px_8px_rgba(248,179,36,0.3)]',
-        text: 'text-[#3a2900]',
-        label: 'Issued',
-      },
-      sent: {
-        bg: 'bg-gradient-to-br from-[#6DA6F7] to-[#3B82F6]',
-        shadow: 'shadow-[0_3px_8px_rgba(59,130,246,0.3)]',
-        text: 'text-white',
-        label: 'Sent',
-      },
-      redeemed: {
-        bg: 'bg-gradient-to-br from-[#45C677] to-[#1F9D55]',
-        shadow: 'shadow-[0_3px_8px_rgba(31,157,85,0.3)]',
-        text: 'text-white',
-        label: 'Redeemed',
-      },
-    };
-  const s = styles[status];
+  const s = VOUCHER_STATUS_STYLES[status];
   return (
     <span
       className={`inline-flex rounded-full px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide ${s.bg} ${s.shadow} ${s.text}`}
@@ -407,45 +410,45 @@ function VoucherStatusPill({ status }: { status: 'issued' | 'sent' | 'redeemed' 
 // ═══════════════════════════════════════════════════════════
 // CUSTOMER CHARGES
 // ═══════════════════════════════════════════════════════════
-function ChargesScreen() {
-  const charges = [
-    {
-      ref: 'CHG-08891',
-      customer: 'JT International',
-      category: 'Damage',
-      amount: 'S$ 480.00',
-      status: 'sent' as const,
-    },
-    {
-      ref: 'CHG-08892',
-      customer: 'Teckwah Logistics',
-      category: 'Cleaning',
-      amount: 'S$ 90.00',
-      status: 'paid' as const,
-    },
-    {
-      ref: 'CHG-08893',
-      customer: 'Samsung SDS Asia',
-      category: 'Late Return',
-      amount: 'S$ 220.00',
-      status: 'draft' as const,
-    },
-    {
-      ref: 'CHG-08894',
-      customer: 'Ang Mo Kio Industrial',
-      category: 'Damage',
-      amount: 'S$ 1,820.00',
-      status: 'sent' as const,
-    },
-    {
-      ref: 'CHG-08895',
-      customer: 'Penta Ocean',
-      category: 'Toll',
-      amount: 'S$ 48.50',
-      status: 'waived' as const,
-    },
-  ];
+const CHARGES = [
+  {
+    ref: 'CHG-08891',
+    customer: 'JT International',
+    category: 'Damage',
+    amount: 'S$ 480.00',
+    status: 'sent' as const,
+  },
+  {
+    ref: 'CHG-08892',
+    customer: 'Teckwah Logistics',
+    category: 'Cleaning',
+    amount: 'S$ 90.00',
+    status: 'paid' as const,
+  },
+  {
+    ref: 'CHG-08893',
+    customer: 'Samsung SDS Asia',
+    category: 'Late Return',
+    amount: 'S$ 220.00',
+    status: 'draft' as const,
+  },
+  {
+    ref: 'CHG-08894',
+    customer: 'Ang Mo Kio Industrial',
+    category: 'Damage',
+    amount: 'S$ 1,820.00',
+    status: 'sent' as const,
+  },
+  {
+    ref: 'CHG-08895',
+    customer: 'Penta Ocean',
+    category: 'Toll',
+    amount: 'S$ 48.50',
+    status: 'waived' as const,
+  },
+];
 
+function ChargesScreen() {
   return (
     <>
       <header className="px-5 pb-3 pt-2">
@@ -484,7 +487,7 @@ function ChargesScreen() {
       {/* Rows */}
       <div className="mt-3 flex-1 overflow-hidden px-5 pb-28">
         <div className="space-y-2.5">
-          {charges.map((c) => (
+          {CHARGES.map((c) => (
             <ChargeRow key={c.ref} {...c} />
           ))}
         </div>
@@ -540,35 +543,38 @@ function ChargeRow({
   );
 }
 
+const CHARGE_STATUS_STYLES: Record<
+  'draft' | 'sent' | 'paid' | 'waived',
+  { bg: string; shadow: string; text: string; label: string }
+> = {
+  draft: {
+    bg: 'bg-gradient-to-br from-[#D8DAE0] to-[#A3A6B0]',
+    shadow: 'shadow-[0_3px_8px_rgba(70,71,74,0.2)]',
+    text: 'text-white',
+    label: 'Draft',
+  },
+  sent: {
+    bg: 'bg-gradient-to-br from-[#6DA6F7] to-[#3B82F6]',
+    shadow: 'shadow-[0_3px_8px_rgba(59,130,246,0.3)]',
+    text: 'text-white',
+    label: 'Sent',
+  },
+  paid: {
+    bg: 'bg-gradient-to-br from-[#45C677] to-[#1F9D55]',
+    shadow: 'shadow-[0_3px_8px_rgba(31,157,85,0.3)]',
+    text: 'text-white',
+    label: 'Paid',
+  },
+  waived: {
+    bg: 'bg-gradient-to-br from-[#FF8FA3] to-[#E03A6A]',
+    shadow: 'shadow-[0_3px_8px_rgba(224,58,106,0.3)]',
+    text: 'text-white',
+    label: 'Waived',
+  },
+};
+
 function ChargeStatusPill({ status }: { status: 'draft' | 'sent' | 'paid' | 'waived' }) {
-  const styles: Record<typeof status, { bg: string; shadow: string; text: string; label: string }> =
-    {
-      draft: {
-        bg: 'bg-gradient-to-br from-[#D8DAE0] to-[#A3A6B0]',
-        shadow: 'shadow-[0_3px_8px_rgba(70,71,74,0.2)]',
-        text: 'text-white',
-        label: 'Draft',
-      },
-      sent: {
-        bg: 'bg-gradient-to-br from-[#6DA6F7] to-[#3B82F6]',
-        shadow: 'shadow-[0_3px_8px_rgba(59,130,246,0.3)]',
-        text: 'text-white',
-        label: 'Sent',
-      },
-      paid: {
-        bg: 'bg-gradient-to-br from-[#45C677] to-[#1F9D55]',
-        shadow: 'shadow-[0_3px_8px_rgba(31,157,85,0.3)]',
-        text: 'text-white',
-        label: 'Paid',
-      },
-      waived: {
-        bg: 'bg-gradient-to-br from-[#FF8FA3] to-[#E03A6A]',
-        shadow: 'shadow-[0_3px_8px_rgba(224,58,106,0.3)]',
-        text: 'text-white',
-        label: 'Waived',
-      },
-    };
-  const s = styles[status];
+  const s = CHARGE_STATUS_STYLES[status];
   return (
     <span
       className={`inline-flex rounded-full px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide ${s.bg} ${s.shadow} ${s.text}`}
@@ -618,6 +624,22 @@ function SegmentButton({
 
 type Tone = 'gold' | 'green' | 'blue' | 'rose' | 'neutral';
 
+const STAT_TILE_ACCENTS: Record<Tone, string> = {
+  gold: 'text-[#DCAE2C]',
+  green: 'text-[#1F9D55]',
+  blue: 'text-[#3B82F6]',
+  rose: 'text-[#E03A6A]',
+  neutral: 'text-[#46474A]',
+};
+
+const STAT_TILE_HALOS: Record<Tone, string> = {
+  gold: 'bg-amber-300/30',
+  green: 'bg-emerald-300/25',
+  blue: 'bg-sky-300/25',
+  rose: 'bg-rose-300/25',
+  neutral: 'bg-slate-300/25',
+};
+
 function StatTile({
   label,
   value,
@@ -629,23 +651,9 @@ function StatTile({
   sub: string;
   tone: Tone;
 }) {
-  const accents: Record<Tone, string> = {
-    gold: 'text-[#DCAE2C]',
-    green: 'text-[#1F9D55]',
-    blue: 'text-[#3B82F6]',
-    rose: 'text-[#E03A6A]',
-    neutral: 'text-[#46474A]',
-  };
-  const halo: Record<Tone, string> = {
-    gold: 'bg-amber-300/30',
-    green: 'bg-emerald-300/25',
-    blue: 'bg-sky-300/25',
-    rose: 'bg-rose-300/25',
-    neutral: 'bg-slate-300/25',
-  };
   return (
     <div className="relative overflow-hidden rounded-3xl border border-white/60 bg-white/45 p-3.5 backdrop-blur-xl shadow-[0_6px_22px_rgba(17,18,19,0.05)]">
-      <div className={`absolute -right-6 -top-6 size-20 rounded-full blur-2xl ${halo[tone]}`} />
+      <div className={`absolute -right-6 -top-6 size-20 rounded-full blur-2xl ${STAT_TILE_HALOS[tone]}`} />
       <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#46474A]">
         {label}
       </p>
@@ -655,7 +663,7 @@ function StatTile({
       >
         {value}
       </p>
-      <p className={`mt-1 text-[10.5px] font-medium ${accents[tone]}`}>{sub}</p>
+      <p className={`mt-1 text-[10.5px] font-medium ${STAT_TILE_ACCENTS[tone]}`}>{sub}</p>
     </div>
   );
 }
@@ -665,17 +673,18 @@ function StatTile({
 // ═══════════════════════════════════════════════════════════
 type TabKey = 'home' | 'recovery' | 'jobs' | 'me';
 
+const TAB_ITEMS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
+  { key: 'home', label: 'Home', icon: <HomeIcon /> },
+  { key: 'recovery', label: 'Recovery', icon: <TowIcon /> },
+  { key: 'jobs', label: 'Jobs', icon: <JobsIcon /> },
+  { key: 'me', label: 'Me', icon: <UserIcon /> },
+];
+
 function TabBar({ activeKey }: { activeKey: TabKey }) {
-  const tabs: { key: TabKey; label: string; icon: React.ReactNode }[] = [
-    { key: 'home', label: 'Home', icon: <HomeIcon /> },
-    { key: 'recovery', label: 'Recovery', icon: <TowIcon /> },
-    { key: 'jobs', label: 'Jobs', icon: <JobsIcon /> },
-    { key: 'me', label: 'Me', icon: <UserIcon /> },
-  ];
   return (
     <div className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2">
       <div className="relative flex items-center gap-1 rounded-full border border-white/60 bg-white/55 px-2 py-2 backdrop-blur-2xl shadow-[0_12px_36px_rgba(17,18,19,0.18)]">
-        {tabs.map((t) => {
+        {TAB_ITEMS.map((t) => {
           const isActive = t.key === activeKey;
           return (
             <button

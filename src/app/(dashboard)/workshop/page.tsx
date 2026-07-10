@@ -88,7 +88,7 @@ function EditableReadyDate({ value, onSave }: { value: string | null; onSave: (i
         onClick={() => { setDraft(toDateInput(value)); setEditing(true); }}
       >
         {value
-          ? new Date(value).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })
+          ? new Date(value).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })
           : <span className="text-neutral-300">—</span>}
       </button>
     );

@@ -41,10 +41,8 @@ export default function StatusMenu({
   const menuRef = useRef<HTMLUListElement>(null);
 
   // SSR-safe portal mount flag.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- intentional SSR-safe portal mount gate; server renders null, client mounts via createPortal
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
-  useEffect(() => { setMounted(true); }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- portal mount flag set once on mount; SSR-safe gate before createPortal
+  useEffect(() => { setMounted(true); }, []); // react-doctor-disable-line react-doctor/rendering-hydration-no-flicker react-doctor/no-initialize-state -- SSR-safe portal gate: server renders null, `mounted` flips after hydration so the listbox portals client-side only; the extra mount render is intentional
 
   // Position the portaled menu flush under the trigger, clamped inside viewport.
   useLayoutEffect(() => {

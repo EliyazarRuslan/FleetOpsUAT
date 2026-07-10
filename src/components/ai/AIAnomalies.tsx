@@ -81,7 +81,7 @@ export default function AIAnomalies() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-neutral-500">{countLabel} anomalies detected</p>
-        <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)}
+        <select aria-label="Filter anomalies by type" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}
           className="px-3 py-1.5 text-sm bg-white border border-neutral-200 rounded-lg">
           <option value="">All Types</option>
           {types.map(t => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}

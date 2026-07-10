@@ -169,7 +169,7 @@ export default function IncentiveSummaryTab() {
                     const isLeader = idx === 0;
                     return (
                       <li
-                        key={`${p.userId ?? p.name}-${idx}`}
+                        key={`${p.userId ?? p.name}`}
                         className="relative overflow-hidden rounded-xl border border-neutral-100 bg-neutral-50/40 px-3 py-2.5"
                       >
                         <div
@@ -215,10 +215,10 @@ export default function IncentiveSummaryTab() {
                 <p className="mt-6 text-sm text-neutral-400">No per-type data.</p>
               ) : (
                 <ul className="mt-4 space-y-3">
-                  {byType.map((t, idx) => {
+                  {byType.map((t) => {
                     const pct = typeMax > 0 ? Math.max(4, (t.total / typeMax) * 100) : 0;
                     return (
-                      <li key={`${t.jobType}-${idx}`}>
+                      <li key={t.jobType}>
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="truncate text-sm font-medium text-neutral-700">
                             {humanizeJobType(t.jobType)}

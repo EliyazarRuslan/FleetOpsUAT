@@ -13,8 +13,34 @@ function makeMessageId(): string {
   return `m-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
-const STORAGE_KEY = 'fleetops:chat-history';
+// Versioned key: bumping the suffix invalidates any older on-disk shape. A
+// missing key (fresh user, or the pre-v1 unversioned key) simply reads as empty.
+const STORAGE_KEY = 'fleetops:chat-history:v1';
 const MAX_HISTORY = 40;
+
+/**
+ * Read persisted history synchronously for a lazy useState initializer.
+ * SSR-safe: returns [] on the server (no window), so the initial client render
+ * matches server HTML — the chat panel is closed on first paint, so messages
+ * never affect hydrated markup.
+ */
+function loadPersistedMessages(): ChatMessage[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Array<Partial<ChatMessage> & { role: ChatMessage['role']; content: string }>;
+    if (!Array.isArray(parsed)) return [];
+    // Back-fill stable ids for legacy persisted messages that lacked them.
+    return parsed.slice(-MAX_HISTORY).map((m) => ({
+      id: m.id ?? makeMessageId(),
+      role: m.role,
+      content: m.content,
+    }));
+  } catch {
+    return [];
+  }
+}
 
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- 4 useStates control unrelated concerns (input, messages, loading, error); each with own update source
 export default function ChatBubble() {
@@ -27,33 +53,13 @@ export default function ChatBubble() {
 
   const toggleOpen = () => setActiveOverlay(open ? null : 'chat');
   const closeChat = () => setActiveOverlay(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // Lazy initializer reads persisted history once, synchronously — no mount
+  // effect, no first-paint flash from an empty→loaded transition.
+  const [messages, setMessages] = useState<ChatMessage[]>(loadPersistedMessages);
   const [input, setInput] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-
-  // Load persisted history
-  useEffect(() => {
-    try {
-      const raw = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
-      if (raw) {
-        const parsed = JSON.parse(raw) as Array<Partial<ChatMessage> & { role: ChatMessage['role']; content: string }>;
-        if (Array.isArray(parsed)) {
-          // Back-fill stable ids for legacy persisted messages that lacked them.
-          const normalized: ChatMessage[] = parsed.slice(-MAX_HISTORY).map((m) => ({
-            id: m.id ?? makeMessageId(),
-            role: m.role,
-            content: m.content,
-          }));
-          // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
-          setMessages(normalized);
-        }
-      }
-    } catch {
-      /* ignore */
-    }
-  }, []);
 
   // Persist
   // react-doctor-disable-next-line react-doctor/no-effect-chain -- syncing messages to localStorage on every change is a legit external-system sync, not derivable
@@ -136,6 +142,7 @@ export default function ChatBubble() {
       {/* Chat panel — bottom sheet on mobile, floating panel at sm+ */}
       {open && (
         <div
+          // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- non-modal floating assistant panel: no backdrop, does not inert or block the page (coordinated via OverlayProvider) and stays interactive behind it; native <dialog> showModal() would trap focus and make the app inert, changing behavior
           role="dialog"
           aria-label="FleetOps assistant"
           className="fixed inset-x-0 bottom-0 z-50 flex h-[80dvh] max-h-[calc(100dvh-4rem)] w-full flex-col overflow-hidden rounded-t-2xl border border-neutral-200 bg-white shadow-2xl sm:inset-x-auto sm:bottom-20 sm:right-5 sm:h-[32rem] sm:max-h-[calc(100dvh-6rem)] sm:w-96 sm:rounded-2xl"

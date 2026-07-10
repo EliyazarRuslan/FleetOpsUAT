@@ -5,10 +5,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
-import RentalEventForm, {
-  buildRentalPayload,
-  useRentalEventForm,
-} from './RentalEventForm';
+import RentalEventForm, { useRentalEventForm } from './RentalEventForm';
+import { buildRentalPayload } from './rentalEventForm.shared';
 
 interface CheckOutResponse {
   success: boolean;

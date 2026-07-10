@@ -4,29 +4,24 @@ import { useState } from 'react';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
+import {
+  FUEL_LEVELS,
+  VOUCHER_TYPES,
+  EMPTY_FORM,
+  type FuelLevel,
+  type VoucherType,
+  type ChecklistState,
+  type RentalEventFormValue,
+} from './rentalEventForm.shared';
 
 /* ----------------------------------------------------------------------------
  * Shared check-out / check-in capture form.
  *
  * Used by both CheckOutModal (Open Rentals) and CheckInModal (Close Rentals).
  * Owns local form state and exposes the assembled payload via `onChange`.
- * The parent owns submission + mutation wiring.
+ * The parent owns submission + mutation wiring. Constants, types, and the
+ * payload builder live in ./rentalEventForm.shared.
  * -------------------------------------------------------------------------- */
-
-export const FUEL_LEVELS = ['Empty', '1/4', '1/2', '3/4', 'Full'] as const;
-export type FuelLevel = (typeof FUEL_LEVELS)[number];
-
-export const VOUCHER_TYPES = ['Fuel', 'Damage', 'Cleaning', 'Late Return', 'Other'] as const;
-export type VoucherType = (typeof VOUCHER_TYPES)[number];
-
-export interface ChecklistState {
-  tyres: boolean;
-  body: boolean;
-  interior: boolean;
-  fuelCap: boolean;
-  spare: boolean;
-  docs: boolean;
-}
 
 const CHECKLIST_ITEMS: { key: keyof ChecklistState; label: string }[] = [
   { key: 'tyres', label: 'Tyres' },
@@ -36,26 +31,6 @@ const CHECKLIST_ITEMS: { key: keyof ChecklistState; label: string }[] = [
   { key: 'spare', label: 'Spare' },
   { key: 'docs', label: 'Documents' },
 ];
-
-export interface RentalEventFormValue {
-  mileage: string;
-  fuelLevel: FuelLevel;
-  checklist: ChecklistState;
-  notes: string;
-  issueVoucher: boolean;
-  voucherType: VoucherType;
-  voucherAmount: string;
-}
-
-export const EMPTY_FORM: RentalEventFormValue = {
-  mileage: '',
-  fuelLevel: 'Full',
-  checklist: { tyres: false, body: false, interior: false, fuelCap: false, spare: false, docs: false },
-  notes: '',
-  issueVoucher: false,
-  voucherType: 'Fuel',
-  voucherAmount: '',
-};
 
 interface RentalEventFormProps {
   value: RentalEventFormValue;
@@ -167,41 +142,4 @@ export function useRentalEventForm() {
   const [value, setValue] = useState<RentalEventFormValue>(EMPTY_FORM);
   const reset = () => setValue(EMPTY_FORM);
   return { value, setValue, reset };
-}
-
-interface RentalEventPayload {
-  vehicleNumber: string;
-  bookingId?: string;
-  mileage?: number;
-  fuelLevel?: string;
-  checklist?: ChecklistState;
-  notes?: string;
-  issueVoucher?: boolean;
-  voucherType?: string;
-  voucherAmount?: number;
-}
-
-/** Build the API payload from the form value, omitting empty optionals. */
-export function buildRentalPayload(
-  vehicleNumber: string,
-  value: RentalEventFormValue,
-  bookingId?: string,
-): RentalEventPayload {
-  const payload: RentalEventPayload = {
-    vehicleNumber,
-    fuelLevel: value.fuelLevel,
-    checklist: value.checklist,
-  };
-  if (bookingId) payload.bookingId = bookingId;
-  const mileageNum = Number.parseInt(value.mileage, 10);
-  if (!Number.isNaN(mileageNum)) payload.mileage = mileageNum;
-  const trimmedNotes = value.notes.trim();
-  if (trimmedNotes) payload.notes = trimmedNotes;
-  if (value.issueVoucher) {
-    payload.issueVoucher = true;
-    payload.voucherType = value.voucherType;
-    const amt = Number.parseFloat(value.voucherAmount);
-    if (!Number.isNaN(amt)) payload.voucherAmount = amt;
-  }
-  return payload;
 }

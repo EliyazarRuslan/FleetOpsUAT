@@ -116,10 +116,10 @@ export default function PhotoUploader({
   return (
     <div>
       <div className="flex items-baseline justify-between">
-        <label className="label-section text-[var(--color-gb-ink-soft)]">
+        <span className="label-section text-[var(--color-gb-ink-soft)]">
           {label}
           {required && <span className="ml-1 text-[var(--color-gb-alert)]">*</span>}
-        </label>
+        </span>
         {hint && <span className="text-[11px] text-neutral-400">{hint}</span>}
       </div>
 

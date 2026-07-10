@@ -128,6 +128,17 @@ export default function DataTable<T extends Record<string, unknown>>({
                     col.className,
                   )}
                   onClick={col.sortable ? () => handleSort(col.key) : undefined}
+                  onKeyDown={
+                    col.sortable
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleSort(col.key);
+                          }
+                        }
+                      : undefined
+                  }
+                  tabIndex={col.sortable ? 0 : undefined}
                 >
                   <span className="inline-flex items-center gap-1">
                     {col.header}
@@ -180,6 +191,18 @@ export default function DataTable<T extends Record<string, unknown>>({
                 <tr
                   key={rowIdx}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (e) => {
+                          if (e.target !== e.currentTarget) return;
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onRowClick(row);
+                          }
+                        }
+                      : undefined
+                  }
+                  tabIndex={onRowClick ? 0 : undefined}
                   className={cn('hover:bg-neutral-50 transition-colors', onRowClick && 'cursor-pointer')}
                 >
                   {columns.map((col) => (

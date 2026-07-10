@@ -284,9 +284,9 @@ export default function WorkshopDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
-                {byVehicle.map((v, i) => (
+                {byVehicle.map((v) => (
                   <tr
-                    key={`${v.vehicleNumber}-${i}`}
+                    key={`${v.vehicleNumber}-${v.repairType}-${v.estimatedReadyAt ?? 'na'}-${v.daysIn}`}
                     className="transition-colors hover:bg-[#FCFAF7]"
                   >
                     <td className="whitespace-nowrap px-5 py-2.5 font-semibold text-charcoal">
@@ -366,9 +366,9 @@ export default function WorkshopDashboard() {
                 <span className="text-[10px] text-neutral-400">{nextJobs.length} planned</span>
               </div>
               <ul className="mt-2 divide-y divide-neutral-100" role="list">
-                {nextJobs.map((n, i) => (
+                {nextJobs.map((n) => (
                   <li
-                    key={`${n.vehicleNumber}-${i}`}
+                    key={`${n.vehicleNumber}-${n.nextWorkshopJob}-${n.estimatedReadyAt ?? 'na'}`}
                     className="flex items-center justify-between gap-3 py-1.5 text-sm"
                   >
                     <span className="min-w-0 truncate">

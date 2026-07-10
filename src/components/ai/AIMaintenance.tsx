@@ -21,6 +21,11 @@ function scoreTone(score: number): StatusTone {
   return 'success';
 }
 
+function getScoreBar(score: number) {
+  const color = score >= 70 ? 'bg-red-500' : score >= 50 ? 'bg-orange-500' : score >= 30 ? 'bg-yellow-500' : 'bg-green-500';
+  return <div className="w-full bg-neutral-200 rounded-full h-2"><div className={`${color} h-2 rounded-full`} style={{ width: `${Math.min(100, score)}%` }} /></div>;
+}
+
 export default function AIMaintenance() {
   const [items, setItems] = useState<MaintenanceItem[] | null>(null);
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- isLoading IS read in render: `if (isLoading && items === null) return <SkeletonTable />` first-load gate
@@ -74,11 +79,6 @@ export default function AIMaintenance() {
       />
     );
   }
-
-  const getScoreBar = (score: number) => {
-    const color = score >= 70 ? 'bg-red-500' : score >= 50 ? 'bg-orange-500' : score >= 30 ? 'bg-yellow-500' : 'bg-green-500';
-    return <div className="w-full bg-neutral-200 rounded-full h-2"><div className={`${color} h-2 rounded-full`} style={{ width: `${Math.min(100, score)}%` }} /></div>;
-  };
 
   return (
     <div className="space-y-4">

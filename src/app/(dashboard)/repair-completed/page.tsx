@@ -59,12 +59,12 @@ function fmtDate(v: unknown): string {
     const ms = Math.round((asNum - 25569) * 86400 * 1000);
     const d = new Date(ms);
     if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+      return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
     }
   }
   const d = new Date(String(v));
   if (Number.isNaN(d.getTime())) return String(v);
-  return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
 }
 
 function Field({ label, value, mono = false }: { label: string; value: unknown; mono?: boolean }) {
@@ -197,7 +197,14 @@ export default function RepairCompletedPage() {
                       <Fragment key={r.id}>
                         <tr
                           className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                          tabIndex={0}
                           onClick={() => setExpandedId(isExpanded ? null : r.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setExpandedId(isExpanded ? null : r.id);
+                            }
+                          }}
                         >
                           <td className="px-4 py-2.5">
                             <span className="flex items-center gap-1.5">

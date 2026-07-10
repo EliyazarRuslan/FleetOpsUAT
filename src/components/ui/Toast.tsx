@@ -87,6 +87,7 @@ function subscribe(fn: ToastListener) {
 }
 
 /** Show a toast notification. Call from any client component. */
+// react-doctor-disable-next-line react-doctor/only-export-components -- `toast` is this module's public imperative API, imported repo-wide alongside the component
 export function toast(
   message: string,
   variant: ToastVariant = 'info',
@@ -169,8 +170,8 @@ export default function ToastContainer() {
 
   useEffect(() => {
     // SSR-safe portal mount flag; subscribe is the external store hookup.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMounted(true);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- portal mount flag set once on mount; SSR-safe gate before createPortal
+    setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate + external-store subscribe: server renders null, `mounted` flips after hydration so createPortal(document.body) is client-only; the same effect subscribes to the module-level toast store
     return subscribe(setItems);
   }, []);
 
