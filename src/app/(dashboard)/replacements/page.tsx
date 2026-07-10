@@ -90,9 +90,10 @@ function s(v: unknown): string { return v != null ? String(v) : ''; }
 // ── Column sorting ───────────────────────────────────────────────────────────
 
 type SortKey =
-  | 'allocation' | 'obuUnit' | 'vehicle' | 'makeModel' | 'ord' | 'status'
+  | 'allocation' | 'obuUnit' | 'vehicle' | 'makeModel' | 'colour' | 'ord' | 'status'
   | 'newRemarks' | 'vepInstall' | 'dateOut' | 'daysOut' | 'dateReadyToReturn'
-  | 'carParkLocation' | 'replacementFor' | 'customer';
+  | 'remarks' | 'carParkLocation' | 'carParkDriver' | 'location'
+  | 'replacementFor' | 'customer';
 
 interface SortState { key: SortKey; dir: 1 | -1 }
 
@@ -146,6 +147,13 @@ function daysOutClass(days: number): string {
   if (days >= 7) return 'text-red-600';
   if (days >= 3) return 'text-amber-600';
   return 'text-neutral-600';
+}
+
+/** Coerce a stored date value to a `yyyy-mm-dd` string for `<input type="date">`. */
+function toDateInputValue(v: string | null): string {
+  if (!v) return '';
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
 }
 
 function EditCell({ value, field, id, onSave }: { value: string; field: string; id: string; onSave: (id: string, key: string, val: string) => void }) {
@@ -227,11 +235,7 @@ function WashVehicleCheckbox({ vehicleNumber }: { vehicleNumber: string }) {
 }
 
 function EditDate({ value, field, id, onSave }: { value: string | null; field: string; id: string; onSave: (id: string, key: string, val: string) => void }) {
-  const toISO = (v: string | null) => {
-    if (!v) return '';
-    const d = new Date(v);
-    return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
-  };
+  const toISO = toDateInputValue;
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (editing) return <input type="date" .../>` branches the JSX
   const [editing, setEditing] = useState(false);
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop on edit-mode entry and Escape
@@ -501,13 +505,17 @@ function ReplacementPoolPageInner() {
     });
   }, [assignVehicle, assignMutation, router]);
 
-  const [sort, setSort] = useState<SortState | null>(null);
+  // Default: Make & Model A→Z within each allocation group. Header clicks
+  // cycle asc → desc → off (off = API order) on any column.
+  const [sort, setSort] = useState<SortState | null>({ key: 'makeModel', dir: 1 });
   // Client-side pagination — keeps the DOM to one page (~50 rows) of heavy
   // 14-cell rows instead of mounting the entire pool at once. Page is reset to
   // 1 from the same handlers that change the result set (search/status/sort), so
   // a narrowed list never strands the user on an out-of-range page — done in the
   // handlers rather than an effect to avoid cascading-render setState-in-effect.
-  const PAGE_SIZE = 50;
+  // 200/page: the pool is ~70 vehicles, so the allocation-grouped table stays a
+  // single page (the bar hides itself) while a pathological pool still paginates.
+  const PAGE_SIZE = 200;
   const [page, setPage] = useState(1);
   const handleSort = useCallback((key: SortKey) => {
     setSort((prev) =>
@@ -543,6 +551,34 @@ function ReplacementPoolPageInner() {
   );
   const goPrev = useCallback(() => setPage((p) => Math.max(1, p - 1)), []);
   const goNext = useCallback(() => setPage((p) => p + 1), []);
+
+  // Allocation groups (lg table) — mirrors GroupedAvailabilityTable's category
+  // bands. Sorting still applies within each group; groups sort by name with
+  // Unallocated last.
+  const UNALLOCATED = 'Unallocated';
+  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(new Set());
+  const groups = useMemo(() => {
+    const map = new Map<string, ReplacementVehicle[]>();
+    for (const v of pageVehicles) {
+      const key = v.allocation?.trim() || UNALLOCATED;
+      const list = map.get(key);
+      if (list) list.push(v);
+      else map.set(key, [v]);
+    }
+    return [...map.entries()].sort(([a], [b]) => {
+      if (a === UNALLOCATED) return 1;
+      if (b === UNALLOCATED) return -1;
+      return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+    });
+  }, [pageVehicles]);
+  const toggleGroup = useCallback((name: string) => {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  }, []);
 
   return (
     <div className="space-y-4 animate-fade-in">
@@ -636,107 +672,133 @@ function ReplacementPoolPageInner() {
         />
       ) : (
         <div className="card overflow-hidden">
-          {/* Full table — lg+ · gold list-page header band */}
+          {/* Full table — lg+ · gold list-page header band · allocation group bands.
+              Sheet-order columns trimmed to fit without horizontal scroll: OBU,
+              Colour (merged into Make & Model), New Remarks, VEP Install, Based on
+              Driver and Location live in the expanded row detail below instead.
+              Allocation lives in the group band. ("Parking" has no DB column yet.) */}
           <div className="crm-list-table hidden lg:block">
             <table className="w-full text-xs table-fixed">
               <thead>
                 <tr className="border-b border-neutral-200">
                   {assignVehicle && <th className="px-3 py-2.5 w-10"><span className="sr-only">Assign</span></th>}
-                  {/* Column set mirrors "Replacement Pool" sheet A–P (L is blank in the sheet). */}
-                  <SortableTh label="Allocation" sortKey="allocation" sort={sort} onSort={handleSort} className="text-left w-20" />
-                  <SortableTh label="OBU" sortKey="obuUnit" sort={sort} onSort={handleSort} className="text-left w-20" />
                   <SortableTh label="Vehicle" sortKey="vehicle" sort={sort} onSort={handleSort} className="text-left w-24" />
-                  <SortableTh label="Make & Model" sortKey="makeModel" sort={sort} onSort={handleSort} className="text-left w-32" />
-                  <SortableTh label="ORD" sortKey="ord" sort={sort} onSort={handleSort} className="text-left w-16" />
+                  <SortableTh label="Make & Model" sortKey="makeModel" sort={sort} onSort={handleSort} className="text-left w-44" />
+                  <SortableTh label="ORD" sortKey="ord" sort={sort} onSort={handleSort} className="text-left w-20" />
                   <SortableTh label="Status" sortKey="status" sort={sort} onSort={handleSort} className="text-left w-36" />
-                  <SortableTh label="New Remarks" sortKey="newRemarks" sort={sort} onSort={handleSort} className="text-left w-28" />
-                  <SortableTh label="VEP" sortKey="vepInstall" sort={sort} onSort={handleSort} className="text-left w-16" />
                   <SortableTh label="Date Out" sortKey="dateOut" sort={sort} onSort={handleSort} className="text-left w-24" />
-                  <SortableTh label="Days" sortKey="daysOut" sort={sort} onSort={handleSort} className="text-right w-16" />
+                  <SortableTh label="Days Out" sortKey="daysOut" sort={sort} onSort={handleSort} className="text-right w-16" />
                   <SortableTh label="Ready to Return" sortKey="dateReadyToReturn" sort={sort} onSort={handleSort} className="text-left w-24" />
+                  <SortableTh label="Remarks" sortKey="remarks" sort={sort} onSort={handleSort} className="text-left w-40" />
                   <SortableTh label="Car Park" sortKey="carParkLocation" sort={sort} onSort={handleSort} className="text-left w-24" />
                   <SortableTh label="Replacement For" sortKey="replacementFor" sort={sort} onSort={handleSort} className="text-left w-28" />
                   <SortableTh label="Customer" sortKey="customer" sort={sort} onSort={handleSort} className="text-left w-28" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
-                {pageVehicles.map((v) => {
-                  const isExpanded = expandedId === v.id;
-                  return (
-                    <Fragment key={v.id}>
-                      <tr
-                        className={`cursor-pointer transition-colors ${STATUS_ROW[v.status] ?? ''} ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
-                        onClick={() => setExpandedId(isExpanded ? null : v.id)}
-                      >
-                        {assignVehicle && (
-                          <td className="px-3 py-2.5 text-center align-middle" onClick={(e) => e.stopPropagation()}>
-                            {!v.replacementFor ? (
-                              <button
-                                type="button"
-                                onClick={() => handleAssign(v.id)}
-                                className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center"
-                                title={`Assign ${assignVehicle} to ${v.vehicle}`}
-                              >
-                                {assignMutation.isPending && assignMutation.variables?.id === v.id ? (
-                                  <Spinner size="sm" className="size-3" />
-                                ) : null}
-                              </button>
-                            ) : (
-                              <span className="text-xs text-neutral-400" title={`Already assigned to ${v.replacementFor}`}>
-                                <svg className="size-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
-                              </span>
-                            )}
-                          </td>
-                        )}
-                        <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.allocation) || '—'}</td>
-                        <td className="px-3 py-2.5 text-neutral-500 truncate" title={s(v.obuUnit)}>{s(v.obuUnit) || '—'}</td>
-                        <td className="px-3 py-2.5">
-                          <span className="flex items-center gap-1.5 min-w-0">
-                            <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                            <span className="font-bold text-charcoal truncate">{v.vehicle}</span>
-                          </span>
-                        </td>
-                        <td className="px-3 py-2.5 text-neutral-600 truncate" title={s(v.makeModel)}>{s(v.makeModel) || '—'}</td>
-                        <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.ord ? formatDate(v.ord) : '—'}</td>
-                        <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
-                          <select
-                            value={v.status}
-                            onChange={(e) => handleSave(v.id, 'status', e.target.value)}
-                            className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}
+                {groups.map(([groupName, groupRows]) => (
+                  <Fragment key={groupName}>
+                    <tr>
+                      <td colSpan={assignVehicle ? 12 : 11} className="p-0">
+                        <button
+                          type="button"
+                          onClick={() => toggleGroup(groupName)}
+                          aria-expanded={!collapsedGroups.has(groupName)}
+                          className="interactive flex w-full items-center gap-3 bg-[var(--color-charcoal)] px-4 py-2.5 text-left"
+                        >
+                          <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">{groupName}</span>
+                          <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{groupRows.length}</span>
+                          <svg
+                            className={`ml-auto size-3 text-neutral-500 transition-transform ${collapsedGroups.has(groupName) ? '' : 'rotate-90'}`}
+                            fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden
                           >
-                            {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
-                          </select>
-                        </td>
-                        <td className="px-3 py-2.5 text-neutral-500 truncate" title={s(v.newRemarks)}>{s(v.newRemarks) || '—'}</td>
-                        <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.vepInstall) || '—'}</td>
-                        <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={handleSave} />
-                        </td>
-                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                          {v.daysOut != null ? (
-                            <span className={`font-semibold ${daysOutClass(v.daysOut)}`}>
-                              {v.daysOut}d
-                            </span>
-                          ) : '—'}
-                        </td>
-                        <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.dateReadyToReturn ? formatDate(v.dateReadyToReturn) : '—'}</td>
-                        <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.carParkLocation) || '—'}</td>
-                        <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
-                          <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} />
-                        </td>
-                        <td className="px-3 py-2.5 text-neutral-600 truncate" title={s(v.customer)}>{s(v.customer) || '—'}</td>
-                      </tr>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                          </svg>
+                        </button>
+                      </td>
+                    </tr>
+                    {!collapsedGroups.has(groupName) && groupRows.map((v) => {
+                      const isExpanded = expandedId === v.id;
+                      return (
+                        <Fragment key={v.id}>
+                          <tr
+                            className={`cursor-pointer transition-colors ${STATUS_ROW[v.status] ?? ''} ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                            onClick={() => setExpandedId(isExpanded ? null : v.id)}
+                          >
+                            {assignVehicle && (
+                              <td className="px-3 py-2.5 text-center align-middle" onClick={(e) => e.stopPropagation()}>
+                                {!v.replacementFor ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAssign(v.id)}
+                                    className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center"
+                                    title={`Assign ${assignVehicle} to ${v.vehicle}`}
+                                  >
+                                    {assignMutation.isPending && assignMutation.variables?.id === v.id ? (
+                                      <Spinner size="sm" className="size-3" />
+                                    ) : null}
+                                  </button>
+                                ) : (
+                                  <span className="text-xs text-neutral-400" title={`Already assigned to ${v.replacementFor}`}>
+                                    <svg className="size-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+                                  </span>
+                                )}
+                              </td>
+                            )}
+                            <td className="px-3 py-2.5">
+                              <span className="flex items-center gap-1.5 min-w-0">
+                                <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                                <span className="font-bold text-charcoal truncate">{v.vehicle}</span>
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 min-w-0" title={`${s(v.makeModel)}${v.colour ? ` · ${s(v.colour)}` : ''}`}>
+                              <span className="block truncate text-neutral-600">{s(v.makeModel) || '—'}</span>
+                              {v.colour && <span className="block truncate text-[11px] text-neutral-400">{s(v.colour)}</span>}
+                            </td>
+                            <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.ord ? formatDate(v.ord) : '—'}</td>
+                            <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                              <select
+                                aria-label={`Status for ${v.vehicle}`}
+                                value={v.status}
+                                onChange={(e) => handleSave(v.id, 'status', e.target.value)}
+                                className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}
+                              >
+                                {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
+                              </select>
+                            </td>
+                            <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                              <EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={handleSave} />
+                            </td>
+                            <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                              {v.daysOut != null ? (
+                                <span className={`font-semibold ${daysOutClass(v.daysOut)}`}>
+                                  {v.daysOut}d
+                                </span>
+                              ) : '—'}
+                            </td>
+                            <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.dateReadyToReturn ? formatDate(v.dateReadyToReturn) : '—'}</td>
+                            <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
+                              <EditCell value={s(v.remarks)} field="remarks" id={v.id} onSave={handleSave} />
+                            </td>
+                            <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.carParkLocation) || '—'}</td>
+                            <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
+                              <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} />
+                            </td>
+                            <td className="px-3 py-2.5 text-neutral-600 truncate" title={s(v.customer)}>{s(v.customer) || '—'}</td>
+                          </tr>
 
-                      {isExpanded && (
-                        <tr>
-                          <td colSpan={assignVehicle ? 15 : 14} className="p-0" onClick={(e) => e.stopPropagation()}>
-                            <ExpandedDetail v={v} onSave={handleSave} />
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
+                          {isExpanded && (
+                            <tr>
+                              <td colSpan={assignVehicle ? 12 : 11} className="p-0" onClick={(e) => e.stopPropagation()}>
+                                <ExpandedDetail v={v} onSave={handleSave} />
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </Fragment>
+                ))}
               </tbody>
             </table>
           </div>
@@ -790,6 +852,7 @@ function ReplacementPoolPageInner() {
                         </td>
                         <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                           <select
+                            aria-label={`Status for ${v.vehicle}`}
                             value={v.status}
                             onChange={(e) => handleSave(v.id, 'status', e.target.value)}
                             className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}
