@@ -38,6 +38,8 @@ const prefillSchema = z
     breakdownDetails: z.string().max(4000),
     remarks: z.string().max(4000),
     replacementNeeded: z.boolean().nullable(),
+    // Optional for backwards compat with clients that predate the field.
+    replacementVehicle: z.string().max(20).optional().default(''),
     workshop: z.string().max(255),
     accidentTo: z.string().max(255),
     towingVendor: z.string().max(255),
