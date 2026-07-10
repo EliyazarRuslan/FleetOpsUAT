@@ -1,0 +1,246 @@
+/**
+ * Vehicle Availability workbook importer (Data Load → Vehicle Availability).
+ *
+ * Fixed-contract parser for the ops workbook ("Availability As Of 2024.xlsx"):
+ * 3 sheets → 3 source_tab buckets, FULL REPLACE per tab (DELETE by source_tab,
+ * then INSERT every parsed row) — same semantics as
+ * scripts/import-vehicle-availability-from-sheet.ts, which this mirrors.
+ *
+ *   'Available  ST  TD  Workshop' → AVAILABLE
+ *   'LOUST'                       → LOUST
+ *   'Long Term '                  → LONG_TERM
+ * (Sheet names carry double/trailing spaces — they are exact.)
+ *
+ * Stateless: preview and commit both re-parse the uploaded buffer.
+ */
+
+import * as XLSX from 'xlsx';
+import { getPool, sql } from '@/lib/db';
+import type { FixedUploadPreview, FixedUploadCommitResult } from './fixedUploadTypes';
+
+// ---- coercion (mirrors the seeding script) ---------------------------------
+const isNA = (v: unknown) => {
+  if (v == null) return true;
+  const s = String(v).trim().toLowerCase();
+  return s === '' || s === '#n/a' || s === '#na' || s === '#ref!' || s === '#value!' || s === '#div/0!';
+};
+const clean = (v: unknown) => (isNA(v) ? null : String(v).trim());
+const cleanNum = (v: unknown) => (isNA(v) ? null : String(v).replace(/,/g, '').trim());
+
+/** Excel date serial → "yyyy-mm-dd" (serial 25569 = 1970-01-01, UTC math → no TZ drift). */
+function serialToISO(serial: number): string {
+  const d = new Date(Math.round((serial - 25569) * 86_400_000));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
+function toDateText(v: unknown): string | null {
+  if (isNA(v)) return null;
+  if (typeof v === 'number') return serialToISO(v);
+  return String(v).trim();
+}
+
+function toDateTimeText(v: unknown): string | null {
+  if (isNA(v)) return null;
+  if (typeof v === 'number') {
+    const iso = serialToISO(Math.floor(v));
+    const frac = v - Math.floor(v);
+    if (frac > 1e-6) {
+      const mins = Math.round(frac * 1440);
+      return `${iso} ${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+    }
+    return iso;
+  }
+  return String(v).trim();
+}
+
+function toAge(v: unknown): string | null {
+  if (isNA(v)) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? String(Math.round(n * 10) / 10) : String(v).trim();
+}
+
+// ---- tab specs (column indices are contract-fixed) -------------------------
+type Coerce = (v: unknown) => string | null;
+interface TabSpec {
+  sheet: string;
+  sourceTab: 'AVAILABLE' | 'LOUST' | 'LONG_TERM';
+  plateIdx: number;
+  skipRow?: (r: unknown[]) => boolean;
+  fields: Record<string, { idx: number; coerce: Coerce }>;
+}
+
+const TABS: TabSpec[] = [
+  {
+    sheet: 'Available  ST  TD  Workshop',
+    sourceTab: 'AVAILABLE',
+    plateIdx: 2,
+    fields: {
+      category: { idx: 0, coerce: clean },
+      obu_unit: { idx: 1, coerce: clean },
+      make_model: { idx: 3, coerce: clean },
+      colour: { idx: 4, coerce: clean },
+      ord_date: { idx: 5, coerce: toDateText },
+      status: { idx: 6, coerce: clean },
+      age_years: { idx: 7, coerce: toAge },
+      mileage: { idx: 8, coerce: cleanNum },
+      contract_end_date: { idx: 9, coerce: toDateText },
+      vep_install: { idx: 10, coerce: toDateText },
+      date_out: { idx: 11, coerce: toDateText },
+      days_out: { idx: 12, coerce: cleanNum },
+      date_ready_to_return: { idx: 13, coerce: toDateText },
+      remarks: { idx: 15, coerce: clean },
+      cartrack: { idx: 16, coerce: clean },
+      car_park_location: { idx: 17, coerce: clean },
+      in_car_camera: { idx: 19, coerce: clean },
+      ownership: { idx: 20, coerce: clean },
+      location: { idx: 22, coerce: clean },
+      replacement_info: { idx: 23, coerce: clean },
+      le: { idx: 24, coerce: clean },
+      customer: { idx: 25, coerce: clean },
+      reservation_date: { idx: 26, coerce: toDateText },
+      test_drive_datetime: { idx: 27, coerce: toDateTimeText },
+      roll_out_date: { idx: 28, coerce: toDateText },
+      rental_period_st: { idx: 29, coerce: clean },
+      rental_period_lt: { idx: 30, coerce: clean },
+    },
+  },
+  {
+    sheet: 'LOUST',
+    sourceTab: 'LOUST',
+    plateIdx: 2,
+    skipRow: (r) => /^\*/.test(clean(r[0]) ?? ''),
+    fields: {
+      category: { idx: 0, coerce: clean },
+      obu_unit: { idx: 1, coerce: clean },
+      make_model: { idx: 3, coerce: clean },
+      colour: { idx: 4, coerce: clean },
+      ord_date: { idx: 5, coerce: toDateText },
+      status: { idx: 6, coerce: clean },
+      vep_install: { idx: 7, coerce: toDateText },
+      contract_end_date: { idx: 8, coerce: toDateText },
+      date_out: { idx: 9, coerce: toDateText },
+      days_out: { idx: 10, coerce: cleanNum },
+      date_ready_to_return: { idx: 11, coerce: toDateText },
+      remarks: { idx: 13, coerce: clean },
+    },
+  },
+  {
+    sheet: 'Long Term ',
+    sourceTab: 'LONG_TERM',
+    plateIdx: 1,
+    fields: {
+      obu_unit: { idx: 0, coerce: clean },
+      make_model: { idx: 2, coerce: clean },
+      colour: { idx: 3, coerce: clean },
+      ord_date: { idx: 4, coerce: toDateText },
+      status: { idx: 5, coerce: clean },
+      date_out: { idx: 6, coerce: toDateText },
+      company: { idx: 7, coerce: clean },
+      sales: { idx: 8, coerce: clean },
+      contract_end_date: { idx: 9, coerce: toDateText },
+    },
+  },
+];
+
+// Sizes mirror the fc_vehicle_availability DDL.
+const COL_SIZE: Record<string, number> = {
+  category: 60, obu_unit: 50, make_model: 255, colour: 50, ord_date: 20,
+  status: 60, age_years: 20, mileage: 120, contract_end_date: 20, vep_install: 60,
+  date_out: 20, days_out: 20, date_ready_to_return: 30, remarks: sql.MAX,
+  cartrack: 60, car_park_location: 120, in_car_camera: 60, ownership: 120,
+  location: 120, replacement_info: 400, le: 60, customer: 255,
+  reservation_date: 40, test_drive_datetime: 60, roll_out_date: 40,
+  rental_period_st: 120, rental_period_lt: 120, company: 255, sales: 100,
+};
+const DATA_COLS = Object.keys(COL_SIZE);
+
+interface ParsedRow { plate: string; values: Record<string, string | null> }
+interface ParsedTab { spec: TabSpec; rows: ParsedRow[]; skipped: number }
+
+function parseWorkbook(buffer: Buffer): ParsedTab[] {
+  const wb = XLSX.read(buffer, { raw: true });
+  return TABS.map((spec) => {
+    const ws = wb.Sheets[spec.sheet];
+    if (!ws) {
+      throw new Error(
+        `Sheet "${spec.sheet}" not found. Sheets in file: ${wb.SheetNames.map((n) => `"${n}"`).join(', ')}`,
+      );
+    }
+    const raw: unknown[][] = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+    const rows: ParsedRow[] = [];
+    let skipped = 0;
+    for (const r of raw.slice(1)) { // index 0 = header row
+      const plate = clean(r?.[spec.plateIdx])?.toUpperCase() ?? null;
+      if (!plate || (spec.skipRow && spec.skipRow(r))) {
+        skipped++;
+        continue;
+      }
+      const values: Record<string, string | null> = {};
+      for (const [db, f] of Object.entries(spec.fields)) values[db] = f.coerce(r[f.idx]);
+      rows.push({ plate, values });
+    }
+    return { spec, rows, skipped };
+  });
+}
+
+export async function previewVehicleAvailabilityUpload(buffer: Buffer): Promise<FixedUploadPreview> {
+  const parsed = parseWorkbook(buffer);
+  const first = parsed[0];
+  return {
+    tabs: parsed.map((p) => ({
+      name: `${p.spec.sourceTab} ("${p.spec.sheet}")`,
+      rows: p.rows.length,
+      skipped: p.skipped,
+      detail: 'Full replace — existing rows in this tab are removed first',
+    })),
+    totalRows: parsed.reduce((n, p) => n + p.rows.length, 0),
+    sample: {
+      headers: ['Vehicle No', 'Category', 'Make & Model', 'Status', 'Customer'],
+      rows: first.rows
+        .slice(0, 8)
+        .map((r) => [
+          r.plate,
+          r.values.category ?? '',
+          r.values.make_model ?? '',
+          r.values.status ?? '',
+          r.values.customer ?? '',
+        ]),
+    },
+  };
+}
+
+export async function commitVehicleAvailabilityUpload(buffer: Buffer): Promise<FixedUploadCommitResult> {
+  const parsed = parseWorkbook(buffer);
+  const pool = await getPool();
+
+  const results: FixedUploadCommitResult['results'] = [];
+  const errors: string[] = [];
+
+  const insertSql = `
+    INSERT INTO fc_vehicle_availability (source_tab, vehicle_no, ${DATA_COLS.join(', ')})
+    VALUES (@source_tab, @vehicle_no, ${DATA_COLS.map((c) => `@${c}`).join(', ')})
+  `;
+
+  for (const p of parsed) {
+    await pool.request()
+      .input('t', sql.NVarChar(20), p.spec.sourceTab)
+      .query('DELETE FROM fc_vehicle_availability WHERE source_tab = @t');
+
+    let inserted = 0;
+    for (const row of p.rows) {
+      try {
+        const req = pool.request();
+        req.input('source_tab', sql.NVarChar(20), p.spec.sourceTab);
+        req.input('vehicle_no', sql.NVarChar(20), row.plate);
+        for (const c of DATA_COLS) req.input(c, sql.NVarChar(COL_SIZE[c]), row.values[c] ?? null);
+        await req.query(insertSql);
+        inserted++;
+      } catch (err) {
+        errors.push(`[${p.spec.sourceTab}] ${row.plate}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+    results.push({ label: `${p.spec.sourceTab} loaded`, value: inserted, tone: 'success' });
+  }
+
+  return { results, errors };
+}
