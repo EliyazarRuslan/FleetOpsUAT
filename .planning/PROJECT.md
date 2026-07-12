@@ -12,6 +12,8 @@ Every approval-bearing action in FleetOps flows through one transactional, audit
 
 ### Validated
 
+- ✓ GB_BILL projector runs inside the engine transaction (`onBillApproved`/`onBillRejected` accept injected `sql.Request`) — Phase 1
+- ✓ Engine test suite: `decide()` transitions, `canActOnInstance` precedence, `startInstance` race recovery, projector rollback atomicity (35 tests) — Phase 1
 - ✓ Object-agnostic workflow engine (process/step graph, `fc_workflow_*` tables, UPDLOCK transactions, idempotent `startInstance`) — existing
 - ✓ Immutable audit trail via `fc_workflow_actions` — existing
 - ✓ 5-rule permission resolution (`canActOnInstance`: super_admin, pinned assignee, PERSON, ROLE, GROUP + delegates) — existing
@@ -22,8 +24,6 @@ Every approval-bearing action in FleetOps flows through one transactional, audit
 
 ### Active
 
-- [ ] GB_BILL projector runs inside the engine transaction (fix `onBillApproved`/`onBillRejected` own-pool bug)
-- [ ] Engine test suite: `decide()` transitions, `canActOnInstance` precedence, `startInstance` race recovery, projector rollback atomicity
 - [ ] SLA timers on steps (`sla_minutes`, `due_at`) with overdue auto-escalation (`escalate_to_ref`) + audit rows
 - [ ] Socket.IO notifications on `startInstance`/`reassign`/escalation (server exists at `src/server/socket.ts`, unused by workflow)
 - [ ] GB_INCENT: 2-step incentive payout workflow (verify group → finance role), routes migrated onto engine
@@ -86,4 +86,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-07-12 after initialization*
+*Last updated: 2026-07-12 after Phase 1 (Engine Integrity) completion*
