@@ -21,6 +21,7 @@
 
 import * as XLSX from 'xlsx';
 import { getPool, sql } from '@/lib/db';
+import { loadCceNormalizer, loadSalesmanNormalizer, type NameNormalizer } from './nameNormalization';
 
 export type TargetFieldType = 'text' | 'date' | 'yesno' | 'number';
 
@@ -159,6 +160,24 @@ function coerce(type: TargetFieldType, value: unknown): string | null {
     default:
       return s(value);
   }
+}
+
+
+// ── Roster name standardization ─────────────────────────────────────────────
+// CCE / Backup CCE / Salesman cells arrive decorated and inconsistently cased
+// ("Effendy-YJ", "Rick-ST/AIG", "JacksonTayJK"); imports standardize them to
+// the fc_cce_users / fc_salespersons canonical spellings. Unmatched values
+// pass through verbatim.
+const PEOPLE_FIELDS: Array<{ key: string; roster: 'cce' | 'salesman' }> = [
+  { key: 'cce_customer', roster: 'cce' },
+  { key: 'backup_cce', roster: 'cce' },
+  { key: 'salesman', roster: 'salesman' },
+];
+
+async function loadNormalizers(): Promise<{ cce: NameNormalizer; salesman: NameNormalizer }> {
+  const pool = await getPool();
+  const [cce, salesman] = await Promise.all([loadCceNormalizer(pool), loadSalesmanNormalizer(pool)]);
+  return { cce, salesman };
 }
 
 // ── Header fuzzy matching ──────────────────────────────────────────────────
@@ -348,11 +367,28 @@ export async function previewUpload(buffer: Buffer): Promise<PreviewResult> {
     else newCount++;
   }
 
+  // Standardize people names in the sample so the preview shows what will be
+  // imported (headers whose suggested target is a CCE/salesman field).
+  const normalizers = await loadNormalizers();
+  const peopleHeaderRoster: Record<string, 'cce' | 'salesman'> = {};
+  for (const [header, key] of Object.entries(suggestedMapping)) {
+    const pf = PEOPLE_FIELDS.find((f) => f.key === key);
+    if (pf) peopleHeaderRoster[header] = pf.roster;
+  }
+  const sampleRows = rows.slice(0, SAMPLE_ROW_COUNT).map((row) => {
+    const out: Record<string, unknown> = { ...row };
+    for (const [header, roster] of Object.entries(peopleHeaderRoster)) {
+      const v = row[header];
+      if (typeof v === 'string' && v.trim()) out[header] = normalizers[roster](v);
+    }
+    return out;
+  });
+
   return {
     headers,
     suggestedMapping,
     targetFields: TARGET_FIELDS,
-    sampleRows: rows.slice(0, SAMPLE_ROW_COUNT),
+    sampleRows,
     totalRows: rows.length,
     newCount,
     updateCount,
@@ -393,6 +429,8 @@ export interface CommitResult {
   skipped: number;
   errors: string[];
   syncedVehicles: number;
+  /** People-name cells standardized to roster spellings during this import. */
+  normalizedNames: number;
 }
 
 /**
@@ -435,14 +473,17 @@ export async function commitUpload(
       skipped: rows.length,
       errors: ['Mapping must include a Vehicle No column.'],
       syncedVehicles: 0,
+      normalizedNames: 0,
     };
   }
 
   const pool = await getPool();
+  const normalizers = await loadNormalizers();
   let created = 0;
   let updated = 0;
   let skipped = 0;
   let syncedVehicles = 0;
+  let normalizedNames = 0;
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
@@ -465,6 +506,18 @@ export async function commitUpload(
     }
     record.vehicle_no = plate;
 
+    // Standardize CCE / Backup CCE / Salesman to roster spellings.
+    for (const pf of PEOPLE_FIELDS) {
+      const before = record[pf.key];
+      if (before) {
+        const after = normalizers[pf.roster](before);
+        if (after !== before) {
+          record[pf.key] = after;
+          normalizedNames++;
+        }
+      }
+    }
+
     try {
       const action = await upsertRow(pool, plate, record, pairs);
       if (action === 'INSERT') created++;
@@ -482,7 +535,7 @@ export async function commitUpload(
     }
   }
 
-  return { created, updated, skipped, errors, syncedVehicles };
+  return { created, updated, skipped, errors, syncedVehicles, normalizedNames };
 }
 
 /**
