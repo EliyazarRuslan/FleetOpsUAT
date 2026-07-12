@@ -7,9 +7,10 @@ import { getReadPool, sql } from '@/lib/db';
  *
  * Given a customer name or source vehicle number (`?q=`), returns the chain of
  * replacement vehicles ever assigned to cover each of that customer's fleet
- * vehicles, ordered chronologically. Timestamps come from fc_audit_log entries
- * on replacement_for field; currently-assigned pool rows with no audit trail
- * are included as legacy fallbacks using date_out.
+ * vehicles, ordered chronologically. fc_replacement_events is the system of
+ * record (one row per hop: assigned/released timestamps, actor, reason, the
+ * cover each hop replaced); rows backfilled from the audit log carry no
+ * reason and legacy rows no actor.
  */
 
 interface ReplacementEvent {
@@ -18,6 +19,10 @@ interface ReplacementEvent {
   makeModel: string | null;
   poolStatus: string | null;
   reason: string | null;
+  /** The previous cover this hop took over from (swap), if any. */
+  replacedVehicle: string | null;
+  source: string | null;
+  releasedStatus: string | null;
   assignedAt: string | null;
   assignedBy: string | null;
   releasedAt: string | null;
@@ -70,74 +75,36 @@ export async function GET(request: NextRequest) {
 
     const sourceVehicleNos = sources.map((s) => s.vehicle_no);
 
-    // Step 2: Collect audit-based replacement events for these source vehicles.
-    const auditReq = pool.request();
-    const sourceParams = sourceVehicleNos.map((v, i) => {
+    // Step 2: Read the replacement chain from fc_replacement_events (system of
+    // record — includes swap hops, reasons, actors). Pool metadata joined by
+    // covering vehicle plate for model/status display.
+    const evReq = pool.request();
+    const evParams = sourceVehicleNos.map((v, i) => {
       const p = `v${i}`;
-      auditReq.input(p, sql.NVarChar(50), v);
+      evReq.input(p, sql.NVarChar(50), v);
       return `@${p}`;
     }).join(',');
 
-    const auditResult = await auditReq.query(`
+    const eventsResult = await evReq.query(`
       SELECT
-        al.record_id AS pool_id,
-        al.new_value AS source_vehicle,
-        al.created_at AS assigned_at,
-        al.user_name AS assigned_by,
-        rp.vehicle AS pool_vehicle,
+        e.id AS event_id,
+        e.root_vehicle AS source_vehicle,
+        e.covering_vehicle AS pool_vehicle,
+        e.replaced_vehicle,
+        e.reason,
+        e.source,
+        e.assigned_at,
+        e.assigned_by,
+        e.released_at,
+        e.released_by,
+        e.released_status,
         rp.make_model,
         rp.status AS pool_status,
-        rp.replacement_for AS pool_current_for,
-        rp.replacement_reason AS reason,
-        (
-          SELECT TOP 1 al2.created_at
-          FROM fc_audit_log al2
-          WHERE al2.record_table = 'fc_replacement_pool'
-            AND al2.field_name = 'replacement_for'
-            AND al2.record_id = al.record_id
-            AND al2.created_at > al.created_at
-          ORDER BY al2.created_at ASC
-        ) AS released_at
-      FROM fc_audit_log al
-      INNER JOIN fc_replacement_pool rp ON rp.id = al.record_id
-      WHERE al.record_table = 'fc_replacement_pool'
-        AND al.field_name = 'replacement_for'
-        AND al.new_value IN (${sourceParams})
-        AND al.new_value IS NOT NULL
-        AND al.new_value <> ''
-      ORDER BY al.new_value, al.created_at ASC
-    `);
-
-    // Step 3: Include currently-assigned pool rows that never had an audit row
-    // (legacy data imported before audit rollout).
-    const legacyReq = pool.request();
-    const legacyParams = sourceVehicleNos.map((v, i) => {
-      const p = `lv${i}`;
-      legacyReq.input(p, sql.NVarChar(50), v);
-      return `@${p}`;
-    }).join(',');
-
-    const legacyResult = await legacyReq.query(`
-      SELECT
-        rp.id AS pool_id,
-        rp.replacement_for AS source_vehicle,
-        rp.date_out AS assigned_at,
-        NULL AS assigned_by,
-        rp.vehicle AS pool_vehicle,
-        rp.make_model,
-        rp.status AS pool_status,
-        rp.replacement_for AS pool_current_for,
-        rp.replacement_reason AS reason,
-        NULL AS released_at
-      FROM fc_replacement_pool rp
-      WHERE rp.replacement_for IN (${legacyParams})
-        AND NOT EXISTS (
-          SELECT 1 FROM fc_audit_log al
-          WHERE al.record_table = 'fc_replacement_pool'
-            AND al.field_name = 'replacement_for'
-            AND al.record_id = rp.id
-            AND al.new_value = rp.replacement_for
-        )
+        rp.replacement_for AS pool_current_for
+      FROM fc_replacement_events e
+      LEFT JOIN fc_replacement_pool rp ON UPPER(rp.vehicle) = e.covering_vehicle
+      WHERE e.root_vehicle IN (${evParams})
+      ORDER BY e.root_vehicle, e.assigned_at ASC
     `);
 
     // Merge into chains keyed by source vehicle.
@@ -154,16 +121,19 @@ export async function GET(request: NextRequest) {
     );
 
     type Row = {
-      pool_id: string;
+      event_id: number;
       source_vehicle: string;
       pool_vehicle: string | null;
-      make_model: string | null;
-      pool_status: string | null;
-      pool_current_for: string | null;
+      replaced_vehicle: string | null;
       reason: string | null;
+      source: string | null;
       assigned_at: Date | string | null;
       assigned_by: string | null;
       released_at: Date | string | null;
+      released_status: string | null;
+      make_model: string | null;
+      pool_status: string | null;
+      pool_current_for: string | null;
     };
 
     const toIso = (v: Date | string | null): string | null => {
@@ -172,37 +142,26 @@ export async function GET(request: NextRequest) {
       return isNaN(d.getTime()) ? null : d.toISOString();
     };
 
-    for (const r of auditResult.recordset as Row[]) {
-      const chain = chainMap[r.source_vehicle];
+    for (const r of eventsResult.recordset as Row[]) {
+      // root_vehicle is stored uppercase; source list preserves fleet casing.
+      const chain =
+        chainMap[r.source_vehicle] ??
+        Object.values(chainMap).find((c) => c.sourceVehicle.toUpperCase() === r.source_vehicle);
       if (!chain) continue;
       chain.replacements.push({
-        poolId: r.pool_id,
+        poolId: String(r.event_id),
         poolVehicle: r.pool_vehicle,
         makeModel: r.make_model,
         poolStatus: r.pool_status,
         reason: r.reason,
+        replacedVehicle: r.replaced_vehicle,
+        source: r.source,
+        releasedStatus: r.released_status,
         assignedAt: toIso(r.assigned_at),
         assignedBy: r.assigned_by,
         releasedAt: toIso(r.released_at),
-        isActive: r.pool_current_for === r.source_vehicle,
-        isLegacy: false,
-      });
-    }
-
-    for (const r of legacyResult.recordset as Row[]) {
-      const chain = chainMap[r.source_vehicle];
-      if (!chain) continue;
-      chain.replacements.push({
-        poolId: r.pool_id,
-        poolVehicle: r.pool_vehicle,
-        makeModel: r.make_model,
-        poolStatus: r.pool_status,
-        reason: r.reason,
-        assignedAt: toIso(r.assigned_at),
-        assignedBy: r.assigned_by,
-        releasedAt: null,
-        isActive: true,
-        isLegacy: true,
+        isActive: r.released_at == null,
+        isLegacy: r.assigned_by == null,
       });
     }
 

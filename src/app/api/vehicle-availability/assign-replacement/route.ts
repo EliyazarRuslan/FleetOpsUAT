@@ -5,6 +5,13 @@ import { getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
+import {
+  resolveRootVehicle,
+  getActiveCover,
+  releasePreviousCover,
+  releaseOtherCovers,
+  recordAssignment,
+} from '@/server/replacements/chain';
 
 /**
  * POST /api/vehicle-availability/assign-replacement
@@ -26,6 +33,9 @@ import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 const bodySchema = z.object({
   id: z.number().int().positive(),
   replacementFor: z.string().trim().min(1).max(20),
+  /** Chain controls: why this hop happened + status for a released previous cover. */
+  swapReason: z.string().trim().max(200).optional(),
+  releasedStatus: z.string().trim().max(50).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -37,10 +47,16 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: 'Invalid body' }, { status: 400 });
     }
-    const { id } = parsed.data;
-    const replacementFor = parsed.data.replacementFor.toUpperCase();
+    const { id, swapReason, releasedStatus } = parsed.data;
+    const requestedFor = parsed.data.replacementFor.toUpperCase();
 
     const pool = await getPool();
+
+    // Resolve the ROOT contract vehicle (the target may itself be a covering
+    // vehicle) and auto-release the previous cover — one CCE action swaps the
+    // whole chain hop.
+    const replacementFor = await resolveRootVehicle(pool, requestedFor);
+    const prevCover = await getActiveCover(pool, replacementFor);
 
     const rowResult = await pool.request()
       .input('id', sql.Int, id)
@@ -94,6 +110,31 @@ export async function POST(request: NextRequest) {
       { status: 'Replacement', replacementInfo, customer: customer ?? '', dateOut: today },
       { status: 'status', replacementInfo: 'replacement_info', customer: 'customer', dateOut: 'date_out' },
     ).catch((e) => console.error('[availability assign] audit failed:', e));
+
+    // Replacement chain: release the previous cover (if this is a swap) and
+    // record the hop. Best-effort — never fails the assign.
+    try {
+      const replaced =
+        prevCover && prevCover.coveringVehicle.toUpperCase() !== vehicleNo ? prevCover.coveringVehicle : null;
+      if (replaced) {
+        await releasePreviousCover(pool, replaced, {
+          releasedBy: user.email,
+          releasedStatus: releasedStatus ?? null,
+        });
+      }
+      await recordAssignment(pool, {
+        rootVehicle: replacementFor,
+        coveringVehicle: vehicleNo,
+        replacedVehicle: replaced,
+        reason: swapReason?.trim() || null,
+        source: 'AVAILABILITY',
+        assignedBy: user.email,
+      });
+      // One active cover per root — sweep stragglers that bypassed the events table.
+      await releaseOtherCovers(pool, replacementFor, vehicleNo, user.email, releasedStatus ?? null);
+    } catch (chainErr) {
+      console.error('[availability assign] chain event failed:', chainErr);
+    }
 
     // Sync the most recent detailing job for the target vehicle — same shape
     // as the Replacement Pool sync in /api/fleet/replacements PATCH.

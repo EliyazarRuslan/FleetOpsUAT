@@ -4,6 +4,14 @@ import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
+import {
+  resolveRootVehicle,
+  getActiveCover,
+  releasePreviousCover,
+  releaseOtherCovers,
+  recordAssignment,
+  releaseCoverEvents,
+} from '@/server/replacements/chain';
 
 /**
  * Maps a Replacement Pool status (the values surfaced by the replacements page
@@ -133,7 +141,9 @@ export async function PATCH(request: NextRequest) {
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
     const body = await request.json();
-    const { id, ...fields } = body;
+    // swapReason / releasedStatus steer the replacement chain — they are not
+    // fc_replacement_pool columns, so pull them out before the field filter.
+    const { id, swapReason, releasedStatus, ...fields } = body;
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
 
     // Auto-derive status on replacementFor mutation when caller did not specify status.
@@ -147,6 +157,36 @@ export async function PATCH(request: NextRequest) {
     }
 
     const pool = await getPool();
+    const actorName = user.email;
+
+    // ── Replacement chain (assign path) ────────────────────────────────────
+    // Resolve the ROOT contract vehicle (the target may itself be a covering
+    // vehicle — "C replaces B which covers A" ⇒ root = A), auto-release the
+    // previous cover, and remember the hop for the events insert after the
+    // UPDATE succeeds.
+    let chainHop: { root: string; replaced: string | null } | null = null;
+    const rawReplacementFor = 'replacementFor' in fields ? String(fields.replacementFor ?? '').trim() : '';
+    if (rawReplacementFor) {
+      const selfRow = await pool.request()
+        .input('rid', sql.NVarChar(100), id)
+        .query('SELECT vehicle FROM fc_replacement_pool WHERE id = @rid');
+      const selfVehicle: string | null = selfRow.recordset[0]?.vehicle ?? null;
+
+      const root = await resolveRootVehicle(pool, rawReplacementFor);
+      fields.replacementFor = root;
+      const prev = await getActiveCover(pool, root);
+      const replaced =
+        prev && selfVehicle && prev.coveringVehicle.toUpperCase() !== String(selfVehicle).toUpperCase()
+          ? prev.coveringVehicle
+          : null;
+      if (replaced) {
+        await releasePreviousCover(pool, replaced, {
+          releasedBy: actorName,
+          releasedStatus: typeof releasedStatus === 'string' ? releasedStatus : null,
+        });
+      }
+      chainHop = { root, replaced };
+    }
     const req = pool.request();
     req.input('id', sql.NVarChar(100), id);
 
@@ -174,6 +214,41 @@ export async function PATCH(request: NextRequest) {
       fields as Record<string, string>,
       EDITABLE_FIELDS,
     ).catch((e) => console.error('[replacements PATCH] audit failed:', e));
+
+    // Replacement chain: record the hop / close events. Best-effort.
+    try {
+      const selfRow = await pool.request()
+        .input('rid', sql.NVarChar(100), id)
+        .query('SELECT vehicle FROM fc_replacement_pool WHERE id = @rid');
+      const selfVehicle: string | null = selfRow.recordset[0]?.vehicle ?? null;
+      if (selfVehicle && chainHop) {
+        await recordAssignment(pool, {
+          rootVehicle: chainHop.root,
+          coveringVehicle: selfVehicle,
+          replacedVehicle: chainHop.replaced,
+          reason: typeof swapReason === 'string' && swapReason.trim() ? swapReason.trim() : null,
+          source: 'POOL',
+          assignedBy: actorName,
+        });
+        // One active cover per root: sweep any other pool row still pointing
+        // at it (assignments that predate or bypassed the events table).
+        await releaseOtherCovers(
+          pool,
+          chainHop.root,
+          String(selfVehicle),
+          actorName,
+          typeof releasedStatus === 'string' ? releasedStatus : null,
+        );
+      } else if (
+        selfVehicle &&
+        (('replacementFor' in fields && !rawReplacementFor) || fields.status === 'Available')
+      ) {
+        // Cleared / returned to pool — close this vehicle's open events.
+        await releaseCoverEvents(pool, String(selfVehicle), actorName, 'Available');
+      }
+    } catch (chainErr) {
+      console.error('[replacements PATCH] chain event failed:', chainErr);
+    }
 
     // DATA CONSISTENCY: sync the pool status change to the canonical
     // vehicle_statuses store so Command Center disposition (which group-bys
@@ -216,8 +291,11 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    // When status set to Available, auto-clear replacementFor + sync clear to Command Center
-    if (fields.status === 'Available') {
+    // When status leaves the replacement family (Available, Workshop, Pending
+    // QC, ...), the vehicle is no longer covering anyone — auto-clear
+    // replacementFor + sync the clear to Command Center.
+    const REPLACEMENT_STATUSES = new Set(['Replacement', 'Reserved For Replacement']);
+    if (typeof fields.status === 'string' && !REPLACEMENT_STATUSES.has(fields.status) && !rawReplacementFor) {
       try {
         const selfResult = await pool.request()
           .input('rid', sql.NVarChar(100), id)
@@ -233,6 +311,8 @@ export async function PATCH(request: NextRequest) {
             await pool.request()
               .input('rv', sql.NVarChar(50), self.vehicle)
               .query(`UPDATE fc_detailing_jobs SET replacement_vehicle = NULL, replacement_vehicle_model = NULL, rpl_veh_location = NULL, updated_at = GETDATE() WHERE replacement_vehicle = @rv`);
+            // Close the chain event with the status the vehicle moved to.
+            await releaseCoverEvents(pool, String(self.vehicle), actorName, fields.status);
           }
         }
       } catch (err) {

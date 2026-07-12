@@ -14,6 +14,9 @@ interface ReplacementEvent {
   makeModel: string | null;
   poolStatus: string | null;
   reason: string | null;
+  replacedVehicle: string | null;
+  source: string | null;
+  releasedStatus: string | null;
   assignedAt: string | null;
   assignedBy: string | null;
   releasedAt: string | null;
@@ -127,6 +130,13 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                   )}
                 </div>
 
+                {ev.replacedVehicle && (
+                  <p className="mt-1 text-xs text-amber-700">
+                    Took over from <span className="font-semibold">{ev.replacedVehicle}</span>
+                    {ev.reason ? ` · ${ev.reason.toLowerCase()}` : ''}
+                  </p>
+                )}
+
                 <dl className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs">
                   <div className="flex gap-1.5 min-w-0">
                     <dt className="text-neutral-400 shrink-0">Assigned:</dt>
@@ -144,6 +154,9 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                         <span className="text-neutral-400 ml-1">
                           ({durationDays(ev.assignedAt, ev.releasedAt)})
                         </span>
+                      )}
+                      {!ev.isActive && ev.releasedStatus && (
+                        <span className="text-neutral-400 ml-1">→ {ev.releasedStatus}</span>
                       )}
                     </dd>
                   </div>
