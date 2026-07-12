@@ -29,7 +29,8 @@ export type WorkflowActionType =
   | 'REJECT'
   | 'REASSIGN'
   | 'DELEGATE'
-  | 'CANCEL';
+  | 'CANCEL'
+  | 'ESCALATE';
 
 /** A process definition (one active revision per object type). */
 export interface WorkflowProcess {
@@ -61,6 +62,14 @@ export interface WorkflowStep {
   terminalStatus: WorkflowStatus | null;
   createdAt: string | null;
   updatedAt: string | null;
+  /**
+   * SLA/escalation fields (SLA-01). Optional so existing object literals
+   * (test fixtures, engine.ts construction sites outside this plan's scope)
+   * remain valid without every call site listing them explicitly.
+   */
+  slaMinutes?: number | null;
+  escalateToType?: AssigneeType | null;
+  escalateToRef?: string | null;
 }
 
 /** A live run of a process against one object. */
@@ -75,6 +84,9 @@ export interface WorkflowInstance {
   initiatedBy: number;
   createdAt: string | null;
   completedAt: string | null;
+  /** SLA/escalation fields (SLA-01) — see WorkflowStep for the optionality note. */
+  dueAt?: string | null;
+  escalatedAt?: string | null;
 }
 
 /** An audit-log entry for a transition. */
@@ -84,7 +96,8 @@ export interface WorkflowActionRecord {
   fromStepKey: string | null;
   toStepKey: string | null;
   action: WorkflowActionType;
-  actorUserId: number;
+  /** ESCALATE rows are system actions inserted with a NULL actor (D-02). */
+  actorUserId: number | null;
   /** Display name of the actor (joined from users), when available. */
   actorName: string | null;
   comment: string | null;
@@ -123,6 +136,9 @@ export interface PendingItem {
   /** Display name of the initiator (joined from users), when available. */
   initiatorName: string | null;
   createdAt: string | null;
+  /** SLA/escalation fields (SLA-01) — see WorkflowStep for the optionality note. */
+  dueAt?: string | null;
+  slaMinutes?: number | null;
 }
 
 /** Generic envelope returned by engine functions. */
