@@ -63,6 +63,9 @@ function mapStep(row: any): WorkflowStep {
     terminalStatus: (row.terminal_status ?? null) as WorkflowStatus | null,
     createdAt: isoOrNull(row.created_at),
     updatedAt: isoOrNull(row.updated_at),
+    slaMinutes: row.sla_minutes ?? null,
+    escalateToType: (row.escalate_to_type ?? null) as AssigneeType | null,
+    escalateToRef: row.escalate_to_ref ?? null,
   };
 }
 
@@ -78,6 +81,8 @@ function mapInstance(row: any): WorkflowInstance {
     initiatedBy: row.initiated_by,
     createdAt: isoOrNull(row.created_at),
     completedAt: isoOrNull(row.completed_at),
+    dueAt: isoOrNull(row.due_at),
+    escalatedAt: isoOrNull(row.escalated_at),
   };
 }
 
@@ -88,7 +93,7 @@ function mapAction(row: any): WorkflowActionRecord {
     fromStepKey: row.from_step_key ?? null,
     toStepKey: row.to_step_key ?? null,
     action: row.action as WorkflowActionType,
-    actorUserId: row.actor_user_id,
+    actorUserId: row.actor_user_id ?? null,
     actorName: row.actor_name ?? null,
     comment: row.comment ?? null,
     createdAt: isoOrNull(row.created_at),
@@ -125,11 +130,12 @@ const PROCESS_COLUMNS = `
 const STEP_COLUMNS = `
   id, process_id, step_key, name, sequence, step_type, requires_approval,
   assignee_type, assignee_ref, on_approve_step_key, on_reject_step_key,
-  terminal_status, created_at, updated_at
+  terminal_status, sla_minutes, escalate_to_type, escalate_to_ref,
+  created_at, updated_at
 `;
 const INSTANCE_COLUMNS = `
   id, process_id, object_type, object_id, current_step_key, status,
-  assigned_user_id, initiated_by, created_at, completed_at
+  assigned_user_id, initiated_by, due_at, escalated_at, created_at, completed_at
 `;
 
 // ── processes ───────────────────────────────────────────────────────────────
@@ -296,6 +302,9 @@ export interface NewStep {
   onApproveStepKey?: string | null;
   onRejectStepKey?: string | null;
   terminalStatus?: WorkflowStatus | null;
+  slaMinutes?: number | null;
+  escalateToType?: AssigneeType | null;
+  escalateToRef?: string | null;
 }
 
 export async function createStep(data: NewStep): Promise<WorkflowStep> {
@@ -313,15 +322,20 @@ export async function createStep(data: NewStep): Promise<WorkflowStep> {
     .input('onApprove', sql.VarChar(40), data.onApproveStepKey ?? null)
     .input('onReject', sql.VarChar(40), data.onRejectStepKey ?? null)
     .input('terminalStatus', sql.VarChar(20), data.terminalStatus ?? null)
+    .input('slaMinutes', sql.Int, data.slaMinutes ?? null)
+    .input('escalateToType', sql.VarChar(10), data.escalateToType ?? null)
+    .input('escalateToRef', sql.NVarChar(100), data.escalateToRef ?? null)
     .query(
       `INSERT INTO fc_workflow_steps
          (process_id, step_key, name, sequence, step_type, requires_approval,
           assignee_type, assignee_ref, on_approve_step_key, on_reject_step_key,
-          terminal_status, created_at, updated_at)
+          terminal_status, sla_minutes, escalate_to_type, escalate_to_ref,
+          created_at, updated_at)
        OUTPUT INSERTED.*
        VALUES (@processId, @stepKey, @name, @sequence, @stepType, @requiresApproval,
                @assigneeType, @assigneeRef, @onApprove, @onReject,
-               @terminalStatus, SYSDATETIME(), SYSDATETIME())`,
+               @terminalStatus, @slaMinutes, @escalateToType, @escalateToRef,
+               SYSDATETIME(), SYSDATETIME())`,
     );
   return mapStep(r.recordset[0]);
 }
@@ -336,6 +350,9 @@ export interface StepUpdate {
   onApproveStepKey?: string | null;
   onRejectStepKey?: string | null;
   terminalStatus?: WorkflowStatus | null;
+  slaMinutes?: number | null;
+  escalateToType?: AssigneeType | null;
+  escalateToRef?: string | null;
 }
 
 export async function updateStep(
@@ -380,6 +397,18 @@ export async function updateStep(
   if (data.terminalStatus !== undefined) {
     sets.push('terminal_status = @terminalStatus');
     req.input('terminalStatus', sql.VarChar(20), data.terminalStatus);
+  }
+  if (data.slaMinutes !== undefined) {
+    sets.push('sla_minutes = @slaMinutes');
+    req.input('slaMinutes', sql.Int, data.slaMinutes);
+  }
+  if (data.escalateToType !== undefined) {
+    sets.push('escalate_to_type = @escalateToType');
+    req.input('escalateToType', sql.VarChar(10), data.escalateToType);
+  }
+  if (data.escalateToRef !== undefined) {
+    sets.push('escalate_to_ref = @escalateToRef');
+    req.input('escalateToRef', sql.NVarChar(100), data.escalateToRef);
   }
   if (sets.length === 0) {
     const r = await req.query(`SELECT ${STEP_COLUMNS} FROM fc_workflow_steps WHERE id = @id`);
@@ -446,6 +475,8 @@ export interface NewInstance {
   currentStepKey: string | null;
   assignedUserId: number | null;
   initiatedBy: number;
+  /** SLA window in minutes for the initial step; due_at = now + slaMinutes. */
+  slaMinutes?: number | null;
 }
 
 export async function insertInstance(
@@ -460,26 +491,43 @@ export async function insertInstance(
     .input('currentStepKey', sql.VarChar(40), data.currentStepKey)
     .input('assignedUserId', sql.Int, data.assignedUserId)
     .input('initiatedBy', sql.Int, data.initiatedBy)
+    .input('slaMinutes', sql.Int, data.slaMinutes ?? null)
     .query(
       `INSERT INTO fc_workflow_instances
          (process_id, object_type, object_id, current_step_key, status,
-          assigned_user_id, initiated_by, created_at)
+          assigned_user_id, initiated_by, due_at, created_at)
        OUTPUT INSERTED.*
        VALUES (@processId, @objectType, @objectId, @currentStepKey, 'pending',
-               @assignedUserId, @initiatedBy, SYSDATETIME())`,
+               @assignedUserId, @initiatedBy,
+               CASE WHEN @slaMinutes IS NULL THEN NULL ELSE DATEADD(MINUTE, @slaMinutes, SYSDATETIME()) END,
+               SYSDATETIME())`,
     );
   return mapInstance(r.recordset[0]);
 }
 
+/**
+ * Advance the current step. Also (re)computes due_at from the new step's SLA
+ * and resets escalated_at so a fresh SLA window starts clean. Defaulting
+ * `slaMinutes` to null keeps existing callers behaving safely (due_at is set
+ * to NULL and escalated_at reset is harmless when the step has no SLA).
+ */
 export async function updateInstanceStep(
   id: number,
   currentStepKey: string | null,
   request: sql.Request,
+  slaMinutes: number | null = null,
 ): Promise<void> {
   await request
     .input('id', sql.Int, id)
     .input('currentStepKey', sql.VarChar(40), currentStepKey)
-    .query(`UPDATE fc_workflow_instances SET current_step_key = @currentStepKey WHERE id = @id`);
+    .input('slaMinutes', sql.Int, slaMinutes)
+    .query(
+      `UPDATE fc_workflow_instances
+       SET current_step_key = @currentStepKey,
+           due_at = CASE WHEN @slaMinutes IS NULL THEN NULL ELSE DATEADD(MINUTE, @slaMinutes, SYSDATETIME()) END,
+           escalated_at = NULL
+       WHERE id = @id`,
+    );
 }
 
 export async function updateInstanceStatus(
@@ -512,6 +560,28 @@ export async function updateInstanceAssignee(
     .query(`UPDATE fc_workflow_instances SET assigned_user_id = @assignedUserId WHERE id = @id`);
 }
 
+/** Stamp escalated_at = now, so the sweep's `escalated_at IS NULL` guard prevents re-escalation. */
+export async function updateInstanceEscalatedAt(
+  id: number,
+  request?: sql.Request,
+): Promise<void> {
+  const req = request ?? (await getPool()).request();
+  await req
+    .input('id', sql.Int, id)
+    .query(`UPDATE fc_workflow_instances SET escalated_at = SYSDATETIME() WHERE id = @id`);
+}
+
+/** Open instances whose SLA has lapsed and have not yet been escalated. */
+export async function listEscalationCandidates(): Promise<Array<{ id: number }>> {
+  const pool = await getPool();
+  const r = await pool.request().query(
+    `SELECT id FROM fc_workflow_instances
+     WHERE status = 'pending' AND due_at IS NOT NULL
+       AND due_at < SYSDATETIME() AND escalated_at IS NULL`,
+  );
+  return r.recordset.map((row) => ({ id: row.id as number }));
+}
+
 // ── actions ─────────────────────────────────────────────────────────────────
 
 export interface NewAction {
@@ -519,7 +589,8 @@ export interface NewAction {
   fromStepKey: string | null;
   toStepKey: string | null;
   action: WorkflowActionType;
-  actorUserId: number;
+  /** ESCALATE rows are system actions inserted with a NULL actor (D-02). */
+  actorUserId: number | null;
   comment: string | null;
 }
 
@@ -770,7 +841,8 @@ export async function listOpenInstances(): Promise<
     .request()
     .query(
       `SELECT i.id, i.process_id, i.object_type, i.object_id, i.current_step_key,
-              i.status, i.assigned_user_id, i.initiated_by, i.created_at, i.completed_at,
+              i.status, i.assigned_user_id, i.initiated_by, i.due_at, i.escalated_at,
+              i.created_at, i.completed_at,
               u.full_name AS initiator_name
        FROM fc_workflow_instances i
        LEFT JOIN users u ON u.id = i.initiated_by
