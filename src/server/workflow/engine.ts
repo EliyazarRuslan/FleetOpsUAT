@@ -109,6 +109,7 @@ export async function startInstance(
           currentStepKey: start.stepKey,
           assignedUserId: stepAssignee(start),
           initiatedBy: input.initiatedBy,
+          slaMinutes: start.slaMinutes ?? null,
         },
         new sql.Request(tx),
       );
@@ -236,7 +237,12 @@ async function decide(
         await repo.updateInstanceStatus(instance.id, terminalStatus, stReq);
       } else {
         const reReq = new sql.Request(tx);
-        await repo.updateInstanceStep(instance.id, nextStep!.stepKey, stReq);
+        await repo.updateInstanceStep(
+          instance.id,
+          nextStep!.stepKey,
+          stReq,
+          nextStep!.slaMinutes ?? null,
+        );
         // Re-pin the declarative assignee of the next step (clearing any prior pin).
         await repo.updateInstanceAssignee(instance.id, stepAssignee(nextStep!), reReq);
       }
@@ -482,6 +488,8 @@ export async function listPendingForUser(
       initiatedBy: inst.initiatedBy,
       initiatorName: inst.initiatorName,
       createdAt: inst.createdAt,
+      dueAt: inst.dueAt ?? null,
+      slaMinutes: step.slaMinutes ?? null,
     });
   }
   return items;
