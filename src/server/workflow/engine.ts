@@ -11,7 +11,8 @@
  */
 import { getPool, sql } from '@/lib/db';
 import type { Role } from '@/types/auth';
-import { canActOnInstance } from './assignment';
+import { canActOnInstance, resolveStepActors } from './assignment';
+import { notifyWorkflow } from './notify';
 import { getProjection, type ProjectionContext } from './projections';
 import * as repo from './repository';
 import type {
@@ -100,8 +101,9 @@ export async function startInstance(
     const pool = await getPool();
     const tx = new sql.Transaction(pool);
     await tx.begin();
+    let instance: WorkflowInstance;
     try {
-      const instance = await repo.insertInstance(
+      instance = await repo.insertInstance(
         {
           processId: process.id,
           objectType: input.objectType,
@@ -109,6 +111,7 @@ export async function startInstance(
           currentStepKey: start.stepKey,
           assignedUserId: stepAssignee(start),
           initiatedBy: input.initiatedBy,
+          slaMinutes: start.slaMinutes ?? null,
         },
         new sql.Request(tx),
       );
@@ -135,11 +138,20 @@ export async function startInstance(
       }
 
       await tx.commit();
-      return ok(instance);
     } catch (error) {
       await tx.rollback().catch(() => {});
       throw error;
     }
+
+    // Notify strictly after commit, outside the tx try/catch, so a change that
+    // did not commit can never emit a notification (T-02-05).
+    const targetUserIds = await resolveStepActors(start, instance);
+    notifyWorkflow('workflow:pending', {
+      instanceId: instance.id,
+      objectType: instance.objectType,
+      targetUserIds,
+    });
+    return ok(instance);
   } catch (error) {
     // Concurrent start: a parallel call won the race and inserted the open
     // instance first, so our INSERT hit the filtered unique index
@@ -236,7 +248,12 @@ async function decide(
         await repo.updateInstanceStatus(instance.id, terminalStatus, stReq);
       } else {
         const reReq = new sql.Request(tx);
-        await repo.updateInstanceStep(instance.id, nextStep!.stepKey, stReq);
+        await repo.updateInstanceStep(
+          instance.id,
+          nextStep!.stepKey,
+          stReq,
+          nextStep!.slaMinutes ?? null,
+        );
         // Re-pin the declarative assignee of the next step (clearing any prior pin).
         await repo.updateInstanceAssignee(instance.id, stepAssignee(nextStep!), reReq);
       }
@@ -399,6 +416,14 @@ export async function reassign(
       throw error;
     }
 
+    // Notify strictly after commit, outside the tx try/catch (T-02-05).
+    notifyWorkflow('workflow:reassigned', {
+      instanceId: input.instanceId,
+      objectType: instance.objectType,
+      targetUserIds: [input.toUserId],
+      actorUserId: input.actorUserId,
+    });
+
     const updated = await repo.getInstanceById(input.instanceId);
     return ok(updated as WorkflowInstance);
   } catch (error) {
@@ -482,6 +507,8 @@ export async function listPendingForUser(
       initiatedBy: inst.initiatedBy,
       initiatorName: inst.initiatorName,
       createdAt: inst.createdAt,
+      dueAt: inst.dueAt ?? null,
+      slaMinutes: step.slaMinutes ?? null,
     });
   }
   return items;
