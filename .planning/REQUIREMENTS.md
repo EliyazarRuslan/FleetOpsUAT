@@ -7,11 +7,11 @@
 
 ### Integrity
 
-- [ ] **INTEG-01**: GB_BILL projector mutations (`onBillApproved`/`onBillRejected`) execute inside the engine transaction via `ctx.request` — engine rollback also rolls back the bill status change
-- [ ] **INTEG-02**: Engine test suite covers `decide()` transitions (approve, reject, cancel; terminal statuses; invalid-step handling)
-- [ ] **INTEG-03**: Tests cover `canActOnInstance` 5-rule precedence (super_admin bypass, pinned assignee, PERSON, ROLE, GROUP) including delegate expansion
-- [ ] **INTEG-04**: Tests cover `startInstance` idempotency and unique-violation race recovery
-- [ ] **INTEG-05**: Tests prove projector atomicity — a projector failure rolls back both workflow state and domain mutation
+- [x] **INTEG-01**: GB_BILL projector mutations (`onBillApproved`/`onBillRejected`) execute inside the engine transaction via `ctx.request` — engine rollback also rolls back the bill status change
+- [x] **INTEG-02**: Engine test suite covers `decide()` transitions (approve, reject, cancel; terminal statuses; invalid-step handling)
+- [x] **INTEG-03**: Tests cover `canActOnInstance` 5-rule precedence (super_admin bypass, pinned assignee, PERSON, ROLE, GROUP) including delegate expansion
+- [x] **INTEG-04**: Tests cover `startInstance` idempotency and unique-violation race recovery
+- [x] **INTEG-05**: Tests prove projector atomicity — a projector failure rolls back both workflow state and domain mutation
 
 ### SLA & Escalation
 
@@ -68,11 +68,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| INTEG-01 | Phase 1 | Pending |
-| INTEG-02 | Phase 1 | Pending |
-| INTEG-03 | Phase 1 | Pending |
-| INTEG-04 | Phase 1 | Pending |
-| INTEG-05 | Phase 1 | Pending |
+| INTEG-01 | Phase 1 | Complete |
+| INTEG-02 | Phase 1 | Complete |
+| INTEG-03 | Phase 1 | Complete |
+| INTEG-04 | Phase 1 | Complete |
+| INTEG-05 | Phase 1 | Complete |
 | SLA-01 | Phase 2 | Pending |
 | SLA-02 | Phase 2 | Pending |
 | SLA-03 | Phase 2 | Pending |
