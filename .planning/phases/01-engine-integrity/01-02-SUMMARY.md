@@ -111,3 +111,11 @@ None - no external service configuration required.
 ---
 *Phase: 01-engine-integrity*
 *Completed: 2026-07-12*
+
+## Self-Check: PASSED
+
+- FOUND: src/server/workflow/engine.test.ts
+- FOUND: .planning/phases/01-engine-integrity/01-02-SUMMARY.md
+- FOUND commit: 19f6e05 (Task 1)
+- FOUND commit: aa51ca3 (Task 2)
+- FOUND commit: 5a56809 (docs: SUMMARY)
