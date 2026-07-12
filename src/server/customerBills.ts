@@ -476,7 +476,11 @@ async function getBillStatus(executor: ChargeExecutor, billId: number): Promise<
  *
  * Each claim becomes a line: description = "{category} claim {claimRef}",
  * unit_price = claim.amount, quantity = 1. Only DRAFT bills accept new lines;
- * each claim must exist and be APPROVED.
+ * each claim must exist, be APPROVED, and not already be attached to a line of
+ * an active (non-REJECTED/CANCELLED) bill — attaching does not change the
+ * claim's status (it flips to BILLED only at `markBillBilled`), so the
+ * bill-line existence check is what prevents double-billing. Duplicate ids in
+ * `claimIds` are collapsed before processing.
  */
 export async function addLinesFromClaims(
   billId: number,
@@ -484,7 +488,8 @@ export async function addLinesFromClaims(
   userId: number,
 ): Promise<void> {
   void userId; // accepted for symmetry / future audit scoping
-  if (claimIds.length === 0) return;
+  const uniqueClaimIds = [...new Set(claimIds)];
+  if (uniqueClaimIds.length === 0) return;
 
   const pool = await getPool();
   const tx = new sql.Transaction(pool);
@@ -501,28 +506,43 @@ export async function addLinesFromClaims(
     const existing = await loadLines(executor, billId);
     let sortOrder = existing.length;
 
-    for (const claimId of claimIds) {
+    for (const claimId of uniqueClaimIds) {
       const claim = await getClaimById(claimId);
       if (!claim) throw new Error(`Claim ${claimId} not found`);
       if (claim.status !== 'APPROVED') {
         throw new Error(`Claim ${claim.claimRef} is not APPROVED and cannot be billed`);
       }
 
-      // Authoritative status gate: re-read the claim status under a row lock
-      // inside this transaction so two concurrent bills cannot both attach the
-      // same APPROVED claim. The getClaimById read above supplies the
+      // Authoritative eligibility gate, evaluated under a row lock inside this
+      // transaction. Attaching a claim to a bill never changes the claim's
+      // status (it flips to BILLED only later, in markBillBilled), so a status
+      // check alone cannot prevent double-billing — the NOT EXISTS clause is
+      // the real guard: the claim must not already sit on a line of any active
+      // (non-REJECTED/CANCELLED) bill. The UPDLOCK on the claim row serialises
+      // concurrent attachers: the second transaction blocks until the first
+      // commits, then re-evaluates NOT EXISTS, sees the freshly inserted line,
+      // and gets zero rows. The getClaimById read above supplies the
       // description/amount data; this locked read decides eligibility.
       const lockedStatus = await executor
         .request()
         .input('claimId', sql.NVarChar(100), claim.id)
         .query(`
-          SELECT status
-          FROM fc_customer_claims WITH (UPDLOCK, ROWLOCK)
-          WHERE id = @claimId
+          SELECT c.status
+          FROM fc_customer_claims c WITH (UPDLOCK, ROWLOCK)
+          WHERE c.id = @claimId
+            AND c.status = 'APPROVED'
+            AND NOT EXISTS (
+              SELECT 1
+              FROM fc_customer_bill_lines l
+              JOIN fc_customer_bills b ON b.id = l.bill_id
+              WHERE l.claim_id = @claimId
+                AND b.status NOT IN ('REJECTED', 'CANCELLED')
+            )
         `);
-      const lockedRow = lockedStatus.recordset[0];
-      if (!lockedRow || lockedRow.status !== 'APPROVED') {
-        throw new Error(`Claim ${claim.claimRef} is not APPROVED and cannot be billed`);
+      if (lockedStatus.recordset.length === 0) {
+        throw new Error(
+          `Claim ${claim.claimRef} is not APPROVED or is already attached to an active bill`,
+        );
       }
 
       const line: NewBillLine = {
