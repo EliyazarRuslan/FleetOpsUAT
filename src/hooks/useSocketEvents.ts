@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { io, Socket } from 'socket.io-client';
 import { toast } from '@/components/ui/Toast';
 import { markFresh } from '@/hooks/useFreshJobs';
+import { MY_APPROVALS_KEY } from '@/app/(dashboard)/my-approvals/_lib/query-keys';
 
 interface DetailingAddedPayload {
   id: string;
@@ -137,6 +138,22 @@ export function useSocketEvents() {
       queryClient.invalidateQueries({ queryKey: ['detailing'] });     // runner_status reflected in main list
     });
 
+    // Workflow inbox events (NOTIF-01/02/03) — the 30s poll on My Approvals
+    // remains the fallback; these make the inbox update live. The refetch
+    // itself hits listPendingForUser, which enforces canActOnInstance
+    // server-side, so no domain data needs to ride the socket payload.
+    s.on('workflow:pending', () => {
+      queryClient.invalidateQueries({ queryKey: MY_APPROVALS_KEY });
+    });
+
+    s.on('workflow:reassigned', () => {
+      queryClient.invalidateQueries({ queryKey: MY_APPROVALS_KEY });
+    });
+
+    s.on('workflow:escalated', () => {
+      queryClient.invalidateQueries({ queryKey: MY_APPROVALS_KEY });
+    });
+
     return () => {
       s.off('breakdown:new');
       s.off('breakdown:updated');
@@ -147,6 +164,9 @@ export function useSocketEvents() {
       s.off('fleet:updated');
       s.off('detailing:added');
       s.off('runner:update');
+      s.off('workflow:pending');
+      s.off('workflow:reassigned');
+      s.off('workflow:escalated');
     };
   }, [queryClient, selfId]);
 }

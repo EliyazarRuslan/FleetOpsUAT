@@ -26,6 +26,9 @@ const patchSchema = z
     onApproveStepKey: z.string().trim().max(40).nullable().optional(),
     onRejectStepKey: z.string().trim().max(40).nullable().optional(),
     terminalStatus: z.enum(TERMINAL_STATUSES).nullable().optional(),
+    slaMinutes: z.number().int().positive().nullable().optional(),
+    escalateToType: z.enum(ASSIGNEE_TYPES).nullable().optional(),
+    escalateToRef: z.string().trim().max(100).nullable().optional(),
   })
   .refine((d) => Object.keys(d).length > 0, { message: 'No fields to update' });
 
@@ -58,6 +61,9 @@ export async function PATCH(
       onApproveStepKey: parsed.data.onApproveStepKey,
       onRejectStepKey: parsed.data.onRejectStepKey,
       terminalStatus: parsed.data.terminalStatus,
+      slaMinutes: parsed.data.slaMinutes,
+      escalateToType: parsed.data.escalateToType,
+      escalateToRef: parsed.data.escalateToRef,
     });
     if (!updated) {
       return NextResponse.json({ success: false, error: 'Step not found' }, { status: 404 });

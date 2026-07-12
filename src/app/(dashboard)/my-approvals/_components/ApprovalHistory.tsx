@@ -23,7 +23,7 @@ interface HistoryResponse {
 
 interface ApprovalHistoryProps {
   /** Workflow instance whose history to fetch. */
-  instanceId: string;
+  instanceId: number;
   /** Only fetch once the disclosure is actually open. */
   enabled: boolean;
 }
