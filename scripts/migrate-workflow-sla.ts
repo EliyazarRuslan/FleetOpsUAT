@@ -4,6 +4,21 @@
  * NULL (ESCALATE actions are system actions inserted with no human actor —
  * see D-02 in 02-RESEARCH.md). Idempotent — safe to re-run.
  *
+ * ─────────────────────────────────────────────────────────────────────────────
+ * ⚠️  HARD DEPLOY PREREQUISITE — RUN THIS BEFORE DEPLOYING THE PHASE-02 CODE.
+ *
+ * src/server/workflow/repository.ts unconditionally SELECTs/INSERTs the
+ * columns added here (sla_minutes, escalate_to_type, escalate_to_ref, due_at,
+ * escalated_at). If the phase-02 code reaches an environment before this
+ * migration runs, EVERY workflow read and write throws "Invalid column name"
+ * — a full approval-engine outage (My Approvals, approve/reject, quotations),
+ * not a graceful degradation. Likewise, until relaxActorUserIdNull() runs,
+ * every ESCALATE insert violates the actor_user_id NOT NULL constraint.
+ *
+ * Release order: 1) run this script against the target DB, 2) deploy.
+ * (WR-04 in 02-REVIEW.md — accepted as a documented deploy prerequisite.)
+ * ─────────────────────────────────────────────────────────────────────────────
+ *
  * Run: npx tsx scripts/migrate-workflow-sla.ts
  */
 import dotenv from 'dotenv';

@@ -80,6 +80,11 @@ if (escalationCron.toLowerCase() === 'off' || escalationCron === '') {
         console.log(
           `[escalation-cron] escalated ${res.escalated}${res.errors.length ? ` • errors ${res.errors.length}` : ''} in ${ms}ms`,
         );
+        // Surface per-instance failure details, not just the count — a
+        // permanently failing instance must be diagnosable from the logs.
+        if (res.errors.length) {
+          console.error(`[escalation-cron] sweep errors: ${res.errors.join('; ')}`);
+        }
       } catch (e) {
         console.error('[escalation-cron] uncaught failure:', e);
       }
