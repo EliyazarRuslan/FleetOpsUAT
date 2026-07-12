@@ -101,6 +101,7 @@ export default function ClaimForm({ token, job, ccrName, onSubmitted }: Props) {
   }, [majorTier, rates]);
   const total = useMemo(
     () => Number((numDetails * perDetailRate + majorAmount).toFixed(2)),
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); memo recomputes when numDetails/perDetailRate/majorAmount change
     [numDetails, perDetailRate, majorAmount],
   );
 

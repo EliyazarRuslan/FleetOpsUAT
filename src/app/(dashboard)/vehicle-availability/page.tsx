@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { AVAILABILITY_TABS } from '@/lib/availabilityStatus';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
+import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
 import AvailabilityFilters from '@/components/vehicle-availability/AvailabilityFilters';
 import AvailabilityStatsStrip from '@/components/vehicle-availability/AvailabilityStatsStrip';
 import AvailabilityTabBar from '@/components/vehicle-availability/AvailabilityTabBar';
@@ -30,6 +31,31 @@ interface ApiResponse {
   data: AvailabilityRow[];
   stats: AvailabilityStats;
 }
+
+// "New Vehicle" modal fields — POST /api/vehicle-availability contract.
+const CREATE_FIELDS: CreateFieldDef[] = [
+  { key: 'vehicleNo', label: 'Vehicle No', required: true },
+  {
+    key: 'sourceTab',
+    label: 'Register Tab',
+    type: 'select',
+    options: [
+      { value: 'AVAILABLE', label: 'Available / ST / TD / Workshop' },
+      { value: 'LOUST', label: 'LOUST' },
+      { value: 'LONG_TERM', label: 'Long Term' },
+    ],
+  },
+  { key: 'makeModel', label: 'Make & Model' },
+  { key: 'colour', label: 'Colour' },
+  { key: 'status', label: 'Status' },
+  { key: 'ownership', label: 'Ownership' },
+  { key: 'location', label: 'Location' },
+  { key: 'customer', label: 'Customer' },
+  { key: 'company', label: 'Company' },
+  { key: 'sales', label: 'Sales' },
+  { key: 'mileage', label: 'Mileage' },
+  { key: 'remarks', label: 'Remarks' },
+];
 
 function useDebounced(value: string, delay = 350): string {
   const [debounced, setDebounced] = useState(value);
@@ -80,6 +106,7 @@ function VehicleAvailabilityInner() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [category, setCategory] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
   const debouncedQ = useDebounced(q, 350);
 
   const handleTabChange = (next: TabKey) => {
@@ -158,6 +185,20 @@ function VehicleAvailabilityInner() {
         eyebrow="Operations"
         title="Vehicle Availability"
         description={statsLoading ? '—' : `${(stats?.total ?? 0).toLocaleString()} vehicles · ${tabLabel}`}
+        actions={
+          <Button variant="primary" size="md" onClick={() => setCreateOpen(true)}>
+            + New Vehicle
+          </Button>
+        }
+      />
+
+      <CreateVehicleModal
+        title="New Vehicle"
+        endpoint="/api/vehicle-availability"
+        fields={CREATE_FIELDS}
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={() => { void refetch(); }}
       />
 
       <AvailabilityStatsStrip

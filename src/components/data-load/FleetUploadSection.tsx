@@ -34,6 +34,7 @@ interface CommitData {
   skipped: number;
   errors: string[];
   syncedVehicles: number;
+  normalizedNames?: number;
 }
 
 const STEP_LABELS = ['Upload', 'Map & Preview', 'Result'] as const;
@@ -233,6 +234,9 @@ export default function FleetUploadSection() {
             <p className="text-xs text-neutral-600">
               {result.syncedVehicles.toLocaleString()} vehicle{result.syncedVehicles === 1 ? '' : 's'} synced to the fleet
               listing.
+              {(result.normalizedNames ?? 0) > 0 && (
+                <> {result.normalizedNames!.toLocaleString()} CCE/salesman name{result.normalizedNames === 1 ? '' : 's'} standardized to roster spelling.</>
+              )}
             </p>
           }
         />

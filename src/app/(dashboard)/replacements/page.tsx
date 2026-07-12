@@ -16,6 +16,8 @@ import { toast } from '@/components/ui/Toast';
 import SaveBar from '@/components/ui/SaveBar';
 import ExportButton from '@/components/ui/ExportButton';
 import ReplacementHistoryModal from '@/components/replacements/ReplacementHistoryModal';
+import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
+import AssignReplacementModal from '@/app/(dashboard)/command-center/_components/AssignReplacementModal';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 
@@ -84,6 +86,21 @@ const STATUS_ROW: Record<string, string> = {
 };
 
 const STATUS_OPTIONS = ['Available', 'Workshop', 'Replacement', 'Pending Close Rental', 'Pending QC', 'Reserved For Replacement', 'Test Drive', 'Short Term', 'Reserved For Short Term', 'Interim'];
+
+// "New Vehicle" modal fields — POST /api/fleet/replacements contract.
+const CREATE_FIELDS: CreateFieldDef[] = [
+  { key: 'vehicle', label: 'Vehicle No', required: true },
+  { key: 'makeModel', label: 'Make & Model' },
+  { key: 'colour', label: 'Colour' },
+  { key: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS.map((opt) => ({ value: opt, label: opt })) },
+  { key: 'ownership', label: 'Ownership' },
+  { key: 'location', label: 'Location' },
+  { key: 'carParkLocation', label: 'Car Park Location' },
+  { key: 'mileage', label: 'Mileage', type: 'number' },
+  { key: 'customer', label: 'Customer' },
+  { key: 'le', label: 'LE' },
+  { key: 'remarks', label: 'Remarks' },
+];
 
 function s(v: unknown): string { return v != null ? String(v) : ''; }
 
@@ -234,6 +251,49 @@ function WashVehicleCheckbox({ vehicleNumber }: { vehicleNumber: string }) {
   );
 }
 
+function MoveToAvailabilityButton({ v }: { v: ReplacementVehicle }) {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/fleet/replacements/move-to-availability', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: v.id }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Move failed');
+      return json.data as { vehicle: string };
+    },
+    onSuccess: (data) => {
+      toast.success(`${data.vehicle} moved to Vehicle Availability`);
+      queryClient.invalidateQueries({ queryKey: ['replacements'] });
+      queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const covering = Boolean(v.replacementFor);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (window.confirm(`Move ${v.vehicle} to the Vehicle Availability register? It will leave the pool.`)) {
+          mutation.mutate();
+        }
+      }}
+      disabled={mutation.isPending || covering}
+      title={
+        covering
+          ? `Release ${v.vehicle} first — it is covering ${v.replacementFor}`
+          : 'Create a Vehicle Availability entry from this vehicle and remove it from the pool'
+      }
+      className="interactive rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-xs font-semibold text-charcoal hover:border-charcoal disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+    >
+      {mutation.isPending ? 'Moving…' : 'Move to Vehicle Availability'}
+    </button>
+  );
+}
+
 function EditDate({ value, field, id, onSave }: { value: string | null; field: string; id: string; onSave: (id: string, key: string, val: string) => void }) {
   const toISO = toDateInputValue;
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (editing) return <input type="date" .../>` branches the JSX
@@ -308,7 +368,7 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
 }
 
 /** Shared expanded-detail body — reused across mobile card, md table, lg table. */
-function ExpandedDetail({ v, onSave }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void }) {
+function ExpandedDetail({ v, onSave, onSwap }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void; onSwap?: (rootVehicle: string) => void }) {
   return (
     <div className="border-t border-neutral-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
       {/* Header */}
@@ -358,7 +418,22 @@ function ExpandedDetail({ v, onSave }: { v: ReplacementVehicle; onSave: (id: str
 
       {/* Replacement / Rental details */}
       <div className="mt-4 pt-3 border-t border-neutral-100">
-        <span className="label-section text-neutral-400">Replacement &amp; Rental</span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="label-section text-neutral-400">Replacement &amp; Rental</span>
+          <span className="flex items-center gap-2">
+          <MoveToAvailabilityButton v={v} />
+          {v.replacementFor && onSwap && (
+            <button
+              type="button"
+              onClick={() => onSwap(v.replacementFor!)}
+              title={`Assign a different vehicle to cover ${v.replacementFor} — ${v.vehicle} is released automatically`}
+              className="interactive rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+            >
+              Swap replacement
+            </button>
+          )}
+          </span>
+        </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3 mt-2">
           <FieldRow label="Reason"><EditCell value={s(v.replacementReason)} field="replacementReason" id={v.id} onSave={onSave} /></FieldRow>
           <FieldRow label="Reservation Date"><span className="text-xs">{v.reservationDate ? formatDate(v.reservationDate) : '—'}</span></FieldRow>
@@ -447,6 +522,9 @@ function ReplacementPoolPageInner() {
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  // Swap flow: assign a new cover for the contract vehicle this row covers.
+  const [swapFor, setSwapFor] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
   const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: ReplacementVehicle[]; stats: Stats }>({
@@ -539,6 +617,7 @@ function ReplacementPoolPageInner() {
     const list = rawVehicles ?? [];
     if (!sort) return list;
     return list.slice().sort((a, b) => compareVehicles(a, b, sort));
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); compareVehicles is module-scope, memo recomputes on rawVehicles/sort change
   }, [rawVehicles, sort]);
   const stats = data?.stats ?? { total: 0, available: 0, replacementOut: 0, workshop: 0, reserved: 0, shortTerm: 0 };
   const statsLoading = isLoading && !data;
@@ -615,6 +694,15 @@ function ReplacementPoolPageInner() {
       />
 
       <ReplacementHistoryModal isOpen={historyOpen} onClose={() => setHistoryOpen(false)} />
+      {swapFor && (
+        <AssignReplacementModal
+          sourceVehicleNumber={swapFor}
+          onClose={() => {
+            setSwapFor(null);
+            queryClient.invalidateQueries({ queryKey: ['replacements'] });
+          }}
+        />
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
@@ -651,7 +739,17 @@ function ReplacementPoolPageInner() {
             ...STATUS_OPTIONS.map((opt) => ({ label: opt, value: opt })),
           ]}
         />
+        <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>+ New Vehicle</Button>
       </div>
+
+      <CreateVehicleModal
+        title="New Vehicle"
+        endpoint="/api/fleet/replacements"
+        fields={CREATE_FIELDS}
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={() => { void refetch(); }}
+      />
 
       {/* List */}
       {isError ? (
@@ -790,7 +888,7 @@ function ReplacementPoolPageInner() {
                           {isExpanded && (
                             <tr>
                               <td colSpan={assignVehicle ? 12 : 11} className="p-0" onClick={(e) => e.stopPropagation()}>
-                                <ExpandedDetail v={v} onSave={handleSave} />
+                                <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} />
                               </td>
                             </tr>
                           )}
@@ -875,7 +973,7 @@ function ReplacementPoolPageInner() {
                       {isExpanded && (
                         <tr>
                           <td colSpan={assignVehicle ? 5 : 4} className="p-0" onClick={(e) => e.stopPropagation()}>
-                            <ExpandedDetail v={v} onSave={handleSave} />
+                            <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} />
                           </td>
                         </tr>
                       )}
@@ -968,7 +1066,7 @@ function ReplacementPoolPageInner() {
                     </div>
                   )}
 
-                  {isExpanded && <ExpandedDetail v={v} onSave={handleSave} />}
+                  {isExpanded && <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} />}
                 </div>
               );
             })}

@@ -98,6 +98,26 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose, o
     },
   });
 
+  // Chain context: is the target already covered? (target may itself be a
+  // covering vehicle — the API resolves the root). Drives the takeover banner
+  // and the swap controls below.
+  const { data: coverData } = useQuery<{
+    success: boolean;
+    data: { requested: string; root: string; activeCover: string | null };
+  }>({
+    queryKey: ['replacement-cover', sourceVehicleNumber],
+    queryFn: async () => {
+      const res = await fetch(`/api/fleet/replacements/cover?vehicle=${encodeURIComponent(sourceVehicleNumber)}`);
+      if (!res.ok) throw new Error('Failed to load cover');
+      return res.json();
+    },
+    staleTime: 10_000,
+  });
+  const chain = coverData?.data;
+  const isSwap = Boolean(chain?.activeCover);
+  const [swapReason, setSwapReason] = useState('BREAKDOWN');
+  const [releasedStatus, setReleasedStatus] = useState('Workshop');
+
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: ['replacements'] });
     queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
@@ -110,7 +130,11 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose, o
       const res = await fetch('/api/fleet/replacements', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: poolId, replacementFor: sourceVehicleNumber }),
+        body: JSON.stringify({
+          id: poolId,
+          replacementFor: sourceVehicleNumber,
+          ...(isSwap && { swapReason, releasedStatus }),
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Assign failed');
@@ -131,7 +155,11 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose, o
       const res = await fetch('/api/vehicle-availability/assign-replacement', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: availabilityId, replacementFor: sourceVehicleNumber }),
+        body: JSON.stringify({
+          id: availabilityId,
+          replacementFor: sourceVehicleNumber,
+          ...(isSwap && { swapReason, releasedStatus }),
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Assign failed');
@@ -218,9 +246,56 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose, o
             Assign Replacement
           </p>
           <h2 id="assign-replacement-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
-            for {sourceVehicleNumber}
+            for {chain && chain.root !== chain.requested ? chain.root : sourceVehicleNumber}
           </h2>
+          {chain && chain.root !== chain.requested && (
+            <p className="mt-0.5 text-xs text-neutral-300">
+              {chain.requested} is a replacement itself — the new vehicle covers the contract vehicle {chain.root}.
+            </p>
+          )}
         </div>
+
+        {isSwap && chain && (
+          <div className="border-b border-amber-200 bg-amber-50/70 px-5 py-3">
+            <div className="flex items-start gap-2.5">
+              <svg className="mt-0.5 size-4 shrink-0 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+              </svg>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-amber-800">
+                  {chain.activeCover} currently covers {chain.root} — assigning a new vehicle releases it automatically.
+                </p>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  <label className="flex items-center gap-1.5 text-xs text-amber-800">
+                    Reason
+                    <select
+                      value={swapReason}
+                      onChange={(e) => setSwapReason(e.target.value)}
+                      className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+                    >
+                      <option value="BREAKDOWN">Breakdown</option>
+                      <option value="ACCIDENT">Accident</option>
+                      <option value="SWAP">Customer swap</option>
+                      <option value="OTHER">Other</option>
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-1.5 text-xs text-amber-800">
+                    {chain.activeCover} goes to
+                    <select
+                      value={releasedStatus}
+                      onChange={(e) => setReleasedStatus(e.target.value)}
+                      className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+                    >
+                      <option value="Workshop">Workshop</option>
+                      <option value="Available">Available</option>
+                      <option value="Pending QC">Pending QC</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div role="tablist" aria-label="Replacement source" className="flex border-b border-neutral-200 bg-white px-5 pt-2 gap-1">
           {SOURCE_TABS.map((t) => {

@@ -6,7 +6,9 @@ import EmptyState from '@/components/ui/EmptyState';
 import Spinner from '@/components/ui/spinner';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import SaveBar from '@/components/ui/SaveBar';
+import Button from '@/components/ui/Button';
 import DispatchCell from '@/components/fleet/DispatchCell';
+import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 import { toISODate } from '@/lib/dateField';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
@@ -150,6 +152,23 @@ function toDateInput(iso: unknown): string {
 }
 
 const FLEET_LISTING_PAGE_SIZE = 200;
+
+// "New Vehicle" modal fields — POST /api/fleet contract.
+const FLEET_CREATE_FIELDS: CreateFieldDef[] = [
+  { key: 'vehicleNo', label: 'Vehicle No', required: true },
+  { key: 'customerName', label: 'Customer Name' },
+  { key: 'model', label: 'Model' },
+  { key: 'vehicleType', label: 'Vehicle Type' },
+  { key: 'typeOfVehicle', label: 'Type of Vehicle' },
+  { key: 'workshop', label: 'Workshop' },
+  { key: 'salesman', label: 'Salesman' },
+  { key: 'cceCustomer', label: 'CCE Customer' },
+  { key: 'backupCce', label: 'Backup CCE' },
+  { key: 'regDate', label: 'Reg Date', type: 'date' },
+  { key: 'contractStartDate', label: 'Contract Start', type: 'date' },
+  { key: 'contractEndDate', label: 'Contract End', type: 'date' },
+  { key: 'userRemarks', label: 'User Remarks' },
+];
 
 // Sortable column header — click to toggle asc/desc.
 function SortableTh({ label, columnKey, sortKey, sortDir, onSort, className }: {
@@ -430,6 +449,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
   const [sortKey, setSortKey] = useState('');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
   const limit = FLEET_LISTING_PAGE_SIZE;
 
   const queryString = new URLSearchParams({
@@ -446,7 +466,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
 
   const listKey = ['fleet-listing', search, typeFilter, cceFilter, customerFilter ?? '', excludeCustomer ?? '', overdueFilter, sortKey, sortDir, page];
 
-  const { data, isLoading, isError } = useQuery<FleetResponse>({
+  const { data, isLoading, isError, refetch } = useQuery<FleetResponse>({
     queryKey: listKey,
     queryFn: async () => {
       const res = await fetch(`/api/fleet?${queryString}`);
@@ -502,9 +522,19 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
           {(search || typeFilter || cceFilter || overdueFilter) && (
             <button type="button" onClick={() => { setSearch(''); setTypeFilter(''); setCceFilter(''); setOverdueFilter(''); setPage(1); }} className="interactive h-8 rounded-lg bg-neutral-100 px-3 text-xs font-medium text-neutral-600 hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Clear</button>
           )}
+          <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>+ New Vehicle</Button>
           <span className="text-xs text-neutral-500 ml-auto">{meta.total.toLocaleString()} vehicles{saving && ' • Saving...'}</span>
         </div>
       </div>
+
+      <CreateVehicleModal
+        title="New Vehicle"
+        endpoint="/api/fleet"
+        fields={FLEET_CREATE_FIELDS}
+        open={showCreate}
+        onClose={() => setShowCreate(false)}
+        onCreated={() => { void refetch(); }}
+      />
 
       {isLoading ? (
         <div className="flex items-center justify-center py-16"><Spinner size="sm" /></div>

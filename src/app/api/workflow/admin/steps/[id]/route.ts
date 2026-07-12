@@ -26,8 +26,16 @@ const patchSchema = z
     onApproveStepKey: z.string().trim().max(40).nullable().optional(),
     onRejectStepKey: z.string().trim().max(40).nullable().optional(),
     terminalStatus: z.enum(TERMINAL_STATUSES).nullable().optional(),
+    slaMinutes: z.number().int().positive().nullable().optional(),
+    escalateToType: z.enum(ASSIGNEE_TYPES).nullable().optional(),
+    escalateToRef: z.string().trim().max(100).nullable().optional(),
   })
-  .refine((d) => Object.keys(d).length > 0, { message: 'No fields to update' });
+  .refine((d) => Object.keys(d).length > 0, { message: 'No fields to update' })
+  // A PERSON escalation target must be a numeric user id — a non-numeric ref
+  // makes the escalation sweep skip the step forever (see escalation.ts).
+  .refine((d) => d.escalateToType !== 'PERSON' || /^\d+$/.test(d.escalateToRef ?? ''), {
+    message: 'escalateToRef must be a numeric user id when escalateToType is PERSON',
+  });
 
 export async function PATCH(
   request: NextRequest,
@@ -58,6 +66,9 @@ export async function PATCH(
       onApproveStepKey: parsed.data.onApproveStepKey,
       onRejectStepKey: parsed.data.onRejectStepKey,
       terminalStatus: parsed.data.terminalStatus,
+      slaMinutes: parsed.data.slaMinutes,
+      escalateToType: parsed.data.escalateToType,
+      escalateToRef: parsed.data.escalateToRef,
     });
     if (!updated) {
       return NextResponse.json({ success: false, error: 'Step not found' }, { status: 404 });

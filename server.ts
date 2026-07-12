@@ -5,6 +5,7 @@
 import cron from 'node-cron';
 import { initSocketServer } from './src/server/socket';
 import { runFleetListingImport } from './src/server/imports/fleetListingImport';
+import { runEscalationSweep } from './src/server/workflow/escalation';
 
 initSocketServer();
 console.log('[server] Socket.io server started');
@@ -50,5 +51,49 @@ if (fleetCron.toLowerCase() === 'off' || fleetCron === '') {
   );
   console.log(
     `[server] Fleet Listing cron scheduled: "${fleetCron}" (${process.env.FLEET_LISTING_CRON_TZ ?? 'Asia/Singapore'})`,
+  );
+}
+
+// Workflow SLA escalation sweep. Runs every 5 minutes by default, checking
+// for pending workflow instances past their due_at and escalating them.
+// Idempotent: the sweep's own escalated_at guard prevents re-escalating an
+// instance on the next tick. Override the schedule with
+// WORKFLOW_ESCALATION_CRON (5-field cron). Set WORKFLOW_ESCALATION_CRON=off
+// to disable the job entirely.
+const escalationCron = (process.env.WORKFLOW_ESCALATION_CRON ?? '*/5 * * * *').trim();
+
+if (escalationCron.toLowerCase() === 'off' || escalationCron === '') {
+  console.log('[server] Workflow escalation cron disabled (WORKFLOW_ESCALATION_CRON=off)');
+} else if (!cron.validate(escalationCron)) {
+  console.warn(
+    `[server] WORKFLOW_ESCALATION_CRON value "${escalationCron}" is not a valid cron expression — escalation sweep disabled`,
+  );
+} else {
+  cron.schedule(
+    escalationCron,
+    async () => {
+      const t0 = Date.now();
+      console.log('[escalation-cron] tick — sweeping overdue workflow instances…');
+      try {
+        const res = await runEscalationSweep();
+        const ms = Date.now() - t0;
+        console.log(
+          `[escalation-cron] escalated ${res.escalated}${res.errors.length ? ` • errors ${res.errors.length}` : ''} in ${ms}ms`,
+        );
+        // Surface per-instance failure details, not just the count — a
+        // permanently failing instance must be diagnosable from the logs.
+        if (res.errors.length) {
+          console.error(`[escalation-cron] sweep errors: ${res.errors.join('; ')}`);
+        }
+      } catch (e) {
+        console.error('[escalation-cron] uncaught failure:', e);
+      }
+    },
+    {
+      timezone: process.env.WORKFLOW_ESCALATION_CRON_TZ ?? 'Asia/Singapore',
+    },
+  );
+  console.log(
+    `[server] Workflow escalation cron scheduled: "${escalationCron}" (${process.env.WORKFLOW_ESCALATION_CRON_TZ ?? 'Asia/Singapore'})`,
   );
 }

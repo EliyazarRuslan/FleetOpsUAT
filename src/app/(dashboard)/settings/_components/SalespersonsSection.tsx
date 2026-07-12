@@ -133,6 +133,7 @@ export default function SalespersonsSection() {
     const needle = search.trim().toUpperCase();
     if (!needle) return source;
     return source.filter((r) => r.name.toUpperCase().includes(needle));
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); memo recomputes when rows/search change
   }, [rows, search]);
 
   const rowCount = rows?.length ?? 0;

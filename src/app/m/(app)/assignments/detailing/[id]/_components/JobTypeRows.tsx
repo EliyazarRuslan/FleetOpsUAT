@@ -23,8 +23,11 @@ export default function JobTypeRows({
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor="purposeOfDetail-0" className="label-th">Job Type</label>
+      {/* Filled values are unique across rows (optionsFor excludes other rows' picks)
+          and at most one empty row can exist (add is gated on all rows being filled),
+          so the value itself is a stable key. */}
       {purposeOfDetail.map((value, index) => (
-        <div key={index} className="flex items-center gap-2">
+        <div key={value === '' ? '__empty__' : value} className="flex items-center gap-2">
           <select
             id={`purposeOfDetail-${index}`}
             aria-label={index === 0 ? undefined : `Job type ${index + 1}`}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useCallback, useState } from 'react';
+import { useEffect, useRef, useCallback, useState, useEffectEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 
@@ -156,15 +156,14 @@ export default function Dialog({
     [isOpen, onClose],
   );
 
-  // Keep the latest handler in a ref so the keydown subscription doesn't
-  // re-bind on every render — the listener reads `handlerRef.current` instead.
-  const handlerRef = useRef(handleKeyDown);
-  // eslint-disable-next-line react-hooks/refs -- pre-existing pattern; flagged after react-hooks plugin bump
-  handlerRef.current = handleKeyDown;
+  // Effect Event: the keydown subscription binds once per open, and the
+  // handler always sees the latest props/state without being a dependency
+  // (replaces the render-time handlerRef mutation).
+  const onDocumentKeyDown = useEffectEvent((e: KeyboardEvent) => handleKeyDown(e));
 
   useEffect(() => {
     if (!isOpen) return;
-    const listener = (e: KeyboardEvent) => handlerRef.current(e);
+    const listener = (e: KeyboardEvent) => onDocumentKeyDown(e);
     document.addEventListener('keydown', listener);
     return () => document.removeEventListener('keydown', listener);
   }, [isOpen]);

@@ -125,7 +125,7 @@ const EMPTY_FORM: FormState = {
 
 // ── Page component ────────────────────────────────────────────────────────────
 
-// react-doctor-disable-next-line react-doctor/no-giant-component -- every form section is already extracted to ./_components; the remaining bulk is the offline-idempotency / draft-save / photo-upload handlers (prefill, start, reopen, save, submit) and the job-type callbacks, which must stay in the parent that owns the form state
+// react-doctor-disable-next-line react-doctor/no-giant-component, react-doctor/prefer-useReducer -- every form section is already extracted to ./_components; the remaining bulk is the offline-idempotency / draft-save / photo-upload handlers (prefill, start, reopen, save, submit) and the job-type callbacks, which must stay in the parent that owns the form state; the useState pile mirrors the offline draft-save serialization shape
 export default function DetailingFormPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -235,6 +235,7 @@ export default function DetailingFormPage() {
     } finally {
       setPrefillLoading(false);
     }
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); only assignmentId is reactive (setState/mobileApi/module helpers are stable); intentionally narrow so prefill re-runs only on id change
   }, [assignmentId]);
 
   useEffect(() => {

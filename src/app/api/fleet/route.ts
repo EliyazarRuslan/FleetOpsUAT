@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '@/lib/auth';
+import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
+import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
 import { logPatchAudit } from '@/server/audit';
 import { filterEditableFields } from '@/server/fieldPermissions';
+import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
+import { loadCceNormalizer, loadSalesmanNormalizer } from '@/server/imports/nameNormalization';
 
 const WS_ACTIVE_STATUSES = ['COMPLETED', 'CANCELLED'];
 
@@ -251,6 +255,161 @@ export async function GET(request: NextRequest) {
       meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
     });
   } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}
+
+// ── POST /api/fleet — create a new fleet-listing vehicle ───────────────────
+
+/** Mirror of the fabric-sync `vehicles.id` generator (src/server/fabric/sync.ts). */
+function newVehicleId(): string {
+  const ts = Date.now().toString(36);
+  const rand = randomBytes(8).toString('hex');
+  return `c${ts}${rand}`;
+}
+
+// fc_fleet_listing stores dates as ISO text (see fleetListingImport.ts).
+const isoDate = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Dates must be in yyyy-mm-dd format')
+  .optional();
+
+// Max lengths match the fleet upload importer's COLUMN_SQL bindings.
+const createFleetSchema = z.object({
+  vehicleNo: z
+    .string()
+    .trim()
+    .min(1, 'Vehicle number is required')
+    .max(50)
+    .transform((v) => v.toUpperCase()),
+  customerName: z.string().trim().max(500).optional(),
+  model: z.string().trim().max(255).optional(),
+  vehicleType: z.string().trim().max(50).optional(),
+  typeOfVehicle: z.string().trim().max(100).optional(),
+  workshop: z.string().trim().max(255).optional(),
+  salesman: z.string().trim().max(100).optional(),
+  cceCustomer: z.string().trim().max(255).optional(),
+  backupCce: z.string().trim().max(255).optional(),
+  userRemarks: z.string().trim().max(2000).optional(),
+  regDate: isoDate,
+  contractStartDate: isoDate,
+  contractEndDate: isoDate,
+});
+
+export async function POST(request: NextRequest) {
+  try {
+    const user = await requireRole(request, ['super_admin', 'branch_manager']);
+
+    const parsed = createFleetSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
+    }
+    const d = parsed.data;
+    const plate = d.vehicleNo;
+    const orNull = (v?: string) => (v ? v : null);
+
+    const pool = await getPool();
+
+    // Standardize people fields to roster spellings — same helpers as the
+    // fleet Excel upload (fc_cce_users / fc_salespersons are canonical).
+    const [cceNorm, salesmanNorm] = await Promise.all([
+      loadCceNormalizer(pool),
+      loadSalesmanNormalizer(pool),
+    ]);
+    const cceCustomer = cceNorm(orNull(d.cceCustomer));
+    const backupCce = cceNorm(orNull(d.backupCce));
+    const salesman = salesmanNorm(orNull(d.salesman));
+
+    // fc_fleet_listing is keyed by plate (id = vehicle_no).
+    const dupe = await pool.request()
+      .input('plate', sql.NVarChar(100), plate)
+      .query('SELECT TOP 1 id FROM fc_fleet_listing WHERE UPPER(id) = @plate');
+    if (dupe.recordset.length > 0) {
+      return NextResponse.json(
+        { success: false, error: `${plate} already exists in the Fleet Listing` },
+        { status: 409 },
+      );
+    }
+
+    await pool.request()
+      .input('id', sql.NVarChar(100), plate)
+      .input('vehicleNo', sql.NVarChar(50), plate)
+      .input('customerName', sql.NVarChar(500), orNull(d.customerName))
+      .input('model', sql.NVarChar(255), orNull(d.model))
+      .input('vehicleType', sql.NVarChar(50), orNull(d.vehicleType))
+      .input('typeOfVehicle', sql.NVarChar(100), orNull(d.typeOfVehicle))
+      .input('workshop', sql.NVarChar(255), orNull(d.workshop))
+      .input('salesman', sql.NVarChar(100), salesman)
+      .input('cceCustomer', sql.NVarChar(255), cceCustomer)
+      .input('backupCce', sql.NVarChar(255), backupCce)
+      .input('userRemarks', sql.NVarChar(2000), orNull(d.userRemarks))
+      .input('regDate', sql.NVarChar(100), orNull(d.regDate))
+      .input('contractStartDate', sql.NVarChar(100), orNull(d.contractStartDate))
+      .input('contractEndDate', sql.NVarChar(100), orNull(d.contractEndDate))
+      .query(`
+        INSERT INTO fc_fleet_listing (
+          id, vehicle_no, customer_name, model, vehicle_type, type_of_vehicle,
+          workshop, salesman, cce_customer, backup_cce, user_remarks,
+          reg_date, contract_start_date, contract_end_date,
+          created_at, updated_at
+        ) VALUES (
+          @id, @vehicleNo, @customerName, @model, @vehicleType, @typeOfVehicle,
+          @workshop, @salesman, @cceCustomer, @backupCce, @userRemarks,
+          @regDate, @contractStartDate, @contractEndDate,
+          GETDATE(), GETDATE()
+        )
+      `);
+
+    // Dual vehicle master: ensure a canonical `vehicles` row exists so
+    // Command Center / Workshop / mobile see the new unit (see
+    // docs/fleet-cascade-map.md). Column shape mirrors
+    // scripts/seed-vehicles-from-fleet.ts.
+    const veh = await pool.request()
+      .input('vn', sql.NVarChar(50), plate)
+      .query('SELECT TOP 1 id FROM vehicles WHERE UPPER(vehicle_number) = @vn');
+    if (veh.recordset.length === 0) {
+      const vehicleId = newVehicleId();
+      await pool.request()
+        .input('id', sql.NVarChar(100), vehicleId)
+        .input('vn', sql.NVarChar(50), plate)
+        .input('model', sql.NVarChar(255), orNull(d.model) ?? 'UNKNOWN')
+        .input('vehicleType', sql.NVarChar(50), orNull(d.vehicleType))
+        .input('customerName', sql.NVarChar(500), orNull(d.customerName))
+        .input('cceOwner', sql.NVarChar(255), cceCustomer)
+        .input('backupOwner', sql.NVarChar(255), backupCce)
+        .input('src', sql.NVarChar(32), 'fleet_listing')
+        .query(`
+          INSERT INTO vehicles (
+            id, vehicle_number, model, vehicle_type, customer_name,
+            cce_owner, backup_owner, fleet_source, created_at, updated_at
+          ) VALUES (
+            @id, @vn, @model, @vehicleType, @customerName,
+            @cceOwner, @backupOwner, @src, GETDATE(), GETDATE()
+          )
+        `);
+
+      // Initial canonical status — previousCode is null on a fresh vehicles
+      // row so no transition validation applies. Best-effort: creation must
+      // succeed even if the status cascade fails.
+      try {
+        await changeVehicleStatus({
+          vehicleId,
+          newCode: 'AVAILABLE',
+          source: 'FLEET_LISTING',
+          actorUserId: user.userId,
+        });
+      } catch (statusErr) {
+        console.error('[fleet POST] initial status cascade failed:', statusErr);
+      }
+    }
+
+    return NextResponse.json({ success: true, data: { id: plate } }, { status: 201 });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
+    console.error('[fleet POST]', err);
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }
 }

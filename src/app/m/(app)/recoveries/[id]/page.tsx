@@ -58,6 +58,7 @@ export default function RecoveryDetailPage() {
 
   const handleSheetSuccess = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ['mobile-recovery', id] });
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); callback re-created when queryClient/id change
   }, [queryClient, id]);
 
   return (
