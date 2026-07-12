@@ -19,7 +19,7 @@ migration created) and retiring the legacy quotation fallback that's no longer n
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
 - [x] **Phase 1: Engine Integrity** - Fix the GB_BILL transaction bug and build the engine test suite (completed 2026-07-12)
-- [ ] **Phase 2: SLA, Escalation & Notifications** - Overdue instances auto-escalate; approvers get real-time push
+- [x] **Phase 2: SLA, Escalation & Notifications** - Overdue instances auto-escalate; approvers get real-time push (completed 2026-07-12)
 - [ ] **Phase 3: Money-Bearing Workflows** - Incentives and customer claims migrate onto the engine as 2-step processes
 - [ ] **Phase 4: Operational Workflows** - Breakdowns and runner submissions migrate onto the engine; unified inbox complete
 - [ ] **Phase 5: Performance & Cleanup** - Fix the N+1 approval-list scan; retire the legacy quotation fallback
@@ -52,11 +52,11 @@ migration created) and retiring the legacy quotation fallback that's no longer n
   4. Starting a new instance emits a Socket.IO event received by the resolved approver(s) without a page refresh
   5. Reassigning or escalating an instance emits a Socket.IO event to the new assignee, and My Approvals updates live from that event instead of waiting for the 30s poll
 **Plans**: 5 plans
-- [ ] 02-01-PLAN.md — Migration + types + repository data layer + notify.ts HTTP-bridge client (SLA-01, NOTIF-01, NOTIF-02)
-- [ ] 02-02-PLAN.md — Engine due_at computation + inbox dueAt/slaMinutes + startInstance/reassign notify (SLA-01, SLA-03, NOTIF-01, NOTIF-02)
-- [ ] 02-03-PLAN.md — Escalation-aware actor resolution + transactional overdue sweep with NULL-actor ESCALATE (SLA-02, NOTIF-02)
-- [ ] 02-04-PLAN.md — Authenticated /internal/emit socket bridge + WORKFLOW_ESCALATION_CRON (SLA-02, NOTIF-01, NOTIF-02)
-- [ ] 02-05-PLAN.md — Admin SLA config route + overdue/due-soon indicator + live My Approvals socket updates (SLA-01, SLA-03, NOTIF-01, NOTIF-02, NOTIF-03)
+- [x] 02-01-PLAN.md — Migration + types + repository data layer + notify.ts HTTP-bridge client (SLA-01, NOTIF-01, NOTIF-02)
+- [x] 02-02-PLAN.md — Engine due_at computation + inbox dueAt/slaMinutes + startInstance/reassign notify (SLA-01, SLA-03, NOTIF-01, NOTIF-02)
+- [x] 02-03-PLAN.md — Escalation-aware actor resolution + transactional overdue sweep with NULL-actor ESCALATE (SLA-02, NOTIF-02)
+- [x] 02-04-PLAN.md — Authenticated /internal/emit socket bridge + WORKFLOW_ESCALATION_CRON (SLA-02, NOTIF-01, NOTIF-02)
+- [x] 02-05-PLAN.md — Admin SLA config route + overdue/due-soon indicator + live My Approvals socket updates (SLA-01, SLA-03, NOTIF-01, NOTIF-02, NOTIF-03)
 
 ### Phase 3: Money-Bearing Workflows
 **Goal**: Incentive payouts and customer claims get the same auditable, delegable, multi-step approval as quotations and bills — no more bespoke hardcoded role arrays
@@ -97,7 +97,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Engine Integrity | 3/3 | Complete    | 2026-07-12 |
-| 2. SLA, Escalation & Notifications | 0/5 | Not started | - |
+| 2. SLA, Escalation & Notifications | 5/5 | Complete   | 2026-07-12 |
 | 3. Money-Bearing Workflows | 0/TBD | Not started | - |
 | 4. Operational Workflows | 0/TBD | Not started | - |
 | 5. Performance & Cleanup | 0/TBD | Not started | - |
