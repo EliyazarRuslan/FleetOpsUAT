@@ -5,6 +5,15 @@
  * pin a specific `assignedUserId` (e.g. after a REASSIGN) which overrides the
  * step's declarative assignment. Delegation lets a stand-in act on a
  * principal's behalf. `super_admin` may always act.
+ *
+ * Escalation override (D-02, SLA-02): once an instance is escalated
+ * (`instance.escalatedAt != null`) and its step declares an escalation target
+ * (`step.escalateToType` + `step.escalateToRef`), that target supersedes the
+ * step's declarative assignee for both actor-resolution functions below.
+ * PERSON escalation targets are instead realized entirely through the
+ * `assignedUserId` pin (the escalation sweep pins it), so rule 2 governs that
+ * case and the override branch below only matters for ROLE/GROUP escalation
+ * (and is a no-op in the non-escalated case).
  */
 import type { Role } from '@/types/auth';
 import {
@@ -28,14 +37,20 @@ export async function resolveStepActors(
     return withDelegatesOf([instance.assignedUserId]);
   }
 
-  if (step.assigneeType === 'PERSON' && step.assigneeRef) {
-    const personId = Number(step.assigneeRef);
+  // Escalation override — see module doc comment.
+  const escalated =
+    instance.escalatedAt != null && step.escalateToType != null && step.escalateToRef != null;
+  const effType = escalated ? step.escalateToType : step.assigneeType;
+  const effRef = escalated ? step.escalateToRef : step.assigneeRef;
+
+  if (effType === 'PERSON' && effRef) {
+    const personId = Number(effRef);
     if (Number.isFinite(personId)) return withDelegatesOf([personId]);
     return [];
   }
 
-  if (step.assigneeType === 'GROUP' && step.assigneeRef) {
-    const memberIds = await listGroupMemberIds(step.assigneeRef);
+  if (effType === 'GROUP' && effRef) {
+    const memberIds = await listGroupMemberIds(effRef);
     return withDelegatesOf(memberIds);
   }
 
@@ -59,9 +74,9 @@ async function withDelegatesOf(principalIds: number[]): Promise<number[]> {
  * Rules (first match wins):
  *  1. super_admin → always.
  *  2. instance.assignedUserId set → that user, their active delegate, or super_admin.
- *  3. PERSON step → userId === ref, or userId is an active delegate of ref.
- *  4. ROLE step → roles include the ref.
- *  5. GROUP step → userId is a member, or an active delegate of a member.
+ *  3. PERSON step (or PERSON escalation target) → userId === ref, or userId is an active delegate of ref.
+ *  4. ROLE step (or ROLE escalation target) → roles include the ref.
+ *  5. GROUP step (or GROUP escalation target) → userId is a member, or an active delegate of a member.
  */
 export async function canActOnInstance(
   instance: WorkflowInstance,
@@ -77,19 +92,25 @@ export async function canActOnInstance(
     return delegate === userId;
   }
 
-  if (step.assigneeType === 'PERSON' && step.assigneeRef) {
-    const personId = Number(step.assigneeRef);
+  // Escalation override — see module doc comment.
+  const escalated =
+    instance.escalatedAt != null && step.escalateToType != null && step.escalateToRef != null;
+  const effType = escalated ? step.escalateToType : step.assigneeType;
+  const effRef = escalated ? step.escalateToRef : step.assigneeRef;
+
+  if (effType === 'PERSON' && effRef) {
+    const personId = Number(effRef);
     if (userId === personId) return true;
     const delegate = await getActiveDelegateUserId(personId);
     return delegate === userId;
   }
 
-  if (step.assigneeType === 'ROLE' && step.assigneeRef) {
-    return roles.includes(step.assigneeRef as Role);
+  if (effType === 'ROLE' && effRef) {
+    return roles.includes(effRef as Role);
   }
 
-  if (step.assigneeType === 'GROUP' && step.assigneeRef) {
-    const memberIds = await listGroupMemberIds(step.assigneeRef);
+  if (effType === 'GROUP' && effRef) {
+    const memberIds = await listGroupMemberIds(effRef);
     if (memberIds.includes(userId)) return true;
     // Acting on behalf of any member who delegated to this user.
     const principals = await getPrincipalsForDelegate(userId);
