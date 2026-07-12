@@ -67,6 +67,8 @@ return ok(instance);
 ```
 Apply the same isolation to the post-commit re-reads in `decide`/`cancel`/`reassign` (fall back to returning the in-memory instance or a re-read wrapped in its own try/catch) and to `escalateOne`'s post-commit block (return `true` regardless of notify-prep failure).
 
+**Resolution:** fixed in c2ab82f — post-commit notify prep and re-reads across `startInstance`/`decide`/`cancel`/`reassign`/`escalateOne` are wrapped in their own try/catch (console.error + success with re-read or in-memory fallback data).
+
 ## Warnings
 
 ### WR-01: Escalation sweep does not re-verify overdue state under its lock (TOCTOU)
@@ -93,6 +95,8 @@ if (
 }
 ```
 
+**Resolution:** fixed in 6d01f0a — `escalateOne` re-verifies the full overdue predicate (pending, current step, `escalated_at IS NULL`, `due_at` set and past) on the UPDLOCKed read and skips stale candidates.
+
 ### WR-02: Non-numeric PERSON escalation ref produces NaN → sweep fails forever
 
 **File:** `src/server/workflow/escalation.ts:78` (root cause admitted at `src/app/api/workflow/admin/steps/[id]/route.ts:31`)
@@ -106,6 +110,8 @@ const pinnedUserId =
 ```
 (with a skip-and-log when a PERSON target is unparseable, so the instance doesn't silently escalate to "nobody").
 
+**Resolution:** fixed in 6d01f0a — `escalateOne` skips-and-logs non-numeric PERSON refs (`Number.isFinite` guard, console.error naming the step), and the admin PATCH schema rejects `escalateToType=PERSON` without a `/^\d+$/` `escalateToRef`.
+
 ### WR-03: Sweep error details are discarded — only the count is logged
 
 **File:** `server.ts:78-82`
@@ -117,11 +123,15 @@ if (res.errors.length) {
 }
 ```
 
+**Resolution:** fixed in 2b2a640 — the escalation cron now `console.error`s the joined per-instance error messages whenever the sweep reports failures.
+
 ### WR-04: Code hard-depends on unrun migration — deploy-before-migrate is a total workflow outage
 
 **File:** `src/server/workflow/repository.ts:130-139` (with `scripts/migrate-workflow-sla.ts` as the prerequisite)
 **Issue:** `STEP_COLUMNS` and `INSTANCE_COLUMNS` now unconditionally select `sla_minutes, escalate_to_type, escalate_to_ref, due_at, escalated_at`, and `insertInstance`/`updateInstanceStep` write `due_at`. If this code reaches an environment before `scripts/migrate-workflow-sla.ts` runs, **every** workflow read and write throws `Invalid column name` — not just the new SLA features but the entire existing approval engine (My Approvals, approve/reject, quotations). Additionally, until `relaxActorUserIdNull` runs, any ESCALATE insert hits the `actor_user_id NOT NULL` constraint. The migration is documented as a prerequisite, but nothing in code or CI enforces the ordering, and the failure mode is a full-module outage rather than graceful degradation.
 **Fix:** Run the migration as an explicit pre-deploy step (documented in the release checklist), and consider a startup assertion in the socket/web boot path (`SELECT TOP 0 due_at, escalated_at FROM fc_workflow_instances`) that logs a loud, unambiguous error naming the missing migration.
+
+**Resolution:** accepted — deploy prerequisite documented in 2b2a640. The `scripts/migrate-workflow-sla.ts` header now states the hard migrate-before-deploy ordering and the full-outage failure mode; runtime column-existence probing was deliberately not added to the hot path.
 
 ### WR-05: Mid-chain approvals never notify the next step's assignees
 
@@ -137,6 +147,8 @@ notifyWorkflow('workflow:pending', {
 });
 ```
 Emitting on terminal transitions too (so open queues drop the item live) is a cheap bonus — the client handler is already just a query invalidation.
+
+**Resolution:** fixed in c2ab82f — `decide()` now emits `workflow:pending` to the next step's resolved actors after committing a non-terminal transition, inside the CR-01 failure-isolation block. (Terminal-transition emission was left as-is: the review lists it as an optional bonus.)
 
 ## Info
 
