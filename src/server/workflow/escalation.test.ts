@@ -194,4 +194,61 @@ describe('runEscalationSweep', () => {
     expect(result).toEqual({ escalated: 0, errors: [] });
     expect(repo.getInstanceById).not.toHaveBeenCalled();
   });
+
+  // ── WR-01: overdue predicate re-verified under the UPDLOCK ────────────────
+  const staleCases: Array<[string, Partial<WorkflowInstance>]> = [
+    ['already escalated by an overlapping sweep (escalatedAt set)', { escalatedAt: '2026-07-11T01:00:00.000Z' }],
+    ['no longer pending (approved between listing and locking)', { status: 'approved' }],
+    ['advanced to a new step with a fresh, future due_at', { dueAt: '2099-01-01T00:00:00.000Z' }],
+    ['due_at cleared (new step has no SLA)', { dueAt: null }],
+  ];
+
+  for (const [label, overrides] of staleCases) {
+    it(`(f) WR-01: skips a candidate that is stale under the lock — ${label}`, async () => {
+      const instance = makeInstance(overrides);
+      const step = makeStep({ escalateToType: 'PERSON', escalateToRef: '9' });
+      repo.listEscalationCandidates.mockResolvedValueOnce([{ id: 1 }]);
+      repo.getInstanceById.mockResolvedValue(instance);
+      repo.getStep.mockResolvedValue(step);
+
+      const result = await runEscalationSweep();
+
+      expect(result).toEqual({ escalated: 0, errors: [] });
+      expect(repo.updateInstanceAssignee).not.toHaveBeenCalled();
+      expect(repo.updateInstanceEscalatedAt).not.toHaveBeenCalled();
+      expect(repo.insertAction).not.toHaveBeenCalled();
+      expect(notifyMock.notifyWorkflow).not.toHaveBeenCalled();
+
+      const txInstance = (sql.Transaction as unknown as ReturnType<typeof vi.fn>).mock.results[0]
+        .value;
+      expect(txInstance.rollback).toHaveBeenCalledTimes(1);
+      expect(txInstance.commit).not.toHaveBeenCalled();
+    });
+  }
+
+  it('(g) WR-02: a PERSON target with a non-numeric ref is skipped and logged, not errored', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const instance = makeInstance();
+    const step = makeStep({ escalateToType: 'PERSON', escalateToRef: 'jsmith' });
+    repo.listEscalationCandidates.mockResolvedValueOnce([{ id: 1 }]);
+    repo.getInstanceById.mockResolvedValue(instance);
+    repo.getStep.mockResolvedValueOnce(step);
+
+    const result = await runEscalationSweep();
+
+    expect(result).toEqual({ escalated: 0, errors: [] });
+    expect(repo.updateInstanceAssignee).not.toHaveBeenCalled();
+    expect(repo.updateInstanceEscalatedAt).not.toHaveBeenCalled();
+    expect(repo.insertAction).not.toHaveBeenCalled();
+    expect(notifyMock.notifyWorkflow).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining('non-numeric PERSON escalate_to_ref "jsmith"'),
+    );
+
+    const txInstance = (sql.Transaction as unknown as ReturnType<typeof vi.fn>).mock.results[0]
+      .value;
+    expect(txInstance.rollback).toHaveBeenCalledTimes(1);
+    expect(txInstance.commit).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
 });

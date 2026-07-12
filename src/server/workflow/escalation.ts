@@ -49,8 +49,9 @@ export async function runEscalationSweep(): Promise<EscalationSweepResult> {
  * Escalate a single instance in one transaction.
  *
  * Returns `true` if the instance was escalated, `false` if it was skipped
- * (instance/step not found, or the step has no escalation target — nothing
- * is mutated in that case). PERSON targets pin `assignedUserId` to the
+ * (instance/step not found, no longer overdue/pending/unescalated under the
+ * lock, an unparseable PERSON target, or the step has no escalation target —
+ * nothing is mutated in any skip case). PERSON targets pin `assignedUserId` to the
  * target user; ROLE/GROUP targets clear the pin so the escalation-aware
  * `canActOnInstance`/`resolveStepActors` (assignment.ts) resolve the new
  * effective assignee declaratively from the step. The ESCALATE audit row is
@@ -63,8 +64,20 @@ async function escalateOne(id: number): Promise<boolean> {
   const tx = new sql.Transaction(pool);
   await tx.begin();
   try {
+    // Re-verify the full overdue predicate on the UPDLOCKed read (WR-01):
+    // the candidate list was computed outside this transaction, so by now an
+    // approve may have advanced the instance (fresh due_at on a new step) or
+    // an overlapping sweep may have already escalated it. Stale candidates
+    // are skipped, never escalated or errored.
     const instance = await repo.getInstanceById(id, new sql.Request(tx), true);
-    if (!instance || !instance.currentStepKey) {
+    if (
+      !instance ||
+      instance.status !== 'pending' ||
+      !instance.currentStepKey ||
+      instance.escalatedAt != null ||
+      !instance.dueAt ||
+      Date.parse(instance.dueAt) > Date.now()
+    ) {
       await tx.rollback().catch(() => {});
       return false;
     }
@@ -75,7 +88,21 @@ async function escalateOne(id: number): Promise<boolean> {
       return false;
     }
 
-    const pinnedUserId = step.escalateToType === 'PERSON' ? Number(step.escalateToRef) : null;
+    // Guard PERSON refs against non-numeric values (WR-02): NaN would be
+    // rejected by the mssql driver, roll back, and — with escalated_at never
+    // stamped — fail again on every sweep, indefinitely. Skip and log instead.
+    let pinnedUserId: number | null = null;
+    if (step.escalateToType === 'PERSON') {
+      const parsed = Number(step.escalateToRef);
+      if (!Number.isFinite(parsed)) {
+        console.error(
+          `escalateOne: step "${step.stepKey}" (process ${step.processId}) has non-numeric PERSON escalate_to_ref "${step.escalateToRef}" — skipping instance ${id}`,
+        );
+        await tx.rollback().catch(() => {});
+        return false;
+      }
+      pinnedUserId = parsed;
+    }
     await repo.updateInstanceAssignee(id, pinnedUserId, new sql.Request(tx));
     await repo.updateInstanceEscalatedAt(id, new sql.Request(tx));
     await repo.insertAction(

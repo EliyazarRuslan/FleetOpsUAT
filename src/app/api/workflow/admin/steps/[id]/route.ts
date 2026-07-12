@@ -30,7 +30,12 @@ const patchSchema = z
     escalateToType: z.enum(ASSIGNEE_TYPES).nullable().optional(),
     escalateToRef: z.string().trim().max(100).nullable().optional(),
   })
-  .refine((d) => Object.keys(d).length > 0, { message: 'No fields to update' });
+  .refine((d) => Object.keys(d).length > 0, { message: 'No fields to update' })
+  // A PERSON escalation target must be a numeric user id — a non-numeric ref
+  // makes the escalation sweep skip the step forever (see escalation.ts).
+  .refine((d) => d.escalateToType !== 'PERSON' || /^\d+$/.test(d.escalateToRef ?? ''), {
+    message: 'escalateToRef must be a numeric user id when escalateToType is PERSON',
+  });
 
 export async function PATCH(
   request: NextRequest,
