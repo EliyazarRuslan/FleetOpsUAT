@@ -36,7 +36,10 @@ migration created) and retiring the legacy quotation fallback that's no longer n
   3. Test suite proves `canActOnInstance`'s 5-rule precedence (super_admin bypass, pinned assignee, PERSON, ROLE, GROUP) including delegate expansion, all green
   4. Test suite proves `startInstance` idempotency under a simulated concurrent unique-violation race, all green
   5. A simulated projector failure rolls back both the workflow instance state and the domain-table mutation in the same test, proving atomicity
-**Plans**: TBD
+**Plans**: 3 plans
+- [ ] 01-01-PLAN.md — Route CUSTOMER_BILL projector mutations through ctx.request + regression test (INTEG-01, INTEG-05)
+- [ ] 01-02-PLAN.md — engine.test.ts: decide()/cancel transitions, startInstance race recovery, projector-throw atomicity (INTEG-02, INTEG-04, INTEG-05)
+- [ ] 01-03-PLAN.md — assignment.test.ts: canActOnInstance 5-rule precedence + delegate expansion (INTEG-03)
 
 ### Phase 2: SLA, Escalation & Notifications
 **Goal**: Approvers see overdue work and get pushed live updates instead of relying on a 30s poll — making the engine worth migrating four more workflows onto
@@ -88,7 +91,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Engine Integrity | 0/TBD | Not started | - |
+| 1. Engine Integrity | 0/3 | Planned | - |
 | 2. SLA, Escalation & Notifications | 0/TBD | Not started | - |
 | 3. Money-Bearing Workflows | 0/TBD | Not started | - |
 | 4. Operational Workflows | 0/TBD | Not started | - |
