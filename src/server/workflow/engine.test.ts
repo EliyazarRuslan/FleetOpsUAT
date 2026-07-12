@@ -60,14 +60,20 @@ const repo = vi.hoisted(() => ({
 }));
 vi.mock('./repository', () => repo);
 
-const assignmentMock = vi.hoisted(() => ({ canActOnInstance: vi.fn() }));
+const assignmentMock = vi.hoisted(() => ({
+  canActOnInstance: vi.fn(),
+  resolveStepActors: vi.fn(),
+}));
 vi.mock('./assignment', () => assignmentMock);
 
 const projectionsMock = vi.hoisted(() => ({ getProjection: vi.fn() }));
 vi.mock('./projections', () => projectionsMock);
 
+const notifyMock = vi.hoisted(() => ({ notifyWorkflow: vi.fn() }));
+vi.mock('./notify', () => notifyMock);
+
 import { sql } from '@/lib/db';
-import { approve, reject, cancel, startInstance, listPendingForUser } from './engine';
+import { approve, reject, cancel, startInstance, reassign, listPendingForUser } from './engine';
 
 const sqlMock = sql as unknown as {
   Transaction: ReturnType<typeof vi.fn>;
@@ -123,6 +129,7 @@ beforeEach(() => {
     return makeChain();
   });
   assignmentMock.canActOnInstance.mockResolvedValue(true);
+  assignmentMock.resolveStepActors.mockResolvedValue([]);
   projectionsMock.getProjection.mockReturnValue({});
   repo.getInstanceById.mockResolvedValue(makeInstance());
   repo.getStep.mockResolvedValue(makeStep());
@@ -484,5 +491,113 @@ describe('SLA due_at threading (SLA-01)', () => {
       dueAt: '2026-07-13T00:00:00.000Z',
       slaMinutes: 30,
     });
+  });
+});
+
+describe('post-commit notifications (NOTIF-01/02, T-02-05)', () => {
+  const activeProcess = {
+    id: 1,
+    processKey: 'CUSTOMER_BILL_V1',
+    name: 'Customer Bill',
+    description: null,
+    objectType: 'CUSTOMER_BILL' as const,
+    revision: 1,
+    enabled: true,
+    active: true,
+    createdAt: null,
+    updatedAt: null,
+  };
+
+  it('startInstance emits workflow:pending exactly once after a successful commit', async () => {
+    repo.getOpenInstanceForObject.mockResolvedValue(null);
+    repo.getActiveProcessByObject.mockResolvedValue(activeProcess);
+    repo.listSteps.mockResolvedValue([
+      makeStep({ stepType: 'START', sequence: 10 }),
+      makeStep({ sequence: 20 }),
+    ]);
+    const inserted = makeInstance({ id: 42, objectType: 'CUSTOMER_BILL', objectId: '9' });
+    repo.insertInstance.mockResolvedValue(inserted);
+    assignmentMock.resolveStepActors.mockResolvedValue([100, 200]);
+
+    const result = await startInstance({
+      objectType: 'CUSTOMER_BILL',
+      objectId: '9',
+      initiatedBy: 1,
+    });
+
+    expect(result.success).toBe(true);
+    expect(notifyMock.notifyWorkflow).toHaveBeenCalledTimes(1);
+    expect(notifyMock.notifyWorkflow).toHaveBeenCalledWith('workflow:pending', {
+      instanceId: 42,
+      objectType: 'CUSTOMER_BILL',
+      targetUserIds: [100, 200],
+    });
+  });
+
+  it('startInstance does NOT emit workflow:pending when the transaction rolls back', async () => {
+    repo.getOpenInstanceForObject.mockResolvedValue(null);
+    repo.getActiveProcessByObject.mockResolvedValue(activeProcess);
+    repo.listSteps.mockResolvedValue([
+      makeStep({ stepType: 'START', sequence: 10 }),
+      makeStep({ sequence: 20 }),
+    ]);
+    repo.insertInstance.mockRejectedValueOnce(Object.assign(new Error('boom'), { number: 500 }));
+
+    const result = await startInstance({
+      objectType: 'CUSTOMER_BILL',
+      objectId: '9',
+      initiatedBy: 1,
+    });
+
+    expect(result.success).toBe(false);
+    expect(notifyMock.notifyWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('reassign emits workflow:reassigned exactly once after a successful commit', async () => {
+    repo.getInstanceById.mockResolvedValue(
+      makeInstance({ id: 5, objectType: 'CUSTOMER_BILL', currentStepKey: 'APPROVAL' }),
+    );
+
+    const result = await reassign({
+      instanceId: 5,
+      toUserId: 77,
+      actorUserId: 1,
+    });
+
+    expect(result.success).toBe(true);
+    expect(notifyMock.notifyWorkflow).toHaveBeenCalledTimes(1);
+    expect(notifyMock.notifyWorkflow).toHaveBeenCalledWith('workflow:reassigned', {
+      instanceId: 5,
+      objectType: 'CUSTOMER_BILL',
+      targetUserIds: [77],
+      actorUserId: 1,
+    });
+  });
+
+  it('reassign does NOT emit workflow:reassigned when the transaction rolls back', async () => {
+    repo.getInstanceById.mockResolvedValue(makeInstance({ id: 5, status: 'pending' }));
+    repo.insertAction.mockRejectedValueOnce(new Error('insert failed'));
+
+    const result = await reassign({
+      instanceId: 5,
+      toUserId: 77,
+      actorUserId: 1,
+    });
+
+    expect(result.success).toBe(false);
+    expect(notifyMock.notifyWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('reassign does NOT emit when the instance is already non-pending (no tx opened)', async () => {
+    repo.getInstanceById.mockResolvedValue(makeInstance({ id: 5, status: 'approved' }));
+
+    const result = await reassign({
+      instanceId: 5,
+      toUserId: 77,
+      actorUserId: 1,
+    });
+
+    expect(result).toEqual({ success: false, error: 'This item is already approved' });
+    expect(notifyMock.notifyWorkflow).not.toHaveBeenCalled();
   });
 });
