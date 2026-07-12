@@ -15,15 +15,15 @@
 
 ### SLA & Escalation
 
-- [ ] **SLA-01**: Workflow steps can define `sla_minutes` and `escalate_to_ref`; instances carry `due_at` computed on step entry (idempotent migration script)
-- [ ] **SLA-02**: Overdue instances auto-escalate (reassign to escalation target) with an immutable audit action row
-- [ ] **SLA-03**: My Approvals surfaces overdue / due-soon indicators per instance
+- [x] **SLA-01**: Workflow steps can define `sla_minutes` and `escalate_to_ref`; instances carry `due_at` computed on step entry (idempotent migration script)
+- [x] **SLA-02**: Overdue instances auto-escalate (reassign to escalation target) with an immutable audit action row
+- [x] **SLA-03**: My Approvals surfaces overdue / due-soon indicators per instance
 
 ### Notifications
 
-- [ ] **NOTIF-01**: `startInstance` emits a Socket.IO event to resolved approvers (new pending item)
-- [ ] **NOTIF-02**: `reassign` and escalation emit events to the new assignee
-- [ ] **NOTIF-03**: My Approvals inbox updates live (badge/refresh) from socket events instead of relying solely on the 30s poll
+- [x] **NOTIF-01**: `startInstance` emits a Socket.IO event to resolved approvers (new pending item)
+- [x] **NOTIF-02**: `reassign` and escalation emit events to the new assignee
+- [x] **NOTIF-03**: My Approvals inbox updates live (badge/refresh) from socket events instead of relying solely on the 30s poll
 
 ### New Workflows
 
@@ -73,12 +73,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | INTEG-03 | Phase 1 | Complete |
 | INTEG-04 | Phase 1 | Complete |
 | INTEG-05 | Phase 1 | Complete |
-| SLA-01 | Phase 2 | Pending |
-| SLA-02 | Phase 2 | Pending |
-| SLA-03 | Phase 2 | Pending |
-| NOTIF-01 | Phase 2 | Pending |
-| NOTIF-02 | Phase 2 | Pending |
-| NOTIF-03 | Phase 2 | Pending |
+| SLA-01 | Phase 2 | Complete |
+| SLA-02 | Phase 2 | Complete |
+| SLA-03 | Phase 2 | Complete |
+| NOTIF-01 | Phase 2 | Complete |
+| NOTIF-02 | Phase 2 | Complete |
+| NOTIF-03 | Phase 2 | Complete |
 | WF-01 | Phase 3 | Pending |
 | WF-02 | Phase 3 | Pending |
 | WF-03 | Phase 3 | Pending |
