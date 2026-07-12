@@ -12,6 +12,8 @@ Every approval-bearing action in FleetOps flows through one transactional, audit
 
 ### Validated
 
+- ✓ SLA timers + auto-escalation: `sla_minutes`/`escalate_to_type`/`escalate_to_ref` on steps, `due_at`/`escalated_at` on instances, transactional overdue sweep with ESCALATE audit rows (migration script pending sign-off) — Phase 2
+- ✓ Real-time notifications: HTTP bridge (`notify.ts` → secret-gated `/internal/emit`), `workflow:pending`/`workflow:reassigned`/`workflow:escalated` events, live My Approvals inbox with overdue/due-soon indicators — Phase 2
 - ✓ GB_BILL projector runs inside the engine transaction (`onBillApproved`/`onBillRejected` accept injected `sql.Request`) — Phase 1
 - ✓ Engine test suite: `decide()` transitions, `canActOnInstance` precedence, `startInstance` race recovery, projector rollback atomicity (35 tests) — Phase 1
 - ✓ Object-agnostic workflow engine (process/step graph, `fc_workflow_*` tables, UPDLOCK transactions, idempotent `startInstance`) — existing
@@ -24,8 +26,6 @@ Every approval-bearing action in FleetOps flows through one transactional, audit
 
 ### Active
 
-- [ ] SLA timers on steps (`sla_minutes`, `due_at`) with overdue auto-escalation (`escalate_to_ref`) + audit rows
-- [ ] Socket.IO notifications on `startInstance`/`reassign`/escalation (server exists at `src/server/socket.ts`, unused by workflow)
 - [ ] GB_INCENT: 2-step incentive payout workflow (verify group → finance role), routes migrated onto engine
 - [ ] GB_CUSTCLAIM: 2-step customer claim workflow, routes migrated onto engine
 - [ ] GB_BREAKDOWN: single-step breakdown submission workflow, routes migrated
@@ -86,4 +86,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-07-12 after Phase 1 (Engine Integrity) completion*
+*Last updated: 2026-07-12 after Phase 2 (SLA, Escalation & Notifications) completion*
