@@ -173,6 +173,7 @@ export default function AdminDashboard() {
       .map((c) => ({ label: c.label, count: c.value }));
 
     return { totalBillValue, outstandingValue, openClaims, billFunnel, chargeBars };
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); helpers/pipelines are module-scope, memo recomputes when `payload` ref changes
   }, [payload]);
 
   // ── States ────────────────────────────────────────────────────────────────

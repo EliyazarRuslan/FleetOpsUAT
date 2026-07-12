@@ -60,6 +60,7 @@ export default function OpenRentalsPage() {
   // and invalidate the visibleAwaiting useMemo below.
   const meRoles: string[] = useMemo(
     () => (me ? (me.roles && me.roles.length > 0 ? me.roles : [me.role]) : []),
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); memo recomputes when `me` ref changes
     [me],
   );
   const isElevated = meRoles.some((r) => ELEVATED_ROLES.has(r));
@@ -117,6 +118,7 @@ export default function OpenRentalsPage() {
       return buckets.awaiting.filter((j) => j.assignedSalesExecId === me.id);
     }
     return buckets.awaiting;
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); memo recomputes when buckets/me/roles change
   }, [buckets.awaiting, me, meRoles, isElevated]);
 
   const acceptMutation = useMutation({

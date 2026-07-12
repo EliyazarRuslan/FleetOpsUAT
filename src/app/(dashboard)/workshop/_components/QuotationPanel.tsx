@@ -130,8 +130,12 @@ function NewQuotationForm({
 
   const setItem = (key: number, patch: Partial<DraftItem>) =>
     setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch } : it)));
-  const addItem = () =>
-    setItems((prev) => [...prev, { key: nextKey.current++, description: '', quantity: '1', unitPrice: '' }]);
+  const addItem = () => {
+    // Key minted OUTSIDE the updater — updaters must stay pure (StrictMode
+    // double-invokes them; a ref increment inside would skip keys).
+    const key = nextKey.current++;
+    setItems((prev) => [...prev, { key, description: '', quantity: '1', unitPrice: '' }]);
+  };
   const removeItem = (key: number) => setItems((prev) => prev.filter((it) => it.key !== key));
 
   const subtotalCents = items.reduce((sum, it) => sum + lineTotalCents(it), 0);

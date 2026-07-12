@@ -235,6 +235,7 @@ export default function DetailingFormPage() {
     } finally {
       setPrefillLoading(false);
     }
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); only assignmentId is reactive (setState/mobileApi/module helpers are stable); intentionally narrow so prefill re-runs only on id change
   }, [assignmentId]);
 
   useEffect(() => {

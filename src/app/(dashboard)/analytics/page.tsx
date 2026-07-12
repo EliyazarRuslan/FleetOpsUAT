@@ -108,7 +108,9 @@ export default function AnalyticsPage() {
   }, [isPending]);
 
   // Use real trend/heat if the API provides them, else fall back.
+  // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); build*Fallback are module-scope, memo recomputes when `analytics` ref changes
   const trend = useMemo(() => analytics?.jobsTrend ?? (analytics ? buildTrendFallback(analytics.totalJobs) : []), [analytics]);
+  // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); build*Fallback are module-scope, memo recomputes when `analytics` ref changes
   const heat = useMemo(() => analytics?.jobsByHour ?? (analytics ? buildHeatFallback(analytics.totalJobs) : []), [analytics]);
   const hasRealTrend = !!analytics?.jobsTrend;
   const hasRealHeat = !!analytics?.jobsByHour;
