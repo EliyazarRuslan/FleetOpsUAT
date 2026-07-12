@@ -1,11 +1,52 @@
 'use client';
 
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { toast } from '@/components/ui/Toast';
 import { availabilityStatusTone } from '@/lib/availabilityStatus';
 import { displayDate } from './helpers';
 import { CategorySelect, RemarksArea, StatusSelect, TextInput } from './InlineEditors';
 import type { AvailabilityRow, AvailabilitySave } from './types';
 import type { ReactNode } from 'react';
+
+/** Header action: move this register row into the Replacement Pool. */
+function MoveToPoolButton({ row }: { row: AvailabilityRow }) {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/vehicle-availability/move-to-pool', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: row.id }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || 'Move failed');
+      return json.data as { vehicle: string };
+    },
+    onSuccess: (data) => {
+      toast.success(`${data.vehicle} moved to Replacement Pool`);
+      queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
+      queryClient.invalidateQueries({ queryKey: ['replacements'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (window.confirm(`Move ${row.vehicleNo} to the Replacement Pool? It will leave this register.`)) {
+          mutation.mutate();
+        }
+      }}
+      disabled={mutation.isPending}
+      title="Create a Replacement Pool entry from this vehicle and remove it from this register"
+      className="interactive rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-xs font-semibold text-charcoal hover:border-charcoal disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+    >
+      {mutation.isPending ? 'Moving…' : 'Move to Replacement Pool'}
+    </button>
+  );
+}
 
 interface DetailField {
   label: string;
@@ -69,6 +110,7 @@ export default function AvailabilityRowDetail({ row, onSave, categoryOptions = N
           {[row.makeModel, row.colour].filter(Boolean).join(' · ') || '—'}
         </span>
         <span className="ml-auto flex items-center gap-3">
+          {onSave && <MoveToPoolButton row={row} />}
           {onSave && (
             <span className="flex items-center gap-1.5">
               <span className="label-th text-neutral-400">Category</span>
