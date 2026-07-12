@@ -7,7 +7,7 @@ const repo = vi.hoisted(() => ({
 }));
 vi.mock('./repository', () => repo);
 
-import { canActOnInstance } from './assignment';
+import { canActOnInstance, resolveStepActors } from './assignment';
 import type { WorkflowInstance, WorkflowStep } from './types';
 
 function makeInstance(overrides: Partial<WorkflowInstance> = {}): WorkflowInstance {
@@ -143,5 +143,137 @@ describe('canActOnInstance precedence', () => {
     const instance = makeInstance();
     const step = makeStep({ assigneeType: null, assigneeRef: null });
     expect(await canActOnInstance(instance, step, 1, [])).toBe(false);
+  });
+});
+
+describe('escalation override (D-02, SLA-02)', () => {
+  it('(a) escalatedAt null → identical to pre-escalation result for ROLE', async () => {
+    const instance = makeInstance({ escalatedAt: null });
+    const step = makeStep({
+      assigneeType: 'ROLE',
+      assigneeRef: 'finance',
+      escalateToType: 'ROLE',
+      escalateToRef: 'branch_manager',
+    });
+    // Not escalated yet, so the escalation target must NOT apply.
+    expect(await canActOnInstance(instance, step, 1, ['finance'])).toBe(true);
+    expect(await canActOnInstance(instance, step, 1, ['branch_manager'])).toBe(false);
+  });
+
+  it('(a) escalatedAt null → identical to pre-escalation result for PERSON', async () => {
+    const instance = makeInstance({ escalatedAt: null });
+    const step = makeStep({
+      assigneeType: 'PERSON',
+      assigneeRef: '5',
+      escalateToType: 'PERSON',
+      escalateToRef: '9',
+    });
+    expect(await canActOnInstance(instance, step, 5, [])).toBe(true);
+    expect(await canActOnInstance(instance, step, 9, [])).toBe(false);
+  });
+
+  it('(a) escalatedAt null → identical to pre-escalation result for GROUP', async () => {
+    const instance = makeInstance({ escalatedAt: null });
+    const step = makeStep({
+      assigneeType: 'GROUP',
+      assigneeRef: 'QUOTATION_APPROVERS',
+      escalateToType: 'GROUP',
+      escalateToRef: 'ESCALATION_APPROVERS',
+    });
+    repo.listGroupMemberIds.mockImplementation(async (key: string) =>
+      key === 'QUOTATION_APPROVERS' ? [10, 11] : [20, 21],
+    );
+    expect(await canActOnInstance(instance, step, 10, [])).toBe(true);
+    expect(await canActOnInstance(instance, step, 20, [])).toBe(false);
+  });
+
+  it('(b) escalated + escalateToType=ROLE grants a role holder and denies the original assignee', async () => {
+    const instance = makeInstance({ escalatedAt: '2026-07-12T00:00:00.000Z' });
+    const step = makeStep({
+      assigneeType: 'ROLE',
+      assigneeRef: 'finance',
+      escalateToType: 'ROLE',
+      escalateToRef: 'branch_manager',
+    });
+    expect(await canActOnInstance(instance, step, 1, ['branch_manager'])).toBe(true);
+    expect(await canActOnInstance(instance, step, 1, ['finance'])).toBe(false);
+  });
+
+  it('(c) escalated + escalateToType=GROUP grants a member of the escalation group, not the original group', async () => {
+    const instance = makeInstance({ escalatedAt: '2026-07-12T00:00:00.000Z' });
+    const step = makeStep({
+      assigneeType: 'GROUP',
+      assigneeRef: 'QUOTATION_APPROVERS',
+      escalateToType: 'GROUP',
+      escalateToRef: 'ESCALATION_APPROVERS',
+    });
+    repo.listGroupMemberIds.mockImplementation(async (key: string) =>
+      key === 'ESCALATION_APPROVERS' ? [20, 21] : [10, 11],
+    );
+    expect(await canActOnInstance(instance, step, 20, [])).toBe(true);
+    expect(await canActOnInstance(instance, step, 10, [])).toBe(false);
+  });
+
+  it('(d) escalated + escalateToType=PERSON with assignedUserId pinned → rule 2 still governs', async () => {
+    // The escalation sweep pins assignedUserId to the PERSON escalation target,
+    // so rule 2 (pin) resolves this before the escalation-override branch is
+    // ever consulted.
+    const instance = makeInstance({ escalatedAt: '2026-07-12T00:00:00.000Z', assignedUserId: 9 });
+    const step = makeStep({
+      assigneeType: 'ROLE',
+      assigneeRef: 'finance',
+      escalateToType: 'PERSON',
+      escalateToRef: '9',
+    });
+    expect(await canActOnInstance(instance, step, 9, [])).toBe(true);
+    expect(await canActOnInstance(instance, step, 1, ['finance'])).toBe(false);
+  });
+
+  it('(e) escalated but step has no escalateToRef → falls back to the original step assignee', async () => {
+    const instance = makeInstance({ escalatedAt: '2026-07-12T00:00:00.000Z' });
+    const step = makeStep({
+      assigneeType: 'ROLE',
+      assigneeRef: 'finance',
+      escalateToType: null,
+      escalateToRef: null,
+    });
+    expect(await canActOnInstance(instance, step, 1, ['finance'])).toBe(true);
+  });
+
+  it('resolveStepActors mirrors the same escalation override for ROLE (returns [] pre- and post-escalation)', async () => {
+    const instance = makeInstance({ escalatedAt: '2026-07-12T00:00:00.000Z' });
+    const step = makeStep({
+      assigneeType: 'ROLE',
+      assigneeRef: 'finance',
+      escalateToType: 'ROLE',
+      escalateToRef: 'branch_manager',
+    });
+    // ROLE cannot be expressed as user ids, escalated or not.
+    expect(await resolveStepActors(step, instance)).toEqual([]);
+  });
+
+  it('resolveStepActors mirrors the same escalation override for GROUP', async () => {
+    const instance = makeInstance({ escalatedAt: '2026-07-12T00:00:00.000Z' });
+    const step = makeStep({
+      assigneeType: 'GROUP',
+      assigneeRef: 'QUOTATION_APPROVERS',
+      escalateToType: 'GROUP',
+      escalateToRef: 'ESCALATION_APPROVERS',
+    });
+    repo.listGroupMemberIds.mockImplementation(async (key: string) =>
+      key === 'ESCALATION_APPROVERS' ? [20, 21] : [10, 11],
+    );
+    expect(await resolveStepActors(step, instance)).toEqual([20, 21]);
+  });
+
+  it('resolveStepActors falls back to the original PERSON assignee when not escalated', async () => {
+    const instance = makeInstance({ escalatedAt: null });
+    const step = makeStep({
+      assigneeType: 'PERSON',
+      assigneeRef: '5',
+      escalateToType: 'PERSON',
+      escalateToRef: '9',
+    });
+    expect(await resolveStepActors(step, instance)).toEqual([5]);
   });
 });
