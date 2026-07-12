@@ -92,15 +92,25 @@ async function escalateOne(id: number): Promise<boolean> {
 
     await tx.commit();
 
-    const updated = await repo.getInstanceById(id);
-    if (updated) {
-      const targetUserIds = await resolveStepActors(step, updated);
-      notifyWorkflow('workflow:escalated', {
-        instanceId: id,
-        objectType: updated.objectType,
-        objectId: updated.objectId,
-        targetUserIds,
-      });
+    // Post-commit notify prep (re-read + actor resolution) must never fail
+    // the committed escalation — it is durable at this point, and throwing
+    // here would misreport it as a sweep error (CR-01).
+    try {
+      const updated = await repo.getInstanceById(id);
+      if (updated) {
+        const targetUserIds = await resolveStepActors(step, updated);
+        notifyWorkflow('workflow:escalated', {
+          instanceId: id,
+          objectType: updated.objectType,
+          objectId: updated.objectId,
+          targetUserIds,
+        });
+      }
+    } catch (notifyError) {
+      console.error(
+        `escalateOne: post-commit notify prep failed (instance ${id} escalated):`,
+        notifyError,
+      );
     }
 
     return true;

@@ -144,13 +144,22 @@ export async function startInstance(
     }
 
     // Notify strictly after commit, outside the tx try/catch, so a change that
-    // did not commit can never emit a notification (T-02-05).
-    const targetUserIds = await resolveStepActors(start, instance);
-    notifyWorkflow('workflow:pending', {
-      instanceId: instance.id,
-      objectType: instance.objectType,
-      targetUserIds,
-    });
+    // did not commit can never emit a notification (T-02-05). Post-commit
+    // notify prep (actor resolution hits the DB) must never fail the
+    // committed start — the instance is durable at this point (CR-01).
+    try {
+      const targetUserIds = await resolveStepActors(start, instance);
+      notifyWorkflow('workflow:pending', {
+        instanceId: instance.id,
+        objectType: instance.objectType,
+        targetUserIds,
+      });
+    } catch (notifyError) {
+      console.error(
+        'startInstance: post-commit notify prep failed (instance committed):',
+        notifyError,
+      );
+    }
     return ok(instance);
   } catch (error) {
     // Concurrent start: a parallel call won the race and inserted the open
@@ -297,8 +306,47 @@ async function decide(
       }
 
       await tx.commit();
-      const updated = await repo.getInstanceById(instance.id);
-      return ok(updated as WorkflowInstance);
+
+      // ── Post-commit: must never fail the committed transition (CR-01) ──
+      // The transition is durable from here; any error below is logged and
+      // the caller still receives success with the best data available.
+      let updated: WorkflowInstance | null = null;
+      try {
+        updated = await repo.getInstanceById(instance.id);
+      } catch (postCommitError) {
+        console.error(
+          `${decision.toLowerCase()}: post-commit re-read failed (transition committed):`,
+          postCommitError,
+        );
+      }
+      const committed: WorkflowInstance =
+        updated ??
+        (terminalStatus
+          ? { ...instance, status: terminalStatus, currentStepKey: null }
+          : {
+              ...instance,
+              currentStepKey: nextStep!.stepKey,
+              assignedUserId: stepAssignee(nextStep!),
+            });
+
+      // A mid-chain transition that lands on another actionable step must
+      // notify the new step's assignees, mirroring startInstance (WR-05).
+      if (!terminalStatus) {
+        try {
+          const targetUserIds = await resolveStepActors(nextStep!, committed);
+          notifyWorkflow('workflow:pending', {
+            instanceId: instance.id,
+            objectType: instance.objectType,
+            targetUserIds,
+          });
+        } catch (notifyError) {
+          console.error(
+            `${decision.toLowerCase()}: post-commit notify prep failed (transition committed):`,
+            notifyError,
+          );
+        }
+      }
+      return ok(committed);
     } catch (error) {
       await tx.rollback().catch(() => {});
       throw error;
@@ -361,8 +409,18 @@ export async function cancel(input: DecideInput): Promise<ApiResponse<WorkflowIn
       );
 
       await tx.commit();
-      const updated = await repo.getInstanceById(instance.id);
-      return ok(updated as WorkflowInstance);
+
+      // Post-commit re-read must never fail the committed cancellation (CR-01).
+      let updated: WorkflowInstance | null = null;
+      try {
+        updated = await repo.getInstanceById(instance.id);
+      } catch (postCommitError) {
+        console.error(
+          'cancel: post-commit re-read failed (cancellation committed):',
+          postCommitError,
+        );
+      }
+      return ok(updated ?? { ...instance, status: 'cancelled', currentStepKey: null });
     } catch (error) {
       await tx.rollback().catch(() => {});
       throw error;
@@ -424,8 +482,17 @@ export async function reassign(
       actorUserId: input.actorUserId,
     });
 
-    const updated = await repo.getInstanceById(input.instanceId);
-    return ok(updated as WorkflowInstance);
+    // Post-commit re-read must never fail the committed reassignment (CR-01).
+    let updated: WorkflowInstance | null = null;
+    try {
+      updated = await repo.getInstanceById(input.instanceId);
+    } catch (postCommitError) {
+      console.error(
+        'reassign: post-commit re-read failed (reassignment committed):',
+        postCommitError,
+      );
+    }
+    return ok(updated ?? { ...instance, assignedUserId: input.toUserId });
   } catch (error) {
     console.error('reassign failed:', error);
     return fail('Failed to reassign item');

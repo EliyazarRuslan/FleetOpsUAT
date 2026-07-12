@@ -601,3 +601,137 @@ describe('post-commit notifications (NOTIF-01/02, T-02-05)', () => {
     expect(notifyMock.notifyWorkflow).not.toHaveBeenCalled();
   });
 });
+
+describe('post-commit failure isolation (CR-01)', () => {
+  const activeProcess = {
+    id: 1,
+    processKey: 'CUSTOMER_BILL_V1',
+    name: 'Customer Bill',
+    description: null,
+    objectType: 'CUSTOMER_BILL' as const,
+    revision: 1,
+    enabled: true,
+    active: true,
+    createdAt: null,
+    updatedAt: null,
+  };
+
+  it('startInstance still returns success when post-commit resolveStepActors throws', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    repo.getOpenInstanceForObject.mockResolvedValue(null);
+    repo.getActiveProcessByObject.mockResolvedValue(activeProcess);
+    repo.listSteps.mockResolvedValue([
+      makeStep({ stepType: 'START', sequence: 10 }),
+      makeStep({ sequence: 20 }),
+    ]);
+    const inserted = makeInstance({ id: 42 });
+    repo.insertInstance.mockResolvedValue(inserted);
+    assignmentMock.resolveStepActors.mockRejectedValueOnce(new Error('db gone'));
+
+    const result = await startInstance({
+      objectType: 'CUSTOMER_BILL',
+      objectId: '9',
+      initiatedBy: 1,
+    });
+
+    expect(result).toEqual({ success: true, data: inserted });
+    expect(notifyMock.notifyWorkflow).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it('approve still returns success when the post-commit re-read throws (terminal transition committed)', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    repo.getInstanceById
+      .mockResolvedValueOnce(makeInstance())
+      .mockRejectedValueOnce(new Error('re-read boom'));
+    repo.getStep
+      .mockResolvedValueOnce(makeStep({ onApproveStepKey: 'APPROVED' }))
+      .mockResolvedValueOnce(makeStep({ stepKey: 'APPROVED', stepType: 'TERMINAL', terminalStatus: 'approved' }));
+
+    const result = await approve({ instanceId: 1, userId: 1, roles: ['finance'] });
+
+    expect(result.success).toBe(true);
+    expect(result.data).toMatchObject({ id: 1, status: 'approved', currentStepKey: null });
+    expect(fakeTx.commit).toHaveBeenCalledTimes(1);
+    expect(fakeTx.rollback).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it('approve advancing mid-chain still returns success when post-commit notify prep throws', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    repo.getInstanceById.mockResolvedValue(makeInstance());
+    repo.getStep
+      .mockResolvedValueOnce(makeStep({ onApproveStepKey: 'STEP2' }))
+      .mockResolvedValueOnce(makeStep({ stepKey: 'STEP2', stepType: 'APPROVAL' }));
+    assignmentMock.resolveStepActors.mockRejectedValueOnce(new Error('actors boom'));
+
+    const result = await approve({ instanceId: 1, userId: 1, roles: ['finance'] });
+
+    expect(result.success).toBe(true);
+    expect(notifyMock.notifyWorkflow).not.toHaveBeenCalled();
+    expect(fakeTx.commit).toHaveBeenCalledTimes(1);
+    consoleError.mockRestore();
+  });
+
+  it('cancel still returns success when the post-commit re-read throws', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    repo.getInstanceById
+      .mockResolvedValueOnce(makeInstance())
+      .mockRejectedValueOnce(new Error('re-read boom'));
+    repo.getStep.mockResolvedValue(makeStep());
+
+    const result = await cancel({ instanceId: 1, userId: 1, roles: ['finance'] });
+
+    expect(result.success).toBe(true);
+    expect(result.data).toMatchObject({ status: 'cancelled', currentStepKey: null });
+    expect(fakeTx.commit).toHaveBeenCalledTimes(1);
+    consoleError.mockRestore();
+  });
+
+  it('reassign still returns success when the post-commit re-read throws', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    repo.getInstanceById
+      .mockResolvedValueOnce(makeInstance({ id: 5 }))
+      .mockRejectedValueOnce(new Error('re-read boom'));
+
+    const result = await reassign({ instanceId: 5, toUserId: 77, actorUserId: 1 });
+
+    expect(result.success).toBe(true);
+    expect(result.data).toMatchObject({ id: 5, assignedUserId: 77 });
+    expect(notifyMock.notifyWorkflow).toHaveBeenCalledTimes(1);
+    consoleError.mockRestore();
+  });
+});
+
+describe('mid-chain approval notification (WR-05)', () => {
+  it('approve to a non-terminal APPROVAL step emits workflow:pending to the new step actors', async () => {
+    repo.getInstanceById.mockResolvedValue(makeInstance());
+    repo.getStep
+      .mockResolvedValueOnce(makeStep({ onApproveStepKey: 'STEP2' }))
+      .mockResolvedValueOnce(makeStep({ stepKey: 'STEP2', stepType: 'APPROVAL' }));
+    assignmentMock.resolveStepActors.mockResolvedValue([100, 200]);
+
+    const result = await approve({ instanceId: 1, userId: 1, roles: ['finance'] });
+
+    expect(result.success).toBe(true);
+    expect(notifyMock.notifyWorkflow).toHaveBeenCalledTimes(1);
+    expect(notifyMock.notifyWorkflow).toHaveBeenCalledWith('workflow:pending', {
+      instanceId: 1,
+      objectType: 'CUSTOMER_BILL',
+      targetUserIds: [100, 200],
+    });
+  });
+
+  it('approve to a TERMINAL step does not emit workflow:pending', async () => {
+    repo.getInstanceById.mockResolvedValue(makeInstance());
+    repo.getStep
+      .mockResolvedValueOnce(makeStep({ onApproveStepKey: 'APPROVED' }))
+      .mockResolvedValueOnce(makeStep({ stepKey: 'APPROVED', stepType: 'TERMINAL', terminalStatus: 'approved' }));
+
+    const result = await approve({ instanceId: 1, userId: 1, roles: ['finance'] });
+
+    expect(result.success).toBe(true);
+    expect(notifyMock.notifyWorkflow).not.toHaveBeenCalled();
+  });
+});
