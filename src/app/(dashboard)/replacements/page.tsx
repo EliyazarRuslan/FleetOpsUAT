@@ -16,6 +16,7 @@ import { toast } from '@/components/ui/Toast';
 import SaveBar from '@/components/ui/SaveBar';
 import ExportButton from '@/components/ui/ExportButton';
 import ReplacementHistoryModal from '@/components/replacements/ReplacementHistoryModal';
+import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
 import AssignReplacementModal from '@/app/(dashboard)/command-center/_components/AssignReplacementModal';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
@@ -85,6 +86,21 @@ const STATUS_ROW: Record<string, string> = {
 };
 
 const STATUS_OPTIONS = ['Available', 'Workshop', 'Replacement', 'Pending Close Rental', 'Pending QC', 'Reserved For Replacement', 'Test Drive', 'Short Term', 'Reserved For Short Term', 'Interim'];
+
+// "New Vehicle" modal fields — POST /api/fleet/replacements contract.
+const CREATE_FIELDS: CreateFieldDef[] = [
+  { key: 'vehicle', label: 'Vehicle No', required: true },
+  { key: 'makeModel', label: 'Make & Model' },
+  { key: 'colour', label: 'Colour' },
+  { key: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS.map((opt) => ({ value: opt, label: opt })) },
+  { key: 'ownership', label: 'Ownership' },
+  { key: 'location', label: 'Location' },
+  { key: 'carParkLocation', label: 'Car Park Location' },
+  { key: 'mileage', label: 'Mileage', type: 'number' },
+  { key: 'customer', label: 'Customer' },
+  { key: 'le', label: 'LE' },
+  { key: 'remarks', label: 'Remarks' },
+];
 
 function s(v: unknown): string { return v != null ? String(v) : ''; }
 
@@ -506,6 +522,7 @@ function ReplacementPoolPageInner() {
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   // Swap flow: assign a new cover for the contract vehicle this row covers.
   const [swapFor, setSwapFor] = useState<string | null>(null);
   const queryClient = useQueryClient();
@@ -722,7 +739,17 @@ function ReplacementPoolPageInner() {
             ...STATUS_OPTIONS.map((opt) => ({ label: opt, value: opt })),
           ]}
         />
+        <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>+ New Vehicle</Button>
       </div>
+
+      <CreateVehicleModal
+        title="New Vehicle"
+        endpoint="/api/fleet/replacements"
+        fields={CREATE_FIELDS}
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={() => { void refetch(); }}
+      />
 
       {/* List */}
       {isError ? (
