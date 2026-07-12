@@ -10,17 +10,40 @@ import { toast } from '@/components/ui/Toast';
 import ApprovalHistory from './ApprovalHistory';
 import { MY_APPROVALS_KEY } from '../_lib/query-keys';
 
-/** A pending approval item. Mirrors the API contract. */
+/** A pending approval item. Mirrors src/server/workflow/types.ts's PendingItem. */
 export interface PendingItem {
-  instanceId: string;
-  processKey: string;
+  instanceId: number;
+  processId: number;
   objectType: string;
   objectId: string;
-  currentStepKey: string;
-  stepName: string;
-  initiatedBy: number | string;
-  initiatedByName: string | null;
-  createdAt: string;
+  currentStepKey: string | null;
+  status: string;
+  assignedUserId: number | null;
+  initiatedBy: number;
+  initiatorName: string | null;
+  createdAt: string | null;
+  /** SLA fields (SLA-03) — used to render the overdue/due-soon indicator. */
+  dueAt: string | null;
+  slaMinutes: number | null;
+}
+
+/** Fraction of the SLA window (counting back from dueAt) considered "due soon". */
+const DUE_SOON_WINDOW_FRACTION = 0.2;
+
+/** Derived (never persisted) overdue/due-soon state, computed at render time. */
+function slaIndicator(
+  dueAt: string | null,
+  slaMinutes: number | null,
+): 'overdue' | 'due-soon' | null {
+  if (!dueAt) return null;
+  const dueMs = Date.parse(dueAt);
+  if (Number.isNaN(dueMs)) return null;
+  const now = Date.now();
+  if (now > dueMs) return 'overdue';
+  if (slaMinutes != null && now >= dueMs - slaMinutes * 60_000 * DUE_SOON_WINDOW_FRACTION) {
+    return 'due-soon';
+  }
+  return null;
 }
 
 interface ApprovalQueueCardProps {
@@ -28,7 +51,8 @@ interface ApprovalQueueCardProps {
 }
 
 /** Compact relative age: "5m ago", "3h ago", "2d ago", else a short date. */
-function formatAge(iso: string): string {
+function formatAge(iso: string | null): string {
+  if (!iso) return '—';
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return iso;
   const diffMs = Date.now() - then;
@@ -46,7 +70,8 @@ function formatAge(iso: string): string {
   });
 }
 
-function fullTimestamp(iso: string): string {
+function fullTimestamp(iso: string | null): string {
+  if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString('en-SG', { timeZone: 'Asia/Singapore' });
@@ -142,12 +167,25 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
     setReasonError(null);
   };
 
+  // Derived at render time — never persisted (SLA-03).
+  const sla = slaIndicator(item.dueAt, item.slaMinutes);
+
   return (
     <article className="card group p-4 transition-shadow hover:shadow-md">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <StatusBadge status={item.stepName} size="sm" />
+            <StatusBadge status={item.currentStepKey ?? item.status} size="sm" />
+            {sla === 'overdue' && (
+              <StatusBadge tone="danger" size="sm">
+                Overdue
+              </StatusBadge>
+            )}
+            {sla === 'due-soon' && (
+              <StatusBadge tone="warning" size="sm">
+                Due soon
+              </StatusBadge>
+            )}
             <span className="text-[11px] font-medium text-neutral-400" title={fullTimestamp(item.createdAt)}>
               {formatAge(item.createdAt)}
             </span>
@@ -158,7 +196,7 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
           <p className="mt-0.5 text-xs text-neutral-500">
             Raised by{' '}
             <span className="font-medium text-neutral-700">
-              {item.initiatedByName ?? `User ${item.initiatedBy}`}
+              {item.initiatorName ?? `User ${item.initiatedBy}`}
             </span>
           </p>
         </div>
@@ -267,7 +305,7 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
             Rejecting <span className="font-medium text-charcoal">#{item.objectId}</span>. This
             will be returned to{' '}
             <span className="font-medium text-charcoal">
-              {item.initiatedByName ?? `User ${item.initiatedBy}`}
+              {item.initiatorName ?? `User ${item.initiatedBy}`}
             </span>
             .
           </p>
