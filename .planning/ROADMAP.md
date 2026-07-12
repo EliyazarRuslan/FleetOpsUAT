@@ -18,7 +18,7 @@ migration created) and retiring the legacy quotation fallback that's no longer n
 - Integer phases (1, 2, 3): Planned milestone work
 - Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
 
-- [ ] **Phase 1: Engine Integrity** - Fix the GB_BILL transaction bug and build the engine test suite
+- [x] **Phase 1: Engine Integrity** - Fix the GB_BILL transaction bug and build the engine test suite (completed 2026-07-12)
 - [ ] **Phase 2: SLA, Escalation & Notifications** - Overdue instances auto-escalate; approvers get real-time push
 - [ ] **Phase 3: Money-Bearing Workflows** - Incentives and customer claims migrate onto the engine as 2-step processes
 - [ ] **Phase 4: Operational Workflows** - Breakdowns and runner submissions migrate onto the engine; unified inbox complete
@@ -37,9 +37,9 @@ migration created) and retiring the legacy quotation fallback that's no longer n
   4. Test suite proves `startInstance` idempotency under a simulated concurrent unique-violation race, all green
   5. A simulated projector failure rolls back both the workflow instance state and the domain-table mutation in the same test, proving atomicity
 **Plans**: 3 plans
-- [ ] 01-01-PLAN.md — Route CUSTOMER_BILL projector mutations through ctx.request + regression test (INTEG-01, INTEG-05)
-- [ ] 01-02-PLAN.md — engine.test.ts: decide()/cancel transitions, startInstance race recovery, projector-throw atomicity (INTEG-02, INTEG-04, INTEG-05)
-- [ ] 01-03-PLAN.md — assignment.test.ts: canActOnInstance 5-rule precedence + delegate expansion (INTEG-03)
+- [x] 01-01-PLAN.md — Route CUSTOMER_BILL projector mutations through ctx.request + regression test (INTEG-01, INTEG-05)
+- [x] 01-02-PLAN.md — engine.test.ts: decide()/cancel transitions, startInstance race recovery, projector-throw atomicity (INTEG-02, INTEG-04, INTEG-05)
+- [x] 01-03-PLAN.md — assignment.test.ts: canActOnInstance 5-rule precedence + delegate expansion (INTEG-03)
 
 ### Phase 2: SLA, Escalation & Notifications
 **Goal**: Approvers see overdue work and get pushed live updates instead of relying on a 30s poll — making the engine worth migrating four more workflows onto
@@ -91,7 +91,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Engine Integrity | 0/3 | Planned | - |
+| 1. Engine Integrity | 3/3 | Complete   | 2026-07-12 |
 | 2. SLA, Escalation & Notifications | 0/TBD | Not started | - |
 | 3. Money-Bearing Workflows | 0/TBD | Not started | - |
 | 4. Operational Workflows | 0/TBD | Not started | - |
