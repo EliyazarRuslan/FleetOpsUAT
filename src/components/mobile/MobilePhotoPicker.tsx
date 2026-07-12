@@ -34,13 +34,14 @@ export default function MobilePhotoPicker({
     if (files.length === 0) return;
     setBusy(true);
     try {
-      const added: PickedPhoto[] = [];
-      for (const f of files) {
-        const blob = await downsampleImage(f);
-        const mime = blob.type || f.type || 'image/jpeg';
-        const file = new File([blob], f.name || 'photo.jpg', { type: mime });
-        added.push({ file, previewUrl: URL.createObjectURL(blob) });
-      }
+      const added: PickedPhoto[] = await Promise.all(
+        files.map(async (f) => {
+          const blob = await downsampleImage(f);
+          const mime = blob.type || f.type || 'image/jpeg';
+          const file = new File([blob], f.name || 'photo.jpg', { type: mime });
+          return { file, previewUrl: URL.createObjectURL(blob) };
+        }),
+      );
       onChange([...value, ...added]);
     } catch {
       setError('Could not process image. Try another.');
