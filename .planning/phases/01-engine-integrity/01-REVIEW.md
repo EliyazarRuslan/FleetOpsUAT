@@ -63,6 +63,8 @@ WHERE c.id = @claimId
 ```
 Throw when no row returns. Additionally dedupe `claimIds` (`[...new Set(claimIds)]`) at the top of `addLinesFromClaims`, and consider a filtered unique index on `fc_customer_bill_lines(claim_id)` (idempotent `scripts/` migration) as the durable backstop.
 
+**Resolution:** fixed in eac42f1 — `claimIds` deduped, locked re-read replaced with the UPDLOCK + `NOT EXISTS` guard above (state-guard error keeps the `APPROVED` token so the route's 409 mapping holds), concurrency comment corrected, and `src/server/customerBills.test.ts` added (duplicate ids collapse to one line; already-attached claim rejected with rollback; guard SQL shape pinned). The filtered **unique** index backstop was deliberately not created: bill lines are never deleted on REJECTED/CANCELLED bills, so a claim legitimately re-billed after a rejection would violate it, and SQL Server filtered indexes cannot reference `fc_customer_bills.status`. Instead `scripts/migrate-bill-line-claim-unique.ts` (idempotent, not yet run — needs migration sign-off) documents this and adds a non-unique filtered index on `claim_id` to keep the `NOT EXISTS` probe an index seek.
+
 ### Warnings
 
 #### WR-01: Projector wired on `onApprove`/`onReject` fires on every transition; the "re-run is a no-op" comment is false and any multi-step process deadlocks
