@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getUserFromRequest } from '@/lib/auth';
+import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { canonicalAvailabilityStatus } from '@/lib/availabilityStatus';
 import { logPatchAudit } from '@/server/audit';
@@ -155,6 +155,104 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ success: true, data, stats });
   } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}
+
+/**
+ * POST /api/vehicle-availability — add a vehicle to the availability register.
+ *
+ * Max lengths respect the fc_vehicle_availability DDL
+ * (scripts/add-vehicle-availability-table.ts); all value columns are NVARCHAR
+ * text. id is IDENTITY so it is omitted from the INSERT.
+ */
+const createSchema = z.object({
+  vehicleNo: z
+    .string()
+    .trim()
+    .min(1, 'Vehicle number is required')
+    .max(20)
+    .transform((v) => v.toUpperCase()),
+  sourceTab: z.enum(['AVAILABLE', 'LOUST', 'LONG_TERM']).default('AVAILABLE'),
+  makeModel: z.string().trim().max(255).optional(),
+  colour: z.string().trim().max(50).optional(),
+  status: z.string().trim().max(60).optional(),
+  ownership: z.string().trim().max(120).optional(),
+  location: z.string().trim().max(120).optional(),
+  customer: z.string().trim().max(255).optional(),
+  remarks: z.string().trim().max(4000).optional(),
+  company: z.string().trim().max(255).optional(),
+  sales: z.string().trim().max(100).optional(),
+  mileage: z.string().trim().max(120).optional(),
+});
+
+export async function POST(request: NextRequest) {
+  try {
+    await requireRole(request, ['super_admin', 'branch_manager', 'rental_officer', 'customer_service']);
+
+    const parsed = createSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
+    }
+    const d = parsed.data;
+    const vehicleNo = d.vehicleNo;
+    const orNull = (v?: string) => (v ? v : null);
+
+    const pool = await getPool();
+
+    // A plate lives in exactly one register — refuse if it's already in the
+    // availability register or in the Replacement Pool.
+    const availDupe = await pool.request()
+      .input('veh', sql.NVarChar(20), vehicleNo)
+      .query('SELECT TOP 1 id FROM fc_vehicle_availability WHERE UPPER(vehicle_no) = @veh');
+    if (availDupe.recordset.length > 0) {
+      return NextResponse.json(
+        { success: false, error: `${vehicleNo} is already in the Vehicle Availability register` },
+        { status: 409 },
+      );
+    }
+    const poolDupe = await pool.request()
+      .input('veh', sql.NVarChar(50), vehicleNo)
+      .query('SELECT TOP 1 id FROM fc_replacement_pool WHERE UPPER(vehicle) = @veh');
+    if (poolDupe.recordset.length > 0) {
+      return NextResponse.json(
+        { success: false, error: `${vehicleNo} is already in the Replacement Pool` },
+        { status: 409 },
+      );
+    }
+
+    const insert = await pool.request()
+      .input('tab', sql.NVarChar(20), d.sourceTab)
+      .input('veh', sql.NVarChar(20), vehicleNo)
+      .input('mm', sql.NVarChar(255), orNull(d.makeModel))
+      .input('colour', sql.NVarChar(50), orNull(d.colour))
+      .input('status', sql.NVarChar(60), orNull(d.status))
+      .input('own', sql.NVarChar(120), orNull(d.ownership))
+      .input('loc', sql.NVarChar(120), orNull(d.location))
+      .input('cust', sql.NVarChar(255), orNull(d.customer))
+      .input('remarks', sql.NVarChar(sql.MAX), orNull(d.remarks))
+      .input('company', sql.NVarChar(255), orNull(d.company))
+      .input('sales', sql.NVarChar(100), orNull(d.sales))
+      .input('mileage', sql.NVarChar(120), orNull(d.mileage))
+      .query(`
+        INSERT INTO fc_vehicle_availability (
+          source_tab, vehicle_no, make_model, colour, status, ownership,
+          location, customer, remarks, company, sales, mileage
+        )
+        OUTPUT INSERTED.id
+        VALUES (
+          @tab, @veh, @mm, @colour, @status, @own,
+          @loc, @cust, @remarks, @company, @sales, @mileage
+        )
+      `);
+
+    const id = (insert.recordset as Array<{ id: number }> | undefined)?.[0]?.id ?? null;
+    return NextResponse.json({ success: true, data: { id } }, { status: 201 });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
+    console.error('[vehicle-availability POST]', err);
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }
 }

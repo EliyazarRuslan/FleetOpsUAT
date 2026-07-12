@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '@/lib/auth';
+import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
+import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
 import { db } from '@/server/db';
@@ -131,6 +133,99 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ success: true, data, stats: stats.recordset[0] });
   } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}
+
+// ── POST /api/fleet/replacements — add a vehicle to the Replacement Pool ───
+
+// Max lengths match the move-to-pool INSERT bindings.
+const createPoolSchema = z.object({
+  vehicle: z
+    .string()
+    .trim()
+    .min(1, 'Vehicle is required')
+    .max(50)
+    .transform((v) => v.toUpperCase()),
+  makeModel: z.string().trim().max(255).optional(),
+  colour: z.string().trim().max(50).optional(),
+  status: z.string().trim().max(60).optional(),
+  ownership: z.string().trim().max(100).optional(),
+  location: z.string().trim().max(100).optional(),
+  carParkLocation: z.string().trim().max(100).optional(),
+  remarks: z.string().trim().max(1000).optional(),
+  customer: z.string().trim().max(255).optional(),
+  le: z.string().trim().max(100).optional(),
+  mileage: z.number().int().optional(),
+});
+
+export async function POST(request: NextRequest) {
+  try {
+    await requireRole(request, ['super_admin', 'branch_manager', 'rental_officer', 'customer_service']);
+
+    const parsed = createPoolSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
+    }
+    const d = parsed.data;
+    const vehicleNo = d.vehicle;
+    const orNull = (v?: string) => (v ? v : null);
+
+    const pool = await getPool();
+
+    // A plate lives in exactly one register — refuse if it's already in the
+    // pool or in the Vehicle Availability register.
+    const poolDupe = await pool.request()
+      .input('veh', sql.NVarChar(50), vehicleNo)
+      .query('SELECT TOP 1 id FROM fc_replacement_pool WHERE UPPER(vehicle) = @veh');
+    if (poolDupe.recordset.length > 0) {
+      return NextResponse.json(
+        { success: false, error: `${vehicleNo} is already in the Replacement Pool` },
+        { status: 409 },
+      );
+    }
+    const availDupe = await pool.request()
+      .input('veh', sql.NVarChar(20), vehicleNo)
+      .query('SELECT TOP 1 id FROM fc_vehicle_availability WHERE UPPER(vehicle_no) = @veh');
+    if (availDupe.recordset.length > 0) {
+      return NextResponse.json(
+        { success: false, error: `${vehicleNo} is already in the Vehicle Availability register` },
+        { status: 409 },
+      );
+    }
+
+    const poolId = `rp_${randomBytes(12).toString('hex')}`;
+    await pool.request()
+      .input('id', sql.NVarChar(100), poolId)
+      .input('vehicle', sql.NVarChar(50), vehicleNo)
+      .input('mm', sql.NVarChar(255), orNull(d.makeModel))
+      .input('colour', sql.NVarChar(50), orNull(d.colour))
+      .input('status', sql.NVarChar(60), d.status || 'Available')
+      .input('own', sql.NVarChar(100), orNull(d.ownership))
+      .input('location', sql.NVarChar(100), orNull(d.location))
+      .input('cpl', sql.NVarChar(100), orNull(d.carParkLocation))
+      .input('remarks', sql.NVarChar(1000), orNull(d.remarks))
+      .input('customer', sql.NVarChar(255), orNull(d.customer))
+      .input('le', sql.NVarChar(100), orNull(d.le))
+      .input('mileage', sql.Int, d.mileage ?? null)
+      .query(`
+        INSERT INTO fc_replacement_pool (
+          id, vehicle, make_model, colour, status, ownership, location,
+          car_park_location, remarks, customer, le, mileage, replacement_for,
+          created_at, updated_at
+        ) VALUES (
+          @id, @vehicle, @mm, @colour, @status, @own, @location,
+          @cpl, @remarks, @customer, @le, @mileage, NULL,
+          GETDATE(), GETDATE()
+        )
+      `);
+
+    return NextResponse.json({ success: true, data: { id: poolId } }, { status: 201 });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
+    console.error('[replacements POST]', err);
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }
 }
