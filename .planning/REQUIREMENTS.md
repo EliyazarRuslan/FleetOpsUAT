@@ -68,13 +68,32 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (populated by roadmapper) | | |
+| INTEG-01 | Phase 1 | Pending |
+| INTEG-02 | Phase 1 | Pending |
+| INTEG-03 | Phase 1 | Pending |
+| INTEG-04 | Phase 1 | Pending |
+| INTEG-05 | Phase 1 | Pending |
+| SLA-01 | Phase 2 | Pending |
+| SLA-02 | Phase 2 | Pending |
+| SLA-03 | Phase 2 | Pending |
+| NOTIF-01 | Phase 2 | Pending |
+| NOTIF-02 | Phase 2 | Pending |
+| NOTIF-03 | Phase 2 | Pending |
+| WF-01 | Phase 3 | Pending |
+| WF-02 | Phase 3 | Pending |
+| WF-03 | Phase 3 | Pending |
+| WF-04 | Phase 3 | Pending |
+| WF-05 | Phase 4 | Pending |
+| WF-06 | Phase 4 | Pending |
+| WF-07 | Phase 4 | Pending |
+| PERF-01 | Phase 5 | Pending |
+| CLEAN-01 | Phase 5 | Pending |
 
 **Coverage:**
-- v1 requirements: 18 total
-- Mapped to phases: 0
-- Unmapped: 18 ⚠️
+- v1 requirements: 20 total
+- Mapped to phases: 20
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-07-12*
-*Last updated: 2026-07-12 after initial definition*
+*Last updated: 2026-07-12 after roadmap creation (5 phases, 100% coverage)*
