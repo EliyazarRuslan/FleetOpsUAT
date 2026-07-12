@@ -585,10 +585,12 @@ export async function submitBill(billId: number, userId: number): Promise<void> 
  * Bill-approved projection hook: SUBMITTED → APPROVED, stamp approver + time.
  * Guarded — only transitions from SUBMITTED. Called by the workflow projector.
  */
-export async function onBillApproved(billId: number, approverUserId: number): Promise<void> {
-  const pool = await getPool();
-  const result = await pool
-    .request()
+export async function onBillApproved(
+  billId: number,
+  approverUserId: number,
+  request: sql.Request,
+): Promise<void> {
+  const result = await request
     .input('id', sql.Int, billId)
     .input('approver', sql.Int, approverUserId)
     .query(`
@@ -612,10 +614,9 @@ export async function onBillRejected(
   billId: number,
   approverUserId: number,
   reason: string,
+  request: sql.Request,
 ): Promise<void> {
-  const pool = await getPool();
-  const result = await pool
-    .request()
+  const result = await request
     .input('id', sql.Int, billId)
     .input('approver', sql.Int, approverUserId)
     .input('reason', sql.NVarChar(500), reason)
