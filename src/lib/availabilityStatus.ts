@@ -86,9 +86,10 @@ export function canonicalAvailabilityStatus(status: string): string | null {
   return NORMALIZED_CANONICAL[normalizeStatus(trimmed)] ?? null;
 }
 
-export type AvailabilityTabKey = 'available' | 'loust' | 'long-term';
+export type AvailabilityTabKey = 'close-rental' | 'available' | 'loust' | 'long-term';
 
 export const AVAILABILITY_TABS: { key: AvailabilityTabKey; label: string }[] = [
+  { key: 'close-rental', label: 'Close Rental' },
   { key: 'available', label: 'Available / ST / TD / Workshop' },
   { key: 'loust', label: 'LOUST' },
   { key: 'long-term', label: 'Long Term' },
@@ -96,6 +97,7 @@ export const AVAILABILITY_TABS: { key: AvailabilityTabKey; label: string }[] = [
 
 /** UI tab key → fc_vehicle_availability.source_tab value. */
 export const SOURCE_TAB_DB: Record<AvailabilityTabKey, string> = {
+  'close-rental': 'CLOSE_RENTAL',
   available: 'AVAILABLE',
   loust: 'LOUST',
   'long-term': 'LONG_TERM',

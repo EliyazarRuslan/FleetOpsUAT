@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { availabilityStatusTone } from '@/lib/availabilityStatus';
+import AvailabilityRowDetail from './AvailabilityRowDetail';
 import { contractEndClass, displayDate, displayText } from './helpers';
 import { EditCell, EditDate, RemarksArea, StatusSelect } from './InlineEditors';
 import type { AvailabilityRow, AvailabilitySave } from './types';
@@ -66,6 +67,20 @@ interface LongTermTableProps {
 export default function LongTermTable({ rows, onSave }: LongTermTableProps) {
   const [sort, setSort] = useState<SortState | null>(null);
   const [page, setPage] = useState(1);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const toggleRow = (id: number) => setExpandedId((prev) => (prev === id ? null : id));
+  // Category choices for reassignment — categories observed across the register.
+  const categoryOptions = useMemo(() => {
+    const seen = new Set<string>();
+    for (const r of rows) {
+      const c = r.category?.trim();
+      if (c) seen.add(c);
+    }
+    return [...seen].sort();
+  }, [rows]);
+  // Vehicle + Model + Company + DateOut + ContractEnd + Status = 6 always;
+  // Colour/ORD/Remarks (xl) + Sales/OBU (lg) responsive — use the max.
+  const colSpan = onSave ? 11 : 10;
 
   const handleSort = (key: SortKey) => {
     setSort((prev) => {
@@ -110,8 +125,33 @@ export default function LongTermTable({ rows, onSave }: LongTermTableProps) {
           </thead>
           <tbody className="divide-y divide-neutral-100">
             {pageRows.map((r) => (
-              <tr key={r.id} className="transition-colors hover:bg-amber-50/30">
-                <td className="px-3 py-2.5 font-bold text-charcoal">{r.vehicleNo}</td>
+              <Fragment key={r.id}>
+              <tr
+                className={`cursor-pointer transition-colors ${expandedId === r.id ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                onClick={() => toggleRow(r.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggleRow(r.id);
+                  }
+                }}
+                tabIndex={0}
+              >
+                <td className="px-3 py-2.5 font-bold text-charcoal">
+                  <span className="flex items-center gap-1.5">
+                    <svg
+                      className={`size-3 shrink-0 text-neutral-400 transition-transform ${expandedId === r.id ? 'rotate-90' : ''}`}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      aria-hidden
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                    </svg>
+                    {r.vehicleNo}
+                  </span>
+                </td>
                 <td className="max-w-[200px] truncate px-3 py-2.5 text-neutral-600" title={r.makeModel ?? undefined}>
                   {displayText(r.makeModel)}
                 </td>
@@ -170,6 +210,14 @@ export default function LongTermTable({ rows, onSave }: LongTermTableProps) {
                   {displayText(r.obuUnit)}
                 </td>
               </tr>
+              {expandedId === r.id && (
+                <tr>
+                  <td colSpan={colSpan} className="p-0" onClick={(e) => e.stopPropagation()}>
+                    <AvailabilityRowDetail row={r} onSave={onSave} categoryOptions={categoryOptions} />
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -178,20 +226,28 @@ export default function LongTermTable({ rows, onSave }: LongTermTableProps) {
       {/* Mobile */}
       <div className="divide-y divide-neutral-100 md:hidden">
         {pageRows.map((r) => (
-          <div key={r.id} className="px-4 py-3">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-charcoal">{r.vehicleNo}</span>
-              {r.status?.trim() && (
-                <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
-                  {r.status}
-                </StatusBadge>
-              )}
-            </div>
-            <p className="mt-0.5 truncate text-xs text-neutral-500">{displayText(r.company)}</p>
-            <p className="mt-0.5 text-xs">
-              <span className="text-neutral-400">Contract end: </span>
-              <span className={contractEndClass(r.contractEndDate)}>{displayDate(r.contractEndDate)}</span>
-            </p>
+          <div key={r.id}>
+            <button
+              type="button"
+              onClick={() => toggleRow(r.id)}
+              aria-expanded={expandedId === r.id}
+              className={`interactive block w-full px-4 py-3 text-left ${expandedId === r.id ? 'bg-amber-50/40' : ''}`}
+            >
+              <span className="flex items-center gap-2">
+                <span className="font-bold text-charcoal">{r.vehicleNo}</span>
+                {r.status?.trim() && (
+                  <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
+                    {r.status}
+                  </StatusBadge>
+                )}
+              </span>
+              <span className="mt-0.5 block truncate text-xs text-neutral-500">{displayText(r.company)}</span>
+              <span className="mt-0.5 block text-xs">
+                <span className="text-neutral-400">Contract end: </span>
+                <span className={contractEndClass(r.contractEndDate)}>{displayDate(r.contractEndDate)}</span>
+              </span>
+            </button>
+            {expandedId === r.id && <AvailabilityRowDetail row={r} onSave={onSave} categoryOptions={categoryOptions} />}
           </div>
         ))}
       </div>

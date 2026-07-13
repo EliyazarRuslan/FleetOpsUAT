@@ -100,9 +100,10 @@ describe('AVAILABILITY_STATUS_META', () => {
 });
 
 describe('AVAILABILITY_TABS / SOURCE_TAB_DB', () => {
-  it('defines the three tabs in order', () => {
-    expect(AVAILABILITY_TABS.map((t) => t.key)).toEqual(['available', 'loust', 'long-term']);
+  it('defines the four tabs in order', () => {
+    expect(AVAILABILITY_TABS.map((t) => t.key)).toEqual(['close-rental', 'available', 'loust', 'long-term']);
     expect(AVAILABILITY_TABS.map((t) => t.label)).toEqual([
+      'Close Rental',
       'Available / ST / TD / Workshop',
       'LOUST',
       'Long Term',
@@ -110,6 +111,7 @@ describe('AVAILABILITY_TABS / SOURCE_TAB_DB', () => {
   });
 
   it('maps every tab key to its source_tab DB value', () => {
+    expect(SOURCE_TAB_DB['close-rental']).toBe('CLOSE_RENTAL');
     expect(SOURCE_TAB_DB.available).toBe('AVAILABLE');
     expect(SOURCE_TAB_DB.loust).toBe('LOUST');
     expect(SOURCE_TAB_DB['long-term']).toBe('LONG_TERM');

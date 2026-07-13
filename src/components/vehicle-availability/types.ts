@@ -61,7 +61,7 @@ export interface AvailabilityStats {
   byCategory: Record<string, number>;
 }
 
-export const TAB_KEYS = ['available', 'loust', 'long-term'] as const;
+export const TAB_KEYS = ['close-rental', 'available', 'loust', 'long-term'] as const;
 
 export type TabKey = (typeof TAB_KEYS)[number];
 

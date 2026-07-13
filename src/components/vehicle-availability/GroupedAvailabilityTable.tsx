@@ -6,9 +6,10 @@ import { availabilityStatusTone } from '@/lib/availabilityStatus';
 import AvailabilityRowDetail from './AvailabilityRowDetail';
 import { daysOutClass, displayDate, displayText } from './helpers';
 import { EditCell, EditDate, RemarksArea, StatusSelect } from './InlineEditors';
+import { StandbyVehButton } from './MoveAndStandby';
 import type { AvailabilityRow, AvailabilitySave } from './types';
 
-type Variant = 'available' | 'loust';
+type Variant = 'available' | 'loust' | 'close-rental';
 
 interface Column {
   key: string;
@@ -49,6 +50,7 @@ const CATEGORY_ORDER: Record<Variant, string[]> = {
     'Limo',
   ],
   loust: ['AIG Standby', '1-Hour Standby', 'C&C Standby', 'ShortTerm Pool'],
+  'close-rental': ['Pending Close Rental'],
 };
 
 function daysOutCell(r: AvailabilityRow): ReactNode {
@@ -84,15 +86,44 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined): C
 
   if (variant === 'available') {
     return [
+      { key: 'makeModel', label: 'Model', className: 'w-44', sortField: 'makeModel', render: (r) => displayText(r.makeModel) },
+      { key: 'status', label: 'Status', className: 'min-w-[8.5rem]', sortField: 'status', render: statusCell },
+      { key: 'age', label: 'Age', className: 'w-12', sortField: 'ageYears', render: (r) => displayText(r.ageYears) },
+      { key: 'mileage', label: 'Mileage', className: 'w-16', sortField: 'mileage', render: textCell('mileage') },
+      {
+        key: 'remarks',
+        label: 'Remarks',
+        render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} /> : displayText(r.remarks)),
+      },
+      { key: 'dateOut', label: 'Date Out', className: 'w-24', sortField: 'dateOut', render: dateCell('dateOut') },
+      { key: 'daysOut', label: 'Days Out', className: 'w-16', sortField: 'daysOut', render: daysOutEditable },
+      // "Ready to Return" lives in the row detail — dropping it from the list
+      // keeps the Standby column on-screen without horizontal scrolling.
+      { key: 'location', label: 'Location', className: 'hidden w-24 xl:table-cell', sortField: 'location', render: textCell('location') },
+      ...(onSave
+        ? [{
+            key: 'standby',
+            label: 'Standby',
+            className: 'w-24',
+            render: (r: AvailabilityRow) => <StandbyVehButton vehicleNo={r.vehicleNo} source={r.sourceTab} />,
+          }]
+        : []),
+    ];
+  }
+  if (variant === 'close-rental') {
+    return [
       { key: 'makeModel', label: 'Model', sortField: 'makeModel', render: (r) => displayText(r.makeModel) },
       { key: 'status', label: 'Status', sortField: 'status', render: statusCell },
-      { key: 'age', label: 'Age', sortField: 'ageYears', render: (r) => displayText(r.ageYears) },
+      { key: 'age', label: 'Age', className: 'hidden xl:table-cell', sortField: 'ageYears', render: (r) => displayText(r.ageYears) },
       { key: 'mileage', label: 'Mileage', sortField: 'mileage', render: textCell('mileage') },
-      { key: 'customer', label: 'Customer', sortField: 'customer', render: textCell('customer') },
+      { key: 'sales', label: 'Sales', sortField: 'sales', render: (r) => displayText(r.sales) },
       { key: 'dateOut', label: 'Date Out', sortField: 'dateOut', render: dateCell('dateOut') },
-      { key: 'daysOut', label: 'Days Out', sortField: 'daysOut', render: daysOutEditable },
-      { key: 'ready', label: 'Ready to Return', sortField: 'dateReadyToReturn', render: textCell('dateReadyToReturn') },
-      { key: 'location', label: 'Location', className: 'hidden lg:table-cell', sortField: 'location', render: textCell('location') },
+      { key: 'ready', label: 'Date to Return', sortField: 'dateReadyToReturn', render: textCell('dateReadyToReturn') },
+      {
+        key: 'remarks',
+        label: 'Remarks',
+        render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} /> : displayText(r.remarks)),
+      },
     ];
   }
   return [
@@ -109,6 +140,14 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined): C
       label: 'Remarks',
       render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} /> : displayText(r.remarks)),
     },
+    ...(onSave
+      ? [{
+          key: 'standby',
+          label: 'Standby',
+          className: 'w-24',
+          render: (r: AvailabilityRow) => <StandbyVehButton vehicleNo={r.vehicleNo} source={r.sourceTab} />,
+        }]
+      : []),
   ];
 }
 
@@ -308,10 +347,17 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave }: Grou
                           </td>
                           {cols.map((c) => {
                             const content = c.render(r);
+                            // Remarks get room to breathe — no truncation, wider min width.
+                            const cellCls =
+                              c.key === 'remarks'
+                                ? 'min-w-[220px] max-w-[380px] whitespace-normal px-3 py-2.5 text-neutral-600'
+                                : c.key === 'standby'
+                                  ? 'whitespace-nowrap px-3 py-2.5'
+                                  : 'max-w-[200px] truncate px-3 py-2.5 text-neutral-600';
                             return (
                               <td
                                 key={c.key}
-                                className={`max-w-[200px] truncate px-3 py-2.5 text-neutral-600 ${c.className ?? ''}`}
+                                className={`${cellCls} ${c.className ?? ''}`}
                                 title={typeof content === 'string' ? content : undefined}
                               >
                                 {content}
