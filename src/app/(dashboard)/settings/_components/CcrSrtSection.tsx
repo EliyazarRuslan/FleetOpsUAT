@@ -11,13 +11,22 @@ import { ErrorBanner, TableRowSkeleton, MobileCardSkeleton } from './skeletons';
 const displayName = (u: UserRow): string =>
   u.full_name?.trim() || `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || u.email;
 
+const MOBILE_ONLY_ROLE_SET = new Set<string>(MOBILE_ONLY_ROLES);
+
+/** Single-pass pick of a user's mobile-only roles (Set lookup, no filter+map chain). */
+function mobileRolesOf(roles: string[]): string[] {
+  const out: string[] = [];
+  for (const r of roles) if (MOBILE_ONLY_ROLE_SET.has(r)) out.push(r);
+  return out;
+}
+
 /** Read-only roster of CCR/SRT (mobile-only) users. Shares the
  *  `settings-users` query cache with UsersSection — no extra endpoint. */
 export default function CcrSrtSection() {
   const { data, isLoading, isError, error, refetch } = useSettingsUsers();
 
   const users = (data?.data ?? []).filter((u) =>
-    u.roles.some((r) => MOBILE_ONLY_ROLES.includes(r)),
+    u.roles.some((r) => MOBILE_ONLY_ROLE_SET.has(r)),
   );
   const errorMsg = isError
     ? (error instanceof Error ? error.message : 'Failed to load users')
@@ -71,7 +80,7 @@ export default function CcrSrtSection() {
                   <td className="px-4 py-2.5 text-neutral-600">{u.phone || '—'}</td>
                   <td className="px-4 py-2.5">
                     <div className="flex flex-wrap gap-1">
-                      {u.roles.filter((r) => MOBILE_ONLY_ROLES.includes(r)).map((r) => (
+                      {mobileRolesOf(u.roles).map((r) => (
                         <StatusBadge key={r} tone={roleTone(r)} size="sm" className="capitalize">
                           {humanizeRole(r)}
                         </StatusBadge>
@@ -103,7 +112,7 @@ export default function CcrSrtSection() {
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 mt-1.5 min-w-0">
-                {u.roles.filter((r) => MOBILE_ONLY_ROLES.includes(r)).map((r) => (
+                {mobileRolesOf(u.roles).map((r) => (
                   <StatusBadge key={r} tone={roleTone(r)} size="sm" className="shrink-0 capitalize">
                     {humanizeRole(r)}
                   </StatusBadge>

@@ -75,6 +75,7 @@ export default function KanbanBoard({
             key={col.key}
             onDragOver={(e) => {
               if (!canDrop) return;
+              // react-doctor-disable-next-line react-doctor/js-set-map-lookups -- DataTransfer.types is a tiny (~1-3 entry) read-only list recreated by the browser per drag event; a Set would be rebuilt each event and cost more than the scan
               if (e.dataTransfer.types.includes(DRAG_MIME)) {
                 e.preventDefault();
                 e.dataTransfer.dropEffect = 'move';

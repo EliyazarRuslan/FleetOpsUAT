@@ -18,11 +18,11 @@ export default function SsoBridgePage() {
   const router = useRouter();
   const [error, setError] = useState('');
 
+  // react-doctor-disable-next-line react-doctor/nextjs-no-client-fetch-for-server-data -- the bridge must run client-side: it exchanges the web session cookie for a mobile JWT that is written to localStorage, which a server component cannot do
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        // react-doctor-disable-next-line react-doctor/nextjs-no-client-fetch-for-server-data -- the bridge must run client-side: it exchanges the web session cookie for a mobile JWT that is written to localStorage, which a server component cannot do
         const res = await fetch('/api/mobile/auth/from-web', {
           credentials: 'same-origin',
         });

@@ -46,6 +46,7 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
   // hardened: an AbortController + ignore flag drop any stale/in-flight response
   // when the token changes or the component unmounts, so a late reply can't
   // clobber newer state or leak a setState after unmount.
+  // react-doctor-disable-next-line react-doctor/nextjs-no-client-fetch-for-server-data -- interactive public portal page ('use client' for the quote-response form); the token fetch must follow client-side token state and keeping it client-side avoids caching signed quote data in server rendering
   useEffect(() => {
     const controller = new AbortController();
     let ignore = false;

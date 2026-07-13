@@ -167,15 +167,23 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
       if (!customerCode.trim()) throw new Error('Customer code is required');
       if (!customerName.trim()) throw new Error('Customer name is required');
 
-      const payloadLines = lines
-        .filter((l) => l.description.trim() !== '' || l.unitPrice > 0)
-        .map((l) => ({
+      const payloadLines: Array<{
+        sourceKind: LineSource;
+        claimId: string | undefined;
+        description: string;
+        quantity: number;
+        unitPrice: number;
+      }> = [];
+      for (const l of lines) {
+        if (l.description.trim() === '' && !(l.unitPrice > 0)) continue;
+        payloadLines.push({
           sourceKind: l.sourceKind,
           claimId: l.sourceKind === 'CLAIM' ? l.claimId : undefined,
           description: l.description.trim(),
           quantity: l.quantity,
           unitPrice: l.unitPrice,
-        }));
+        });
+      }
 
       if (payloadLines.length === 0) throw new Error('Add at least one line with an amount');
       for (const l of payloadLines) {
