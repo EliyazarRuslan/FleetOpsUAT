@@ -142,13 +142,13 @@ function AssigneeRefField({
         className={selectCls}
       >
         <option value="">(select person)</option>
-        {users
-          .filter((u) => u.status === 'active')
-          .map((u) => (
+        {users.flatMap((u) =>
+          u.status === 'active' ? (
             <option key={u.id} value={String(u.id)}>
               {u.full_name?.trim() || u.email}
             </option>
-          ))}
+          ) : [],
+        )}
       </select>
     );
   }

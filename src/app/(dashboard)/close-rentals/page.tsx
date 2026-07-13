@@ -58,6 +58,7 @@ export default function CloseRentalsPage() {
   const [openRentalJobId, setOpenRentalJobId] = useState<string | null>(null);
   const [closeRentalFlow, setCloseRentalFlow] = useState(false);
 
+  // react-doctor-disable-next-line react-doctor/no-cascading-set-state -- one-shot deep-link sync from URL params; React 18+ batches these setState calls into a single render, and the five states are owned/updated independently elsewhere (search box, check-in dialog), so merging them into a reducer would couple unrelated concerns
   useEffect(() => {
     const vehicle = searchParams.get('vehicle')?.trim();
     const jobId = searchParams.get('jobId')?.trim() || null;

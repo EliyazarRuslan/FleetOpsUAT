@@ -66,6 +66,194 @@ interface Props {
   onAssigned?: (vehicle: string) => void;
 }
 
+interface ChainInfo {
+  requested: string;
+  root: string;
+  activeCover: string | null;
+}
+
+function ModalHeader({ chain, sourceVehicleNumber }: { chain: ChainInfo | undefined; sourceVehicleNumber: string }) {
+  return (
+    <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
+      <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
+        Assign Replacement
+      </p>
+      <h2 id="assign-replacement-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
+        for {chain && chain.root !== chain.requested ? chain.root : sourceVehicleNumber}
+      </h2>
+      {chain && chain.root !== chain.requested && (
+        <p className="mt-0.5 text-xs text-neutral-300">
+          {chain.requested} is a replacement itself — the new vehicle covers the contract vehicle {chain.root}.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Takeover banner + swap controls shown when the target already has an active cover. */
+function SwapBanner({
+  chain,
+  swapReason,
+  onSwapReason,
+  releasedStatus,
+  onReleasedStatus,
+}: {
+  chain: ChainInfo;
+  swapReason: string;
+  onSwapReason: (v: string) => void;
+  releasedStatus: string;
+  onReleasedStatus: (v: string) => void;
+}) {
+  return (
+    <div className="border-b border-amber-200 bg-amber-50/70 px-5 py-3">
+      <div className="flex items-start gap-2.5">
+        <svg className="mt-0.5 size-4 shrink-0 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+        </svg>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold text-amber-800">
+            {chain.activeCover} currently covers {chain.root} — assigning a new vehicle releases it automatically.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-3">
+            <label className="flex items-center gap-1.5 text-xs text-amber-800">
+              Reason
+              <select
+                value={swapReason}
+                onChange={(e) => onSwapReason(e.target.value)}
+                className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+              >
+                <option value="BREAKDOWN">Breakdown</option>
+                <option value="ACCIDENT">Accident</option>
+                <option value="SWAP">Customer swap</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-xs text-amber-800">
+              {chain.activeCover} goes to
+              <select
+                value={releasedStatus}
+                onChange={(e) => onReleasedStatus(e.target.value)}
+                className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+              >
+                <option value="Workshop">Workshop</option>
+                <option value="Available">Available</option>
+                <option value="Pending QC">Pending QC</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SourceTabBar({
+  tab,
+  onTab,
+  poolCount,
+  availCount,
+}: {
+  tab: SourceTab;
+  onTab: (t: SourceTab) => void;
+  poolCount: number;
+  availCount: number;
+}) {
+  return (
+    <div role="tablist" aria-label="Replacement source" className="flex border-b border-neutral-200 bg-white px-5 pt-2 gap-1">
+      {SOURCE_TABS.map((t) => {
+        const count = t.key === 'pool' ? poolCount : availCount;
+        const active = tab === t.key;
+        return (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onTab(t.key)}
+            className={`interactive relative -mb-px rounded-t-lg border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
+              active
+                ? 'border-neutral-200 border-b-white bg-white text-charcoal'
+                : 'border-transparent text-neutral-500 hover:text-charcoal'
+            }`}
+          >
+            {t.label}
+            <span
+              className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                active ? 'bg-[var(--color-primary)]/15 text-charcoal' : 'bg-neutral-100 text-neutral-500'
+              }`}
+            >
+              {count}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function CandidateList({
+  rows,
+  loading,
+  error,
+  assigning,
+  onAssign,
+}: {
+  rows: Candidate[];
+  loading: boolean;
+  error: boolean;
+  assigning: boolean;
+  onAssign: (row: Candidate) => void;
+}) {
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-12"><Spinner size="sm" /></div>
+    );
+  }
+  if (error) {
+    return <div className="px-5 py-8 text-center text-sm text-red-600">Failed to load vehicles</div>;
+  }
+  if (rows.length === 0) {
+    return (
+      <div className="px-5 py-8 text-center text-sm text-neutral-500">
+        No available replacement vehicles match
+      </div>
+    );
+  }
+  return (
+    <ul className="divide-y divide-neutral-100">
+      {rows.map((v) => (
+        <li key={v.key} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-amber-50/40">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-bold text-charcoal text-sm">{v.vehicle || '—'}</span>
+              {v.tag && (
+                <span className="rounded-md bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600">{v.tag}</span>
+              )}
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                Available
+              </span>
+            </div>
+            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-neutral-500">
+              {v.makeModel && <span>{v.makeModel}</span>}
+              {v.colour && <span>{v.colour}</span>}
+              {v.location && <span>📍 {v.location}</span>}
+              {v.ord && <span>ORD: {v.ord}</span>}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onAssign(v)}
+            disabled={assigning}
+            className="interactive shrink-0 inline-flex items-center gap-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+          >
+            {assigning ? 'Assigning…' : 'Assign'}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function AssignReplacementModal({ sourceVehicleNumber, onClose, onAssigned }: Props) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -103,7 +291,7 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose, o
   // and the swap controls below.
   const { data: coverData } = useQuery<{
     success: boolean;
-    data: { requested: string; root: string; activeCover: string | null };
+    data: ChainInfo;
   }>({
     queryKey: ['replacement-cover', sourceVehicleNumber],
     queryFn: async () => {
@@ -241,91 +429,19 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose, o
         onKeyDown={(e) => e.stopPropagation()}
         role="document"
       >
-        <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-          <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-            Assign Replacement
-          </p>
-          <h2 id="assign-replacement-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
-            for {chain && chain.root !== chain.requested ? chain.root : sourceVehicleNumber}
-          </h2>
-          {chain && chain.root !== chain.requested && (
-            <p className="mt-0.5 text-xs text-neutral-300">
-              {chain.requested} is a replacement itself — the new vehicle covers the contract vehicle {chain.root}.
-            </p>
-          )}
-        </div>
+        <ModalHeader chain={chain} sourceVehicleNumber={sourceVehicleNumber} />
 
         {isSwap && chain && (
-          <div className="border-b border-amber-200 bg-amber-50/70 px-5 py-3">
-            <div className="flex items-start gap-2.5">
-              <svg className="mt-0.5 size-4 shrink-0 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-              </svg>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-amber-800">
-                  {chain.activeCover} currently covers {chain.root} — assigning a new vehicle releases it automatically.
-                </p>
-                <div className="mt-2 flex flex-wrap gap-3">
-                  <label className="flex items-center gap-1.5 text-xs text-amber-800">
-                    Reason
-                    <select
-                      value={swapReason}
-                      onChange={(e) => setSwapReason(e.target.value)}
-                      className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
-                    >
-                      <option value="BREAKDOWN">Breakdown</option>
-                      <option value="ACCIDENT">Accident</option>
-                      <option value="SWAP">Customer swap</option>
-                      <option value="OTHER">Other</option>
-                    </select>
-                  </label>
-                  <label className="flex items-center gap-1.5 text-xs text-amber-800">
-                    {chain.activeCover} goes to
-                    <select
-                      value={releasedStatus}
-                      onChange={(e) => setReleasedStatus(e.target.value)}
-                      className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
-                    >
-                      <option value="Workshop">Workshop</option>
-                      <option value="Available">Available</option>
-                      <option value="Pending QC">Pending QC</option>
-                    </select>
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
+          <SwapBanner
+            chain={chain}
+            swapReason={swapReason}
+            onSwapReason={setSwapReason}
+            releasedStatus={releasedStatus}
+            onReleasedStatus={setReleasedStatus}
+          />
         )}
 
-        <div role="tablist" aria-label="Replacement source" className="flex border-b border-neutral-200 bg-white px-5 pt-2 gap-1">
-          {SOURCE_TABS.map((t) => {
-            const count = t.key === 'pool' ? poolRows.length : availRows.length;
-            const active = tab === t.key;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTab(t.key)}
-                className={`interactive relative -mb-px rounded-t-lg border px-3 py-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40 ${
-                  active
-                    ? 'border-neutral-200 border-b-white bg-white text-charcoal'
-                    : 'border-transparent text-neutral-500 hover:text-charcoal'
-                }`}
-              >
-                {t.label}
-                <span
-                  className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                    active ? 'bg-[var(--color-primary)]/15 text-charcoal' : 'bg-neutral-100 text-neutral-500'
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <SourceTabBar tab={tab} onTab={setTab} poolCount={poolRows.length} availCount={availRows.length} />
 
         <div className="px-5 py-3 border-b border-neutral-200 bg-neutral-50">
           <input
@@ -342,47 +458,13 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose, o
         </div>
 
         <div className="max-h-[60vh] overflow-y-auto">
-          {activeLoading ? (
-            <div className="flex items-center justify-center py-12"><Spinner size="sm" /></div>
-          ) : activeError ? (
-            <div className="px-5 py-8 text-center text-sm text-red-600">Failed to load vehicles</div>
-          ) : rows.length === 0 ? (
-            <div className="px-5 py-8 text-center text-sm text-neutral-500">
-              No available replacement vehicles match
-            </div>
-          ) : (
-            <ul className="divide-y divide-neutral-100">
-              {rows.map((v) => (
-                <li key={v.key} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-amber-50/40">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold text-charcoal text-sm">{v.vehicle || '—'}</span>
-                      {v.tag && (
-                        <span className="rounded-md bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600">{v.tag}</span>
-                      )}
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                        Available
-                      </span>
-                    </div>
-                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-neutral-500">
-                      {v.makeModel && <span>{v.makeModel}</span>}
-                      {v.colour && <span>{v.colour}</span>}
-                      {v.location && <span>📍 {v.location}</span>}
-                      {v.ord && <span>ORD: {v.ord}</span>}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleAssign(v)}
-                    disabled={assigning}
-                    className="interactive shrink-0 inline-flex items-center gap-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
-                  >
-                    {assigning ? 'Assigning…' : 'Assign'}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <CandidateList
+            rows={rows}
+            loading={activeLoading}
+            error={activeError}
+            assigning={assigning}
+            onAssign={handleAssign}
+          />
         </div>
 
         <div className="border-t border-neutral-200 bg-neutral-50 px-5 py-3 flex justify-end gap-2">

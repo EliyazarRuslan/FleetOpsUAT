@@ -1,0 +1,85 @@
+'use client';
+
+import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
+import { REGISTER_SECTIONS, type AccidentRegister } from '@/lib/accidentCases';
+
+interface FilterOption {
+  label: string;
+  value: string;
+}
+
+interface AccidentFiltersProps {
+  register: AccidentRegister;
+  q: string;
+  onQChange: (q: string) => void;
+  section: string;
+  onSectionChange: (section: string) => void;
+  cce: string;
+  onCceChange: (cce: string) => void;
+  claimType: string;
+  onClaimTypeChange: (claimType: string) => void;
+  /** Derived from stats so options always match live data. */
+  cceOptions: FilterOption[];
+  claimTypeOptions: FilterOption[];
+  hasActiveFilters: boolean;
+  onClear: () => void;
+}
+
+export default function AccidentFilters({
+  register,
+  q,
+  onQChange,
+  section,
+  onSectionChange,
+  cce,
+  onCceChange,
+  claimType,
+  onClaimTypeChange,
+  cceOptions,
+  claimTypeOptions,
+  hasActiveFilters,
+  onClear,
+}: AccidentFiltersProps) {
+  const sectionOptions = REGISTER_SECTIONS[register].map((s) => ({ label: s.label, value: s.key }));
+
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="min-w-0 flex-1 sm:min-w-[200px]">
+        <Input
+          placeholder="Search plate, MX no, customer, workshop, invoice…"
+          value={q}
+          onChange={(e) => onQChange(e.target.value)}
+          aria-label="Search accident cases"
+        />
+      </div>
+      <Select
+        aria-label="Filter by group"
+        options={[{ label: 'All groups', value: '' }, ...sectionOptions]}
+        value={section}
+        onChange={(e) => onSectionChange(e.target.value)}
+        className="sm:w-64"
+      />
+      <Select
+        aria-label="Filter by CCE"
+        options={[{ label: 'All CCEs', value: '' }, ...cceOptions]}
+        value={cce}
+        onChange={(e) => onCceChange(e.target.value)}
+        className="sm:w-44"
+      />
+      <Select
+        aria-label="Filter by claim type"
+        options={[{ label: 'All claim types', value: '' }, ...claimTypeOptions]}
+        value={claimType}
+        onChange={(e) => onClaimTypeChange(e.target.value)}
+        className="sm:w-44"
+      />
+      {hasActiveFilters && (
+        <Button variant="secondary" onClick={onClear}>
+          Clear filters
+        </Button>
+      )}
+    </div>
+  );
+}
