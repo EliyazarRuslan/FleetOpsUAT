@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
-<title>FleetOps UAT — 4 Linked Modules</title><style>
+<title>FleetOps UAT — 5 Linked Modules</title><style>
   :root{--gold:#F5A623;--charcoal:#1C1C1E;--cream:#F5F0EB;--border:#E8E0D8;
         --success:#15803D;--warning:#92400E;--danger:#DC2626;--muted:#6b6459;}
   *{box-sizing:border-box;} html{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
@@ -56,33 +56,33 @@
 <section class="cover"><div class="glow"></div>
  <div><div class="bar"></div>
   <div class="eyebrow">GBCR After-Sales Operations Hub</div>
-  <h1 style="margin-top:14px;">UAT Test Cases<br><span>Four Linked Modules</span></h1>
-  <div class="sub">Command Center · Fleet · Replacement Pool · Vehicle Availability — 61 test cases
-  across 5 suites, including 24 exception-handling cases and end-to-end integration flows.
+  <h1 style="margin-top:14px;">UAT Test Cases<br><span>Five Linked Modules</span></h1>
+  <div class="sub">Command Center · Fleet · Replacement Pool · Vehicle Availability · Accident — 76 test cases
+  across 5 suites, including 30 exception-handling cases and end-to-end integration flows.
   Execute each case, record the actual result, mark Pass / Fail / Blocked, and sign off.</div></div>
  <div><div class="meta">
   <div><div class="k">System</div><div class="v">FleetOps Command Center</div></div>
-  <div><div class="k">Document</div><div class="v">UAT-FO-4M · v1.0</div></div>
+  <div><div class="k">Document</div><div class="v">UAT-FO-4M · v1.1</div></div>
   <div><div class="k">UAT date</div><div class="v">13 Jul 2026</div></div>
-  <div><div class="k">Build</div><div class="v">b7914e9 · main</div></div>
+  <div><div class="k">Build</div><div class="v">75ee1c9 · main</div></div>
   <div><div class="k">Environment</div><div class="v">dev — web :4010, socket :3002, DB GBCR_Platform</div></div>
-  <div><div class="k">Scope</div><div class="v">Command Center · Fleet · Replacement Pool · Vehicle Availability</div></div>
+  <div><div class="k">Scope</div><div class="v">Command Center · Fleet · Replacement Pool · Vehicle Availability · Accident</div></div>
  </div></div></section>
 
 <div class="page">
  <div class="section-head"><h2>How to Use This Document</h2><span class="tag">Instructions</span></div>
  <p class="lead">One row per test case. Run the suites in order — Command Center, Fleet, Replacement Pool,
- Vehicle Availability, then the cross-module suite. Several cases build on earlier ones (see Precondition).
+ Vehicle Availability, Accident, then the cross-module suite. Several cases build on earlier ones (see Precondition).
  A case passes only when the actual result matches the Expected column exactly.</p>
  <table class="info-table">
-  <tr><td class="k">Test Case ID</td><td><b>&lt;Suite&gt;-&lt;NN&gt;</b> — CC Command Center · FL Fleet · RP Replacement Pool · VA Vehicle Availability · XM Cross-Module.</td></tr>
+  <tr><td class="k">Test Case ID</td><td><b>&lt;Suite&gt;-&lt;NN&gt;</b> — CC Command Center · FL Fleet · RP Replacement Pool · VA Vehicle Availability · AC Accident · XM Cross-Module.</td></tr>
   <tr><td class="k">Priority</td><td><span class="pill p-high">High</span> blocks go-live &nbsp;·&nbsp; <span class="pill p-med">Med</span> important &nbsp;·&nbsp; <span class="pill p-low">Low</span> nice-to-have.</td></tr>
   <tr><td class="k">Type</td><td><span class="pill t-fun">Functional</span> normal behaviour &nbsp;·&nbsp; <span class="pill t-exc">Exception</span> error / guard handling &nbsp;·&nbsp; <span class="pill t-int">Integration</span> cross-module sync.</td></tr>
   <tr><td class="k">Roles</td><td>super_admin · branch_manager · rental_officer · customer_service · cce</td></tr>
   <tr><td class="k">Conventions</td><td>Test plates prefixed UAT-. On FAIL record: role used, exact error text, screenshot ref.</td></tr>
   <tr><td class="k">Result</td><td>Tick one: <b>P</b>ass / <b>F</b>ail / <b>B</b>locked. On FAIL note the exact on-screen error text.</td></tr>
  </table>
- <div class="note"><b>Why these four together?</b> A vehicle plate flows between them: Fleet owns the contract
+ <div class="note"><b>Why these five together?</b> A vehicle plate flows between them: Fleet owns the contract
  vehicle and the canonical status; Replacement Pool and Vehicle Availability are two mutually-exclusive registers
  of loanable vehicles; Command Center consumes both — its detailing jobs receive replacement vehicles and its KPIs
  read the canonical statuses. The XM suite proves those links.</div>
@@ -377,7 +377,87 @@
  <td><span class="pill p-high">High</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
  <td>Logged in as a role NOT in the allowed list</td><td><ol><li>Check the sidebar and open /vehicle-availability by URL</li></ol></td><td>Module absent from sidebar; direct URL/API refused (no data).</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr></tbody></table></div><div class="page page-break">
- <div class="section-head"><h2><span class="num">05</span>Cross-Module Integration</h2><span class="tag">XM</span></div>
+ <div class="section-head"><h2><span class="num">05</span>Accident — Backlog &amp; Repair Done</h2><span class="tag">AC</span></div>
+ <p class="lead">Route /accidents — roles: super_admin, branch_manager, rental_officer, customer_service, cce. Two sub-modules over one register: Accident Backlog (grouped bands incl. Active Backlog, AETOS/CERTIS pending, Pending Billing, Close Rental, Repudiate) and Accident Repair Done (Repair Completed, Windscreen, Claiming TP, To Close MX, MX Closed). Setting Repair Status to &#x27;Repair done&#x27; auto-moves a case to Repair Done › Repair Completed.</p>
+ <table><thead><tr><th class="col-id">ID</th><th class="col-case">Case / Role</th><th>Pri / Type</th>
+ <th class="col-pre">Precondition</th><th class="col-steps">Steps</th><th class="col-exp">Expected</th>
+ <th class="col-pf">Result</th></tr></thead><tbody><tr>
+ <td class="tc-id">AC-01</td>
+ <td><b>Open the Accident module</b><span class="role">cce</span></td>
+ <td><span class="pill p-high">High</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
+ <td>Logged in as an authorised role; accident data imported</td><td><ol><li>From the sidebar click Accident</li><li>Review the KPI strip, tabs and table bands</li></ol></td><td>Opens on the Accident Backlog tab. KPIs show Total Cases, Overdue, In Workshop, Active Backlog, Pending Arrange and To Bill. Cases are grouped under charcoal band headers (Active Backlog, AETOS, Pending Billing, Close Rental, Repudiate …) with counts; bands collapse on click.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">AC-02</td>
+ <td><b>Access blocked for unauthorised role</b><span class="role">workshop_staff (or any non-listed role)</span></td>
+ <td><span class="pill p-high">High</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
+ <td>Logged in as a role NOT in: super_admin, branch_manager, rental_officer, customer_service, cce</td><td><ol><li>Check the sidebar and open /accidents by URL</li></ol></td><td>Accident is absent from the sidebar and the module&#x27;s data actions are refused.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">AC-03</td>
+ <td><b>Log a new accident</b><span class="role">cce</span></td>
+ <td><span class="pill p-high">High</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
+ <td>Module open</td><td><ol><li>Click + Log Accident</li><li>Enter Vehicle No UAT-AC01, MX Accident No 999001, Claim Type, description</li><li>Leave Group as Active Backlog and Create</li></ol></td><td>Case created in the Backlog under Active Backlog with Repair Status &#x27;Repair not done&#x27;. Modal keeps its title and Cancel/Create buttons pinned while the field list scrolls.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">AC-04</td>
+ <td><b>Log without vehicle number</b><span class="role">cce</span></td>
+ <td><span class="pill p-high">High</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
+ <td>Log Accident modal open</td><td><ol><li>Leave Vehicle No empty and try to create</li></ol></td><td>Create button stays disabled (required field). Direct API call is refused with &#x27;Vehicle number is required&#x27;.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">AC-05</td>
+ <td><b>Duplicate MX accident number refused</b><span class="role">cce</span></td>
+ <td><span class="pill p-high">High</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
+ <td>AC-03 passed (MX 999001 exists)</td><td><ol><li>Log another accident with MX Accident No 999001</li></ol></td><td>Refused with &#x27;MX accident 999001 already exists in the Accident module&#x27;. No second case created.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">AC-06</td>
+ <td><b>CCE name maps to the roster</b><span class="role">cce</span></td>
+ <td><span class="pill p-med">Med</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
+ <td>Log Accident modal open</td><td><ol><li>Create a case typing CCE as &#x27;rick&#x27; (lower case)</li><li>Edit another case&#x27;s CCE to &#x27;md&#x27;</li></ol></td><td>Typed values standardise to the FleetOps roster spellings: rick → RICKTENGLJ, md → MDSUHAIMI. Names with no unique roster match are kept exactly as typed.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">AC-07</td>
+ <td><b>Repair Status → Repair done moves the case</b><span class="role">cce</span></td>
+ <td><span class="pill p-high">High</span><br><span class="pill t-int" style="margin-top:3px;">Int</span></td>
+ <td>UAT-AC01 in Active Backlog</td><td><ol><li>On the row set the Repair Status dropdown to &#x27;Repair done&#x27;</li><li>Save via the save bar</li><li>Open the Accident Repair Done tab</li></ol></td><td>Case leaves the Backlog and appears under Accident Repair Done › Repair Completed with the repair-done date stamped in its detail panel. Dropdown pill shows green.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">AC-08</td>
+ <td><b>Repair not done reopens a completed case</b><span class="role">cce</span></td>
+ <td><span class="pill p-high">High</span><br><span class="pill t-int" style="margin-top:3px;">Int</span></td>
+ <td>AC-07 passed (case in Repair Completed)</td><td><ol><li>Set the case&#x27;s status/remarks back to &#x27;Repair not done&#x27;</li></ol></td><td>Case returns to Accident Backlog › Active Backlog; repair/billed/MX-closed stamps are cleared.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">AC-09</td>
+ <td><b>Mark Billed from Pending Billing</b><span class="role">cce</span></td>
+ <td><span class="pill p-med">Med</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
+ <td>A case in &#x27;Repair Done — Pending Billing&#x27;</td><td><ol><li>Expand the case and click &#x27;Mark Billed → Repair Done&#x27;</li></ol></td><td>Case moves to Repair Done › Repair Completed with the billed date stamped.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">AC-10</td>
+ <td><b>Close MX only from Repair Done</b><span class="role">cce</span></td>
+ <td><span class="pill p-high">High</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
+ <td>One case in the Backlog, one in Repair Done</td><td><ol><li>Try Close MX on the Backlog case (API/action)</li><li>Then Close MX on the Repair Done case</li></ol></td><td>Backlog attempt refused with &#x27;Only Repair Done cases can close MX&#x27;. Repair Done case moves to &#x27;Done — MX Closed&#x27; with the MX-closed date stamped.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">AC-11</td>
+ <td><b>Unknown group refused</b><span class="role">cce</span></td>
+ <td><span class="pill p-med">Med</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
+ <td>Any Backlog case</td><td><ol><li>Attempt to move the case to a made-up group (e.g. via API section &#x27;Bogus Group&#x27;)</li></ol></td><td>Refused with: Unknown group &quot;Bogus Group&quot; for the Accident Backlog. Group dropdown in the UI only offers the register&#x27;s own bands.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">AC-12</td>
+ <td><b>Overdue highlighting</b><span class="role">cce</span></td>
+ <td><span class="pill p-med">Med</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
+ <td>A Backlog case with Est Ready Date in the past and repair not done</td><td><ol><li>Locate the case in its band</li></ol></td><td>Est Ready shows red with a warning marker; the band header shows an &#x27;N overdue&#x27; pill; the Overdue KPI counts it. Marking the repair done clears it from Overdue.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">AC-13</td>
+ <td><b>Bad workshop date rejected</b><span class="role">cce</span></td>
+ <td><span class="pill p-med">Med</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
+ <td>Any case detail open</td><td><ol><li>Attempt to save Date in Workshop as &#x27;13/07/2026&#x27; (wrong format, via API)</li></ol></td><td>Refused with &#x27;dateInWs must be yyyy-mm-dd&#x27;. UI date pickers always submit the correct format.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">AC-14</td>
+ <td><b>Filters, search and KPI chips</b><span class="role">cce</span></td>
+ <td><span class="pill p-low">Low</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
+ <td>Backlog has mixed groups/CCEs/claim types</td><td><ol><li>Click the To Bill KPI chip</li><li>Filter by a CCE, then a claim type; search an MX number; Clear</li></ol></td><td>Each control narrows the table; chips toggle off on second click; Clear restores the full register. KPIs stay register-wide.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">AC-15</td>
+ <td><b>Workshop completion auto-completes the case</b><span class="role">workshop_staff + cce</span></td>
+ <td><span class="pill p-med">Med</span><br><span class="pill t-int" style="margin-top:3px;">Int</span></td>
+ <td>A Backlog accident case whose vehicle has an active ACCIDENT_REPAIR workshop job</td><td><ol><li>On the Workshop board complete that repair job</li><li>Open Accident Repair Done</li></ol></td><td>The accident case auto-moves to Repair Completed without manual editing — workshop and Accident module share the same register.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr></tbody></table></div><div class="page page-break">
+ <div class="section-head"><h2><span class="num">06</span>Cross-Module Integration</h2><span class="tag">XM</span></div>
  <p class="lead">End-to-end flows proving the four modules stay in sync: fleet master, replacement chains, availability register and Command Center KPIs / detailing jobs.</p>
  <table><thead><tr><th class="col-id">ID</th><th class="col-case">Case / Role</th><th>Pri / Type</th>
  <th class="col-pre">Precondition</th><th class="col-steps">Steps</th><th class="col-exp">Expected</th>
@@ -425,5 +505,5 @@
  <div class="line"></div><div class="cap">Name · Signature · Date</div></div><div class="sign-box"><div class="role-t">Rental Desk Representative</div>
  <div class="line"></div><div class="cap">Name · Signature · Date</div></div><div class="sign-box"><div class="role-t">IT / System Owner</div>
  <div class="line"></div><div class="cap">Name · Signature · Date</div></div></div></div>
-<footer><span>FleetOps UAT — 4 Linked Modules · 13 Jul 2026</span><span>b7914e9 · main</span></footer>
+<footer><span>FleetOps UAT — 5 Linked Modules · 13 Jul 2026</span><span>75ee1c9 · main</span></footer>
 </body></html>
