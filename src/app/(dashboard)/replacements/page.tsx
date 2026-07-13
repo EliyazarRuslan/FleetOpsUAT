@@ -18,6 +18,11 @@ import ExportButton from '@/components/ui/ExportButton';
 import ReplacementHistoryModal from '@/components/replacements/ReplacementHistoryModal';
 import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
 import AssignReplacementModal from '@/app/(dashboard)/command-center/_components/AssignReplacementModal';
+import AvailabilityRegister from '@/components/vehicle-availability/AvailabilityRegister';
+import { MoveMenu, StandbyVehButton } from '@/components/vehicle-availability/MoveAndStandby';
+import StandbyVehicleTab from '@/components/vehicle-availability/StandbyVehicleTab';
+import { AVAILABILITY_TABS } from '@/lib/availabilityStatus';
+import { isTabKey } from '@/components/vehicle-availability/types';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 
@@ -251,46 +256,13 @@ function WashVehicleCheckbox({ vehicleNumber }: { vehicleNumber: string }) {
   );
 }
 
-function MoveToAvailabilityButton({ v }: { v: ReplacementVehicle }) {
-  const queryClient = useQueryClient();
-  const mutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch('/api/fleet/replacements/move-to-availability', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: v.id }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Move failed');
-      return json.data as { vehicle: string };
-    },
-    onSuccess: (data) => {
-      toast.success(`${data.vehicle} moved to Vehicle Availability`);
-      queryClient.invalidateQueries({ queryKey: ['replacements'] });
-      queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const covering = Boolean(v.replacementFor);
+/** Pool row actions: send to any availability tab, or flag on the Standby view. */
+function PoolMoveActions({ v }: { v: ReplacementVehicle }) {
   return (
-    <button
-      type="button"
-      onClick={() => {
-        if (window.confirm(`Move ${v.vehicle} to the Vehicle Availability register? It will leave the pool.`)) {
-          mutation.mutate();
-        }
-      }}
-      disabled={mutation.isPending || covering}
-      title={
-        covering
-          ? `Release ${v.vehicle} first — it is covering ${v.replacementFor}`
-          : 'Create a Vehicle Availability entry from this vehicle and remove it from the pool'
-      }
-      className="interactive rounded-md border border-neutral-200 bg-white px-2.5 py-1 text-xs font-semibold text-charcoal hover:border-charcoal disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
-    >
-      {mutation.isPending ? 'Moving…' : 'Move to Vehicle Availability'}
-    </button>
+    <>
+      <StandbyVehButton vehicleNo={v.vehicle} source="pool" />
+      <MoveMenu context={{ kind: 'pool', id: v.id, vehicleNo: v.vehicle, covering: v.replacementFor }} />
+    </>
   );
 }
 
@@ -421,7 +393,7 @@ function ExpandedDetail({ v, onSave, onSwap }: { v: ReplacementVehicle; onSave: 
         <div className="flex items-center justify-between gap-2">
           <span className="label-section text-neutral-400">Replacement &amp; Rental</span>
           <span className="flex items-center gap-2">
-          <MoveToAvailabilityButton v={v} />
+          <PoolMoveActions v={v} />
           {v.replacementFor && onSwap && (
             <button
               type="button"
@@ -676,22 +648,19 @@ function ReplacementPoolPageInner() {
         </div>
       )}
 
-      <PageHeader
-        eyebrow="Replacement Pool"
-        title="Vehicle Availability"
-        description={statsLoading ? '— vehicles' : isError ? 'Unable to load pool' : `${vehicles.length} vehicles`}
-        actions={
-          <>
-            <Button variant="secondary" size="md" onClick={() => setHistoryOpen(true)}>
-              <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              Replacement History
-            </Button>
-            <ExportButton items={[{ type: 'replacements', label: 'Replacement Pool' }]} />
-          </>
-        }
-      />
+      {/* Pool toolbar — the shared PageHeader lives on the combined page wrapper. */}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <span className="mr-auto text-xs text-neutral-500">
+          {statsLoading ? '— vehicles' : isError ? 'Unable to load pool' : `${vehicles.length} vehicles in the pool`}
+        </span>
+        <Button variant="secondary" size="md" onClick={() => setHistoryOpen(true)}>
+          <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Replacement History
+        </Button>
+        <ExportButton items={[{ type: 'replacements', label: 'Replacement Pool' }]} />
+      </div>
 
       <ReplacementHistoryModal isOpen={historyOpen} onClose={() => setHistoryOpen(false)} />
       {swapFor && (
@@ -787,17 +756,16 @@ function ReplacementPoolPageInner() {
                   <SortableTh label="Date Out" sortKey="dateOut" sort={sort} onSort={handleSort} className="text-left w-24" />
                   <SortableTh label="Days Out" sortKey="daysOut" sort={sort} onSort={handleSort} className="text-right w-16" />
                   <SortableTh label="Ready to Return" sortKey="dateReadyToReturn" sort={sort} onSort={handleSort} className="text-left w-24" />
-                  <SortableTh label="Remarks" sortKey="remarks" sort={sort} onSort={handleSort} className="text-left w-40" />
+                  <SortableTh label="Remarks" sortKey="remarks" sort={sort} onSort={handleSort} className="text-left w-72 min-w-[240px]" />
                   <SortableTh label="Car Park" sortKey="carParkLocation" sort={sort} onSort={handleSort} className="text-left w-24" />
                   <SortableTh label="Replacement For" sortKey="replacementFor" sort={sort} onSort={handleSort} className="text-left w-28" />
-                  <SortableTh label="Customer" sortKey="customer" sort={sort} onSort={handleSort} className="text-left w-28" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
                 {groups.map(([groupName, groupRows]) => (
                   <Fragment key={groupName}>
                     <tr>
-                      <td colSpan={assignVehicle ? 12 : 11} className="p-0">
+                      <td colSpan={assignVehicle ? 11 : 10} className="p-0">
                         <button
                           type="button"
                           onClick={() => toggleGroup(groupName)}
@@ -875,19 +843,18 @@ function ReplacementPoolPageInner() {
                               ) : '—'}
                             </td>
                             <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.dateReadyToReturn ? formatDate(v.dateReadyToReturn) : '—'}</td>
-                            <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
+                            <td className="px-3 py-2.5 min-w-[240px]" onClick={(e) => e.stopPropagation()}>
                               <EditCell value={s(v.remarks)} field="remarks" id={v.id} onSave={handleSave} />
                             </td>
                             <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.carParkLocation) || '—'}</td>
                             <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
                               <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} />
                             </td>
-                            <td className="px-3 py-2.5 text-neutral-600 truncate" title={s(v.customer)}>{s(v.customer) || '—'}</td>
                           </tr>
 
                           {isExpanded && (
                             <tr>
-                              <td colSpan={assignVehicle ? 12 : 11} className="p-0" onClick={(e) => e.stopPropagation()}>
+                              <td colSpan={assignVehicle ? 11 : 10} className="p-0" onClick={(e) => e.stopPropagation()}>
                                 <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} />
                               </td>
                             </tr>
@@ -1086,11 +1053,72 @@ function ReplacementPoolPageInner() {
   );
 }
 
+/** Combined module tabs: pool + availability registers + the shared standby view. */
+const COMBINED_TABS: { key: string; label: string }[] = [
+  { key: 'pool', label: 'Replacement Pool' },
+  ...AVAILABILITY_TABS,
+  { key: 'standby', label: 'Standby Vehicle' },
+];
+
+function CombinedPageInner() {
+  // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
+  const searchParams = useSearchParams();
+  // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- router.replace needs `this` bound
+  const router = useRouter();
+  const rawTab = searchParams.get('tab') ?? 'pool';
+  const tab = rawTab === 'pool' || rawTab === 'standby' || isTabKey(rawTab) ? rawTab : 'pool';
+
+  const handleTabChange = (next: string) => {
+    if (next === tab) return;
+    router.replace(next === 'pool' ? '/replacements' : `/replacements?tab=${next}`);
+  };
+
+  const tabLabel = COMBINED_TABS.find((t) => t.key === tab)?.label ?? tab;
+
+  return (
+    <div className="space-y-4 animate-fade-in">
+      <PageHeader
+        eyebrow="Operations"
+        title="Vehicle Availability & Replacement"
+        description={tabLabel}
+      />
+
+      <div className="flex flex-nowrap gap-1.5 overflow-x-auto scrollbar-none rounded-xl bg-neutral-100 p-1">
+        {COMBINED_TABS.map((t) => {
+          const isActive = t.key === tab;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => handleTabChange(t.key)}
+              aria-pressed={isActive}
+              className={`interactive shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
+                isActive ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:bg-white/50 hover:text-charcoal'
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === 'pool' ? (
+        <ReplacementPoolPageInner />
+      ) : tab === 'standby' ? (
+        <StandbyVehicleTab />
+      ) : (
+        // key remounts the register per tab so filters reset naturally.
+        isTabKey(tab) && <AvailabilityRegister key={tab} tab={tab} />
+      )}
+    </div>
+  );
+}
+
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function ReplacementPoolPage() {
   return (
     <Suspense fallback={null}>
-      <ReplacementPoolPageInner />
+      <CombinedPageInner />
     </Suspense>
   );
 }

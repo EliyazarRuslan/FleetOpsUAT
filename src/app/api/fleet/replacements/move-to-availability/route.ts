@@ -17,6 +17,8 @@ import { canonicalAvailabilityStatus } from '@/lib/availabilityStatus';
 
 const bodySchema = z.object({
   id: z.string().min(1).max(100),
+  /** Which availability tab receives the vehicle (default AVAILABLE). */
+  targetTab: z.enum(['CLOSE_RENTAL', 'AVAILABLE', 'LOUST', 'LONG_TERM']).default('AVAILABLE'),
 });
 
 /** Date → ISO yyyy-mm-dd text (availability register stores dates as text). */
@@ -35,7 +37,7 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: 'Invalid body' }, { status: 400 });
     }
-    const { id } = parsed.data;
+    const { id, targetTab } = parsed.data;
 
     const pool = await getPool();
 
@@ -90,6 +92,9 @@ export async function POST(request: NextRequest) {
       .input('le', sql.NVarChar(60), row.le ? String(row.le).slice(0, 60) : null)
       .input('cust', sql.NVarChar(255), row.customer ? String(row.customer).slice(0, 255) : null)
       .input('vep', sql.NVarChar(60), row.vep_install ? String(row.vep_install).slice(0, 60) : null)
+      .input('tab', sql.NVarChar(20), targetTab)
+      // Grouping bands are tab-specific; only the AVAILABLE tab gets a default category.
+      .input('category', sql.NVarChar(60), targetTab === 'AVAILABLE' ? 'Available' : null)
       .query(`
         INSERT INTO fc_vehicle_availability (
           source_tab, category, vehicle_no, obu_unit, make_model, colour,
@@ -97,7 +102,7 @@ export async function POST(request: NextRequest) {
           car_park_location, in_car_camera, ownership, location, le, customer,
           vep_install
         ) VALUES (
-          'AVAILABLE', 'Available', @veh, @obu, @mm, @colour,
+          @tab, @category, @veh, @obu, @mm, @colour,
           @ord, @status, @mileage, @dateOut, @ready, @remarks,
           @cpl, @camera, @own, @loc, @le, @cust,
           @vep

@@ -22,13 +22,14 @@ import { logPatchAudit } from '@/server/audit';
  */
 
 const SOURCE_TAB_DB: Record<string, string> = {
+  'close-rental': 'CLOSE_RENTAL',
   available: 'AVAILABLE',
   loust: 'LOUST',
   'long-term': 'LONG_TERM',
 };
 
 const querySchema = z.object({
-  tab: z.enum(['available', 'loust', 'long-term']),
+  tab: z.enum(['close-rental', 'available', 'loust', 'long-term']),
   q: z.string().trim().max(120).optional(),
   status: z.string().trim().max(60).optional(),
   category: z.string().trim().max(60).optional(),
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
     });
     if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: 'Invalid query: tab must be available | loust | long-term' },
+        { success: false, error: 'Invalid query: tab must be close-rental | available | loust | long-term' },
         { status: 400 },
       );
     }
@@ -173,7 +174,7 @@ const createSchema = z.object({
     .min(1, 'Vehicle number is required')
     .max(20)
     .transform((v) => v.toUpperCase()),
-  sourceTab: z.enum(['AVAILABLE', 'LOUST', 'LONG_TERM']).default('AVAILABLE'),
+  sourceTab: z.enum(['CLOSE_RENTAL', 'AVAILABLE', 'LOUST', 'LONG_TERM']).default('AVAILABLE'),
   makeModel: z.string().trim().max(255).optional(),
   colour: z.string().trim().max(50).optional(),
   status: z.string().trim().max(60).optional(),

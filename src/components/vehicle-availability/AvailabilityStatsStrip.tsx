@@ -75,6 +75,18 @@ export default function AvailabilityStatsStrip({
       { label: 'Disposal', value: disposal, color: 'text-red-600' },
       { label: 'Other', value: other, color: 'text-blue-600' },
     ];
+  } else if (tab === 'close-rental') {
+    const pending = statusChip('Pending Close', 'pending close rental', 'text-amber-600');
+    const workshop = statusChip('Workshop', 'workshop', 'text-violet-600');
+    const qc = statusChip('Pending QC', 'pending qc', 'text-blue-600');
+    const other = Math.max(0, total - pending.value - workshop.value - qc.value);
+    chips = [
+      { label: 'Total', value: total, color: 'text-charcoal', onClick: onClearFilters },
+      pending,
+      workshop,
+      qc,
+      { label: 'Other', value: other, color: 'text-neutral-500' },
+    ];
   } else if (tab === 'loust') {
     chips = [
       { label: 'Total', value: total, color: 'text-[var(--color-primary-accessible)]', onClick: onClearFilters },

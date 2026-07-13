@@ -1,0 +1,118 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
+import { getReadPool, getPool, sql } from '@/lib/db';
+
+/**
+ * Standby Vehicle list — fc_standby_vehicles.
+ *
+ * A shared daily scratch list (workbook: "Daily Standby for Breakdown").
+ * Entries are POINTERS ONLY: the vehicle stays in its own register (pool or
+ * an availability tab); GET joins the live registers so the view always
+ * shows current status. "Clear" (DELETE) empties the whole list.
+ */
+
+const ROLES = ['super_admin', 'branch_manager', 'rental_officer', 'customer_service'] as const;
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const pool = await getReadPool();
+    // Live join: pool row wins for pool-sourced entries, availability row for
+    // register-sourced ones; fall back across both so a moved vehicle still shows.
+    const result = await pool.request().query(`
+      SELECT sv.id, sv.vehicle_no, sv.source, sv.added_by, sv.created_at,
+        COALESCE(rp.make_model, va.make_model) AS make_model,
+        COALESCE(rp.colour, va.colour) AS colour,
+        COALESCE(rp.status, va.status) AS status,
+        COALESCE(rp.location, rp.car_park_location, va.location, va.car_park_location) AS location,
+        va.source_tab AS availability_tab,
+        CASE WHEN rp.id IS NOT NULL THEN 1 ELSE 0 END AS in_pool
+      FROM fc_standby_vehicles sv
+      LEFT JOIN fc_replacement_pool rp ON UPPER(rp.vehicle) = UPPER(sv.vehicle_no)
+      LEFT JOIN fc_vehicle_availability va ON UPPER(va.vehicle_no) = UPPER(sv.vehicle_no)
+      ORDER BY sv.created_at DESC
+    `);
+
+    const data = result.recordset.map((r: Record<string, unknown>) => ({
+      id: r.id,
+      vehicleNo: r.vehicle_no,
+      source: r.source,
+      addedBy: r.added_by,
+      createdAt: r.created_at,
+      makeModel: r.make_model,
+      colour: r.colour,
+      status: r.status,
+      location: r.location,
+      currentTab: r.in_pool === 1 ? 'pool' : (r.availability_tab ?? null),
+    }));
+
+    return NextResponse.json({ success: true, data });
+  } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}
+
+const addSchema = z.object({
+  vehicleNo: z
+    .string()
+    .trim()
+    .min(1, 'Vehicle number is required')
+    .max(50)
+    .transform((v) => v.toUpperCase()),
+  source: z.string().trim().max(40).optional(),
+});
+
+export async function POST(request: NextRequest) {
+  try {
+    const user = await requireRole(request, [...ROLES]);
+
+    const parsed = addSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
+    }
+    const { vehicleNo, source } = parsed.data;
+
+    const pool = await getPool();
+    const dupe = await pool.request()
+      .input('veh', sql.NVarChar(50), vehicleNo)
+      .query('SELECT TOP 1 id FROM fc_standby_vehicles WHERE UPPER(vehicle_no) = @veh');
+    if (dupe.recordset.length > 0) {
+      // Idempotent add — clicking twice is a no-op, not an error.
+      return NextResponse.json({ success: true, data: { alreadyListed: true } });
+    }
+
+    await pool.request()
+      .input('veh', sql.NVarChar(50), vehicleNo)
+      .input('source', sql.NVarChar(40), source ?? null)
+      .input('by', sql.NVarChar(255), user.email ?? null)
+      .query('INSERT INTO fc_standby_vehicles (vehicle_no, source, added_by) VALUES (@veh, @source, @by)');
+
+    return NextResponse.json({ success: true, data: { alreadyListed: false } }, { status: 201 });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
+    console.error('[standby-vehicles POST]', err);
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}
+
+/** Clear the whole standby list (the tab's "Clear" button). */
+export async function DELETE(request: NextRequest) {
+  try {
+    await requireRole(request, [...ROLES]);
+    const pool = await getPool();
+    const result = await pool.request().query('DELETE FROM fc_standby_vehicles; SELECT @@ROWCOUNT AS n;');
+    const n = (result.recordset as Array<{ n: number }> | undefined)?.[0]?.n ?? 0;
+    return NextResponse.json({ success: true, data: { cleared: n } });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
+    console.error('[standby-vehicles DELETE]', err);
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}
