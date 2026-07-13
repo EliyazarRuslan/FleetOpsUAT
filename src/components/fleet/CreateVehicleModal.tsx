@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
@@ -13,6 +13,8 @@ export interface CreateFieldDef {
   required?: boolean;
   type?: 'text' | 'date' | 'number' | 'select';
   options?: { value: string; label: string }[];
+  /** Hint shown inside the empty control, e.g. an expected format. */
+  placeholder?: string;
 }
 
 interface CreateVehicleModalProps {
@@ -25,6 +27,8 @@ interface CreateVehicleModalProps {
   onClose: () => void;
   /** Called after a successful create (before onClose) — refetch/invalidate here. */
   onCreated: () => void;
+  /** Dialog width — use 'lg' for forms with many fields. */
+  size?: 'sm' | 'md' | 'lg' | 'xl';
 }
 
 /** Selects default to their first option; text/date/number start empty. */
@@ -38,13 +42,15 @@ function initialFormState(fields: CreateFieldDef[]): Record<string, string> {
   return init;
 }
 
-function CreateVehicleForm({
+function CreateVehicleDialog({
   title,
   endpoint,
   fields,
   onClose,
   onCreated,
+  size,
 }: Omit<CreateVehicleModalProps, 'open'>) {
+  const formId = useId();
   const [form, setForm] = useState<Record<string, string>>(() => initialFormState(fields));
 
   const create = useMutation({
@@ -70,7 +76,6 @@ function CreateVehicleForm({
       return payload;
     },
     onSuccess: () => {
-      setForm(initialFormState(fields));
       onCreated();
       onClose();
     },
@@ -80,70 +85,84 @@ function CreateVehicleForm({
   const missingRequired = fields.some((f) => f.required && !(form[f.key] ?? '').trim());
 
   return (
-    <form
-      // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission; onSubmit keeps Enter-to-submit semantics
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!missingRequired && !create.isPending) create.mutate();
-      }}
-      className="p-6 space-y-4 w-[min(92vw,34rem)]"
+    <Dialog
+      isOpen
+      onClose={onClose}
+      variant="modal"
+      size={size}
+      ariaLabel={title}
+      header={<h3 className="text-base font-semibold text-charcoal">{title}</h3>}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="command" onClick={onClose} disabled={create.isPending}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            disabled={create.isPending || missingRequired}
+            loading={create.isPending}
+          >
+            {create.isPending ? 'Creating…' : 'Create'}
+          </Button>
+        </div>
+      }
     >
-      <h3 className="text-base font-semibold text-charcoal">{title}</h3>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {fields.map((f) => (
-          <div key={f.key} className={f.required ? 'sm:col-span-2' : ''}>
-            {f.type === 'select' ? (
-              <Select
-                id={`create-vehicle-${f.key}`}
-                label={f.label}
-                required={f.required}
-                value={form[f.key] ?? ''}
-                onChange={(e) => setField(f.key, e.target.value)}
-                options={f.options ?? []}
-                selectSize="sm"
-              />
-            ) : (
-              <Input
-                id={`create-vehicle-${f.key}`}
-                label={f.label}
-                required={f.required}
-                type={f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text'}
-                value={form[f.key] ?? ''}
-                onChange={(e) => setField(f.key, e.target.value)}
-                inputSize="sm"
-              />
-            )}
-          </div>
-        ))}
-      </div>
-      {create.isError && (
-        <p className="text-xs text-red-600" role="alert">
-          {create.error.message}
-        </p>
-      )}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="command" onClick={onClose} disabled={create.isPending}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={create.isPending || missingRequired}
-          loading={create.isPending}
-        >
-          {create.isPending ? 'Creating…' : 'Create'}
-        </Button>
-      </div>
-    </form>
+      <form
+        id={formId}
+        // react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form using TanStack Query mutation, no SSR submission; onSubmit keeps Enter-to-submit semantics
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!missingRequired && !create.isPending) create.mutate();
+        }}
+        className="space-y-4 p-6"
+      >
+        <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+          {fields.map((f) => (
+            <div key={f.key} className={f.required ? 'sm:col-span-2' : ''}>
+              {f.type === 'select' ? (
+                <Select
+                  id={`create-vehicle-${f.key}`}
+                  label={f.label}
+                  required={f.required}
+                  value={form[f.key] ?? ''}
+                  onChange={(e) => setField(f.key, e.target.value)}
+                  options={f.options ?? []}
+                  selectSize="sm"
+                />
+              ) : (
+                <Input
+                  id={`create-vehicle-${f.key}`}
+                  label={f.label}
+                  required={f.required}
+                  type={f.type === 'date' ? 'date' : f.type === 'number' ? 'number' : 'text'}
+                  placeholder={f.placeholder}
+                  value={form[f.key] ?? ''}
+                  onChange={(e) => setField(f.key, e.target.value)}
+                  inputSize="sm"
+                />
+              )}
+            </div>
+          ))}
+        </div>
+        {create.isError && (
+          <p className="text-xs text-red-600" role="alert">
+            {create.error.message}
+          </p>
+        )}
+      </form>
+    </Dialog>
   );
 }
 
 /**
- * Shared "New Vehicle" create modal for the register pages (Fleet Listing,
- * Replacement Pool, Vehicle Availability). Mirrors GenericFleetTab's
- * CreateForm: local field state, required validation, JSON POST, inline
- * server-error display, busy state, and reset + onCreated() + onClose() on
- * success. The form remounts on every open, so stale drafts/errors never leak.
+ * Shared create modal for the register pages (Fleet Listing, Replacement
+ * Pool, Vehicle Availability, Accidents). Title and action buttons are
+ * pinned via the Dialog header/footer chrome so long field lists scroll
+ * between them instead of pushing the buttons off-screen; the footer submit
+ * button targets the form via the `form` attribute. Mounted only while
+ * open, so drafts/errors reset on every reopen.
  */
 export default function CreateVehicleModal({
   title,
@@ -152,18 +171,17 @@ export default function CreateVehicleModal({
   open,
   onClose,
   onCreated,
+  size = 'md',
 }: CreateVehicleModalProps) {
+  if (!open) return null;
   return (
-    <Dialog isOpen={open} onClose={onClose} variant="modal" ariaLabel={title}>
-      {open && (
-        <CreateVehicleForm
-          title={title}
-          endpoint={endpoint}
-          fields={fields}
-          onClose={onClose}
-          onCreated={onCreated}
-        />
-      )}
-    </Dialog>
+    <CreateVehicleDialog
+      title={title}
+      endpoint={endpoint}
+      fields={fields}
+      onClose={onClose}
+      onCreated={onCreated}
+      size={size}
+    />
   );
 }
