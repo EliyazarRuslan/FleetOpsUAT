@@ -50,6 +50,12 @@ async function run() {
   `);
   console.log('fc_standby_vehicles table ready.');
 
+  await pool.request().batch(`
+    IF COL_LENGTH('fc_standby_vehicles', 'category') IS NULL
+      ALTER TABLE fc_standby_vehicles ADD category NVARCHAR(60) NULL;
+  `);
+  console.log('category column ready.');
+
   await pool.close();
 }
 

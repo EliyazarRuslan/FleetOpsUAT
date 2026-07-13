@@ -1,5 +1,6 @@
 'use client';
 
+import { Fragment, useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
@@ -7,12 +8,14 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/Toast';
 import { availabilityStatusTone } from '@/lib/availabilityStatus';
+import { STANDBY_CATEGORIES, STANDBY_UNCATEGORISED } from '@/lib/standbyVehicles';
 import { displayText } from './helpers';
 
 interface StandbyRow {
   id: number;
   vehicleNo: string;
   source: string | null;
+  category: string | null;
   addedBy: string | null;
   createdAt: string;
   makeModel: string | null;
@@ -30,10 +33,61 @@ const TAB_LABEL: Record<string, string> = {
   LONG_TERM: 'Long Term',
 };
 
+/** Inline regroup select — moves the entry to another band immediately. */
+function CategorySelect({ row }: { row: StandbyRow }) {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: async (category: string) => {
+      const res = await fetch('/api/standby-vehicles', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: row.id, category }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) throw new Error(json.error || 'Regroup failed');
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['standby-vehicles'] }),
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const current = row.category?.trim() ?? '';
+  const options: string[] = [...STANDBY_CATEGORIES];
+  if (current && !options.includes(current)) options.unshift(current);
+
+  return (
+    <select
+      value={current}
+      aria-label={`Group for ${row.vehicleNo}`}
+      disabled={mutation.isPending}
+      onChange={(e) => {
+        if (e.target.value !== current) mutation.mutate(e.target.value);
+      }}
+      className="h-6 w-full max-w-[11rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+    >
+      {!current && <option value="">{STANDBY_UNCATEGORISED}</option>}
+      {options.map((c) => (
+        <option key={c} value={c}>
+          {c}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function band(name: string, count: number) {
+  return (
+    <div className="flex w-full items-center gap-3 bg-[var(--color-charcoal)] px-4 py-2.5">
+      <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">{name}</span>
+      <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{count}</span>
+    </div>
+  );
+}
+
 /**
  * Standby Vehicle — a shared view-only list of vehicles flagged via the
- * "Standby Veh" button on the other tabs. Vehicles stay in their own
- * register; "Clear" empties the whole list so a fresh selection can start.
+ * "Standby Veh" dropdown on the other tabs, grouped into the workbook's
+ * band categories. Vehicles stay in their own register; "Clear" empties
+ * the whole list so a fresh selection can start.
  */
 export default function StandbyVehicleTab() {
   const queryClient = useQueryClient();
@@ -62,7 +116,25 @@ export default function StandbyVehicleTab() {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const rows = data?.data ?? [];
+  const rows = useMemo(() => data?.data ?? [], [data]);
+
+  // Group into workbook band order; unknown categories after, Uncategorised last.
+  const groups = useMemo(() => {
+    const map = new Map<string, StandbyRow[]>();
+    for (const r of rows) {
+      const key = r.category?.trim() || STANDBY_UNCATEGORISED;
+      const list = map.get(key);
+      if (list) list.push(r);
+      else map.set(key, [r]);
+    }
+    const order = STANDBY_CATEGORIES as readonly string[];
+    const rank = (name: string) => {
+      if (name === STANDBY_UNCATEGORISED) return order.length + 1;
+      const i = order.indexOf(name);
+      return i === -1 ? order.length : i;
+    };
+    return [...map.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
+  }, [rows]);
 
   return (
     <div className="space-y-4">
@@ -109,7 +181,7 @@ export default function StandbyVehicleTab() {
       ) : rows.length === 0 ? (
         <EmptyState
           title="No standby vehicles selected"
-          description='Use the "Standby Veh" button on any vehicle in the other tabs to build today&apos;s list.'
+          description='Use the "Standby Veh" dropdown on any vehicle in the other tabs to build today&apos;s list — the group you pick becomes its band here.'
         />
       ) : (
         <div className="card overflow-hidden">
@@ -122,56 +194,79 @@ export default function StandbyVehicleTab() {
                   <th className="label-th p-3 text-left">Model</th>
                   <th className="label-th hidden p-3 text-left xl:table-cell">Colour</th>
                   <th className="label-th p-3 text-left">Status</th>
+                  <th className="label-th p-3 text-left">Group</th>
                   <th className="label-th p-3 text-left">Current Tab</th>
                   <th className="label-th hidden p-3 text-left lg:table-cell">Location</th>
                   <th className="label-th hidden p-3 text-left lg:table-cell">Added By</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
-                {rows.map((r) => (
-                  <tr key={r.id} className="transition-colors hover:bg-amber-50/30">
-                    <td className="px-3 py-2.5 font-bold text-charcoal">{r.vehicleNo}</td>
-                    <td className="max-w-[240px] truncate px-3 py-2.5 text-neutral-600" title={r.makeModel ?? undefined}>
-                      {displayText(r.makeModel)}
-                    </td>
-                    <td className="hidden truncate px-3 py-2.5 text-neutral-600 xl:table-cell">{displayText(r.colour)}</td>
-                    <td className="px-3 py-2.5">
-                      {r.status?.trim() ? (
-                        <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
-                          {r.status}
-                        </StatusBadge>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td className="px-3 py-2.5 text-neutral-600">
-                      {r.currentTab ? TAB_LABEL[r.currentTab] ?? r.currentTab : '—'}
-                    </td>
-                    <td className="hidden truncate px-3 py-2.5 text-neutral-600 lg:table-cell">{displayText(r.location)}</td>
-                    <td className="hidden truncate px-3 py-2.5 text-neutral-500 lg:table-cell">{displayText(r.addedBy)}</td>
-                  </tr>
+                {groups.map(([name, groupRows]) => (
+                  <Fragment key={name}>
+                    <tr>
+                      <td colSpan={8} className="p-0">
+                        {band(name, groupRows.length)}
+                      </td>
+                    </tr>
+                    {groupRows.map((r) => (
+                      <tr key={r.id} className="transition-colors hover:bg-amber-50/30">
+                        <td className="px-3 py-2.5 font-bold text-charcoal">{r.vehicleNo}</td>
+                        <td className="max-w-[240px] truncate px-3 py-2.5 text-neutral-600" title={r.makeModel ?? undefined}>
+                          {displayText(r.makeModel)}
+                        </td>
+                        <td className="hidden truncate px-3 py-2.5 text-neutral-600 xl:table-cell">{displayText(r.colour)}</td>
+                        <td className="px-3 py-2.5">
+                          {r.status?.trim() ? (
+                            <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
+                              {r.status}
+                            </StatusBadge>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <CategorySelect row={r} />
+                        </td>
+                        <td className="px-3 py-2.5 text-neutral-600">
+                          {r.currentTab ? TAB_LABEL[r.currentTab] ?? r.currentTab : '—'}
+                        </td>
+                        <td className="hidden truncate px-3 py-2.5 text-neutral-600 lg:table-cell">{displayText(r.location)}</td>
+                        <td className="hidden truncate px-3 py-2.5 text-neutral-500 lg:table-cell">{displayText(r.addedBy)}</td>
+                      </tr>
+                    ))}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
           </div>
 
           {/* Mobile */}
-          <div className="divide-y divide-neutral-100 md:hidden">
-            {rows.map((r) => (
-              <div key={r.id} className="px-4 py-3">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-charcoal">{r.vehicleNo}</span>
-                  {r.status?.trim() && (
-                    <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
-                      {r.status}
-                    </StatusBadge>
-                  )}
+          <div className="md:hidden">
+            {groups.map(([name, groupRows]) => (
+              <div key={name}>
+                {band(name, groupRows.length)}
+                <div className="divide-y divide-neutral-100">
+                  {groupRows.map((r) => (
+                    <div key={r.id} className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-charcoal">{r.vehicleNo}</span>
+                        {r.status?.trim() && (
+                          <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
+                            {r.status}
+                          </StatusBadge>
+                        )}
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-neutral-500">
+                        {[displayText(r.makeModel), r.currentTab ? TAB_LABEL[r.currentTab] ?? r.currentTab : null]
+                          .filter((v) => v && v !== '—')
+                          .join(' · ') || '—'}
+                      </p>
+                      <div className="mt-1.5">
+                        <CategorySelect row={r} />
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <p className="mt-0.5 truncate text-xs text-neutral-500">
-                  {[displayText(r.makeModel), r.currentTab ? TAB_LABEL[r.currentTab] ?? r.currentTab : null]
-                    .filter((v) => v && v !== '—')
-                    .join(' · ') || '—'}
-                </p>
               </div>
             ))}
           </div>
