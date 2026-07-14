@@ -124,6 +124,14 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined): C
         label: 'Remarks',
         render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} /> : displayText(r.remarks)),
       },
+      ...(onSave
+        ? [{
+            key: 'standby',
+            label: 'Standby',
+            className: 'w-24',
+            render: (r: AvailabilityRow) => <StandbyVehButton vehicleNo={r.vehicleNo} source={r.sourceTab} />,
+          }]
+        : []),
     ];
   }
   return [
