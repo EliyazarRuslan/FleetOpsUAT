@@ -59,6 +59,44 @@ export const TARGET_FIELDS: TargetField[] = [
   { key: 'age_of_vehicle', label: 'Age Of Vehicle', required: false, type: 'number' },
   { key: 'remarks_1', label: 'Remarks 1', required: false, type: 'text' },
   { key: 'user_remarks', label: 'User Remarks', required: false, type: 'text' },
+  // Full coverage of the "CCE Fleet Listing" workbook export — labels match
+  // the workbook headers so every column auto-maps on upload.
+  { key: 'accident_to', label: 'Accident To', required: false, type: 'text' },
+  { key: 'towing_vendor', label: 'Towing Vendor', required: false, type: 'text' },
+  { key: 'tow_phone', label: 'Tow Phone', required: false, type: 'text' },
+  { key: 'avp_due_date', label: 'AVP Due Date', required: false, type: 'date' },
+  { key: 'servicing_interval_months', label: 'Servicing Interval (Months)', required: false, type: 'text' },
+  { key: 'servicing_interval_km', label: 'Servicing Interval (KM)', required: false, type: 'text' },
+  { key: 'avp_days_to_due', label: 'AVP Days going to Due', required: false, type: 'text' },
+  { key: 'lta_days_to_due', label: 'LTA Days going to Due', required: false, type: 'text' },
+  { key: 'lta_arranged', label: 'LTA Arranged', required: false, type: 'text' },
+  { key: 'servicing_days_to_due', label: 'Servicing Days going to Due', required: false, type: 'text' },
+  { key: 'servicing_overdue', label: 'Servicing Over Due', required: false, type: 'text' },
+  { key: 'servicing_cannot_miss', label: 'Servicing Cannot Miss', required: false, type: 'text' },
+  { key: 'dps_fmp', label: 'DPS FMP', required: false, type: 'text' },
+  { key: 'no_repl_clause', label: 'No Repl/C&D/Termination Clause', required: false, type: 'text' },
+  { key: 'last_servicing_date', label: 'Last Servicing Date', required: false, type: 'date' },
+  { key: 'last_servicing_mileage', label: 'Last Servicing Mileage', required: false, type: 'text' },
+  { key: 'next_servicing_mileage', label: 'Next Servicing Mileage', required: false, type: 'text' },
+  { key: 'servicing_app_booked', label: 'Servicing App Booked', required: false, type: 'text' },
+  { key: 'vehicle_recall', label: 'Vehicle Recall', required: false, type: 'text' },
+  { key: 'vep_install', label: 'VEP Install', required: false, type: 'text' },
+  { key: 'pic_contract', label: 'PIC Contract (Ops Remarks)', required: false, type: 'text' },
+  { key: 'accident_repair', label: 'Accident Repair', required: false, type: 'text' },
+  { key: 'warranty_remarks', label: 'Vehicle Warranty Remarks', required: false, type: 'text' },
+  { key: 'remarks_2', label: 'Remarks 2', required: false, type: 'text' },
+  { key: 'key_remote', label: 'Key Issue to Customer Remote Only', required: false, type: 'text' },
+  { key: 'key_manual', label: 'Customer Manual Key Only', required: false, type: 'text' },
+  { key: 'key_press_remote', label: 'Key Press Remote Only', required: false, type: 'text' },
+  { key: 'key_press_manual', label: 'Key Press Manual Key Only', required: false, type: 'text' },
+  { key: 'obu_install_by', label: 'OBU Install By', required: false, type: 'text' },
+  { key: 'servicing_due_month', label: 'Servicing Due Month', required: false, type: 'text' },
+  { key: 'servicing_due_year', label: 'Servicing Due Year', required: false, type: 'text' },
+  { key: 'work_week', label: 'WorkWeek', required: false, type: 'text' },
+  { key: 'type_of_vehicle', label: 'Type of Vehicle', required: false, type: 'text' },
+  { key: 'transport_charges', label: 'Transport Charges', required: false, type: 'text' },
+  { key: 'obu_number', label: 'OBU Number', required: false, type: 'text' },
+  { key: 'fuel_type', label: 'Fuel Type', required: false, type: 'text' },
 ];
 
 const TARGET_KEYS = new Set(TARGET_FIELDS.map((f) => f.key));
@@ -88,6 +126,42 @@ const COLUMN_SQL: Record<string, { length: number }> = {
   age_of_vehicle: { length: 50 },
   remarks_1: { length: 2000 },
   user_remarks: { length: 2000 },
+  accident_to: { length: 255 },
+  towing_vendor: { length: 500 },
+  tow_phone: { length: 500 },
+  avp_due_date: { length: 100 },
+  servicing_interval_months: { length: 50 },
+  servicing_interval_km: { length: 50 },
+  avp_days_to_due: { length: 50 },
+  lta_days_to_due: { length: 50 },
+  lta_arranged: { length: 1000 },
+  servicing_days_to_due: { length: 50 },
+  servicing_overdue: { length: 100 },
+  servicing_cannot_miss: { length: 500 },
+  dps_fmp: { length: 200 },
+  no_repl_clause: { length: 2000 },
+  last_servicing_date: { length: 100 },
+  last_servicing_mileage: { length: 50 },
+  next_servicing_mileage: { length: 50 },
+  servicing_app_booked: { length: 1000 },
+  vehicle_recall: { length: 1000 },
+  vep_install: { length: 200 },
+  pic_contract: { length: 1000 },
+  accident_repair: { length: 500 },
+  warranty_remarks: { length: 2000 },
+  remarks_2: { length: 2000 },
+  key_remote: { length: 100 },
+  key_manual: { length: 100 },
+  key_press_remote: { length: 100 },
+  key_press_manual: { length: 100 },
+  obu_install_by: { length: 500 },
+  servicing_due_month: { length: 20 },
+  servicing_due_year: { length: 10 },
+  work_week: { length: 10 },
+  type_of_vehicle: { length: 100 },
+  transport_charges: { length: 2000 },
+  obu_number: { length: 100 },
+  fuel_type: { length: 100 },
 };
 
 // fc_fleet_listing target column -> vehicles master column (shared fields only).
@@ -195,7 +269,9 @@ const SYNONYMS: Record<string, string[]> = {
   vehicle_no: ['vehicleno', 'vehiclenumber', 'vehicle', 'plate', 'platenumber', 'plateno', 'regno', 'registrationno', 'registrationnumber', 'vehicleregno', 'carplate'],
   customer_name: ['customername', 'customer', 'custname', 'client', 'clientname', 'company', 'companyname', 'hirer'],
   model: ['model', 'makemodel', 'makeandmodel', 'make', 'vehiclemodel', 'carmodel'],
-  vehicle_type: ['vehicletype', 'type', 'typeofvehicle', 'vehiclecategory', 'category', 'class'],
+  // NOTE: 'typeofvehicle' deliberately absent — it belongs to the separate
+  // type_of_vehicle column (both exist on fc_fleet_listing and in the workbook).
+  vehicle_type: ['vehicletype', 'type', 'vehiclecategory', 'category', 'class'],
   workshop: ['workshop', 'contractworkshop', 'workshopname', 'servicecentre', 'servicecenter'],
   salesman: ['salesman', 'salesperson', 'sales', 'salesrep', 'accountmanager'],
   cce_customer: ['ccecustomer', 'cce', 'cceowner', 'cceofficer', 'customercoordinator', 'coordinator'],
@@ -205,10 +281,20 @@ const SYNONYMS: Record<string, string[]> = {
   contract_start_date: ['contractstartdate', 'contractstart', 'startdate', 'leasestart', 'leasestartdate', 'rentalstart'],
   contract_end_date: ['contractenddate', 'contractend', 'enddate', 'leaseend', 'leaseenddate', 'rentalend', 'contractexpiry'],
   coe_end: ['coeend', 'coe', 'coeexpiry', 'coeexpirydate', 'coeenddate', 'coeexpiration'],
-  lta_open_date: ['ltaopendate', 'ltaopen', 'ltastartdate', 'lastinspectiondate', 'lastinspectdate', 'lastinspection'],
-  lta_due_date: ['ltaduedate', 'ltadue', 'ltadeadline', 'nextinspectiondate', 'nextinspectdate', 'inspectiondue'],
+  lta_open_date: ['ltaopendate', 'ltaopen', 'ltastartdate', 'ltainspectionopendate', 'lastinspectiondate', 'lastinspectdate', 'lastinspection'],
+  lta_due_date: ['ltaduedate', 'ltadue', 'ltadeadline', 'ltainspectionduedate', 'nextinspectiondate', 'nextinspectdate', 'inspectiondue'],
   next_servicing_date: ['nextservicingdate', 'nextservice', 'nextservicedate', 'nextservicing', 'servicedue', 'servicingdue', 'nextservicedue'],
-  with_car_track: ['withcartrack', 'cartrack', 'gps', 'gpsbox', 'gpsinstalled', 'tracker', 'obu', 'hasgps', 'withgps'],
+  with_car_track: ['withcartrack', 'withcartrackgps', 'cartrack', 'gps', 'gpsbox', 'gpsinstalled', 'tracker', 'obu', 'hasgps', 'withgps'],
+  lta_arranged: ['ltaarranged', 'ltainspectionarranged'],
+  avp_days_to_due: ['avpinspectiondaysgoingtodue', 'avpdaystodue'],
+  lta_days_to_due: ['ltainspectiondaysgoingtodue', 'ltadaystodue'],
+  vep_install: ['vepinstall', 'vep', 'vepinstalled', 'vepstatus', 'malaysiavep'],
+  pic_contract: ['piccontract', 'piccontractopsremarks', 'opsremarks'],
+  servicing_cannot_miss: ['servicingcannotmiss', 'cannotmiss'],
+  accident_repair: ['accidentrepair'],
+  warranty_remarks: ['vehiclewarrantyremarks', 'warrantyremarks', 'warranty'],
+  obu_number: ['obunumber', 'obuno', 'iunumber', 'iuno', 'iuunit', 'obuunit'],
+  fuel_type: ['fueltype', 'fuel'],
   age_of_vehicle: ['ageofvehicle', 'age', 'vehicleage', 'agevehicle'],
   remarks_1: ['remarks1', 'remarks', 'remark', 'notes', 'note', 'internalremarks', 'comment', 'comments'],
   user_remarks: ['userremarks', 'userremark', 'agreementremarks', 'customerremarks', 'externalremarks'],
@@ -477,14 +563,13 @@ export async function commitUpload(
     };
   }
 
-  const pool = await getPool();
   const normalizers = await loadNormalizers();
-  let created = 0;
-  let updated = 0;
   let skipped = 0;
-  let syncedVehicles = 0;
   let normalizedNames = 0;
 
+  // Build coerced + roster-standardized records in memory. Duplicate plates:
+  // the LAST sheet row wins (same net result as the old per-row upsert loop).
+  const recordByPlate = new Map<string, Record<string, string | null>>();
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     // Spreadsheet row number for human-friendly errors (1-based + header row).
@@ -499,7 +584,6 @@ export async function commitUpload(
       continue;
     }
 
-    // Build the coerced target record from the confirmed mapping.
     const record: Record<string, string | null> = {};
     for (const { header, key } of pairs) {
       record[key] = coerce(TARGET_TYPE_BY_KEY[key], row[header]);
@@ -518,100 +602,96 @@ export async function commitUpload(
       }
     }
 
-    try {
-      const action = await upsertRow(pool, plate, record, pairs);
-      if (action === 'INSERT') created++;
-      else updated++;
-
-      const synced = await syncVehicle(pool, plate, record, pairs);
-      if (synced) syncedVehicles++;
-    } catch (e) {
-      skipped++;
-      const msg = e instanceof Error ? e.message : String(e);
-      if (errors.length < MAX_ROW_ERRORS) {
-        errors.push(`Row ${rowNum} (${plate}): ${msg}`);
-      }
-      console.error('[fleet-upload-import] row failed:', `${plate}: ${msg}`);
-    }
+    recordByPlate.set(plate.toUpperCase(), record);
   }
 
-  return { created, updated, skipped, errors, syncedVehicles, normalizedNames };
-}
+  const records = Array.from(recordByPlate.values());
+  if (records.length === 0) {
+    return { created: 0, updated: 0, skipped, errors, syncedVehicles: 0, normalizedNames };
+  }
 
-/**
- * UPSERT one row into fc_fleet_listing keyed by id=vehicle_no. Only the mapped
- * columns are written; unmapped columns are left untouched on update. NEVER
- * deletes. Returns 'INSERT' or 'UPDATE'.
- */
-async function upsertRow(
-  pool: Awaited<ReturnType<typeof getPool>>,
-  plate: string,
-  record: Record<string, string | null>,
-  pairs: Array<{ header: string; key: string }>,
-): Promise<'INSERT' | 'UPDATE'> {
+  // Classify new vs update up front (the set-based MERGE below has no
+  // per-row OUTPUT to count from).
+  const existing = await fetchExistingIds(records.map((r) => r.vehicle_no as string));
+  let created = 0;
+  let updated = 0;
+  for (const r of records) {
+    if (existing.has(r.vehicle_no as string)) updated++;
+    else created++;
+  }
+
   // Columns being written (vehicle_no always present).
   const cols = new Set<string>(['vehicle_no']);
   for (const { key } of pairs) cols.add(key);
   const writeCols = Array.from(cols);
 
-  const req = pool.request();
-  req.input('id', sql.NVarChar(100), plate);
-  for (const col of writeCols) {
-    const meta = COLUMN_SQL[col] ?? { length: 500 };
-    req.input(col, sql.NVarChar(meta.length), record[col] ?? null);
+  // Bulk path: one bulk insert into a temp table + one MERGE + one vehicles
+  // UPDATE — three round trips total instead of two per row (the old loop
+  // took minutes on a ~1.6k-row workbook against the remote SQL Server).
+  const pool = await getPool();
+  const tx = new sql.Transaction(pool);
+  await tx.begin();
+  let syncedVehicles = 0;
+  try {
+    const temp = new sql.Table('#fleet_upload');
+    temp.create = true;
+    for (const col of writeCols) {
+      const meta = COLUMN_SQL[col] ?? { length: 500 };
+      temp.columns.add(col, sql.NVarChar(meta.length), { nullable: col !== 'vehicle_no' });
+    }
+    for (const r of records) {
+      temp.rows.add(...writeCols.map((col) => r[col] ?? null));
+    }
+    await new sql.Request(tx).bulk(temp);
+
+    const updateAssignments = writeCols
+      .map((col) => `${col} = src.${col}`)
+      .concat('updated_at = SYSUTCDATETIME()')
+      .join(',\n              ');
+    const insertCols = ['id', ...writeCols, 'created_at', 'updated_at'];
+    const insertVals = ['src.vehicle_no', ...writeCols.map((c) => `src.${c}`), 'SYSUTCDATETIME()', 'SYSUTCDATETIME()'];
+
+    await new sql.Request(tx).query(`
+      MERGE fc_fleet_listing AS t
+      USING #fleet_upload AS src ON t.id = src.vehicle_no COLLATE DATABASE_DEFAULT
+      WHEN MATCHED THEN UPDATE SET
+              ${updateAssignments}
+      WHEN NOT MATCHED THEN
+        INSERT (${insertCols.join(', ')})
+        VALUES (${insertVals.join(', ')});
+    `);
+
+    // Best-effort sync of shared fields to the `vehicles` master, set-based.
+    const mappedKeys = new Set(pairs.map((p) => p.key));
+    const syncClauses = Object.entries(VEHICLE_SYNC_COLS)
+      .filter(([fleetKey]) => mappedKeys.has(fleetKey))
+      .map(([fleetKey, vehicleCol]) => `${vehicleCol} = src.${fleetKey}`);
+    if (syncClauses.length > 0) {
+      const syncResult = await new sql.Request(tx).query(`
+        UPDATE v SET ${syncClauses.join(', ')}, updated_at = GETDATE()
+        FROM vehicles v
+        INNER JOIN #fleet_upload src ON v.vehicle_number = src.vehicle_no COLLATE DATABASE_DEFAULT;
+        SELECT @@ROWCOUNT AS n;
+      `);
+      syncedVehicles = (syncResult.recordset as Array<{ n: number }> | undefined)?.[0]?.n ?? 0;
+    }
+
+    await tx.commit();
+  } catch (e) {
+    await tx.rollback().catch(() => {});
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error('[fleet-upload-import] bulk commit failed:', msg);
+    return {
+      created: 0,
+      updated: 0,
+      skipped: skipped + records.length,
+      errors: [...errors, `Bulk commit failed — no rows were written: ${msg}`],
+      syncedVehicles: 0,
+      normalizedNames,
+    };
   }
 
-  const updateAssignments = writeCols
-    .map((col) => `${col} = @${col}`)
-    .concat('updated_at = SYSUTCDATETIME()')
-    .join(',\n            ');
-
-  const insertCols = ['id', ...writeCols, 'created_at', 'updated_at'];
-  const insertVals = ['@id', ...writeCols.map((c) => `@${c}`), 'SYSUTCDATETIME()', 'SYSUTCDATETIME()'];
-
-  const result = await req.query(`
-    MERGE fc_fleet_listing AS t
-    USING (VALUES (@id)) AS src(id) ON t.id = src.id
-    WHEN MATCHED THEN UPDATE SET
-            ${updateAssignments}
-    WHEN NOT MATCHED THEN
-      INSERT (${insertCols.join(', ')})
-      VALUES (${insertVals.join(', ')})
-    OUTPUT $action AS action;
-  `);
-
-  const action = result.recordset[0]?.action as string | undefined;
-  return action === 'INSERT' ? 'INSERT' : 'UPDATE';
-}
-
-/**
- * Best-effort sync of shared fields to the `vehicles` master. Only the mapped
- * columns that exist on vehicles are written. No-op when no shared columns are
- * mapped or the vehicles row doesn't exist. Returns true when a row was updated.
- */
-async function syncVehicle(
-  pool: Awaited<ReturnType<typeof getPool>>,
-  plate: string,
-  record: Record<string, string | null>,
-  pairs: Array<{ header: string; key: string }>,
-): Promise<boolean> {
-  const mappedKeys = new Set(pairs.map((p) => p.key));
-  const setClauses: string[] = [];
-  const req = pool.request();
-  let vi = 0;
-  for (const [fleetKey, vehicleCol] of Object.entries(VEHICLE_SYNC_COLS)) {
-    if (!mappedKeys.has(fleetKey)) continue;
-    const p = `v${vi++}`;
-    setClauses.push(`${vehicleCol} = @${p}`);
-    req.input(p, sql.NVarChar(500), record[fleetKey] ?? null);
-  }
-  if (setClauses.length === 0) return false;
-
-  req.input('vehicleNo', sql.NVarChar(50), plate);
-  const result = await req.query(
-    `UPDATE vehicles SET ${setClauses.join(', ')}, updated_at = GETDATE() WHERE vehicle_number = @vehicleNo`,
-  );
-  return ((result.rowsAffected?.[0] as number | undefined) ?? 0) > 0;
+  return { created, updated, skipped, errors, syncedVehicles, normalizedNames };
 }
 
 // ── Template ─────────────────────────────────────────────────────────────────
