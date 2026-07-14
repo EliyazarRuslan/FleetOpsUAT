@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
-<title>FleetOps UAT — 5 Linked Modules</title><style>
+<title>FleetOps UAT — 4 Linked Modules</title><style>
   :root{--gold:#F5A623;--charcoal:#1C1C1E;--cream:#F5F0EB;--border:#E8E0D8;
         --success:#15803D;--warning:#92400E;--danger:#DC2626;--muted:#6b6459;}
   *{box-sizing:border-box;} html{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
@@ -56,26 +56,26 @@
 <section class="cover"><div class="glow"></div>
  <div><div class="bar"></div>
   <div class="eyebrow">GBCR After-Sales Operations Hub</div>
-  <h1 style="margin-top:14px;">UAT Test Cases<br><span>Five Linked Modules</span></h1>
-  <div class="sub">Command Center · Fleet · Replacement Pool · Vehicle Availability · Accident — 76 test cases
-  across 5 suites, including 30 exception-handling cases and end-to-end integration flows.
+  <h1 style="margin-top:14px;">UAT Test Cases<br><span>Four Linked Modules</span></h1>
+  <div class="sub">Command Center · Fleet · Vehicle Availability & Replacement · Accident — 69 test cases
+  across 5 suites, including 24 exception-handling cases and end-to-end integration flows.
   Execute each case, record the actual result, mark Pass / Fail / Blocked, and sign off.</div></div>
  <div><div class="meta">
   <div><div class="k">System</div><div class="v">FleetOps Command Center</div></div>
-  <div><div class="k">Document</div><div class="v">UAT-FO-4M · v1.1</div></div>
-  <div><div class="k">UAT date</div><div class="v">13 Jul 2026</div></div>
-  <div><div class="k">Build</div><div class="v">75ee1c9 · main</div></div>
+  <div><div class="k">Document</div><div class="v">UAT-FO-4M · v2.0</div></div>
+  <div><div class="k">UAT date</div><div class="v">14 Jul 2026</div></div>
+  <div><div class="k">Build</div><div class="v">3e1f883 · main</div></div>
   <div><div class="k">Environment</div><div class="v">dev — web :4010, socket :3002, DB GBCR_Platform</div></div>
-  <div><div class="k">Scope</div><div class="v">Command Center · Fleet · Replacement Pool · Vehicle Availability · Accident</div></div>
+  <div><div class="k">Scope</div><div class="v">Command Center · Fleet · Vehicle Availability &amp; Replacement · Accident</div></div>
  </div></div></section>
 
 <div class="page">
  <div class="section-head"><h2>How to Use This Document</h2><span class="tag">Instructions</span></div>
- <p class="lead">One row per test case. Run the suites in order — Command Center, Fleet, Replacement Pool,
- Vehicle Availability, Accident, then the cross-module suite. Several cases build on earlier ones (see Precondition).
+ <p class="lead">One row per test case. Run the suites in order — Command Center, Fleet, Vehicle Availability & Replacement,
+ Accident, then the cross-module suite. Several cases build on earlier ones (see Precondition).
  A case passes only when the actual result matches the Expected column exactly.</p>
  <table class="info-table">
-  <tr><td class="k">Test Case ID</td><td><b>&lt;Suite&gt;-&lt;NN&gt;</b> — CC Command Center · FL Fleet · RP Replacement Pool · VA Vehicle Availability · AC Accident · XM Cross-Module.</td></tr>
+  <tr><td class="k">Test Case ID</td><td><b>&lt;Suite&gt;-&lt;NN&gt;</b> — CC Command Center · FL Fleet · VR Vehicle Availability &amp; Replacement · AC Accident · XM Cross-Module.</td></tr>
   <tr><td class="k">Priority</td><td><span class="pill p-high">High</span> blocks go-live &nbsp;·&nbsp; <span class="pill p-med">Med</span> important &nbsp;·&nbsp; <span class="pill p-low">Low</span> nice-to-have.</td></tr>
   <tr><td class="k">Type</td><td><span class="pill t-fun">Functional</span> normal behaviour &nbsp;·&nbsp; <span class="pill t-exc">Exception</span> error / guard handling &nbsp;·&nbsp; <span class="pill t-int">Integration</span> cross-module sync.</td></tr>
   <tr><td class="k">Roles</td><td>super_admin · branch_manager · rental_officer · customer_service · cce</td></tr>
@@ -237,147 +237,107 @@
  <td><span class="pill p-med">Med</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
  <td>A vehicle whose canonical status is WORKSHOP</td><td><ol><li>Attempt status change WORKSHOP → SHORT_TERM (not an allowed transition)</li></ol></td><td>Refused with &#x27;Invalid transition: WORKSHOP → SHORT_TERM&#x27;. Status unchanged. (Allowed from WORKSHOP: AVAILABLE, PENDING_QC.)</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr></tbody></table></div><div class="page page-break">
- <div class="section-head"><h2><span class="num">03</span>Replacement Pool</h2><span class="tag">RP</span></div>
- <p class="lead">Route /replacements — roles: super_admin, branch_manager, rental_officer, customer_service. A plate can live in only ONE register at a time (Pool or Availability).</p>
+ <div class="section-head"><h2><span class="num">03</span>Vehicle Availability &amp; Replacement</h2><span class="tag">VR</span></div>
+ <p class="lead">Route /replacements — roles: super_admin, branch_manager, rental_officer, customer_service. One combined module with six tabs: Replacement Pool, Close Rental, Available / ST / TD / Workshop, LOUST, Long Term, Standby Vehicle. A plate lives in exactly one register (Pool or an availability tab). Pool bands = category (Permanent Replacement Pool + the workbook standby bands); Allocation is the vehicle-type code (plain text). Category management (Create / Delete / per-user reorder) and per-user Collapse/Expand apply to every grouped tab.</p>
  <table><thead><tr><th class="col-id">ID</th><th class="col-case">Case / Role</th><th>Pri / Type</th>
  <th class="col-pre">Precondition</th><th class="col-steps">Steps</th><th class="col-exp">Expected</th>
  <th class="col-pf">Result</th></tr></thead><tbody><tr>
- <td class="tc-id">RP-01</td>
- <td><b>Open the Replacement Pool</b><span class="role">rental_officer</span></td>
+ <td class="tc-id">VR-01</td>
+ <td><b>Open the combined module</b><span class="role">rental_officer</span></td>
  <td><span class="pill p-high">High</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
- <td>Logged in as an authorised role</td><td><ol><li>From the sidebar click Replacement Pool</li><li>Review the stats strip and table grouping</li></ol></td><td>Page loads with stats: Total, Available, Replacement Out, Workshop, Reserved, Short Term. Rows are grouped by allocation band; each row has an inline status dropdown and Assign button.</td>
+ <td>Logged in as an authorised role</td><td><ol><li>From the sidebar click Vehicle Availability &amp; Replacement</li><li>Review the six tabs and the header</li></ol></td><td>Page opens on Replacement Pool. Tabs: Replacement Pool, Close Rental, Available / ST / TD / Workshop, LOUST, Long Term, Standby Vehicle. Title reads &#x27;Vehicle Availability &amp; Replacement&#x27;.</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">RP-02</td>
+ <td class="tc-id">VR-02</td>
  <td><b>Access blocked for unauthorised role</b><span class="role">workshop_staff (or any non-listed role)</span></td>
  <td><span class="pill p-high">High</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
- <td>Logged in as a role NOT in: super_admin, branch_manager, rental_officer, customer_service</td><td><ol><li>Check the sidebar</li><li>Open /replacements directly by URL</li></ol></td><td>Replacement Pool is absent from the sidebar and the direct URL/API is refused (no data returned).</td>
+ <td>Logged in as a role NOT in: super_admin, branch_manager, rental_officer, customer_service</td><td><ol><li>Check the sidebar</li><li>Open /replacements by URL</li></ol></td><td>Module absent from the sidebar; the direct URL/API returns no data.</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">RP-03</td>
+ <td class="tc-id">VR-03</td>
+ <td><b>Old links redirect</b><span class="role">rental_officer</span></td>
+ <td><span class="pill p-low">Low</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
+ <td>Know an old bookmark</td><td><ol><li>Open /vehicle-availability?tab=loust directly</li></ol></td><td>Redirects into /replacements?tab=loust — the standalone page is gone but old deep links still work.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">VR-04</td>
+ <td><b>Pool bands = Category; Allocation is plain text</b><span class="role">rental_officer</span></td>
+ <td><span class="pill p-high">High</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
+ <td>Replacement Pool tab open</td><td><ol><li>Look at the leading Allocation column and the charcoal band headers</li></ol></td><td>Rows group under category bands (Permanent Replacement Pool + workbook standby bands: Electric vehicle, BAT Standby or below 5 years, Aetos Standby, Apro Standby, Hilti Van Standby, City Fac Standby Van). Allocation (PV BMPV, CV BVan, EV PV…) shows as a read-only column before Vehicle — no dropdown. Days Out is centred.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">VR-05</td>
  <td><b>Add a vehicle to the pool</b><span class="role">rental_officer</span></td>
  <td><span class="pill p-high">High</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
- <td>Pool open</td><td><ol><li>Click + New Vehicle</li><li>Enter Vehicle No UAT-RP01, Make &amp; Model, leave Status default</li><li>Save</li></ol></td><td>Vehicle created with status &#x27;Available&#x27; and appears in the pool table; stats Total and Available increase by 1.</td>
+ <td>Pool tab open</td><td><ol><li>Click + New Vehicle, enter Vehicle No UAT-RP01, Make &amp; Model, leave Status default</li><li>Save</li></ol></td><td>Vehicle created with status &#x27;Available&#x27;; stats Total and Available increase by 1.</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">RP-04</td>
- <td><b>Add without vehicle number</b><span class="role">rental_officer</span></td>
+ <td class="tc-id">VR-06</td>
+ <td><b>Duplicate / cross-register guards</b><span class="role">rental_officer</span></td>
  <td><span class="pill p-high">High</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
- <td>New Vehicle modal open</td><td><ol><li>Leave Vehicle No empty and save</li></ol></td><td>Refused with &#x27;Vehicle is required&#x27;. Nothing created.</td>
+ <td>UAT-RP01 in pool; UAT-VA01 in an availability tab</td><td><ol><li>Add UAT-RP01 again</li><li>Add UAT-VA01 to the pool</li></ol></td><td>First refused &#x27;UAT-RP01 is already in the Replacement Pool&#x27;; second refused &#x27;UAT-VA01 is already in the Vehicle Availability register&#x27;.</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">RP-05</td>
- <td><b>Duplicate within the pool refused</b><span class="role">rental_officer</span></td>
- <td><span class="pill p-high">High</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
- <td>UAT-RP01 exists in pool (RP-03)</td><td><ol><li>Add UAT-RP01 again via + New Vehicle</li></ol></td><td>Refused with &#x27;UAT-RP01 is already in the Replacement Pool&#x27;.</td>
+ <td class="tc-id">VR-07</td>
+ <td><b>Create Category</b><span class="role">rental_officer</span></td>
+ <td><span class="pill p-high">High</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
+ <td>Pool tab open</td><td><ol><li>Click Create Category (beside Collapse all)</li><li>Enter &#x27;UAT Test Cat&#x27;</li></ol></td><td>New empty band &#x27;UAT Test Cat&#x27; appears as a drop target. Creating the same name again is refused &#x27;Category &quot;UAT Test Cat&quot; already exists&#x27;.</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">RP-06</td>
- <td><b>Plate already in Availability register refused</b><span class="role">rental_officer</span></td>
- <td><span class="pill p-high">High</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
- <td>A plate UAT-VA01 exists in the Vehicle Availability register</td><td><ol><li>Try to add UAT-VA01 to the pool</li></ol></td><td>Refused with &#x27;UAT-VA01 is already in the Vehicle Availability register&#x27;. Registers stay mutually exclusive.</td>
+ <td class="tc-id">VR-08</td>
+ <td><b>Move a vehicle between categories</b><span class="role">rental_officer</span></td>
+ <td><span class="pill p-high">High</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
+ <td>UAT-RP01 in the pool; &#x27;UAT Test Cat&#x27; exists</td><td><ol><li>Expand UAT-RP01, set the Category dropdown to &#x27;UAT Test Cat&#x27;</li><li>Save</li></ol></td><td>UAT-RP01 moves under the &#x27;UAT Test Cat&#x27; band; its Allocation (vehicle-type) is unchanged.</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">RP-07</td>
- <td><b>Assign a pool vehicle as replacement</b><span class="role">rental_officer</span></td>
- <td><span class="pill p-high">High</span><br><span class="pill t-int" style="margin-top:3px;">Int</span></td>
- <td>UAT-RP01 status Available; contract vehicle UAT-FL01 exists in Fleet Listing</td><td><ol><li>Click Assign on UAT-RP01 and pick target UAT-FL01</li><li>Confirm</li><li>Check pool row, then open Vehicle Availability and Command Center</li></ol></td><td>Pool row auto-flips to status &#x27;Replacement&#x27; covering UAT-FL01. A chain event is recorded. Canonical status becomes REPLACEMENT_OUT. UAT-FL01&#x27;s latest detailing job (if any) shows UAT-RP01 as replacement vehicle. Matching availability row (if any) shows &#x27;Replacement for UAT-FL01&#x27; with today&#x27;s date out.</td>
- <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">RP-08</td>
- <td><b>One active cover per vehicle — swap releases old cover</b><span class="role">rental_officer</span></td>
- <td><span class="pill p-high">High</span><br><span class="pill t-int" style="margin-top:3px;">Int</span></td>
- <td>UAT-RP01 currently covers UAT-FL01; second pool vehicle UAT-RP02 Available</td><td><ol><li>Assign UAT-RP02 to UAT-FL01</li><li>Choose swap reason and released status Workshop</li><li>Confirm</li></ol></td><td>UAT-RP02 becomes the active cover. UAT-RP01 is auto-released to status &#x27;Workshop&#x27; and its cover link cleared. Only ONE active cover exists for UAT-FL01.</td>
- <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">RP-09</td>
- <td><b>Leaving the Replacement status family clears the link</b><span class="role">rental_officer</span></td>
+ <td class="tc-id">VR-09</td>
+ <td><b>Delete Category reassigns its vehicles</b><span class="role">rental_officer</span></td>
  <td><span class="pill p-med">Med</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
- <td>A pool vehicle in status &#x27;Replacement&#x27; with a cover link</td><td><ol><li>Change its inline status to &#x27;Available&#x27;</li></ol></td><td>Status saves and the covering link (replacement for) is auto-cleared.</td>
+ <td>UAT-RP01 sits under &#x27;UAT Test Cat&#x27;</td><td><ol><li>On the &#x27;UAT Test Cat&#x27; band click the delete (✕) control and confirm</li></ol></td><td>Category removed; UAT-RP01 falls back to Unallocated (its category cleared). No vehicle is orphaned.</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">RP-10</td>
- <td><b>Replacement History shows the chain</b><span class="role">rental_officer</span></td>
+ <td class="tc-id">VR-10</td>
+ <td><b>Reorder categories — per user</b><span class="role">rental_officer</span></td>
  <td><span class="pill p-med">Med</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
- <td>RP-07/RP-08 executed</td><td><ol><li>Click Replacement History</li><li>Search the contract vehicle UAT-FL01</li></ol></td><td>History lists each hop (covering vehicle, reason, source, assigned by, released state) for UAT-FL01 in order.</td>
+ <td>Two logins available</td><td><ol><li>On the Pool tab use a band&#x27;s ↑ / ↓ arrows to reorder</li><li>Reload the page</li><li>Log in as a different user and view the same tab</li></ol></td><td>Your order persists across reload. The other login sees their own order — reordering is per-user.</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">RP-11</td>
- <td><b>Move a pool vehicle to Availability</b><span class="role">rental_officer</span></td>
- <td><span class="pill p-med">Med</span><br><span class="pill t-int" style="margin-top:3px;">Int</span></td>
- <td>A pool vehicle NOT currently covering anyone</td><td><ol><li>Click Move to Availability on it</li><li>Open Vehicle Availability, Available tab</li></ol></td><td>Pool row is gone; the plate now appears in the Vehicle Availability register (AVAILABLE tab). Stats update on both pages.</td>
+ <td class="tc-id">VR-11</td>
+ <td><b>Collapse all / Expand all — per user</b><span class="role">rental_officer</span></td>
+ <td><span class="pill p-med">Med</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
+ <td>Pool tab open</td><td><ol><li>Click Collapse all</li><li>Reload</li><li>Log in as another user</li></ol></td><td>All bands collapse and the state survives reload (saved to your login). Another user keeps their own collapse layout. Button toggles to Expand all when everything is collapsed.</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">RP-12</td>
+ <td class="tc-id">VR-12</td>
+ <td><b>Move to… sends a vehicle to another tab</b><span class="role">rental_officer</span></td>
+ <td><span class="pill p-high">High</span><br><span class="pill t-int" style="margin-top:3px;">Int</span></td>
+ <td>An availability row (Available tab) open</td><td><ol><li>Expand the row, open the Move to… dropdown</li><li>Pick a Pool · &lt;Category&gt; option and confirm</li></ol></td><td>Vehicle leaves the availability tab and appears in the Replacement Pool under the chosen category. The dropdown lists only the real pool categories (no old vehicle-type bands).</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">VR-13</td>
+ <td><b>Long Term → Close Rental auto-status</b><span class="role">rental_officer</span></td>
+ <td><span class="pill p-high">High</span><br><span class="pill t-int" style="margin-top:3px;">Int</span></td>
+ <td>A Long Term row open</td><td><ol><li>Move to… → Close Rental, confirm</li><li>Open the Close Rental tab and find the vehicle</li></ol></td><td>Vehicle moves to Close Rental and its status is auto-set to &#x27;Pending Close Rental&#x27;.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">VR-14</td>
+ <td><b>Standby Veh — build the grouped standby list</b><span class="role">rental_officer</span></td>
+ <td><span class="pill p-high">High</span><br><span class="pill t-int" style="margin-top:3px;">Int</span></td>
+ <td>Vehicles present in Pool / Available / LOUST / Long Term</td><td><ol><li>On a row click the Standby Veh dropdown and pick a group (e.g. Aetos Standby)</li><li>Open the Standby Vehicle tab</li></ol></td><td>Vehicle appears on the Standby Vehicle tab under the chosen group band — the vehicle STAYS in its own tab (this is a shared view). Adding the same vehicle again is a friendly no-op.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">VR-15</td>
+ <td><b>Standby regroup + Clear</b><span class="role">rental_officer</span></td>
+ <td><span class="pill p-med">Med</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
+ <td>Standby Vehicle tab has entries</td><td><ol><li>Change a row&#x27;s Group dropdown to another band</li><li>Click Clear and confirm</li></ol></td><td>Regroup moves the entry to the new band instantly. Clear empties the whole list; vehicles remain in their own tabs.</td>
+ <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
+ <td class="tc-id">VR-16</td>
  <td><b>Move refused while covering</b><span class="role">rental_officer</span></td>
  <td><span class="pill p-high">High</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
- <td>UAT-RP02 actively covers UAT-FL01 (RP-08)</td><td><ol><li>Click Move to Availability on UAT-RP02</li></ol></td><td>Refused with &#x27;UAT-RP02 is currently covering UAT-FL01 — release or swap it first&#x27;. Row stays in the pool.</td>
+ <td>A pool vehicle actively covering a contract vehicle</td><td><ol><li>Try Move to… on that covering vehicle</li></ol></td><td>Move is refused / disabled — &#x27;release or swap it first&#x27;. Row stays in the pool.</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">RP-13</td>
- <td><b>Search and status filter with stats</b><span class="role">rental_officer</span></td>
- <td><span class="pill p-low">Low</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
- <td>Pool has mixed statuses</td><td><ol><li>Filter status = Workshop</li><li>Search a plate fragment</li></ol></td><td>Table shows only matching rows; stats strip remains consistent with the filtered view/underlying data.</td>
- <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr></tbody></table></div><div class="page page-break">
- <div class="section-head"><h2><span class="num">04</span>Vehicle Availability Register</h2><span class="tag">VA</span></div>
- <p class="lead">Route /vehicle-availability — roles: super_admin, branch_manager, rental_officer, customer_service. Three tabs: Available / ST / TD / Workshop, LOUST, Long Term. Status values must match the canonical legend.</p>
- <table><thead><tr><th class="col-id">ID</th><th class="col-case">Case / Role</th><th>Pri / Type</th>
- <th class="col-pre">Precondition</th><th class="col-steps">Steps</th><th class="col-exp">Expected</th>
- <th class="col-pf">Result</th></tr></thead><tbody><tr>
- <td class="tc-id">VA-01</td>
- <td><b>Open the Availability register</b><span class="role">customer_service</span></td>
- <td><span class="pill p-high">High</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
- <td>Logged in as an authorised role</td><td><ol><li>From the sidebar click Vehicle Availability</li><li>Review tabs and stats strip</li></ol></td><td>Page opens on &#x27;Available / ST / TD / Workshop&#x27; tab with rows grouped by category. Tabs LOUST and Long Term exist. Stats strip shows total plus clickable status/category chips.</td>
- <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">VA-02</td>
- <td><b>Tab behaviour — LOUST and Long Term</b><span class="role">customer_service</span></td>
+ <td class="tc-id">VR-17</td>
+ <td><b>Availability tab category management</b><span class="role">customer_service</span></td>
  <td><span class="pill p-med">Med</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
- <td>Rows exist in each tab</td><td><ol><li>Open LOUST tab</li><li>Open Long Term tab</li></ol></td><td>Each tab shows only its own register rows. Long Term uses a flat table and shows an &#x27;ending soon&#x27; count.</td>
+ <td>Available / ST / TD / Workshop tab open</td><td><ol><li>Use Create Category, band ↑ / ↓ reorder and delete controls here too</li></ol></td><td>The same category management (create, per-user reorder, delete-reassigns-to-Uncategorised) works on the availability tabs, scoped to that tab.</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">VA-03</td>
- <td><b>Add a vehicle to the register</b><span class="role">customer_service</span></td>
- <td><span class="pill p-high">High</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
- <td>Register open</td><td><ol><li>Click + New Vehicle</li><li>Enter Vehicle No UAT-VA01, Register Tab AVAILABLE, model/colour</li><li>Save</li></ol></td><td>Row created in the AVAILABLE tab; total count +1. Plate stored uppercased.</td>
+ <td class="tc-id">VR-18</td>
+ <td><b>Close Rental register</b><span class="role">customer_service</span></td>
+ <td><span class="pill p-med">Med</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
+ <td>Close Rental tab open</td><td><ol><li>Review the grouped rows, stats and Standby Veh button</li></ol></td><td>Shows the Close Rental register (Pending Close Rental band) with per-row Standby Veh and the same band controls.</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">VA-04</td>
- <td><b>Add without vehicle number</b><span class="role">customer_service</span></td>
- <td><span class="pill p-high">High</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
- <td>New Vehicle modal open</td><td><ol><li>Leave Vehicle No empty and save</li></ol></td><td>Refused with &#x27;Vehicle number is required&#x27;. Nothing created.</td>
- <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">VA-05</td>
- <td><b>Duplicate guards across both registers</b><span class="role">customer_service</span></td>
- <td><span class="pill p-high">High</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
- <td>UAT-VA01 in availability; UAT-RP01 in pool</td><td><ol><li>Try to add UAT-VA01 again</li><li>Then try to add UAT-RP01</li></ol></td><td>First refused with &#x27;UAT-VA01 is already in the Vehicle Availability register&#x27;; second refused with &#x27;UAT-RP01 is already in the Replacement Pool&#x27;.</td>
- <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">VA-06</td>
- <td><b>Inline edit with a valid status</b><span class="role">customer_service</span></td>
- <td><span class="pill p-high">High</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
- <td>UAT-VA01 row visible</td><td><ol><li>Edit Status to &#x27;Test Drive&#x27; (a legend value)</li><li>Save via save bar and refresh</li></ol></td><td>Status saves and persists. Status chips/stats reflect the change.</td>
- <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">VA-07</td>
- <td><b>Unknown status rejected</b><span class="role">customer_service</span></td>
- <td><span class="pill p-high">High</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
- <td>UAT-VA01 row visible</td><td><ol><li>Edit Status to a made-up value e.g. &#x27;Parked&#x27;</li><li>Save</li></ol></td><td>Refused with: Unknown status &quot;Parked&quot;. Legend matching is case/space-insensitive — &#x27;available&#x27; or &#x27; AVAILABLE &#x27; are accepted, &#x27;Parked&#x27; is not.</td>
- <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">VA-08</td>
- <td><b>Over-length field rejected</b><span class="role">customer_service</span></td>
+ <td class="tc-id">VR-19</td>
+ <td><b>Unknown status rejected (availability)</b><span class="role">customer_service</span></td>
  <td><span class="pill p-med">Med</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
- <td>Any register row</td><td><ol><li>Paste &gt;255 characters into Customer and save</li></ol></td><td>Refused with &#x27;customer exceeds 255 characters&#x27;. Row unchanged. (Remarks allows up to 4000.)</td>
- <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">VA-09</td>
- <td><b>Set status Available = full unassign</b><span class="role">customer_service</span></td>
- <td><span class="pill p-high">High</span><br><span class="pill t-int" style="margin-top:3px;">Int</span></td>
- <td>A register row in status &#x27;Replacement&#x27; covering a contract vehicle (see XM-01)</td><td><ol><li>Change its status to &#x27;Available&#x27; and save</li><li>Check the pool and Command Center job</li></ol></td><td>Replacement info is wiped, the linked detailing job&#x27;s replacement vehicle is cleared, and the matching pool row (if any) resets to Available with no cover link.</td>
- <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">VA-10</td>
- <td><b>Assign replacement from the Availability tab</b><span class="role">customer_service</span></td>
- <td><span class="pill p-high">High</span><br><span class="pill t-int" style="margin-top:3px;">Int</span></td>
- <td>UAT-VA01 status Available; contract vehicle UAT-FL01 exists</td><td><ol><li>From Command Center (or Pool) open Assign Replacement, switch to the Vehicle Availability source tab</li><li>Pick UAT-VA01 for target UAT-FL01 and confirm</li></ol></td><td>Availability row flips to &#x27;Replacement&#x27;, shows &#x27;Replacement for UAT-FL01&#x27;, date out today, customer pulled from Fleet Listing. Chain event recorded (source AVAILABILITY); canonical status REPLACEMENT_OUT.</td>
- <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">VA-11</td>
- <td><b>Move a register row to the pool</b><span class="role">customer_service</span></td>
- <td><span class="pill p-med">Med</span><br><span class="pill t-int" style="margin-top:3px;">Int</span></td>
- <td>A non-covering availability row</td><td><ol><li>Click Move to Pool</li><li>Open Replacement Pool</li></ol></td><td>Availability row deleted; plate appears in the pool with status &#x27;Available&#x27;. Attempting it again for a plate already in the pool is refused with &#x27;… is already in the Replacement Pool&#x27;.</td>
- <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">VA-12</td>
- <td><b>Filters, search and stat chips</b><span class="role">customer_service</span></td>
- <td><span class="pill p-low">Low</span><br><span class="pill t-fun" style="margin-top:3px;">Fun</span></td>
- <td>Rows with mixed statuses/categories</td><td><ol><li>Click a status chip in the stats strip</li><li>Use the search box, then Clear</li></ol></td><td>Chip filters the table; search narrows further; Clear restores the full tab. Stats stay tab-wide.</td>
- <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr><tr>
- <td class="tc-id">VA-13</td>
- <td><b>Access blocked for unauthorised role</b><span class="role">workshop_staff (or any non-listed role)</span></td>
- <td><span class="pill p-high">High</span><br><span class="pill t-exc" style="margin-top:3px;">Exc</span></td>
- <td>Logged in as a role NOT in the allowed list</td><td><ol><li>Check the sidebar and open /vehicle-availability by URL</li></ol></td><td>Module absent from sidebar; direct URL/API refused (no data).</td>
+ <td>An availability row visible</td><td><ol><li>Edit Status to a made-up value e.g. &#x27;Parked&#x27; and save</li></ol></td><td>Refused: Unknown status &quot;Parked&quot;. Legend matching is case/space-insensitive.</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr></tbody></table></div><div class="page page-break">
- <div class="section-head"><h2><span class="num">05</span>Accident — Backlog &amp; Repair Done</h2><span class="tag">AC</span></div>
+ <div class="section-head"><h2><span class="num">04</span>Accident — Backlog &amp; Repair Done</h2><span class="tag">AC</span></div>
  <p class="lead">Route /accidents — roles: super_admin, branch_manager, rental_officer, customer_service, cce. Two sub-modules over one register: Accident Backlog (grouped bands incl. Active Backlog, AETOS/CERTIS pending, Pending Billing, Close Rental, Repudiate) and Accident Repair Done (Repair Completed, Windscreen, Claiming TP, To Close MX, MX Closed). Setting Repair Status to &#x27;Repair done&#x27; auto-moves a case to Repair Done › Repair Completed.</p>
  <table><thead><tr><th class="col-id">ID</th><th class="col-case">Case / Role</th><th>Pri / Type</th>
  <th class="col-pre">Precondition</th><th class="col-steps">Steps</th><th class="col-exp">Expected</th>
@@ -457,8 +417,8 @@
  <td><span class="pill p-med">Med</span><br><span class="pill t-int" style="margin-top:3px;">Int</span></td>
  <td>A Backlog accident case whose vehicle has an active ACCIDENT_REPAIR workshop job</td><td><ol><li>On the Workshop board complete that repair job</li><li>Open Accident Repair Done</li></ol></td><td>The accident case auto-moves to Repair Completed without manual editing — workshop and Accident module share the same register.</td>
  <td class="pf-cell">&#9744; P &nbsp;&#9744; F &nbsp;&#9744; B</td></tr></tbody></table></div><div class="page page-break">
- <div class="section-head"><h2><span class="num">06</span>Cross-Module Integration</h2><span class="tag">XM</span></div>
- <p class="lead">End-to-end flows proving the four modules stay in sync: fleet master, replacement chains, availability register and Command Center KPIs / detailing jobs.</p>
+ <div class="section-head"><h2><span class="num">05</span>Cross-Module Integration</h2><span class="tag">XM</span></div>
+ <p class="lead">End-to-end flows proving the modules stay in sync: fleet master, replacement chains, the Vehicle Availability &amp; Replacement tabs and Command Center KPIs / detailing jobs.</p>
  <table><thead><tr><th class="col-id">ID</th><th class="col-case">Case / Role</th><th>Pri / Type</th>
  <th class="col-pre">Precondition</th><th class="col-steps">Steps</th><th class="col-exp">Expected</th>
  <th class="col-pf">Result</th></tr></thead><tbody><tr>
@@ -505,5 +465,5 @@
  <div class="line"></div><div class="cap">Name · Signature · Date</div></div><div class="sign-box"><div class="role-t">Rental Desk Representative</div>
  <div class="line"></div><div class="cap">Name · Signature · Date</div></div><div class="sign-box"><div class="role-t">IT / System Owner</div>
  <div class="line"></div><div class="cap">Name · Signature · Date</div></div></div></div>
-<footer><span>FleetOps UAT — 5 Linked Modules · 13 Jul 2026</span><span>75ee1c9 · main</span></footer>
+<footer><span>FleetOps UAT — 4 Linked Modules · 14 Jul 2026</span><span>3e1f883 · main</span></footer>
 </body></html>
