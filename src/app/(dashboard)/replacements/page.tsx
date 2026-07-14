@@ -835,7 +835,7 @@ function ReplacementPoolPageInner() {
                   <SortableTh label="ORD" sortKey="ord" sort={sort} onSort={handleSort} className="text-left w-20" />
                   <SortableTh label="Status" sortKey="status" sort={sort} onSort={handleSort} className="text-left w-28" />
                   <SortableTh label="Date Out" sortKey="dateOut" sort={sort} onSort={handleSort} className="text-left w-20" />
-                  <SortableTh label="Days Out" sortKey="daysOut" sort={sort} onSort={handleSort} className="text-right w-14" />
+                  <SortableTh label="Days Out" sortKey="daysOut" sort={sort} onSort={handleSort} className="text-center w-14" />
                   <SortableTh label="Ready to Return" sortKey="dateReadyToReturn" sort={sort} onSort={handleSort} className="text-left w-24" />
                   <SortableTh label="Remarks" sortKey="remarks" sort={sort} onSort={handleSort} className="text-left w-72 min-w-[240px]" />
                   <SortableTh label="Car Park" sortKey="carParkLocation" sort={sort} onSort={handleSort} className="text-left w-24" />
@@ -953,7 +953,7 @@ function ReplacementPoolPageInner() {
                             <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                               <EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={handleSave} />
                             </td>
-                            <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                            <td className="px-3 py-2.5 text-center whitespace-nowrap">
                               {v.daysOut != null ? (
                                 <span className={`font-semibold ${daysOutClass(v.daysOut)}`}>
                                   {v.daysOut}d
