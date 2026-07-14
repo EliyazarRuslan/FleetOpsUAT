@@ -20,8 +20,10 @@ export async function GET(request: NextRequest) {
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
     const pool = await getReadPool();
-    // Live join: pool row wins for pool-sourced entries, availability row for
-    // register-sourced ones; fall back across both so a moved vehicle still shows.
+    // Live lookup: pool row wins for pool-sourced entries, availability row
+    // for register-sourced ones. OUTER APPLY + TOP 1 (preferring the entry's
+    // own source tab) — a plain JOIN fans out when a plate exists in more
+    // than one availability tab, duplicating the standby row.
     const result = await pool.request().query(`
       SELECT sv.id, sv.vehicle_no, sv.source, sv.category, sv.added_by, sv.created_at,
         COALESCE(rp.make_model, va.make_model) AS make_model,
@@ -31,8 +33,18 @@ export async function GET(request: NextRequest) {
         va.source_tab AS availability_tab,
         CASE WHEN rp.id IS NOT NULL THEN 1 ELSE 0 END AS in_pool
       FROM fc_standby_vehicles sv
-      LEFT JOIN fc_replacement_pool rp ON UPPER(rp.vehicle) = UPPER(sv.vehicle_no)
-      LEFT JOIN fc_vehicle_availability va ON UPPER(va.vehicle_no) = UPPER(sv.vehicle_no)
+      OUTER APPLY (
+        SELECT TOP 1 p.id, p.make_model, p.colour, p.status, p.location, p.car_park_location
+        FROM fc_replacement_pool p
+        WHERE UPPER(p.vehicle) = UPPER(sv.vehicle_no)
+        ORDER BY p.id
+      ) rp
+      OUTER APPLY (
+        SELECT TOP 1 a.make_model, a.colour, a.status, a.location, a.car_park_location, a.source_tab
+        FROM fc_vehicle_availability a
+        WHERE UPPER(a.vehicle_no) = UPPER(sv.vehicle_no)
+        ORDER BY CASE WHEN a.source_tab = sv.source THEN 0 ELSE 1 END, a.id
+      ) va
       ORDER BY sv.created_at DESC
     `);
 

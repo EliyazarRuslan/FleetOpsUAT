@@ -70,9 +70,7 @@ export default function AvailabilityRowDetail({ row, onSave, categoryOptions = N
           {[row.makeModel, row.colour].filter(Boolean).join(' · ') || '—'}
         </span>
         <span className="ml-auto flex items-center gap-3">
-          {onSave && row.sourceTab !== 'CLOSE_RENTAL' && (
-            <StandbyVehButton vehicleNo={row.vehicleNo} source={row.sourceTab} />
-          )}
+          {onSave && <StandbyVehButton vehicleNo={row.vehicleNo} source={row.sourceTab} />}
           {onSave && (
             <MoveMenu context={{ kind: 'availability', id: row.id, vehicleNo: row.vehicleNo, sourceTab: row.sourceTab }} />
           )}

@@ -7,6 +7,8 @@ import AvailabilityRowDetail from './AvailabilityRowDetail';
 import { daysOutClass, displayDate, displayText } from './helpers';
 import { EditCell, EditDate, RemarksArea, StatusSelect } from './InlineEditors';
 import { StandbyVehButton } from './MoveAndStandby';
+import CollapseAllButton from './CollapseAllButton';
+import { useCollapsedGroups } from '@/hooks/useCollapsedGroups';
 import type { AvailabilityRow, AvailabilitySave } from './types';
 
 type Variant = 'available' | 'loust' | 'close-rental';
@@ -124,6 +126,14 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined): C
         label: 'Remarks',
         render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} /> : displayText(r.remarks)),
       },
+      ...(onSave
+        ? [{
+            key: 'standby',
+            label: 'Standby',
+            className: 'w-24',
+            render: (r: AvailabilityRow) => <StandbyVehButton vehicleNo={r.vehicleNo} source={r.sourceTab} />,
+          }]
+        : []),
     ];
   }
   return [
@@ -160,7 +170,8 @@ interface GroupedAvailabilityTableProps {
 
 export default function GroupedAvailabilityTable({ rows, variant, onSave }: GroupedAvailabilityTableProps) {
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  // Per-user persisted collapse state (each login keeps its own layout).
+  const { collapsed, toggle: toggleCategory, collapseAll, expandAll } = useCollapsedGroups(variant);
   // Default: Model A→Z within each category. Header clicks cycle
   // asc → desc → off (off = source order) on any sortable column.
   const [sort, setSort] = useState<SortState | null>({ field: 'makeModel', dir: 1 });
@@ -207,15 +218,6 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave }: Grou
     return [...map.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
   }, [rows, variant, sort]);
 
-  const toggleCategory = (name: string) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      return next;
-    });
-  };
-
   const toggleRow = (id: number) => setExpandedId((prev) => (prev === id ? null : id));
 
   const bandButton = (name: string, count: number) => {
@@ -243,8 +245,18 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave }: Grou
     );
   };
 
+  const groupNames = groups.map(([name]) => name);
+  const allCollapsed = groupNames.length > 0 && groupNames.every((n) => collapsed.has(n));
+
   return (
     <div className="card overflow-hidden">
+      <div className="flex items-center justify-end border-b border-neutral-100 px-3 py-2">
+        <CollapseAllButton
+          allCollapsed={allCollapsed}
+          onCollapseAll={() => collapseAll(groupNames)}
+          onExpandAll={expandAll}
+        />
+      </div>
       {/* Desktop */}
       <div className="crm-list-table rt-scroll hidden md:block">
         <table className="w-full text-xs">
