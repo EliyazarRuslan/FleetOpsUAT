@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import { STANDBY_CATEGORIES } from '@/lib/standbyVehicles';
+import { usePoolCategories } from '@/hooks/usePoolCategories';
 
 /**
  * Shared row actions for the Vehicle Availability & Replacement module:
@@ -19,6 +20,12 @@ const AVAILABILITY_TARGETS = [
   { value: 'LOUST', label: 'LOUST' },
   { value: 'LONG_TERM', label: 'Long Term' },
 ] as const;
+
+function labelForTarget(target: string): string {
+  if (target === 'pool') return 'Replacement Pool';
+  if (target.startsWith('pool:')) return `Replacement Pool · ${target.slice(5)}`;
+  return AVAILABILITY_TARGETS.find((t) => t.value === target)?.label ?? target;
+}
 
 type MoveContext =
   | { kind: 'availability'; id: number; vehicleNo: string; sourceTab: string }
@@ -37,38 +44,38 @@ async function postJson(url: string, body: unknown): Promise<{ vehicle?: string;
 
 export function MoveMenu({ context }: { context: MoveContext }) {
   const queryClient = useQueryClient();
+  // Only availability rows can move INTO the pool, so only they need the list.
+  const { data: poolCategories } = usePoolCategories();
 
   const mutation = useMutation({
+    // target encodes the destination: an availability tab code, 'pool' (→
+    // Unallocated), or 'pool:<Category>' to land in a specific band.
     mutationFn: async (target: string) => {
       if (context.kind === 'pool') {
         return postJson('/api/fleet/replacements/move-to-availability', { id: context.id, targetTab: target });
       }
-      if (target === 'pool') {
-        return postJson('/api/vehicle-availability/move-to-pool', { id: context.id });
+      if (target === 'pool' || target.startsWith('pool:')) {
+        const category = target.startsWith('pool:') ? target.slice(5) : undefined;
+        return postJson('/api/vehicle-availability/move-to-pool', { id: context.id, ...(category && { category }) });
       }
       return postJson('/api/vehicle-availability/move', { id: context.id, targetTab: target });
     },
     onSuccess: (data, target) => {
-      const label =
-        target === 'pool'
-          ? 'Replacement Pool'
-          : AVAILABILITY_TARGETS.find((t) => t.value === target)?.label ?? target;
+      const label = labelForTarget(target);
       toast.success(`${data.vehicle ?? context.vehicleNo} moved to ${label}`);
       queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
       queryClient.invalidateQueries({ queryKey: ['replacements'] });
+      queryClient.invalidateQueries({ queryKey: ['pool-categories'] });
       queryClient.invalidateQueries({ queryKey: ['standby-vehicles'] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
 
   const covering = context.kind === 'pool' && Boolean(context.covering);
-  const options =
+  const availTargets =
     context.kind === 'pool'
       ? AVAILABILITY_TARGETS
-      : [
-          { value: 'pool', label: 'Replacement Pool' } as const,
-          ...AVAILABILITY_TARGETS.filter((t) => t.value !== context.sourceTab),
-        ];
+      : AVAILABILITY_TARGETS.filter((t) => t.value !== context.sourceTab);
 
   return (
     <select
@@ -85,20 +92,30 @@ export function MoveMenu({ context }: { context: MoveContext }) {
         const target = e.target.value;
         if (!target) return;
         e.target.value = '';
-        const label =
-          target === 'pool' ? 'Replacement Pool' : AVAILABILITY_TARGETS.find((t) => t.value === target)?.label ?? target;
-        if (window.confirm(`Move ${context.vehicleNo} to ${label}? It will leave the current tab.`)) {
+        if (window.confirm(`Move ${context.vehicleNo} to ${labelForTarget(target)}? It will leave the current tab.`)) {
           mutation.mutate(target);
         }
       }}
       className="interactive h-7 rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-charcoal hover:border-charcoal disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
     >
       <option value="">{mutation.isPending ? 'Moving…' : 'Move to…'}</option>
-      {options.map((t) => (
-        <option key={t.value} value={t.value}>
-          {t.label}
-        </option>
-      ))}
+      {context.kind === 'availability' && (
+        <optgroup label="Replacement Pool">
+          <option value="pool">Pool · Unallocated</option>
+          {(poolCategories ?? []).map((c) => (
+            <option key={c.name} value={`pool:${c.name}`}>
+              Pool · {c.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      <optgroup label="Availability tabs">
+        {availTargets.map((t) => (
+          <option key={t.value} value={t.value}>
+            {t.label}
+          </option>
+        ))}
+      </optgroup>
     </select>
   );
 }

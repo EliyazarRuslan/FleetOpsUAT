@@ -23,6 +23,8 @@ import { MoveMenu, StandbyVehButton } from '@/components/vehicle-availability/Mo
 import StandbyVehicleTab from '@/components/vehicle-availability/StandbyVehicleTab';
 import CollapseAllButton from '@/components/vehicle-availability/CollapseAllButton';
 import { useCollapsedGroups } from '@/hooks/useCollapsedGroups';
+import { usePoolCategories } from '@/hooks/usePoolCategories';
+import { usePoolCategoryOrder } from '@/hooks/usePoolCategoryOrder';
 import { AVAILABILITY_TABS } from '@/lib/availabilityStatus';
 import { isTabKey } from '@/components/vehicle-availability/types';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
@@ -342,6 +344,26 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
 }
 
 /** Shared expanded-detail body — reused across mobile card, md table, lg table. */
+/** Category (allocation) picker — moves a pool vehicle between bands. */
+function AllocationSelect({ v, onSave }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void }) {
+  const { data: categories } = usePoolCategories();
+  const current = s(v.allocation);
+  const names = (categories ?? []).map((c) => c.name);
+  const options = current && !names.includes(current) ? [current, ...names] : names;
+  return (
+    <select
+      value={current}
+      aria-label="Category"
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => { if (e.target.value !== current) onSave(v.id, 'allocation', e.target.value); }}
+      className="h-7 w-full max-w-[12rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+    >
+      <option value="">Unallocated</option>
+      {options.map((c) => <option key={c} value={c}>{c}</option>)}
+    </select>
+  );
+}
+
 function ExpandedDetail({ v, onSave, onSwap }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void; onSwap?: (rootVehicle: string) => void }) {
   return (
     <div className="border-t border-neutral-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
@@ -368,7 +390,7 @@ function ExpandedDetail({ v, onSave, onSwap }: { v: ReplacementVehicle; onSave: 
 
       {/* Detail grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3">
-        <FieldRow label="Allocation"><EditCell value={s(v.allocation)} field="allocation" id={v.id} onSave={onSave} /></FieldRow>
+        <FieldRow label="Category"><AllocationSelect v={v} onSave={onSave} /></FieldRow>
         <FieldRow label="OBU Unit"><span className="text-xs">{s(v.obuUnit) || '—'}</span></FieldRow>
         <FieldRow label="Colour"><span className="text-xs">{s(v.colour) || '—'}</span></FieldRow>
         <FieldRow label="VEP Install"><span className="text-xs">{s(v.vepInstall) || '—'}</span></FieldRow>
@@ -609,22 +631,65 @@ function ReplacementPoolPageInner() {
   // bands. Sorting still applies within each group; groups sort by name with
   // Unallocated last.
   const UNALLOCATED = 'Unallocated';
-  // Per-user persisted collapse state (each login keeps its own layout).
+  // Per-user persisted collapse state + category order (each login keeps its own layout).
   const { collapsed: collapsedGroups, toggle: toggleGroup, collapseAll, expandAll } = useCollapsedGroups('pool');
+  const { data: poolCategories } = usePoolCategories();
+  const { applyOrder: applyCategoryOrder, move: moveCategory } = usePoolCategoryOrder();
+  const queryClientPool = useQueryClient();
+
   const groups = useMemo(() => {
     const map = new Map<string, ReplacementVehicle[]>();
+    // Seed managed categories so empty ones still render (drop targets).
+    for (const c of poolCategories ?? []) map.set(c.name, []);
     for (const v of pageVehicles) {
       const key = v.allocation?.trim() || UNALLOCATED;
       const list = map.get(key);
       if (list) list.push(v);
       else map.set(key, [v]);
     }
-    return [...map.entries()].sort(([a], [b]) => {
-      if (a === UNALLOCATED) return 1;
-      if (b === UNALLOCATED) return -1;
-      return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+    // Order by the user's saved category order; Unallocated always last.
+    const names = [...map.keys()].filter((n) => n !== UNALLOCATED);
+    const ordered = applyCategoryOrder(names);
+    if (map.has(UNALLOCATED)) ordered.push(UNALLOCATED);
+    return ordered.map((name) => [name, map.get(name) ?? []] as [string, ReplacementVehicle[]]);
+  }, [pageVehicles, poolCategories, applyCategoryOrder]);
+
+  const orderedCategoryNames = useMemo(
+    () => groups.flatMap(([n]) => (n !== UNALLOCATED ? [n] : [])),
+    [groups],
+  );
+
+  const managedNames = useMemo(
+    () => new Set((poolCategories ?? []).flatMap((c) => (c.managed ? [c.name] : []))),
+    [poolCategories],
+  );
+
+  const createCategory = useCallback(async () => {
+    const name = window.prompt('New Replacement Pool category name:')?.trim();
+    if (!name) return;
+    const res = await fetch('/api/pool-categories', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
     });
-  }, [pageVehicles]);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) { toast.error(json.error || 'Create failed'); return; }
+    toast.success(`Category "${name}" created`);
+    queryClientPool.invalidateQueries({ queryKey: ['pool-categories'] });
+  }, [queryClientPool]);
+
+  const deleteCategory = useCallback(async (name: string, count: number) => {
+    const msg = count > 0
+      ? `Delete category "${name}"? Its ${count} vehicle${count === 1 ? '' : 's'} will move to Unallocated.`
+      : `Delete empty category "${name}"?`;
+    if (!window.confirm(msg)) return;
+    const res = await fetch(`/api/pool-categories?name=${encodeURIComponent(name)}`, { method: 'DELETE' });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) { toast.error(json.error || 'Delete failed'); return; }
+    toast.success(`Category "${name}" deleted`);
+    queryClientPool.invalidateQueries({ queryKey: ['pool-categories'] });
+    queryClientPool.invalidateQueries({ queryKey: ['replacements'] });
+  }, [queryClientPool]);
 
   return (
     <div className="space-y-4 animate-fade-in">
@@ -734,7 +799,18 @@ function ReplacementPoolPageInner() {
         />
       ) : (
         <div className="card overflow-hidden">
-          <div className="flex items-center justify-end border-b border-neutral-100 px-3 py-2">
+          <div className="flex items-center justify-end gap-2 border-b border-neutral-100 px-3 py-2">
+            <button
+              type="button"
+              onClick={createCategory}
+              title="Add a new Replacement Pool category"
+              className="interactive inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-neutral-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-charcoal hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+            >
+              <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              Create Category
+            </button>
             <CollapseAllButton
               allCollapsed={groups.length > 0 && groups.every(([name]) => collapsedGroups.has(name))}
               onCollapseAll={() => collapseAll(groups.map(([name]) => name))}
@@ -768,21 +844,56 @@ function ReplacementPoolPageInner() {
                   <Fragment key={groupName}>
                     <tr>
                       <td colSpan={assignVehicle ? 11 : 10} className="p-0">
-                        <button
-                          type="button"
-                          onClick={() => toggleGroup(groupName)}
-                          aria-expanded={!collapsedGroups.has(groupName)}
-                          className="interactive flex w-full items-center gap-3 bg-[var(--color-charcoal)] px-4 py-2.5 text-left"
-                        >
-                          <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">{groupName}</span>
-                          <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{groupRows.length}</span>
-                          <svg
-                            className={`ml-auto size-3 text-neutral-500 transition-transform ${collapsedGroups.has(groupName) ? '' : 'rotate-90'}`}
-                            fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden
+                        <div className="flex w-full items-center gap-3 bg-[var(--color-charcoal)] px-4 py-2.5">
+                          <button
+                            type="button"
+                            onClick={() => toggleGroup(groupName)}
+                            aria-expanded={!collapsedGroups.has(groupName)}
+                            className="interactive flex flex-1 items-center gap-3 text-left"
                           >
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                          </svg>
-                        </button>
+                            <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">{groupName}</span>
+                            <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{groupRows.length}</span>
+                            <svg
+                              className={`size-3 text-neutral-500 transition-transform ${collapsedGroups.has(groupName) ? '' : 'rotate-90'}`}
+                              fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden
+                            >
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                            </svg>
+                          </button>
+                          {groupName !== UNALLOCATED && (
+                            <span className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                aria-label={`Move ${groupName} up`}
+                                title="Move category up (your view only)"
+                                onClick={() => moveCategory(orderedCategoryNames, groupName, -1)}
+                                className="interactive rounded p-1 text-neutral-400 hover:bg-white/10 hover:text-neutral-200"
+                              >
+                                <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" /></svg>
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Move ${groupName} down`}
+                                title="Move category down (your view only)"
+                                onClick={() => moveCategory(orderedCategoryNames, groupName, 1)}
+                                className="interactive rounded p-1 text-neutral-400 hover:bg-white/10 hover:text-neutral-200"
+                              >
+                                <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
+                              </button>
+                              {managedNames.has(groupName) && (
+                                <button
+                                  type="button"
+                                  aria-label={`Delete category ${groupName}`}
+                                  title="Delete this category"
+                                  onClick={() => deleteCategory(groupName, groupRows.length)}
+                                  className="interactive rounded p-1 text-neutral-400 hover:bg-red-500/20 hover:text-red-300"
+                                >
+                                  <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+                                </button>
+                              )}
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                     {!collapsedGroups.has(groupName) && groupRows.map((v) => {

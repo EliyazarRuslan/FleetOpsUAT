@@ -46,14 +46,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await pool.request()
+    // Moving into Close Rental flags the vehicle as pending close automatically
+    // (matches the ops workbook's Closed Rental List, all "Pending Close Rental").
+    const forceStatus = targetTab === 'CLOSE_RENTAL' ? 'Pending Close Rental' : null;
+
+    const req = pool.request()
       .input('id', sql.Int, id)
-      .input('tab', sql.NVarChar(20), targetTab)
-      .query(`
-        UPDATE fc_vehicle_availability
-        SET source_tab = @tab, category = NULL, updated_at = SYSUTCDATETIME()
-        WHERE id = @id
-      `);
+      .input('tab', sql.NVarChar(20), targetTab);
+    if (forceStatus) req.input('status', sql.NVarChar(60), forceStatus);
+    await req.query(`
+      UPDATE fc_vehicle_availability
+      SET source_tab = @tab, category = NULL${forceStatus ? ', status = @status' : ''}, updated_at = SYSUTCDATETIME()
+      WHERE id = @id
+    `);
 
     logPatchAudit(
       user,
