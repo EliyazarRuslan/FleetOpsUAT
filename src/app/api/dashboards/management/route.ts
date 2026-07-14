@@ -227,6 +227,7 @@ async function loadManagement(
   };
 }
 
+// react-doctor-disable-next-line react-doctor/nextjs-no-side-effect-in-get-handler -- the only "side effect" is an in-process response memo (cache.set); it stores derived read-only data, mutates no domain state, and is safe to trigger via prefetch/CSRF
 export async function GET(
   request: NextRequest,
 ): Promise<NextResponse<ApiResponse<ManagementPayload>>> {

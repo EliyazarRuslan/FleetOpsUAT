@@ -20,7 +20,7 @@ const createSchema = z.object({
   breakdownId: z.string().max(100).optional(),
   customerCode: z.string().max(50).optional(),
   reason: z.enum(REASON_VALUES),
-  dueAt: z.string().datetime(),
+  dueAt: z.iso.datetime(),
   notes: z.string().max(1000).optional(),
   cceUserId: z.number().int().positive().optional(),
 }).refine(

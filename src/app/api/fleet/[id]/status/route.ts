@@ -6,8 +6,8 @@ import { z } from 'zod';
 
 const statusSchema = z.object({
   code: z.enum(VEHICLE_STATUS_CODES),
-  dateOut: z.string().datetime().nullable().optional(),
-  dateReadyToReturn: z.string().datetime().nullable().optional(),
+  dateOut: z.iso.datetime().nullable().optional(),
+  dateReadyToReturn: z.iso.datetime().nullable().optional(),
   workshopName: z.string().max(255).nullable().optional(),
   replacementForVehicleId: z.string().max(100).nullable().optional(),
   notes: z.string().max(1000).nullable().optional(),

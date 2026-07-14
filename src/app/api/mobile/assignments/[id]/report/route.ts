@@ -38,7 +38,7 @@ const reportSchema = z.object({
 });
 
 /** Inner rich payload the device serialises into `notes` (lenient — additive). */
-const richSchema = z.object({
+const richSchema = z.looseObject({
   callTakenBy: z.string().optional(),
   jobType: z.string().optional(),
   vehicleNo: z.string().nullish(),
@@ -66,7 +66,7 @@ const richSchema = z.object({
   nextServicingMileage: z.number().nullish(),
   obuInstallBy: z.string().nullish(),
   obuNumber: z.string().nullish(),
-}).passthrough();
+});
 
 const nonEmpty = (v: string | null | undefined): string | null => {
   const t = (v ?? '').trim();

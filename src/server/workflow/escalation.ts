@@ -34,6 +34,7 @@ export async function runEscalationSweep(): Promise<EscalationSweepResult> {
 
   for (const { id } of candidates) {
     try {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- cron sweep escalates one instance per transaction with per-item error isolation; parallel escalations would contend on the same workflow tables
       const didEscalate = await escalateOne(id);
       if (didEscalate) escalated += 1;
     } catch (error) {

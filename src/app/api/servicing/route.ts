@@ -4,6 +4,9 @@ import { db } from '@/server/db';
 import { computeServicingAlertLevel } from '@/server/servicing/alertLevel';
 import type { AlertLevel } from '@/server/servicing/alertLevel';
 
+// Static Prisma filter — vehicles with a scheduled next service.
+const where = { nextServiceDate: { not: null } } as const;
+
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
@@ -14,10 +17,6 @@ export async function GET(request: NextRequest) {
     const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1'));
     const limit = Math.min(100, parseInt(url.searchParams.get('limit') ?? '50'));
     const skip = (page - 1) * limit;
-
-    const where: Record<string, unknown> = {
-      nextServiceDate: { not: null },
-    };
 
     const records = await db.vehicleServicing.findMany({
       where,

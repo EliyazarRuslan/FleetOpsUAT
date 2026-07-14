@@ -62,9 +62,9 @@ interface AccidentStats {
 async function normalizeCce(pool: ConnectionPool, raw: string | null): Promise<string | null> {
   if (!raw) return raw;
   const rosterRes = await pool.request().query('SELECT cce FROM fc_cce_users WHERE active = 1');
-  const roster = (rosterRes.recordset as Array<{ cce: string | null }>)
-    .map((r) => String(r.cce ?? ''))
-    .filter(Boolean);
+  const roster = (rosterRes.recordset as Array<{ cce: string | null }>).flatMap((r) =>
+    r.cce ? [String(r.cce)] : [],
+  );
   const normalized = (await loadCceNormalizer(pool))(raw);
   if (normalized && normalized !== raw) return normalized;
   const token = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -126,6 +126,8 @@ function overdueSql(prefix: string): string {
         AND (${prefix}section IS NULL OR ${prefix}section NOT IN (${sectionList('REPAIR_DONE')}))
        THEN 1 ELSE 0 END`;
 }
+
+const orNull = (v?: string) => (v ? v : null);
 
 export async function GET(request: NextRequest) {
   try {
@@ -264,7 +266,6 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    const orNull = (v?: string) => (v ? v : null);
 
     const pool = await getPool();
 

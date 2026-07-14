@@ -61,8 +61,8 @@ export async function resolveStepActors(
 /** Expand a set of principal ids to also include their active delegates. */
 async function withDelegatesOf(principalIds: number[]): Promise<number[]> {
   const set = new Set<number>(principalIds);
-  for (const principalId of principalIds) {
-    const delegate = await getActiveDelegateUserId(principalId);
+  const delegates = await Promise.all(principalIds.map((id) => getActiveDelegateUserId(id)));
+  for (const delegate of delegates) {
     if (delegate != null) set.add(delegate);
   }
   return [...set];
@@ -110,11 +110,11 @@ export async function canActOnInstance(
   }
 
   if (effType === 'GROUP' && effRef) {
-    const memberIds = await listGroupMemberIds(effRef);
-    if (memberIds.includes(userId)) return true;
+    const memberIds = new Set(await listGroupMemberIds(effRef));
+    if (memberIds.has(userId)) return true;
     // Acting on behalf of any member who delegated to this user.
     const principals = await getPrincipalsForDelegate(userId);
-    return principals.some((p) => memberIds.includes(p));
+    return principals.some((p) => memberIds.has(p));
   }
 
   return false;

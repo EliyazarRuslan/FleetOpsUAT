@@ -93,8 +93,8 @@ export async function GET(request: NextRequest) {
 const patchSchema = z.object({
   status: z.string().max(50).nullable().optional(),
   remarks: z.string().max(1000).nullable().optional(),
-  inspectionOpenDate: z.string().datetime().nullable().optional(),
-  inspectionDueDate: z.string().datetime().nullable().optional(),
+  inspectionOpenDate: z.iso.datetime().nullable().optional(),
+  inspectionDueDate: z.iso.datetime().nullable().optional(),
   roadTaxExpiry: z.string().max(100).nullable().optional(),
   svcDaysLeft: z.number().int().nullable().optional(),
 });

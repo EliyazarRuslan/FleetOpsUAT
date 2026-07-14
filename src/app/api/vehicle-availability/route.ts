@@ -41,6 +41,8 @@ interface Stats {
   byCategory: Record<string, number>;
 }
 
+const orNull = (v?: string) => (v ? v : null);
+
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
@@ -197,7 +199,6 @@ export async function POST(request: NextRequest) {
     }
     const d = parsed.data;
     const vehicleNo = d.vehicleNo;
-    const orNull = (v?: string) => (v ? v : null);
 
     const pool = await getPool();
 

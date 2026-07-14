@@ -56,6 +56,25 @@ async function syncWorkshopJobFromOperations(
   }
 }
 
+const SORTABLE: Record<string, string> = {
+  vehicleNumber: 'vehicle_no',
+  customerName: 'customer_name',
+  model: 'model',
+  cceOwner: 'cce_customer',
+  backupCce: 'backup_cce',
+  salesman: 'salesman',
+  servicingOverdue: 'servicing_overdue',
+};
+
+const VEHICLE_SYNC_COLS: Record<string, string> = {
+  cceOwner: 'cce_owner',
+  backupCce: 'backup_owner',
+  customer: 'customer_name',
+  model: 'model',
+};
+
+const orNull = (v?: string) => (v ? v : null);
+
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
@@ -73,15 +92,6 @@ export async function GET(request: NextRequest) {
     const offset = (page - 1) * limit;
 
     // Whitelisted sort (column-injection safe). Defaults to vehicle_no ASC.
-    const SORTABLE: Record<string, string> = {
-      vehicleNumber: 'vehicle_no',
-      customerName: 'customer_name',
-      model: 'model',
-      cceOwner: 'cce_customer',
-      backupCce: 'backup_cce',
-      salesman: 'salesman',
-      servicingOverdue: 'servicing_overdue',
-    };
     const sortCol = SORTABLE[url.searchParams.get('sort') ?? ''] ?? 'vehicle_no';
     const sortDir = url.searchParams.get('dir') === 'desc' ? 'DESC' : 'ASC';
     const orderBy = sortCol === 'vehicle_no'
@@ -307,7 +317,6 @@ export async function POST(request: NextRequest) {
     }
     const d = parsed.data;
     const plate = d.vehicleNo;
-    const orNull = (v?: string) => (v ? v : null);
 
     const pool = await getPool();
 
@@ -520,12 +529,6 @@ export async function PATCH(request: NextRequest) {
     // consistent with Fleet Listing. Only the fields shared with vehicles are
     // mirrored: cceOwner→cce_owner, backupCce→backup_owner, customer→customer_name,
     // model→model. No-op if the vehicles row doesn't exist (don't error).
-    const VEHICLE_SYNC_COLS: Record<string, string> = {
-      cceOwner: 'cce_owner',
-      backupCce: 'backup_owner',
-      customer: 'customer_name',
-      model: 'model',
-    };
     const vehicleSetClauses: string[] = [];
     const vehicleSyncReq = pool.request();
     let vsi = 0;

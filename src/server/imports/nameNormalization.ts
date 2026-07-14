@@ -53,9 +53,10 @@ function matchToken(token: string, roster: Array<{ squashed: string; canonical: 
 }
 
 export function buildNameNormalizer(canonicalNames: string[], opts: BuildOptions = {}): NameNormalizer {
-  const roster = canonicalNames
-    .map((c) => ({ squashed: squash(c), canonical: c }))
-    .filter((r) => r.squashed.length > 0);
+  const roster = canonicalNames.flatMap((c) => {
+    const squashed = squash(c);
+    return squashed.length > 0 ? [{ squashed, canonical: c }] : [];
+  });
 
   return (raw: string | null): string | null => {
     if (raw == null) return null;
@@ -90,7 +91,7 @@ export function buildNameNormalizer(canonicalNames: string[], opts: BuildOptions
 export async function loadCceNormalizer(pool: ConnectionPool): Promise<NameNormalizer> {
   const res = await pool.request().query('SELECT cce FROM fc_cce_users WHERE active = 1');
   return buildNameNormalizer(
-    (res.recordset as Array<{ cce: string | null }>).map((r) => String(r.cce ?? '')).filter(Boolean),
+    (res.recordset as Array<{ cce: string | null }>).flatMap((r) => (r.cce ? [String(r.cce)] : [])),
   );
 }
 
@@ -98,7 +99,7 @@ export async function loadCceNormalizer(pool: ConnectionPool): Promise<NameNorma
 export async function loadSalesmanNormalizer(pool: ConnectionPool): Promise<NameNormalizer> {
   const res = await pool.request().query('SELECT name FROM fc_salespersons WHERE active = 1');
   return buildNameNormalizer(
-    (res.recordset as Array<{ name: string | null }>).map((r) => String(r.name ?? '')).filter(Boolean),
+    (res.recordset as Array<{ name: string | null }>).flatMap((r) => (r.name ? [String(r.name)] : [])),
     { keepSlashSuffix: true },
   );
 }

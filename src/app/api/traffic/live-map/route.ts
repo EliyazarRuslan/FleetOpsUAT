@@ -70,26 +70,30 @@ type LtaList<T> = { value: T[] };
 
 async function fetchIncidents(): Promise<Incident[]> {
   const json = await lta<LtaList<Record<string, unknown>>>('/TrafficIncidents');
-  return (json.value ?? [])
-    .filter((v) => typeof v.Latitude === 'number' && typeof v.Longitude === 'number')
-    .map((v) => ({
-      type: String(v.Type ?? 'Incident'),
-      latitude: v.Latitude as number,
-      longitude: v.Longitude as number,
-      message: String(v.Message ?? ''),
-    }));
+  return (json.value ?? []).flatMap((v) =>
+    typeof v.Latitude === 'number' && typeof v.Longitude === 'number'
+      ? [{
+          type: String(v.Type ?? 'Incident'),
+          latitude: v.Latitude,
+          longitude: v.Longitude,
+          message: String(v.Message ?? ''),
+        }]
+      : [],
+  );
 }
 
 async function fetchCameras(): Promise<Camera[]> {
   const json = await lta<LtaList<Record<string, unknown>>>('/Traffic-Imagesv2');
-  return (json.value ?? [])
-    .filter((v) => typeof v.Latitude === 'number' && typeof v.Longitude === 'number')
-    .map((v) => ({
-      id: String(v.CameraID ?? ''),
-      latitude: v.Latitude as number,
-      longitude: v.Longitude as number,
-      imageUrl: String(v.ImageLink ?? ''),
-    }));
+  return (json.value ?? []).flatMap((v) =>
+    typeof v.Latitude === 'number' && typeof v.Longitude === 'number'
+      ? [{
+          id: String(v.CameraID ?? ''),
+          latitude: v.Latitude,
+          longitude: v.Longitude,
+          imageUrl: String(v.ImageLink ?? ''),
+        }]
+      : [],
+  );
 }
 
 async function fetchSpeedBands(): Promise<SpeedBand[]> {

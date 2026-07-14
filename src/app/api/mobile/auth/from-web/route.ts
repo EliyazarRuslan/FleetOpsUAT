@@ -21,6 +21,7 @@ import { db } from '@/server/db';
 const DEFAULT_MOBILE_ROLE = 'FIELD_OFFICER';
 const SSO_SENTINEL = 'sso:azure-ad';
 
+// react-doctor-disable-next-line react-doctor/nextjs-no-side-effect-in-get-handler -- SSO bridge: exchanges the SameSite web session cookie for a mobile JWT during a same-origin redirect flow (GET is required for navigation); it creates no domain state a forged request could abuse — the response token only reaches the same-origin caller
 export async function GET(request: NextRequest) {
   try {
     const webUser = await getUserFromRequest(request);

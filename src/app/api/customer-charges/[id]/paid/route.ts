@@ -13,7 +13,7 @@ const CRUD_ROLES: Role[] = [
 ];
 
 const bodySchema = z.object({
-  paidAt: z.string().datetime().optional(),
+  paidAt: z.iso.datetime().optional(),
 });
 
 export async function POST(

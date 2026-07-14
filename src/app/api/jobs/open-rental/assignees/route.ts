@@ -32,16 +32,18 @@ export async function GET(request: NextRequest) {
       ORDER BY full_name, email
     `);
 
-    const data = result.recordset
-      .map((row) => ({
+    const data = result.recordset.flatMap((row) => {
+      const roles = parseRolesCsv(row.roles, row.role);
+      if (!roles.includes('customer_service')) return [];
+      return [{
         id: row.id,
         email: row.email,
         full_name: row.full_name,
         role: row.role,
-        roles: parseRolesCsv(row.roles, row.role),
+        roles,
         status: row.status,
-      }))
-      .filter((row) => row.roles.includes('customer_service'));
+      }];
+    });
 
     return NextResponse.json({ success: true, data });
   } catch (error) {

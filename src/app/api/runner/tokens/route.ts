@@ -37,6 +37,14 @@ function toIso(value: Date | string | null | undefined): string | null {
   return isNaN(d.getTime()) ? null : d.toISOString();
 }
 
+const STATUS_TO_RUNNER: Record<string, string> = {
+  DISPATCHED: 'TO_START',
+  ACK: 'EN_ROUTE',
+  IN_PROGRESS: 'IN_PROGRESS',
+  COMPLETED: 'DELIVERED',
+  CANCELLED: 'ISSUE',
+};
+
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const user = await getUserFromRequest(request);
@@ -185,13 +193,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         ORDER BY md.dispatched_at DESC
       `);
 
-    const STATUS_TO_RUNNER: Record<string, string> = {
-      DISPATCHED: 'TO_START',
-      ACK: 'EN_ROUTE',
-      IN_PROGRESS: 'IN_PROGRESS',
-      COMPLETED: 'DELIVERED',
-      CANCELLED: 'ISSUE',
-    };
 
     const mobileData = mobileResult.recordset.map((m) => {
       const evs: EventOut[] = [

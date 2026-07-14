@@ -36,11 +36,13 @@ export function formatDateTime(iso: string | null | undefined): string {
   });
 }
 
+const SGD_FORMAT = new Intl.NumberFormat('en-SG', {
+  style: 'currency',
+  currency: 'SGD',
+});
+
 /** SGD currency, "—" when null. */
 export function formatSgd(amount: number | null | undefined): string {
   if (amount == null) return '—';
-  return new Intl.NumberFormat('en-SG', {
-    style: 'currency',
-    currency: 'SGD',
-  }).format(amount);
+  return SGD_FORMAT.format(amount);
 }

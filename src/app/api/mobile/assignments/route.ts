@@ -255,10 +255,12 @@ export async function GET(request: NextRequest) {
         where: { mobileUserId: mobileUser.id, status: { notIn: ['CANCELLED', 'COMPLETED'] } },
         select: { caseType: true, caseId: true },
       });
-      detailingIds = dispatches.filter((d) => d.caseType === 'DETAILING').map((d) => d.caseId);
-      breakdownIds = dispatches
-        .filter((d) => d.caseType === 'BREAKDOWN' || d.caseType === 'ACCIDENT')
-        .map((d) => d.caseId);
+      detailingIds = [];
+      breakdownIds = [];
+      for (const d of dispatches) {
+        if (d.caseType === 'DETAILING') detailingIds.push(d.caseId);
+        else if (d.caseType === 'BREAKDOWN' || d.caseType === 'ACCIDENT') breakdownIds.push(d.caseId);
+      }
     }
     const out: AssignmentCard[] = [];
 

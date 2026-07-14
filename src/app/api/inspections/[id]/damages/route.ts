@@ -3,6 +3,8 @@ import { getPool, sql } from '@/lib/db';
 import { requireRole, AuthError } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 
+const validViews = ['top', 'front', 'rear', 'left', 'right'];
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -86,7 +88,6 @@ export async function POST(
       );
     }
 
-    const validViews = ['top', 'front', 'rear', 'left', 'right'];
     if (!validViews.includes(diagram_view)) {
       return NextResponse.json(
         { success: false, error: `diagram_view must be one of: ${validViews.join(', ')}` },

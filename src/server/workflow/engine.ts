@@ -559,6 +559,7 @@ export async function listPendingForUser(
 
   for (const inst of open) {
     if (!inst.currentStepKey) continue;
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential on purpose: the step cache fills as the loop walks instances; parallel awaits would race the cache into duplicate repo.getStep round trips
     const step = await getStepCached(inst.processId, inst.currentStepKey);
     if (!step) continue;
     const allowed = await canActOnInstance(inst, step, userId, roles);
