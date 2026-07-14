@@ -9,9 +9,8 @@ import { useQuery } from '@tanstack/react-query';
  * bands to taste; categories without a saved position fall to the end in their
  * default (managed) order. Local reorders apply instantly; saves are debounced.
  */
-const KEY = 'pool-category-order';
-
-export function usePoolCategoryOrder() {
+export function usePoolCategoryOrder(scope: string = 'pool') {
+  const KEY = `category-order:${scope}`;
   const [order, setOrder] = useState<string[]>([]);
   const hydrated = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -46,7 +45,7 @@ export function usePoolCategoryOrder() {
         body: JSON.stringify({ key: KEY, value: next }),
       }).catch((e) => console.error('[usePoolCategoryOrder] save failed:', e));
     }, 400);
-  }, []);
+  }, [KEY]);
 
   /** Sort the given category names by the saved order; unseen names keep input order at the end. */
   const applyOrder = useCallback(

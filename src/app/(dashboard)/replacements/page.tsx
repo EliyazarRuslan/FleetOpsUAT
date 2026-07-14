@@ -822,28 +822,30 @@ function ReplacementPoolPageInner() {
               Colour (merged into Make & Model), New Remarks, VEP Install, Based on
               Driver and Location live in the expanded row detail below instead.
               Allocation lives in the group band. ("Parking" has no DB column yet.) */}
-          <div className="crm-list-table hidden lg:block">
-            <table className="w-full text-xs table-fixed">
+          <div className="crm-list-table rt-scroll hidden lg:block">
+            <table className="w-full min-w-[1180px] text-xs table-fixed">
               <thead>
                 <tr className="border-b border-neutral-200">
                   {assignVehicle && <th className="px-3 py-2.5 w-10"><span className="sr-only">Assign</span></th>}
                   <SortableTh label="Vehicle" sortKey="vehicle" sort={sort} onSort={handleSort} className="text-left w-24" />
                   <SortableTh label="Make & Model" sortKey="makeModel" sort={sort} onSort={handleSort} className="text-left w-44" />
+                  <SortableTh label="Allocation" sortKey="allocation" sort={sort} onSort={handleSort} className="text-left w-40" />
                   <SortableTh label="ORD" sortKey="ord" sort={sort} onSort={handleSort} className="text-left w-20" />
-                  <SortableTh label="Status" sortKey="status" sort={sort} onSort={handleSort} className="text-left w-36" />
-                  <SortableTh label="Date Out" sortKey="dateOut" sort={sort} onSort={handleSort} className="text-left w-24" />
-                  <SortableTh label="Days Out" sortKey="daysOut" sort={sort} onSort={handleSort} className="text-right w-16" />
+                  <SortableTh label="Status" sortKey="status" sort={sort} onSort={handleSort} className="text-left w-28" />
+                  <SortableTh label="Date Out" sortKey="dateOut" sort={sort} onSort={handleSort} className="text-left w-20" />
+                  <SortableTh label="Days Out" sortKey="daysOut" sort={sort} onSort={handleSort} className="text-right w-14" />
                   <SortableTh label="Ready to Return" sortKey="dateReadyToReturn" sort={sort} onSort={handleSort} className="text-left w-24" />
                   <SortableTh label="Remarks" sortKey="remarks" sort={sort} onSort={handleSort} className="text-left w-72 min-w-[240px]" />
                   <SortableTh label="Car Park" sortKey="carParkLocation" sort={sort} onSort={handleSort} className="text-left w-24" />
                   <SortableTh label="Replacement For" sortKey="replacementFor" sort={sort} onSort={handleSort} className="text-left w-28" />
+                  <th className="px-3 py-2.5 label-th text-left w-28">Standby</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
                 {groups.map(([groupName, groupRows]) => (
                   <Fragment key={groupName}>
                     <tr>
-                      <td colSpan={assignVehicle ? 11 : 10} className="p-0">
+                      <td colSpan={assignVehicle ? 13 : 12} className="p-0">
                         <div className="flex w-full items-center gap-3 bg-[var(--color-charcoal)] px-4 py-2.5">
                           <button
                             type="button"
@@ -934,6 +936,9 @@ function ReplacementPoolPageInner() {
                               <span className="block truncate text-neutral-600">{s(v.makeModel) || '—'}</span>
                               {v.colour && <span className="block truncate text-[11px] text-neutral-400">{s(v.colour)}</span>}
                             </td>
+                            <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                              <AllocationSelect v={v} onSave={handleSave} />
+                            </td>
                             <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.ord ? formatDate(v.ord) : '—'}</td>
                             <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                               <select
@@ -963,11 +968,14 @@ function ReplacementPoolPageInner() {
                             <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
                               <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} />
                             </td>
+                            <td className="px-3 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                              <StandbyVehButton vehicleNo={v.vehicle} source="pool" />
+                            </td>
                           </tr>
 
                           {isExpanded && (
                             <tr>
-                              <td colSpan={assignVehicle ? 11 : 10} className="p-0" onClick={(e) => e.stopPropagation()}>
+                              <td colSpan={assignVehicle ? 13 : 12} className="p-0" onClick={(e) => e.stopPropagation()}>
                                 <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} />
                               </td>
                             </tr>

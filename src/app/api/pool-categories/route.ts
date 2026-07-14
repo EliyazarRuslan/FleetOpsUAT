@@ -4,49 +4,68 @@ import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 
 /**
- * Replacement Pool categories (allocation bands) — fc_pool_categories.
+ * Managed categories (fc_pool_categories) — scope-aware.
  *
- * A managed list so users can create an empty category before assigning
- * vehicles and remove ones they no longer use. GET merges the managed list
- * with any allocation value actually present on a pool row (so nothing a
- * vehicle uses ever disappears), plus per-category counts.
+ *   scope 'pool'   → Replacement Pool bands (fc_replacement_pool.allocation)
+ *   scope AVAILABLE / LOUST / CLOSE_RENTAL
+ *                  → availability tab bands (fc_vehicle_availability.category
+ *                    within that source_tab)
+ *
+ * A managed list lets users create an empty band before assigning vehicles
+ * and delete bands they no longer use. GET merges the managed list with any
+ * value actually present on a row (so nothing in use disappears) + counts.
  */
 
 const ROLES = ['super_admin', 'branch_manager', 'rental_officer', 'customer_service'] as const;
+const SCOPES = ['pool', 'AVAILABLE', 'LOUST', 'CLOSE_RENTAL'] as const;
+type Scope = (typeof SCOPES)[number];
+
+function parseScope(raw: string | null): Scope {
+  return (SCOPES as readonly string[]).includes(raw ?? '') ? (raw as Scope) : 'pool';
+}
+
+/** Live per-name counts for a scope. */
+async function countsForScope(pool: Awaited<ReturnType<typeof getReadPool>>, scope: Scope): Promise<Map<string, { original: string; cnt: number }>> {
+  const map = new Map<string, { original: string; cnt: number }>();
+  if (scope === 'pool') {
+    const r = await pool.request().query(`
+      SELECT allocation AS name, COUNT(*) AS cnt FROM fc_replacement_pool
+      WHERE allocation IS NOT NULL AND allocation <> '' GROUP BY allocation
+    `);
+    for (const row of r.recordset as Array<{ name: string; cnt: number }>) map.set(row.name.toLowerCase(), { original: row.name, cnt: row.cnt });
+  } else {
+    const r = await pool.request()
+      .input('tab', sql.NVarChar(20), scope)
+      .query(`
+        SELECT category AS name, COUNT(*) AS cnt FROM fc_vehicle_availability
+        WHERE source_tab = @tab AND category IS NOT NULL AND category <> '' GROUP BY category
+      `);
+    for (const row of r.recordset as Array<{ name: string; cnt: number }>) map.set(row.name.toLowerCase(), { original: row.name, cnt: row.cnt });
+  }
+  return map;
+}
 
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const scope = parseScope(new URL(request.url).searchParams.get('scope'));
 
     const pool = await getReadPool();
     const [managed, counts] = await Promise.all([
-      pool.request().query('SELECT name, sort_order FROM fc_pool_categories ORDER BY sort_order, name'),
-      pool.request().query(`
-        SELECT allocation AS name, COUNT(*) AS cnt
-        FROM fc_replacement_pool
-        WHERE allocation IS NOT NULL AND allocation <> ''
-        GROUP BY allocation
-      `),
+      pool.request().input('scope', sql.NVarChar(20), scope)
+        .query('SELECT name, sort_order FROM fc_pool_categories WHERE scope = @scope ORDER BY sort_order, name'),
+      countsForScope(pool, scope),
     ]);
-
-    const countByName = new Map<string, number>();
-    for (const r of counts.recordset as Array<{ name: string; cnt: number }>) {
-      countByName.set(r.name.toLowerCase(), r.cnt);
-    }
 
     const seen = new Set<string>();
     const categories: Array<{ name: string; count: number; managed: boolean }> = [];
     for (const r of managed.recordset as Array<{ name: string; sort_order: number }>) {
       seen.add(r.name.toLowerCase());
-      categories.push({ name: r.name, count: countByName.get(r.name.toLowerCase()) ?? 0, managed: true });
+      categories.push({ name: r.name, count: counts.get(r.name.toLowerCase())?.cnt ?? 0, managed: true });
     }
-    // In-use allocations not in the managed list — append so nothing is lost.
-    for (const [key, cnt] of countByName) {
-      if (!seen.has(key)) {
-        const original = (counts.recordset as Array<{ name: string }>).find((x) => x.name.toLowerCase() === key)!.name;
-        categories.push({ name: original, count: cnt, managed: false });
-      }
+    for (const [key, { original, cnt }] of counts) {
+      if (!seen.has(key)) categories.push({ name: original, count: cnt, managed: false });
     }
 
     return NextResponse.json({ success: true, data: categories });
@@ -57,6 +76,7 @@ export async function GET(request: NextRequest) {
 
 const createSchema = z.object({
   name: z.string().trim().min(1, 'Category name is required').max(60),
+  scope: z.enum(SCOPES).default('pool'),
 });
 
 export async function POST(request: NextRequest) {
@@ -66,21 +86,23 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
     }
-    const { name } = parsed.data;
+    const { name, scope } = parsed.data;
 
     const pool = await getPool();
     const dupe = await pool.request()
+      .input('scope', sql.NVarChar(20), scope)
       .input('name', sql.NVarChar(60), name)
-      .query('SELECT TOP 1 name FROM fc_pool_categories WHERE LOWER(name) = LOWER(@name)');
+      .query('SELECT TOP 1 name FROM fc_pool_categories WHERE scope = @scope AND LOWER(name) = LOWER(@name)');
     if (dupe.recordset.length > 0) {
       return NextResponse.json({ success: false, error: `Category "${name}" already exists` }, { status: 409 });
     }
 
     await pool.request()
+      .input('scope', sql.NVarChar(20), scope)
       .input('name', sql.NVarChar(60), name)
       .query(`
-        INSERT INTO fc_pool_categories (name, sort_order)
-        VALUES (@name, (SELECT ISNULL(MAX(sort_order), 0) + 1 FROM fc_pool_categories));
+        INSERT INTO fc_pool_categories (scope, name, sort_order)
+        VALUES (@scope, @name, (SELECT ISNULL(MAX(sort_order), 0) + 1 FROM fc_pool_categories WHERE scope = @scope));
       `);
 
     return NextResponse.json({ success: true, data: { name } }, { status: 201 });
@@ -94,30 +116,34 @@ export async function POST(request: NextRequest) {
 }
 
 /**
- * DELETE /api/pool-categories?name=... — remove a managed category. Vehicles
- * still allocated to it are moved to Unallocated (allocation = NULL) so no row
- * is orphaned; the deletion is refused via ?force=0 unless empty is handled by
- * the caller confirming. We always reassign — safe and reversible.
+ * DELETE ?name=...&scope=... — remove a managed category; vehicles still on it
+ * are reassigned to Unallocated (pool: allocation NULL / availability:
+ * category NULL within the tab) so nothing is orphaned.
  */
 export async function DELETE(request: NextRequest) {
   try {
     await requireRole(request, [...ROLES]);
-    const name = new URL(request.url).searchParams.get('name')?.trim();
+    const url = new URL(request.url);
+    const name = url.searchParams.get('name')?.trim();
+    const scope = parseScope(url.searchParams.get('scope'));
     if (!name) return NextResponse.json({ success: false, error: 'Category name required' }, { status: 400 });
 
     const pool = await getPool();
-    // Reassign any vehicles on this allocation to Unallocated, then drop the name.
-    const reassign = await pool.request()
-      .input('name', sql.NVarChar(60), name)
-      .query(`
-        UPDATE fc_replacement_pool SET allocation = NULL, updated_at = GETDATE() WHERE allocation = @name;
-        SELECT @@ROWCOUNT AS moved;
-      `);
-    const moved = (reassign.recordset as Array<{ moved: number }> | undefined)?.[0]?.moved ?? 0;
+    let moved = 0;
+    if (scope === 'pool') {
+      const r = await pool.request().input('name', sql.NVarChar(60), name)
+        .query('UPDATE fc_replacement_pool SET allocation = NULL, updated_at = GETDATE() WHERE allocation = @name; SELECT @@ROWCOUNT AS moved;');
+      moved = (r.recordset as Array<{ moved: number }>)[0]?.moved ?? 0;
+    } else {
+      const r = await pool.request().input('tab', sql.NVarChar(20), scope).input('name', sql.NVarChar(60), name)
+        .query('UPDATE fc_vehicle_availability SET category = NULL, updated_at = SYSUTCDATETIME() WHERE source_tab = @tab AND category = @name; SELECT @@ROWCOUNT AS moved;');
+      moved = (r.recordset as Array<{ moved: number }>)[0]?.moved ?? 0;
+    }
 
     await pool.request()
+      .input('scope', sql.NVarChar(20), scope)
       .input('name', sql.NVarChar(60), name)
-      .query('DELETE FROM fc_pool_categories WHERE LOWER(name) = LOWER(@name)');
+      .query('DELETE FROM fc_pool_categories WHERE scope = @scope AND LOWER(name) = LOWER(@name)');
 
     return NextResponse.json({ success: true, data: { moved } });
   } catch (err) {

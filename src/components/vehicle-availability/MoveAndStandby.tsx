@@ -65,7 +65,7 @@ export function MoveMenu({ context }: { context: MoveContext }) {
       toast.success(`${data.vehicle ?? context.vehicleNo} moved to ${label}`);
       queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
       queryClient.invalidateQueries({ queryKey: ['replacements'] });
-      queryClient.invalidateQueries({ queryKey: ['pool-categories'] });
+      queryClient.invalidateQueries({ queryKey: ['pool-categories'] }); // all scopes
       queryClient.invalidateQueries({ queryKey: ['standby-vehicles'] });
     },
     onError: (err: Error) => toast.error(err.message),
