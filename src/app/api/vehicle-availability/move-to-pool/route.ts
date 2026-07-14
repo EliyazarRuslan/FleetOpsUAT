@@ -81,15 +81,15 @@ export async function POST(request: NextRequest) {
       .input('camera', sql.NVarChar(50), row.in_car_camera ? String(row.in_car_camera).slice(0, 50) : null)
       .input('own', sql.NVarChar(100), row.ownership ? String(row.ownership).slice(0, 100) : null)
       .input('le', sql.NVarChar(100), row.le ? String(row.le).slice(0, 100) : null)
-      .input('allocation', sql.NVarChar(60), category ?? null)
+      .input('category', sql.NVarChar(60), category ?? null)
       .query(`
         INSERT INTO fc_replacement_pool (
           id, vehicle, obu_unit, make_model, colour, ord, status, mileage,
           location, car_park_location, remarks, vep_install, in_car_camera,
-          ownership, le, allocation, created_at, updated_at
+          ownership, le, category, created_at, updated_at
         ) VALUES (
           @id, @vehicle, @obu, @mm, @colour, @ord, 'Available', @mileage,
-          @location, @cpl, @remarks, @vep, @camera, @own, @le, @allocation, GETDATE(), GETDATE()
+          @location, @cpl, @remarks, @vep, @camera, @own, @le, @category, GETDATE(), GETDATE()
         )
       `);
 

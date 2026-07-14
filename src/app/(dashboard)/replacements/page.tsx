@@ -33,6 +33,7 @@ import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 interface ReplacementVehicle {
   id: string;
   allocation: string | null;
+  category: string | null;
   obuUnit: string | null;
   vehicle: string;
   makeModel: string | null;
@@ -344,10 +345,10 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
 }
 
 /** Shared expanded-detail body — reused across mobile card, md table, lg table. */
-/** Category (allocation) picker — moves a pool vehicle between bands. */
-function AllocationSelect({ v, onSave }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void }) {
+/** Category picker — moves a pool vehicle between category bands (writes `category`). */
+function CategorySelect({ v, onSave }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void }) {
   const { data: categories } = usePoolCategories();
-  const current = s(v.allocation);
+  const current = s(v.category);
   const names = (categories ?? []).map((c) => c.name);
   const options = current && !names.includes(current) ? [current, ...names] : names;
   return (
@@ -355,8 +356,8 @@ function AllocationSelect({ v, onSave }: { v: ReplacementVehicle; onSave: (id: s
       value={current}
       aria-label="Category"
       onClick={(e) => e.stopPropagation()}
-      onChange={(e) => { if (e.target.value !== current) onSave(v.id, 'allocation', e.target.value); }}
-      className="h-7 w-full max-w-[12rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+      onChange={(e) => { if (e.target.value !== current) onSave(v.id, 'category', e.target.value); }}
+      className="h-7 w-full max-w-[14rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
     >
       <option value="">Unallocated</option>
       {options.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -390,7 +391,8 @@ function ExpandedDetail({ v, onSave, onSwap }: { v: ReplacementVehicle; onSave: 
 
       {/* Detail grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3">
-        <FieldRow label="Category"><AllocationSelect v={v} onSave={onSave} /></FieldRow>
+        <FieldRow label="Category"><CategorySelect v={v} onSave={onSave} /></FieldRow>
+        <FieldRow label="Allocation"><span className="text-xs">{s(v.allocation) || '—'}</span></FieldRow>
         <FieldRow label="OBU Unit"><span className="text-xs">{s(v.obuUnit) || '—'}</span></FieldRow>
         <FieldRow label="Colour"><span className="text-xs">{s(v.colour) || '—'}</span></FieldRow>
         <FieldRow label="VEP Install"><span className="text-xs">{s(v.vepInstall) || '—'}</span></FieldRow>
@@ -642,7 +644,7 @@ function ReplacementPoolPageInner() {
     // Seed managed categories so empty ones still render (drop targets).
     for (const c of poolCategories ?? []) map.set(c.name, []);
     for (const v of pageVehicles) {
-      const key = v.allocation?.trim() || UNALLOCATED;
+      const key = v.category?.trim() || UNALLOCATED;
       const list = map.get(key);
       if (list) list.push(v);
       else map.set(key, [v]);
@@ -827,9 +829,9 @@ function ReplacementPoolPageInner() {
               <thead>
                 <tr className="border-b border-neutral-200">
                   {assignVehicle && <th className="px-3 py-2.5 w-10"><span className="sr-only">Assign</span></th>}
+                  <SortableTh label="Allocation" sortKey="allocation" sort={sort} onSort={handleSort} className="text-left w-24" />
                   <SortableTh label="Vehicle" sortKey="vehicle" sort={sort} onSort={handleSort} className="text-left w-24" />
                   <SortableTh label="Make & Model" sortKey="makeModel" sort={sort} onSort={handleSort} className="text-left w-44" />
-                  <SortableTh label="Allocation" sortKey="allocation" sort={sort} onSort={handleSort} className="text-left w-40" />
                   <SortableTh label="ORD" sortKey="ord" sort={sort} onSort={handleSort} className="text-left w-20" />
                   <SortableTh label="Status" sortKey="status" sort={sort} onSort={handleSort} className="text-left w-28" />
                   <SortableTh label="Date Out" sortKey="dateOut" sort={sort} onSort={handleSort} className="text-left w-20" />
@@ -926,6 +928,7 @@ function ReplacementPoolPageInner() {
                                 )}
                               </td>
                             )}
+                            <td className="px-3 py-2.5 text-neutral-600 truncate">{s(v.allocation) || '—'}</td>
                             <td className="px-3 py-2.5">
                               <span className="flex items-center gap-1.5 min-w-0">
                                 <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
@@ -935,9 +938,6 @@ function ReplacementPoolPageInner() {
                             <td className="px-3 py-2.5 min-w-0" title={`${s(v.makeModel)}${v.colour ? ` · ${s(v.colour)}` : ''}`}>
                               <span className="block truncate text-neutral-600">{s(v.makeModel) || '—'}</span>
                               {v.colour && <span className="block truncate text-[11px] text-neutral-400">{s(v.colour)}</span>}
-                            </td>
-                            <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
-                              <AllocationSelect v={v} onSave={handleSave} />
                             </td>
                             <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.ord ? formatDate(v.ord) : '—'}</td>
                             <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>

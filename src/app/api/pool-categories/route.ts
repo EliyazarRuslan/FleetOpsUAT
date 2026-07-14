@@ -29,8 +29,8 @@ async function countsForScope(pool: Awaited<ReturnType<typeof getReadPool>>, sco
   const map = new Map<string, { original: string; cnt: number }>();
   if (scope === 'pool') {
     const r = await pool.request().query(`
-      SELECT allocation AS name, COUNT(*) AS cnt FROM fc_replacement_pool
-      WHERE allocation IS NOT NULL AND allocation <> '' GROUP BY allocation
+      SELECT category AS name, COUNT(*) AS cnt FROM fc_replacement_pool
+      WHERE category IS NOT NULL AND category <> '' GROUP BY category
     `);
     for (const row of r.recordset as Array<{ name: string; cnt: number }>) map.set(row.name.toLowerCase(), { original: row.name, cnt: row.cnt });
   } else {
@@ -132,7 +132,7 @@ export async function DELETE(request: NextRequest) {
     let moved = 0;
     if (scope === 'pool') {
       const r = await pool.request().input('name', sql.NVarChar(60), name)
-        .query('UPDATE fc_replacement_pool SET allocation = NULL, updated_at = GETDATE() WHERE allocation = @name; SELECT @@ROWCOUNT AS moved;');
+        .query('UPDATE fc_replacement_pool SET category = NULL, updated_at = GETDATE() WHERE category = @name; SELECT @@ROWCOUNT AS moved;');
       moved = (r.recordset as Array<{ moved: number }>)[0]?.moved ?? 0;
     } else {
       const r = await pool.request().input('tab', sql.NVarChar(20), scope).input('name', sql.NVarChar(60), name)

@@ -35,7 +35,7 @@ const POOL_STATUS_TO_CANONICAL: Record<string, string> = {
 };
 
 const EDITABLE_FIELDS: Record<string, string> = {
-  allocation: 'allocation', obuUnit: 'obu_unit', vehicle: 'vehicle',
+  allocation: 'allocation', category: 'category', obuUnit: 'obu_unit', vehicle: 'vehicle',
   makeModel: 'make_model', colour: 'colour', ord: 'ord', status: 'status',
   newRemarks: 'new_remarks', vepInstall: 'vep_install', dateOut: 'date_out',
   dateReadyToReturn: 'date_ready_to_return', remarks: 'remarks',
@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
       LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = rp.replacement_for
       LEFT JOIN fc_fleet_listing self ON self.vehicle_no = rp.vehicle
       ${where}
-      ORDER BY rp.allocation, rp.vehicle
+      ORDER BY rp.category, rp.allocation, rp.vehicle
     `);
 
     // Get summary stats
@@ -103,6 +103,7 @@ export async function GET(request: NextRequest) {
     const data = result.recordset.map((r: Record<string, unknown>) => ({
       id: r.id,
       allocation: r.allocation,
+      category: r.category,
       obuUnit: r.obu_unit,
       vehicle: r.vehicle,
       // Fleet listing is the master for Make & Model — sheet text is fallback.
