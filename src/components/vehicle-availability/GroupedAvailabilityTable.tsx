@@ -8,7 +8,12 @@ import { daysOutClass, displayDate, displayText } from './helpers';
 import { EditCell, EditDate, RemarksArea, StatusSelect } from './InlineEditors';
 import { StandbyVehButton } from './MoveAndStandby';
 import CollapseAllButton from './CollapseAllButton';
+import CategoryBandControls from './CategoryBandControls';
+import CreateCategoryButton from './CreateCategoryButton';
 import { useCollapsedGroups } from '@/hooks/useCollapsedGroups';
+import { usePoolCategories } from '@/hooks/usePoolCategories';
+import { usePoolCategoryOrder } from '@/hooks/usePoolCategoryOrder';
+import { SOURCE_TAB_DB, type AvailabilityTabKey } from '@/lib/availabilityStatus';
 import type { AvailabilityRow, AvailabilitySave } from './types';
 
 type Variant = 'available' | 'loust' | 'close-rental';
@@ -170,8 +175,15 @@ interface GroupedAvailabilityTableProps {
 
 export default function GroupedAvailabilityTable({ rows, variant, onSave }: GroupedAvailabilityTableProps) {
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  // Per-user persisted collapse state (each login keeps its own layout).
+  // Per-user persisted collapse state + category order (each login keeps its own layout).
   const { collapsed, toggle: toggleCategory, collapseAll, expandAll } = useCollapsedGroups(variant);
+  const scope = SOURCE_TAB_DB[variant as AvailabilityTabKey] ?? variant;
+  const { data: managedCategories } = usePoolCategories(scope);
+  const { applyOrder: applyCategoryOrder, move: moveCategory } = usePoolCategoryOrder(scope);
+  const managedNames = useMemo(
+    () => new Set((managedCategories ?? []).flatMap((c) => (c.managed ? [c.name] : []))),
+    [managedCategories],
+  );
   // Default: Model A→Z within each category. Header clicks cycle
   // asc → desc → off (off = source order) on any sortable column.
   const [sort, setSort] = useState<SortState | null>({ field: 'makeModel', dir: 1 });
@@ -189,18 +201,21 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave }: Grou
   // Both variants expand — the detail row hosts the category/remarks editors.
   const expandable = true;
 
-  // Category options for reassignment: known section order + anything observed.
+  // Category options for reassignment: managed categories + known order + observed.
   const categoryOptions = useMemo(() => {
-    const seen = new Set<string>(CATEGORY_ORDER[variant]);
+    const seen = new Set<string>((managedCategories ?? []).map((c) => c.name));
+    for (const n of CATEGORY_ORDER[variant]) seen.add(n);
     for (const r of rows) {
       const c = r.category?.trim();
       if (c) seen.add(c);
     }
     return [...seen];
-  }, [rows, variant]);
+  }, [rows, variant, managedCategories]);
 
   const groups = useMemo(() => {
     const map = new Map<string, AvailabilityRow[]>();
+    // Seed managed categories so empty ones still render as drop targets.
+    for (const c of managedCategories ?? []) map.set(c.name, []);
     for (const r of rows) {
       const key = r.category?.trim() || UNCATEGORISED;
       const list = map.get(key);
@@ -210,38 +225,47 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave }: Grou
     if (sort) {
       for (const list of map.values()) list.sort((a, b) => compareRows(a, b, sort));
     }
-    const order = CATEGORY_ORDER[variant];
-    const rank = (name: string) => {
-      const i = order.indexOf(name);
-      return i === -1 ? order.length : i;
-    };
-    return [...map.entries()].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b));
-  }, [rows, variant, sort]);
+    // Order by the user's saved order; Uncategorised always last.
+    const names = [...map.keys()].filter((n) => n !== UNCATEGORISED);
+    const ordered = applyCategoryOrder(names);
+    if (map.has(UNCATEGORISED)) ordered.push(UNCATEGORISED);
+    return ordered.map((name) => [name, map.get(name) ?? []] as [string, AvailabilityRow[]]);
+  }, [rows, sort, managedCategories, applyCategoryOrder]);
 
   const toggleRow = (id: number) => setExpandedId((prev) => (prev === id ? null : id));
+
+  const orderedNames = groups.flatMap(([n]) => (n !== UNCATEGORISED ? [n] : []));
 
   const bandButton = (name: string, count: number) => {
     const open = !collapsed.has(name);
     return (
-      <button
-        type="button"
-        onClick={() => toggleCategory(name)}
-        aria-expanded={open}
-        className="interactive flex w-full items-center gap-3 bg-[var(--color-charcoal)] px-4 py-2.5 text-left"
-      >
-        <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">{name}</span>
-        <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{count}</span>
-        <svg
-          className={`ml-auto size-3 text-neutral-500 transition-transform ${open ? 'rotate-90' : ''}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2}
-          aria-hidden
+      <div className="flex w-full items-center gap-3 bg-[var(--color-charcoal)] px-4 py-2.5">
+        <button
+          type="button"
+          onClick={() => toggleCategory(name)}
+          aria-expanded={open}
+          className="interactive flex flex-1 items-center gap-3 text-left"
         >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-        </svg>
-      </button>
+          <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">{name}</span>
+          <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{count}</span>
+          <svg
+            className={`size-3 text-neutral-500 transition-transform ${open ? 'rotate-90' : ''}`}
+            fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+        {onSave && name !== UNCATEGORISED && (
+          <CategoryBandControls
+            name={name}
+            count={count}
+            managed={managedNames.has(name)}
+            scope={scope}
+            onMoveUp={() => moveCategory(orderedNames, name, -1)}
+            onMoveDown={() => moveCategory(orderedNames, name, 1)}
+          />
+        )}
+      </div>
     );
   };
 
@@ -250,7 +274,8 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave }: Grou
 
   return (
     <div className="card overflow-hidden">
-      <div className="flex items-center justify-end border-b border-neutral-100 px-3 py-2">
+      <div className="flex items-center justify-end gap-2 border-b border-neutral-100 px-3 py-2">
+        {onSave && <CreateCategoryButton scope={scope} />}
         <CollapseAllButton
           allCollapsed={allCollapsed}
           onCollapseAll={() => collapseAll(groupNames)}

@@ -18,6 +18,8 @@ import { logPatchAudit } from '@/server/audit';
 
 const bodySchema = z.object({
   id: z.number().int().positive(),
+  /** Target pool category (allocation band); omitted = Unallocated. */
+  category: z.string().trim().max(60).optional(),
 });
 
 /** Parse "yyyy-mm-dd..." date-ish text to a Date, else null (register stores dates as text). */
@@ -38,7 +40,7 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: 'Invalid body' }, { status: 400 });
     }
-    const { id } = parsed.data;
+    const { id, category } = parsed.data;
 
     const pool = await getPool();
 
@@ -79,14 +81,15 @@ export async function POST(request: NextRequest) {
       .input('camera', sql.NVarChar(50), row.in_car_camera ? String(row.in_car_camera).slice(0, 50) : null)
       .input('own', sql.NVarChar(100), row.ownership ? String(row.ownership).slice(0, 100) : null)
       .input('le', sql.NVarChar(100), row.le ? String(row.le).slice(0, 100) : null)
+      .input('category', sql.NVarChar(60), category ?? null)
       .query(`
         INSERT INTO fc_replacement_pool (
           id, vehicle, obu_unit, make_model, colour, ord, status, mileage,
           location, car_park_location, remarks, vep_install, in_car_camera,
-          ownership, le, created_at, updated_at
+          ownership, le, category, created_at, updated_at
         ) VALUES (
           @id, @vehicle, @obu, @mm, @colour, @ord, 'Available', @mileage,
-          @location, @cpl, @remarks, @vep, @camera, @own, @le, GETDATE(), GETDATE()
+          @location, @cpl, @remarks, @vep, @camera, @own, @le, @category, GETDATE(), GETDATE()
         )
       `);
 
