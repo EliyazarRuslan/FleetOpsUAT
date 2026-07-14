@@ -12,7 +12,7 @@ const createSchema = z.object({
   workshopName: z.string().min(1).max(255),
   repairType: z.enum(REPAIR_TYPES).default('SERVICING'),
   mileageIn: z.number().int().positive().optional(),
-  estimatedReadyAt: z.string().datetime().optional(),
+  estimatedReadyAt: z.iso.datetime().optional(),
   notes: z.string().max(1000).optional(),
   jobId: z.string().max(100).optional(),
 });
@@ -31,7 +31,7 @@ const updateSchema = z.object({
   quotationAmount: z.number().positive().optional(),
   quotationStatus: z.enum(['PENDING', 'APPROVED', 'REJECTED']).optional(),
   quotationNotes: z.string().max(1000).optional(),
-  estimatedReadyAt: z.string().datetime().nullable().optional(),
+  estimatedReadyAt: z.iso.datetime().nullable().optional(),
   nextWorkshopJob: z.string().max(255).nullable().optional(),
   mileageOut: z.number().int().positive().optional(),
   notes: z.string().max(1000).optional(),

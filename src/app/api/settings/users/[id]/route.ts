@@ -20,7 +20,7 @@ const updateSchema = z.object({
   fullName: z.string().min(1).max(100).optional(),
   firstName: z.string().min(1).max(100).optional(),
   lastName: z.string().max(100).optional(),
-  email: z.string().email().max(255).optional(),
+  email: z.email().max(255).optional(),
   phone: z.string().max(20).optional(),
 });
 

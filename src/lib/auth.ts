@@ -110,8 +110,9 @@ export async function requireRole(
     throw new AuthError('Not authenticated', 401);
   }
   // Union semantics — pass if ANY of the user's roles is allowed.
+  const allowed = new Set(allowedRoles);
   const held = rolesOf(user);
-  if (!held.some((r) => allowedRoles.includes(r))) {
+  if (!held.some((r) => allowed.has(r))) {
     throw new AuthError('Insufficient permissions', 403);
   }
   return user;

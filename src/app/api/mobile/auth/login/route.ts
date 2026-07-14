@@ -6,7 +6,7 @@ import { comparePassword, signMobileToken } from '@/lib/mobile-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 const loginSchema = z.object({
-  email: z.string().email().max(255),
+  email: z.email().max(255),
   password: z.string().min(1).max(128),
 });
 

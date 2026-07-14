@@ -42,6 +42,13 @@ function toDto(row: SalespersonRow) {
   };
 }
 
+const cascades: Array<{ table: string; col: string }> = [
+  { table: 'fc_fleet_listing', col: 'salesman' },
+  { table: 'fc_agreements', col: 'salesman' },
+  { table: 'fc_customers', col: 'salesman' },
+  { table: 'fc_cce_assignments', col: 'sales' },
+];
+
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -130,12 +137,6 @@ export async function PATCH(
       //   fc_cce_assignments.sales
       // All run in one transaction so master + children can't diverge.
       if (normalizedName !== undefined && normalizedName !== current.name) {
-        const cascades: Array<{ table: string; col: string }> = [
-          { table: 'fc_fleet_listing', col: 'salesman' },
-          { table: 'fc_agreements', col: 'salesman' },
-          { table: 'fc_customers', col: 'salesman' },
-          { table: 'fc_cce_assignments', col: 'sales' },
-        ];
         for (const c of cascades) {
           // Sequential: cascade updates run inside one transaction so master + children
           // can't diverge. mssql transactions require serial queries per connection.

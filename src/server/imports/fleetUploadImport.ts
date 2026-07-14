@@ -388,9 +388,10 @@ export function parseWorkbook(buffer: Buffer): ParsedWorkbook {
     // Header order from the sheet's first row (object keys can reorder).
     const aoa = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: null });
     const headerRow = (aoa[0] ?? []) as unknown[];
-    const headers = headerRow
-      .map((h) => (h === null || h === undefined ? '' : String(h).trim()))
-      .filter((h) => h.length > 0);
+    const headers = headerRow.flatMap((h) => {
+      const t = h === null || h === undefined ? '' : String(h).trim();
+      return t.length > 0 ? [t] : [];
+    });
 
     if (headers.length === 0) continue;
     return { headers, rows };
@@ -428,9 +429,9 @@ export async function previewUpload(buffer: Buffer): Promise<PreviewResult> {
   const suggestedMapping = suggestMapping(headers);
 
   // Headers the suggested mapping routes to vehicle_no.
-  const vehicleNoHeaders = Object.entries(suggestedMapping)
-    .filter(([, key]) => key === 'vehicle_no')
-    .map(([header]) => header);
+  const vehicleNoHeaders = Object.entries(suggestedMapping).flatMap(([header, key]) =>
+    key === 'vehicle_no' ? [header] : [],
+  );
 
   // Collect distinct vehicle_no values to classify new vs. update.
   const plates: string[] = [];
@@ -663,9 +664,9 @@ export async function commitUpload(
 
     // Best-effort sync of shared fields to the `vehicles` master, set-based.
     const mappedKeys = new Set(pairs.map((p) => p.key));
-    const syncClauses = Object.entries(VEHICLE_SYNC_COLS)
-      .filter(([fleetKey]) => mappedKeys.has(fleetKey))
-      .map(([fleetKey, vehicleCol]) => `${vehicleCol} = src.${fleetKey}`);
+    const syncClauses = Object.entries(VEHICLE_SYNC_COLS).flatMap(([fleetKey, vehicleCol]) =>
+      mappedKeys.has(fleetKey) ? [`${vehicleCol} = src.${fleetKey}`] : [],
+    );
     if (syncClauses.length > 0) {
       const syncResult = await new sql.Request(tx).query(`
         UPDATE v SET ${syncClauses.join(', ')}, updated_at = GETDATE()

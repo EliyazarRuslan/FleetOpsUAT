@@ -23,6 +23,7 @@ export function getMobileToken(): string | null {
 export function setMobileToken(token: string): void {
   if (typeof window === 'undefined') return;
   try {
+    // react-doctor-disable-next-line react-doctor/auth-token-in-web-storage -- deliberate for the offline-first mobile PWA: the JWT must survive standalone-app restarts and be attachable to fetches from the service-worker queue, which HttpOnly cookies can't serve; scope is limited to the /m surface with short-lived tokens
     window.localStorage.setItem(TOKEN_KEY, token);
   } catch {
     // localStorage unavailable (private mode) — session lives in memory only.

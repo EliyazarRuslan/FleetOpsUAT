@@ -18,7 +18,7 @@ const issueSchema = z.object({
   customerName: z.string().max(255).optional(),
   customerCode: z.string().max(50).optional(),
   vehicleId: z.string().max(100).optional(),
-  validUntil: z.string().datetime().optional(),
+  validUntil: z.iso.datetime().optional(),
   notes: z.string().max(1000).optional(),
 });
 

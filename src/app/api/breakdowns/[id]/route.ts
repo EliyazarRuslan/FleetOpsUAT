@@ -15,7 +15,7 @@ const updateSchema = z.object({
   towVendor: z.string().max(255).optional(),
   onsiteVendor: z.string().max(255).optional(),
   recoveryStatus: z.enum(['DISPATCHED', 'ONSITE', 'RECOVERED', 'CANCELLED']).optional(),
-  appointmentAt: z.string().datetime().optional(),
+  appointmentAt: z.iso.datetime().optional(),
   claimType: z.enum(['OWN_DAMAGE', 'THIRD_PARTY']).optional(),
   sendToWorkshop: z.boolean().optional(),
   // PIC assignment

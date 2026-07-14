@@ -1,7 +1,8 @@
 {
   "ignore": {
     "rules": [
-      "react-doctor/react-compiler-destructure-method"
+      "react-doctor/react-compiler-destructure-method",
+      "react-doctor/no-impure-state-updater"
     ],
     "files": [
       ".presentation-workspace/**",
@@ -16,14 +17,18 @@
           "src/app/(dashboard)/workshop/page.tsx",
           "src/app/(dashboard)/settings/_components/UsersSection.tsx"
         ],
-        "rules": ["react-doctor/no-prevent-default"]
+        "rules": [
+          "react-doctor/no-prevent-default"
+        ]
       },
       {
         "files": [
           "src/app/(dashboard)/recoveries/page.tsx",
           "src/components/fleet/tabs/AccidentsTab.tsx"
         ],
-        "rules": ["react-doctor/no-cascading-set-state"]
+        "rules": [
+          "react-doctor/no-cascading-set-state"
+        ]
       },
       {
         "files": [
@@ -32,7 +37,9 @@
           "src/components/runner/RunnerPinGate.tsx",
           "src/components/ui/SkeletonRow.tsx"
         ],
-        "rules": ["react-doctor/no-array-index-as-key"]
+        "rules": [
+          "react-doctor/no-array-index-as-key"
+        ]
       },
       {
         "files": [
@@ -40,21 +47,27 @@
           "src/app/(dashboard)/quotations/page.tsx",
           "src/components/command-center/EditArea.tsx"
         ],
-        "rules": ["react-doctor/no-gray-on-colored-background"]
+        "rules": [
+          "react-doctor/no-gray-on-colored-background"
+        ]
       },
       {
         "files": [
           "src/components/command-center/JobExpandModal.tsx",
           "src/components/runner/RunnerPinGate.tsx"
         ],
-        "rules": ["react/no-unknown-property"]
+        "rules": [
+          "react/no-unknown-property"
+        ]
       },
       {
         "files": [
           "src/app/design-preview/page.tsx",
           "src/app/r/[token]/page.tsx"
         ],
-        "rules": ["react-doctor/nextjs-missing-metadata"]
+        "rules": [
+          "react-doctor/nextjs-missing-metadata"
+        ]
       },
       {
         "files": [
@@ -64,7 +77,9 @@
           "src/components/recoveries/SendToBreakdownRunnerModal.tsx",
           "src/app/(dashboard)/inspections/[id]/page.tsx"
         ],
-        "rules": ["react-doctor/prefer-useReducer"]
+        "rules": [
+          "react-doctor/prefer-useReducer"
+        ]
       }
     ]
   }

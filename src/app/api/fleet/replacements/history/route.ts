@@ -37,6 +37,12 @@ interface ReplacementChain {
   replacements: ReplacementEvent[];
 }
 
+const toIso = (v: Date | string | null): string | null => {
+  if (!v) return null;
+  const d = v instanceof Date ? v : new Date(v);
+  return isNaN(d.getTime()) ? null : d.toISOString();
+};
+
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
@@ -136,11 +142,6 @@ export async function GET(request: NextRequest) {
       pool_current_for: string | null;
     };
 
-    const toIso = (v: Date | string | null): string | null => {
-      if (!v) return null;
-      const d = v instanceof Date ? v : new Date(v);
-      return isNaN(d.getTime()) ? null : d.toISOString();
-    };
 
     for (const r of eventsResult.recordset as Row[]) {
       // root_vehicle is stored uppercase; source list preserves fleet casing.

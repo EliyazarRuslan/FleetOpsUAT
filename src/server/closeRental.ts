@@ -121,17 +121,16 @@ async function completeOpenRentalDetailingJobsForVehicle(vehicleNumber: string):
         AND (status IS NULL OR status <> 'COMPLETED')
     `);
 
-  for (const row of result.recordset) {
-    if (
-      isOpenRentalDetailingJob({
-        purposeOfDetail: row.job_type,
-        jobScope: row.job_scope,
-        timeSlot: row.time_slot,
-      })
-    ) {
-      await completeOpenRentalDetailingJobById(row.id);
-    }
-  }
+  const matchingIds = result.recordset.flatMap((row) =>
+    isOpenRentalDetailingJob({
+      purposeOfDetail: row.job_type,
+      jobScope: row.job_scope,
+      timeSlot: row.time_slot,
+    })
+      ? [row.id]
+      : [],
+  );
+  await Promise.all(matchingIds.map((id) => completeOpenRentalDetailingJobById(id)));
 }
 
 /**
@@ -173,7 +172,10 @@ export async function isOpenRentalHandoffClosed(vehicleNumber: string): Promise<
 export async function getVehiclesWithClosedOpenRentalHandoff(
   vehicleNumbers: string[],
 ): Promise<Set<string>> {
-  const normalized = [...new Set(vehicleNumbers.map((v) => v.trim().toUpperCase()).filter(Boolean))];
+  const normalized = [...new Set(vehicleNumbers.flatMap((v) => {
+    const t = v.trim().toUpperCase();
+    return t ? [t] : [];
+  }))];
   if (normalized.length === 0) return new Set();
 
   const vehicles = await db.vehicle.findMany({
@@ -204,7 +206,7 @@ export async function getVehiclesWithClosedOpenRentalHandoff(
     }),
   ]);
 
-  const openVehicleIds = new Set(openHandoffs.map((j) => j.sourceVehicleId).filter(Boolean));
+  const openVehicleIds = new Set(openHandoffs.flatMap((j) => (j.sourceVehicleId ? [j.sourceVehicleId] : [])));
   const closed = new Set<string>();
   for (const j of closedHandoffs) {
     if (!j.sourceVehicleId || openVehicleIds.has(j.sourceVehicleId)) continue;

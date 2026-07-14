@@ -321,8 +321,7 @@ export async function getBillById(id: number): Promise<CustomerBillDto | null> {
     .query(`SELECT ${BILL_COLUMNS} FROM fc_customer_bills WHERE id = @id`);
   if (result.recordset.length === 0) return null;
 
-  const lines = await loadLines(pool, id);
-  const workflowStatus = await loadWorkflowStatus(id);
+  const [lines, workflowStatus] = await Promise.all([loadLines(pool, id), loadWorkflowStatus(id)]);
 
   return mapBill(result.recordset[0], lines, workflowStatus);
 }
@@ -439,6 +438,7 @@ export async function createBill(input: CreateBillInput, userId: number): Promis
       const billId: number = Number(inserted.recordset[0].id);
 
       for (const [index, { line, totalPrice }] of prepared.entries()) {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- all inserts share one mssql transaction connection, which serializes requests; parallel awaits on a single tx error out
         await insertLine(executor, billId, line, totalPrice, index);
       }
 
@@ -732,6 +732,7 @@ export async function markBillBilled(
         continue;
       } else {
         // ADHOC → mint a charge inside this transaction.
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- runs on the shared transaction connection (serialized); see insertLine note above
         await insertCharge(
           {
             sourceType: 'JOB',
@@ -762,6 +763,7 @@ export async function markBillBilled(
   const failed: string[] = [];
   for (const claimId of claimIdsToPromote) {
     try {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- deliberately sequential: each promotion is its own idempotent transaction with per-claim failure isolation (see comment above)
       await promoteClaimToCharge(claimId, userId);
       promoted.push(claimId);
     } catch (error) {

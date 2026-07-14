@@ -9,6 +9,8 @@ import { pushDetailingAdded } from '@/server/events';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
 
+const SLOT_LIMITS: Record<string, number> = { '0930': 9, '1130': 9, '1330': 7 };
+
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
@@ -299,7 +301,6 @@ export async function POST(request: NextRequest) {
     }
 
     // Enforce slot limits — auto-redirect to WAITLIST if full OR past cutoff
-    const SLOT_LIMITS: Record<string, number> = { '0930': 9, '1130': 9, '1330': 7 };
     let effectiveSlot = timeSlot;
     if (isPastCutoff(timeSlot, date)) {
       effectiveSlot = 'WAITLIST';

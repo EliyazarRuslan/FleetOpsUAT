@@ -222,24 +222,25 @@ export async function commitVehicleAvailabilityUpload(buffer: Buffer): Promise<F
   `;
 
   for (const p of parsed) {
+    const { sourceTab } = p.spec;
     await pool.request()
-      .input('t', sql.NVarChar(20), p.spec.sourceTab)
+      .input('t', sql.NVarChar(20), sourceTab)
       .query('DELETE FROM fc_vehicle_availability WHERE source_tab = @t');
 
     let inserted = 0;
     for (const row of p.rows) {
       try {
         const req = pool.request();
-        req.input('source_tab', sql.NVarChar(20), p.spec.sourceTab);
+        req.input('source_tab', sql.NVarChar(20), sourceTab);
         req.input('vehicle_no', sql.NVarChar(20), row.plate);
         for (const c of DATA_COLS) req.input(c, sql.NVarChar(COL_SIZE[c]), row.values[c] ?? null);
         await req.query(insertSql);
         inserted++;
       } catch (err) {
-        errors.push(`[${p.spec.sourceTab}] ${row.plate}: ${err instanceof Error ? err.message : String(err)}`);
+        errors.push(`[${sourceTab}] ${row.plate}: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
-    results.push({ label: `${p.spec.sourceTab} loaded`, value: inserted, tone: 'success' });
+    results.push({ label: `${sourceTab} loaded`, value: inserted, tone: 'success' });
   }
 
   return { results, errors };

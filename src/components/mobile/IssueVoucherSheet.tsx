@@ -26,7 +26,7 @@ interface IssueVoucherSheetProps {
  * Mirrors the native Android IssueRecoveryVoucherSheet.kt:
  *  - Amount (SGD, number input, optional — server defaults apply when blank).
  *  - Valid Until (date input, optional, ISO YYYY-MM-DD rendered as a
- *    datetime string by the schema which uses z.string().datetime()).
+ *    datetime string by the schema which uses z.iso.datetime()).
  *  - Notes (textarea, optional).
  *
  * POST /api/mobile/recoveries/{id}/issue-voucher
@@ -34,7 +34,7 @@ interface IssueVoucherSheetProps {
  *
  * Amount is parsed via Number() — non-numeric input sends undefined.
  * Valid Until converts the YYYY-MM-DD date picker value to a full ISO string
- * (midnight UTC) to satisfy the server-side z.string().datetime() schema.
+ * (midnight UTC) to satisfy the server-side z.iso.datetime() schema.
  */
 export default function IssueVoucherSheet({
   isOpen,
@@ -53,7 +53,7 @@ export default function IssueVoucherSheet({
   const { mutate: issue, isPending } = useMutation({
     mutationFn: () => {
       const parsedAmount = amount.trim() ? Number(amount.trim()) || undefined : undefined;
-      // The API schema uses z.string().datetime() — the native date input gives
+      // The API schema uses z.iso.datetime() — the native date input gives
       // YYYY-MM-DD so we append T00:00:00.000Z to form a valid ISO datetime.
       const parsedValidUntil = validUntil
         ? `${validUntil}T00:00:00.000Z`

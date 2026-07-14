@@ -10,7 +10,7 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
  */
 
 const bodySchema = z.object({
-  paidAt: z.string().datetime().optional(),
+  paidAt: z.iso.datetime().optional(),
 });
 
 export async function POST(

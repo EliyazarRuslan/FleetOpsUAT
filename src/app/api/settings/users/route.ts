@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
 const createSchema = z.object({
   firstName: z.string().min(1).max(100),
   lastName: z.string().max(100).optional(),
-  email: z.string().email().max(255),
+  email: z.email().max(255),
   phone: z.string().max(20).optional(),
   roles: z.array(z.enum(ROLES)).min(1),
   password: z.string().min(8).max(128),

@@ -323,6 +323,7 @@ async function loadPayload(
   };
 }
 
+// react-doctor-disable-next-line react-doctor/nextjs-no-side-effect-in-get-handler -- in-process response memo only (cache.set of derived read-only data); no domain state changes, prefetch/CSRF-safe
 export async function GET(
   request: NextRequest,
 ): Promise<NextResponse<ApiResponse<TrafficRecoveryPayload>>> {

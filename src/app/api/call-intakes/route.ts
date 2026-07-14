@@ -14,8 +14,8 @@ const CHANNELS = ['CALL', 'SMS', 'EMAIL', 'WHATSAPP'] as const;
 const listQuerySchema = z.object({
   status: z.string().max(32).optional(),
   cce: z.string().max(32).optional(),
-  from: z.string().datetime().optional(),
-  to: z.string().datetime().optional(),
+  from: z.iso.datetime().optional(),
+  to: z.iso.datetime().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });

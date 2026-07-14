@@ -23,7 +23,7 @@ const itemSchema = z.object({
 const createSchema = z.object({
   items: z.array(itemSchema).min(1).max(50),
   notes: z.string().max(2000).optional(),
-  validUntil: z.union([z.string().date(), z.string().datetime()]).optional(),
+  validUntil: z.union([z.iso.date(), z.iso.datetime()]).optional(),
   /** Route this quotation to a specific approver (Settings → Approvals pool). */
   approverId: z.number().int().positive().optional(),
 });

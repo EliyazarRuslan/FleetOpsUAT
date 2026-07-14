@@ -9,7 +9,7 @@ const ELEVATED_ROLES: Role[] = ['super_admin', 'branch_manager'];
 const REASON_VALUES = ['RETURN_VEHICLE', 'CLAIM_BILL', 'VOUCHER_SEND', 'QUOTE_CHASE', 'GENERAL'] as const;
 
 const patchSchema = z.object({
-  dueAt: z.string().datetime().optional(),
+  dueAt: z.iso.datetime().optional(),
   notes: z.string().max(1000).nullable().optional(),
   reason: z.enum(REASON_VALUES).optional(),
 }).refine(

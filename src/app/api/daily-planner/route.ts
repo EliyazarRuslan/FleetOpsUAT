@@ -13,6 +13,54 @@ function minuteOfDay(d: Date): number {
   return d.getHours() * 60 + d.getMinutes();
 }
 
+/** Structural row shape shared by the planner formatters (matches the Prisma include). */
+interface PlannerJobRow {
+  id: string;
+  title: string;
+  jobType: string;
+  status: string;
+  priority: string;
+  driverType: string | null;
+  coordinatorName: string | null;
+  branchCode: string | null;
+  externalReference: string | null;
+  scheduledStartAt: Date | null;
+  sourceVehicle: { vehicleType: string | null; vehicleNumber: string; model: string | null } | null;
+  replacementVehicle: { vehicleNumber: string; model: string | null } | null;
+}
+
+const RETURN_JOB_TYPES = new Set(['CLOSE_RENTAL', 'QC_INSPECTION', 'COLLECTION']);
+
+const isReturnJob = (j: PlannerJobRow) =>
+  RETURN_JOB_TYPES.has(j.jobType) ||
+  j.title.toLowerCase().includes('close') ||
+  j.title.toLowerCase().includes('return');
+
+// Format job for response
+function formatJob(j: PlannerJobRow) {
+  return {
+    id: j.id,
+    sn: 0, // will be set by index
+    type: j.sourceVehicle?.vehicleType ?? null,
+    pic: j.coordinatorName ?? null,
+    vehicleNumber: j.sourceVehicle?.vehicleNumber ?? null,
+    vehicleModel: j.sourceVehicle?.model ?? null,
+    replacementVehicle: j.replacementVehicle?.vehicleNumber ?? null,
+    replacementModel: j.replacementVehicle?.model ?? null,
+    customer: j.branchCode ?? null,
+    title: j.title,
+    jobType: j.jobType,
+    jobScope: j.title, // maps to Job Scope column
+    status: j.status,
+    priority: j.priority,
+    driverType: j.driverType,
+    time: j.scheduledStartAt
+      ? j.scheduledStartAt.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', hour12: false })
+      : null,
+    externalReference: j.externalReference,
+  };
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
@@ -69,10 +117,6 @@ export async function GET(request: NextRequest) {
     }
 
     // Categorize jobs into slots
-    const isReturnJob = (j: typeof jobs[number]) =>
-      ['CLOSE_RENTAL', 'QC_INSPECTION', 'COLLECTION'].includes(j.jobType) ||
-      j.title.toLowerCase().includes('close') ||
-      j.title.toLowerCase().includes('return');
 
     const slotJobs: Record<string, typeof jobs> = {
       'slot-0930': [],
@@ -129,30 +173,6 @@ export async function GET(request: NextRequest) {
       };
     }
 
-    // Format job for response
-    function formatJob(j: typeof jobs[number]) {
-      return {
-        id: j.id,
-        sn: 0, // will be set by index
-        type: j.sourceVehicle?.vehicleType ?? null,
-        pic: j.coordinatorName ?? null,
-        vehicleNumber: j.sourceVehicle?.vehicleNumber ?? null,
-        vehicleModel: j.sourceVehicle?.model ?? null,
-        replacementVehicle: j.replacementVehicle?.vehicleNumber ?? null,
-        replacementModel: j.replacementVehicle?.model ?? null,
-        customer: j.branchCode ?? null,
-        title: j.title,
-        jobType: j.jobType,
-        jobScope: j.title, // maps to Job Scope column
-        status: j.status,
-        priority: j.priority,
-        driverType: j.driverType,
-        time: j.scheduledStartAt
-          ? j.scheduledStartAt.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', hour12: false })
-          : null,
-        externalReference: j.externalReference,
-      };
-    }
 
     // Build sections
     const sections = [

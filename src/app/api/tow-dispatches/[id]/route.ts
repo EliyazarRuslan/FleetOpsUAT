@@ -29,8 +29,8 @@ const patchSchema = z.object({
   costAmount: z.number().nonnegative().nullable().optional(),
   destination: z.string().trim().max(255).nullable().optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
-  arrivedAt: z.string().datetime().nullable().optional(),
-  completedAt: z.string().datetime().nullable().optional(),
+  arrivedAt: z.iso.datetime().nullable().optional(),
+  completedAt: z.iso.datetime().nullable().optional(),
 });
 
 export async function GET(

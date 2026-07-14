@@ -23,6 +23,9 @@ interface MovementRow {
   actor: string | null;
 }
 
+const toIso = (v: Date | string | null): string | null =>
+  v instanceof Date ? v.toISOString() : v;
+
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const user = await getUserFromRequest(request);
@@ -65,8 +68,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       `),
     ]);
 
-    const toIso = (v: Date | string | null): string | null =>
-      v instanceof Date ? v.toISOString() : v;
 
     const rows: MovementRow[] = [];
 

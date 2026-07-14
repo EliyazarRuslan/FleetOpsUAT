@@ -5,6 +5,8 @@ import { logAudit } from '@/lib/audit';
 
 const ALLOWED_ROLES = ['super_admin', 'branch_manager', 'rental_officer', 'inspector'] as const;
 
+const validTypes = ['pre_rental', 'post_return', 'ad_hoc'];
+
 export async function GET(request: NextRequest) {
   try {
     await requireRole(request, [...ALLOWED_ROLES]);
@@ -25,7 +27,6 @@ export async function GET(request: NextRequest) {
 
     const conditions: string[] = [];
 
-    const validTypes = ['pre_rental', 'post_return', 'ad_hoc'];
     const validStatuses = ['draft', 'in_progress', 'submitted', 'reviewed', 'approved', 'disputed', 'void'];
 
     if (type && validTypes.includes(type)) {
@@ -106,7 +107,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const validTypes = ['pre_rental', 'post_return', 'ad_hoc'];
     if (!validTypes.includes(inspection_type)) {
       return NextResponse.json(
         { success: false, error: `inspection_type must be one of: ${validTypes.join(', ')}` },

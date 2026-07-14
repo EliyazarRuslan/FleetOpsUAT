@@ -46,6 +46,12 @@ function isExpired(expiresAt: Date | string | null): boolean {
   return exp.getTime() <= Date.now();
 }
 
+const tierMap: Record<string, string> = {
+  TIER_1: 'major_tier_1',
+  TIER_2: 'major_tier_2',
+  TIER_3: 'major_tier_3',
+};
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ token: string }> },
@@ -112,11 +118,6 @@ export async function POST(
     for (const r of ratesResult.recordset) rates[r.key_name] = Number(r.amount_sgd);
 
     const perDetailRate = rates['per_detail'] ?? 0;
-    const tierMap: Record<string, string> = {
-      TIER_1: 'major_tier_1',
-      TIER_2: 'major_tier_2',
-      TIER_3: 'major_tier_3',
-    };
     const majorAmount =
       c.majorClaimTier ? rates[tierMap[c.majorClaimTier]] ?? 0 : 0;
     const detailsTotal = (c.numDetails ?? 0) * perDetailRate;
