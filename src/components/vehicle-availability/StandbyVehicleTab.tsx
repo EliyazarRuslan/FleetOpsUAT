@@ -9,6 +9,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/Toast';
 import { availabilityStatusTone } from '@/lib/availabilityStatus';
 import { STANDBY_CATEGORIES, STANDBY_UNCATEGORISED } from '@/lib/standbyVehicles';
+import CollapseAllButton from './CollapseAllButton';
+import { useCollapsedGroups } from '@/hooks/useCollapsedGroups';
 import { displayText } from './helpers';
 
 interface StandbyRow {
@@ -74,12 +76,27 @@ function CategorySelect({ row }: { row: StandbyRow }) {
   );
 }
 
-function band(name: string, count: number) {
+function Band({ name, count, open, onToggle }: { name: string; count: number; open: boolean; onToggle: () => void }) {
   return (
-    <div className="flex w-full items-center gap-3 bg-[var(--color-charcoal)] px-4 py-2.5">
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="interactive flex w-full items-center gap-3 bg-[var(--color-charcoal)] px-4 py-2.5 text-left"
+    >
       <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">{name}</span>
       <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{count}</span>
-    </div>
+      <svg
+        className={`ml-auto size-3 text-neutral-500 transition-transform ${open ? 'rotate-90' : ''}`}
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth={2}
+        aria-hidden
+      >
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+      </svg>
+    </button>
   );
 }
 
@@ -91,6 +108,8 @@ function band(name: string, count: number) {
  */
 export default function StandbyVehicleTab() {
   const queryClient = useQueryClient();
+  // Per-user persisted collapse state (each login keeps its own layout).
+  const { collapsed, toggle, collapseAll, expandAll } = useCollapsedGroups('standby');
 
   const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: StandbyRow[] }>({
     queryKey: ['standby-vehicles'],
@@ -143,6 +162,11 @@ export default function StandbyVehicleTab() {
           {isLoading ? '—' : `${rows.length} vehicle${rows.length === 1 ? '' : 's'} on standby`} · vehicles stay in
           their own tab; this is a shared view
         </span>
+        <CollapseAllButton
+          allCollapsed={groups.length > 0 && groups.every(([name]) => collapsed.has(name))}
+          onCollapseAll={() => collapseAll(groups.map(([name]) => name))}
+          onExpandAll={expandAll}
+        />
         <Button
           variant="secondary"
           size="md"
@@ -205,10 +229,10 @@ export default function StandbyVehicleTab() {
                   <Fragment key={name}>
                     <tr>
                       <td colSpan={8} className="p-0">
-                        {band(name, groupRows.length)}
+                        <Band name={name} count={groupRows.length} open={!collapsed.has(name)} onToggle={() => toggle(name)} />
                       </td>
                     </tr>
-                    {groupRows.map((r) => (
+                    {!collapsed.has(name) && groupRows.map((r) => (
                       <tr key={r.id} className="transition-colors hover:bg-amber-50/30">
                         <td className="px-3 py-2.5 font-bold text-charcoal">{r.vehicleNo}</td>
                         <td className="max-w-[240px] truncate px-3 py-2.5 text-neutral-600" title={r.makeModel ?? undefined}>
@@ -244,7 +268,8 @@ export default function StandbyVehicleTab() {
           <div className="md:hidden">
             {groups.map(([name, groupRows]) => (
               <div key={name}>
-                {band(name, groupRows.length)}
+                <Band name={name} count={groupRows.length} open={!collapsed.has(name)} onToggle={() => toggle(name)} />
+                {!collapsed.has(name) && (
                 <div className="divide-y divide-neutral-100">
                   {groupRows.map((r) => (
                     <div key={r.id} className="px-4 py-3">
@@ -267,6 +292,7 @@ export default function StandbyVehicleTab() {
                     </div>
                   ))}
                 </div>
+                )}
               </div>
             ))}
           </div>

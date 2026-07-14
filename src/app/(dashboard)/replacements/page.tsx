@@ -21,6 +21,8 @@ import AssignReplacementModal from '@/app/(dashboard)/command-center/_components
 import AvailabilityRegister from '@/components/vehicle-availability/AvailabilityRegister';
 import { MoveMenu, StandbyVehButton } from '@/components/vehicle-availability/MoveAndStandby';
 import StandbyVehicleTab from '@/components/vehicle-availability/StandbyVehicleTab';
+import CollapseAllButton from '@/components/vehicle-availability/CollapseAllButton';
+import { useCollapsedGroups } from '@/hooks/useCollapsedGroups';
 import { AVAILABILITY_TABS } from '@/lib/availabilityStatus';
 import { isTabKey } from '@/components/vehicle-availability/types';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
@@ -607,7 +609,8 @@ function ReplacementPoolPageInner() {
   // bands. Sorting still applies within each group; groups sort by name with
   // Unallocated last.
   const UNALLOCATED = 'Unallocated';
-  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(new Set());
+  // Per-user persisted collapse state (each login keeps its own layout).
+  const { collapsed: collapsedGroups, toggle: toggleGroup, collapseAll, expandAll } = useCollapsedGroups('pool');
   const groups = useMemo(() => {
     const map = new Map<string, ReplacementVehicle[]>();
     for (const v of pageVehicles) {
@@ -622,14 +625,6 @@ function ReplacementPoolPageInner() {
       return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
     });
   }, [pageVehicles]);
-  const toggleGroup = useCallback((name: string) => {
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      return next;
-    });
-  }, []);
 
   return (
     <div className="space-y-4 animate-fade-in">
@@ -739,6 +734,13 @@ function ReplacementPoolPageInner() {
         />
       ) : (
         <div className="card overflow-hidden">
+          <div className="flex items-center justify-end border-b border-neutral-100 px-3 py-2">
+            <CollapseAllButton
+              allCollapsed={groups.length > 0 && groups.every(([name]) => collapsedGroups.has(name))}
+              onCollapseAll={() => collapseAll(groups.map(([name]) => name))}
+              onExpandAll={expandAll}
+            />
+          </div>
           {/* Full table — lg+ · gold list-page header band · allocation group bands.
               Sheet-order columns trimmed to fit without horizontal scroll: OBU,
               Colour (merged into Make & Model), New Remarks, VEP Install, Based on
