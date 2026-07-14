@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
+import { STANDBY_CATEGORIES } from '@/lib/standbyVehicles';
 
 /**
  * Shared row actions for the Vehicle Availability & Replacement module:
@@ -102,39 +103,55 @@ export function MoveMenu({ context }: { context: MoveContext }) {
   );
 }
 
+/**
+ * "Standby Veh" dropdown — picking a group adds the vehicle to the Standby
+ * Vehicle tab already grouped (mirrors the workbook's band categories), so
+ * no second categorisation step is needed. "No group" lands in
+ * Uncategorised; the tab can regroup later.
+ */
 export function StandbyVehButton({ vehicleNo, source }: { vehicleNo: string; source: string }) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (category: string) => {
       const res = await fetch('/api/standby-vehicles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ vehicleNo, source }),
+        body: JSON.stringify({ vehicleNo, source, ...(category && { category }) }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) throw new Error(json.error || 'Failed to add to standby');
       return json.data as { alreadyListed: boolean };
     },
-    onSuccess: (data) => {
+    onSuccess: (data, category) => {
       if (data.alreadyListed) toast.info(`${vehicleNo} is already on the Standby Vehicle list`);
-      else toast.success(`${vehicleNo} added to Standby Vehicle`);
+      else toast.success(`${vehicleNo} added to Standby Vehicle${category ? ` · ${category}` : ''}`);
       queryClient.invalidateQueries({ queryKey: ['standby-vehicles'] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
 
   return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        mutation.mutate();
-      }}
+    <select
+      value=""
+      aria-label={`Add ${vehicleNo} to the Standby Vehicle list`}
       disabled={mutation.isPending}
-      title="Show this vehicle on the Standby Vehicle tab (it stays in this tab)"
-      className="interactive whitespace-nowrap rounded-md border border-neutral-200 bg-white px-2 py-1 text-xs font-semibold text-charcoal hover:border-charcoal disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+      title="Pick a group to show this vehicle on the Standby Vehicle tab (it stays in this tab)"
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => {
+        const category = e.target.value === '__none__' ? '' : e.target.value;
+        if (!e.target.value) return;
+        e.target.value = '';
+        mutation.mutate(category);
+      }}
+      className="interactive h-7 w-28 rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-charcoal hover:border-charcoal disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
     >
-      {mutation.isPending ? 'Adding…' : 'Standby Veh'}
-    </button>
+      <option value="">{mutation.isPending ? 'Adding…' : 'Standby Veh…'}</option>
+      {STANDBY_CATEGORIES.map((c) => (
+        <option key={c} value={c}>
+          {c}
+        </option>
+      ))}
+      <option value="__none__">No group</option>
+    </select>
   );
 }
