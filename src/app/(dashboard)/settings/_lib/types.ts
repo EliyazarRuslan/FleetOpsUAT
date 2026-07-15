@@ -1,6 +1,7 @@
 // Shared types and constants for the settings page sections.
 
 import type { StatusTone } from '@/components/ui/StatusBadge';
+import { NAV_ITEMS } from '@/components/layout/nav-config';
 
 export interface UserRow {
   id: number;
@@ -73,11 +74,13 @@ export const ROLES = [
  *  never the web dashboard. Enforced in proxy.ts. */
 export const MOBILE_ONLY_ROLES = ['ccr', 'srt'];
 
-export const MODULES = [
-  '/command-center', '/fleet', '/customers', '/bookings', '/inspections', '/traffic',
-  '/workshop', '/wash-jobs', '/recoveries', '/analytics', '/ai', '/replacements',
-  '/quotations', '/incentives', '/settings',
-];
+// Derived from the sidebar nav so the Module Access matrix always matches
+// the modules that actually exist (nav-config is the single source of truth).
+export const MODULES = NAV_ITEMS.map((item) => item.href);
+
+export const MODULE_LABELS: Record<string, string> = Object.fromEntries(
+  NAV_ITEMS.map((item) => [item.href, item.label]),
+);
 
 export const FIELD_MODULES: { module: string; label: string; fields: { key: string; label: string }[] }[] = [
   { module: 'fleet-listing', label: 'Fleet Listing', fields: [

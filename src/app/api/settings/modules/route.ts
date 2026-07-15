@@ -2,11 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireRole, AuthError } from '@/lib/auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { z } from 'zod';
+import { NAV_ITEMS } from '@/components/layout/nav-config';
 
-const MODULES = [
-  '/command-center', '/fleet', '/bookings', '/inspections', '/traffic',
-  '/workshop', '/wash-jobs', '/recoveries', '/analytics', '/settings',
-];
+// Derived from the sidebar nav so the matrix always matches real modules.
+const MODULES = NAV_ITEMS.map((item) => item.href);
 
 export async function GET(request: NextRequest) {
   try {
