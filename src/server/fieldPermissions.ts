@@ -19,39 +19,44 @@ async function loadPermissions(): Promise<Map<string, boolean>> {
   return map;
 }
 
-/**
- * Check if a role can edit a specific field in a module.
- * Returns true if:
- * - Role is super_admin (bypass all checks)
- * - Permission entry exists and can_edit = true
- * Returns false if:
- * - No permission entry exists (deny by default)
- * - Permission entry exists and can_edit = false
- */
-export async function canEditField(role: string, module: string, fieldName: string): Promise<boolean> {
-  // super_admin can always edit
-  if (role === 'super_admin') return true;
-
-  const perms = await loadPermissions();
-  const key = `${role}::${module}::${fieldName}`;
-
-  // If no explicit permission set, deny by default
-  if (!perms.has(key)) return false;
-
-  return perms.get(key) === true;
+/** Normalise a single role or a multi-role array into a role list. */
+function toRoles(roleOrRoles: string | string[]): string[] {
+  return Array.isArray(roleOrRoles) ? roleOrRoles : [roleOrRoles];
 }
 
 /**
- * Filter fields object to only include fields the user's role can edit.
- * Returns filtered fields + list of denied fields.
+ * Check if a user (single role or multi-role) can edit a specific field in a
+ * module. Union semantics — ANY held role granting the field allows the edit,
+ * matching requireRole's union across roles.
+ * Returns true if:
+ * - Any role is super_admin (bypass all checks)
+ * - A permission entry exists for any role with can_edit = true
+ * Returns false if:
+ * - No permission entry exists for any role (deny by default)
+ * - All existing entries have can_edit = false
+ */
+export async function canEditField(roleOrRoles: string | string[], module: string, fieldName: string): Promise<boolean> {
+  const roles = toRoles(roleOrRoles);
+  // super_admin can always edit
+  if (roles.includes('super_admin')) return true;
+
+  const perms = await loadPermissions();
+  // If no explicit permission set for any held role, deny by default
+  return roles.some((role) => perms.get(`${role}::${module}::${fieldName}`) === true);
+}
+
+/**
+ * Filter fields object to only include fields the user's roles can edit
+ * (union across roles). Returns filtered fields + list of denied fields.
  */
 export async function filterEditableFields(
-  role: string,
+  roleOrRoles: string | string[],
   module: string,
   fields: Record<string, string>,
   fieldMap: Record<string, string>,
 ): Promise<{ allowed: Record<string, string>; denied: string[] }> {
-  if (role === 'super_admin') return { allowed: fields, denied: [] };
+  const roles = toRoles(roleOrRoles);
+  if (roles.includes('super_admin')) return { allowed: fields, denied: [] };
 
   const perms = await loadPermissions();
   const allowed: Record<string, string> = {};
@@ -59,8 +64,7 @@ export async function filterEditableFields(
 
   for (const [key, value] of Object.entries(fields)) {
     if (!fieldMap[key]) continue; // not a valid field
-    const permKey = `${role}::${module}::${key}`;
-    if (perms.has(permKey) && perms.get(permKey)) {
+    if (roles.some((role) => perms.get(`${role}::${module}::${key}`) === true)) {
       allowed[key] = value;
     } else {
       denied.push(key);

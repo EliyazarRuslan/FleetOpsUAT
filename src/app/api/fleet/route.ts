@@ -1,3 +1,4 @@
+import { rolesOf } from '@/types/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
@@ -464,7 +465,7 @@ export async function PATCH(request: NextRequest) {
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
 
     // Filter fields by role permissions
-    const { allowed: fields, denied } = await filterEditableFields(user.role, 'fleet-listing', rawFields, EDITABLE_FIELDS);
+    const { allowed: fields, denied } = await filterEditableFields(rolesOf(user), 'fleet-listing', rawFields, EDITABLE_FIELDS);
     if (denied.length > 0 && Object.keys(fields).length === 0) {
       return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
     }
