@@ -28,6 +28,7 @@ import PicCell from './PicCell';
 import FieldRow from './FieldRow';
 import NewJobForm from './NewJobForm';
 import AssignReplacementModal from './AssignReplacementModal';
+import RemoveReplacementButton from './RemoveReplacementButton';
 import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
 
 interface SlotMeta { key: string; label: string; maxSlots?: number }
@@ -282,7 +283,13 @@ export default function SlotTablePanel({
                             </FieldRow>
                             <FieldRow label="Replacement">
                               {s(j.replacementVehicle) ? (
-                                <span className="text-xs font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                                <span className="inline-flex items-center gap-1.5">
+                                  <span className="text-xs font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                                  <RemoveReplacementButton
+                                    replacementVehicle={s(j.replacementVehicle)}
+                                    sourceVehicleNumber={s(j.vehicleNumber)}
+                                  />
+                                </span>
                               ) : j.replacementDecision === 'NONE' ? (
                                 <span className="inline-flex items-center gap-1.5">
                                   <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-500">
@@ -468,7 +475,14 @@ export default function SlotTablePanel({
                                   <span className="text-neutral-300">-</span>
                                 )}
                               </div>
-                              {s(j.replacementVehicle) ? null : j.replacementDecision === 'NONE' ? (
+                              {s(j.replacementVehicle) ? (
+                                <div className="flex shrink-0 items-center self-center">
+                                  <RemoveReplacementButton
+                                    replacementVehicle={s(j.replacementVehicle)}
+                                    sourceVehicleNumber={s(j.vehicleNumber)}
+                                  />
+                                </div>
+                              ) : j.replacementDecision === 'NONE' ? (
                                 <button
                                   type="button"
                                   onClick={() => handleSave(j.id, 'replacementDecision', '')}
