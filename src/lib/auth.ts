@@ -3,6 +3,7 @@ import { SignJWT, jwtVerify } from 'jose';
 import { NextRequest, NextResponse } from 'next/server';
 import type { AuthUser, Role } from '@/types/auth';
 import { rolesOf } from '@/types/auth';
+import { getPool, sql } from '@/lib/db';
 
 function getJwtSecret(): Uint8Array {
   const raw = process.env.JWT_SECRET;
@@ -93,12 +94,64 @@ export function getTokenFromRequest(request: NextRequest): string | null {
   return request.cookies.get(COOKIE_NAME)?.value || null;
 }
 
+/**
+ * In-memory throttle for activity stamping. Maps userId → last stamp (ms epoch).
+ * Best-effort presence tracking, not an audit trail — resetting on redeploy is
+ * fine (it just means the next request re-stamps). Keyed per-process; with
+ * multiple app instances each stamps independently, which only ever writes
+ * *more* freshly, never staler.
+ */
+const lastActivityStamp = new Map<number, number>();
+const ACTIVITY_STAMP_INTERVAL_MS = 60_000;
+/** One-shot guard so a missing column (pre-migration) logs once, not per request. */
+let activityStampColumnWarned = false;
+
+/**
+ * Fire-and-forget: stamp `users.last_activity_at` for presence tracking.
+ * Throttled to at most one UPDATE per user per 60s. Never awaited in the auth
+ * hot path, never throws — failures are logged, not propagated (repo rule: no
+ * silently swallowed errors). Survives the column not existing yet.
+ */
+function stampActivity(userId: number): void {
+  const now = Date.now();
+  const last = lastActivityStamp.get(userId);
+  if (last !== undefined && now - last < ACTIVITY_STAMP_INTERVAL_MS) return;
+  // Record the attempt before the async write so concurrent requests in the
+  // same window don't all fire an UPDATE.
+  lastActivityStamp.set(userId, now);
+
+  void (async () => {
+    try {
+      const pool = await getPool();
+      await pool
+        .request()
+        .input('id', sql.Int, userId)
+        .query('UPDATE users SET last_activity_at = SYSUTCDATETIME() WHERE id = @id');
+    } catch (error) {
+      // Likely causes: DB unreachable, or the column not migrated yet. Log the
+      // column-missing case only once to avoid flooding logs before migration.
+      const message = error instanceof Error ? error.message : String(error);
+      const isMissingColumn = /last_activity_at/i.test(message) && /invalid column|column name/i.test(message);
+      if (isMissingColumn) {
+        if (!activityStampColumnWarned) {
+          activityStampColumnWarned = true;
+          console.error('[auth] last_activity_at column missing — run scripts/add-users-last-activity.ts. Suppressing further warnings.');
+        }
+      } else {
+        console.error('[auth] activity stamp failed:', error);
+      }
+    }
+  })();
+}
+
 export async function getUserFromRequest(
   request: NextRequest,
 ): Promise<AuthUser | null> {
   const token = getTokenFromRequest(request);
   if (!token) return null;
-  return verifyToken(token);
+  const user = await verifyToken(token);
+  if (user) stampActivity(user.userId);
+  return user;
 }
 
 export async function requireRole(

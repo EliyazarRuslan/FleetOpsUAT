@@ -16,6 +16,9 @@ import { toast } from '@/components/ui/Toast';
 import SaveBar from '@/components/ui/SaveBar';
 import ExportButton from '@/components/ui/ExportButton';
 import ReplacementHistoryModal from '@/components/replacements/ReplacementHistoryModal';
+import PoolBoard from '@/components/replacements/PoolBoard';
+import ViewToggle, { type ModuleView } from '@/components/replacements/ViewToggle';
+import { POOL_STATUS_COLORS, POOL_STATUS_OPTIONS } from '@/components/replacements/poolStatus';
 import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
 import AssignReplacementModal from '@/app/(dashboard)/command-center/_components/AssignReplacementModal';
 import AvailabilityRegister from '@/components/vehicle-availability/AvailabilityRegister';
@@ -72,30 +75,16 @@ interface Stats {
   shortTerm: number;
 }
 
-// Status → semantic tone background/foreground classes. Consolidated onto the
-// five canonical status tones (see globals.css `--status-*`) so replacement
-// pool statuses inherit the same legibility + brand-cohesive palette as the
-// rest of the app. Specificity beyond the five tones is intentionally dropped.
-const STATUS_COLORS: Record<string, string> = {
-  Available: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
-  Replacement: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
-  Workshop: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
-  'Pending Close Rental': 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
-  'Pending QC': 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
-  'Reserved For Replacement': 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
-  'Test Drive': 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
-  'Short Term': 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
-  'Reserved For Short Term': 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
-  Interim: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
-};
+// Status vocabulary + tone classes live in a shared module so the Table view
+// (below) and the Board view (PoolBoard) stay in sync.
+const STATUS_COLORS = POOL_STATUS_COLORS;
+const STATUS_OPTIONS = POOL_STATUS_OPTIONS;
 
 const STATUS_ROW: Record<string, string> = {
   Replacement: 'bg-amber-50/50',
   Workshop: 'bg-violet-50/40',
   'Reserved For Replacement': 'bg-blue-50/30',
 };
-
-const STATUS_OPTIONS = ['Available', 'Workshop', 'Replacement', 'Pending Close Rental', 'Pending QC', 'Reserved For Replacement', 'Test Drive', 'Short Term', 'Reserved For Short Term', 'Interim'];
 
 // "New Vehicle" modal fields — POST /api/fleet/replacements contract.
 const CREATE_FIELDS: CreateFieldDef[] = [
@@ -508,7 +497,7 @@ function LoadingSkeleton() {
 }
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- replacement pool page; helper subcomponents (cards, EmptyState) already extracted, parent owns shared pool data + URL state
-function ReplacementPoolPageInner() {
+function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
   // Web API method bindings (URLSearchParams.get / router.replace) require `this`;
   // destructuring would throw "Illegal invocation" at runtime.
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
@@ -799,6 +788,8 @@ function ReplacementPoolPageInner() {
           title="No vehicles match your filters"
           description="Try clearing the search or selecting a different status."
         />
+      ) : view === 'board' && !assignVehicle ? (
+        <PoolBoard vehicles={vehicles} />
       ) : (
         <div className="card overflow-hidden">
           <div className="flex items-center justify-end gap-2 border-b border-neutral-100 px-3 py-2">
@@ -1196,6 +1187,21 @@ function CombinedPageInner() {
 
   const tabLabel = COMBINED_TABS.find((t) => t.key === tab)?.label ?? tab;
 
+  // Table | Board view, persisted per user. SSR-safe init (mirrors cc-view).
+  const [view, setView] = useState<ModuleView>(() => {
+    if (typeof window === 'undefined') return 'table';
+    return (localStorage.getItem('replacements-view') as ModuleView) || 'table';
+  });
+  const setViewPersist = (v: ModuleView) => {
+    setView(v);
+    try { localStorage.setItem('replacements-view', v); } catch (e) { console.error('[replacements] persist view failed:', e); }
+  };
+  // Board view applies to the pool + availability registers; Standby is table-only.
+  // Assign mode forces the table (row-click assign flow), so hide the toggle
+  // rather than show a "Board" selection that isn't rendering.
+  const assigning = tab === 'pool' && Boolean(searchParams.get('assign'));
+  const showToggle = (tab === 'pool' || isTabKey(tab)) && !assigning;
+
   return (
     <div className="space-y-4 animate-fade-in">
       <PageHeader
@@ -1204,32 +1210,39 @@ function CombinedPageInner() {
         description={tabLabel}
       />
 
-      <div className="flex flex-nowrap gap-1.5 overflow-x-auto scrollbar-none rounded-xl bg-neutral-100 p-1">
-        {COMBINED_TABS.map((t) => {
-          const isActive = t.key === tab;
-          return (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => handleTabChange(t.key)}
-              aria-pressed={isActive}
-              className={`interactive shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
-                isActive ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:bg-white/50 hover:text-charcoal'
-              }`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
+      <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 flex-nowrap gap-1.5 overflow-x-auto scrollbar-none rounded-xl bg-neutral-100 p-1">
+          {COMBINED_TABS.map((t) => {
+            const isActive = t.key === tab;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => handleTabChange(t.key)}
+                aria-pressed={isActive}
+                className={`interactive shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-all sm:text-sm ${
+                  isActive ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:bg-white/50 hover:text-charcoal'
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+        {showToggle && (
+          <div className="hidden shrink-0 sm:block">
+            <ViewToggle view={view} onChange={setViewPersist} />
+          </div>
+        )}
       </div>
 
       {tab === 'pool' ? (
-        <ReplacementPoolPageInner />
+        <ReplacementPoolPageInner view={view} />
       ) : tab === 'standby' ? (
         <StandbyVehicleTab />
       ) : (
         // key remounts the register per tab so filters reset naturally.
-        isTabKey(tab) && <AvailabilityRegister key={tab} tab={tab} />
+        isTabKey(tab) && <AvailabilityRegister key={tab} tab={tab} view={view} />
       )}
     </div>
   );

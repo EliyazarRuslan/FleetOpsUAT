@@ -12,7 +12,9 @@ import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/Crea
 import AvailabilityFilters from './AvailabilityFilters';
 import AvailabilityStatsStrip from './AvailabilityStatsStrip';
 import GroupedAvailabilityTable from './GroupedAvailabilityTable';
+import AvailabilityBoard from './AvailabilityBoard';
 import LongTermTable from './LongTermTable';
+import type { ModuleView } from '@/components/replacements/ViewToggle';
 import { isEndingSoon } from './helpers';
 import type { AvailabilityRow, AvailabilitySave, AvailabilityStats, TabKey } from './types';
 
@@ -91,6 +93,8 @@ function LoadingSkeleton() {
 interface AvailabilityRegisterProps {
   /** Which availability tab to render (close-rental / available / loust / long-term). */
   tab: TabKey;
+  /** Table (default) or read-only kanban Board presentation of the same rows. */
+  view?: ModuleView;
 }
 
 /**
@@ -100,7 +104,7 @@ interface AvailabilityRegisterProps {
  * Replacement" page can host it next to the Replacement Pool tab.
  * Mount with key={tab} so filters reset naturally on tab switches.
  */
-export default function AvailabilityRegister({ tab }: AvailabilityRegisterProps) {
+export default function AvailabilityRegister({ tab, view = 'table' }: AvailabilityRegisterProps) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [category, setCategory] = useState('');
@@ -243,6 +247,8 @@ export default function AvailabilityRegister({ tab }: AvailabilityRegisterProps)
             description="Run the availability import to populate this register."
           />
         )
+      ) : view === 'board' ? (
+        <AvailabilityBoard rows={rows} />
       ) : tab === 'long-term' ? (
         <LongTermTable rows={rows} onSave={handleSave} />
       ) : (
