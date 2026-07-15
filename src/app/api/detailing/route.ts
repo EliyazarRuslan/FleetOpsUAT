@@ -1,3 +1,4 @@
+import { rolesOf } from '@/types/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import { getUserFromRequest } from '@/lib/auth';
@@ -136,7 +137,7 @@ export async function PATCH(request: NextRequest) {
     delete rawFields.replacementDecision;
 
     // Filter fields by role permissions
-    const { allowed: fields, denied } = await filterEditableFields(user.role, 'detailing', rawFields, EDITABLE_FIELDS);
+    const { allowed: fields, denied } = await filterEditableFields(rolesOf(user), 'detailing', rawFields, EDITABLE_FIELDS);
     if (denied.length > 0 && Object.keys(fields).length === 0 && !hasReplacementDecision) {
       return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
     }
@@ -144,7 +145,7 @@ export async function PATCH(request: NextRequest) {
     let decisionAllowed = false;
     if (hasReplacementDecision) {
       decisionAllowed =
-        user.role === 'super_admin' || (await canEditField(user.role, 'detailing', 'replacementVehicle'));
+        user.role === 'super_admin' || (await canEditField(rolesOf(user), 'detailing', 'replacementVehicle'));
       if (!decisionAllowed && Object.keys(fields).length === 0) {
         return NextResponse.json({ success: false, error: 'No permission to set replacement decision' }, { status: 403 });
       }

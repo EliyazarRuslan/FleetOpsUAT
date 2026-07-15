@@ -1,3 +1,4 @@
+import { rolesOf } from '@/types/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { getUserFromRequest } from '@/lib/auth';
@@ -73,7 +74,7 @@ export async function PATCH(request: NextRequest) {
     const { id, ...rawFields } = body; // id === vehicle_number
     if (!id) return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 });
 
-    const { allowed: fields, denied } = await filterEditableFields(user.role, 'vep', rawFields, EDITABLE_FIELDS);
+    const { allowed: fields, denied } = await filterEditableFields(rolesOf(user), 'vep', rawFields, EDITABLE_FIELDS);
     if (denied.length > 0 && Object.keys(fields).length === 0) {
       return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
     }

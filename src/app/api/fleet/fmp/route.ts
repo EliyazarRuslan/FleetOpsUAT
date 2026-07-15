@@ -1,3 +1,4 @@
+import { rolesOf } from '@/types/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
@@ -59,7 +60,7 @@ export async function PATCH(request: NextRequest) {
     if (!id) return NextResponse.json({ success: false, error: 'id is required' }, { status: 400 });
 
     // Filter fields by role permissions
-    const { allowed: fields, denied } = await filterEditableFields(user.role, 'fmp', rawFields, EDITABLE_FIELDS);
+    const { allowed: fields, denied } = await filterEditableFields(rolesOf(user), 'fmp', rawFields, EDITABLE_FIELDS);
     if (denied.length > 0 && Object.keys(fields).length === 0) {
       return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
     }
