@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import SettingsSection from '@/components/settings/SettingsSection';
-import { ROLES, MODULES } from '../_lib/types';
+import { ROLES, MODULES, MODULE_LABELS } from '../_lib/types';
 
 /** Per-role module access matrix with click-to-toggle cells. */
 export default function ModuleAccessSection() {
@@ -48,7 +48,7 @@ export default function ModuleAccessSection() {
                     aria-checked={hasAccess}
                     className={`rounded-lg px-3 py-2 text-xs font-medium transition-colors ${hasAccess ? 'bg-emerald-100 text-emerald-700' : 'bg-neutral-100 text-neutral-400'}`}
                   >
-                    {m.slice(1).replace(/-/g, ' ')}
+                    {MODULE_LABELS[m] ?? m.slice(1).replace(/-/g, ' ')}
                   </button>
                 );
               })}
@@ -63,7 +63,7 @@ export default function ModuleAccessSection() {
           <thead>
             <tr className="bg-neutral-50/80">
               <th className="px-4 py-3 text-left label-th sticky left-0 bg-neutral-50/80 z-10">Role</th>
-              {MODULES.map((m) => <th key={m} className="p-3 label-th text-center whitespace-nowrap">{m.slice(1).replace(/-/g, ' ')}</th>)}
+              {MODULES.map((m) => <th key={m} className="p-3 label-th text-center whitespace-nowrap">{MODULE_LABELS[m] ?? m.slice(1).replace(/-/g, ' ')}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
