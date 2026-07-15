@@ -73,12 +73,12 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
             className={`interactive inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${
               view === 'kanban' ? 'bg-white text-charcoal' : 'text-neutral-500 hover:text-charcoal'
             }`}
-            title="Kanban view"
+            title="Board view"
           >
             <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 4h5v16H4zM10 4h5v10h-5zM16 4h4v7h-4z" />
             </svg>
-            Kanban
+            Board
           </button>
         </div>
 
