@@ -6,6 +6,7 @@ import cron from 'node-cron';
 import { initSocketServer } from './src/server/socket';
 import { runFleetListingImport } from './src/server/imports/fleetListingImport';
 import { runEscalationSweep } from './src/server/workflow/escalation';
+import { writeUtilizationSnapshot } from './src/server/utilization';
 
 initSocketServer();
 console.log('[server] Socket.io server started');
@@ -95,5 +96,46 @@ if (escalationCron.toLowerCase() === 'off' || escalationCron === '') {
   );
   console.log(
     `[server] Workflow escalation cron scheduled: "${escalationCron}" (${process.env.WORKFLOW_ESCALATION_CRON_TZ ?? 'Asia/Singapore'})`,
+  );
+}
+
+// Daily vehicle-utilization snapshot (combined MX + FleetOps). Runs at 23:50
+// Singapore time — end of day, matching the MX sp_CalcDailyUtilization
+// convention that utilization is the status at the close of each day.
+// Idempotent per (date, product, subgroup) via MERGE, so a re-run only
+// refreshes the same day. Override with UTILIZATION_CRON; set to off to
+// disable. Requires fc_utilization_snapshots (scripts/add-utilization-snapshots.ts).
+const utilizationCron = (process.env.UTILIZATION_CRON ?? '50 23 * * *').trim();
+
+if (utilizationCron.toLowerCase() === 'off' || utilizationCron === '') {
+  console.log('[server] Utilization snapshot cron disabled (UTILIZATION_CRON=off)');
+} else if (!cron.validate(utilizationCron)) {
+  console.warn(
+    `[server] UTILIZATION_CRON value "${utilizationCron}" is not a valid cron expression — utilization snapshot disabled`,
+  );
+} else {
+  cron.schedule(
+    utilizationCron,
+    async () => {
+      const t0 = Date.now();
+      console.log('[utilization-cron] tick — writing daily utilization snapshot…');
+      try {
+        const res = await writeUtilizationSnapshot();
+        console.log(`[utilization-cron] wrote ${res.rows} rows in ${Date.now() - t0}ms`);
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        if (/fc_utilization_snapshots/i.test(message) && /invalid object/i.test(message)) {
+          console.error('[utilization-cron] fc_utilization_snapshots missing — run scripts/add-utilization-snapshots.ts');
+        } else {
+          console.error('[utilization-cron] failed:', e);
+        }
+      }
+    },
+    {
+      timezone: process.env.UTILIZATION_CRON_TZ ?? 'Asia/Singapore',
+    },
+  );
+  console.log(
+    `[server] Utilization snapshot cron scheduled: "${utilizationCron}" (${process.env.UTILIZATION_CRON_TZ ?? 'Asia/Singapore'})`,
   );
 }
