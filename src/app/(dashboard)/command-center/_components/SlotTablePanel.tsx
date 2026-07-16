@@ -5,7 +5,6 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import CapacityBar from '@/components/command-center/CapacityBar';
 import EditCell from '@/components/command-center/EditCell';
 import EditArea from '@/components/command-center/EditArea';
-import EditSelect from '@/components/command-center/EditSelect';
 import RunnerTimeline from '@/components/command-center/RunnerTimeline';
 import AttachmentGrid from '@/components/command-center/AttachmentGrid';
 import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
@@ -18,16 +17,17 @@ import {
   STATUS_LABEL,
   STATUS_BADGE,
   STATUS_TONE,
-  TASK_OPTIONS,
   TASK_ROW,
   TASK_BADGE,
   s,
 } from '../_lib/constants';
-import PickupByCell from './PickupByCell';
+import TimeCell from '@/components/command-center/TimeCell';
+import WorkshopScopeEditor from './WorkshopScopeEditor';
 import PicCell from './PicCell';
 import FieldRow from './FieldRow';
 import NewJobForm from './NewJobForm';
 import AssignReplacementModal from './AssignReplacementModal';
+import EditJobModal from './EditJobModal';
 import RemoveReplacementButton from './RemoveReplacementButton';
 import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
 
@@ -52,42 +52,12 @@ interface SlotTablePanelProps {
   setCreateModalSlot: (slot: string | undefined) => void;
   setShowCreateModal: (show: boolean) => void;
   needsYouFilter: NeedsYouCategory | null;
-  runners: string[];
   handleSave: (id: string, key: string, value: string) => void;
-  setSendTarget: (t: { job: DetailingJob; timeSlot: string } | null) => void;
+  setSendTarget: (t: { job: DetailingJob; timeSlot: string; scope?: string } | null) => void;
   setConfirmRevoke: (
     s: { job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null,
   ) => void;
   invalidateDetailing: () => void;
-}
-
-interface PickUpBySendCellProps {
-  job: DetailingJob;
-  timeSlot: string;
-  slotLabel: string;
-  onSend: (t: { job: DetailingJob; timeSlot: string }) => void;
-}
-
-/**
- * "Pick Up By" detail cell: current assignee plus the Send-CCR/SRT-link action.
- * Extracted from the expanded job-detail grid to keep that JSX tree readable.
- */
-function PickUpBySendCell({ job, timeSlot, slotLabel, onSend }: PickUpBySendCellProps) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-xs text-neutral-700">{s(job.pickUpBy) || <span className="text-neutral-300">-</span>}</span>
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); onSend({ job, timeSlot }); }}
-        disabled={!s(job.jobPic)}
-        title={s(job.jobPic) ? 'Send CCR/SRT link via WhatsApp' : 'Assign a PIC before sending'}
-        aria-label={`Send CCR/SRT link for ${s(job.vehicleNumber) || 'job'} (${slotLabel})`}
-        className="interactive ml-auto inline-flex h-6 shrink-0 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        Send
-      </button>
-    </div>
-  );
 }
 
 /**
@@ -114,7 +84,6 @@ export default function SlotTablePanel({
   setCreateModalSlot,
   setShowCreateModal,
   needsYouFilter,
-  runners,
   handleSave,
   setSendTarget,
   setConfirmRevoke,
@@ -123,6 +92,7 @@ export default function SlotTablePanel({
   const sm = slot;
   const getFresh = useFreshRegistry();
   const [assignTarget, setAssignTarget] = useState<string | null>(null);
+  const [editJob, setEditJob] = useState<DetailingJob | null>(null);
   const [dispatchTarget, setDispatchTarget] = useState<{
     jobId: string;
     vehicleNumber: string | null;
@@ -246,17 +216,6 @@ export default function SlotTablePanel({
                       {isExpanded && (
                         <div className="bg-neutral-50/60 border-t border-neutral-100 px-4 py-3 space-y-3">
                           <div className="grid grid-cols-2 gap-3 text-xs">
-                            <FieldRow label="Task">
-                              <select
-                                value={s(j.taskStatus)}
-                                onChange={(e) => handleSave(j.id, 'taskStatus', e.target.value)}
-                                className={`h-9 w-full rounded-lg border border-neutral-200 px-1.5 text-xs font-semibold focus:border-charcoal focus:outline-none ${TASK_BADGE[s(j.taskStatus)] ?? 'bg-neutral-50 text-neutral-400'}`}
-                              >
-                                {TASK_OPTIONS.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                                ))}
-                              </select>
-                            </FieldRow>
                             <FieldRow label="Status">
                               <select
                                 value={j.status}
@@ -265,21 +224,6 @@ export default function SlotTablePanel({
                               >
                                 {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                               </select>
-                            </FieldRow>
-                            <FieldRow label="Pick Up By">
-                              <div className="flex items-center gap-1.5">
-                                <PickupByCell value={s(j.pickUpBy)} runners={runners} jobId={j.id} onSave={handleSave} />
-                                <button
-                                  type="button"
-                                  onClick={(e) => { e.stopPropagation(); setSendTarget({ job: j, timeSlot: sm.key }); }}
-                                  disabled={!s(j.jobPic)}
-                                  title={s(j.jobPic) ? 'Send CCR/SRT link via WhatsApp' : 'Assign a PIC before sending'}
-                                  aria-label={`Send CCR/SRT link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
-                                  className="interactive inline-flex h-7 shrink-0 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
-                                >
-                                  Send
-                                </button>
-                              </div>
                             </FieldRow>
                             <FieldRow label="Replacement">
                               {s(j.replacementVehicle) ? (
@@ -293,7 +237,7 @@ export default function SlotTablePanel({
                               ) : j.replacementDecision === 'NONE' ? (
                                 <span className="inline-flex items-center gap-1.5">
                                   <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-500">
-                                    No replacement
+                                    No
                                   </span>
                                   <button
                                     type="button"
@@ -304,7 +248,7 @@ export default function SlotTablePanel({
                                     undo
                                   </button>
                                 </span>
-                              ) : (
+                              ) : j.replacementDecision === 'NEEDED' ? (
                                 <span className="inline-flex items-center gap-1.5">
                                   <button
                                     type="button"
@@ -321,27 +265,72 @@ export default function SlotTablePanel({
                                   </button>
                                   <button
                                     type="button"
+                                    onClick={() => handleSave(j.id, 'replacementDecision', '')}
+                                    className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-charcoal hover:underline"
+                                    aria-label={`Undo replacement-needed decision for ${s(j.vehicleNumber) || 'job'}`}
+                                  >
+                                    undo
+                                  </button>
+                                </span>
+                              ) : (
+                                <span className="inline-flex overflow-hidden rounded-md border border-neutral-200">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSave(j.id, 'replacementDecision', 'NEEDED')}
+                                    disabled={!s(j.vehicleNumber)}
+                                    className="interactive inline-flex h-6 items-center px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/40"
+                                    title="Replacement vehicle needed"
+                                    aria-label={`Replacement needed for ${s(j.vehicleNumber) || 'job'}`}
+                                  >
+                                    Yes
+                                  </button>
+                                  <button
+                                    type="button"
                                     onClick={() => handleSave(j.id, 'replacementDecision', 'NONE')}
                                     disabled={!s(j.vehicleNumber)}
-                                    className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
+                                    className="interactive inline-flex h-6 items-center border-l border-neutral-200 px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal"
                                     title="No replacement needed"
-                                    aria-label={`Mark no replacement needed for ${s(j.vehicleNumber) || 'job'}`}
+                                    aria-label={`No replacement needed for ${s(j.vehicleNumber) || 'job'}`}
                                   >
-                                    Not Needed
+                                    No
                                   </button>
                                 </span>
                               )}
                             </FieldRow>
+                            <FieldRow label="Repl. Model">
+                              <span className="text-xs text-neutral-700">
+                                {s(j.replacementVehicleModel) || <span className="text-neutral-300">-</span>}
+                              </span>
+                            </FieldRow>
+                            <FieldRow label="Repl. Location">
+                              <span className="text-xs text-neutral-700">
+                                {s(j.rplVehLocation) || <span className="text-neutral-300">-</span>}
+                              </span>
+                            </FieldRow>
                             <div className="col-span-2">
-                              <FieldRow label="Job Scope">
-                                <EditArea value={s(j.jobScope)} jobId={j.id} field="jobScope" onSave={handleSave} />
+                              <FieldRow label="Workshop & Job Scope">
+                                <WorkshopScopeEditor
+                                  key={`${j.id}-${(j.workshopScopes ?? []).length}`}
+                                  jobId={j.id}
+                                  pairs={j.workshopScopes ?? []}
+                                  legacyWorkshop={s(j.sendToWorkshop)}
+                                  legacyScope={s(j.jobScope)}
+                                  onSave={handleSave}
+                                  onSendJob={(pair) => setSendTarget({ job: j, timeSlot: sm.key, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — ') })}
+                                />
                               </FieldRow>
                             </div>
                             <FieldRow label="Vehicle Model">
                               <EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" onSave={handleSave} />
                             </FieldRow>
                             <FieldRow label="Job Time">
-                              <EditCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} />
+                              <TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} />
+                            </FieldRow>
+                            <FieldRow label="Return By">
+                              <EditCell value={s(j.retBy)} jobId={j.id} field="retBy" onSave={handleSave} />
+                            </FieldRow>
+                            <FieldRow label="Back to Back">
+                              <EditCell value={s(j.backToBack)} jobId={j.id} field="backToBack" onSave={handleSave} />
                             </FieldRow>
                             <FieldRow label="Attended By">
                               <span className="text-xs text-neutral-700">
@@ -386,12 +375,13 @@ export default function SlotTablePanel({
               <table className="hidden md:table w-full text-xs">
                 <thead>
                   <tr className="bg-neutral-50/80">
-                    <th className="label-th w-28 p-3 text-left">Vehicle</th>
-                    <th className="label-th w-20 p-3 text-left">Task</th>
+                    <th className="label-th w-32 p-3 text-left">Vehicle</th>
                     <th className="label-th p-3 text-left">Company</th>
+                    <th className="label-th hidden p-3 text-left xl:table-cell">Customer</th>
                     <th className="label-th hidden p-3 text-left lg:table-cell">Job Scope</th>
+                    <th className="label-th hidden p-3 text-left xl:table-cell">Address</th>
+                    <th className="label-th hidden w-20 p-3 text-left lg:table-cell">Job Time</th>
                     <th className="label-th p-3 text-left">PIC</th>
-                    <th className="label-th hidden p-3 text-left lg:table-cell">Pick Up By</th>
                     <th className="label-th hidden p-3 text-left lg:table-cell">Repl. Vehicle</th>
                     <th className="label-th w-24 p-3 text-left">Status</th>
                     <th className="label-th w-8 p-3 text-right">
@@ -427,111 +417,140 @@ export default function SlotTablePanel({
                           <td className="px-3 py-2.5">
                             <span className="flex items-center gap-1.5">
                               <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                              <span className="text-sm font-semibold text-charcoal">{s(j.vehicleNumber) || '—'}</span>
+                              <span className="min-w-0 leading-tight">
+                                <span className="block text-sm font-semibold text-charcoal">{s(j.vehicleNumber) || '—'}</span>
+                                {s(j.vehicleModel) && (
+                                  <span className="block max-w-[120px] truncate text-xs text-neutral-400" title={s(j.vehicleModel)}>
+                                    {s(j.vehicleModel)}
+                                  </span>
+                                )}
+                              </span>
                             </span>
-                          </td>
-                          <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
-                            <select
-                              aria-label={`Task status for ${s(j.vehicleNumber) || 'job'}`}
-                              value={s(j.taskStatus)}
-                              onChange={(e) => handleSave(j.id, 'taskStatus', e.target.value)}
-                              className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-1.5 text-xs font-semibold focus:border-charcoal focus:outline-none ${TASK_BADGE[s(j.taskStatus)] ?? 'bg-neutral-50 text-neutral-400'}`}
-                            >
-                              {TASK_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>{opt.label}</option>
-                              ))}
-                            </select>
                           </td>
                           <td className="max-w-[180px] px-3 py-2.5 text-neutral-600" title={s(j.company)} onClick={(e) => e.stopPropagation()}>
                             <EditCell value={s(j.company)} jobId={j.id} field="company" onSave={handleSave} />
                           </td>
-                          <td className="hidden max-w-[180px] truncate px-3 py-2.5 text-sm text-neutral-600 lg:table-cell" title={s(j.jobScope)}>{s(j.jobScope) || '—'}</td>
+                          <td className="hidden max-w-[140px] px-3 py-2.5 text-neutral-600 xl:table-cell" title={s(j.username)} onClick={(e) => e.stopPropagation()}>
+                            <EditCell value={s(j.username)} jobId={j.id} field="username" onSave={handleSave} />
+                          </td>
+                          <td className="hidden max-w-[220px] whitespace-normal break-words px-3 py-2.5 text-sm leading-snug text-neutral-600 lg:table-cell">{s(j.jobScope) || '—'}</td>
+                          <td className="hidden max-w-[160px] px-3 py-2.5 text-neutral-600 xl:table-cell" title={s(j.address)} onClick={(e) => e.stopPropagation()}>
+                            <EditCell value={s(j.address)} jobId={j.id} field="address" onSave={handleSave} />
+                          </td>
+                          <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell" onClick={(e) => e.stopPropagation()}>
+                            <TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} />
+                          </td>
                           <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                             <PicCell value={s(j.jobPic)} />
                           </td>
                           <td className="hidden px-3 py-2.5 lg:table-cell" onClick={(e) => e.stopPropagation()}>
-                            <PickupByCell value={s(j.pickUpBy)} runners={runners} jobId={j.id} onSave={handleSave} />
-                          </td>
-                          <td className="hidden px-3 py-2.5 lg:table-cell" onClick={(e) => e.stopPropagation()}>
-                            <div className="flex items-start gap-2">
-                              <div className="min-w-0 flex-1 leading-tight">
-                                {s(j.replacementVehicle) ? (
-                                  <>
-                                    <span className="font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
-                                    {s(j.replacementVehicleModel) && (
-                                      <span className="block max-w-[180px] truncate text-xs text-neutral-400" title={s(j.replacementVehicleModel)}>
-                                        {s(j.replacementVehicleModel)}
-                                      </span>
-                                    )}
-                                    {s(j.rplVehLocation) && (
-                                      <span className="block text-xs text-neutral-500">{s(j.rplVehLocation)}</span>
-                                    )}
-                                  </>
-                                ) : j.replacementDecision === 'NONE' ? (
-                                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-500">
-                                    No replacement
-                                  </span>
-                                ) : (
-                                  <span className="text-neutral-300">-</span>
-                                )}
-                              </div>
-                              {s(j.replacementVehicle) ? (
+                            {s(j.replacementVehicle) ? (
+                              <div className="flex items-start gap-2">
+                                <div className="min-w-0 flex-1 leading-tight">
+                                  <span className="font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                                  {s(j.replacementVehicleModel) && (
+                                    <span className="block max-w-[180px] truncate text-xs text-neutral-400" title={s(j.replacementVehicleModel)}>
+                                      {s(j.replacementVehicleModel)}
+                                    </span>
+                                  )}
+                                  {s(j.rplVehLocation) && (
+                                    <span className="block text-xs text-neutral-500">{s(j.rplVehLocation)}</span>
+                                  )}
+                                </div>
                                 <div className="flex shrink-0 items-center self-center">
                                   <RemoveReplacementButton
                                     replacementVehicle={s(j.replacementVehicle)}
                                     sourceVehicleNumber={s(j.vehicleNumber)}
                                   />
                                 </div>
-                              ) : j.replacementDecision === 'NONE' ? (
+                              </div>
+                            ) : j.replacementDecision === 'NONE' ? (
+                              <div className="flex items-center gap-2">
+                                <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-500">
+                                  No
+                                </span>
                                 <button
                                   type="button"
                                   onClick={() => handleSave(j.id, 'replacementDecision', '')}
-                                  className="interactive shrink-0 self-center text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-charcoal hover:underline"
+                                  className="interactive shrink-0 text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-charcoal hover:underline"
                                   aria-label={`Undo no-replacement decision for ${s(j.vehicleNumber) || 'job'}`}
                                 >
                                   undo
                                 </button>
-                              ) : (
-                                <div className="flex shrink-0 items-center gap-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => setAssignTarget(s(j.vehicleNumber))}
-                                    disabled={!s(j.vehicleNumber)}
-                                    className="interactive inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
-                                    title="Assign replacement vehicle"
-                                    aria-label={`Assign replacement vehicle for ${s(j.vehicleNumber) || 'job'}`}
-                                  >
-                                    <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                                    </svg>
-                                    Assign
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleSave(j.id, 'replacementDecision', 'NONE')}
-                                    disabled={!s(j.vehicleNumber)}
-                                    className="interactive inline-flex h-6 shrink-0 items-center rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
-                                    title="No replacement needed"
-                                    aria-label={`Mark no replacement needed for ${s(j.vehicleNumber) || 'job'}`}
-                                  >
-                                    Not Needed
-                                  </button>
-                                </div>
-                              )}
-                            </div>
+                              </div>
+                            ) : j.replacementDecision === 'NEEDED' ? (
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setAssignTarget(s(j.vehicleNumber))}
+                                  disabled={!s(j.vehicleNumber)}
+                                  className="interactive inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+                                  title="Assign replacement vehicle"
+                                  aria-label={`Assign replacement vehicle for ${s(j.vehicleNumber) || 'job'}`}
+                                >
+                                  <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                                  </svg>
+                                  Assign
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSave(j.id, 'replacementDecision', '')}
+                                  className="interactive shrink-0 text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-charcoal hover:underline"
+                                  aria-label={`Undo replacement-needed decision for ${s(j.vehicleNumber) || 'job'}`}
+                                >
+                                  undo
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="inline-flex overflow-hidden rounded-md border border-neutral-200">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSave(j.id, 'replacementDecision', 'NEEDED')}
+                                  disabled={!s(j.vehicleNumber)}
+                                  className="interactive inline-flex h-6 items-center px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/40"
+                                  title="Replacement vehicle needed"
+                                  aria-label={`Replacement needed for ${s(j.vehicleNumber) || 'job'}`}
+                                >
+                                  Yes
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSave(j.id, 'replacementDecision', 'NONE')}
+                                  disabled={!s(j.vehicleNumber)}
+                                  className="interactive inline-flex h-6 items-center border-l border-neutral-200 px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal"
+                                  title="No replacement needed"
+                                  aria-label={`No replacement needed for ${s(j.vehicleNumber) || 'job'}`}
+                                >
+                                  No
+                                </button>
+                              </span>
+                            )}
                           </td>
                           <td className="px-3 py-2.5">
                             <StatusBadge tone={STATUS_TONE[j.status] ?? 'neutral'} size="sm">
                               {STATUS_LABEL[j.status] ?? j.status.replace(/_/g, ' ')}
                             </StatusBadge>
                           </td>
-                          <td className="px-3 py-2.5"><span className="sr-only">No actions</span></td>
+                          <td className="px-3 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => setEditJob(j)}
+                              title="Edit job details"
+                              aria-label={`Edit job ${s(j.vehicleNumber) || ''}`}
+                              className="interactive inline-flex size-7 items-center justify-center rounded-md border border-neutral-200 bg-white text-neutral-500 hover:border-charcoal hover:text-charcoal"
+                            >
+                              <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125" />
+                              </svg>
+                            </button>
+                          </td>
                         </tr>
 
                         {/* ── Expanded detail row ── */}
                         {isExpanded && (
                           <tr>
-                            <td colSpan={9} className="p-0" onClick={(e) => e.stopPropagation()}>
+                            <td colSpan={10} className="p-0" onClick={(e) => e.stopPropagation()}>
                               <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
                                 {/* Header strip */}
                                 <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
@@ -586,7 +605,7 @@ export default function SlotTablePanel({
                                       <FieldRow label="Customer Name"><EditCell value={s(j.username)} jobId={j.id} field="username" onSave={handleSave} /></FieldRow>
                                       <FieldRow label="Customer Contact"><EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" onSave={handleSave} /></FieldRow>
                                       <FieldRow label="Vehicle Model"><EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" onSave={handleSave} /></FieldRow>
-                                      <FieldRow label="Job Time"><EditCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} /></FieldRow>
+                                      <FieldRow label="Job Time"><TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} /></FieldRow>
                                       <FieldRow label="Attended By">
                                         <span className="text-xs text-neutral-700">
                                           {s(j.attendedBy) || <span className="text-neutral-300">-</span>}
@@ -596,13 +615,19 @@ export default function SlotTablePanel({
                                         <FieldRow label="Address"><EditCell value={s(j.address)} jobId={j.id} field="address" onSave={handleSave} /></FieldRow>
                                       </div>
                                       <div className="col-span-2">
-                                        <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Job Scope</span>
-                                        <div className="mt-0.5"><EditArea value={s(j.jobScope)} jobId={j.id} field="jobScope" onSave={handleSave} /></div>
+                                        <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Workshop & Job Scope</span>
+                                        <div className="mt-1.5">
+                                          <WorkshopScopeEditor
+                                            key={`big-${j.id}-${(j.workshopScopes ?? []).length}`}
+                                            jobId={j.id}
+                                            pairs={j.workshopScopes ?? []}
+                                            legacyWorkshop={s(j.sendToWorkshop)}
+                                            legacyScope={s(j.jobScope)}
+                                            onSave={handleSave}
+                                            onSendJob={(pair) => setSendTarget({ job: j, timeSlot: sm.key, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — ') })}
+                                          />
+                                        </div>
                                       </div>
-                                      <FieldRow label="Send To Workshop"><EditCell value={s(j.sendToWorkshop)} jobId={j.id} field="sendToWorkshop" onSave={handleSave} /></FieldRow>
-                                      <FieldRow label="Pick Up By">
-                                        <PickUpBySendCell job={j} timeSlot={sm.key} slotLabel={sm.label} onSend={setSendTarget} />
-                                      </FieldRow>
                                       <FieldRow label="Return By"><EditCell value={s(j.retBy)} jobId={j.id} field="retBy" onSave={handleSave} /></FieldRow>
                                     </div>
                                   </div>
@@ -614,13 +639,9 @@ export default function SlotTablePanel({
                                     </div>
                                     <div className="px-4 py-3 grid grid-cols-2 gap-3">
                                       <FieldRow label="Replacement Vehicle">
-                                        <EditSelect
-                                          value={s(j.replacementVehicle)}
-                                          jobId={j.id}
-                                          field="replacementVehicle"
-                                          options={[{ value: 'Yes', label: 'Yes' }, { value: 'No', label: 'No' }]}
-                                          onSave={handleSave}
-                                        />
+                                        <span className="text-xs text-neutral-700">
+                                          {s(j.replacementVehicle) || <span className="text-neutral-300">-</span>}
+                                        </span>
                                       </FieldRow>
                                       <FieldRow label="Repl. Model">
                                         <span className="text-xs text-neutral-700">
@@ -700,13 +721,23 @@ export default function SlotTablePanel({
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={() => setSendTarget({ job: j, timeSlot: sm.key })}
-                                        disabled={!s(j.jobPic)}
-                                        className="interactive inline-flex h-6 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
-                                        title={s(j.jobPic) ? 'Send another CCR/SRT link' : 'Assign a PIC before sending'}
-                                        aria-label={`Send new CCR/SRT link for ${s(j.vehicleNumber) || 'job'} (${sm.label})`}
+                                        onClick={() => handleSave(j.id, 'status', 'PENDING')}
+                                        disabled={j.status !== 'COMPLETED' && j.status !== 'CANCELLED'}
+                                        className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
+                                        title={j.status === 'COMPLETED' || j.status === 'CANCELLED' ? 'Reopen this job — status back to Pending' : 'Only completed or cancelled jobs can be reopened'}
+                                        aria-label={`Reopen job ${s(j.vehicleNumber) || ''} (${sm.label})`}
                                       >
-                                        Send new link
+                                        Reopen Job
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSave(j.id, 'status', 'COMPLETED')}
+                                        disabled={j.status === 'COMPLETED'}
+                                        className="interactive inline-flex h-6 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
+                                        title="Vehicle returned — job completes and moves to Job Completed"
+                                        aria-label={`Return vehicle ${s(j.vehicleNumber) || ''} (${sm.label})`}
+                                      >
+                                        Return Vehicle
                                       </button>
                                     </div>
                                   </div>
@@ -732,6 +763,14 @@ export default function SlotTablePanel({
         <AssignReplacementModal
           sourceVehicleNumber={assignTarget}
           onClose={() => setAssignTarget(null)}
+        />
+      )}
+
+      {editJob && (
+        <EditJobModal
+          job={editJob}
+          onClose={() => setEditJob(null)}
+          onSaved={invalidateDetailing}
         />
       )}
 

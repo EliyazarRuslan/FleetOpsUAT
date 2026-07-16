@@ -34,6 +34,29 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
   const jobPic = currentUserName;
 
   const set = (key: string, val: string) => setForm((f) => ({ ...f, [key]: val }));
+  const [lookupState, setLookupState] = useState<'idle' | 'loading' | 'hit' | 'miss'>('idle');
+
+  // Fleet autofill: on leaving the plate field, pull the vehicle's fleet
+  // record and populate empty fields (never clobbers what the user typed).
+  async function lookupVehicle(plateRaw: string) {
+    const plate = plateRaw.trim().toUpperCase();
+    if (!plate) return;
+    setLookupState('loading');
+    try {
+      const res = await fetch(`/api/detailing/vehicle-lookup?plate=${encodeURIComponent(plate)}`);
+      const json = await res.json();
+      if (!res.ok || !json.success || !json.data) { setLookupState('miss'); return; }
+      const d = json.data as { vehicleModel: string | null; company: string | null };
+      setForm((f) => ({
+        ...f,
+        ...(d.vehicleModel && !f.vehicleModel?.trim() ? { vehicleModel: d.vehicleModel } : {}),
+        ...(d.company && !f.company?.trim() ? { company: d.company } : {}),
+      }));
+      setLookupState('hit');
+    } catch {
+      setLookupState('miss');
+    }
+  }
   const inputCls = "h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none";
   const labelCls = "label-th mb-1 block";
   const textareaCls = "w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y";
@@ -131,11 +154,15 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
                     id="cj-vehicleNumber"
                     value={form.vehicleNumber || ''}
                     onChange={(e) => set('vehicleNumber', e.target.value.toUpperCase())}
+                    onBlur={(e) => lookupVehicle(e.target.value)}
                     placeholder="e.g. SNU8247B"
                     className={inputCls}
                     required
                     aria-required="true"
                   />
+                  {lookupState === 'loading' && <p className="mt-1 text-[11px] text-neutral-400">Looking up fleet record…</p>}
+                  {lookupState === 'hit' && <p className="mt-1 text-[11px] text-emerald-600">Fleet record found — details filled in.</p>}
+                  {lookupState === 'miss' && <p className="mt-1 text-[11px] text-neutral-400">No fleet record for this plate.</p>}
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="cj-vehicleModel">Vehicle Model</label>

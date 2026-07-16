@@ -20,6 +20,7 @@ export interface DetailingJob {
   jobTime: string | null;
   jobScope: string | null;
   sendToWorkshop: string | null;
+  workshopScopes?: { workshop: string; scope: string }[];
   pickUpBy: string | null;
   retBy: string | null;
   remarks: string | null;
@@ -39,6 +40,22 @@ export interface DetailingJob {
   attendedBy?: string | null;
 }
 
+export interface ReturnedJob {
+  id: string;
+  timeSlot: string | null;
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+  company: string | null;
+  username: string | null;
+  jobScope: string | null;
+  sendToWorkshop: string | null;
+  workshopScopes: { workshop: string; scope: string }[];
+  jobPic: string | null;
+  replacementVehicle: string | null;
+  completedBy: string | null;
+  completedAt: string | null;
+}
+
 export interface DetailingResponse {
   success: boolean;
   data: {
@@ -46,6 +63,7 @@ export interface DetailingResponse {
     slots: Record<string, DetailingJob[]>;
     summary: { total: number; picCount: number; completed: number };
     pics: string[];
+    returned?: ReturnedJob[];
   };
 }
 

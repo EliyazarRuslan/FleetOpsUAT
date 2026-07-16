@@ -6,6 +6,7 @@ const m = vi.hoisted(() => ({
   getReadPool: vi.fn(),
   getPool: vi.fn(),
   filterEditableFields: vi.fn(),
+  canEditField: vi.fn(),
   syncDetailingToWorkshop: vi.fn(),
   pushDetailingAdded: vi.fn(),
   logPatchAudit: vi.fn(),
@@ -18,7 +19,10 @@ vi.mock('@/lib/db', () => ({
   sql: { VarChar: () => 'VarChar', NVarChar: 'NVarChar', Int: 'Int' },
 }));
 vi.mock('@/server/audit', () => ({ logPatchAudit: m.logPatchAudit }));
-vi.mock('@/server/fieldPermissions', () => ({ filterEditableFields: m.filterEditableFields }));
+vi.mock('@/server/fieldPermissions', () => ({
+  filterEditableFields: m.filterEditableFields,
+  canEditField: m.canEditField,
+}));
 vi.mock('@/server/sync/detailingToWorkshop', () => ({ syncDetailingToWorkshop: m.syncDetailingToWorkshop }));
 vi.mock('@/server/events', () => ({
   pushDetailingAdded: m.pushDetailingAdded,
@@ -26,7 +30,7 @@ vi.mock('@/server/events', () => ({
   pushRunnerUpdate: vi.fn(),
 }));
 
-import { POST } from './route';
+import { POST, PATCH } from './route';
 
 function makePool(rowsList: unknown[][] = []) {
   let i = 0;
@@ -44,6 +48,14 @@ function makePool(rowsList: unknown[][] = []) {
 function postReq(body: unknown) {
   return new NextRequest('http://localhost/api/detailing', {
     method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+function patchReq(body: unknown) {
+  return new NextRequest('http://localhost/api/detailing', {
+    method: 'PATCH',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
@@ -152,5 +164,49 @@ describe('POST /api/detailing', () => {
       postReq({ date: FUTURE_DATE, timeSlot: 'WAITLIST', vehicleNumber: 'SBA1234X' }),
     );
     expect(res.status).toBe(201);
+  });
+});
+
+describe('PATCH /api/detailing — replacementDecision validation', () => {
+  beforeEach(() => {
+    m.filterEditableFields.mockResolvedValue({ allowed: {}, denied: [] });
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+  });
+
+  it('400 rejects an unrecognised decision value', async () => {
+    const res = await PATCH(patchReq({ id: 'job-1', replacementDecision: 'MAYBE' }));
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toBe('Invalid replacement decision');
+    // Rejected before touching permissions or the DB.
+    expect(m.getPool).not.toHaveBeenCalled();
+  });
+
+  it("accepts 'NEEDED' and writes replacement_decision", async () => {
+    const captured: string[] = [];
+    const pool = {
+      request: vi.fn(() => {
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn(() => c),
+          query: vi.fn(async (q: string) => {
+            captured.push(q);
+            return { recordset: [] };
+          }),
+        };
+        return c;
+      }),
+    };
+    m.getPool.mockResolvedValue(pool);
+    const res = await PATCH(patchReq({ id: 'job-1', replacementDecision: 'NEEDED' }));
+    expect(res.status).toBe(200);
+    expect(captured.some((q) => q.includes('replacement_decision'))).toBe(true);
+  });
+
+  it("accepts '' to clear the decision", async () => {
+    const pool = makePool([[]]);
+    m.getPool.mockResolvedValue(pool);
+    const res = await PATCH(patchReq({ id: 'job-1', replacementDecision: '' }));
+    expect(res.status).toBe(200);
   });
 });

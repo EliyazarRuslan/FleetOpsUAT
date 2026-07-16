@@ -24,6 +24,7 @@ import PlannerHeader from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
 import SlotTablePanel from './_components/SlotTablePanel';
 import KanbanView from './_components/KanbanView';
+import ReturnVehiclesSection from './_components/ReturnVehiclesSection';
 import CreateJobModal from './_components/CreateJobModal';
 import BreakdownJobsSection from './_components/BreakdownJobsSection';
 
@@ -36,7 +37,7 @@ function CommandCenterPageInner() {
   const searchParams = useSearchParams();
   // TODO: refactor to useReducer (15 useState — large dashboard with mixed modal/view/filter/dnd concerns)
   const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
-  const [sendTarget, setSendTarget] = useState<{ job: DetailingJob; timeSlot: string } | null>(null);
+  const [sendTarget, setSendTarget] = useState<{ job: DetailingJob; timeSlot: string; scope?: string } | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<{ job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [expandedKanbanJob, setExpandedKanbanJob] = useState<JobExpandData | null>(null);
@@ -85,15 +86,6 @@ function CommandCenterPageInner() {
     staleTime: 5_000,
   });
 
-  const { data: runnersData } = useQuery<{ success: boolean; data: { id: number; name: string; phone?: string | null }[] }>({
-    queryKey: ['pickup-runners'],
-    queryFn: async () => {
-      const res = await fetch('/api/settings/pickup-runners');
-      return res.json();
-    },
-    staleTime: 60_000,
-  });
-  const runners = runnersData?.data?.map((r) => r.name) ?? [];
 
   // Wait List — date-less; holds rows across days until promoted.
   const { data: waitlistData } = useQuery<{ success: boolean; data: WaitlistJob[] }>({
@@ -138,6 +130,7 @@ function CommandCenterPageInner() {
   // Buffer field edits locally (shown optimistically) and persist on Save.
   const { stage: handleSave, save, discard, isDirty, count, saving } = useStagedEdits({
     queryKey: ['detailing'],
+    silentSuccess: true,
     patchRow: async (id, fields) => {
       const res = await fetch('/api/detailing', {
         method: 'PATCH',
@@ -305,13 +298,17 @@ function CommandCenterPageInner() {
           setCreateModalSlot={setCreateModalSlot}
           setShowCreateModal={setShowCreateModal}
           needsYouFilter={needsYouFilter}
-          runners={runners}
           handleSave={handleSave}
           setSendTarget={setSendTarget}
           setConfirmRevoke={setConfirmRevoke}
           invalidateDetailing={invalidateDetailing}
         />
       ))}
+
+      {/* ── RETURN VEHICLES — today's completed returns ── */}
+      {view === 'table' && detail && (
+        <ReturnVehiclesSection jobs={detail.returned ?? []} handleSave={handleSave} />
+      )}
 
       {/* ── BACKLOG: WAIT LIST / RENTAL (inline above Breakdown Jobs) ── */}
       {view === 'table' && detail && (
@@ -405,7 +402,7 @@ function CommandCenterPageInner() {
       })()}
 
       {sendTarget && (() => {
-        const { job: sj, timeSlot: ts } = sendTarget;
+        const { job: sj, timeSlot: ts, scope } = sendTarget;
         const slotLabel = TIMED_SLOT_META.find((m) => m.key === ts)?.label ?? ts;
         return (
           <SendToRunnerModal
@@ -416,7 +413,7 @@ function CommandCenterPageInner() {
             defaultTimeSlot={slotLabel}
             defaultAddress={sj.address}
             company={sj.company}
-            jobScope={sj.jobScope}
+            jobScope={scope ?? sj.jobScope}
             onClose={() => setSendTarget(null)}
           />
         );

@@ -96,7 +96,7 @@ function EmptyState() {
     <div className="rounded-lg border border-dashed border-neutral-200 bg-neutral-50 px-4 py-6 text-center">
       <p className="font-display text-sm font-semibold text-neutral-500">No CCR/SRT links sent yet</p>
       <p className="mt-1 text-[11px] text-neutral-400">
-        Press SEND beside Pick Up By to hand this job to a runner.
+        Press Assign to CCR beside a workshop entry to hand this job to a runner.
       </p>
     </div>
   );
