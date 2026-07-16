@@ -1,18 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMaxPool } from '@/lib/maxdb';
+import { getReadPool } from '@/lib/db';
 import { fetchGbcrFleetSummary } from '@/lib/fleet-stats';
 import { getUserFromRequest } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { z } from 'zod';
-import OpenAI from 'openai';
+import Anthropic from '@anthropic-ai/sdk';
 
-let openaiClient: OpenAI | null = null;
+let anthropicClient: Anthropic | null = null;
 
-function getOpenAI(): OpenAI {
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
-  if (!apiKey) throw new Error('OPENAI_API_KEY not configured');
-  if (!openaiClient) openaiClient = new OpenAI({ apiKey });
-  return openaiClient;
+function getAnthropic(): Anthropic {
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+  if (!apiKey) throw new Error('ANTHROPIC_API_KEY not configured');
+  if (!anthropicClient) anthropicClient = new Anthropic({ apiKey });
+  return anthropicClient;
 }
 
 const messageSchema = z.object({
@@ -28,8 +29,25 @@ async function getFleetContext(): Promise<string> {
   try {
     const pool = await getMaxPool();
     const stats = await fetchGbcrFleetSummary(pool);
-    return `Current GBCR fleet: ${stats.total} total eligible vehicles. ${stats.hiredOut} hired out, ${stats.notReady} not ready, ${stats.idle} idle, ${stats.booked} booked. Utilization: ${stats.utilizationRate.toFixed(1)}%.`;
-  } catch {
+    return `Current GBCR fleet (live Maximo): ${stats.total} total eligible vehicles. ${stats.hiredOut} hired out, ${stats.notReady} not ready, ${stats.idle} idle, ${stats.booked} booked. Utilization: ${stats.utilizationRate.toFixed(1)}%.`;
+  } catch (err) {
+    console.error('[ai chat] live Maximo context failed, using fleet-listing mirror:', err);
+  }
+  // Fallback: nightly fc_fleet_listing mirror (customer-name proxy).
+  try {
+    const pool = await getReadPool();
+    const r = await pool.request().query(`
+      SELECT COUNT(*) AS total,
+        SUM(CASE WHEN customer_name IS NOT NULL AND customer_name <> '' AND UPPER(customer_name) <> 'IDLE' THEN 1 ELSE 0 END) AS assigned
+      FROM fc_fleet_listing
+    `);
+    const row = r.recordset[0] ?? {};
+    const total = Number(row.total || 0);
+    const assigned = Number(row.assigned || 0);
+    const pct = total > 0 ? ((assigned / total) * 100).toFixed(1) : '0';
+    return `Current GBCR fleet (nightly mirror): ${total} vehicles, ${assigned} with customers (~${pct}% utilization proxy). Live Maximo detail unavailable right now.`;
+  } catch (err) {
+    console.error('[ai chat] mirror fleet context failed:', err);
     return 'Fleet data unavailable.';
   }
 }
@@ -49,9 +67,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!process.env.OPENAI_API_KEY?.trim()) {
+    if (!process.env.ANTHROPIC_API_KEY?.trim()) {
       return NextResponse.json(
-        { success: false, error: 'AI chat is not configured (missing OPENAI_API_KEY)' },
+        { success: false, error: 'AI chat is not configured (missing ANTHROPIC_API_KEY)' },
         { status: 503 },
       );
     }
@@ -72,21 +90,31 @@ ${fleetContext}
 
 Provide concise, actionable insights. Use numbers and data when possible. Format with markdown.`;
 
-    const stream = await getOpenAI().chat.completions.create({
-      model: 'gpt-4o-mini',
-      messages: [{ role: 'system', content: systemPrompt }, ...messages],
-      stream: true,
+    // Anthropic separates the system prompt from the turn list — fold any
+    // client-sent system messages into it and keep only user/assistant turns.
+    const extraSystem = messages.filter((m) => m.role === 'system').map((m) => m.content);
+    const turns = messages
+      .filter((m): m is { role: 'user' | 'assistant'; content: string } => m.role !== 'system')
+      .map((m) => ({ role: m.role, content: m.content }));
+
+    const stream = getAnthropic().messages.stream({
+      model: 'claude-sonnet-5',
       max_tokens: 1000,
+      system: [systemPrompt, ...extraSystem].join('\n\n'),
+      messages: turns,
     });
 
     const encoder = new TextEncoder();
     const readable = new ReadableStream({
       async start(controller) {
-        for await (const chunk of stream) {
-          const content = chunk.choices[0]?.delta?.content || '';
-          if (content) {
-            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content })}\n\n`));
+        try {
+          for await (const event of stream) {
+            if (event.type === 'content_block_delta' && event.delta.type === 'text_delta' && event.delta.text) {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content: event.delta.text })}\n\n`));
+            }
           }
+        } catch (streamErr) {
+          console.error('[ai chat] stream failed mid-flight:', streamErr);
         }
         controller.enqueue(encoder.encode('data: [DONE]\n\n'));
         controller.close();

@@ -1,0 +1,248 @@
+import type Anthropic from '@anthropic-ai/sdk';
+import { getReadPool, sql } from '@/lib/db';
+import { db } from '@/server/db';
+
+/**
+ * Read-only tools for the FleetOps assistant (/api/chat). Every tool queries
+ * the read pool or Prisma with hard row caps — no mutations, no PII beyond
+ * what the dashboard already shows any authenticated user.
+ */
+
+export const CHAT_TOOLS: Anthropic.Tool[] = [
+  {
+    name: 'get_detailing_jobs',
+    description:
+      'Command Center detailing/job schedule for one date (YYYY-MM-DD). Returns open (non-completed) jobs with time slot, vehicle, scope, PIC, status, company. Use for questions about today/tomorrow jobs, slots, workload.',
+    input_schema: {
+      type: 'object',
+      properties: { date: { type: 'string', description: 'YYYY-MM-DD (Asia/Singapore)' } },
+      required: ['date'],
+    },
+  },
+  {
+    name: 'get_open_breakdowns',
+    description:
+      'Open breakdown/accident recovery cases: status, severity, urgency (URGENT / NON_URGENT), vehicle, location, tow, appointment time. Use for urgent-job, breakdown, or recovery questions.',
+    input_schema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'get_fleet_summary',
+    description:
+      'Fleet utilization snapshot: total vehicles, with customers, replacement vehicles out, short-term rentals out, reserved. Use for utilization/fleet-size questions.',
+    input_schema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'lookup_vehicle',
+    description:
+      'Everything known about one vehicle plate: fleet listing (customer, model, workshop), replacement-pool status, latest detailing job, open breakdown case.',
+    input_schema: {
+      type: 'object',
+      properties: { plate: { type: 'string', description: 'Vehicle registration number' } },
+      required: ['plate'],
+    },
+  },
+  {
+    name: 'list_tables',
+    description:
+      'List every table in the FleetOps database. Use this first when the fast-path tools above cannot answer (e.g. searching by staff name, accidents, rentals, bills, intakes), then describe_table, then query_database.',
+    input_schema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'describe_table',
+    description: 'Column names and types for one FleetOps table.',
+    input_schema: {
+      type: 'object',
+      properties: { table: { type: 'string', description: 'Table name, e.g. fc_fleet_listing' } },
+      required: ['table'],
+    },
+  },
+  {
+    name: 'query_database',
+    description:
+      'Run a read-only SQL SELECT against the FleetOps database (SQL Server T-SQL). Single SELECT statement only; results capped at 100 rows — use TOP, WHERE and aggregates to keep results small. Credential and security columns are blocked. Use LIKE for name searches (names vary in casing/spacing).',
+    input_schema: {
+      type: 'object',
+      properties: { sql: { type: 'string', description: 'One T-SQL SELECT statement' } },
+      required: ['sql'],
+    },
+  },
+];
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+async function getDetailingJobs(date: string): Promise<unknown> {
+  if (!DATE_RE.test(date)) return { error: 'date must be YYYY-MM-DD' };
+  const pool = await getReadPool();
+  const result = await pool.request()
+    .input('date', sql.VarChar(10), date)
+    .query(`
+      SELECT TOP 60 time_slot, vehicle_number, company, username, job_scope, job_pic,
+             status, task_status, job_time, replacement_vehicle
+      FROM fc_detailing_jobs
+      WHERE job_date = @date AND (status IS NULL OR status <> 'COMPLETED')
+      ORDER BY CASE time_slot WHEN '0930' THEN 1 WHEN '1130' THEN 2 WHEN '1330' THEN 3 WHEN 'RETURNS' THEN 4 WHEN 'WAITLIST' THEN 5 ELSE 6 END
+    `);
+  return { date, count: result.recordset.length, jobs: result.recordset };
+}
+
+async function getOpenBreakdowns(): Promise<unknown> {
+  const cases = await db.breakdownCase.findMany({
+    where: { status: { notIn: ['CLOSED', 'RESOLVED', 'CANCELLED'] } },
+    orderBy: { reportedAt: 'desc' },
+    take: 30,
+    select: {
+      status: true, severity: true, urgency: true, summary: true, location: true,
+      towRequired: true, workshopName: true, reportedAt: true, appointmentAt: true,
+      incidentType: true, recoveryStatus: true,
+      vehicle: { select: { vehicleNumber: true } },
+    },
+  });
+  return {
+    count: cases.length,
+    cases: cases.map((c) => ({ ...c, vehicle: c.vehicle?.vehicleNumber ?? null })),
+  };
+}
+
+async function getFleetSummary(): Promise<unknown> {
+  const pool = await getReadPool();
+  const [fleet, out] = await Promise.all([
+    pool.request().query(`
+      SELECT COUNT(*) AS total,
+        SUM(CASE WHEN customer_name IS NOT NULL AND customer_name <> '' AND UPPER(customer_name) <> 'IDLE' THEN 1 ELSE 0 END) AS withCustomers
+      FROM fc_fleet_listing
+    `),
+    pool.request().query(`
+      SELECT
+        (SELECT COUNT(*) FROM fc_replacement_events WHERE released_at IS NULL) AS replacementOut,
+        (SELECT COUNT(*) FROM fc_replacement_pool WHERE status = 'Short Term') AS shortTermOut,
+        (SELECT COUNT(*) FROM fc_replacement_pool WHERE status IN ('Reserved For Replacement','Reserved For Short Term')) AS reserved
+    `),
+  ]);
+  const f = fleet.recordset[0] ?? {};
+  return { ...f, ...(out.recordset[0] ?? {}), note: 'withCustomers from nightly Maximo mirror' };
+}
+
+async function lookupVehicle(plateRaw: string): Promise<unknown> {
+  const plate = plateRaw.trim().toUpperCase().slice(0, 20);
+  if (!plate) return { error: 'plate required' };
+  const pool = await getReadPool();
+  const [listing, poolRow, job, bd] = await Promise.all([
+    pool.request().input('p', sql.NVarChar(50), plate).query(
+      'SELECT TOP 1 vehicle_no, customer_name, model, workshop, contract_end_date FROM fc_fleet_listing WHERE UPPER(vehicle_no) = @p',
+    ),
+    pool.request().input('p', sql.NVarChar(50), plate).query(
+      'SELECT TOP 1 status, replacement_for, allocation, car_park_location FROM fc_replacement_pool WHERE UPPER(vehicle) = @p',
+    ),
+    pool.request().input('p', sql.NVarChar(50), plate).query(
+      'SELECT TOP 1 job_date, time_slot, status, job_scope, job_pic FROM fc_detailing_jobs WHERE UPPER(vehicle_number) = @p ORDER BY job_date DESC',
+    ),
+    db.breakdownCase.findFirst({
+      where: { vehicle: { vehicleNumber: plate }, status: { notIn: ['CLOSED', 'RESOLVED', 'CANCELLED'] } },
+      select: { status: true, severity: true, urgency: true, summary: true, reportedAt: true },
+    }),
+  ]);
+  return {
+    plate,
+    fleetListing: listing.recordset[0] ?? null,
+    replacementPool: poolRow.recordset[0] ?? null,
+    latestDetailingJob: job.recordset[0] ?? null,
+    openBreakdown: bd,
+  };
+}
+
+async function listTables(): Promise<unknown> {
+  const pool = await getReadPool();
+  const result = await pool.request().query(`
+    SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES
+    WHERE TABLE_TYPE = 'BASE TABLE'
+    ORDER BY TABLE_NAME
+  `);
+  return { tables: result.recordset.map((r: { TABLE_NAME: string }) => r.TABLE_NAME) };
+}
+
+const IDENT_RE = /^[A-Za-z0-9_]{1,128}$/;
+
+async function describeTable(table: string): Promise<unknown> {
+  if (!IDENT_RE.test(table)) return { error: 'Invalid table name' };
+  const pool = await getReadPool();
+  const result = await pool.request()
+    .input('t', sql.NVarChar(128), table)
+    .query(`
+      SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE
+      FROM INFORMATION_SCHEMA.COLUMNS
+      WHERE TABLE_NAME = @t
+      ORDER BY ORDINAL_POSITION
+    `);
+  if (result.recordset.length === 0) return { error: `Table not found: ${table}` };
+  return {
+    table,
+    columns: result.recordset.map((c: { COLUMN_NAME: string; DATA_TYPE: string; IS_NULLABLE: string }) =>
+      `${c.COLUMN_NAME} ${c.DATA_TYPE}${c.IS_NULLABLE === 'YES' ? ' null' : ''}`),
+  };
+}
+
+// Defense in depth on top of the read-only pool user: single SELECT statement
+// only, no mutation/exec keywords, and no credential/secret columns.
+const FORBIDDEN_SQL = /\b(insert|update|delete|drop|alter|create|truncate|merge|grant|revoke|exec|execute|openrowset|opendatasource|openquery|backup|restore|shutdown|dbcc|bulk)\b|\bxp_|\bsp_(?!helptext)/i;
+const SENSITIVE_SQL = /(password|pin_hash|token|secret|jwt|api_key|client_secret)/i;
+const MAX_QUERY_ROWS = 100;
+
+async function queryDatabase(rawSql: string): Promise<unknown> {
+  // Strip comments so keywords can't hide inside them, then normalise.
+  const cleaned = rawSql.replace(/--.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').trim().replace(/;+\s*$/, '');
+  if (!cleaned) return { error: 'Empty query' };
+  if (cleaned.includes(';')) return { error: 'One statement only' };
+  if (!/^select\b/i.test(cleaned)) return { error: 'SELECT statements only' };
+  if (FORBIDDEN_SQL.test(cleaned)) return { error: 'Query contains a forbidden keyword — read-only SELECTs only' };
+  if (SENSITIVE_SQL.test(cleaned)) return { error: 'Credential/security columns are blocked' };
+
+  const pool = await getReadPool();
+  const result = await pool.request().query(cleaned);
+  const rows = result.recordset ?? [];
+  return {
+    rowCount: rows.length,
+    truncated: rows.length > MAX_QUERY_ROWS,
+    rows: rows.slice(0, MAX_QUERY_ROWS),
+  };
+}
+
+export async function runChatTool(name: string, input: Record<string, unknown>): Promise<string> {
+  try {
+    let result: unknown;
+    switch (name) {
+      case 'get_detailing_jobs':
+        result = await getDetailingJobs(String(input.date ?? ''));
+        break;
+      case 'get_open_breakdowns':
+        result = await getOpenBreakdowns();
+        break;
+      case 'get_fleet_summary':
+        result = await getFleetSummary();
+        break;
+      case 'lookup_vehicle':
+        result = await lookupVehicle(String(input.plate ?? ''));
+        break;
+      case 'list_tables':
+        result = await listTables();
+        break;
+      case 'describe_table':
+        result = await describeTable(String(input.table ?? ''));
+        break;
+      case 'query_database':
+        result = await queryDatabase(String(input.sql ?? ''));
+        break;
+      default:
+        result = { error: `Unknown tool: ${name}` };
+    }
+    const json = JSON.stringify(result);
+    // Token guard — a wide 100-row result can be huge; the model should
+    // narrow its SELECT list instead of paging through megabytes.
+    if (json.length > 15_000) {
+      return `${json.slice(0, 15_000)}…" , "note": "TRUNCATED — result too large; select fewer columns or add WHERE/TOP"}`;
+    }
+    return json;
+  } catch (err) {
+    console.error(`[chat tool] ${name} failed:`, err);
+    return JSON.stringify({ error: 'Tool query failed — data may be temporarily unavailable.' });
+  }
+}
