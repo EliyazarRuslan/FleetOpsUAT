@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useOverlay } from '@/components/providers/OverlayProvider';
+import { useOverlay } from '@/components/providers/useOverlay';
 
 interface ChatMessage {
   id: string;

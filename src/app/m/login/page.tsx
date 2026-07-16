@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-import { useMobileAuth } from '@/lib/mobile/auth';
+import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { MobileApiError } from '@/lib/mobile/client';
 
 const SSO_ERRORS: Record<string, string> = {

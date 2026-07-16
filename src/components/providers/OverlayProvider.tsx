@@ -10,25 +10,12 @@
  */
 
 import {
-  createContext,
-  use,
   useCallback,
   useMemo,
   useState,
   type ReactNode,
 } from 'react';
-
-export type OverlayName = 'chat' | 'account' | 'backlog' | null;
-
-interface OverlayContextValue {
-  activeOverlay: OverlayName;
-  setActiveOverlay: (name: OverlayName) => void;
-}
-
-const OverlayContext = createContext<OverlayContextValue>({
-  activeOverlay: null,
-  setActiveOverlay: () => {},
-});
+import { OverlayContext, type OverlayName } from './useOverlay';
 
 export function OverlayProvider({ children }: { children: ReactNode }) {
   const [activeOverlay, setActive] = useState<OverlayName>(null);
@@ -47,6 +34,3 @@ export function OverlayProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useOverlay(): OverlayContextValue {
-  return use(OverlayContext);
-}

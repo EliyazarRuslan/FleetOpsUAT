@@ -4,7 +4,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import MobileNav from './MobileNav';
 import { NAV_ITEMS } from './nav-config';
-import { useOverlay } from '@/components/providers/OverlayProvider';
+import { useOverlay } from '@/components/providers/useOverlay';
 import type { Role } from '@/types/auth';
 
 // Sorted once at module scope (longest href first) so title resolution is a

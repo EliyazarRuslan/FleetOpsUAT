@@ -9,7 +9,7 @@ import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
-import { useMobileAuth } from '@/lib/mobile/auth';
+import { useMobileAuth } from '@/lib/mobile/auth-context';
 import type { VoucherDto } from '@/lib/mobile/types';
 import { cn } from '@/lib/utils';
 

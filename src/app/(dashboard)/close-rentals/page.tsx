@@ -12,10 +12,8 @@ import EmptyState from '@/components/ui/EmptyState';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { formatDate } from '@/lib/utils';
 import CheckInModal from '../open-rentals/_components/CheckInModal';
-import MovementHistory, {
-  useRentalEvents,
-  type RentalEvent,
-} from '../open-rentals/_components/MovementHistory';
+import MovementHistory from '../open-rentals/_components/MovementHistory';
+import { useRentalEvents, type RentalEvent } from '../open-rentals/_components/useRentalEvents';
 
 interface CloseRentalJob {
   id: string;
@@ -59,6 +57,7 @@ export default function CloseRentalsPage() {
   const [closeRentalFlow, setCloseRentalFlow] = useState(false);
 
   // react-doctor-disable-next-line react-doctor/no-cascading-set-state -- one-shot deep-link sync from URL params; React 18+ batches these setState calls into a single render, and the five states are owned/updated independently elsewhere (search box, check-in dialog), so merging them into a reducer would couple unrelated concerns
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- same rationale: one-shot URL-param sync, batched by React 18+
   useEffect(() => {
     const vehicle = searchParams.get('vehicle')?.trim();
     const jobId = searchParams.get('jobId')?.trim() || null;

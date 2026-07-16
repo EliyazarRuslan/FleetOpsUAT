@@ -1,9 +1,11 @@
 /* ----------------------------------------------------------------------------
  * Shared data + payload logic for the check-out / check-in capture form.
  *
- * Kept separate from RentalEventForm.tsx so the component file exports only the
- * component (and its state hook), keeping React Fast Refresh boundaries clean.
+ * Kept separate from RentalEventForm.tsx so the component file exports only
+ * the component, keeping React Fast Refresh boundaries clean.
  * -------------------------------------------------------------------------- */
+
+import { useState } from 'react';
 
 export const FUEL_LEVELS = ['Empty', '1/4', '1/2', '3/4', 'Full'] as const;
 export type FuelLevel = (typeof FUEL_LEVELS)[number];
@@ -75,4 +77,11 @@ export function buildRentalPayload(
     if (!Number.isNaN(amt)) payload.voucherAmount = amt;
   }
   return payload;
+}
+
+/** Form state controller hook — keeps the modal bodies tiny. */
+export function useRentalEventForm() {
+  const [value, setValue] = useState<RentalEventFormValue>(EMPTY_FORM);
+  const reset = () => setValue(EMPTY_FORM);
+  return { value, setValue, reset };
 }
