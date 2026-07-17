@@ -1,5 +1,6 @@
 'use client';
 
+import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
 import type { DetailingJob } from '../_lib/types';
@@ -29,6 +30,7 @@ type FieldKey = (typeof FIELDS)[number];
  */
 // react-doctor-disable-next-line react-doctor/no-giant-component -- cohesive job-edit modal; all fields share form/submit state, mirrors CreateJobModal
 export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProps) {
+  useLockBodyScroll();
   const [initial] = useState<Record<FieldKey, string>>(
     () => Object.fromEntries(FIELDS.map((k) => [k, s(job[k as keyof DetailingJob] as string | null)])) as Record<FieldKey, string>,
   );
@@ -74,7 +76,7 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
   return (
     <div
       ref={backdropRef}
-      className="fixed inset-0 z-50 flex items-end sm:items-start justify-center bg-black/40 sm:pt-16 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 sm:p-4"
       onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
       onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- mirrors CreateJobModal's custom overlay (mobile bottom-sheet + sticky header/footer)
@@ -104,7 +106,7 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
         </div>
 
         <form id="edit-job-form" onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
-          <div className="max-h-[80dvh] overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4 bg-[#FAF8F5]">
+          <div className="max-h-[80dvh] overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 space-y-4 bg-[#FAF8F5]">
 
             {/* ── Vehicle ── */}
             <section className={cardCls} aria-labelledby="ej-sec-vehicle">

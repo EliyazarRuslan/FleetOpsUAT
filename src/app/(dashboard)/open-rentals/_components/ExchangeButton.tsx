@@ -1,5 +1,6 @@
 'use client';
 
+import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -45,6 +46,7 @@ export default function ExchangeButton({
   className,
 }: ExchangeButtonProps) {
   const [open, setOpen] = useState(false);
+  useLockBodyScroll(open);
 
   return (
     <>
@@ -173,7 +175,7 @@ function ExchangeDialog({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-16 pb-8 animate-fade-in backdrop-blur-sm sm:pt-24"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-fade-in backdrop-blur-sm"
       onClick={() => (submitting ? undefined : onClose())}
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- hand-rolled modal matching the app's Dialog.tsx primitive (see Dialog.tsx:207): already provides Escape, backdrop-click close, body scroll lock, and portal + z-[60] layering; native <dialog> showModal() elevates to the top layer and conflicts with the app's z-index overlay stack
       role="dialog"
@@ -181,7 +183,7 @@ function ExchangeDialog({
       aria-labelledby="exchange-title"
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
+        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
         role="document"
       >

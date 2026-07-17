@@ -1,5 +1,6 @@
 'use client';
 
+import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -40,6 +41,7 @@ export default function PromoteModal({
   onClose,
   onConfirm,
 }: Props) {
+  useLockBodyScroll();
   const today = new Date();
   const todayIso = today.toISOString().slice(0, 10);
   const tomorrowDate = new Date(today);
@@ -82,7 +84,7 @@ export default function PromoteModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-16 pb-8 animate-fade-in sm:pt-24"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-fade-in"
       onClick={onClose}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
@@ -93,7 +95,7 @@ export default function PromoteModal({
       aria-labelledby="promote-modal-title"
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
+        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
         role="document"

@@ -322,9 +322,13 @@ body {
 }
 
 /* === ANIMATIONS === */
+/* Opacity-only on purpose: animating transform here (even ending at `none`,
+   with `both` fill) keeps the element a containing block for position:fixed
+   descendants in Chrome, mis-anchoring modals rendered inside animated page
+   containers (they center on the content area instead of the viewport). */
 @keyframes fade-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 @keyframes slide-in-right {
   from { transform: translateX(100%); opacity: 0; }
@@ -345,7 +349,8 @@ body {
 }
 @keyframes scale-in {
   from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
+  /* transform:none — same fixed-descendant containing-block rationale as fade-in. */
+  to { opacity: 1; transform: none; }
 }
 @keyframes glow-pulse {
   0%, 100% { box-shadow: 0 0 20px rgba(248, 179, 36, 0.15); }
