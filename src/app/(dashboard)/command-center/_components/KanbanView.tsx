@@ -19,6 +19,8 @@ interface BreakdownLite {
 
 interface KanbanViewProps {
   detail: { slots: Record<string, DetailingJob[]> };
+  /** The date the planner is currently showing (YYYY-MM-DD) — dropped cards land on THIS board. */
+  date: string;
   waitlist: WaitlistJob[];
   breakdowns: BreakdownLite[];
   setExpandedKanbanJob: (job: JobExpandData | null) => void;
@@ -26,15 +28,10 @@ interface KanbanViewProps {
   switchToTableView: () => void;
 }
 
-/** Returns today's date in YYYY-MM-DD form. Lives outside JSX so it cannot
- * participate in SSR/hydration mismatches. */
-function todayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 /** Column setup + drag/drop wiring for the Kanban view. */
 export default function KanbanView({
   detail,
+  date,
   waitlist,
   breakdowns,
   setExpandedKanbanJob,
@@ -165,11 +162,11 @@ export default function KanbanView({
         if (sourceKey === targetKey) return;
         try {
           const body: Record<string, unknown> = { id: jobId, timeSlot: targetKey };
-          // Timed slots + Returns are today-scoped in the UI — pin jobDate so
-          // moved cards land on today's board, not their original date.
+          // Timed slots + Returns are scoped to the board being viewed — pin
+          // jobDate to THAT date so a card dropped on tomorrow's board lands
+          // on tomorrow, not today (previous behavior hardcoded today).
           if (targetKey === '0930' || targetKey === '1130' || targetKey === '1330' || targetKey === 'RETURNS') {
-            // Computed inside async event handler — never runs during SSR/hydration.
-            body.jobDate = todayIsoDate();
+            body.jobDate = date;
           }
           const res = await fetch('/api/detailing', {
             method: 'PATCH',
