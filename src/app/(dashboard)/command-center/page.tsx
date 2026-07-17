@@ -67,6 +67,7 @@ function CommandCenterPageInner() {
   const [addingSlot, setAddingSlot] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [createModalSlot, setCreateModalSlot] = useState<string | undefined>(undefined);
+  const [createModalJobType, setCreateModalJobType] = useState<string | undefined>(undefined);
   const [needsYouFilter, setNeedsYouFilter] = useState<NeedsYouCategory | null>(null);
 
   const queryParams = new URLSearchParams({
@@ -170,30 +171,38 @@ function CommandCenterPageInner() {
 
   return (
     <div className="page-container-fluid space-y-3 animate-fade-in">
+      {/* Planner header merged flush under the app top bar (negative top
+          margin swallows the dashboard main's padding — must stay the FIRST
+          in-flow child). SaveBar is a fixed pill, SlaBreachBanner renders
+          below the header when active. Scrolls with the page. */}
+      <div className="-mt-4 sm:-mt-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 space-y-3">
+        <PlannerHeader
+          date={date}
+          setDate={setDate}
+          pics={detail?.pics ?? []}
+          picFilter={picFilter}
+          setPicFilter={setPicFilter}
+          view={view}
+          setView={setViewPersist}
+          onAddJob={() => { setCreateModalSlot(undefined); setCreateModalJobType(undefined); setShowCreateModal(true); }}
+          onAddRecovery={() => { setCreateModalSlot(undefined); setCreateModalJobType('Recovery'); setShowCreateModal(true); }}
+          onAddNonRecovery={() => { setCreateModalSlot(undefined); setCreateModalJobType('Non-Recovery'); setShowCreateModal(true); }}
+        />
+
+        {summary && (
+          <SummaryStrip
+            summary={summary}
+            detail={detail}
+            waitlistCount={waitlistCount}
+            breakdownCount={breakdownCount}
+            isSaving={saving}
+            onBreakdownClick={jumpToBreakdowns}
+          />
+        )}
+      </div>
+
       <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
       <SlaBreachBanner />
-
-      <PlannerHeader
-        date={date}
-        setDate={setDate}
-        pics={detail?.pics ?? []}
-        picFilter={picFilter}
-        setPicFilter={setPicFilter}
-        view={view}
-        setView={setViewPersist}
-        onAddJob={() => { setCreateModalSlot(undefined); setShowCreateModal(true); }}
-      />
-
-      {summary && (
-        <SummaryStrip
-          summary={summary}
-          detail={detail}
-          waitlistCount={waitlistCount}
-          breakdownCount={breakdownCount}
-          isSaving={saving}
-          onBreakdownClick={jumpToBreakdowns}
-        />
-      )}
 
       {detail && (
         <NeedsYouStrip
@@ -256,6 +265,7 @@ function CommandCenterPageInner() {
       {view === 'kanban' && detail && (
         <KanbanView
           detail={detail}
+          date={date}
           waitlist={waitlistData?.data ?? []}
           breakdowns={(breakdownsData?.data ?? []) as Parameters<typeof KanbanView>[0]['breakdowns']}
           setExpandedKanbanJob={setExpandedKanbanJob}
@@ -466,8 +476,10 @@ function CommandCenterPageInner() {
           date={date}
           pics={detail?.pics ?? []}
           initialSlot={createModalSlot}
-          onClose={() => { setShowCreateModal(false); setCreateModalSlot(undefined); }}
-          onCreated={() => { setShowCreateModal(false); setCreateModalSlot(undefined); queryClient.invalidateQueries({ queryKey: ['detailing'] }); }}
+          initialJobType={createModalJobType}
+          urgencyFlow={Boolean(createModalJobType)}
+          onClose={() => { setShowCreateModal(false); setCreateModalSlot(undefined); setCreateModalJobType(undefined); }}
+          onCreated={() => { setShowCreateModal(false); setCreateModalSlot(undefined); setCreateModalJobType(undefined); queryClient.invalidateQueries({ queryKey: ['detailing'] }); }}
         />
       )}
     </div>

@@ -317,6 +317,7 @@ export default function SlotTablePanel({
                                   legacyScope={s(j.jobScope)}
                                   onSave={handleSave}
                                   onSendJob={(pair) => setSendTarget({ job: j, timeSlot: sm.key, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — ') })}
+                                  onReadyToReturn={() => handleSave(j.id, 'status', 'READY_RETURN')}
                                 />
                               </FieldRow>
                             </div>
@@ -381,7 +382,7 @@ export default function SlotTablePanel({
                     <th className="label-th hidden p-3 text-left lg:table-cell">Job Scope</th>
                     <th className="label-th hidden p-3 text-left xl:table-cell">Address</th>
                     <th className="label-th hidden w-20 p-3 text-left lg:table-cell">Job Time</th>
-                    <th className="label-th p-3 text-left">PIC</th>
+                    <th className="label-th p-3 text-left">CCE</th>
                     <th className="label-th hidden p-3 text-left lg:table-cell">Repl. Vehicle</th>
                     <th className="label-th w-24 p-3 text-left">Status</th>
                     <th className="label-th w-8 p-3 text-right">
@@ -593,9 +594,11 @@ export default function SlotTablePanel({
                                 </div>
 
                                 {/* Two-column card layout */}
-                                <div className="grid gap-4 lg:grid-cols-2">
+                                {/* Left card wider (3/5) so the Workshop rows fit Assign to CCR +
+                                    Ready to Return; Vehicle & Notes narrows to 2/5. */}
+                                <div className="grid gap-4 lg:grid-cols-5">
                                   {/* Left: Job Details */}
-                                  <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                                  <div className="rounded-lg border border-neutral-200 overflow-hidden lg:col-span-3">
                                     <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
                                       <h4 className="text-xs font-semibold text-charcoal">Job Details</h4>
                                     </div>
@@ -625,6 +628,7 @@ export default function SlotTablePanel({
                                             legacyScope={s(j.jobScope)}
                                             onSave={handleSave}
                                             onSendJob={(pair) => setSendTarget({ job: j, timeSlot: sm.key, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — ') })}
+                                  onReadyToReturn={() => handleSave(j.id, 'status', 'READY_RETURN')}
                                           />
                                         </div>
                                       </div>
@@ -633,7 +637,7 @@ export default function SlotTablePanel({
                                   </div>
 
                                   {/* Right: Vehicle & Notes */}
-                                  <div className="rounded-lg border border-neutral-200 overflow-hidden">
+                                  <div className="rounded-lg border border-neutral-200 overflow-hidden lg:col-span-2">
                                     <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
                                       <h4 className="text-xs font-semibold text-charcoal">Vehicle & Notes</h4>
                                     </div>
@@ -731,10 +735,10 @@ export default function SlotTablePanel({
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={() => handleSave(j.id, 'status', 'COMPLETED')}
+                                        onClick={() => handleSave(j.id, 'status', 'READY_RETURN')}
                                         disabled={j.status === 'COMPLETED'}
                                         className="interactive inline-flex h-6 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
-                                        title="Vehicle returned — job completes and moves to Job Completed"
+                                        title="Vehicle ready to return — moves to the Ready To Return Vehicles section"
                                         aria-label={`Return vehicle ${s(j.vehicleNumber) || ''} (${sm.label})`}
                                       >
                                         Return Vehicle

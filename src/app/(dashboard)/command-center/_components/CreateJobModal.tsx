@@ -1,7 +1,9 @@
 'use client';
 
+import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
+import DispatchModal from '@/components/fleet/DispatchModal';
 import { SLOT_META, STATUS_OPTIONS } from '../_lib/constants';
 import { useCurrentUserName } from '../_lib/useCurrentUserName';
 
@@ -11,30 +13,80 @@ interface CreateJobModalProps {
   onClose: () => void;
   onCreated: () => void;
   initialSlot?: string;
+  /** Preset for the Job Type field (Recovery / Non-Recovery quick-add buttons). */
+  initialJobType?: string;
+  /** Recovery / Non-Recovery flow: hide the Schedule section — after the form,
+   *  the URGENT / NON-URGENT picker decides slot (urgent → nearest slot,
+   *  non-urgent → Wait List). */
+  urgencyFlow?: boolean;
+}
+
+/** Nearest assignable detailing slot by wall clock — matches server cutoffs. */
+function pickUrgentSlot(now: Date = new Date()): string {
+  const mins = now.getHours() * 60 + now.getMinutes();
+  if (mins < 11 * 60) return '0930';
+  if (mins < 14 * 60) return '1130';
+  if (mins < 15 * 60) return '1330';
+  return 'WAITLIST';
 }
 
 // Hoisted: static asterisk used to mark required form fields.
 const REQ_MARK = <span className="text-red-500" aria-hidden="true">*</span>;
 
+/** Fleet servicing/compliance snapshot shown beside the form after plate lookup. */
+interface FleetInfo {
+  intervalMonths: string | null;
+  intervalKm: string | null;
+  nextServicingDate: string | null;
+  dueMonth: string | null;
+  dueYear: string | null;
+  ltaOpenDate: string | null;
+  ltaDueDate: string | null;
+  vepInstall: string | null;
+  obuNumber: string | null;
+}
+
+/** Render an ISO-ish date as en-SG, pass anything else through untouched. */
+function fmtMaybeDate(v: string | null): string {
+  if (!v) return '—';
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return v;
+  return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-[10px] font-semibold uppercase tracking-label text-neutral-400">{label}</p>
+      <p className="mt-0.5 text-xs font-semibold text-charcoal">{value}</p>
+    </div>
+  );
+}
+
 /** Full-form modal for adding a detailing job, used by the toolbar Add Job button. */
 // react-doctor-disable-next-line react-doctor/no-giant-component -- cohesive job-creation modal; all fields share form/submit state and validation
-export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, initialSlot }: CreateJobModalProps) {
+export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, initialSlot, initialJobType, urgencyFlow = false }: CreateJobModalProps) {
+  useLockBodyScroll();
   const currentUserName = useCurrentUserName();
   const [form, setForm] = useState<Record<string, string>>({
+    ...(initialJobType ? { jobType: initialJobType } : {}),
     timeSlot: initialSlot || '0930',
     status: 'PENDING',
     date,
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [pickingUrgency, setPickingUrgency] = useState(false);
   const backdropRef = useRef<HTMLDivElement>(null);
 
-  // Job PIC is read-only and auto-assigned from the logged-in user, so it is
-  // derived at render rather than copied into form state via an effect.
-  const jobPic = currentUserName;
+  // CCE (job PIC): the vehicle's Fleet CCE wins (filled by the plate lookup
+  // into form.jobPic); the logged-in user is the fallback for plates without
+  // a fleet record.
+  const jobPic = form.jobPic?.trim() || currentUserName;
 
   const set = (key: string, val: string) => setForm((f) => ({ ...f, [key]: val }));
   const [lookupState, setLookupState] = useState<'idle' | 'loading' | 'hit' | 'miss'>('idle');
+  const [fleetInfo, setFleetInfo] = useState<FleetInfo | null>(null);
 
   // Fleet autofill: on leaving the plate field, pull the vehicle's fleet
   // record and populate empty fields (never clobbers what the user typed).
@@ -45,12 +97,14 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
     try {
       const res = await fetch(`/api/detailing/vehicle-lookup?plate=${encodeURIComponent(plate)}`);
       const json = await res.json();
-      if (!res.ok || !json.success || !json.data) { setLookupState('miss'); return; }
-      const d = json.data as { vehicleModel: string | null; company: string | null };
+      if (!res.ok || !json.success || !json.data) { setLookupState('miss'); setFleetInfo(null); return; }
+      const d = json.data as { vehicleModel: string | null; company: string | null; cce: string | null } & FleetInfo;
+      setFleetInfo(d);
       setForm((f) => ({
         ...f,
         ...(d.vehicleModel && !f.vehicleModel?.trim() ? { vehicleModel: d.vehicleModel } : {}),
         ...(d.company && !f.company?.trim() ? { company: d.company } : {}),
+        ...(d.cce ? { jobPic: d.cce } : {}),
       }));
       setLookupState('hit');
     } catch {
@@ -69,20 +123,16 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
   const requiredReady =
     Boolean(form.vehicleNumber?.trim()) &&
     Boolean(form.jobScope?.trim()) &&
-    Boolean(form.date?.trim()) &&
-    Boolean(form.timeSlot?.trim());
+    (urgencyFlow || (Boolean(form.date?.trim()) && Boolean(form.timeSlot?.trim())));
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!form.vehicleNumber) { setError('Vehicle number required'); return; }
-    if (!form.jobScope) { setError('Job scope required'); return; }
+  async function createJob(overrides: Record<string, string> = {}) {
     setSubmitting(true);
     setError('');
     try {
       // Preserve original payload contract — form.date wins, parent `date`
       // prop is the fallback for older call sites. jobPic is only included
       // once the current user's name has resolved (matches prior behavior).
-      const payload = { ...form, ...(jobPic ? { jobPic } : {}), date: form.date || date };
+      const payload = { ...form, ...(jobPic ? { jobPic } : {}), date: form.date || date, ...overrides };
       const res = await fetch('/api/detailing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -91,10 +141,31 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
       if (!res.ok) { const d = await res.json(); throw new Error(d.error || 'Failed'); }
       onCreated();
     } catch (err) {
+      setPickingUrgency(false);
       setError(err instanceof Error ? err.message : 'Failed');
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.vehicleNumber) { setError('Vehicle number required'); return; }
+    if (!form.jobScope) { setError('Job scope required'); return; }
+    if (urgencyFlow) {
+      // Placement is decided by the urgency picker, not the form.
+      setPickingUrgency(true);
+      return;
+    }
+    await createJob();
+  }
+
+  function handleUrgencyPick(urgency: 'URGENT' | 'NON_URGENT') {
+    const today = new Date().toISOString().slice(0, 10);
+    void createJob({
+      timeSlot: urgency === 'URGENT' ? pickUrgentSlot() : 'WAITLIST',
+      date: today,
+    });
   }
 
   const headerDate = new Date(((form.date || date) + 'T00:00:00')).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
@@ -102,7 +173,7 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
   return (
     <div
       ref={backdropRef}
-      className="fixed inset-0 z-50 flex items-end sm:items-start justify-center bg-black/40 sm:pt-16 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 sm:p-4"
       onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
@@ -112,7 +183,7 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
       aria-modal="true"
       aria-label="Add new detailing job"
     >
-      <div className="w-full max-w-2xl bg-white shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden">
+      <div className={`w-full ${fleetInfo ? 'max-w-4xl' : 'max-w-2xl'} bg-white shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden`}>
         {/* Mobile bottom-sheet grabber */}
         <div className="sm:hidden flex justify-center pt-2 pb-1 shrink-0">
           <span className="block h-1 w-10 rounded-full bg-neutral-300" />
@@ -141,7 +212,9 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
           className="flex flex-col min-h-0 flex-1"
         >
           {/* Scrollable body — sections scroll, sticky footer stays visible */}
-          <div className="max-h-[80dvh] overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 space-y-4 bg-[#FAF8F5]">
+          <div className="max-h-[80dvh] overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 bg-[#FAF8F5]">
+          <div className="flex items-start gap-4">
+          <div className="min-w-0 flex-1 space-y-4">
 
             {/* ── Vehicle ── */}
             <section className={cardCls} aria-labelledby="sec-vehicle">
@@ -265,7 +338,9 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
               </div>
             </section>
 
-            {/* ── Schedule ── */}
+            {/* ── Schedule — hidden in the Recovery/Non-Recovery flow: the
+                URGENT / NON-URGENT picker decides placement instead. ── */}
+            {!urgencyFlow && (
             <section className={cardCls} aria-labelledby="sec-schedule">
               <p className="crm-caption">Section</p>
               <h3 id="sec-schedule" className="crm-heading mt-1">Schedule</h3>
@@ -297,6 +372,7 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
                 </div>
               </div>
             </section>
+            )}
 
             {/* ── Assignment ── */}
             <section className={cardCls} aria-labelledby="sec-assignment">
@@ -304,13 +380,13 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
               <h3 id="sec-assignment" className="crm-heading mt-1">Assignment</h3>
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <div>
-                  <label className={labelCls} htmlFor="cj-jobPic">Job PIC</label>
+                  <label className={labelCls} htmlFor="cj-jobPic">CCE</label>
                   <input
                     id="cj-jobPic"
                     value={jobPic}
                     readOnly
                     className={`${inputCls} bg-neutral-50 text-neutral-600`}
-                    placeholder="Auto-assigned from login"
+                    placeholder="From Fleet CCE · falls back to your login"
                   />
                 </div>
                 <div>
@@ -331,6 +407,37 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
           </div>
 
+          {/* Fleet servicing & compliance snapshot — read-only, appears once
+              the plate lookup finds a fleet record. */}
+          {fleetInfo && (
+            <aside className="sticky top-0 hidden w-56 shrink-0 md:block">
+              <div className={cardCls}>
+                <p className="crm-caption">Fleet Record</p>
+                <h3 className="crm-heading mt-1">{form.vehicleNumber}</h3>
+                <div className="mt-4 space-y-3">
+                  <InfoRow
+                    label="Interval"
+                    value={[
+                      fleetInfo.intervalMonths ? `${fleetInfo.intervalMonths} mth` : null,
+                      fleetInfo.intervalKm ? `${fleetInfo.intervalKm} km` : null,
+                    ].filter(Boolean).join(' / ') || '—'}
+                  />
+                  <InfoRow label="Next SVC" value={fmtMaybeDate(fleetInfo.nextServicingDate)} />
+                  <InfoRow
+                    label="Due Month"
+                    value={[fleetInfo.dueMonth, fleetInfo.dueYear].filter(Boolean).join(' ') || '—'}
+                  />
+                  <InfoRow label="LTA Open" value={fmtMaybeDate(fleetInfo.ltaOpenDate)} />
+                  <InfoRow label="LTA Due" value={fmtMaybeDate(fleetInfo.ltaDueDate)} />
+                  <InfoRow label="VEP Install" value={fleetInfo.vepInstall || '—'} />
+                  <InfoRow label="OBU Number" value={fleetInfo.obuNumber || '—'} />
+                </div>
+              </div>
+            </aside>
+          )}
+          </div>
+          </div>
+
           {/* Sticky footer — sibling of scroll container, stays pinned */}
           <div className="sticky bottom-0 border-t border-[#E8E0D8] bg-white px-5 py-3 flex justify-end gap-2 z-10">
             <Button type="button" variant="command" onClick={onClose}>Cancel</Button>
@@ -340,11 +447,22 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
               disabled={submitting || !requiredReady}
               loading={submitting}
             >
-              {submitting ? 'Creating…' : 'Create job'}
+              {submitting ? 'Creating…' : urgencyFlow ? 'Continue' : 'Create job'}
             </Button>
           </div>
         </form>
       </div>
+
+      {/* Urgency picker — Recovery/Non-Recovery flow step 2. Urgent → nearest
+          slot (server bumps to Wait List when full); Non-urgent → Wait List. */}
+      {pickingUrgency && (
+        <DispatchModal
+          vehicleNumber={form.vehicleNumber || ''}
+          flowLabel={initialJobType || 'Non-Recovery'}
+          onClose={() => setPickingUrgency(false)}
+          onSelect={handleUrgencyPick}
+        />
+      )}
     </div>
   );
 }

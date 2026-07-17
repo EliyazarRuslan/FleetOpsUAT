@@ -16,9 +16,12 @@ interface Props {
   legacyWorkshop: string;
   legacyScope: string;
   onSave: (id: string, key: string, value: string) => void;
-  /** When provided, each filled row gets a "Send Job" button so the CCE can
-   *  dispatch that workshop visit to a CCR/SRT. */
+  /** When provided, each filled row gets an "Assign to CCR" button so the CCE
+   *  can dispatch that workshop visit to a CCR/SRT. */
   onSendJob?: (pair: WorkshopScopePair) => void;
+  /** When provided, each filled row gets a "Ready to Return" button — sends
+   *  the collect-back leg for that workshop visit to a CCR/SRT. */
+  onReadyToReturn?: (pair: WorkshopScopePair) => void;
 }
 
 const MAX_PAIRS = 10;
@@ -48,7 +51,7 @@ function normalizePairs(raw: Props['pairs']): WorkshopScopePair[] {
  * workshop_scopes JSON on commit (the API mirrors the legacy single-value
  * columns for the table/exports).
  */
-export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, legacyScope, onSave, onSendJob }: Props) {
+export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, legacyScope, onSave, onSendJob, onReadyToReturn }: Props) {
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft seeded once from props; server state refreshes remount via key
   const [rows, setRows] = useState<WorkshopScopePair[]>(() => {
     const initial = normalizePairs(pairs);
@@ -118,6 +121,17 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
               className="interactive inline-flex h-8 shrink-0 items-center rounded-md bg-[var(--color-primary)] px-2.5 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)]"
             >
               Assign to CCR
+            </button>
+          )}
+          {onReadyToReturn && (r.workshop.trim() || r.scope.trim()) && (
+            <button
+              type="button"
+              onClick={() => onReadyToReturn(r)}
+              title="Vehicle ready — send the collect-back job to a CCR"
+              aria-label={`Send ready-to-return for workshop entry ${i + 1} to a CCR`}
+              className="interactive inline-flex h-8 shrink-0 items-center rounded-md bg-[var(--color-charcoal)] px-2.5 text-[10px] font-extrabold uppercase tracking-label text-white hover:bg-neutral-700"
+            >
+              Ready to Return
             </button>
           )}
         </div>

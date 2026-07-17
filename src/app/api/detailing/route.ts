@@ -26,9 +26,10 @@ export async function GET(request: NextRequest) {
     const req = pool.request();
     req.input('date', sql.VarChar(10), date);
 
-    // Command Center hides jobs already marked COMPLETED —
-    // they move to the "Job Completed" module (/job-completed).
-    const conditions = ['job_date = @date', "(status IS NULL OR status <> 'COMPLETED')"];
+    // Command Center hides jobs marked COMPLETED (they move to the
+    // "Job Completed" module) and READY_RETURN (they sit in the planner's
+    // Ready To Return Vehicles section instead of a slot panel).
+    const conditions = ['job_date = @date', "(status IS NULL OR status NOT IN ('COMPLETED', 'READY_RETURN'))"];
     let pi = 0;
     if (pic) { req.input(`pic${pi}`, sql.VarChar(100), `%${pic}%`); conditions.push(`job_pic LIKE @pic${pi}`); pi++; }
     if (search) { req.input(`q${pi}`, sql.VarChar(100), `%${search}%`); conditions.push(`(vehicle_number LIKE @q${pi} OR company LIKE @q${pi} OR job_scope LIKE @q${pi} OR username LIKE @q${pi})`); }
@@ -87,9 +88,9 @@ export async function GET(request: NextRequest) {
       .query(`
         SELECT TOP 100 id, time_slot, vehicle_number, vehicle_model, company, username,
                job_scope, send_to_workshop, workshop_scopes, job_pic, replacement_vehicle,
-               completed_by, attended_by, updated_at
+               completed_by, attended_by, updated_at, status
         FROM fc_detailing_jobs
-        WHERE job_date = @date AND status = 'COMPLETED'
+        WHERE job_date = @date AND status IN ('COMPLETED', 'READY_RETURN')
         ORDER BY updated_at DESC
       `);
     const returned = returnedResult.recordset.map((r: Record<string, unknown>) => ({
@@ -106,6 +107,7 @@ export async function GET(request: NextRequest) {
       replacementVehicle: r.replacement_vehicle,
       completedBy: r.completed_by ?? r.attended_by ?? null,
       completedAt: r.updated_at,
+      status: r.status,
     }));
 
     // Get day summary

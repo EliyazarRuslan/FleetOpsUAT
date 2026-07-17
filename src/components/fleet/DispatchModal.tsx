@@ -6,14 +6,16 @@ interface Props {
   vehicleNumber: string;
   onClose: () => void;
   onSelect: (urgency: 'URGENT' | 'NON_URGENT') => void;
+  /** Eyebrow flow name — defaults to the fleet Non-Recovery dispatch. */
+  flowLabel?: string;
 }
 
-export default function DispatchModal({ vehicleNumber, onClose, onSelect }: Props) {
+export default function DispatchModal({ vehicleNumber, onClose, onSelect, flowLabel = 'Non-Recovery' }: Props) {
   return (
     <Dialog isOpen onClose={onClose} variant="modal" size="sm" ariaLabelledBy="dispatch-modal-title">
       <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-gb-dark)] px-5 py-4 text-white">
         <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-          Dispatch · Non-Recovery
+          Dispatch · {flowLabel}
         </p>
         <h2 id="dispatch-modal-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
           {vehicleNumber}

@@ -54,6 +54,8 @@ export interface ReturnedJob {
   replacementVehicle: string | null;
   completedBy: string | null;
   completedAt: string | null;
+  /** 'READY_RETURN' (flagged ready at the workshop) or 'COMPLETED' (returned). */
+  status: string | null;
 }
 
 export interface DetailingResponse {
