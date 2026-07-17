@@ -8,7 +8,7 @@ import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
-import { useMobileAuth } from '@/lib/mobile/auth';
+import { useMobileAuth } from '@/lib/mobile/auth-context';
 import type { OpenRentalVehicle } from '@/lib/mobile/types';
 
 function buildFormUrl(

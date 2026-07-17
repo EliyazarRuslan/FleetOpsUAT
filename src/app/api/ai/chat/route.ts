@@ -92,7 +92,7 @@ Provide concise, actionable insights. Use numbers and data when possible. Format
 
     // Anthropic separates the system prompt from the turn list — fold any
     // client-sent system messages into it and keep only user/assistant turns.
-    const extraSystem = messages.filter((m) => m.role === 'system').map((m) => m.content);
+    const extraSystem = messages.flatMap((m) => (m.role === 'system' ? [m.content] : []));
     const turns = messages
       .filter((m): m is { role: 'user' | 'assistant'; content: string } => m.role !== 'system')
       .map((m) => ({ role: m.role, content: m.content }));

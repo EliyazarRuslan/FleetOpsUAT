@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useMobileAuth } from '@/lib/mobile/auth';
+import { useMobileAuth } from '@/lib/mobile/auth-context';
 import Spinner from '@/components/ui/spinner';
 
 /** `/m` entry — route to the app or to login based on session. */

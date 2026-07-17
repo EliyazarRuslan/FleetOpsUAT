@@ -7,7 +7,7 @@ import MobileHeader from '@/components/mobile/MobileHeader';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
-import { useMobileAuth } from '@/lib/mobile/auth';
+import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { cn } from '@/lib/utils';
 import {
   STATUS_TONE,

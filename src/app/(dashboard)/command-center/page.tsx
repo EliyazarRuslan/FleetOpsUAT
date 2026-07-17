@@ -24,6 +24,7 @@ import PlannerHeader from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
 import SlotTablePanel from './_components/SlotTablePanel';
 import KanbanView from './_components/KanbanView';
+import ReturnVehiclesSection from './_components/ReturnVehiclesSection';
 import CreateJobModal from './_components/CreateJobModal';
 import BreakdownJobsSection from './_components/BreakdownJobsSection';
 
@@ -36,7 +37,7 @@ function CommandCenterPageInner() {
   const searchParams = useSearchParams();
   // TODO: refactor to useReducer (15 useState — large dashboard with mixed modal/view/filter/dnd concerns)
   const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
-  const [sendTarget, setSendTarget] = useState<{ job: DetailingJob; timeSlot: string } | null>(null);
+  const [sendTarget, setSendTarget] = useState<{ job: DetailingJob; timeSlot: string; scope?: string } | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<{ job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [expandedKanbanJob, setExpandedKanbanJob] = useState<JobExpandData | null>(null);
@@ -66,6 +67,7 @@ function CommandCenterPageInner() {
   const [addingSlot, setAddingSlot] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [createModalSlot, setCreateModalSlot] = useState<string | undefined>(undefined);
+  const [createModalJobType, setCreateModalJobType] = useState<string | undefined>(undefined);
   const [needsYouFilter, setNeedsYouFilter] = useState<NeedsYouCategory | null>(null);
 
   const queryParams = new URLSearchParams({
@@ -85,15 +87,6 @@ function CommandCenterPageInner() {
     staleTime: 5_000,
   });
 
-  const { data: runnersData } = useQuery<{ success: boolean; data: { id: number; name: string; phone?: string | null }[] }>({
-    queryKey: ['pickup-runners'],
-    queryFn: async () => {
-      const res = await fetch('/api/settings/pickup-runners');
-      return res.json();
-    },
-    staleTime: 60_000,
-  });
-  const runners = runnersData?.data?.map((r) => r.name) ?? [];
 
   // Wait List — date-less; holds rows across days until promoted.
   const { data: waitlistData } = useQuery<{ success: boolean; data: WaitlistJob[] }>({
@@ -138,6 +131,7 @@ function CommandCenterPageInner() {
   // Buffer field edits locally (shown optimistically) and persist on Save.
   const { stage: handleSave, save, discard, isDirty, count, saving } = useStagedEdits({
     queryKey: ['detailing'],
+    silentSuccess: true,
     patchRow: async (id, fields) => {
       const res = await fetch('/api/detailing', {
         method: 'PATCH',
@@ -177,30 +171,38 @@ function CommandCenterPageInner() {
 
   return (
     <div className="page-container-fluid space-y-3 animate-fade-in">
+      {/* Planner header merged flush under the app top bar (negative top
+          margin swallows the dashboard main's padding — must stay the FIRST
+          in-flow child). SaveBar is a fixed pill, SlaBreachBanner renders
+          below the header when active. Scrolls with the page. */}
+      <div className="-mt-4 sm:-mt-6 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 space-y-3">
+        <PlannerHeader
+          date={date}
+          setDate={setDate}
+          pics={detail?.pics ?? []}
+          picFilter={picFilter}
+          setPicFilter={setPicFilter}
+          view={view}
+          setView={setViewPersist}
+          onAddJob={() => { setCreateModalSlot(undefined); setCreateModalJobType(undefined); setShowCreateModal(true); }}
+          onAddRecovery={() => { setCreateModalSlot(undefined); setCreateModalJobType('Recovery'); setShowCreateModal(true); }}
+          onAddNonRecovery={() => { setCreateModalSlot(undefined); setCreateModalJobType('Non-Recovery'); setShowCreateModal(true); }}
+        />
+
+        {summary && (
+          <SummaryStrip
+            summary={summary}
+            detail={detail}
+            waitlistCount={waitlistCount}
+            breakdownCount={breakdownCount}
+            isSaving={saving}
+            onBreakdownClick={jumpToBreakdowns}
+          />
+        )}
+      </div>
+
       <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
       <SlaBreachBanner />
-
-      <PlannerHeader
-        date={date}
-        setDate={setDate}
-        pics={detail?.pics ?? []}
-        picFilter={picFilter}
-        setPicFilter={setPicFilter}
-        view={view}
-        setView={setViewPersist}
-        onAddJob={() => { setCreateModalSlot(undefined); setShowCreateModal(true); }}
-      />
-
-      {summary && (
-        <SummaryStrip
-          summary={summary}
-          detail={detail}
-          waitlistCount={waitlistCount}
-          breakdownCount={breakdownCount}
-          isSaving={saving}
-          onBreakdownClick={jumpToBreakdowns}
-        />
-      )}
 
       {detail && (
         <NeedsYouStrip
@@ -263,6 +265,7 @@ function CommandCenterPageInner() {
       {view === 'kanban' && detail && (
         <KanbanView
           detail={detail}
+          date={date}
           waitlist={waitlistData?.data ?? []}
           breakdowns={(breakdownsData?.data ?? []) as Parameters<typeof KanbanView>[0]['breakdowns']}
           setExpandedKanbanJob={setExpandedKanbanJob}
@@ -305,13 +308,17 @@ function CommandCenterPageInner() {
           setCreateModalSlot={setCreateModalSlot}
           setShowCreateModal={setShowCreateModal}
           needsYouFilter={needsYouFilter}
-          runners={runners}
           handleSave={handleSave}
           setSendTarget={setSendTarget}
           setConfirmRevoke={setConfirmRevoke}
           invalidateDetailing={invalidateDetailing}
         />
       ))}
+
+      {/* ── RETURN VEHICLES — today's completed returns ── */}
+      {view === 'table' && detail && (
+        <ReturnVehiclesSection jobs={detail.returned ?? []} handleSave={handleSave} />
+      )}
 
       {/* ── BACKLOG: WAIT LIST / RENTAL (inline above Breakdown Jobs) ── */}
       {view === 'table' && detail && (
@@ -424,7 +431,7 @@ function CommandCenterPageInner() {
       })()}
 
       {sendTarget && (() => {
-        const { job: sj, timeSlot: ts } = sendTarget;
+        const { job: sj, timeSlot: ts, scope } = sendTarget;
         const slotLabel = TIMED_SLOT_META.find((m) => m.key === ts)?.label ?? ts;
         return (
           <SendToRunnerModal
@@ -435,7 +442,7 @@ function CommandCenterPageInner() {
             defaultTimeSlot={slotLabel}
             defaultAddress={sj.address}
             company={sj.company}
-            jobScope={sj.jobScope}
+            jobScope={scope ?? sj.jobScope}
             onClose={() => setSendTarget(null)}
           />
         );
@@ -488,8 +495,10 @@ function CommandCenterPageInner() {
           date={date}
           pics={detail?.pics ?? []}
           initialSlot={createModalSlot}
-          onClose={() => { setShowCreateModal(false); setCreateModalSlot(undefined); }}
-          onCreated={() => { setShowCreateModal(false); setCreateModalSlot(undefined); queryClient.invalidateQueries({ queryKey: ['detailing'] }); }}
+          initialJobType={createModalJobType}
+          urgencyFlow={Boolean(createModalJobType)}
+          onClose={() => { setShowCreateModal(false); setCreateModalSlot(undefined); setCreateModalJobType(undefined); }}
+          onCreated={() => { setShowCreateModal(false); setCreateModalSlot(undefined); setCreateModalJobType(undefined); queryClient.invalidateQueries({ queryKey: ['detailing'] }); }}
         />
       )}
     </div>

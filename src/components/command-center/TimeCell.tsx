@@ -1,0 +1,69 @@
+'use client';
+
+import { useState } from 'react';
+
+export interface TimeCellProps {
+  value: string;
+  jobId: string;
+  field: string;
+  onSave: (id: string, key: string, val: string) => void;
+}
+
+/** Loose parse of legacy free-text times ("0930hrs", "9.30am", "09:30") into HH:MM for the picker. */
+function toHHMM(raw: string): string {
+  const v = raw.trim();
+  if (/^\d{2}:\d{2}$/.test(v)) return v;
+  const m = v.match(/^(\d{1,2})[:.]?(\d{2})?\s*(am|pm|hrs?)?/i);
+  if (!m || !m[1]) return '';
+  let h = Number(m[1]);
+  const min = m[2] ? Number(m[2]) : 0;
+  const suffix = (m[3] ?? '').toLowerCase();
+  if (suffix === 'pm' && h < 12) h += 12;
+  if (suffix === 'am' && h === 12) h = 0;
+  if (h > 23 || min > 59) return '';
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+/**
+ * TimeCell — inline time-only editor for Command Center slot tables. Mirrors
+ * EditCell's click-to-edit affordance but swaps the free-text input for a
+ * native time picker; commits HH:MM on change/blur, Escape cancels. Legacy
+ * free-text values ("0930hrs - 1000hrs") still display until re-picked.
+ */
+export default function TimeCell({ value, jobId, field, onSave }: TimeCellProps) {
+  // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
+  const [editing, setEditing] = useState(false);
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        aria-label={`Edit ${field}`}
+        className="interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs tabular-nums hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200"
+        onClick={() => setEditing(true)}
+        title="Click to pick a time"
+      >
+        {value || <span className="text-neutral-300">-</span>}
+      </button>
+    );
+  }
+
+  return (
+    <input
+      ref={(el) => { el?.focus(); }}
+      type="time"
+      aria-label={`Edit ${field}`}
+      defaultValue={toHHMM(value)}
+      onBlur={(e) => {
+        const v = e.target.value;
+        if (v && v !== value) onSave(jobId, field, v);
+        setEditing(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        if (e.key === 'Escape') setEditing(false);
+      }}
+      className="rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+    />
+  );
+}

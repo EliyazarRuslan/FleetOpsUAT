@@ -1,5 +1,6 @@
 'use client';
 
+import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
@@ -255,6 +256,7 @@ function CandidateList({
 }
 
 export default function AssignReplacementModal({ sourceVehicleNumber, onClose, onAssigned }: Props) {
+  useLockBodyScroll();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<SourceTab>('pool');
@@ -413,7 +415,7 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose, o
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-16 pb-8 animate-fade-in sm:pt-20"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-fade-in"
       onClick={onClose}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
@@ -424,7 +426,7 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose, o
       aria-labelledby="assign-replacement-title"
     >
       <div
-        className="w-full max-w-2xl overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
+        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-2xl rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
         role="document"
@@ -457,7 +459,7 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose, o
           </p>
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto">
+        <div className="max-h-[60vh] overflow-y-auto overscroll-contain">
           <CandidateList
             rows={rows}
             loading={activeLoading}

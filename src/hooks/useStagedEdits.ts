@@ -38,6 +38,9 @@ interface UseStagedEditsParams {
   applyOptimistic: (old: unknown, id: string, field: string, value: string) => unknown;
   /** Noun used in the success toast, e.g. 'change' → "Saved 3 changes". */
   entityLabel?: string;
+  /** Suppress the success toast (autosave surfaces where it becomes noise).
+   *  Failure toasts always show. */
+  silentSuccess?: boolean;
 }
 
 export interface StagedEditsApi {
@@ -65,6 +68,7 @@ export function useStagedEdits({
   patchRow,
   applyOptimistic,
   entityLabel = 'change',
+  silentSuccess = false,
 }: UseStagedEditsParams): StagedEditsApi {
   const queryClient = useQueryClient();
   const [edits, setEdits] = useState<StagedEdits>({});
@@ -137,15 +141,17 @@ export function useStagedEdits({
     });
 
     if (failed.length === 0) {
-      const n = entries.reduce((acc, [, fields]) => acc + Object.keys(fields).length, 0);
-      toast.success(`Saved ${n} ${entityLabel}${n === 1 ? '' : 's'}`);
+      if (!silentSuccess) {
+        const n = entries.reduce((acc, [, fields]) => acc + Object.keys(fields).length, 0);
+        toast.success(`Saved ${n} ${entityLabel}${n === 1 ? '' : 's'}`);
+      }
       queryClient.invalidateQueries({ queryKey });
     } else {
       // Don't invalidate — that would refetch server state and wipe the
       // still-pending optimistic edits for the failed rows.
       toast.error(`Failed to save ${failed.length} row${failed.length === 1 ? '' : 's'} — still pending`);
     }
-  }, [edits, patchRow, queryClient, queryKey, entityLabel]);
+  }, [edits, patchRow, queryClient, queryKey, entityLabel, silentSuccess]);
 
   // Keep the ref pointing at the newest save closure (fresh `edits` snapshot).
   useEffect(() => {

@@ -98,5 +98,6 @@ export const FIELD_MODULES: { module: string; label: string; fields: { key: stri
   { module: 'detailing', label: 'Command Center', fields: [
     { key: 'jobPic', label: 'Job PIC' }, { key: 'status', label: 'Status' }, { key: 'jobScope', label: 'Job Scope' },
     { key: 'remarks', label: 'Remarks' }, { key: 'jobDate', label: 'Reschedule Date' }, { key: 'timeSlot', label: 'Time Slot' },
+    { key: 'workshopScopes', label: 'Workshop & Scope' },
   ]},
 ];

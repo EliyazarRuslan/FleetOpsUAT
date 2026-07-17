@@ -1,5 +1,6 @@
 'use client';
 
+import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -49,6 +50,7 @@ export default function SendToBreakdownRunnerModal({
   severity,
   onClose,
 }: Props) {
+  useLockBodyScroll();
   // react-doctor-disable-next-line react-doctor/prefer-useReducer -- modal form with independent slices (runner fields, link, UI flags); reducer would not improve cohesion
   const [runnerName, setRunnerName] = useState<string>('');
   const [runnerPhone, setRunnerPhone] = useState<string>('');
@@ -156,7 +158,7 @@ export default function SendToBreakdownRunnerModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-16 pb-8 animate-fade-in backdrop-blur-sm sm:pt-24"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-fade-in backdrop-blur-sm"
       onClick={() => (submitting ? undefined : onClose())}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !submitting) onClose();
@@ -167,7 +169,7 @@ export default function SendToBreakdownRunnerModal({
       aria-labelledby="send-breakdown-runner-title"
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
+        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
         role="document"

@@ -69,7 +69,7 @@ export default function NeedsYouStrip({
         Needs you
       </span>
 
-      {chip('no-pic', noPic, noPic === 1 ? 'job without PIC' : 'jobs without PIC')}
+      {chip('no-pic', noPic, noPic === 1 ? 'job without CCE' : 'jobs without CCE')}
       {chip('no-pickup', noPickup, noPickup === 1 ? 'pickup unassigned' : 'pickups unassigned')}
       {chip(
         'no-replacement',

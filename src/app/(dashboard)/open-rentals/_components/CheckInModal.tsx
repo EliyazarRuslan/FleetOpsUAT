@@ -5,7 +5,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
-import RentalEventForm, { useRentalEventForm } from './RentalEventForm';
+import RentalEventForm from './RentalEventForm';
+import { useRentalEventForm } from './rentalEventForm.shared';
 import { buildRentalPayload } from './rentalEventForm.shared';
 import MovementHistory from './MovementHistory';
 

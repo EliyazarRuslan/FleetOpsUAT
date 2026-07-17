@@ -26,9 +26,10 @@ export async function GET(request: NextRequest) {
     const req = pool.request();
     req.input('date', sql.VarChar(10), date);
 
-    // Command Center hides jobs already marked COMPLETED —
-    // they move to the "Job Completed" module (/job-completed).
-    const conditions = ['job_date = @date', "(status IS NULL OR status <> 'COMPLETED')"];
+    // Command Center hides jobs marked COMPLETED (they move to the
+    // "Job Completed" module) and READY_RETURN (they sit in the planner's
+    // Ready To Return Vehicles section instead of a slot panel).
+    const conditions = ['job_date = @date', "(status IS NULL OR status NOT IN ('COMPLETED', 'READY_RETURN'))"];
     let pi = 0;
     if (pic) { req.input(`pic${pi}`, sql.VarChar(100), `%${pic}%`); conditions.push(`job_pic LIKE @pic${pi}`); pi++; }
     if (search) { req.input(`q${pi}`, sql.VarChar(100), `%${search}%`); conditions.push(`(vehicle_number LIKE @q${pi} OR company LIKE @q${pi} OR job_scope LIKE @q${pi} OR username LIKE @q${pi})`); }
@@ -66,6 +67,7 @@ export async function GET(request: NextRequest) {
         replacementDecision: r.replacement_decision ?? null,
         backToBack: r.back_to_back, company: r.company, address: r.address,
         jobTime: r.job_time, jobScope: r.job_scope, sendToWorkshop: r.send_to_workshop,
+        workshopScopes: parseWorkshopScopes(r.workshop_scopes) ?? [],
         pickUpBy: r.pick_up_by, retBy: r.ret_by, remarks: r.remarks,
         photoUrls: parsePhotoUrls(r.photo_urls),
         attendedBy: r.attended_by ?? null,
@@ -78,6 +80,35 @@ export async function GET(request: NextRequest) {
         latestJobRef: r.latest_job_ref ?? null,
       });
     }
+
+    // Return Vehicles — jobs completed for this date (hidden from the slot
+    // panels above; surfaced in their own section so returns stay visible).
+    const returnedResult = await pool.request()
+      .input('date', sql.VarChar(10), date)
+      .query(`
+        SELECT TOP 100 id, time_slot, vehicle_number, vehicle_model, company, username,
+               job_scope, send_to_workshop, workshop_scopes, job_pic, replacement_vehicle,
+               completed_by, attended_by, updated_at, status
+        FROM fc_detailing_jobs
+        WHERE job_date = @date AND status IN ('COMPLETED', 'READY_RETURN')
+        ORDER BY updated_at DESC
+      `);
+    const returned = returnedResult.recordset.map((r: Record<string, unknown>) => ({
+      id: r.id,
+      timeSlot: r.time_slot,
+      vehicleNumber: r.vehicle_number,
+      vehicleModel: r.vehicle_model,
+      company: r.company,
+      username: r.username,
+      jobScope: r.job_scope,
+      sendToWorkshop: r.send_to_workshop,
+      workshopScopes: parseWorkshopScopes(r.workshop_scopes) ?? [],
+      jobPic: r.job_pic,
+      replacementVehicle: r.replacement_vehicle,
+      completedBy: r.completed_by ?? r.attended_by ?? null,
+      completedAt: r.updated_at,
+      status: r.status,
+    }));
 
     // Get day summary
     const summaryResult = await pool.request()
@@ -99,7 +130,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: { date, slots, summary, pics },
+      data: { date, slots, summary, pics, returned },
     });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
@@ -117,7 +148,29 @@ const EDITABLE_FIELDS: Record<string, string> = {
   remarks: 'remarks', rplVehLocation: 'rpl_veh_location', userEmail: 'user_email',
   detailId: 'detail_id', jobTiming: 'job_timing', status: 'status',
   jobDate: 'job_date', timeSlot: 'time_slot', taskStatus: 'task_status',
+  workshopScopes: 'workshop_scopes',
 };
+
+/** Parse + validate the Workshop/Job Scope pairs JSON. Returns the normalized
+ *  array, or null when the payload is invalid. */
+function parseWorkshopScopes(raw: unknown): { workshop: string; scope: string }[] | null {
+  if (raw == null || raw === '') return [];
+  let parsed: unknown;
+  try {
+    parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed) || parsed.length > 10) return null;
+  const pairs: { workshop: string; scope: string }[] = [];
+  for (const p of parsed) {
+    if (typeof p !== 'object' || p === null) return null;
+    const workshop = String((p as Record<string, unknown>).workshop ?? '').trim().slice(0, 255);
+    const scope = String((p as Record<string, unknown>).scope ?? '').trim().slice(0, 500);
+    if (workshop || scope) pairs.push({ workshop, scope });
+  }
+  return pairs;
+}
 
 export async function PATCH(request: NextRequest) {
   try {
@@ -135,6 +188,16 @@ export async function PATCH(request: NextRequest) {
     const hasReplacementDecision = Object.prototype.hasOwnProperty.call(rawFields, 'replacementDecision');
     const replacementDecisionVal = hasReplacementDecision ? rawFields.replacementDecision : undefined;
     delete rawFields.replacementDecision;
+
+    // Only three states are valid: '' / null (undecided), 'NONE' (no replacement
+    // needed), 'NEEDED' (replacement needed, awaiting assign). Reject anything else.
+    if (hasReplacementDecision) {
+      const rd = replacementDecisionVal;
+      const validDecision = rd == null || rd === '' || rd === 'NONE' || rd === 'NEEDED';
+      if (!validDecision) {
+        return NextResponse.json({ success: false, error: 'Invalid replacement decision' }, { status: 400 });
+      }
+    }
 
     // Filter fields by role permissions
     const { allowed: fields, denied } = await filterEditableFields(rolesOf(user), 'detailing', rawFields, EDITABLE_FIELDS);
@@ -172,6 +235,38 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    // replacement_vehicle must be a real plate (or empty to clear). Yes/No
+    // flag words from the old sheet used to sneak in here and made the UI
+    // treat the job as "assigned", hiding the Assign button.
+    if ('replacementVehicle' in fields && fields.replacementVehicle != null) {
+      const rv = String(fields.replacementVehicle).trim().toUpperCase();
+      const PLACEHOLDERS = new Set(['YES', 'NO', 'Y', 'N', 'NA', 'N/A', 'NIL', '-', 'TBC', 'TBA']);
+      if (rv !== '' && (PLACEHOLDERS.has(rv) || !/\d/.test(rv))) {
+        return NextResponse.json(
+          { success: false, error: 'Replacement vehicle must be a real plate number (or leave empty). Use the Assign button to pick from the pool.' },
+          { status: 400 },
+        );
+      }
+      fields.replacementVehicle = rv;
+    }
+
+    // Workshop + Job Scope pairs: validate JSON and mirror into the legacy
+    // single-value columns (first workshop; scopes joined) so the table
+    // summary column, exports, and older consumers keep working.
+    if ('workshopScopes' in fields) {
+      const pairs = parseWorkshopScopes(fields.workshopScopes);
+      if (pairs === null) {
+        return NextResponse.json({ success: false, error: 'Invalid workshop/job-scope entries' }, { status: 400 });
+      }
+      fields.workshopScopes = pairs.length ? JSON.stringify(pairs) : '';
+      if (!('sendToWorkshop' in fields)) {
+        fields.sendToWorkshop = pairs.flatMap((p) => (p.workshop ? [p.workshop] : [])).join(' · ');
+      }
+      if (!('jobScope' in fields)) {
+        fields.jobScope = pairs.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · ');
+      }
+    }
+
     const req = pool.request();
     req.input('id', sql.VarChar(100), id);
 
@@ -185,7 +280,8 @@ export async function PATCH(request: NextRequest) {
       req.input(p, sql.NVarChar, value == null ? null : String(value));
     }
 
-    // Replacement decision: 'NONE' = no replacement needed; '' / null = clear (back to pending).
+    // Replacement decision: 'NONE' = no replacement needed; 'NEEDED' = replacement
+    // needed, awaiting assign; '' / null = clear (back to pending/undecided).
     if (hasReplacementDecision && decisionAllowed) {
       const p = `p${pi++}`;
       setClauses.push(`replacement_decision = @${p}`);

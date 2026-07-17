@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useMobileAuth } from '@/lib/mobile/auth';
+import { useMobileAuth } from '@/lib/mobile/auth-context';
 import BottomNav from '@/components/mobile/BottomNav';
 import OfflineBanner from '@/components/mobile/OfflineBanner';
 import ServiceWorkerRegister from '@/components/mobile/ServiceWorkerRegister';

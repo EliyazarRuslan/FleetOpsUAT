@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useMobileAuth } from '@/lib/mobile/auth';
+import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { setMobileToken } from '@/lib/mobile/client';
 import type { LoginResponse } from '@/lib/mobile/types';
 import Spinner from '@/components/ui/spinner';

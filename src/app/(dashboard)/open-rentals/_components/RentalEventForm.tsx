@@ -1,13 +1,11 @@
 'use client';
 
-import { useState } from 'react';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
 import {
   FUEL_LEVELS,
   VOUCHER_TYPES,
-  EMPTY_FORM,
   type FuelLevel,
   type VoucherType,
   type ChecklistState,
@@ -137,9 +135,3 @@ export default function RentalEventForm({ value, onChange, disabled }: RentalEve
   );
 }
 
-/** Form state controller hook — keeps the modal bodies tiny. */
-export function useRentalEventForm() {
-  const [value, setValue] = useState<RentalEventFormValue>(EMPTY_FORM);
-  const reset = () => setValue(EMPTY_FORM);
-  return { value, setValue, reset };
-}

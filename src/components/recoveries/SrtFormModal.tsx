@@ -1,5 +1,6 @@
 'use client';
 
+import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -47,6 +48,7 @@ export default function SrtFormModal({
   onClose,
   onSendRunnerLink,
 }: SrtFormModalProps) {
+  useLockBodyScroll();
   const [state, setState] = useState<BreakdownFormState>(INITIAL_BREAKDOWN_STATE);
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [seeded, setSeeded] = useState(false);
@@ -153,7 +155,7 @@ export default function SrtFormModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/50 px-4 pt-10 pb-8 animate-fade-in backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-fade-in backdrop-blur-sm"
       onClick={() => (saving ? undefined : onClose())}
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires toast.success/error (z-[70] portal) on save that a top-layer native <dialog> shown via showModal() would occlude; keeps backdrop-click close, the Escape-disabled-while-saving useEffectEvent handler, animate-fade-in/scale-in, and z-[60] overlay stacking per the documented Dialog primitive rationale
       role="dialog"
@@ -161,7 +163,7 @@ export default function SrtFormModal({
       aria-labelledby="srt-form-title"
     >
       <div
-        className="w-full max-w-2xl overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
+        className="max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-2xl rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
         onClick={(e) => e.stopPropagation()}
         role="document"
       >

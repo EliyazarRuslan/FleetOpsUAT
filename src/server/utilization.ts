@@ -235,9 +235,9 @@ export async function buildUtilizationReport(product?: string): Promise<Utilizat
   // FleetOps overlay plates that never appear in the (unscoped) MX universe —
   // surfaced as data-quality flags, never silently added to any count.
   const allMxPlates = new Set(mxFleet.map((v) => v.plate));
-  const unknownPlates = [...foOverlay.entries()]
-    .filter(([plate]) => !allMxPlates.has(plate))
-    .map(([plate, fo]) => ({ plate, covers: fo.covers }));
+  const unknownPlates = [...foOverlay.entries()].flatMap(([plate, fo]) =>
+    allMxPlates.has(plate) ? [] : [{ plate, covers: fo.covers }],
+  );
 
   const emptyGroup = (subgroup: string, prod: string): UtilizationGroup => ({
     subgroup, product: prod, total: 0, mxHired: 0, foReplacement: 0, foShortTerm: 0,

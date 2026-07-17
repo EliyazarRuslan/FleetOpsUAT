@@ -1,5 +1,6 @@
 'use client';
 
+import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export default function RunnerRevokeModal({ state, revoking, onClose, onConfirm }: Props) {
+  useLockBodyScroll(Boolean(state));
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted || !state) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
 
@@ -74,13 +76,13 @@ export default function RunnerRevokeModal({ state, revoking, onClose, onConfirm 
         onClick={() => (revoking ? undefined : onClose())}
         disabled={revoking}
       />
-      <div className="pointer-events-none fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto px-4 pt-16 pb-8 sm:pt-24">
+      <div className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center p-4">
         <div
           // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- hand-managed createPortal with a separate backdrop button + z-[60] stacking, close guarded during async revoke; a native <dialog> in the top layer would change stacking against concurrent z-index layers; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
           role="dialog"
           aria-modal="true"
           aria-label="Revoke runner link"
-          className="pointer-events-auto w-full max-w-md overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-2xl"
+          className="pointer-events-auto max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-white shadow-2xl"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
