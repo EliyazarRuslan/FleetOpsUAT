@@ -7,6 +7,7 @@ import { initSocketServer } from './src/server/socket';
 import { runFleetListingImport } from './src/server/imports/fleetListingImport';
 import { runEscalationSweep } from './src/server/workflow/escalation';
 import { writeUtilizationSnapshot } from './src/server/utilization';
+import { runCarryForwardSweep } from './src/server/detailing/carryForward';
 
 initSocketServer();
 console.log('[server] Socket.io server started');
@@ -137,5 +138,47 @@ if (utilizationCron.toLowerCase() === 'off' || utilizationCron === '') {
   );
   console.log(
     `[server] Utilization snapshot cron scheduled: "${utilizationCron}" (${process.env.UTILIZATION_CRON_TZ ?? 'Asia/Singapore'})`,
+  );
+}
+
+// Nightly carry-forward: untouched detailing jobs (PENDING, unattended,
+// timed slots) roll to the next working day (skips Sundays +
+// fc_public_holidays), leaving a move-trail row for ghosts/journey.
+// Override with CARRY_FORWARD_CRON; set to off to disable.
+const carryCron = (process.env.CARRY_FORWARD_CRON ?? '0 20 * * *').trim();
+
+if (carryCron.toLowerCase() === 'off' || carryCron === '') {
+  console.log('[server] Carry-forward cron disabled (CARRY_FORWARD_CRON=off)');
+} else if (!cron.validate(carryCron)) {
+  console.warn(
+    `[server] CARRY_FORWARD_CRON value "${carryCron}" is not a valid cron expression — carry-forward disabled`,
+  );
+} else {
+  cron.schedule(
+    carryCron,
+    async () => {
+      const t0 = Date.now();
+      console.log('[carry-forward-cron] tick — rolling untouched jobs to the next working day…');
+      try {
+        const res = await runCarryForwardSweep();
+        console.log(
+          `[carry-forward-cron] scanned ${res.scanned} • carried ${res.carried}${res.toDate ? ` → ${res.toDate}` : ''}${res.errors.length ? ` • errors ${res.errors.length}` : ''} in ${Date.now() - t0}ms`,
+        );
+        if (res.errors.length) console.error(`[carry-forward-cron] errors: ${res.errors.join('; ')}`);
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        if (/fc_detailing_job_moves|fc_public_holidays/i.test(message) && /invalid object/i.test(message)) {
+          console.error('[carry-forward-cron] tables missing — run scripts/add-job-carry-forward.ts');
+        } else {
+          console.error('[carry-forward-cron] failed:', e);
+        }
+      }
+    },
+    {
+      timezone: process.env.CARRY_FORWARD_CRON_TZ ?? 'Asia/Singapore',
+    },
+  );
+  console.log(
+    `[server] Carry-forward cron scheduled: "${carryCron}" (${process.env.CARRY_FORWARD_CRON_TZ ?? 'Asia/Singapore'})`,
   );
 }

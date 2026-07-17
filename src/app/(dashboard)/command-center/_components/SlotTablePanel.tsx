@@ -10,7 +10,7 @@ import AttachmentGrid from '@/components/command-center/AttachmentGrid';
 import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
 import { jobMatchesNeedsYou, type NeedsYouCategory } from '@/components/command-center/needsYou';
 
-import type { DetailingJob } from '../_lib/types';
+import type { DetailingJob, GhostJob } from '../_lib/types';
 import {
   SLOT_META,
   STATUS_OPTIONS,
@@ -23,6 +23,7 @@ import {
 } from '../_lib/constants';
 import TimeCell from '@/components/command-center/TimeCell';
 import WorkshopScopeEditor from './WorkshopScopeEditor';
+import JobJourneyTimeline from './JobJourneyTimeline';
 import PicCell from './PicCell';
 import FieldRow from './FieldRow';
 import NewJobForm from './NewJobForm';
@@ -38,6 +39,8 @@ interface SlotTablePanelProps {
   slotIndex: number;
   date: string;
   jobs: DetailingJob[];
+  /** Carried-forward tombstones whose ORIGINAL slot is this panel. */
+  ghosts?: GhostJob[];
   detail: { pics: string[] } | undefined;
   isLoading: boolean;
   isError: boolean;
@@ -70,6 +73,7 @@ export default function SlotTablePanel({
   slotIndex,
   date,
   jobs,
+  ghosts = [],
   detail,
   isLoading,
   isError,
@@ -139,7 +143,7 @@ export default function SlotTablePanel({
                 {isFetching ? 'Retrying…' : 'Retry'}
               </button>
             </div>
-          ) : jobs.length === 0 && addingSlot !== sm.key ? (
+          ) : jobs.length === 0 && ghosts.length === 0 && addingSlot !== sm.key ? (
             <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white px-4 py-6 text-center text-sm italic text-neutral-400">
               No jobs in this slot. Click + to add
               <button type="button" onClick={() => setAddingSlot(sm.key)} className="ml-2 not-italic text-charcoal font-semibold hover:underline">+ Add</button>
@@ -423,6 +427,16 @@ export default function SlotTablePanel({
                                 {s(j.vehicleModel) && (
                                   <span className="block max-w-[120px] truncate text-xs text-neutral-400" title={s(j.vehicleModel)}>
                                     {s(j.vehicleModel)}
+                                  </span>
+                                )}
+                                {(j.carriedCount ?? 0) > 0 && (
+                                  <span
+                                    className={`mt-0.5 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-label ${
+                                      (j.carriedCount ?? 0) >= 2 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
+                                    }`}
+                                    title={`Not taken since ${j.carriedFromDate ?? 'its original day'} — carried forward ${j.carriedCount} time${(j.carriedCount ?? 0) > 1 ? 's' : ''}`}
+                                  >
+                                    Carried · Day {(j.carriedCount ?? 0) + 1}
                                   </span>
                                 )}
                               </span>
@@ -749,6 +763,17 @@ export default function SlotTablePanel({
                                     <RunnerTimeline jobId={j.id} />
                                   </div>
                                 </div>
+
+                                {/* Job Journey — full movement history: created,
+                                    carried-forward hops, reschedules, return. */}
+                                <div className="mt-4 rounded-lg border border-neutral-200 overflow-hidden">
+                                  <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
+                                    <h4 className="text-xs font-semibold text-charcoal">Job Journey</h4>
+                                  </div>
+                                  <div className="px-4 py-3">
+                                    <JobJourneyTimeline jobId={j.id} />
+                                  </div>
+                                </div>
                               </div>
                             </td>
                           </tr>
@@ -756,6 +781,33 @@ export default function SlotTablePanel({
                       </Fragment>
                     );
                   })}
+                  {/* Ghost rows — jobs that sat here but were carried forward.
+                      Read-only tombstones so the day's history stays truthful. */}
+                  {ghosts.map((g) => (
+                    <tr key={`ghost-${g.id}`} className="bg-neutral-50/70 text-neutral-400">
+                      <td className="px-3 py-2">
+                        <span className="flex items-center gap-1.5 opacity-70">
+                          <svg className="size-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5-5 5M6 7l5 5-5 5" /></svg>
+                          <span className="min-w-0 leading-tight">
+                            <span className="block text-sm font-semibold line-through decoration-neutral-300">{s(g.vehicleNumber) || '—'}</span>
+                            {s(g.vehicleModel) && <span className="block max-w-[120px] truncate text-xs">{s(g.vehicleModel)}</span>}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="max-w-[180px] truncate px-3 py-2 italic">{s(g.company) || '—'}</td>
+                      <td className="hidden px-3 py-2 xl:table-cell">—</td>
+                      <td className="hidden max-w-[220px] whitespace-normal break-words px-3 py-2 italic lg:table-cell">{s(g.jobScope) || '—'}</td>
+                      <td className="hidden px-3 py-2 xl:table-cell">—</td>
+                      <td className="hidden px-3 py-2 lg:table-cell">—</td>
+                      <td className="px-3 py-2">{s(g.jobPic) || '—'}</td>
+                      <td className="hidden px-3 py-2 lg:table-cell">—</td>
+                      <td colSpan={2} className="px-3 py-2">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-label text-amber-700">
+                          Carried forward → {g.movedToDate ?? '—'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

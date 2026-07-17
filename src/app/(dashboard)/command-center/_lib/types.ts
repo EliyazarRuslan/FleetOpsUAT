@@ -35,6 +35,10 @@ export interface DetailingJob {
   taskStatus: string | null;
   activeRunnerCount?: number;
   latestJobRef?: string | null;
+  /** Times the job was auto-carried to a next working day (0 = never). */
+  carriedCount?: number;
+  /** Date the job was FIRST scheduled before any carry-forward (YYYY-MM-DD). */
+  carriedFromDate?: string | null;
   photoUrls?: string[];
   /** CCR/SRT who pressed Start on the mobile job (fc_detailing_jobs.attended_by). */
   attendedBy?: string | null;
@@ -58,6 +62,19 @@ export interface ReturnedJob {
   status: string | null;
 }
 
+/** Carried-forward tombstone — a job that WAS on this date's slot before the
+ *  nightly sweep rolled it onward. Rendered greyed in its original slot. */
+export interface GhostJob {
+  id: string;
+  slot: string | null;
+  movedToDate: string | null;
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+  company: string | null;
+  jobScope: string | null;
+  jobPic: string | null;
+}
+
 export interface DetailingResponse {
   success: boolean;
   data: {
@@ -66,6 +83,7 @@ export interface DetailingResponse {
     summary: { total: number; picCount: number; completed: number };
     pics: string[];
     returned?: ReturnedJob[];
+    ghosts?: GhostJob[];
   };
 }
 

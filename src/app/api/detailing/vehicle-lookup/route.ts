@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, sql } from '@/lib/db';
 
+/** Trim-or-null a raw DB value. */
+const s = (v: unknown): string | null => (v == null || String(v).trim() === '' ? null : String(v).trim());
+
 /**
  * GET /api/detailing/vehicle-lookup?plate=SNU8247B
  * Fleet-listing autofill for the Add New Job modal: model + company (and PIC
@@ -31,7 +34,6 @@ export async function GET(request: NextRequest) {
 
     if (!row) return NextResponse.json({ success: true, data: null });
 
-    const s = (v: unknown): string | null => (v == null || String(v).trim() === '' ? null : String(v).trim());
     const customerName = s(row.customer_name);
     const company = customerName && customerName.toUpperCase() !== 'IDLE' ? customerName : null;
     return NextResponse.json({

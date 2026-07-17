@@ -28,7 +28,7 @@ export default function NeedsYouStrip({
   activeFilter?: NeedsYouCategory | null;
   onFilter?: (cat: NeedsYouCategory | null) => void;
 }) {
-  const { noPic, noPickup, noReplacement, total } = computeNeedsYou(slots);
+  const { noPic, noPickup, noReplacement, carried, total } = computeNeedsYou(slots);
 
   if (total === 0) return null;
 
@@ -76,6 +76,7 @@ export default function NeedsYouStrip({
         noReplacement,
         noReplacement === 1 ? 'replacement pending' : 'replacements pending',
       )}
+      {chip('carried', carried, carried === 1 ? 'carried forward' : 'carried forward')}
 
       {activeFilter && (
         <button
