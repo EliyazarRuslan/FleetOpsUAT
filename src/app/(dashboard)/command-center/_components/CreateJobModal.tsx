@@ -151,9 +151,12 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
       // Preserve original payload contract — form.date wins, parent `date`
       // prop is the fallback for older call sites. jobPic is only included
       // once the current user's name has resolved (matches prior behavior).
-      const cleanPairs = scopePairs
-        .map((p) => ({ workshop: p.workshop.trim(), scope: p.scope.trim() }))
-        .filter((p) => p.workshop || p.scope);
+      const cleanPairs: { workshop: string; scope: string }[] = [];
+      for (const p of scopePairs) {
+        const workshop = p.workshop.trim();
+        const scope = p.scope.trim();
+        if (workshop || scope) cleanPairs.push({ workshop, scope });
+      }
       const payload = {
         ...form,
         ...(jobPic ? { jobPic } : {}),
