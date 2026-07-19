@@ -428,6 +428,22 @@ export async function POST(request: NextRequest) {
     const { date, timeSlot, ...fields } = body;
     if (!date || !timeSlot) return NextResponse.json({ success: false, error: 'date and timeSlot required' }, { status: 400 });
 
+    // Workshop + Job Scope pairs: validate JSON and mirror into the legacy
+    // single-value columns — same contract as PATCH.
+    if ('workshopScopes' in fields) {
+      const pairs = parseWorkshopScopes(fields.workshopScopes);
+      if (pairs === null) {
+        return NextResponse.json({ success: false, error: 'Invalid workshop/job-scope entries' }, { status: 400 });
+      }
+      fields.workshopScopes = pairs.length ? JSON.stringify(pairs) : '';
+      if (!('sendToWorkshop' in fields) || !fields.sendToWorkshop) {
+        fields.sendToWorkshop = pairs.flatMap((p) => (p.workshop ? [p.workshop] : [])).join(' · ');
+      }
+      if (!('jobScope' in fields) || !fields.jobScope) {
+        fields.jobScope = pairs.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · ');
+      }
+    }
+
     const pool = await getPool();
 
     // Duplicate-vehicle guard — one open detailing job per vehicle per day.

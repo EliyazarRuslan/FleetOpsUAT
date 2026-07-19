@@ -5,6 +5,12 @@ import { getReadPool, sql } from '@/lib/db';
 /** Trim-or-null a raw DB value. */
 const s = (v: unknown): string | null => (v == null || String(v).trim() === '' ? null : String(v).trim());
 
+/** Like `s`, but many legacy fleet cells store the literal text '#N/A' — treat that as null too. */
+const na = (v: unknown): string | null => {
+  const t = s(v);
+  return t && t.toUpperCase() === '#N/A' ? null : t;
+};
+
 /**
  * GET /api/detailing/vehicle-lookup?plate=SNU8247B
  * Fleet-listing autofill for the Add New Job modal: model + company (and PIC
@@ -26,7 +32,11 @@ export async function GET(request: NextRequest) {
         SELECT TOP 1 vehicle_no, model, customer_name, pic_contract, cce_customer,
                servicing_interval_months, servicing_interval_km, next_servicing_date,
                servicing_due_month, servicing_due_year, lta_open_date, lta_due_date,
-               vep_install, obu_number
+               vep_install, obu_number,
+               reg_date, avp_due_date, dps_fmp, workshop,
+               last_servicing_date, last_servicing_mileage, next_servicing_mileage,
+               servicing_app_booked, warranty_remarks, vehicle_recall, no_repl_clause,
+               recall_campaign, date_of_recall
         FROM fc_fleet_listing
         WHERE UPPER(LTRIM(RTRIM(vehicle_no))) = @p
       `);
@@ -54,6 +64,20 @@ export async function GET(request: NextRequest) {
         ltaDueDate: s(row.lta_due_date),
         vepInstall: s(row.vep_install),
         obuNumber: s(row.obu_number),
+        // Extended fleet record — legacy cells often hold '#N/A' text.
+        regDate: na(row.reg_date),
+        avpDueDate: na(row.avp_due_date),
+        dpsFmp: na(row.dps_fmp),
+        workshop: na(row.workshop),
+        lastServicingDate: na(row.last_servicing_date),
+        lastServicingMileage: na(row.last_servicing_mileage),
+        nextServicingMileage: na(row.next_servicing_mileage),
+        servicingAppBooked: na(row.servicing_app_booked),
+        warrantyRemarks: na(row.warranty_remarks),
+        vehicleRecall: na(row.vehicle_recall),
+        noReplClause: na(row.no_repl_clause),
+        recallCampaign: na(row.recall_campaign),
+        dateOfRecall: na(row.date_of_recall),
       },
     });
   } catch (error) {

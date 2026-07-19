@@ -19,6 +19,8 @@ import sql from 'mssql';
 const APPLY = process.argv.includes('--apply');
 const FILE = '/Users/eliyazar/Downloads/CCE fleet Listing.xlsx';
 const SHEET = 'Fleet Listing';
+// Separate sheet carrying recall_campaign / date_of_recall (populated after the main upsert).
+const SHEET_RECALL = 'Recall Campaign';
 
 function parseUrl(url: string): sql.config {
   const m = url.match(/^sqlserver:\/\/([^:]+):(\d+);(.+)$/)!;
@@ -143,6 +145,61 @@ const MAP: Array<{ header: string; db: string; coerce: Coerce }> = [
   { header: 'Fuel Type', db: 'fuel_type', coerce: clean },
 ];
 
+// ---- recall campaign sync -------------------------------------------------
+/**
+ * Read the "Recall Campaign" sheet → plate → { date_of_recall, recall_campaign }.
+ * VehicleNo normalized uppercase/trim; dates coerced like the main sheet; blanks/#N/A → null.
+ * First occurrence wins on duplicate plates.
+ */
+function readRecallMap(wb: XLSX.WorkBook): Map<string, { date_of_recall: string | null; recall_campaign: string | null }> {
+  const rows: unknown[][] = XLSX.utils.sheet_to_json(wb.Sheets[SHEET_RECALL], { header: 1, raw: true, defval: null });
+  const headers = (rows[0] as unknown[]).map((h) => String(h ?? '').trim());
+  const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+  const colIdx = new Map(headers.map((h, i) => [norm(h), i]));
+  const idxPlate = colIdx.get(norm('VehicleNo'));
+  const idxDate = colIdx.get(norm('Date of Recall'));
+  const idxDetail = colIdx.get(norm('Vehicle Recall Details'));
+  if (idxPlate == null || idxDate == null || idxDetail == null) {
+    throw new Error(`Recall sheet missing a header (VehicleNo/Date of Recall/Vehicle Recall Details)`);
+  }
+  const map = new Map<string, { date_of_recall: string | null; recall_campaign: string | null }>();
+  for (const r of rows.slice(1)) {
+    const plate = String(r?.[idxPlate] ?? '').trim().toUpperCase();
+    if (!plate || map.has(plate)) continue;
+    if (!/^[A-Z0-9-]+$/.test(plate)) continue;
+    map.set(plate, { date_of_recall: toDateText(r[idxDate]), recall_campaign: clean(r[idxDetail]) });
+  }
+  return map;
+}
+
+/**
+ * Push recall columns onto fc_fleet_listing. Matched plates get their values;
+ * every other row is cleared to NULL so stale recalls don't linger. `seen` is the
+ * set of live plates (= DB rows after the main upsert/delete). Dry-run only reports.
+ */
+async function syncRecall(pool: sql.ConnectionPool, wb: XLSX.WorkBook, seen: Set<string>) {
+  const recall = readRecallMap(wb);
+  const matched = [...recall.keys()].filter((p) => seen.has(p));
+  const unmatched = [...recall.keys()].filter((p) => !seen.has(p));
+  console.log(`\nrecall: sheet plates ${recall.size} | matched to fleet ${matched.length} | unmatched (skipped) ${unmatched.length}`);
+  if (unmatched.length) console.log('unmatched recall plates:', unmatched.join(', '));
+
+  if (!APPLY) return;
+
+  await pool.request().query(`UPDATE fc_fleet_listing SET recall_campaign = NULL, date_of_recall = NULL`);
+  let updated = 0;
+  for (const plate of matched) {
+    const v = recall.get(plate)!;
+    await pool.request()
+      .input('plate', sql.NVarChar(100), plate)
+      .input('recall_campaign', sql.NVarChar(sql.MAX), v.recall_campaign)
+      .input('date_of_recall', sql.NVarChar(50), v.date_of_recall)
+      .query(`UPDATE fc_fleet_listing SET recall_campaign=@recall_campaign, date_of_recall=@date_of_recall WHERE id=@plate`);
+    updated++;
+  }
+  console.log(`[apply] recall columns set on ${updated} rows, cleared on the rest.`);
+}
+
 async function run() {
   const wb = XLSX.readFile(FILE);
   const rows: unknown[][] = XLSX.utils.sheet_to_json(wb.Sheets[SHEET], { header: 1, raw: true, defval: null });
@@ -184,7 +241,7 @@ async function run() {
   if (inserts.length) console.log('new plates:', inserts.map((d) => d.plate).join(', '));
   if (stale.length) console.log('stale plates (will delete):', stale.join(', '));
 
-  if (!APPLY) { console.log('\nDRY RUN — re-run with --apply.'); await pool.close(); return; }
+  if (!APPLY) { await syncRecall(pool, wb, seen); console.log('\nDRY RUN — re-run with --apply.'); await pool.close(); return; }
 
   const dbCols = MAP.map((m) => m.db);
   const setClause = dbCols.map((c) => `${c}=@${c}`).join(', ');
@@ -219,6 +276,8 @@ async function run() {
 
   console.log(`\n[apply] upserted ${upserted} (planned update ${updates.length}, insert ${inserts.length}) | deleted ${deleted} stale rows.`);
   if (failures.length) { console.log(`FAILED ${failures.length} rows:`); failures.forEach((f) => console.log('  ' + f)); }
+
+  await syncRecall(pool, wb, seen);
   await pool.close();
 }
 
