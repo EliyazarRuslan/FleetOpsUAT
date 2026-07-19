@@ -9,6 +9,7 @@ import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
 import { pushDetailingAdded } from '@/server/events';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
+import { recordJobMove } from '@/server/detailing/carryForward';
 
 const SLOT_LIMITS: Record<string, number> = { '0930': 9, '1130': 9, '1330': 7 };
 
@@ -46,7 +47,15 @@ export async function GET(request: NextRequest) {
           SELECT TOP 1 job_ref FROM fc_runner_tokens t
           WHERE t.job_id = j.id AND t.job_ref IS NOT NULL
           ORDER BY t.created_at DESC
-        ) AS latest_job_ref
+        ) AS latest_job_ref,
+        ISNULL((
+          SELECT COUNT(*) FROM fc_detailing_job_moves m
+          WHERE m.job_id = j.id AND m.reason = 'CARRY_FORWARD'
+        ), 0) AS carried_count,
+        (
+          SELECT CONVERT(varchar(10), MIN(m.from_date), 23) FROM fc_detailing_job_moves m
+          WHERE m.job_id = j.id AND m.reason = 'CARRY_FORWARD'
+        ) AS carried_from_date
       FROM fc_detailing_jobs j
       WHERE ${conditions.join(' AND ')}
       ORDER BY
@@ -78,8 +87,34 @@ export async function GET(request: NextRequest) {
         taskStatus: r.task_status || '',
         activeRunnerCount: Number(r.active_runner_count ?? 0),
         latestJobRef: r.latest_job_ref ?? null,
+        carriedCount: Number(r.carried_count ?? 0),
+        carriedFromDate: r.carried_from_date ?? null,
       });
     }
+
+    // Ghost rows — jobs that were scheduled on THIS date but got carried
+    // forward. Shown greyed in their original slot so past boards stay
+    // truthful without double-counting capacity anywhere.
+    const ghostResult = await pool.request()
+      .input('date', sql.VarChar(10), date)
+      .query(`
+        SELECT m.job_id, m.from_slot, CONVERT(varchar(10), m.to_date, 23) AS to_date,
+               j.vehicle_number, j.vehicle_model, j.company, j.job_scope, j.job_pic
+        FROM fc_detailing_job_moves m
+        JOIN fc_detailing_jobs j ON j.id = m.job_id
+        WHERE m.from_date = @date AND m.reason = 'CARRY_FORWARD'
+        ORDER BY m.created_at
+      `);
+    const ghosts = ghostResult.recordset.map((r: Record<string, unknown>) => ({
+      id: r.job_id,
+      slot: r.from_slot,
+      movedToDate: r.to_date,
+      vehicleNumber: r.vehicle_number,
+      vehicleModel: r.vehicle_model,
+      company: r.company,
+      jobScope: r.job_scope,
+      jobPic: r.job_pic,
+    }));
 
     // Return Vehicles — jobs completed for this date (hidden from the slot
     // panels above; surfaced in their own section so returns stay visible).
@@ -130,7 +165,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: { date, slots, summary, pics, returned },
+      data: { date, slots, summary, pics, returned, ghosts },
     });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
@@ -306,7 +341,34 @@ export async function PATCH(request: NextRequest) {
       setClauses.push('completed_by = @completed_by');
     }
 
+    // Move trail: capture the pre-update schedule when a human changes the
+    // date or slot, so the Job Journey and past-day ghosts stay complete.
+    let preMove: { date: string; slot: string | null } | null = null;
+    if ('jobDate' in fields || 'timeSlot' in fields) {
+      const cur = await pool.request()
+        .input('mid', sql.VarChar(100), id)
+        .query('SELECT CONVERT(varchar(10), job_date, 23) AS d, time_slot FROM fc_detailing_jobs WHERE id = @mid');
+      const row = cur.recordset[0];
+      if (row) preMove = { date: row.d, slot: row.time_slot ?? null };
+    }
+
     await req.query(`UPDATE fc_detailing_jobs SET ${setClauses.join(', ')} WHERE id = @id`);
+
+    if (preMove) {
+      const toDate = 'jobDate' in fields ? String(fields.jobDate) : preMove.date;
+      const toSlot = 'timeSlot' in fields ? String(fields.timeSlot) : preMove.slot;
+      if (toDate !== preMove.date || toSlot !== preMove.slot) {
+        await recordJobMove(pool, {
+          jobId: id,
+          fromDate: preMove.date,
+          fromSlot: preMove.slot,
+          toDate,
+          toSlot,
+          reason: 'MANUAL',
+          movedBy: user.email,
+        });
+      }
+    }
 
     // Auto-geocode keyed-in address into fc_location_pings (fire-and-forget, never blocks the response).
     if (fields.address) void recordGeocodedPing({ text: String(fields.address), vehicle: fields.vehicleNumber ? String(fields.vehicleNumber) : null, jobId: id }).catch(() => {});
@@ -406,6 +468,22 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { date, timeSlot, ...fields } = body;
     if (!date || !timeSlot) return NextResponse.json({ success: false, error: 'date and timeSlot required' }, { status: 400 });
+
+    // Workshop + Job Scope pairs: validate JSON and mirror into the legacy
+    // single-value columns — same contract as PATCH.
+    if ('workshopScopes' in fields) {
+      const pairs = parseWorkshopScopes(fields.workshopScopes);
+      if (pairs === null) {
+        return NextResponse.json({ success: false, error: 'Invalid workshop/job-scope entries' }, { status: 400 });
+      }
+      fields.workshopScopes = pairs.length ? JSON.stringify(pairs) : '';
+      if (!('sendToWorkshop' in fields) || !fields.sendToWorkshop) {
+        fields.sendToWorkshop = pairs.flatMap((p) => (p.workshop ? [p.workshop] : [])).join(' · ');
+      }
+      if (!('jobScope' in fields) || !fields.jobScope) {
+        fields.jobScope = pairs.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · ');
+      }
+    }
 
     const pool = await getPool();
 

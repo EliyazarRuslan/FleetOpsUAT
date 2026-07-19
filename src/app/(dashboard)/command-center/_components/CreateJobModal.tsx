@@ -44,6 +44,21 @@ interface FleetInfo {
   ltaDueDate: string | null;
   vepInstall: string | null;
   obuNumber: string | null;
+  regDate: string | null;
+  avpDueDate: string | null;
+  dpsFmp: string | null;
+  workshop: string | null;
+  lastServicingDate: string | null;
+  lastServicingMileage: string | null;
+  nextServicingMileage: string | null;
+  servicingAppBooked: string | null;
+  warrantyRemarks: string | null;
+  vehicleRecall: string | null;
+  noReplClause: string | null;
+  recallCampaign: string | null;
+  dateOfRecall: string | null;
+  picContract: string | null;
+  company: string | null;
 }
 
 /** Render an ISO-ish date as en-SG, pass anything else through untouched. */
@@ -54,11 +69,11 @@ function fmtMaybeDate(v: string | null): string {
   return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
 }
 
-function InfoRow({ label, value }: { label: string; value: string }) {
+function InfoRow({ label, value, wrap = false }: { label: string; value: string; wrap?: boolean }) {
   return (
     <div>
       <p className="text-[10px] font-semibold uppercase tracking-label text-neutral-400">{label}</p>
-      <p className="mt-0.5 text-xs font-semibold text-charcoal">{value}</p>
+      <p className={`mt-0.5 text-xs font-semibold text-charcoal${wrap ? ' whitespace-pre-wrap break-words' : ''}`}>{value}</p>
     </div>
   );
 }
@@ -77,6 +92,9 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [pickingUrgency, setPickingUrgency] = useState(false);
+  // Workshop + Job Scope pairs — serialized to workshop_scopes on create; the
+  // API mirrors the legacy job_scope / send_to_workshop columns.
+  const [scopePairs, setScopePairs] = useState<{ workshop: string; scope: string }[]>([{ workshop: '', scope: '' }]);
   const backdropRef = useRef<HTMLDivElement>(null);
 
   // CCE (job PIC): the vehicle's Fleet CCE wins (filled by the plate lookup
@@ -120,9 +138,10 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
   // Submit gate — required fields must be non-empty before the primary
   // button enables. Keeps the happy path scannable without a ValidationMessage
   // primitive in this pass.
+  const hasScope = scopePairs.some((p) => p.scope.trim() || p.workshop.trim());
   const requiredReady =
     Boolean(form.vehicleNumber?.trim()) &&
-    Boolean(form.jobScope?.trim()) &&
+    hasScope &&
     (urgencyFlow || (Boolean(form.date?.trim()) && Boolean(form.timeSlot?.trim())));
 
   async function createJob(overrides: Record<string, string> = {}) {
@@ -132,7 +151,21 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
       // Preserve original payload contract — form.date wins, parent `date`
       // prop is the fallback for older call sites. jobPic is only included
       // once the current user's name has resolved (matches prior behavior).
-      const payload = { ...form, ...(jobPic ? { jobPic } : {}), date: form.date || date, ...overrides };
+      const cleanPairs = scopePairs
+        .map((p) => ({ workshop: p.workshop.trim(), scope: p.scope.trim() }))
+        .filter((p) => p.workshop || p.scope);
+      const payload = {
+        ...form,
+        ...(jobPic ? { jobPic } : {}),
+        workshopScopes: JSON.stringify(cleanPairs),
+        jobScope: cleanPairs.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · '),
+        // A hand-typed Send to Workshop wins over the pairs mirror.
+        sendToWorkshop: form.sendToWorkshop?.trim()
+          ? form.sendToWorkshop
+          : cleanPairs.flatMap((p) => (p.workshop ? [p.workshop] : [])).join(' · '),
+        date: form.date || date,
+        ...overrides,
+      };
       const res = await fetch('/api/detailing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -151,7 +184,7 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.vehicleNumber) { setError('Vehicle number required'); return; }
-    if (!form.jobScope) { setError('Job scope required'); return; }
+    if (!hasScope) { setError('Job scope required'); return; }
     if (urgencyFlow) {
       // Placement is decided by the urgency picker, not the form.
       setPickingUrgency(true);
@@ -320,16 +353,51 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
                   </select>
                 </div>
                 <div className="sm:col-span-2 lg:col-span-3">
-                  <label className={labelCls} htmlFor="cj-jobScope">Job Scope {reqMark}</label>
-                  <textarea
-                    id="cj-jobScope"
-                    value={form.jobScope || ''}
-                    onChange={(e) => set('jobScope', e.target.value)}
-                    rows={2}
-                    className={textareaCls}
-                    required
-                    aria-required="true"
-                  />
+                  <span className={labelCls}>Workshop &amp; Job Scope {reqMark}</span>
+                  <div className="space-y-1.5">
+                    {scopePairs.map((r, i) => (
+                      <div key={i} className="flex items-start gap-1.5"> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; submit reads live state, not keys */}
+                        <input
+                          aria-label={`Workshop ${i + 1}`}
+                          placeholder="Workshop"
+                          value={r.workshop}
+                          onChange={(e) => setScopePairs((prev) => prev.map((p, idx) => (idx === i ? { ...p, workshop: e.target.value } : p)))}
+                          className="h-9 w-36 shrink-0 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
+                        />
+                        <input
+                          aria-label={`Job scope ${i + 1}`}
+                          placeholder="Job scope"
+                          value={r.scope}
+                          onChange={(e) => setScopePairs((prev) => prev.map((p, idx) => (idx === i ? { ...p, scope: e.target.value } : p)))}
+                          className="h-9 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
+                        />
+                        {scopePairs.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setScopePairs((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== i) : prev))}
+                            title="Remove this workshop entry"
+                            aria-label={`Remove workshop entry ${i + 1}`}
+                            className="interactive mt-1.5 shrink-0 rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600"
+                          >
+                            <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setScopePairs((prev) => (prev.length >= 10 ? prev : [...prev, { workshop: '', scope: '' }]))}
+                      disabled={scopePairs.length >= 10}
+                      className="interactive inline-flex items-center gap-1 rounded-md border border-dashed border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-500 hover:border-charcoal hover:text-charcoal disabled:opacity-40"
+                    >
+                      <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                      </svg>
+                      Add workshop
+                    </button>
+                  </div>
                 </div>
                 <div className="sm:col-span-2 lg:col-span-3">
                   <label className={labelCls} htmlFor="cj-remarks">Remarks</label>
@@ -410,7 +478,7 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
           {/* Fleet servicing & compliance snapshot — read-only, appears once
               the plate lookup finds a fleet record. */}
           {fleetInfo && (
-            <aside className="sticky top-0 hidden w-56 shrink-0 md:block">
+            <aside className="sticky top-0 hidden max-h-[80dvh] w-56 shrink-0 self-start overflow-y-auto overscroll-contain md:block">
               <div className={cardCls}>
                 <p className="crm-caption">Fleet Record</p>
                 <h3 className="crm-heading mt-1">{form.vehicleNumber}</h3>
@@ -431,6 +499,21 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
                   <InfoRow label="LTA Due" value={fmtMaybeDate(fleetInfo.ltaDueDate)} />
                   <InfoRow label="VEP Install" value={fleetInfo.vepInstall || '—'} />
                   <InfoRow label="OBU Number" value={fleetInfo.obuNumber || '—'} />
+                  <InfoRow label="Reg Date" value={fmtMaybeDate(fleetInfo.regDate)} />
+                  <InfoRow label="AVP Due" value={fmtMaybeDate(fleetInfo.avpDueDate)} />
+                  <InfoRow label="DPS FMP" value={fleetInfo.dpsFmp || '—'} />
+                  <InfoRow label="Workshop" value={fleetInfo.workshop || '—'} wrap />
+                  <InfoRow label="Last SVC" value={fmtMaybeDate(fleetInfo.lastServicingDate)} />
+                  <InfoRow label="Last SVC KM" value={fleetInfo.lastServicingMileage || '—'} />
+                  <InfoRow label="Next SVC KM" value={fleetInfo.nextServicingMileage || '—'} />
+                  <InfoRow label="SVC App Booked" value={fleetInfo.servicingAppBooked || '—'} wrap />
+                  <InfoRow label="Customer" value={fleetInfo.company || '—'} wrap />
+                  <InfoRow label="PIC Contract" value={fleetInfo.picContract || '—'} wrap />
+                  <InfoRow label="No Repl Clause" value={fleetInfo.noReplClause || '—'} wrap />
+                  <InfoRow label="Warranty" value={fleetInfo.warrantyRemarks || '—'} wrap />
+                  <InfoRow label="Vehicle Recall" value={fleetInfo.vehicleRecall || '—'} wrap />
+                  <InfoRow label="Recall Campaign" value={fleetInfo.recallCampaign || '—'} wrap />
+                  <InfoRow label="Date of Recall" value={fmtMaybeDate(fleetInfo.dateOfRecall)} />
                 </div>
               </div>
             </aside>

@@ -294,6 +294,7 @@ function CommandCenterPageInner() {
           slotIndex={idx}
           date={date}
           jobs={detail?.slots[sm.key] ?? []}
+          ghosts={(detail?.ghosts ?? []).filter((g) => g.slot === sm.key)}
           detail={detail}
           isLoading={isLoading}
           isError={isError}
