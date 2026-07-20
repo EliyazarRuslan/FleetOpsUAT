@@ -63,8 +63,9 @@ const SOURCE_TABS: { key: SourceTab; label: string }[] = [
 interface Props {
   sourceVehicleNumber: string;
   onClose: () => void;
-  /** Called with the assigned plate after a successful assign (e.g. the SRT form fills its field). */
-  onAssigned?: (vehicle: string) => void;
+  /** Called with the assigned plate (plus model/location when known) after a
+   *  successful assign (e.g. the SRT form / Create Job form fill their fields). */
+  onAssigned?: (vehicle: string, details?: { makeModel: string | null; location: string | null }) => void;
 }
 
 interface ChainInfo {
@@ -404,7 +405,7 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose, o
 
   const handleAssign = (row: Candidate) => {
     const notify = () => {
-      if (row.vehicle) onAssigned?.(row.vehicle);
+      if (row.vehicle) onAssigned?.(row.vehicle, { makeModel: row.makeModel, location: row.location });
     };
     if (row.source === 'pool') {
       assignPoolMutation.mutate(String(row.assignId), { onSuccess: notify });
