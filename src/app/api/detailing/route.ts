@@ -428,6 +428,16 @@ export async function POST(request: NextRequest) {
     const { date, timeSlot, ...fields } = body;
     if (!date || !timeSlot) return NextResponse.json({ success: false, error: 'date and timeSlot required' }, { status: 400 });
 
+    // Replacement Yes/No decision from the create form — same contract as
+    // PATCH: 'NEEDED' (replacement needed, awaiting assign), 'NONE' (no
+    // replacement), '' / null / absent (undecided). Not an EDITABLE_FIELDS
+    // column, so pull it out before the generic field loop.
+    const replacementDecision = fields.replacementDecision;
+    delete fields.replacementDecision;
+    if (!(replacementDecision == null || replacementDecision === '' || replacementDecision === 'NONE' || replacementDecision === 'NEEDED')) {
+      return NextResponse.json({ success: false, error: 'Invalid replacement decision' }, { status: 400 });
+    }
+
     // Workshop + Job Scope pairs: validate JSON and mirror into the legacy
     // single-value columns — same contract as PATCH.
     if ('workshopScopes' in fields) {
@@ -516,6 +526,12 @@ export async function POST(request: NextRequest) {
       columns.push(col);
       values.push(`@${p}`);
       req.input(p, sql.NVarChar, String(value));
+    }
+
+    if (replacementDecision === 'NONE' || replacementDecision === 'NEEDED') {
+      columns.push('replacement_decision');
+      values.push('@rdec');
+      req.input('rdec', sql.NVarChar, replacementDecision);
     }
 
     await req.query(`INSERT INTO fc_detailing_jobs (${columns.join(', ')}) VALUES (${values.join(', ')})`);

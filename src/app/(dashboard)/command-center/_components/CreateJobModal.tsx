@@ -4,6 +4,7 @@ import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
 import DispatchModal from '@/components/fleet/DispatchModal';
+import AssignReplacementModal from './AssignReplacementModal';
 import { SLOT_META, STATUS_OPTIONS } from '../_lib/constants';
 import { useCurrentUserName } from '../_lib/useCurrentUserName';
 
@@ -105,6 +106,7 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
   const set = (key: string, val: string) => setForm((f) => ({ ...f, [key]: val }));
   const [lookupState, setLookupState] = useState<'idle' | 'loading' | 'hit' | 'miss'>('idle');
   const [fleetInfo, setFleetInfo] = useState<FleetInfo | null>(null);
+  const [assigningReplacement, setAssigningReplacement] = useState(false);
 
   // Fleet autofill: on leaving the plate field, pull the vehicle's fleet
   // record and populate empty fields (never clobbers what the user typed).
@@ -219,7 +221,7 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
       aria-modal="true"
       aria-label="Add new detailing job"
     >
-      <div className={`w-full ${fleetInfo ? 'max-w-4xl' : 'max-w-2xl'} bg-white shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden`}>
+      <div className={`w-full ${fleetInfo ? 'max-w-5xl' : 'max-w-2xl'} bg-white shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden`}>
         {/* Mobile bottom-sheet grabber */}
         <div className="sm:hidden flex justify-center pt-2 pb-1 shrink-0">
           <span className="block h-1 w-10 rounded-full bg-neutral-300" />
@@ -250,6 +252,24 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
           {/* Scrollable body — sections scroll, sticky footer stays visible */}
           <div className="max-h-[80dvh] overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 bg-[#FAF8F5]">
           <div className="flex items-start gap-4">
+
+          {/* Contract & Recall — key fleet-record facts in a left rail,
+              mirroring the servicing/compliance rail on the right. */}
+          {fleetInfo && (
+            <aside className="sticky top-0 hidden max-h-[80dvh] w-56 shrink-0 self-start overflow-y-auto overscroll-contain md:block">
+              <section className={cardCls} aria-labelledby="sec-contract-recall">
+                <p className="crm-caption">Fleet Record</p>
+                <h3 id="sec-contract-recall" className="crm-heading mt-1">Contract &amp; Recall</h3>
+                <div className="mt-4 space-y-3">
+                  <InfoRow label="Customer Name" value={fleetInfo.company || '—'} wrap />
+                  <InfoRow label="PIC Contract (Ops Remarks)" value={fleetInfo.picContract || '—'} wrap />
+                  <InfoRow label="Vehicle Recall" value={fleetInfo.vehicleRecall || '—'} wrap />
+                  <InfoRow label="No Repl/C&D/Termination Clause" value={fleetInfo.noReplClause || '—'} wrap />
+                </div>
+              </section>
+            </aside>
+          )}
+
           <div className="min-w-0 flex-1 space-y-4">
 
             {/* ── Vehicle ── */}
@@ -278,8 +298,63 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
                   <input id="cj-vehicleModel" value={form.vehicleModel || ''} onChange={(e) => set('vehicleModel', e.target.value)} className={inputCls} />
                 </div>
                 <div>
-                  <label className={labelCls} htmlFor="cj-replacementVehicle">Replacement Vehicle</label>
-                  <input id="cj-replacementVehicle" value={form.replacementVehicle || ''} onChange={(e) => set('replacementVehicle', e.target.value.toUpperCase())} placeholder="Optional" className={inputCls} />
+                  <span className={labelCls} id="cj-replacementDecision-label">Repl. Vehicle</span>
+                  {/* Yes/No decision — same logic as the planner's REPL. VEHICLE
+                      column: Yes = replacement needed → Assign button opens the
+                      pool picker (fleet-level assign, job mirrors it on create);
+                      No = no replacement. Click the active side again to unset. */}
+                  {form.replacementVehicle ? (
+                    <div className="flex h-9 items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-primary)]/15 px-3 py-1.5 text-xs font-bold text-charcoal">
+                        <svg className="size-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
+                        {form.replacementVehicle}
+                      </span>
+                      <span className="text-[11px] text-neutral-400">assigned</span>
+                    </div>
+                  ) : (
+                    <div className="flex h-9 items-center gap-2">
+                      <div
+                        role="group"
+                        aria-labelledby="cj-replacementDecision-label"
+                        className="inline-flex h-full overflow-hidden rounded-lg border border-neutral-200"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => set('replacementDecision', form.replacementDecision === 'NEEDED' ? '' : 'NEEDED')}
+                          aria-pressed={form.replacementDecision === 'NEEDED'}
+                          title="Replacement vehicle needed"
+                          className={`interactive inline-flex items-center px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/40 ${form.replacementDecision === 'NEEDED' ? 'bg-[var(--color-primary)] text-black' : 'text-neutral-700 hover:bg-neutral-50'}`}
+                        >
+                          Yes
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => set('replacementDecision', form.replacementDecision === 'NONE' ? '' : 'NONE')}
+                          aria-pressed={form.replacementDecision === 'NONE'}
+                          title="No replacement needed"
+                          className={`interactive inline-flex items-center border-l border-neutral-200 px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal ${form.replacementDecision === 'NONE' ? 'bg-charcoal text-white' : 'text-neutral-700 hover:bg-neutral-50'}`}
+                        >
+                          No
+                        </button>
+                      </div>
+                      {form.replacementDecision === 'NEEDED' && (
+                        <button
+                          type="button"
+                          onClick={() => setAssigningReplacement(true)}
+                          disabled={!form.vehicleNumber?.trim()}
+                          title={form.vehicleNumber?.trim() ? 'Assign replacement vehicle' : 'Enter the vehicle number first'}
+                          className="interactive inline-flex h-6 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+                        >
+                          <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                          </svg>
+                          Assign
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="cj-replacementVehicleModel">Replacement Model</label>
@@ -510,11 +585,7 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
                   <InfoRow label="Last SVC KM" value={fleetInfo.lastServicingMileage || '—'} />
                   <InfoRow label="Next SVC KM" value={fleetInfo.nextServicingMileage || '—'} />
                   <InfoRow label="SVC App Booked" value={fleetInfo.servicingAppBooked || '—'} wrap />
-                  <InfoRow label="Customer" value={fleetInfo.company || '—'} wrap />
-                  <InfoRow label="PIC Contract" value={fleetInfo.picContract || '—'} wrap />
-                  <InfoRow label="No Repl Clause" value={fleetInfo.noReplClause || '—'} wrap />
                   <InfoRow label="Warranty" value={fleetInfo.warrantyRemarks || '—'} wrap />
-                  <InfoRow label="Vehicle Recall" value={fleetInfo.vehicleRecall || '—'} wrap />
                   <InfoRow label="Recall Campaign" value={fleetInfo.recallCampaign || '—'} wrap />
                   <InfoRow label="Date of Recall" value={fmtMaybeDate(fleetInfo.dateOfRecall)} />
                 </div>
@@ -538,6 +609,29 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
           </div>
         </form>
       </div>
+
+      {/* Replacement picker — the planner's assign flow, reachable from the
+          Yes/Assign toggle before the job exists. The fleet-level assign runs
+          immediately; the plate/model/location land in the form so the created
+          job mirrors them (the API's job-sync finds no job yet). */}
+      {assigningReplacement && (
+        <AssignReplacementModal
+          sourceVehicleNumber={(form.vehicleNumber || '').trim()}
+          onClose={() => setAssigningReplacement(false)}
+          onAssigned={(plate, details) => {
+            setForm((f) => ({
+              ...f,
+              replacementVehicle: plate,
+              ...(details?.makeModel && !f.replacementVehicleModel?.trim() ? { replacementVehicleModel: details.makeModel } : {}),
+              ...(details?.location && !f.rplVehLocation?.trim() ? { rplVehLocation: details.location } : {}),
+              // Assigned = decision resolved — matches the planner sync, which
+              // clears replacement_decision once a vehicle covers the job.
+              replacementDecision: '',
+            }));
+            setAssigningReplacement(false);
+          }}
+        />
+      )}
 
       {/* Urgency picker — Recovery/Non-Recovery flow step 2. Urgent → nearest
           slot (server bumps to Wait List when full); Non-urgent → Wait List. */}
