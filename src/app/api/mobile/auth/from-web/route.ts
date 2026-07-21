@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { signMobileToken } from '@/lib/mobile-auth';
+import { getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
 
 /**
@@ -42,12 +43,35 @@ export async function GET(request: NextRequest) {
 
     const fallbackName = email.split('@')[0];
 
+    // Prefer the web user's real full name over the email localpart so the
+    // mobile fullName is a usable display name (and a reliable name-match
+    // fallback for legacy workshop pairs). Best-effort — fall back to localpart
+    // if the lookup fails.
+    let webFullName: string | null = null;
+    try {
+      const pool = await getPool();
+      const nameRes = await pool
+        .request()
+        .input('uid', sql.Int, webUser.userId)
+        .query<{ full_name: string | null }>('SELECT full_name FROM users WHERE id = @uid');
+      const fn = nameRes.recordset[0]?.full_name?.trim();
+      webFullName = fn ? fn : null;
+    } catch (nameErr) {
+      console.error('[mobile-from-web] full_name lookup failed:', nameErr);
+    }
+
     const user = await db.mobileUser.upsert({
       where: { email },
-      update: { active: true, lastLoginAt: new Date() },
+      // On subsequent logins, correct a previously-stored localpart when the web
+      // full name is known (never clobber with a null).
+      update: {
+        active: true,
+        lastLoginAt: new Date(),
+        ...(webFullName ? { fullName: webFullName } : {}),
+      },
       create: {
         email,
-        fullName: fallbackName,
+        fullName: webFullName || fallbackName,
         passwordHash: SSO_SENTINEL,
         role: DEFAULT_MOBILE_ROLE,
         active: true,

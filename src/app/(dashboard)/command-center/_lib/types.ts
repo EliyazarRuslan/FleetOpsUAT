@@ -24,10 +24,10 @@ export interface DetailingJob {
     workshop: string;
     scope: string;
     ccr?: string;
+    ccrEmail?: string;
     unsuccessful?: boolean;
     completed?: boolean;
-    failedCcr?: string;
-    failedAt?: string;
+    failures?: { ccr?: string; at: string }[];
   }[];
   pickUpBy: string | null;
   retBy: string | null;

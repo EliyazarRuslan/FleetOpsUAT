@@ -238,24 +238,27 @@ export default function JobDetailExpanded({
                 />
               </div>
             </div>
-            {/* Failed History — workshop visits ticked FAILED on this job.
-                Ticking FAILED clears the live CCR (freeing reassignment);
-                the who/when lands here. */}
+            {/* Failed History — every FAILED tick ever recorded on this job's
+                workshop visits (append-only; unticking FAILED never erases it).
+                Each tick freed the live CCR for reassignment; the who/when
+                lands here, newest first. */}
             {(() => {
-              const failedPairs = normalizeWorkshopScopes(j.workshopScopes).filter((p) => p.unsuccessful);
-              if (failedPairs.length === 0) return null;
+              const failures = normalizeWorkshopScopes(j.workshopScopes)
+                .flatMap((p) => (p.failures ?? []).map((f) => ({ workshop: p.workshop, scope: p.scope, ccr: f.ccr, at: f.at })))
+                .sort((a, b) => b.at.localeCompare(a.at));
+              if (failures.length === 0) return null;
               return (
                 <div className="col-span-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-red-600">Failed History</span>
                   <div className="mt-1.5 divide-y divide-red-100 rounded-lg border border-red-200 bg-red-50/50">
-                    {failedPairs.map((p) => (
-                      <div key={`${p.workshop}-${p.scope}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-1.5 text-xs">
-                        <span className="font-semibold text-charcoal">{p.workshop || '—'}</span>
-                        <span className="min-w-0 flex-1 truncate text-neutral-600" title={p.scope}>{p.scope || '—'}</span>
+                    {failures.map((f) => (
+                      <div key={`${f.workshop}-${f.scope}-${f.at}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-1.5 text-xs">
+                        <span className="font-semibold text-charcoal">{f.workshop || '—'}</span>
+                        <span className="min-w-0 flex-1 truncate text-neutral-600" title={f.scope}>{f.scope || '—'}</span>
                         <span className="text-[10px] font-extrabold uppercase tracking-label text-red-700">
-                          {p.failedCcr || 'Unassigned'}
+                          {f.ccr || 'Unassigned'}
                         </span>
-                        <span className="tabular-nums text-neutral-500">{fmtFailedAt(p.failedAt)}</span>
+                        <span className="tabular-nums text-neutral-500">{fmtFailedAt(f.at)}</span>
                       </div>
                     ))}
                   </div>

@@ -3,44 +3,85 @@
 // field can hold: the parsed array from the API and the raw JSON string the
 // optimistic cache stores right after a save.
 
+/** One permanent FAILED record — who was on the visit (if assigned) and when
+ *  it was ticked. Appended on each tick; never removed. */
+export interface WorkshopFailure {
+  ccr?: string;
+  at: string;
+}
+
 export interface WorkshopScopePair {
   workshop: string;
   scope: string;
   /** Assigned CCR/SRT name once this workshop visit has been dispatched. */
   ccr?: string;
+  /** Assigned CCR/SRT email — the stable identity key for pair↔mobile-user
+   *  matching (display names diverge from the SSO-derived mobile fullName).
+   *  Set alongside `ccr` on assignment; cleared whenever `ccr` is cleared. */
+  ccrEmail?: string;
   /** CCE/Traffic flagged this visit unsuccessful — CCR won't proceed, vehicle
-   *  needs to be returned. Drives the light-yellow row highlight. */
+   *  needs to be returned. CURRENT-state flag: drives the checkbox + the
+   *  light-yellow row highlight. Unticking clears it without touching history. */
   unsuccessful?: boolean;
-  /** CCR who was assigned when the pair was ticked FAILED — the live `ccr` is
-   *  cleared on tick so a new CCR can be assigned; this keeps the record for
-   *  the Failed History section. */
-  failedCcr?: string;
-  /** ISO timestamp of the FAILED tick. */
-  failedAt?: string;
+  /** Append-only log of every FAILED tick on this visit — the permanent record
+   *  behind the Failed History section. A tick appends an entry (and frees the
+   *  live `ccr`); unticking `unsuccessful` never removes from here. */
+  failures?: WorkshopFailure[];
   /** CCR marked their visit done from mobile ("Completed Job") — drives the
    *  light-green row highlight. Whole-job completion stays a separate step. */
   completed?: boolean;
 }
 
-/** Accept array (API) or JSON string (optimistic cache) — always return an array. */
+/** Fold a raw pair's failure log — accepts the current `failures` array and
+ *  migrates legacy `{failedCcr, failedAt}` rows into a single entry when
+ *  `failures` is absent, so existing DB rows keep their record on read. */
+function foldFailures(p: Record<string, unknown>): WorkshopFailure[] | undefined {
+  const raw = p?.failures;
+  if (Array.isArray(raw)) {
+    const out = raw.flatMap((f) => {
+      if (typeof f !== 'object' || f === null) return [];
+      const rec = f as Record<string, unknown>;
+      const at = String(rec.at ?? '');
+      if (!at) return [];
+      const entry: WorkshopFailure = { at };
+      if (rec.ccr) entry.ccr = String(rec.ccr);
+      return [entry];
+    });
+    return out.length ? out : undefined;
+  }
+  if (p?.failedAt) {
+    const entry: WorkshopFailure = { at: String(p.failedAt) };
+    if (p.failedCcr) entry.ccr = String(p.failedCcr);
+    return [entry];
+  }
+  return undefined;
+}
+
+/** Normalize one raw pair into the current shape (also runs the legacy fold). */
+function toPair(p: Record<string, unknown>): WorkshopScopePair {
+  const out: WorkshopScopePair = {
+    workshop: String(p?.workshop ?? ''),
+    scope: String(p?.scope ?? ''),
+  };
+  if (p?.ccr) out.ccr = String(p.ccr);
+  if (p?.ccrEmail) out.ccrEmail = String(p.ccrEmail);
+  if (p?.unsuccessful) out.unsuccessful = true;
+  if (p?.completed) out.completed = true;
+  const failures = foldFailures(p);
+  if (failures) out.failures = failures;
+  return out;
+}
+
+/** Accept array (API) or JSON string (optimistic cache) — always return an
+ *  array, with legacy failure records migrated into `failures`. */
 export function normalizeWorkshopScopes(
   raw: WorkshopScopePair[] | string | null | undefined,
 ): WorkshopScopePair[] {
-  if (Array.isArray(raw)) return raw;
+  if (Array.isArray(raw)) return raw.map((p) => toPair(p as unknown as Record<string, unknown>));
   if (typeof raw === 'string' && raw.trim()) {
     try {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return parsed.map((p) => ({
-          workshop: String(p?.workshop ?? ''),
-          scope: String(p?.scope ?? ''),
-          ...(p?.ccr ? { ccr: String(p.ccr) } : {}),
-          ...(p?.unsuccessful ? { unsuccessful: true } : {}),
-          ...(p?.completed ? { completed: true } : {}),
-          ...(p?.failedCcr ? { failedCcr: String(p.failedCcr) } : {}),
-          ...(p?.failedAt ? { failedAt: String(p.failedAt) } : {}),
-        }));
-      }
+      if (Array.isArray(parsed)) return parsed.map((p) => toPair(p as Record<string, unknown>));
     } catch {
       // fall through — treat unparsable input as no pairs
     }
@@ -50,9 +91,10 @@ export function normalizeWorkshopScopes(
 
 /** Remount signature for WorkshopScopeEditor: changes only when a pair is
  *  added/removed, a CCR assignment (which also reorders) lands, or a CCR
- *  marks their visit completed from mobile — NOT on plain text commits, so
- *  blur-commits don't tear focus away mid-edit. */
+ *  marks their visit completed from mobile, or a FAILED tick lands (failure
+ *  count grows) — NOT on plain text commits, so blur-commits don't tear focus
+ *  away mid-edit. */
 export function workshopScopesKey(raw: WorkshopScopePair[] | string | null | undefined): string {
   const pairs = normalizeWorkshopScopes(raw);
-  return `${pairs.length}-${pairs.map((p) => `${p.ccr ?? ''}${p.completed ? '✓' : ''}`).join('|')}`;
+  return `${pairs.length}-${pairs.map((p) => `${p.ccr ?? ''}${p.completed ? '✓' : ''}${p.failures?.length ?? 0}`).join('|')}`;
 }

@@ -459,7 +459,7 @@ function CommandCenterPageInner() {
             company={sj.company}
             jobScope={scope ?? sj.jobScope}
             onClose={() => setSendTarget(null)}
-            onAssigned={(runnerName) => {
+            onAssigned={(runnerName, runnerEmail) => {
               if (pairIndex == null) return;
               // Re-read the job from the live query cache — the modal can sit
               // open past a background refetch, and writing back from the
@@ -469,8 +469,18 @@ function CommandCenterPageInner() {
                 ? [...Object.values(live.data.slots).flat(), ...(live.data.returned ?? [])].find((x) => x.id === sj.id)
                 : undefined;
               const pairs = normalizeWorkshopScopes((liveJob ?? sj).workshopScopes).map((p) => ({ ...p }));
-              if (!pairs[pairIndex]) return;
-              pairs[pairIndex] = { ...pairs[pairIndex], ccr: runnerName };
+              const base = pairs[pairIndex];
+              if (!base) return;
+              // Fresh assignment resets the pair's live state — a new CCR has
+              // neither failed nor completed anything yet. History (failures)
+              // is the only thing carried over.
+              pairs[pairIndex] = {
+                workshop: base.workshop,
+                scope: base.scope,
+                ccr: runnerName,
+                ...(runnerEmail ? { ccrEmail: runnerEmail } : {}),
+                ...(base.failures?.length ? { failures: base.failures } : {}),
+              };
               const [assigned] = pairs.splice(pairIndex, 1);
               pairs.unshift(assigned);
               handleSave(sj.id, 'workshopScopes', JSON.stringify(pairs));
