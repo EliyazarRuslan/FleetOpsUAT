@@ -26,7 +26,11 @@ export default function AuditLogSection() {
 
   const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: Record<string, unknown>[]; meta: { total: number; page: number; totalPages: number } }>({
     queryKey: ['audit-log', search, moduleFilter, page],
-    queryFn: async () => { const res = await fetch(`/api/audit?${params}`); return res.json(); },
+    queryFn: async () => {
+      const res = await fetch(`/api/audit?${params}`);
+      if (!res.ok) throw new Error('Failed to load audit log');
+      return res.json();
+    },
   });
 
   const logs = data?.data ?? [];

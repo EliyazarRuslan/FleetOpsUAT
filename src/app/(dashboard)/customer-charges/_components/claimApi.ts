@@ -14,6 +14,10 @@ export async function postJson<T>(url: string, body: unknown): Promise<T> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body ?? {}),
   });
+  if (!res.ok) {
+    const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(errJson.error || `HTTP ${res.status}`);
+  }
   let json: T & { success?: boolean; error?: string };
   try {
     json = (await res.json()) as T & { success?: boolean; error?: string };

@@ -123,8 +123,12 @@ export default function TrafficLiveMap() {
     queryKey: ['traffic-live-map'],
     queryFn: async () => {
       const res = await fetch('/api/traffic/live-map');
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error ?? 'Failed');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? 'Failed');
+      if (!json.success) throw new Error(json.error ?? 'Failed');
       return json.data as LivePayload;
     },
     refetchInterval: 60_000,
@@ -137,8 +141,12 @@ export default function TrafficLiveMap() {
     queryKey: ['fleet-locations'],
     queryFn: async () => {
       const res = await fetch('/api/traffic/fleet-locations');
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error ?? 'Failed');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? 'Failed');
+      if (!json.success) throw new Error(json.error ?? 'Failed');
       return json.data as FleetPayload;
     },
     refetchInterval: 60_000,

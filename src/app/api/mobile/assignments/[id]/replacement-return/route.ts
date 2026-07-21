@@ -7,13 +7,20 @@ import { closeCustody } from '@/server/replacements/custody';
 /**
  * POST /api/mobile/assignments/[id]/replacement-return
  *
- * The CCR taps "Returned HQ" after driving the replacement vehicle back.
- * Closes the open custody leg (in_at set). The job's replacement_vehicle is
- * the default target; an optional { vehicleNo } body lets the return still
- * work after a rejection cleared that field on the job.
+ * Ends the CCR's custody leg for the replacement vehicle. Two outcomes:
+ *   HQ (default)  — "Returned HQ": vehicle driven back to base
+ *   DELIVERED     — "Delivered to Customer": hand-over completed, vehicle
+ *                   now with the customer
+ * Both close the open custody leg (in_at set); the outcome is kept in the
+ * leg's notes so the card state can distinguish them. The job's
+ * replacement_vehicle is the default target; an optional { vehicleNo } body
+ * lets the return still work after a rejection cleared that field.
  */
+const DELIVERED_NOTE = 'Delivered to customer';
+
 const bodySchema = z.object({
   vehicleNo: z.string().trim().min(1).max(20).optional(),
+  outcome: z.enum(['HQ', 'DELIVERED']).default('HQ'),
 });
 
 export async function POST(
@@ -51,9 +58,17 @@ export async function POST(
       );
     }
 
-    const closed = await closeCustody(pool, { vehicleNo, jobId: id, notes: 'Returned HQ' });
+    const delivered = parsed.data.outcome === 'DELIVERED';
+    const closed = await closeCustody(pool, {
+      vehicleNo,
+      jobId: id,
+      notes: delivered ? DELIVERED_NOTE : 'Returned HQ',
+    });
 
-    return NextResponse.json({ success: true, data: { custodyState: 'RETURNED', closed } });
+    return NextResponse.json({
+      success: true,
+      data: { custodyState: delivered ? 'DELIVERED' : 'RETURNED', closed },
+    });
   } catch (error) {
     console.error('[mobile replacement-return] failed:', error);
     return NextResponse.json(

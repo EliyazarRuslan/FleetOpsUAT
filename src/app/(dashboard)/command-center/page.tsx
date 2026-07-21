@@ -94,6 +94,7 @@ function CommandCenterPageInner() {
     queryKey: ['detailing-waitlist'],
     queryFn: async () => {
       const res = await fetch('/api/detailing/waitlist');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
     },
     refetchInterval: 60_000,
@@ -105,6 +106,7 @@ function CommandCenterPageInner() {
     queryKey: ['breakdowns-open'],
     queryFn: async () => {
       const res = await fetch('/api/breakdowns?status=OPEN');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
     },
     refetchInterval: 30_000,
@@ -123,6 +125,7 @@ function CommandCenterPageInner() {
     queryKey: ['detailing', tomorrowIso, '', ''],
     queryFn: async () => {
       const res = await fetch(`/api/detailing?date=${tomorrowIso}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
     },
     staleTime: 30_000,
@@ -161,6 +164,19 @@ function CommandCenterPageInner() {
 
   const detail = data?.data;
   const summary = detail?.summary;
+
+  // Active search must actually SHOW its hits: force slot panels open
+  // (ignoring the user's collapse state) and, when exactly one job matches,
+  // auto-expand its detail row. Adjust-state-during-render with a seen-guard
+  // (same pattern as the date deep-link above) so it fires once per result set.
+  const searchActive = search.trim() !== '';
+  const searchHits = searchActive && detail ? Object.values(detail.slots).flat() : [];
+  const soleHitId = searchHits.length === 1 ? searchHits[0].id : null;
+  const [seenSoleHit, setSeenSoleHit] = useState<string | null>(null);
+  if (soleHitId !== seenSoleHit) {
+    setSeenSoleHit(soleHitId);
+    if (soleHitId) setExpandedId(soleHitId);
+  }
   const invalidateDetailing = () => queryClient.invalidateQueries({ queryKey: ['detailing'] });
   const toggleCollapse = (key: string) => setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
 
@@ -304,7 +320,7 @@ function CommandCenterPageInner() {
           isError={isError}
           isFetching={isFetching}
           refetch={refetch}
-          collapsed={!!collapsed[sm.key]}
+          collapsed={searchActive ? false : !!collapsed[sm.key]}
           onToggleCollapse={() => toggleCollapse(sm.key)}
           expandedId={expandedId}
           setExpandedId={setExpandedId}
@@ -429,6 +445,10 @@ function CommandCenterPageInner() {
                     jobDate: targetDate,
                   }),
                 });
+                if (!res.ok) {
+                  const errJson = await res.json().catch(() => ({}));
+                  throw new Error((errJson as { error?: string }).error || 'Promote failed');
+                }
                 const json = await res.json();
                 if (!res.ok || !json.success) throw new Error(json.error || 'Promote failed');
                 const label = TIMED_SLOT_META.find((m) => m.key === targetSlot)?.label ?? targetSlot;
@@ -492,6 +512,10 @@ function CommandCenterPageInner() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ jobId: rj.id, mode }),
             });
+            if (!res.ok) {
+              const errJson = await res.json().catch(() => ({}));
+              throw new Error((errJson as { error?: string }).error || 'Revoke failed');
+            }
             const json = await res.json().catch(() => ({}));
             if (!res.ok || !json.success) throw new Error(json.error || 'Revoke failed');
             await queryClient.invalidateQueries({ queryKey: ['runner-tokens', rj.id] });

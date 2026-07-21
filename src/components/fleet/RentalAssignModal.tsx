@@ -53,8 +53,9 @@ export default function RentalAssignModal({
           `/api/customers?q=${encodeURIComponent(q)}&limit=10`,
           { signal: controller.signal },
         );
+        if (!res.ok) return;
         const json = await res.json().catch(() => null);
-        if (res.ok && json?.success && Array.isArray(json.data)) {
+        if (json?.success && Array.isArray(json.data)) {
           setSuggestions(json.data);
           setShowList(json.data.length > 0);
           setActiveIndex(-1);
@@ -132,10 +133,13 @@ export default function RentalAssignModal({
         <p className="text-xs text-neutral-500">
           Assign this vehicle to a customer. It is added to the Rental backlog in Command Center.
         </p>
-        <label className="mt-3 block text-xs font-medium text-neutral-600">
-          Customer
+        <div className="mt-3 text-xs font-medium text-neutral-600">
+          <label htmlFor="rental-customer-input" className="block">
+            Customer
+          </label>
           <div className="relative">
             <input
+              id="rental-customer-input"
               type="text"
               value={customer}
               onChange={(e) => {
@@ -164,28 +168,28 @@ export default function RentalAssignModal({
                 className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-lg shadow-neutral-900/[0.08]"
               >
                 {suggestions.map((s, i) => (
-                  <li key={s.id} role="option" aria-selected={i === activeIndex}>
-                    <button
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        pick(s);
-                      }}
-                      className={`block w-full px-3 py-2 text-left text-sm hover:bg-neutral-50 ${
-                        i === activeIndex ? 'bg-neutral-50' : ''
-                      }`}
-                    >
-                      <span className="font-medium text-charcoal">{s.name}</span>
-                      {s.code && (
-                        <span className="ml-2 text-xs text-neutral-400">{s.code}</span>
-                      )}
-                    </button>
+                  <li
+                    key={s.id}
+                    role="option"
+                    aria-selected={i === activeIndex}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      pick(s);
+                    }}
+                    className={`block w-full cursor-pointer px-3 py-2 text-left text-sm hover:bg-neutral-50 ${
+                      i === activeIndex ? 'bg-neutral-50' : ''
+                    }`}
+                  >
+                    <span className="font-medium text-charcoal">{s.name}</span>
+                    {s.code && (
+                      <span className="ml-2 text-xs text-neutral-400">{s.code}</span>
+                    )}
                   </li>
                 ))}
               </ul>
             )}
           </div>
-        </label>
+        </div>
       </div>
     </Dialog>
   );

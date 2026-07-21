@@ -292,6 +292,11 @@ export default function InspectionDetailPage() {
     setSubmitError('');
     try {
       const res = await fetch(`/api/inspections/${id}/submit`, { method: 'POST' });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        setSubmitError((j as { error?: string }).error || 'Submission failed');
+        return;
+      }
       const json = await res.json();
       if (json.success) {
         await fetchData();

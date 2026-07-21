@@ -67,10 +67,14 @@ function CreateVehicleDialog({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
+      if (!res.ok) {
+        const errBody: { error?: string } | null = await res.json().catch(() => null);
+        throw new Error(errBody?.error ?? `Request failed (HTTP ${res.status})`);
+      }
       const payload: { success?: boolean; error?: string } | null = await res
         .json()
         .catch(() => null);
-      if (!res.ok || !payload?.success) {
+      if (!payload?.success) {
         throw new Error(payload?.error ?? `Request failed (HTTP ${res.status})`);
       }
       return payload;

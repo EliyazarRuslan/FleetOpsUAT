@@ -5,6 +5,7 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { isOpenRentalDetailingJob } from '@/lib/openRental';
 import { getVehiclesWithClosedOpenRentalHandoff } from '@/server/closeRental';
+import { normalizeWorkshopScopes } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 
 /**
  * GET /api/mobile/assignments
@@ -93,7 +94,18 @@ interface DetailingCard {
   isOpenRental: boolean;
   /** Custody of the replacement (loan) vehicle for this job (fc_vehicle_custody):
    *  NONE = at HQ, OUT = handed out (open leg), RETURNED = latest leg closed. */
-  replacementCustody: 'NONE' | 'OUT' | 'RETURNED';
+  replacementCustody: 'NONE' | 'OUT' | 'RETURNED' | 'DELIVERED';
+  /** Scopes of the workshop pairs assigned to THIS CCR (pair.ccr matches the
+   *  mobile user's name). Null when no pair names them — card falls back to
+   *  the full job scope. */
+  assignedScope: string | null;
+  /** 1-based position of the first pair assigned to this CCR. */
+  assignedPairSeq: number | null;
+  /** Per-CCR job number: `{jobRef|detailNo}-NN` (NN = assignedPairSeq).
+   *  Filled after jobRef enrichment. */
+  assignedDetailNo: string | null;
+  /** True when every pair assigned to this CCR is already marked completed. */
+  assignedScopeCompleted: boolean;
 }
 
 type AssignmentCard = BreakdownCard | DetailingCard;
@@ -126,10 +138,11 @@ const DETAILING_COLUMNS = `
   j.vehicle_model, j.address, j.job_type, j.job_pic, j.replacement_vehicle,
   j.replacement_vehicle_model, j.job_time, j.time_slot, j.job_timing,
   j.username, j.contact_number, j.company, j.job_scope, j.remarks,
+  j.workshop_scopes,
   j.photo_urls, j.mobile_draft, j.attended_by, j.pick_up_by, j.status,
   j.completed_by, j.updated_at, j.reopen_status,
   fl.model AS live_replacement_model,
-  cust.id AS custody_id, cust.in_at AS custody_in_at`;
+  cust.id AS custody_id, cust.in_at AS custody_in_at, cust.notes AS custody_notes`;
 
 /**
  * OUTER APPLY joined onto fc_detailing_jobs (alias `j`) to resolve the newest
@@ -146,12 +159,29 @@ const CUSTODY_APPLY = `
     ORDER BY c.out_at DESC
   ) cust`;
 
-/** Map an fc_detailing_jobs row to the DetailingCard DTO. */
-function mapDetailingRow(j: Record<string, unknown>): DetailingCard {
+/** Map an fc_detailing_jobs row to the DetailingCard DTO. `ccrName` is the
+ *  mobile user's full name — pairs whose `ccr` matches it scope the card to
+ *  that CCR's own workshop visits. */
+function mapDetailingRow(j: Record<string, unknown>, ccrName: string | null): DetailingCard {
   const jobDate = j.job_date instanceof Date
     ? j.job_date.toISOString().slice(0, 10)
     : (j.job_date as string | null) ?? null;
   const detailDate = ((j.date_of_actual_detail as string) ?? jobDate) ?? null;
+
+  // Per-CCR scoping: a job's workshop pairs can be assigned to different
+  // CCRs — each should only see their own scope(s) on mobile.
+  const pairs = normalizeWorkshopScopes(
+    typeof j.workshop_scopes === 'string' ? j.workshop_scopes : null,
+  );
+  const me = (ccrName ?? '').trim().toLowerCase();
+  const mine = me
+    ? pairs.flatMap((p, idx) =>
+        (p.ccr ?? '').trim().toLowerCase() === me ? [{ ...p, seq: idx + 1 }] : [],
+      )
+    : [];
+  const assignedScope = mine.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · ') || null;
+  const assignedPairSeq = mine[0]?.seq ?? null;
+  const assignedScopeCompleted = mine.length > 0 && mine.every((p) => p.completed === true);
 
   return {
     type: 'DETAILING',
@@ -200,10 +230,31 @@ function mapDetailingRow(j: Record<string, unknown>): DetailingCard {
       jobScope: j.job_scope as string | null,
       timeSlot: ((j.time_slot as string) ?? (j.job_timing as string)) ?? null,
     }),
-    // No custody row → NONE; open leg (in_at NULL) → OUT; closed leg → RETURNED.
+    // No custody row → NONE; open leg (in_at NULL) → OUT; closed leg →
+    // DELIVERED when it ended at the customer (notes marker), else RETURNED.
     replacementCustody:
-      j.custody_id == null ? 'NONE' : j.custody_in_at == null ? 'OUT' : 'RETURNED',
+      j.custody_id == null
+        ? 'NONE'
+        : j.custody_in_at == null
+          ? 'OUT'
+          : String(j.custody_notes ?? '').startsWith('Delivered')
+            ? 'DELIVERED'
+            : 'RETURNED',
+    assignedScope,
+    assignedPairSeq,
+    assignedDetailNo: null, // filled after jobRef enrichment
+    assignedScopeCompleted,
   };
+}
+
+/** Per-CCR job number: `{jobRef|detailNo}-NN`. Runs AFTER enrichJobRefs so
+ *  the runner job_ref (e.g. CRSVC00037) is the preferred base. */
+function stampAssignedDetailNos(cards: AssignmentCard[]): void {
+  for (const c of cards) {
+    if (c.type !== 'DETAILING' || c.assignedPairSeq == null) continue;
+    const base = c.jobRef || c.detailNo;
+    if (base) c.assignedDetailNo = `${base}-${String(c.assignedPairSeq).padStart(2, '0')}`;
+  }
 }
 
 // Per-IN-query parameter cap. Cards span two sources (Prisma breakdowns +
@@ -306,9 +357,10 @@ export async function GET(request: NextRequest) {
          ORDER BY j.updated_at DESC`,
       );
       for (const j of result.recordset as Record<string, unknown>[]) {
-        out.push(mapDetailingRow(j));
+        out.push(mapDetailingRow(j, mobileUser.fullName));
       }
       await enrichJobRefs(pool, out);
+      stampAssignedDetailNos(out);
       return NextResponse.json({ success: true, data: out });
     }
 
@@ -390,7 +442,7 @@ export async function GET(request: NextRequest) {
     );
 
     for (const j of result.recordset as Record<string, unknown>[]) {
-      out.push(mapDetailingRow(j));
+      out.push(mapDetailingRow(j, mobileUser.fullName));
     }
 
     const openRentalCards = out.filter(
@@ -412,6 +464,7 @@ export async function GET(request: NextRequest) {
 
     // ── 3. Enrich each card with its job ref from fc_runner_tokens ─────────
     await enrichJobRefs(pool, out);
+    stampAssignedDetailNos(out);
 
     return NextResponse.json({ success: true, data: out });
   } catch (error) {

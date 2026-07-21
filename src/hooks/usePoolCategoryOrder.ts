@@ -19,8 +19,12 @@ export function usePoolCategoryOrder(scope: string = 'pool') {
     queryKey: ['user-preferences', KEY],
     queryFn: async () => {
       const res = await fetch(`/api/user-preferences?key=${KEY}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? `HTTP ${res.status}`);
+      }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
+      if (!json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
       return json;
     },
     staleTime: 5 * 60_000,

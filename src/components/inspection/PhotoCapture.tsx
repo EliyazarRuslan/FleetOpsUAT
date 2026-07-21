@@ -135,70 +135,92 @@ export default function PhotoCapture({
     }
   }, [uploading, deleting, preview, editable]);
 
+  const placeholderBody = (
+    <>
+      <svg className="size-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+      <span className="text-xs">Tap to capture</span>
+    </>
+  );
+
   return (
     <div className="flex flex-col gap-1">
       <span className="text-xs font-medium text-neutral-600 truncate">{label}</span>
-      <div
-        className="relative aspect-[4/3] rounded-lg border-2 border-dashed border-neutral-300 bg-neutral-50 overflow-hidden cursor-pointer hover:border-primary transition-colors touch-manipulation"
-        onClick={handleTileActivate}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            handleTileActivate();
-          }
-        }}
-        role="button"
-        tabIndex={0}
-        aria-label={`${label} photo`}
-      >
+      <div className="relative aspect-[4/3] rounded-lg border-2 border-dashed border-neutral-300 bg-neutral-50 overflow-hidden hover:border-primary transition-colors touch-manipulation">
         {preview ? (
           <>
             <Image src={preview} alt={label} fill unoptimized sizes="(max-width: 768px) 100vw, 33vw" className="object-cover" />
-            {/* Enlarge button */}
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); setLightboxOpen(true); }}
-              className="absolute bottom-1 left-1 size-7 bg-black/50 hover:bg-black/70 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
-              aria-label="Enlarge photo"
-              title="Enlarge photo"
-            >
-              <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
-              </svg>
-            </button>
-            {editable && !uploading && !deleting && (
+            {editable ? (
               <>
-                {/* Replace overlay */}
+                {/* Enlarge button */}
                 <button
                   type="button"
-                  className="absolute inset-0 bg-black/0 hover:bg-black/30 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-all"
-                  onClick={(e) => { e.stopPropagation(); inputRef.current?.click(); }}
-                  aria-label={`Replace ${label} photo`}
+                  onClick={(e) => { e.stopPropagation(); setLightboxOpen(true); }}
+                  className="absolute bottom-1 left-1 size-7 bg-black/50 hover:bg-black/70 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
+                  aria-label="Enlarge photo"
+                  title="Enlarge photo"
                 >
-                  <span className="text-white text-xs font-medium bg-black/50 px-2 py-1 rounded">Replace</span>
-                </button>
-                {/* Delete button */}
-                <button
-                  type="button"
-                  onClick={handleDeleteClick}
-                  className="absolute top-1 right-1 size-7 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
-                  aria-label="Delete photo"
-                  title="Delete photo"
-                >
-                  <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
                   </svg>
                 </button>
+                {!uploading && !deleting && (
+                  <>
+                    {/* Replace overlay */}
+                    <button
+                      type="button"
+                      className="absolute inset-0 bg-black/0 hover:bg-black/30 flex items-center justify-center opacity-0 hover:opacity-100 focus-visible:opacity-100 transition"
+                      onClick={(e) => { e.stopPropagation(); inputRef.current?.click(); }}
+                      aria-label={`Replace ${label} photo`}
+                    >
+                      <span className="text-white text-xs font-medium bg-black/50 px-2 py-1 rounded">Replace</span>
+                    </button>
+                    {/* Delete button */}
+                    <button
+                      type="button"
+                      onClick={handleDeleteClick}
+                      className="absolute top-1 right-1 size-7 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-md transition-colors z-10"
+                      aria-label="Delete photo"
+                      title="Delete photo"
+                    >
+                      <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </>
+                )}
               </>
+            ) : (
+              /* Read-only: the whole tile opens the lightbox; enlarge icon shown bottom-left. */
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                className="absolute inset-0"
+                aria-label="Enlarge photo"
+                title="Enlarge photo"
+              >
+                <span className="absolute bottom-1 left-1 size-7 bg-black/50 text-white rounded-full flex items-center justify-center shadow-md">
+                  <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
+                  </svg>
+                </span>
+              </button>
             )}
           </>
+        ) : editable ? (
+          <button
+            type="button"
+            onClick={handleTileActivate}
+            className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-neutral-400"
+            aria-label={`${label} photo — tap to capture`}
+          >
+            {placeholderBody}
+          </button>
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-neutral-400">
-            <svg className="size-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-            <span className="text-xs">Tap to capture</span>
+            {placeholderBody}
           </div>
         )}
         {(uploading || deleting) && (

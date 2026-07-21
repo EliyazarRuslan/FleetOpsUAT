@@ -116,8 +116,9 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
     setLookupState('loading');
     try {
       const res = await fetch(`/api/detailing/vehicle-lookup?plate=${encodeURIComponent(plate)}`);
+      if (!res.ok) { setLookupState('miss'); setFleetInfo(null); return; }
       const json = await res.json();
-      if (!res.ok || !json.success || !json.data) { setLookupState('miss'); setFleetInfo(null); return; }
+      if (!json.success || !json.data) { setLookupState('miss'); setFleetInfo(null); return; }
       const d = json.data as { vehicleModel: string | null; company: string | null; cce: string | null } & FleetInfo;
       setFleetInfo(d);
       setForm((f) => ({

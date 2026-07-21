@@ -18,8 +18,12 @@ export function usePoolCategories(scope: string = 'pool') {
     queryKey: ['pool-categories', scope],
     queryFn: async () => {
       const res = await fetch(`/api/pool-categories?scope=${encodeURIComponent(scope)}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? `HTTP ${res.status}`);
+      }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
+      if (!json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
       return json.data as PoolCategory[];
     },
     staleTime: 60_000,

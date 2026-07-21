@@ -97,8 +97,12 @@ export default function ChatBubble() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ messages: apiMessages }),
       });
+      if (!res.ok) {
+        const errPayload = await res.json().catch(() => ({}));
+        throw new Error((errPayload as { error?: string }).error ?? `Request failed (${res.status})`);
+      }
       const payload = await res.json();
-      if (!res.ok || !payload.success) {
+      if (!payload.success) {
         throw new Error(payload.error ?? `Request failed (${res.status})`);
       }
       setMessages((m) => [...m, { id: makeMessageId(), role: 'assistant', content: payload.data.reply }]);

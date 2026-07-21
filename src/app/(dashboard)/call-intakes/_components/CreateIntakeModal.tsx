@@ -48,8 +48,9 @@ export default function CreateIntakeModal({ open, onClose, onCreated }: CreateIn
     setLookingUp(true);
     try {
       const res = await fetch(`/api/fleet/vehicle-lookup?vehicleNumber=${encodeURIComponent(vn)}`);
+      if (!res.ok) return;
       const json = await res.json().catch(() => null);
-      if (res.ok && json?.success) {
+      if (json?.success) {
         if (json.data.customer && !customerName) setCustomerName(json.data.customer);
         if (json.data.customerCode && !customerCode) setCustomerCode(json.data.customerCode);
       }
@@ -83,6 +84,10 @@ export default function CreateIntakeModal({ open, onClose, onCreated }: CreateIn
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error ?? `Failed to create intake (HTTP ${res.status})`);
+      }
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
         const msg = json?.error ?? `Failed to create intake (HTTP ${res.status})`;

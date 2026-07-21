@@ -31,8 +31,12 @@ export default function CategoryBandControls({
       const res = await fetch(`/api/pool-categories?scope=${encodeURIComponent(scope)}&name=${encodeURIComponent(name)}`, {
         method: 'DELETE',
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || 'Delete failed');
+      }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Delete failed');
+      if (!json.success) throw new Error(json.error || 'Delete failed');
       return json.data as { moved: number };
     },
     onSuccess: () => {

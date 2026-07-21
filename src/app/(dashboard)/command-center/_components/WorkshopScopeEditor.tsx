@@ -46,6 +46,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
       const out: WorkshopScopePair = { workshop: r.workshop, scope: r.scope };
       if (r.ccr?.trim()) out.ccr = r.ccr;
       if (r.unsuccessful) out.unsuccessful = true;
+      if (r.completed) out.completed = true;
       return [out];
     });
     onSave(jobId, 'workshopScopes', JSON.stringify(clean));
@@ -64,7 +65,12 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
   const clearCcr = (i: number) => {
     const next = rows.map((r, idx) =>
       idx === i
-        ? { workshop: r.workshop, scope: r.scope, ...(r.unsuccessful ? { unsuccessful: true } : {}) }
+        ? {
+            workshop: r.workshop,
+            scope: r.scope,
+            ...(r.unsuccessful ? { unsuccessful: true } : {}),
+            ...(r.completed ? { completed: true } : {}),
+          }
         : r,
     );
     setRows(next);
@@ -90,7 +96,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
   return (
     <div className="space-y-1.5">
       {rows.map((r, i) => (
-        <div key={i} className={`flex items-start gap-1.5 ${r.unsuccessful ? '-mx-1.5 rounded-lg bg-amber-100/70 px-1.5 py-1' : ''}`}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; commit reads live state, not keys */}
+        <div key={i} className={`flex items-start gap-1.5 ${r.unsuccessful ? '-mx-1.5 rounded-lg bg-amber-100/70 px-1.5 py-1' : r.completed ? '-mx-1.5 rounded-lg bg-emerald-100/70 px-1.5 py-1' : ''}`}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; commit reads live state, not keys */}
           <input
             aria-label={`Workshop ${i + 1}`}
             placeholder="Workshop"

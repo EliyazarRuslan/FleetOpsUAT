@@ -61,12 +61,15 @@ export default function RouteModal({ intake, onClose, onRouted }: RouteModalProp
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error ?? `Failed to route (HTTP ${res.status})`);
+      }
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
         const msg = json?.error ?? `Failed to route (HTTP ${res.status})`;
         setFormError(msg);
         toast.error(msg);
-        setSubmitting(false);
         return;
       }
       const downstream = json.data?.downstream;
@@ -80,6 +83,7 @@ export default function RouteModal({ intake, onClose, onRouted }: RouteModalProp
       const msg = err instanceof Error ? err.message : 'Failed to route';
       setFormError(msg);
       toast.error(msg);
+    } finally {
       setSubmitting(false);
     }
   }

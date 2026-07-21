@@ -82,6 +82,10 @@ export default function AnalyticsPage() {
     queryKey: ['analytics'],
     queryFn: async () => {
       const res = await fetch('/api/analytics');
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error((errJson as { error?: string }).error ?? `HTTP ${res.status}`);
+      }
       let json: { success?: boolean; data?: AnalyticsData; error?: string } = {};
       try { json = await res.json(); } catch { throw new Error(`HTTP ${res.status}`); }
       if (!res.ok || !json.success || !json.data) throw new Error(json.error ?? `HTTP ${res.status}`);

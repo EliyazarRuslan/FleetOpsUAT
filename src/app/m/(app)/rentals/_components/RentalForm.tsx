@@ -61,8 +61,9 @@ async function uploadRentalPhotos(photos: PickedPhoto[], token: string): Promise
         headers: { Authorization: `Bearer ${token}` },
         body: form,
       });
+      if (!res.ok) return null;
       const json = await res.json().catch(() => null);
-      return res.ok && json?.success ? (json.data as string) : null;
+      return json?.success ? (json.data as string) : null;
     }),
   );
   return results.filter((u): u is string => u !== null);

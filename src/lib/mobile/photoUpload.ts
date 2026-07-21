@@ -61,8 +61,9 @@ export async function uploadOrQueuePhotos(
           headers: { Authorization: `Bearer ${token}` },
           body: form,
         });
+        if (!res.ok) return null;
         const json = await res.json().catch(() => null);
-        return res.ok && json?.success ? (json.data as string) : null;
+        return json?.success ? (json.data as string) : null;
       } catch (err) {
         // Connection dropped mid-upload — stash it rather than lose the photo.
         if (isNetworkError(err)) {

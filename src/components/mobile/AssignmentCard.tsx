@@ -50,7 +50,10 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
     : isOpenRental
       ? `Open Rental${assignment.detailNo || assignment.jobRef ? ` • ${assignment.detailNo ?? assignment.jobRef}` : ''}`
       : (() => {
-        const parts = [assignment.purposeOfDetail, assignment.jobScope].filter(Boolean);
+        // A job's workshop pairs can be assigned to different CCRs — show
+        // only this CCR's scope(s) when the server scoped the card.
+        const scope = assignment.assignedScope ?? assignment.jobScope;
+        const parts = [assignment.purposeOfDetail, scope].filter(Boolean);
         return parts.length > 0 ? parts.join(' • ') : 'Detailing job';
       })();
 
@@ -66,7 +69,7 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
 
   const meta = [location, relative].filter(Boolean).join(' • ');
   const detailNo = !isBreakdown
-    ? (assignment.detailNo ?? assignment.jobRef ?? '').trim() || null
+    ? (assignment.assignedDetailNo ?? assignment.detailNo ?? assignment.jobRef ?? '').trim() || null
     : null;
 
   // Traffic-assigned CCR/SRT ("Pick Up By"). Shown on active detailing cards
@@ -92,9 +95,9 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
             {vehicleNumber}
           </span>
           <TypeBadge type={assignment.type} openRental={isOpenRental} />
-          {assignment.jobRef && (
+          {(assignment.type === 'DETAILING' ? assignment.assignedDetailNo ?? assignment.jobRef : assignment.jobRef) && (
             <span className="font-mono text-[10px] text-neutral-500">
-              {assignment.jobRef}
+              {assignment.type === 'DETAILING' ? assignment.assignedDetailNo ?? assignment.jobRef : assignment.jobRef}
             </span>
           )}
         </div>

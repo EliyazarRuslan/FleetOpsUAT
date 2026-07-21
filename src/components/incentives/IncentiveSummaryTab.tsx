@@ -77,6 +77,10 @@ export default function IncentiveSummaryTab() {
       const params = new URLSearchParams();
       if (periodMonth) params.set('periodMonth', periodMonth);
       const res = await fetch(`/api/incentive-ledger/summary?${params.toString()}`);
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Failed to load summary');
+      }
       return res.json();
     },
   });

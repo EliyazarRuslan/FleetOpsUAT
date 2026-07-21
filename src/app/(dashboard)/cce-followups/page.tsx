@@ -91,8 +91,12 @@ export default function CceFollowUpsPage() {
   const doneMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await fetch(`/api/cce-followups/${id}/done`, { method: 'POST' });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error || 'Failed to complete follow-up');
+      }
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
+      if (!json?.success) {
         throw new Error(json?.error || 'Failed to complete follow-up');
       }
       return json;
@@ -111,6 +115,10 @@ export default function CceFollowUpsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(reason ? { reason } : {}),
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error || 'Failed to cancel follow-up');
+      }
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
         throw new Error(json?.error || 'Failed to cancel follow-up');

@@ -62,6 +62,10 @@ export default function CustomerChargesPage() {
       params.set('limit', '100');
 
       const res = await fetch(`/api/customer-charges?${params.toString()}`);
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error || `HTTP ${res.status}`);
+      }
       let json: ChargesResponse;
       try {
         json = (await res.json()) as ChargesResponse;
@@ -115,6 +119,10 @@ export default function CustomerChargesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body ?? {}),
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error((errJson as { error?: string }).error || 'Action failed');
+      }
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Action failed');
       return json;

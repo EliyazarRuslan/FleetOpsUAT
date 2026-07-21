@@ -31,13 +31,22 @@ async function postAction(jobId: string, action: 'ready' | 'picked'): Promise<vo
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
   });
+  if (!res.ok) {
+    let errBody: { error?: string } = {};
+    try {
+      errBody = (await res.json()) as { error?: string };
+    } catch {
+      // ignore parse failure; use status fallback
+    }
+    throw new Error(errBody.error ?? `HTTP ${res.status}`);
+  }
   let body: { success?: boolean; error?: string } = {};
   try {
     body = (await res.json()) as { success?: boolean; error?: string };
   } catch {
     // ignore parse failure; fall through to status check
   }
-  if (!res.ok || !body.success) {
+  if (!body.success) {
     throw new Error(body.error ?? `HTTP ${res.status}`);
   }
 }

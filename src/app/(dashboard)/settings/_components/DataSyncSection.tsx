@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import SettingsSection from '@/components/settings/SettingsSection';
 import { toast } from '@/components/ui/Toast';
@@ -23,14 +23,22 @@ export default function DataSyncSection() {
   const [syncing, setSyncing] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [confirmWipeOpen, setConfirmWipeOpen] = useState(false);
+  // Synchronous re-entry lock — `syncing` state lags a rapid double-click.
+  const syncingRef = useRef(false);
 
   const runWorkshopBackfill = async () => {
+    if (syncingRef.current) return;
+    syncingRef.current = true;
     setSyncing('workshop-backfill');
     setResult(null);
     try {
       const res = await fetch('/api/workshop/sync-from-detailing', { method: 'POST' });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Failed');
+      }
       const payload = await res.json();
-      if (!res.ok || !payload.success) throw new Error(payload.error ?? 'Failed');
+      if (!payload.success) throw new Error(payload.error ?? 'Failed');
       const { scanned, created, updated, skipped, errors } = payload.data;
       const msg = `Scanned ${scanned} • Created ${created} • Updated ${updated} • Skipped ${skipped}${errors.length ? ` • Errors ${errors.length}` : ''}`;
       setResult(msg);
@@ -41,6 +49,7 @@ export default function DataSyncSection() {
       toast.error(msg);
     } finally {
       setSyncing(null);
+      syncingRef.current = false;
     }
   };
 
@@ -50,12 +59,20 @@ export default function DataSyncSection() {
     setResult(null);
     try {
       const resetRes = await fetch('/api/workshop/reset', { method: 'POST' });
+      if (!resetRes.ok) {
+        const j = await resetRes.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Reset failed');
+      }
       const resetPayload = await resetRes.json();
-      if (!resetRes.ok || !resetPayload.success) throw new Error(resetPayload.error ?? 'Reset failed');
+      if (!resetPayload.success) throw new Error(resetPayload.error ?? 'Reset failed');
 
       const syncRes = await fetch('/api/workshop/sync-from-detailing', { method: 'POST' });
+      if (!syncRes.ok) {
+        const j = await syncRes.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Resync failed');
+      }
       const syncPayload = await syncRes.json();
-      if (!syncRes.ok || !syncPayload.success) throw new Error(syncPayload.error ?? 'Resync failed');
+      if (!syncPayload.success) throw new Error(syncPayload.error ?? 'Resync failed');
 
       const { scanned, created, skipped, errors } = syncPayload.data;
       const msg = `Deleted ${resetPayload.data.deleted} • Scanned ${scanned} • Created ${created} • Skipped ${skipped}${errors.length ? ` • Errors ${errors.length}` : ''}`;
@@ -111,11 +128,14 @@ export default function DataSyncSection() {
         {IMPORT_ITEMS.map((item) => {
           const endpoint = item.endpoint;
           const runImport = async () => {
+            if (syncingRef.current) return;
+            syncingRef.current = true;
             setSyncing(item.id);
             setResult(null);
             if (!endpoint) {
               setTimeout(() => {
                 setSyncing(null);
+                syncingRef.current = false;
                 setResult(`${item.label} sync not yet wired`);
                 toast.error(`${item.label}: importer not yet implemented`);
               }, 600);
@@ -123,8 +143,12 @@ export default function DataSyncSection() {
             }
             try {
               const res = await fetch(endpoint, { method: 'POST' });
+              if (!res.ok) {
+                const j = await res.json().catch(() => ({}));
+                throw new Error((j as { error?: string }).error ?? 'Import failed');
+              }
               const payload = await res.json();
-              if (!res.ok || !payload.success) {
+              if (!payload.success) {
                 throw new Error(payload.error ?? 'Import failed');
               }
               const { scanned = 0, created = 0, updated = 0, skipped = 0, idle, deletedStale, errors = [] } = payload.data ?? {};
@@ -139,6 +163,7 @@ export default function DataSyncSection() {
               toast.error(msg);
             } finally {
               setSyncing(null);
+              syncingRef.current = false;
             }
           };
 

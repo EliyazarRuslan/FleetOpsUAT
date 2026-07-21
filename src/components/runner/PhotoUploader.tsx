@@ -86,8 +86,12 @@ export default function PhotoUploader({
         method: 'POST',
         body: form,
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || `Upload failed (HTTP ${res.status})`);
+      }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) {
+      if (!json.success) {
         throw new Error(json.error || `Upload failed (HTTP ${res.status})`);
       }
       const d = json.data;

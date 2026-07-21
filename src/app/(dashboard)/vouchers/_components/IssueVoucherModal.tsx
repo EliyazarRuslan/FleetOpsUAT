@@ -80,8 +80,16 @@ export default function IssueVoucherModal({ open, onClose, onCreated }: IssueVou
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        const msg = (err as { error?: string }).error ?? `Failed to issue voucher (HTTP ${res.status})`;
+        setFormError(msg);
+        toast.error(msg);
+        setSubmitting(false);
+        return;
+      }
       const json: ApiResponse = await res.json();
-      if (!res.ok || !json.success) {
+      if (!json.success) {
         const msg = json.error ?? `Failed to issue voucher (HTTP ${res.status})`;
         setFormError(msg);
         toast.error(msg);

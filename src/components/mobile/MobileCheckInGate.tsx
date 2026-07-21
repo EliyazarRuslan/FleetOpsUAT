@@ -38,11 +38,13 @@ export default function MobileCheckInGate({
   useEffect(() => {
     if (attemptedRef.current) return;
     attemptedRef.current = true;
+    let cancelled = false;
     (async () => {
       try {
         await mobileApi.post(`/api/mobile/assignments/${jobId}/check-in`, {});
-        onCheckedIn();
+        if (!cancelled) onCheckedIn();
       } catch (err) {
+        if (cancelled) return;
         if (err instanceof MobileApiError && err.message === 'PIN required') {
           setPinNeeded(true);
         } else {
@@ -53,6 +55,9 @@ export default function MobileCheckInGate({
         }
       }
     })();
+    return () => {
+      cancelled = true;
+    };
   }, [jobId, onCheckedIn]);
 
   useEffect(() => {

@@ -56,8 +56,12 @@ function CreateForm({ apiUrl, queryKey, fields, title, onClose }: {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error ?? 'Failed');
+      }
       const payload = await res.json();
-      if (!res.ok || !payload.success) throw new Error(payload.error ?? 'Failed');
+      if (!payload.success) throw new Error(payload.error ?? 'Failed');
       return payload;
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: [queryKey] }); onClose(); },

@@ -37,8 +37,12 @@ async function postJson(url: string, body: unknown): Promise<{ vehicle?: string;
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { error?: string }).error || 'Move failed');
+  }
   const json = await res.json().catch(() => ({}));
-  if (!res.ok || !json.success) throw new Error(json.error || 'Move failed');
+  if (!json.success) throw new Error(json.error || 'Move failed');
   return json.data ?? {};
 }
 
@@ -135,8 +139,12 @@ export function StandbyVehButton({ vehicleNo, source }: { vehicleNo: string; sou
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ vehicleNo, source, ...(category && { category }) }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || 'Failed to add to standby');
+      }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to add to standby');
+      if (!json.success) throw new Error(json.error || 'Failed to add to standby');
       return json.data as { alreadyListed: boolean };
     },
     onSuccess: (data, category) => {

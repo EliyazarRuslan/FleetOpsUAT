@@ -331,6 +331,10 @@ export default function AssignReplacementModal({ sourceVehicleNumber, detailingJ
           ...(isSwap && { swapReason, releasedStatus }),
         }),
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error((errJson as { error?: string }).error || 'Assign failed');
+      }
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Assign failed');
       return json.data;
@@ -357,6 +361,10 @@ export default function AssignReplacementModal({ sourceVehicleNumber, detailingJ
           ...(isSwap && { swapReason, releasedStatus }),
         }),
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error((errJson as { error?: string }).error || 'Assign failed');
+      }
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Assign failed');
       return json;

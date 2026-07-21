@@ -45,8 +45,12 @@ function CategorySelect({ row }: { row: StandbyRow }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: row.id, category }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || 'Regroup failed');
+      }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Regroup failed');
+      if (!json.success) throw new Error(json.error || 'Regroup failed');
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['standby-vehicles'] }),
     onError: (err: Error) => toast.error(err.message),
@@ -115,8 +119,12 @@ export default function StandbyVehicleTab() {
     queryKey: ['standby-vehicles'],
     queryFn: async () => {
       const res = await fetch('/api/standby-vehicles');
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error ?? `HTTP ${res.status}`);
+      }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
+      if (!json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
       return json;
     },
   });
@@ -124,8 +132,12 @@ export default function StandbyVehicleTab() {
   const clear = useMutation({
     mutationFn: async () => {
       const res = await fetch('/api/standby-vehicles', { method: 'DELETE' });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || 'Clear failed');
+      }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Clear failed');
+      if (!json.success) throw new Error(json.error || 'Clear failed');
       return json.data as { cleared: number };
     },
     onSuccess: (d) => {

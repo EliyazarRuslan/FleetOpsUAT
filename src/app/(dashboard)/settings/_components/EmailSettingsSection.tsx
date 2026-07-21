@@ -66,6 +66,7 @@ export default function EmailSettingsSection() {
     queryKey: ['settings', 'email'],
     queryFn: async () => {
       const res = await fetch('/api/settings/email');
+      if (!res.ok) throw new Error('Failed to load email settings');
       return res.json();
     },
     staleTime: 5 * 60 * 1000,
@@ -81,8 +82,12 @@ export default function EmailSettingsSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ to }),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Failed to send test email');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? 'Failed to send test email');
+      if (!json.success) throw new Error(json.error ?? 'Failed to send test email');
       return json;
     },
     onSuccess: () => toast.success(`Test email sent to ${testTo}`),

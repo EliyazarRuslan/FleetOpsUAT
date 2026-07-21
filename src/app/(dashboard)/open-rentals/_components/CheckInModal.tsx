@@ -65,8 +65,12 @@ export default function CheckInModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Check-in failed');
+      }
       const json = (await res.json()) as CheckInResponse;
-      if (!res.ok || !json.success) throw new Error(json.error || 'Check-in failed');
+      if (!json.success) throw new Error(json.error || 'Check-in failed');
       return json;
     },
     onSuccess: (json) => {

@@ -381,6 +381,11 @@ function CreateInspectionModal({
         body: JSON.stringify(body),
       });
 
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        setError((j as { error?: string }).error || 'Failed to create inspection');
+        return;
+      }
       const json = await res.json();
       if (json.success) {
         onCreated(json.data.id);

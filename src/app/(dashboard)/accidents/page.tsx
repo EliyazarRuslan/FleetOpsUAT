@@ -104,7 +104,7 @@ function AccidentsInner() {
   const queryClient = useQueryClient();
   const rawTab = searchParams.get('tab') ?? 'backlog';
   const tab: AccidentTabKey = isAccidentTabKey(rawTab) ? rawTab : 'backlog';
-  const register = REGISTER_TABS.find((t) => t.key === tab)!.db;
+  const register = REGISTER_TABS.find((t) => t.key === tab)?.db ?? 'BACKLOG';
 
   const [q, setQ] = useState('');
   const [section, setSection] = useState('');
@@ -138,6 +138,10 @@ function AccidentsInner() {
       if (cce) params.set('cce', cce);
       if (claimType) params.set('claimType', claimType);
       const res = await fetch(`/api/accidents?${params}`);
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error((errJson as { error?: string }).error ?? `HTTP ${res.status}`);
+      }
       let json: Partial<ApiResponse> & { error?: string } = {};
       try {
         json = await res.json();
@@ -158,6 +162,10 @@ function AccidentsInner() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, ...fields }),
       });
+      if (!res.ok) {
+        const errJson: { error?: string } = await res.json().catch(() => ({}));
+        throw new Error(errJson.error ?? `HTTP ${res.status}`);
+      }
       const json: { success?: boolean; error?: string } = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
     },
@@ -182,6 +190,10 @@ function AccidentsInner() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, action }),
       });
+      if (!res.ok) {
+        const errJson: { error?: string } = await res.json().catch(() => ({}));
+        throw new Error(errJson.error ?? `HTTP ${res.status}`);
+      }
       const json: { success?: boolean; error?: string } = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
       await queryClient.invalidateQueries({ queryKey: ['accidents'] });

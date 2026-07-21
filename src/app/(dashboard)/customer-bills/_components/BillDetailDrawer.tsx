@@ -73,6 +73,10 @@ export default function BillDetailDrawer({ billId, onClose }: BillDetailDrawerPr
     enabled: isOpen,
     queryFn: async () => {
       const res = await fetch(`/api/customer-bills/${billId}`);
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error || `HTTP ${res.status}`);
+      }
       let json: BillResponse;
       try {
         json = (await res.json()) as BillResponse;
@@ -97,6 +101,10 @@ export default function BillDetailDrawer({ billId, onClose }: BillDetailDrawerPr
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error || 'Action failed');
+      }
       let json: BillResponse;
       try {
         json = (await res.json()) as BillResponse;
@@ -123,6 +131,10 @@ export default function BillDetailDrawer({ billId, onClose }: BillDetailDrawerPr
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ claimIds }),
       });
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error || 'Failed to add claims');
+      }
       let json: BillResponse;
       try {
         json = (await res.json()) as BillResponse;
@@ -394,6 +406,10 @@ function AddClaimsSection({ bill, adding, onAddClaims }: AddClaimsSectionProps) 
     enabled: open,
     queryFn: async () => {
       const res = await fetch('/api/customer-claims?status=APPROVED');
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error || `HTTP ${res.status}`);
+      }
       let json: ClaimsResponse;
       try {
         json = (await res.json()) as ClaimsResponse;

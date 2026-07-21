@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { downsampleImage } from '@/lib/mobile/image';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 
@@ -28,6 +28,17 @@ export default function MobilePhotoPicker({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  // Object URLs this component created. `remove` revokes on explicit removal;
+  // this set catches the rest so unmount can free any still-live previews.
+  const createdUrlsRef = useRef<Set<string>>(new Set());
+  useEffect(
+    () => () => {
+      for (const url of createdUrlsRef.current) URL.revokeObjectURL(url);
+      createdUrlsRef.current.clear();
+    },
+    [],
+  );
+
   async function handlePick(e: React.ChangeEvent<HTMLInputElement>) {
     setError('');
     const files = Array.from(e.target.files ?? []);
@@ -39,7 +50,10 @@ export default function MobilePhotoPicker({
           const blob = await downsampleImage(f);
           const mime = blob.type || f.type || 'image/jpeg';
           const file = new File([blob], f.name || 'photo.jpg', { type: mime });
-          return { file, previewUrl: URL.createObjectURL(blob) };
+          // react-doctor-disable-next-line react-doctor/no-create-object-url-without-revoke -- tracked in createdUrlsRef and revoked in remove() on delete and in the unmount cleanup effect; the tool can't trace Set-based revocation
+          const previewUrl = URL.createObjectURL(blob);
+          createdUrlsRef.current.add(previewUrl);
+          return { file, previewUrl };
         }),
       );
       onChange([...value, ...added]);
@@ -54,7 +68,10 @@ export default function MobilePhotoPicker({
   function remove(idx: number) {
     const next = value.filter((_, i) => i !== idx);
     const removed = value[idx];
-    if (removed) URL.revokeObjectURL(removed.previewUrl);
+    if (removed) {
+      URL.revokeObjectURL(removed.previewUrl);
+      createdUrlsRef.current.delete(removed.previewUrl);
+    }
     onChange(next);
   }
 

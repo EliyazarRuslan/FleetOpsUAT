@@ -40,7 +40,11 @@ const DATE_OPTS: Intl.DateTimeFormatOptions = {
 export default function ActiveSessionsSection() {
   const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: ActiveSession[]; error?: string }>({
     queryKey: ['active-sessions'],
-    queryFn: async () => { const res = await fetch('/api/settings/active-sessions'); return res.json(); },
+    queryFn: async () => {
+      const res = await fetch('/api/settings/active-sessions');
+      if (!res.ok) throw new Error('Failed to load active sessions');
+      return res.json();
+    },
     refetchInterval: 30_000,
   });
 

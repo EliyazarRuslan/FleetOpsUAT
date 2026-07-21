@@ -50,9 +50,15 @@ export default function LoginPage() {
         body: JSON.stringify({ email: email.trim(), password }),
       });
 
+      if (!res.ok) {
+        const data = await res.json();
+        setError(data.error || 'Login failed');
+        return;
+      }
+
       const data = await res.json();
 
-      if (!res.ok || !data.success) {
+      if (!data.success) {
         setError(data.error || 'Login failed');
         return;
       }

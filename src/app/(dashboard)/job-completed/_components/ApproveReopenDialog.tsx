@@ -42,8 +42,12 @@ export default function ApproveReopenDialog({
       const res = await fetch(`/api/detailing/completed/${target.id}/approve-reopen`, {
         method: 'POST',
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => null);
+        throw new Error((j as { error?: string } | null)?.error ?? 'Failed to approve reopen request');
+      }
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
+      if (!json?.success) {
         throw new Error(json?.error ?? 'Failed to approve reopen request');
       }
       onApproved();

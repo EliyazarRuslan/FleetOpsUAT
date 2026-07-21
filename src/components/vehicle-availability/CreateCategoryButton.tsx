@@ -13,8 +13,12 @@ export default function CreateCategoryButton({ scope }: { scope: string }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, scope }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || 'Create failed');
+      }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Create failed');
+      if (!json.success) throw new Error(json.error || 'Create failed');
       return name;
     },
     onSuccess: (name) => {

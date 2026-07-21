@@ -115,8 +115,8 @@ function AgingRamp({ aging }: { aging: AdminPayload['aging'] }) {
               <dd className="text-neutral-500 tabular-nums">{r.value}</dd>
             </dl>
             <div className="mt-1 h-2 rounded-full bg-neutral-100 overflow-hidden">
-              <div className="h-2 rounded-full transition-all"
-                style={{ width: `${(r.value / max) * 100}%`, background: r.color }} />
+              <div className="h-2 w-full origin-left rounded-full transition-transform"
+                style={{ transform: `scaleX(${r.value / max})`, background: r.color }} />
             </div>
           </li>
         ))}
@@ -136,6 +136,10 @@ export default function AdminDashboard() {
       if (from) params.set('from', from);
       if (to) params.set('to', to);
       const res = await fetch(`/api/dashboards/admin?${params.toString()}`);
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error || `HTTP ${res.status}`);
+      }
       let json: ApiResponse<AdminPayload>;
       try {
         json = (await res.json()) as ApiResponse<AdminPayload>;

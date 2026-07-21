@@ -71,8 +71,12 @@ export default function FixedUploadSection({ eyebrow, title, description, endpoi
       const form = new FormData();
       form.append('file', picked);
       const res = await fetch(`${endpointBase}/preview`, { method: 'POST', body: form });
+      if (!res.ok) {
+        const err: ApiResponse<PreviewData> = await res.json().catch(() => ({ success: false }) as ApiResponse<PreviewData>);
+        throw new Error(err.error ?? 'Could not read that file');
+      }
       const payload: ApiResponse<PreviewData> = await res.json();
-      if (!res.ok || !payload.success || !payload.data) {
+      if (!payload.success || !payload.data) {
         throw new Error(payload.error ?? 'Could not read that file');
       }
       setPreview(payload.data);
@@ -100,8 +104,12 @@ export default function FixedUploadSection({ eyebrow, title, description, endpoi
       const form = new FormData();
       form.append('file', file);
       const res = await fetch(`${endpointBase}/commit`, { method: 'POST', body: form });
+      if (!res.ok) {
+        const err: ApiResponse<CommitData> = await res.json().catch(() => ({ success: false }) as ApiResponse<CommitData>);
+        throw new Error(err.error ?? 'Import failed');
+      }
       const payload: ApiResponse<CommitData> = await res.json();
-      if (!res.ok || !payload.success || !payload.data) {
+      if (!payload.success || !payload.data) {
         throw new Error(payload.error ?? 'Import failed');
       }
       setResult(payload.data);

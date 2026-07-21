@@ -25,6 +25,7 @@ export default function PickupRunnersSection() {
     queryKey: ['pickup-runners'],
     queryFn: async () => {
       const res = await fetch('/api/settings/pickup-runners');
+      if (!res.ok) throw new Error('Failed to load pickup runners');
       return res.json();
     },
   });
@@ -36,8 +37,12 @@ export default function PickupRunnersSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Failed');
+      }
       const payload = await res.json();
-      if (!res.ok || !payload.success) throw new Error(payload.error ?? 'Failed');
+      if (!payload.success) throw new Error(payload.error ?? 'Failed');
       return payload;
     },
     onSuccess: () => {
@@ -50,8 +55,12 @@ export default function PickupRunnersSection() {
   const removeRunner = useMutation({
     mutationFn: async (id: number) => {
       const res = await fetch(`/api/settings/pickup-runners/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Failed');
+      }
       const payload = await res.json();
-      if (!res.ok || !payload.success) throw new Error(payload.error ?? 'Failed');
+      if (!payload.success) throw new Error(payload.error ?? 'Failed');
       return payload;
     },
     onSuccess: () => {

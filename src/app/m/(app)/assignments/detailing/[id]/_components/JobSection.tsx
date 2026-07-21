@@ -24,6 +24,9 @@ interface JobSectionProps {
   onRemoveJobTypeRow: (index: number) => void;
   jobTypeOptionsFor: (index: number) => SelectOption[];
   canAddJobType: boolean;
+  /** Per-CCR job number (e.g. CRSVC00037-01) — shown instead of the shared
+   *  detail number; display only, form state keeps the shared value. */
+  displayDetailNo?: string | null;
 }
 
 export default function JobSection({
@@ -43,6 +46,7 @@ export default function JobSection({
   onRemoveJobTypeRow,
   jobTypeOptionsFor,
   canAddJobType,
+  displayDetailNo,
 }: JobSectionProps) {
   return (
     <>
@@ -84,7 +88,7 @@ export default function JobSection({
         <Input
           label="Detail No."
           inputSize="lg"
-          value={form.detailNo}
+          value={displayDetailNo ?? form.detailNo}
           onChange={(e) => set('detailNo', e.target.value)}
           readOnly
           placeholder="CRSVC00019"

@@ -162,6 +162,15 @@ export default function DetailingFormPage() {
   const [replacementCustody, setReplacementCustody] =
     useState<ReplacementCustodyState>('NONE');
 
+  // Per-CCR job number (e.g. CRSVC00037-01) when this CCR is assigned to a
+  // specific workshop pair — display only, never written back.
+  const [assignedDetailNo, setAssignedDetailNo] = useState<string | null>(null);
+
+  // "Completed Job" — per-CCR scope completion (job stays open for others).
+  const [hasAssignedScope, setHasAssignedScope] = useState(false);
+  const [scopeCompleting, setScopeCompleting] = useState(false);
+  const [scopeCompleted, setScopeCompleted] = useState(false);
+
   // Passive location sharing while the job is actively being worked
   // (loaded, not completed, and Start pressed → attendedBy set).
   const { active: locationActive, denied: locationDenied } = useLocationStream({
@@ -235,6 +244,11 @@ export default function DetailingFormPage() {
       setSavedPhotoUrls(card.photoUrls ?? []);
       setAttendedBy(card.attendedBy ?? null);
       setReplacementCustody(card.replacementCustody ?? 'NONE');
+      // Per-CCR job number (CRSVC00037-01) — display only; form.detailNo keeps
+      // the shared value so saves never write the suffixed number back.
+      setAssignedDetailNo(card.assignedDetailNo ?? null);
+      setHasAssignedScope(card.assignedPairSeq != null);
+      setScopeCompleted(card.assignedScopeCompleted ?? false);
     } catch (err) {
       setPrefillError(
         err instanceof MobileApiError
@@ -369,6 +383,30 @@ export default function DetailingFormPage() {
       );
     } finally {
       setReopening(false);
+    }
+  }
+
+  // "Completed Job" — marks only THIS CCR's workshop scope done. The job
+  // stays open (other CCRs may still be working); the planner highlights the
+  // completed pair light green. Whole-job completion = Submit Job.
+  async function handleScopeCompleted() {
+    if (scopeCompleting || scopeCompleted) return;
+    setSubmitError('');
+    setScopeCompleting(true);
+    try {
+      await mobileApi.post<{ completedPairs: number }>(
+        `/api/mobile/assignments/${assignmentId}/scope-completed`,
+        {},
+      );
+      setScopeCompleted(true);
+    } catch (err) {
+      setSubmitError(
+        err instanceof MobileApiError
+          ? err.message
+          : 'Failed to mark your job scope completed. Please try again.',
+      );
+    } finally {
+      setScopeCompleting(false);
     }
   }
 
@@ -656,6 +694,7 @@ export default function DetailingFormPage() {
             onRemoveJobTypeRow={removeJobTypeRow}
             jobTypeOptionsFor={jobTypeOptionsFor}
             canAddJobType={canAddJobType}
+            displayDetailNo={assignedDetailNo}
           />
 
           <VehicleSection
@@ -717,6 +756,10 @@ export default function DetailingFormPage() {
         onReopen={handleReopen}
         onSave={handleSave}
         onSubmit={handleSubmit}
+        showScopeCompleted={hasAssignedScope}
+        scopeCompleting={scopeCompleting}
+        scopeCompleted={scopeCompleted}
+        onScopeCompleted={handleScopeCompleted}
       />
     </div>
   );

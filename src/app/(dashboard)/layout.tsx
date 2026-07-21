@@ -35,6 +35,7 @@ export default function DashboardLayout({
   // react-doctor-disable-next-line react-doctor/no-fetch-in-effect -- auth gate runs before QueryProvider mounts; cannot use useQuery here
   // react-doctor-disable-next-line react-doctor/nextjs-no-client-fetch-for-server-data -- session cookie + must-change-password redirect requires client-side runtime, not a server component
   useEffect(() => {
+    // react-doctor-disable-next-line react-doctor/no-promise-then-side-effect-in-effect-without-catch -- chain ends in .catch(() => router.push('/login')) which handles the rejection; .finally always resets loading
     fetch('/api/auth/me')
       .then((res) => {
         if (!res.ok) throw new Error('Not authenticated');

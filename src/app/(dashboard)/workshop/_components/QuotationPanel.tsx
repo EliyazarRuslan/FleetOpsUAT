@@ -421,6 +421,7 @@ export default function QuotationPanel({ jobId, vehicleNumber, onClose }: Quotat
     queryKey: ['quotation-approvers'],
     queryFn: async () => {
       const res = await fetch('/api/settings/quotation-approvers');
+      if (!res.ok) throw new Error('Failed to load approvers');
       return res.json();
     },
     staleTime: 60_000,

@@ -62,6 +62,10 @@ export default function ManagementDashboard() {
       params.set('period', period);
       if (branch) params.set('branch', branch);
       const res = await fetch(`/api/dashboards/management?${params.toString()}`);
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error ?? `HTTP ${res.status}`);
+      }
       let json: ApiResponse<ManagementPayload>;
       try {
         json = (await res.json()) as ApiResponse<ManagementPayload>;
@@ -279,7 +283,7 @@ export default function ManagementDashboard() {
                       </span>
                     </div>
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-                      <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: band.color }} />
+                      <div className="h-full w-full origin-left rounded-full transition-transform" style={{ transform: `scaleX(${pct / 100})`, background: band.color }} />
                     </div>
                   </li>
                 );

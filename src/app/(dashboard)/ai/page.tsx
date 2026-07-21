@@ -76,7 +76,7 @@ export default function AIPage() {
                   aria-controls={panelDomId(tab.id)}
                   tabIndex={isActive ? 0 : -1}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`snap-start flex-shrink-0 px-4 py-2.5 text-sm font-bold border-b-2 transition-colors min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${
+                  className={`snap-start shrink-0 px-4 py-2.5 text-sm font-bold border-b-2 transition-colors min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${
                     isActive
                       ? 'border-primary text-primary'
                       : 'border-transparent text-neutral-500 hover:text-neutral-700'
@@ -89,7 +89,7 @@ export default function AIPage() {
           </div>
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent md:hidden"
+            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-white to-transparent md:hidden"
           />
         </div>
 

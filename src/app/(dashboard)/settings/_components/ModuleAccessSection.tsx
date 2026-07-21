@@ -9,7 +9,11 @@ export default function ModuleAccessSection() {
   const queryClient = useQueryClient();
   const { data } = useQuery<{ success: boolean; data: { modules: string[]; access: Record<string, Record<string, boolean>> } }>({
     queryKey: ['settings-modules'],
-    queryFn: async () => { const res = await fetch('/api/settings/modules'); return res.json(); },
+    queryFn: async () => {
+      const res = await fetch('/api/settings/modules');
+      if (!res.ok) throw new Error('Failed to load module access');
+      return res.json();
+    },
   });
 
   const toggleModule = useMutation({

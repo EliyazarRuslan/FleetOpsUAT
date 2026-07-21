@@ -85,8 +85,12 @@ export default function LogTestDriveModal({
           notes: form.notes.trim() || undefined,
         }),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => null);
+        throw new Error((j as { error?: string } | null)?.error || 'Failed to log test drive');
+      }
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
+      if (!json?.success) {
         throw new Error(json?.error || 'Failed to log test drive');
       }
       return json;

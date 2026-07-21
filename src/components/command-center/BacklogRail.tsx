@@ -386,22 +386,21 @@ function WaitJobRow({
   const bucket = job.bucket ?? null;
   return (
     <li className={glowClass(getFresh('detailing', job.id))}>
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => onJobClick?.(job.id)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onJobClick?.(job.id);
-          }
-        }}
-        aria-label={`${job.vehicleNumber || 'Unknown vehicle'}${job.company ? ` — ${job.company}` : ''}${days != null ? `, waiting ${days} days` : ''}`}
-        className="interactive block w-full cursor-pointer px-3 py-2 text-left transition-colors hover:bg-neutral-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
-      >
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 min-w-0">
+      <div className="flex items-start gap-2 px-3 py-2">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => onJobClick?.(job.id)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onJobClick?.(job.id);
+            }
+          }}
+          aria-label={`${job.vehicleNumber || 'Unknown vehicle'}${job.company ? ` — ${job.company}` : ''}${days != null ? `, waiting ${days} days` : ''}`}
+          className="interactive min-w-0 flex-1 cursor-pointer text-left transition-colors hover:bg-neutral-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+        >
+          <div className="flex items-center gap-1.5 min-w-0">
               <p className="truncate text-sm font-semibold text-charcoal">
                 {job.vehicleNumber || '—'}
               </p>
@@ -465,7 +464,6 @@ function WaitJobRow({
               </button>
             )}
           </div>
-        </div>
       </div>
     </li>
   );
@@ -533,7 +531,7 @@ function BacklogSection({
                   }
                 }}
                 aria-label={`${j.vehicleNumber || 'Unknown vehicle'}${j.company ? ` — ${j.company}` : ''}`}
-                className="interactive block w-full cursor-pointer px-3 py-2 text-left transition-colors hover:bg-neutral-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+                className="interactive w-full cursor-pointer px-3 py-2 text-left transition-colors hover:bg-neutral-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
               >
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">

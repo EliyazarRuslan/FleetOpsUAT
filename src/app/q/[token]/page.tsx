@@ -50,12 +50,16 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
   useEffect(() => {
     const controller = new AbortController();
     let ignore = false;
+    // react-doctor-disable-next-line react-doctor/no-promise-then-side-effect-in-effect-without-catch -- chain ends in a .catch that sets loadErr; the AbortController + ignore flag drop stale/unmounted responses
     fetch(`/api/quotations/portal/${token}`, { signal: controller.signal })
-      .then((r) => r.json())
-      .then((j) => {
+      .then((r): Promise<{ ok: boolean; j: { success?: boolean; data?: JobContext; error?: string } | null }> => {
+        if (!r.ok) return r.json().catch(() => null).then((j) => ({ ok: false, j }));
+        return r.json().then((j) => ({ ok: true, j }));
+      })
+      .then(({ ok, j }) => {
         if (ignore) return;
-        if (j.success) setCtx(j.data);
-        else setLoadErr(j.error || 'Invalid link');
+        if (ok && j?.success && j.data) setCtx(j.data);
+        else setLoadErr(j?.error || 'Invalid link');
       })
       .catch((e) => {
         if (ignore || (e instanceof Error && e.name === 'AbortError')) return;
@@ -99,8 +103,12 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
       if (notes.trim()) fd.append('notes', notes.trim());
       if (fileRef.current) fd.append('file', fileRef.current);
       const res = await fetch(`/api/quotations/portal/${token}/submit`, { method: 'POST', body: fd });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Submission failed');
+      }
       const j = await res.json();
-      if (!res.ok || !j.success) throw new Error(j.error || 'Submission failed');
+      if (!j.success) throw new Error(j.error || 'Submission failed');
       setDone({ ref: j.data.quotationRef, total: j.data.totalAmount });
     } catch (e) {
       setSubmitErr(e instanceof Error ? e.message : 'Submission failed');

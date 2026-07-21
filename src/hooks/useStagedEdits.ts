@@ -108,17 +108,20 @@ export function useStagedEdits({
     setSaving(true);
     const savedOk = new Map<string, Record<string, string>>();
     const failed: string[] = [];
-    await Promise.all(
-      entries.map(async ([id, fields]) => {
-        try {
-          await patchRow(id, fields);
-          savedOk.set(id, fields);
-        } catch {
-          failed.push(id);
-        }
-      }),
-    );
-    setSaving(false);
+    try {
+      await Promise.all(
+        entries.map(async ([id, fields]) => {
+          try {
+            await patchRow(id, fields);
+            savedOk.set(id, fields);
+          } catch {
+            failed.push(id);
+          }
+        }),
+      );
+    } finally {
+      setSaving(false);
+    }
 
     // Remove only the (field, value) pairs we actually persisted. Edits that were
     // re-staged mid-flight (value changed) or added to other rows are preserved,

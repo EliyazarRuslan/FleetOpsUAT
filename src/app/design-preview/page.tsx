@@ -155,7 +155,7 @@ export default function DesignPreviewPage() {
 // ═══════════════════════════════════════════════════════════
 function ClassicVariant() {
   return (
-    <div style={{ background: BRAND.canvas, fontFamily: 'var(--f-jakarta)', color: BRAND.ink }} className="min-h-screen">
+    <div style={{ background: BRAND.canvas, fontFamily: 'var(--f-jakarta)', color: BRAND.ink }} className="min-h-dvh">
       {/* Header — gold band under dark bar */}
       <header style={{ background: BRAND.dark }} className="text-white">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between px-8 py-4">
@@ -225,8 +225,8 @@ function ClassicVariant() {
                 </div>
                 <div style={{ background: BRAND.divider }} className="mt-4 h-1.5 w-full overflow-hidden rounded-full">
                   <div
-                    style={{ background: BRAND.gold, width: `${(s.used / s.max) * 100}%` }}
-                    className="h-full rounded-full transition-all"
+                    style={{ background: BRAND.gold, transform: `scaleX(${s.used / s.max})` }}
+                    className="h-full w-full origin-left rounded-full transition-transform"
                   />
                 </div>
               </div>
@@ -326,7 +326,7 @@ function ClassicVariant() {
 // ═══════════════════════════════════════════════════════════
 function DarkVariant() {
   return (
-    <div style={{ background: BRAND.dark, fontFamily: 'var(--f-inter-tight)', color: '#E4E4E4' }} className="min-h-screen">
+    <div style={{ background: BRAND.dark, fontFamily: 'var(--f-inter-tight)', color: '#E4E4E4' }} className="min-h-dvh">
       <header style={{ borderBottom: `1px solid ${BRAND.dark3}` }} className="px-8 py-5">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between">
           <div className="flex items-center gap-3">
@@ -477,7 +477,7 @@ function DarkVariant() {
 // ═══════════════════════════════════════════════════════════
 function EditorialVariant() {
   return (
-    <div style={{ background: BRAND.canvas, fontFamily: 'var(--f-jakarta)', color: BRAND.ink }} className="min-h-screen">
+    <div style={{ background: BRAND.canvas, fontFamily: 'var(--f-jakarta)', color: BRAND.ink }} className="min-h-dvh">
       {/* Hero band in gold */}
       <header style={{ background: BRAND.gold, color: BRAND.black }}>
         <div className="mx-auto max-w-[1400px] px-10 py-12">
@@ -624,7 +624,7 @@ function EditorialVariant() {
 // ═══════════════════════════════════════════════════════════
 function MinimalVariant() {
   return (
-    <div style={{ background: BRAND.canvas, fontFamily: 'var(--f-inter)', color: BRAND.ink }} className="min-h-screen">
+    <div style={{ background: BRAND.canvas, fontFamily: 'var(--f-inter)', color: BRAND.ink }} className="min-h-dvh">
       <header className="mx-auto max-w-[1400px] px-12 pt-12">
         <div className="flex items-start justify-between">
           <div>

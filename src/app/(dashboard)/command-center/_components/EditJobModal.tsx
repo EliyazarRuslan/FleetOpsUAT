@@ -62,6 +62,10 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: job.id, ...changed }),
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error((errJson as { error?: string }).error || 'Failed to save');
+      }
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) throw new Error(json.error || 'Failed to save');
       onSaved();

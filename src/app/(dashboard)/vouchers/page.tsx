@@ -50,6 +50,7 @@ function canIssue(roles: Role[]): boolean {
   return roles.some((r) => ISSUE_ROLES.has(r));
 }
 
+// react-doctor-disable-next-line react-doctor/no-giant-component -- page orchestrator: filters + table + issue/void modals share query state; sections are already extracted components
 export default function VouchersPage() {
   const queryClient = useQueryClient();
   const [typeFilter, setTypeFilter] = useState('');
@@ -62,6 +63,7 @@ export default function VouchersPage() {
     queryKey: ['auth-me'],
     queryFn: async () => {
       const res = await fetch('/api/auth/me');
+      if (!res.ok) throw new Error('Not authenticated');
       return res.json();
     },
     staleTime: 5 * 60_000,
@@ -128,8 +130,12 @@ export default function VouchersPage() {
         headers: { 'Content-Type': 'application/json' },
         body: body ? JSON.stringify(body) : undefined,
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => null);
+        throw new Error((j as { error?: string } | null)?.error || `Failed to ${action} voucher`);
+      }
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
+      if (!json?.success) {
         throw new Error(json?.error || `Failed to ${action} voucher`);
       }
       return json;

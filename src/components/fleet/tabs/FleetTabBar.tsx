@@ -160,7 +160,7 @@ export default function FleetTabBar({ activeTab, onTabChange, badgeCounts }: Fle
       {/* Right edge fade to hint at scrollable overflow */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-y-1 right-1 w-8 rounded-r-xl bg-gradient-to-l from-neutral-100 to-transparent lg:hidden"
+        className="pointer-events-none absolute inset-y-1 right-1 w-8 rounded-r-xl bg-linear-to-l from-neutral-100 to-transparent lg:hidden"
       />
     </div>
   );

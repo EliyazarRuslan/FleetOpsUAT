@@ -46,6 +46,33 @@ export default function JobDetailExpanded({
   onDispatch,
 }: JobDetailExpandedProps) {
   const [runnerCollapsed, setRunnerCollapsed] = useState(false);
+  // Reschedule draft — date/slot picks stage locally and only move the job
+  // when the CCE presses Reschedule (an onChange move was too easy to fire
+  // by accident). Seeded from props; the row remounts per expansion.
+  const [draftDate, setDraftDate] = useState(date); // react-doctor-disable-line react-doctor/no-derived-useState -- deliberate draft; applied only via the Reschedule button
+  const [draftSlot, setDraftSlot] = useState(slotKey); // react-doctor-disable-line react-doctor/no-derived-useState -- deliberate draft; applied only via the Reschedule button
+  const rescheduleDirty = (draftDate !== date && draftDate !== '') || draftSlot !== slotKey;
+  const applyReschedule = () => {
+    if (draftDate && draftDate !== date) handleSave(j.id, 'jobDate', draftDate);
+    if (draftSlot !== slotKey) handleSave(j.id, 'timeSlot', draftSlot);
+  };
+  /** Cancel the JOB (status → CANCELLED). Any active CCR/SRT link is revoked
+   *  too so the runner can't keep acting on a dead job. Reopen Job undoes. */
+  const handleCancelJob = () => {
+    const hasLink = Boolean(j.activeRunnerCount && j.activeRunnerCount > 0);
+    const msg = hasLink
+      ? `Cancel job ${s(j.vehicleNumber) || ''}? The active CCR/SRT link will be revoked too.`
+      : `Cancel job ${s(j.vehicleNumber) || ''}?`;
+    if (!window.confirm(msg)) return;
+    handleSave(j.id, 'status', 'CANCELLED');
+    if (hasLink) {
+      fetch('/api/runner/revoke', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobId: j.id, mode: 'CANCEL' }),
+      }).catch((e) => console.error('[cancel job] link revoke failed:', e));
+    }
+  };
   return (
     <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
       {/* Header strip */}
@@ -54,27 +81,90 @@ export default function JobDetailExpanded({
         <span className="text-xs text-neutral-500">{s(j.vehicleModel)}</span>
         <span className="text-xs text-neutral-400">|</span>
         <span className="text-xs text-neutral-500">{s(j.company)}</span>
+        {/* CCR/SRT + lifecycle actions — moved up from the progress section
+            header so they read as job-level actions. */}
+        <div className="flex items-center gap-1.5 pl-2">
+          <button
+            type="button"
+            onClick={() => onDispatch({ jobId: j.id, vehicleNumber: j.vehicleNumber })}
+            className="interactive inline-flex h-6 items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-emerald-700 hover:bg-emerald-100"
+            title="Dispatch this job to a field officer's mobile app"
+            aria-label={`Dispatch ${s(j.vehicleNumber) || 'job'} (${slotLabel}) to mobile app`}
+          >
+            Dispatch
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmRevoke({ job: j, timeSlot: slotKey, mode: 'REASSIGN' })}
+            disabled={!(j.activeRunnerCount && j.activeRunnerCount > 0)}
+            className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
+            title={j.activeRunnerCount ? 'Revoke active link + assign new CCR/SRT' : 'No active CCR/SRT link'}
+            aria-label={`Reassign CCR/SRT for ${s(j.vehicleNumber) || 'job'} (${slotLabel})`}
+          >
+            Reassign
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSave(j.id, 'status', 'READY_RETURN')}
+            disabled={j.status === 'COMPLETED' || j.status === 'READY_RETURN'}
+            className="interactive inline-flex h-6 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
+            title="Vehicle ready to return — moves to the Ready To Return Vehicles section"
+            aria-label={`Return vehicle ${s(j.vehicleNumber) || ''} (${slotLabel})`}
+          >
+            Return Vehicle
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSave(j.id, 'status', 'PENDING')}
+            disabled={j.status !== 'COMPLETED' && j.status !== 'CANCELLED' && j.status !== 'READY_RETURN'}
+            className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
+            title={j.status === 'COMPLETED' || j.status === 'CANCELLED' || j.status === 'READY_RETURN' ? 'Reopen this job — status back to Pending' : 'Only completed, cancelled or ready-to-return jobs can be reopened'}
+            aria-label={`Reopen job ${s(j.vehicleNumber) || ''} (${slotLabel})`}
+          >
+            Reopen Job
+          </button>
+          <button
+            type="button"
+            onClick={handleCancelJob}
+            disabled={j.status === 'CANCELLED' || j.status === 'COMPLETED'}
+            className="interactive inline-flex h-6 items-center rounded-md border border-red-200 bg-red-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+            title={j.status === 'CANCELLED' ? 'Job already cancelled' : j.status === 'COMPLETED' ? 'Completed jobs cannot be cancelled — use Reopen Job first' : 'Cancel this job'}
+            aria-label={`Cancel job ${s(j.vehicleNumber) || ''} (${slotLabel})`}
+          >
+            Cancel
+          </button>
+        </div>
         <div className="ml-auto flex items-center gap-2">
-          {/* Reschedule: date + slot */}
+          {/* Reschedule: pick date + slot, then press Reschedule to move */}
           <div className="flex items-center gap-1 rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1">
             <svg className="size-3.5 text-neutral-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
             <input
               type="date"
               aria-label="Move to another date"
-              defaultValue={date}
-              onChange={(e) => { if (e.target.value && e.target.value !== date) handleSave(j.id, 'jobDate', e.target.value); }}
+              value={draftDate}
+              onChange={(e) => setDraftDate(e.target.value)}
               className="h-6 border-none bg-transparent text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 rounded w-28"
-              title="Move to another date"
+              title="Pick a date, then press Reschedule"
             />
             <select
               aria-label="Move to another time slot"
-              defaultValue={slotKey}
-              onChange={(e) => { if (e.target.value !== slotKey) handleSave(j.id, 'timeSlot', e.target.value); }}
+              value={draftSlot}
+              onChange={(e) => setDraftSlot(e.target.value)}
               className="h-6 border-none bg-transparent text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 rounded"
-              title="Move to another time slot"
+              title="Pick a slot, then press Reschedule"
             >
               {SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
             </select>
+            <button
+              type="button"
+              onClick={applyReschedule}
+              disabled={!rescheduleDirty}
+              className="interactive ml-1 inline-flex h-6 items-center rounded-md bg-charcoal px-2 text-[10px] font-extrabold uppercase tracking-label text-white hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
+              title={rescheduleDirty ? 'Move this job to the picked date and slot' : 'Pick a different date or slot first'}
+              aria-label={`Reschedule job ${s(j.vehicleNumber) || ''} to the picked date and slot`}
+            >
+              Reschedule
+            </button>
           </div>
           {/* Status */}
           <select
@@ -202,57 +292,6 @@ export default function JobDetailExpanded({
               </span>
             )}
           </button>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setConfirmRevoke({ job: j, timeSlot: slotKey, mode: 'REASSIGN' })}
-              disabled={!(j.activeRunnerCount && j.activeRunnerCount > 0)}
-              className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
-              title={j.activeRunnerCount ? 'Revoke active link + assign new CCR/SRT' : 'No active CCR/SRT link'}
-              aria-label={`Reassign CCR/SRT for ${s(j.vehicleNumber) || 'job'} (${slotLabel})`}
-            >
-              Reassign
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmRevoke({ job: j, timeSlot: slotKey, mode: 'CANCEL' })}
-              disabled={!(j.activeRunnerCount && j.activeRunnerCount > 0)}
-              className="interactive inline-flex h-6 items-center rounded-md border border-red-200 bg-red-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
-              title={j.activeRunnerCount ? 'Revoke link + clear CCR/SRT assignment' : 'No active CCR/SRT link'}
-              aria-label={`Cancel CCR/SRT assignment for ${s(j.vehicleNumber) || 'job'} (${slotLabel})`}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => onDispatch({ jobId: j.id, vehicleNumber: j.vehicleNumber })}
-              className="interactive inline-flex h-6 items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-emerald-700 hover:bg-emerald-100"
-              title="Dispatch this job to a field officer's mobile app"
-              aria-label={`Dispatch ${s(j.vehicleNumber) || 'job'} (${slotLabel}) to mobile app`}
-            >
-              Dispatch
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSave(j.id, 'status', 'PENDING')}
-              disabled={j.status !== 'COMPLETED' && j.status !== 'CANCELLED' && j.status !== 'READY_RETURN'}
-              className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
-              title={j.status === 'COMPLETED' || j.status === 'CANCELLED' || j.status === 'READY_RETURN' ? 'Reopen this job — status back to Pending' : 'Only completed, cancelled or ready-to-return jobs can be reopened'}
-              aria-label={`Reopen job ${s(j.vehicleNumber) || ''} (${slotLabel})`}
-            >
-              Reopen Job
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSave(j.id, 'status', 'READY_RETURN')}
-              disabled={j.status === 'COMPLETED' || j.status === 'READY_RETURN'}
-              className="interactive inline-flex h-6 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
-              title="Vehicle ready to return — moves to the Ready To Return Vehicles section"
-              aria-label={`Return vehicle ${s(j.vehicleNumber) || ''} (${slotLabel})`}
-            >
-              Return Vehicle
-            </button>
-          </div>
         </div>
         {!runnerCollapsed && (
           <div id={`runner-progress-${j.id}`} className="px-4 py-3">

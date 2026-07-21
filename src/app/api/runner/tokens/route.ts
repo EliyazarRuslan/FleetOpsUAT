@@ -110,19 +110,16 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const eventsByToken = eventsResult.recordset.reduce<
       Record<string, EventOut[]>
     >(
-      (acc, e) => ({
-        ...acc,
-        [e.token]: [
-          ...(acc[e.token] ?? []),
-          {
-            eventType: e.event_type,
-            status: e.status,
-            remarks: e.remarks,
-            photoUrl: e.photo_url,
-            createdAt: toIso(e.created_at),
-          },
-        ],
-      }),
+      (acc, e) => {
+        (acc[e.token] ??= []).push({
+          eventType: e.event_type,
+          status: e.status,
+          remarks: e.remarks,
+          photoUrl: e.photo_url,
+          createdAt: toIso(e.created_at),
+        });
+        return acc;
+      },
       {},
     );
 

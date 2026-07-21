@@ -12,7 +12,11 @@ export default function FieldPermissionsSection() {
 
   const { data } = useQuery<{ success: boolean; data: Record<string, Record<string, Record<string, boolean>>> }>({
     queryKey: ['field-permissions'],
-    queryFn: async () => { const res = await fetch('/api/settings/field-permissions'); return res.json(); },
+    queryFn: async () => {
+      const res = await fetch('/api/settings/field-permissions');
+      if (!res.ok) throw new Error('Failed to load field permissions');
+      return res.json();
+    },
   });
 
   const toggleMutation = useMutation({

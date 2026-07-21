@@ -33,6 +33,10 @@ export default function RemoveReplacementButton({ replacementVehicle, sourceVehi
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ vehicle: replacementVehicle, releasedStatus: 'Available' }),
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error((errJson as { error?: string }).error || 'Remove failed');
+      }
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Remove failed');
       return json;

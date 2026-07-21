@@ -64,16 +64,16 @@ export default function MobileLtaPage() {
         credentials: 'same-origin',
         signal,
       });
+      if (res.status === 401) {
+        const err = new Error('Session expired') as Error & { status?: number };
+        err.status = 401;
+        throw err;
+      }
       let json: LtaListResponse | null = null;
       try {
         json = (await res.json()) as LtaListResponse;
       } catch {
         json = null;
-      }
-      if (res.status === 401) {
-        const err = new Error('Session expired') as Error & { status?: number };
-        err.status = 401;
-        throw err;
       }
       if (!res.ok || !json?.success) {
         throw new Error(json?.error || `Request failed (HTTP ${res.status})`);

@@ -58,6 +58,7 @@ export default function VendorsSection() {
     queryKey: ['vendors', 'all'],
     queryFn: async () => {
       const res = await fetch('/api/vendors?active=all');
+      if (!res.ok) throw new Error('Failed to load vendors');
       return res.json();
     },
   });
@@ -83,8 +84,12 @@ export default function VendorsSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Save failed');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? 'Save failed');
+      if (!json.success) throw new Error(json.error ?? 'Save failed');
       return json;
     },
     onSuccess: () => {
@@ -100,8 +105,12 @@ export default function VendorsSection() {
   const removeMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await fetch(`/api/vendors/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Delete failed');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? 'Delete failed');
+      if (!json.success) throw new Error(json.error ?? 'Delete failed');
       return json;
     },
     onSuccess: () => {

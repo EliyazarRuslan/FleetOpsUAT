@@ -25,7 +25,7 @@ export default function ClaimPhotoGrid({ claim }: { claim: CustomerClaimDto }) {
                 key={photo.id}
                 type="button"
                 onClick={() => setLightbox(photo)}
-                className="group block overflow-hidden rounded-lg border border-neutral-200 transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
+                className="group block overflow-hidden rounded-lg border border-neutral-200 transition-colors hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
                 aria-label={`Enlarge claim photo ${photo.id}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded claim photo served by an authenticated API URL; next/image optimization not applicable */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded claim photo from authenticated API URL; next/image not applicable */}
