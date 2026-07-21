@@ -173,6 +173,10 @@ export default function KanbanView({
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body),
           });
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            throw new Error((errJson as { error?: string }).error || 'Move failed');
+          }
           const json = await res.json();
           if (!res.ok || !json.success) throw new Error(json.error || 'Move failed');
           toast.success(`Moved to ${targetKey === 'WAITLIST' ? 'Wait List' : targetKey === 'RETURNS' ? 'Open Rental' : targetKey}`);

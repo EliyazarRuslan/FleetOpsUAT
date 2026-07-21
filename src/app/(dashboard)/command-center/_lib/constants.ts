@@ -25,19 +25,22 @@ export const STATUS_LABEL: Record<string, string> = {
   PENDING: 'Pending',
   IN_PROGRESS: 'In Progress',
   COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
 };
 
 export const STATUS_BADGE: Record<string, string> = {
   PENDING: 'bg-neutral-100 text-neutral-600',
   IN_PROGRESS: 'bg-amber-100 text-amber-700',
   COMPLETED: 'bg-emerald-100 text-emerald-700',
+  CANCELLED: 'bg-red-100 text-red-700',
 };
 
 /** Map legacy command-center status keys to semantic StatusBadge tones. */
-export const STATUS_TONE: Record<string, 'neutral' | 'warning' | 'success'> = {
+export const STATUS_TONE: Record<string, 'neutral' | 'warning' | 'success' | 'danger'> = {
   PENDING: 'neutral',
   IN_PROGRESS: 'warning',
   COMPLETED: 'success',
+  CANCELLED: 'danger',
 };
 
 export const TASK_ROW: Record<string, string> = {

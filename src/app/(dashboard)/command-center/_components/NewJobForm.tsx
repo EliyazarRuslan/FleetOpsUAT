@@ -41,11 +41,12 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ date, timeSlot, vehicleNumber: vehicleNumber.trim(), company: company.trim(), jobScope: jobScope.trim(), jobPic: jobPic.trim() }),
       });
-      const data = await res.json().catch(() => null);
       if (!res.ok) {
+        const data = await res.json().catch(() => null);
         setError(data?.error || 'Failed to add job');
         return;
       }
+      const data = await res.json().catch(() => null);
       if (data?.data?.movedToWaitlist) {
         toast('Slot is full. Job has been automatically moved to Wait List.');
       }

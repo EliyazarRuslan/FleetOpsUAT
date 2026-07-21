@@ -39,6 +39,7 @@ export default function JobJourneyTimeline({ jobId }: { jobId: string }) {
     queryKey: ['job-journey', jobId],
     queryFn: async () => {
       const res = await fetch(`/api/detailing/journey?id=${encodeURIComponent(jobId)}`);
+      if (!res.ok) throw new Error('Failed to load job journey');
       return res.json();
     },
     staleTime: 30_000,

@@ -11,6 +11,9 @@ export interface WorkshopScopePair {
   /** CCE/Traffic flagged this visit unsuccessful — CCR won't proceed, vehicle
    *  needs to be returned. Drives the light-yellow row highlight. */
   unsuccessful?: boolean;
+  /** CCR marked their visit done from mobile ("Completed Job") — drives the
+   *  light-green row highlight. Whole-job completion stays a separate step. */
+  completed?: boolean;
 }
 
 /** Accept array (API) or JSON string (optimistic cache) — always return an array. */
@@ -27,6 +30,7 @@ export function normalizeWorkshopScopes(
           scope: String(p?.scope ?? ''),
           ...(p?.ccr ? { ccr: String(p.ccr) } : {}),
           ...(p?.unsuccessful ? { unsuccessful: true } : {}),
+          ...(p?.completed ? { completed: true } : {}),
         }));
       }
     } catch {
@@ -37,9 +41,10 @@ export function normalizeWorkshopScopes(
 }
 
 /** Remount signature for WorkshopScopeEditor: changes only when a pair is
- *  added/removed or a CCR assignment (which also reorders) lands — NOT on
- *  plain text commits, so blur-commits don't tear focus away mid-edit. */
+ *  added/removed, a CCR assignment (which also reorders) lands, or a CCR
+ *  marks their visit completed from mobile — NOT on plain text commits, so
+ *  blur-commits don't tear focus away mid-edit. */
 export function workshopScopesKey(raw: WorkshopScopePair[] | string | null | undefined): string {
   const pairs = normalizeWorkshopScopes(raw);
-  return `${pairs.length}-${pairs.map((p) => p.ccr ?? '').join('|')}`;
+  return `${pairs.length}-${pairs.map((p) => `${p.ccr ?? ''}${p.completed ? '✓' : ''}`).join('|')}`;
 }

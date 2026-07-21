@@ -28,9 +28,10 @@ export async function GET(request: NextRequest) {
     req.input('date', sql.VarChar(10), date);
 
     // Command Center hides jobs marked COMPLETED (they move to the
-    // "Job Completed" module) and READY_RETURN (they sit in the planner's
-    // Ready To Return Vehicles section instead of a slot panel).
-    const conditions = ['job_date = @date', "(status IS NULL OR status NOT IN ('COMPLETED', 'READY_RETURN'))"];
+    // "Job Completed" module), READY_RETURN (they sit in the planner's
+    // Ready To Return Vehicles section instead of a slot panel) and
+    // CANCELLED (removed from the board; slot capacity freed).
+    const conditions = ['job_date = @date', "(status IS NULL OR status NOT IN ('COMPLETED', 'READY_RETURN', 'CANCELLED'))"];
     let pi = 0;
     if (pic) { req.input(`pic${pi}`, sql.VarChar(100), `%${pic}%`); conditions.push(`job_pic LIKE @pic${pi}`); pi++; }
     if (search) { req.input(`q${pi}`, sql.VarChar(100), `%${search}%`); conditions.push(`(vehicle_number LIKE @q${pi} OR company LIKE @q${pi} OR job_scope LIKE @q${pi} OR username LIKE @q${pi})`); }
@@ -197,7 +198,7 @@ function mapJobRow(r: Record<string, unknown>): Record<string, unknown> {
  *  array, or null when the payload is invalid. */
 function parseWorkshopScopes(
   raw: unknown,
-): { workshop: string; scope: string; ccr?: string; unsuccessful?: boolean }[] | null {
+): { workshop: string; scope: string; ccr?: string; unsuccessful?: boolean; completed?: boolean }[] | null {
   if (raw == null || raw === '') return [];
   let parsed: unknown;
   try {
@@ -206,19 +207,21 @@ function parseWorkshopScopes(
     return null;
   }
   if (!Array.isArray(parsed) || parsed.length > 10) return null;
-  const pairs: { workshop: string; scope: string; ccr?: string; unsuccessful?: boolean }[] = [];
+  const pairs: { workshop: string; scope: string; ccr?: string; unsuccessful?: boolean; completed?: boolean }[] = [];
   for (const p of parsed) {
     if (typeof p !== 'object' || p === null) return null;
     const workshop = String((p as Record<string, unknown>).workshop ?? '').trim().slice(0, 255);
     const scope = String((p as Record<string, unknown>).scope ?? '').trim().slice(0, 500);
     const ccr = String((p as Record<string, unknown>).ccr ?? '').trim().slice(0, 100);
     const unsuccessful = (p as Record<string, unknown>).unsuccessful === true;
+    const completed = (p as Record<string, unknown>).completed === true;
     if (workshop || scope) {
       pairs.push({
         workshop,
         scope,
         ...(ccr ? { ccr } : {}),
         ...(unsuccessful ? { unsuccessful: true } : {}),
+        ...(completed ? { completed: true } : {}),
       });
     }
   }
@@ -487,7 +490,7 @@ export async function POST(request: NextRequest) {
           WHERE UPPER(LTRIM(RTRIM(vehicle_number))) = @veh
             AND job_date = @d
             AND time_slot <> 'WAITLIST'
-            AND (status IS NULL OR status <> 'COMPLETED')
+            AND (status IS NULL OR status NOT IN ('COMPLETED', 'CANCELLED'))
         `);
       if (dup.recordset[0]) {
         const existing = dup.recordset[0];
@@ -513,7 +516,7 @@ export async function POST(request: NextRequest) {
       const countResult = await pool.request()
         .input('d', sql.VarChar(10), date)
         .input('s', sql.VarChar(30), timeSlot)
-        .query('SELECT COUNT(*) AS cnt FROM fc_detailing_jobs WHERE job_date = @d AND time_slot = @s');
+        .query("SELECT COUNT(*) AS cnt FROM fc_detailing_jobs WHERE job_date = @d AND time_slot = @s AND (status IS NULL OR status <> 'CANCELLED')");
       const count = countResult.recordset[0]?.cnt || 0;
       if (count >= limit) {
         effectiveSlot = 'WAITLIST';
