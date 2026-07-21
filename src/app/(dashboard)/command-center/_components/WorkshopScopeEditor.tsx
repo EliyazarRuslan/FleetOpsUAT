@@ -40,12 +40,35 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
   });
 
   const commit = (next: WorkshopScopePair[]) => {
-    // Single pass: drop empty rows, strip empty ccr keys.
+    // Single pass: drop empty rows, strip empty/false optional keys.
     const clean = next.flatMap((r) => {
       if (!r.workshop.trim() && !r.scope.trim()) return [];
-      return [r.ccr?.trim() ? r : { workshop: r.workshop, scope: r.scope }];
+      const out: WorkshopScopePair = { workshop: r.workshop, scope: r.scope };
+      if (r.ccr?.trim()) out.ccr = r.ccr;
+      if (r.unsuccessful) out.unsuccessful = true;
+      return [out];
     });
     onSave(jobId, 'workshopScopes', JSON.stringify(clean));
+  };
+
+  /** CCE/Traffic flag: CCR won't proceed with this visit — persists immediately. */
+  const toggleUnsuccessful = (i: number) => {
+    const next = rows.map((r, idx) => (idx === i ? { ...r, unsuccessful: !r.unsuccessful } : r));
+    setRows(next);
+    commit(next);
+  };
+
+  /** Clear the pair's CCR assignment — row falls back to the CCR button.
+   *  Display-level only: an already-sent runner link stays active (revoke via
+   *  the CCR/SRT Progress Cancel/Reassign buttons). */
+  const clearCcr = (i: number) => {
+    const next = rows.map((r, idx) =>
+      idx === i
+        ? { workshop: r.workshop, scope: r.scope, ...(r.unsuccessful ? { unsuccessful: true } : {}) }
+        : r,
+    );
+    setRows(next);
+    commit(next);
   };
 
   const update = (i: number, key: keyof WorkshopScopePair, value: string) => {
@@ -67,7 +90,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
   return (
     <div className="space-y-1.5">
       {rows.map((r, i) => (
-        <div key={i} className="flex items-start gap-1.5"> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; commit reads live state, not keys */}
+        <div key={i} className={`flex items-start gap-1.5 ${r.unsuccessful ? '-mx-1.5 rounded-lg bg-amber-100/70 px-1.5 py-1' : ''}`}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; commit reads live state, not keys */}
           <input
             aria-label={`Workshop ${i + 1}`}
             placeholder="Workshop"
@@ -97,12 +120,28 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
           </button>
           {onSendJob && (r.workshop.trim() || r.scope.trim()) && (
             r.ccr?.trim() ? (
-              // Assigned — read-only name, no reassign affordance.
-              <span
-                title={`Assigned to ${r.ccr.trim()}`}
-                className="inline-flex h-8 w-28 shrink-0 items-center justify-center truncate px-1 text-[10px] font-extrabold uppercase tracking-label text-charcoal"
-              >
-                {r.ccr.trim()}
+              // Assigned — pale-gold pill: ✕ clears the assignment, name reassigns.
+              <span className="inline-flex h-8 w-28 shrink-0 items-stretch overflow-hidden rounded-md bg-[var(--color-primary)]/20">
+                <button
+                  type="button"
+                  onClick={() => clearCcr(i)}
+                  title="Clear assignment — back to the CCR button (doesn't revoke a sent link)"
+                  aria-label={`Clear CCR assignment for workshop entry ${i + 1}`}
+                  className="interactive flex shrink-0 items-center px-1.5 text-charcoal/50 hover:bg-[var(--color-primary)]/30 hover:text-charcoal"
+                >
+                  <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSendJob(r, i)}
+                  title={`Assigned to ${r.ccr.trim()} — click to reassign`}
+                  aria-label={`Reassign workshop job ${i + 1} (currently ${r.ccr.trim()})`}
+                  className="interactive min-w-0 flex-1 truncate px-1 text-[10px] font-extrabold uppercase tracking-label text-charcoal hover:bg-[var(--color-primary)]/35"
+                >
+                  {r.ccr.trim()}
+                </button>
               </span>
             ) : (
               <button
@@ -112,7 +151,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 aria-label={`Assign workshop job ${i + 1} to a CCR`}
                 className="interactive inline-flex h-8 w-28 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] px-2.5 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)]"
               >
-                Assign to CCR
+                CCR
               </button>
             )
           )}
@@ -120,12 +159,27 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             <button
               type="button"
               onClick={() => onReadyToReturn(r)}
-              title="Vehicle ready — send the collect-back job to a CCR"
+              title="Ready to Return — vehicle ready, send the collect-back job to a CCR"
               aria-label={`Send ready-to-return for workshop entry ${i + 1} to a CCR`}
-              className="interactive inline-flex h-8 shrink-0 items-center rounded-md bg-[var(--color-charcoal)] px-2.5 text-[10px] font-extrabold uppercase tracking-label text-white hover:bg-neutral-700"
+              className="interactive inline-flex h-8 shrink-0 items-center rounded-md bg-emerald-100 px-2.5 text-[10px] font-extrabold uppercase tracking-label text-emerald-800 hover:bg-emerald-200"
             >
-              Ready to Return
+              RTR
             </button>
+          )}
+          {(r.workshop.trim() || r.scope.trim()) && (
+            <label
+              className="flex h-8 shrink-0 cursor-pointer select-none items-center gap-1 text-[9px] font-extrabold uppercase tracking-label text-neutral-500"
+              title="CCR won't proceed with this job — vehicle needs to be returned"
+            >
+              <input
+                type="checkbox"
+                checked={!!r.unsuccessful}
+                onChange={() => toggleUnsuccessful(i)}
+                aria-label={`Mark workshop entry ${i + 1} failed`}
+                className="size-3.5 accent-[var(--color-primary)]"
+              />
+              Failed
+            </label>
           )}
         </div>
       ))}

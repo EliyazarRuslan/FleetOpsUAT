@@ -320,7 +320,7 @@ export default function SlotTablePanel({
                                   legacyWorkshop={s(j.sendToWorkshop)}
                                   legacyScope={s(j.jobScope)}
                                   onSave={handleSave}
-                                  onSendJob={(pair, idx) => setSendTarget({ job: j, timeSlot: sm.key, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — '), pairIndex: idx })}
+                                  onSendJob={(pair, idx) => setSendTarget({ job: j, timeSlot: sm.key, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — '), pairIndex: idx, currentCcr: pair.ccr })}
                                   onReadyToReturn={() => handleSave(j.id, 'status', 'READY_RETURN')}
                                 />
                               </FieldRow>
@@ -384,9 +384,9 @@ export default function SlotTablePanel({
                     <th className="label-th w-32 p-3 text-left">Vehicle</th>
                     <th className="label-th p-3 text-left">Company</th>
                     <th className="label-th hidden p-3 text-left lg:table-cell">Job Scope</th>
+                    <th className="label-th hidden p-3 text-left lg:table-cell">Workshop</th>
                     <th className="label-th hidden p-3 text-left xl:table-cell">Address</th>
                     <th className="label-th hidden w-20 p-3 text-left lg:table-cell">Job Time</th>
-                    <th className="label-th hidden p-3 text-left lg:table-cell">Workshop</th>
                     <th className="label-th hidden p-3 text-left lg:table-cell">Repl. Vehicle</th>
                     <th className="label-th w-24 p-3 text-left">Status</th>
                     <th className="label-th w-8 p-3 text-right">
@@ -453,12 +453,19 @@ export default function SlotTablePanel({
                               </span>
                             )}
                           </td>
-                          <td className="hidden max-w-[220px] whitespace-normal break-words px-3 py-2.5 text-sm leading-snug text-neutral-600 lg:table-cell">{s(j.jobScope) || '—'}</td>
-                          <td className="hidden max-w-[160px] px-3 py-2.5 text-neutral-600 xl:table-cell" title={s(j.address)} onClick={(e) => e.stopPropagation()}>
-                            <EditCell value={s(j.address)} jobId={j.id} field="address" onSave={handleSave} />
-                          </td>
-                          <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell" onClick={(e) => e.stopPropagation()}>
-                            <TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} />
+                          {/* Job Scope — one line per pair, same sequence as the Workshop column */}
+                          <td className="hidden max-w-[220px] whitespace-normal break-words px-3 py-2.5 text-neutral-600 lg:table-cell">
+                            {(() => {
+                              const scPairs = normalizeWorkshopScopes(j.workshopScopes);
+                              if (scPairs.length === 0) return s(j.jobScope) || '—';
+                              return (
+                                <div className="space-y-0.5">
+                                  {scPairs.map((p, pi) => (
+                                    <div key={pi} className="leading-tight">{p.scope || '—'}</div> // react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array
+                                  ))}
+                                </div>
+                              );
+                            })()}
                           </td>
                           {/* Workshop — pairs in stored order (assigned first) with their CCR */}
                           <td className="hidden max-w-[180px] px-3 py-2.5 lg:table-cell">
@@ -478,6 +485,12 @@ export default function SlotTablePanel({
                                 </div>
                               );
                             })()}
+                          </td>
+                          <td className="hidden max-w-[160px] px-3 py-2.5 text-neutral-600 xl:table-cell" title={s(j.address)} onClick={(e) => e.stopPropagation()}>
+                            <EditCell value={s(j.address)} jobId={j.id} field="address" onSave={handleSave} />
+                          </td>
+                          <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell" onClick={(e) => e.stopPropagation()}>
+                            <TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} />
                           </td>
                           <td className="hidden px-3 py-2.5 lg:table-cell" onClick={(e) => e.stopPropagation()}>
                             {s(j.replacementVehicle) ? (

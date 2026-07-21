@@ -8,6 +8,9 @@ export interface WorkshopScopePair {
   scope: string;
   /** Assigned CCR/SRT name once this workshop visit has been dispatched. */
   ccr?: string;
+  /** CCE/Traffic flagged this visit unsuccessful — CCR won't proceed, vehicle
+   *  needs to be returned. Drives the light-yellow row highlight. */
+  unsuccessful?: boolean;
 }
 
 /** Accept array (API) or JSON string (optimistic cache) — always return an array. */
@@ -23,6 +26,7 @@ export function normalizeWorkshopScopes(
           workshop: String(p?.workshop ?? ''),
           scope: String(p?.scope ?? ''),
           ...(p?.ccr ? { ccr: String(p.ccr) } : {}),
+          ...(p?.unsuccessful ? { unsuccessful: true } : {}),
         }));
       }
     } catch {

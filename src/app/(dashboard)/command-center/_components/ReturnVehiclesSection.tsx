@@ -113,11 +113,23 @@ export default function ReturnVehiclesSection({
                           </span>
                         </td>
                         <td className="max-w-[180px] truncate px-3 py-2.5 text-neutral-600" title={j.company ?? ''}>{j.company || '—'}</td>
-                        <td className="hidden max-w-[140px] truncate px-3 py-2.5 text-neutral-600 lg:table-cell">
-                          {(pairs.flatMap((p) => (p.workshop ? [p.workshop] : [])).join(' · ') || j.sendToWorkshop) || '—'}
+                        <td className="hidden max-w-[140px] px-3 py-2.5 text-neutral-600 lg:table-cell">
+                          {pairs.length === 0 ? (j.sendToWorkshop || '—') : (
+                            <div className="space-y-0.5">
+                              {pairs.map((p, pi) => (
+                                <div key={pi} className="truncate leading-tight">{p.workshop || '—'}</div> // react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array
+                              ))}
+                            </div>
+                          )}
                         </td>
-                        <td className="hidden max-w-[220px] whitespace-normal break-words px-3 py-2.5 leading-snug text-neutral-600 lg:table-cell">
-                          {(pairs.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · ') || j.jobScope) || '—'}
+                        <td className="hidden max-w-[220px] whitespace-normal break-words px-3 py-2.5 text-neutral-600 lg:table-cell">
+                          {pairs.length === 0 ? (j.jobScope || '—') : (
+                            <div className="space-y-0.5">
+                              {pairs.map((p, pi) => (
+                                <div key={pi} className="leading-tight">{p.scope || '—'}</div> // react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array
+                              ))}
+                            </div>
+                          )}
                         </td>
                         <td className="px-3 py-2.5 font-mono text-neutral-500">{j.timeSlot || '—'}</td>
                         <td className="px-3 py-2.5">

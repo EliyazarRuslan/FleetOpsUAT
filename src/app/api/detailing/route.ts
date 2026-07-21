@@ -195,7 +195,9 @@ function mapJobRow(r: Record<string, unknown>): Record<string, unknown> {
 
 /** Parse + validate the Workshop/Job Scope pairs JSON. Returns the normalized
  *  array, or null when the payload is invalid. */
-function parseWorkshopScopes(raw: unknown): { workshop: string; scope: string; ccr?: string }[] | null {
+function parseWorkshopScopes(
+  raw: unknown,
+): { workshop: string; scope: string; ccr?: string; unsuccessful?: boolean }[] | null {
   if (raw == null || raw === '') return [];
   let parsed: unknown;
   try {
@@ -204,13 +206,21 @@ function parseWorkshopScopes(raw: unknown): { workshop: string; scope: string; c
     return null;
   }
   if (!Array.isArray(parsed) || parsed.length > 10) return null;
-  const pairs: { workshop: string; scope: string; ccr?: string }[] = [];
+  const pairs: { workshop: string; scope: string; ccr?: string; unsuccessful?: boolean }[] = [];
   for (const p of parsed) {
     if (typeof p !== 'object' || p === null) return null;
     const workshop = String((p as Record<string, unknown>).workshop ?? '').trim().slice(0, 255);
     const scope = String((p as Record<string, unknown>).scope ?? '').trim().slice(0, 500);
     const ccr = String((p as Record<string, unknown>).ccr ?? '').trim().slice(0, 100);
-    if (workshop || scope) pairs.push(ccr ? { workshop, scope, ccr } : { workshop, scope });
+    const unsuccessful = (p as Record<string, unknown>).unsuccessful === true;
+    if (workshop || scope) {
+      pairs.push({
+        workshop,
+        scope,
+        ...(ccr ? { ccr } : {}),
+        ...(unsuccessful ? { unsuccessful: true } : {}),
+      });
+    }
   }
   return pairs;
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import EditCell from '@/components/command-center/EditCell';
 import EditArea from '@/components/command-center/EditArea';
 import RunnerTimeline from '@/components/command-center/RunnerTimeline';
@@ -44,6 +45,7 @@ export default function JobDetailExpanded({
   setConfirmRevoke,
   onDispatch,
 }: JobDetailExpandedProps) {
+  const [runnerCollapsed, setRunnerCollapsed] = useState(false);
   return (
     <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
       {/* Header strip */}
@@ -125,7 +127,7 @@ export default function JobDetailExpanded({
                   legacyWorkshop={s(j.sendToWorkshop)}
                   legacyScope={s(j.jobScope)}
                   onSave={handleSave}
-                  onSendJob={(pair, idx) => setSendTarget({ job: j, timeSlot: slotKey, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — '), pairIndex: idx })}
+                  onSendJob={(pair, idx) => setSendTarget({ job: j, timeSlot: slotKey, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — '), pairIndex: idx, currentCcr: pair.ccr })}
                   onReadyToReturn={() => handleSave(j.id, 'status', 'READY_RETURN')}
                 />
               </div>
@@ -182,15 +184,24 @@ export default function JobDetailExpanded({
 
       {/* Runner progress — manager-side view of handoff status */}
       <div className="mt-4 rounded-lg border border-neutral-200 overflow-hidden">
-        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200 flex items-center justify-between gap-2">
-          <div className="flex items-baseline gap-2 min-w-0">
+        <div className={`bg-neutral-50 px-4 py-2 flex items-center justify-between gap-2 ${runnerCollapsed ? '' : 'border-b border-neutral-200'}`}>
+          <button
+            type="button"
+            onClick={() => setRunnerCollapsed((c) => !c)}
+            aria-expanded={!runnerCollapsed}
+            aria-controls={`runner-progress-${j.id}`}
+            className="interactive flex min-w-0 items-baseline gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+          >
+            <svg className={`size-3 shrink-0 self-center text-neutral-400 transition-transform ${runnerCollapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
             <h4 className="text-xs font-semibold text-charcoal">CCR/SRT Progress</h4>
             {j.latestJobRef && (
               <span className="font-mono text-[11px] font-semibold tracking-wider text-neutral-500 truncate">
                 · {j.latestJobRef}
               </span>
             )}
-          </div>
+          </button>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -243,9 +254,11 @@ export default function JobDetailExpanded({
             </button>
           </div>
         </div>
-        <div className="px-4 py-3">
-          <RunnerTimeline jobId={j.id} />
-        </div>
+        {!runnerCollapsed && (
+          <div id={`runner-progress-${j.id}`} className="px-4 py-3">
+            <RunnerTimeline jobId={j.id} />
+          </div>
+        )}
       </div>
 
       {/* Job Journey — full movement history: created,
