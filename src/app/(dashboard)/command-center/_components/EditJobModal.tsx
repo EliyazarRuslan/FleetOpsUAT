@@ -2,9 +2,11 @@
 
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import type { DetailingJob } from '../_lib/types';
 import { s } from '../_lib/constants';
+import { ContractRecallRail, FleetSnapshotRail, type FleetInfo } from './FleetRecordRails';
 
 interface EditJobModalProps {
   job: DetailingJob;
@@ -40,6 +42,21 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
   const backdropRef = useRef<HTMLDivElement>(null);
 
   const set = (key: FieldKey, val: string) => setForm((f) => ({ ...f, [key]: val }));
+
+  // Fleet-record rails (Contract & Recall / servicing snapshot) — same data
+  // the Add New Job modal shows, keyed on the plate being edited.
+  const plate = form.vehicleNumber.trim().toUpperCase();
+  const { data: lookupData } = useQuery<{ success: boolean; data?: FleetInfo | null }>({
+    queryKey: ['vehicle-lookup', plate],
+    enabled: plate.length > 0,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const res = await fetch(`/api/detailing/vehicle-lookup?plate=${encodeURIComponent(plate)}`);
+      if (!res.ok) throw new Error('Fleet lookup failed');
+      return res.json();
+    },
+  });
+  const fleetInfo = lookupData?.success ? lookupData.data ?? null : null;
   const inputCls = 'h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none';
   const labelCls = 'label-th mb-1 block';
   const textareaCls = 'w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y';
@@ -88,7 +105,7 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
       aria-modal="true"
       aria-label={`Edit job ${s(job.vehicleNumber)}`}
     >
-      <div className="w-full max-w-2xl bg-white shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden">
+      <div className={`w-full ${fleetInfo ? 'max-w-5xl' : 'max-w-2xl'} bg-white shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden`}>
         <div className="sm:hidden flex justify-center pt-2 pb-1 shrink-0">
           <span className="block h-1 w-10 rounded-full bg-neutral-300" />
         </div>
@@ -110,7 +127,13 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
         </div>
 
         <form id="edit-job-form" onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
-          <div className="max-h-[80dvh] overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 space-y-4 bg-[#FAF8F5]">
+          <div className="max-h-[80dvh] overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 bg-[#FAF8F5]">
+          <div className="flex items-start gap-4">
+
+          {/* Contract & Recall — same left rail as Add New Job. */}
+          {fleetInfo && <ContractRecallRail info={fleetInfo} />}
+
+          <div className="min-w-0 flex-1 space-y-4">
 
             {/* ── Vehicle ── */}
             <section className={cardCls} aria-labelledby="ej-sec-vehicle">
@@ -208,6 +231,11 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
             </section>
 
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{error}</p>}
+          </div>
+
+          {/* Servicing & compliance snapshot — same right rail as Add New Job. */}
+          {fleetInfo && <FleetSnapshotRail info={fleetInfo} plate={plate} />}
+          </div>
           </div>
 
           <div className="sticky bottom-0 border-t border-[#E8E0D8] bg-white px-5 py-3 flex justify-end gap-2 z-10">

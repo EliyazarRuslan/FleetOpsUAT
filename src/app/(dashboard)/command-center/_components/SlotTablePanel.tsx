@@ -385,9 +385,10 @@ export default function SlotTablePanel({
                     <th className="label-th p-3 text-left">Company</th>
                     <th className="label-th hidden p-3 text-left lg:table-cell">Job Scope</th>
                     <th className="label-th hidden p-3 text-left lg:table-cell">Workshop</th>
+                    <th className="label-th hidden p-3 text-left lg:table-cell">CCR/SRT</th>
                     <th className="label-th hidden p-3 text-left xl:table-cell">Address</th>
                     <th className="label-th hidden w-20 p-3 text-left lg:table-cell">Job Time</th>
-                    <th className="label-th hidden p-3 text-left lg:table-cell">Repl. Vehicle</th>
+                    <th className="label-th hidden w-40 p-3 text-left lg:table-cell">Repl. Vehicle</th>
                     <th className="label-th w-24 p-3 text-left">Status</th>
                     <th className="label-th w-8 p-3 text-right">
                       <button type="button" onClick={() => setAddingSlot(addingSlot === sm.key ? null : sm.key)} className="rounded bg-charcoal px-1.5 py-0.5 text-xs font-bold text-white hover:bg-neutral-700" title="Add job" aria-label={`Add job to ${sm.label}`}>+</button>
@@ -467,18 +468,35 @@ export default function SlotTablePanel({
                               );
                             })()}
                           </td>
-                          {/* Workshop — pairs in stored order (assigned first) with their CCR */}
-                          <td className="hidden max-w-[180px] px-3 py-2.5 lg:table-cell">
+                          {/* Workshop + CCR/SRT — pairs in stored order (assigned first),
+                              line-aligned across both columns */}
+                          <td className="hidden max-w-[160px] px-3 py-2.5 lg:table-cell">
                             {(() => {
                               const wsPairs = normalizeWorkshopScopes(j.workshopScopes);
                               if (wsPairs.length === 0) return <span className="text-neutral-600">{s(j.sendToWorkshop) || '—'}</span>;
                               return (
                                 <div className="space-y-0.5">
                                   {wsPairs.map((p, pi) => (
-                                    <div key={pi} className="flex items-baseline gap-1.5 leading-tight"> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array */}
-                                      <span className="truncate text-neutral-600">{p.workshop || '—'}</span>
-                                      {p.ccr?.trim() && (
-                                        <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
+                                    <div key={pi} className="truncate leading-tight text-neutral-600" title={p.workshop}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array */}
+                                      {p.workshop || '—'}
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })()}
+                          </td>
+                          <td className="hidden max-w-[160px] px-3 py-2.5 lg:table-cell">
+                            {(() => {
+                              const wsPairs = normalizeWorkshopScopes(j.workshopScopes);
+                              if (wsPairs.length === 0) return <span className="text-neutral-300">—</span>;
+                              return (
+                                <div className="space-y-0.5">
+                                  {wsPairs.map((p, pi) => (
+                                    <div key={pi} className="truncate leading-tight" title={p.ccr?.trim() || undefined}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array */}
+                                      {p.ccr?.trim() ? (
+                                        <span className="text-[10px] font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
+                                      ) : (
+                                        <span className="text-neutral-300">—</span>
                                       )}
                                     </div>
                                   ))}
@@ -492,21 +510,20 @@ export default function SlotTablePanel({
                           <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell" onClick={(e) => e.stopPropagation()}>
                             <TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} />
                           </td>
-                          <td className="hidden px-3 py-2.5 lg:table-cell" onClick={(e) => e.stopPropagation()}>
+                          {/* Compact: model/location truncate hard so Workshop + Job Scope keep their width */}
+                          <td className="hidden max-w-[160px] px-3 py-2.5 lg:table-cell" onClick={(e) => e.stopPropagation()}>
                             {s(j.replacementVehicle) ? (
-                              <div className="flex items-start gap-2">
-                                <div className="min-w-0 flex-1 leading-tight">
-                                  <span className="font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
-                                  {s(j.replacementVehicleModel) && (
-                                    <span className="block max-w-[180px] truncate text-xs text-neutral-400" title={s(j.replacementVehicleModel)}>
-                                      {s(j.replacementVehicleModel)}
-                                    </span>
-                                  )}
-                                  {s(j.rplVehLocation) && (
-                                    <span className="block text-xs text-neutral-500">{s(j.rplVehLocation)}</span>
-                                  )}
-                                </div>
-                                <div className="flex shrink-0 items-center self-center">
+                              <div className="min-w-0 leading-tight">
+                                <span className="block whitespace-nowrap font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                                {s(j.replacementVehicleModel) && (
+                                  <span className="block max-w-[140px] truncate text-xs text-neutral-400" title={s(j.replacementVehicleModel)}>
+                                    {s(j.replacementVehicleModel)}
+                                  </span>
+                                )}
+                                {s(j.rplVehLocation) && (
+                                  <span className="block max-w-[140px] truncate text-xs text-neutral-500" title={s(j.rplVehLocation)}>{s(j.rplVehLocation)}</span>
+                                )}
+                                <div className="mt-1">
                                   <RemoveReplacementButton
                                     replacementVehicle={s(j.replacementVehicle)}
                                     sourceVehicleNumber={s(j.vehicleNumber)}
@@ -599,7 +616,7 @@ export default function SlotTablePanel({
                         {/* ── Expanded detail row ── */}
                         {isExpanded && (
                           <tr>
-                            <td colSpan={10} className="p-0" onClick={(e) => e.stopPropagation()}>
+                            <td colSpan={11} className="p-0" onClick={(e) => e.stopPropagation()}>
                               <JobDetailExpanded
                                 job={j}
                                 date={date}
@@ -632,8 +649,9 @@ export default function SlotTablePanel({
                       </td>
                       <td className="max-w-[180px] truncate px-3 py-2 italic">{s(g.company) || '—'}</td>
                       <td className="hidden max-w-[220px] whitespace-normal break-words px-3 py-2 italic lg:table-cell">{s(g.jobScope) || '—'}</td>
-                      <td className="hidden px-3 py-2 xl:table-cell">—</td>
                       <td className="hidden px-3 py-2 lg:table-cell">—</td>
+                      <td className="hidden px-3 py-2 lg:table-cell">—</td>
+                      <td className="hidden px-3 py-2 xl:table-cell">—</td>
                       <td className="hidden px-3 py-2 lg:table-cell">—</td>
                       <td className="hidden px-3 py-2 lg:table-cell">—</td>
                       <td colSpan={2} className="px-3 py-2">

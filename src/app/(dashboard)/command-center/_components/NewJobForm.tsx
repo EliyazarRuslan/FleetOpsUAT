@@ -57,7 +57,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
 
   return (
     <tr className="bg-emerald-50/60">
-      <td colSpan={10} className="px-4 py-3">
+      <td colSpan={11} className="px-4 py-3">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-0 flex-1 basis-32">
             <label htmlFor="new-job-vehicle-number" className="label-th block mb-1">Vehicle Number</label>

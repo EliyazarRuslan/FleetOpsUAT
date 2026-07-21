@@ -11,6 +11,12 @@ export interface WorkshopScopePair {
   /** CCE/Traffic flagged this visit unsuccessful — CCR won't proceed, vehicle
    *  needs to be returned. Drives the light-yellow row highlight. */
   unsuccessful?: boolean;
+  /** CCR who was assigned when the pair was ticked FAILED — the live `ccr` is
+   *  cleared on tick so a new CCR can be assigned; this keeps the record for
+   *  the Failed History section. */
+  failedCcr?: string;
+  /** ISO timestamp of the FAILED tick. */
+  failedAt?: string;
   /** CCR marked their visit done from mobile ("Completed Job") — drives the
    *  light-green row highlight. Whole-job completion stays a separate step. */
   completed?: boolean;
@@ -31,6 +37,8 @@ export function normalizeWorkshopScopes(
           ...(p?.ccr ? { ccr: String(p.ccr) } : {}),
           ...(p?.unsuccessful ? { unsuccessful: true } : {}),
           ...(p?.completed ? { completed: true } : {}),
+          ...(p?.failedCcr ? { failedCcr: String(p.failedCcr) } : {}),
+          ...(p?.failedAt ? { failedAt: String(p.failedAt) } : {}),
         }));
       }
     } catch {

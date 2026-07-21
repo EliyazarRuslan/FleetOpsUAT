@@ -47,14 +47,38 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
       if (r.ccr?.trim()) out.ccr = r.ccr;
       if (r.unsuccessful) out.unsuccessful = true;
       if (r.completed) out.completed = true;
+      if (r.failedCcr?.trim()) out.failedCcr = r.failedCcr;
+      if (r.failedAt) out.failedAt = r.failedAt;
       return [out];
     });
     onSave(jobId, 'workshopScopes', JSON.stringify(clean));
   };
 
-  /** CCE/Traffic flag: CCR won't proceed with this visit — persists immediately. */
+  /** CCE/Traffic flag: CCR won't proceed with this visit — persists
+   *  immediately. Ticking FAILED moves the assigned CCR into failedCcr (kept
+   *  for the Failed History section) and clears the live assignment so a new
+   *  CCR can be assigned; unticking clears the failure record. */
   const toggleUnsuccessful = (i: number) => {
-    const next = rows.map((r, idx) => (idx === i ? { ...r, unsuccessful: !r.unsuccessful } : r));
+    const next = rows.map((r, idx) => {
+      if (idx !== i) return r;
+      if (r.unsuccessful) {
+        // Untick — drop the failure record, keep everything else.
+        const cleared: WorkshopScopePair = { workshop: r.workshop, scope: r.scope };
+        if (r.ccr?.trim()) cleared.ccr = r.ccr;
+        if (r.completed) cleared.completed = true;
+        return cleared;
+      }
+      // Tick — move the live CCR into failedCcr and free the assignment.
+      const failed: WorkshopScopePair = {
+        workshop: r.workshop,
+        scope: r.scope,
+        unsuccessful: true,
+        failedAt: new Date().toISOString(),
+      };
+      if (r.completed) failed.completed = true;
+      if (r.ccr?.trim()) failed.failedCcr = r.ccr.trim();
+      return failed;
+    });
     setRows(next);
     commit(next);
   };
@@ -63,16 +87,15 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
    *  Display-level only: an already-sent runner link stays active (revoke via
    *  the CCR/SRT Progress Cancel/Reassign buttons). */
   const clearCcr = (i: number) => {
-    const next = rows.map((r, idx) =>
-      idx === i
-        ? {
-            workshop: r.workshop,
-            scope: r.scope,
-            ...(r.unsuccessful ? { unsuccessful: true } : {}),
-            ...(r.completed ? { completed: true } : {}),
-          }
-        : r,
-    );
+    const next = rows.map((r, idx) => {
+      if (idx !== i) return r;
+      const cleared: WorkshopScopePair = { workshop: r.workshop, scope: r.scope };
+      if (r.unsuccessful) cleared.unsuccessful = true;
+      if (r.completed) cleared.completed = true;
+      if (r.failedCcr?.trim()) cleared.failedCcr = r.failedCcr;
+      if (r.failedAt) cleared.failedAt = r.failedAt;
+      return cleared;
+    });
     setRows(next);
     commit(next);
   };
