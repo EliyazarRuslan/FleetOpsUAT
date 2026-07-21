@@ -9,7 +9,22 @@ import TimeCell from '@/components/command-center/TimeCell';
 
 import type { DetailingJob, SendTarget } from '../_lib/types';
 import { SLOT_META, STATUS_OPTIONS, STATUS_BADGE, s } from '../_lib/constants';
-import { workshopScopesKey } from '../_lib/workshopScopes';
+import { normalizeWorkshopScopes, workshopScopesKey } from '../_lib/workshopScopes';
+
+/** dd MMM HH:mm (SGT) for the Failed History rows. */
+function fmtFailedAt(iso: string | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
+  return d.toLocaleString('en-SG', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Singapore',
+  });
+}
 import WorkshopScopeEditor from './WorkshopScopeEditor';
 import JobJourneyTimeline from './JobJourneyTimeline';
 import FieldRow from './FieldRow';
@@ -222,6 +237,30 @@ export default function JobDetailExpanded({
                 />
               </div>
             </div>
+            {/* Failed History — workshop visits ticked FAILED on this job.
+                Ticking FAILED clears the live CCR (freeing reassignment);
+                the who/when lands here. */}
+            {(() => {
+              const failedPairs = normalizeWorkshopScopes(j.workshopScopes).filter((p) => p.unsuccessful);
+              if (failedPairs.length === 0) return null;
+              return (
+                <div className="col-span-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-red-600">Failed History</span>
+                  <div className="mt-1.5 divide-y divide-red-100 rounded-lg border border-red-200 bg-red-50/50">
+                    {failedPairs.map((p) => (
+                      <div key={`${p.workshop}-${p.scope}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-1.5 text-xs">
+                        <span className="font-semibold text-charcoal">{p.workshop || '—'}</span>
+                        <span className="min-w-0 flex-1 truncate text-neutral-600" title={p.scope}>{p.scope || '—'}</span>
+                        <span className="text-[10px] font-extrabold uppercase tracking-label text-red-700">
+                          {p.failedCcr || 'Unassigned'}
+                        </span>
+                        <span className="tabular-nums text-neutral-500">{fmtFailedAt(p.failedAt)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
             <FieldRow label="Return By"><EditCell value={s(j.retBy)} jobId={j.id} field="retBy" onSave={handleSave} /></FieldRow>
           </div>
         </div>

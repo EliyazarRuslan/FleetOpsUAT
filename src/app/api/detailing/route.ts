@@ -196,9 +196,17 @@ function mapJobRow(r: Record<string, unknown>): Record<string, unknown> {
 
 /** Parse + validate the Workshop/Job Scope pairs JSON. Returns the normalized
  *  array, or null when the payload is invalid. */
-function parseWorkshopScopes(
-  raw: unknown,
-): { workshop: string; scope: string; ccr?: string; unsuccessful?: boolean; completed?: boolean }[] | null {
+interface WorkshopScopePairJson {
+  workshop: string;
+  scope: string;
+  ccr?: string;
+  unsuccessful?: boolean;
+  completed?: boolean;
+  failedCcr?: string;
+  failedAt?: string;
+}
+
+function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
   if (raw == null || raw === '') return [];
   let parsed: unknown;
   try {
@@ -207,14 +215,18 @@ function parseWorkshopScopes(
     return null;
   }
   if (!Array.isArray(parsed) || parsed.length > 10) return null;
-  const pairs: { workshop: string; scope: string; ccr?: string; unsuccessful?: boolean; completed?: boolean }[] = [];
+  const pairs: WorkshopScopePairJson[] = [];
   for (const p of parsed) {
     if (typeof p !== 'object' || p === null) return null;
-    const workshop = String((p as Record<string, unknown>).workshop ?? '').trim().slice(0, 255);
-    const scope = String((p as Record<string, unknown>).scope ?? '').trim().slice(0, 500);
-    const ccr = String((p as Record<string, unknown>).ccr ?? '').trim().slice(0, 100);
-    const unsuccessful = (p as Record<string, unknown>).unsuccessful === true;
-    const completed = (p as Record<string, unknown>).completed === true;
+    const rec = p as Record<string, unknown>;
+    const workshop = String(rec.workshop ?? '').trim().slice(0, 255);
+    const scope = String(rec.scope ?? '').trim().slice(0, 500);
+    const ccr = String(rec.ccr ?? '').trim().slice(0, 100);
+    const failedCcr = String(rec.failedCcr ?? '').trim().slice(0, 100);
+    const failedAtRaw = String(rec.failedAt ?? '').trim().slice(0, 40);
+    const failedAt = failedAtRaw && !Number.isNaN(new Date(failedAtRaw).getTime()) ? failedAtRaw : '';
+    const unsuccessful = rec.unsuccessful === true;
+    const completed = rec.completed === true;
     if (workshop || scope) {
       pairs.push({
         workshop,
@@ -222,6 +234,8 @@ function parseWorkshopScopes(
         ...(ccr ? { ccr } : {}),
         ...(unsuccessful ? { unsuccessful: true } : {}),
         ...(completed ? { completed: true } : {}),
+        ...(failedCcr ? { failedCcr } : {}),
+        ...(failedAt ? { failedAt } : {}),
       });
     }
   }

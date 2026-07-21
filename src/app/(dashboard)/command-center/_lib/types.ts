@@ -20,7 +20,15 @@ export interface DetailingJob {
   jobTime: string | null;
   jobScope: string | null;
   sendToWorkshop: string | null;
-  workshopScopes?: { workshop: string; scope: string; ccr?: string; unsuccessful?: boolean }[];
+  workshopScopes?: {
+    workshop: string;
+    scope: string;
+    ccr?: string;
+    unsuccessful?: boolean;
+    completed?: boolean;
+    failedCcr?: string;
+    failedAt?: string;
+  }[];
   pickUpBy: string | null;
   retBy: string | null;
   remarks: string | null;
