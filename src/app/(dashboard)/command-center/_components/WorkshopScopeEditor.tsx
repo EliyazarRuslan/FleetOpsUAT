@@ -1,11 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import { normalizeWorkshopScopes, type WorkshopScopePair } from '../_lib/workshopScopes';
 
-export interface WorkshopScopePair {
-  workshop: string;
-  scope: string;
-}
+export type { WorkshopScopePair };
 
 interface Props {
   jobId: string;
@@ -18,32 +16,13 @@ interface Props {
   onSave: (id: string, key: string, value: string) => void;
   /** When provided, each filled row gets an "Assign to CCR" button so the CCE
    *  can dispatch that workshop visit to a CCR/SRT. */
-  onSendJob?: (pair: WorkshopScopePair) => void;
+  onSendJob?: (pair: WorkshopScopePair, index: number) => void;
   /** When provided, each filled row gets a "Ready to Return" button — sends
    *  the collect-back leg for that workshop visit to a CCR/SRT. */
   onReadyToReturn?: (pair: WorkshopScopePair) => void;
 }
 
 const MAX_PAIRS = 10;
-
-/** Accept array (API) or JSON string (optimistic cache) — always return an array. */
-function normalizePairs(raw: Props['pairs']): WorkshopScopePair[] {
-  if (Array.isArray(raw)) return raw;
-  if (typeof raw === 'string' && raw.trim()) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return parsed.map((p) => ({
-          workshop: String(p?.workshop ?? ''),
-          scope: String(p?.scope ?? ''),
-        }));
-      }
-    } catch {
-      // fall through — treat unparsable input as no pairs
-    }
-  }
-  return [];
-}
 
 /**
  * Paired Workshop + Job Scope editor: each row is one workshop visit with its
@@ -54,14 +33,18 @@ function normalizePairs(raw: Props['pairs']): WorkshopScopePair[] {
 export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, legacyScope, onSave, onSendJob, onReadyToReturn }: Props) {
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft seeded once from props; server state refreshes remount via key
   const [rows, setRows] = useState<WorkshopScopePair[]>(() => {
-    const initial = normalizePairs(pairs);
+    const initial = normalizeWorkshopScopes(pairs);
     if (initial.length > 0) return initial;
     if (legacyWorkshop || legacyScope) return [{ workshop: legacyWorkshop, scope: legacyScope }];
     return [{ workshop: '', scope: '' }];
   });
 
   const commit = (next: WorkshopScopePair[]) => {
-    const clean = next.filter((r) => r.workshop.trim() || r.scope.trim());
+    // Single pass: drop empty rows, strip empty ccr keys.
+    const clean = next.flatMap((r) => {
+      if (!r.workshop.trim() && !r.scope.trim()) return [];
+      return [r.ccr?.trim() ? r : { workshop: r.workshop, scope: r.scope }];
+    });
     onSave(jobId, 'workshopScopes', JSON.stringify(clean));
   };
 
@@ -113,15 +96,25 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             </svg>
           </button>
           {onSendJob && (r.workshop.trim() || r.scope.trim()) && (
-            <button
-              type="button"
-              onClick={() => onSendJob(r)}
-              title="Assign this workshop job to a CCR"
-              aria-label={`Assign workshop job ${i + 1} to a CCR`}
-              className="interactive inline-flex h-8 shrink-0 items-center rounded-md bg-[var(--color-primary)] px-2.5 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)]"
-            >
-              Assign to CCR
-            </button>
+            r.ccr?.trim() ? (
+              // Assigned — read-only name, no reassign affordance.
+              <span
+                title={`Assigned to ${r.ccr.trim()}`}
+                className="inline-flex h-8 w-28 shrink-0 items-center justify-center truncate px-1 text-[10px] font-extrabold uppercase tracking-label text-charcoal"
+              >
+                {r.ccr.trim()}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onSendJob(r, i)}
+                title="Assign this workshop job to a CCR"
+                aria-label={`Assign workshop job ${i + 1} to a CCR`}
+                className="interactive inline-flex h-8 w-28 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] px-2.5 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)]"
+              >
+                Assign to CCR
+              </button>
+            )
           )}
           {onReadyToReturn && (r.workshop.trim() || r.scope.trim()) && (
             <button

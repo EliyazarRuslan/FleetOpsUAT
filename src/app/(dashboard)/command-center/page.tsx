@@ -18,8 +18,9 @@ import SendToRunnerModal from '@/components/command-center/SendToRunnerModal';
 import RunnerRevokeModal from '@/components/command-center/RunnerRevokeModal';
 import ExportButton from '@/components/ui/ExportButton';
 
-import type { DetailingJob, DetailingResponse, WaitlistJob } from './_lib/types';
+import type { DetailingJob, DetailingResponse, SendTarget, WaitlistJob } from './_lib/types';
 import { TIMED_SLOT_META } from './_lib/constants';
+import { normalizeWorkshopScopes } from './_lib/workshopScopes';
 import PlannerHeader from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
 import SlotTablePanel from './_components/SlotTablePanel';
@@ -37,7 +38,7 @@ function CommandCenterPageInner() {
   const searchParams = useSearchParams();
   // TODO: refactor to useReducer (15 useState — large dashboard with mixed modal/view/filter/dnd concerns)
   const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
-  const [sendTarget, setSendTarget] = useState<{ job: DetailingJob; timeSlot: string; scope?: string } | null>(null);
+  const [sendTarget, setSendTarget] = useState<SendTarget | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<{ job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [expandedKanbanJob, setExpandedKanbanJob] = useState<JobExpandData | null>(null);
@@ -149,7 +150,10 @@ function CommandCenterPageInner() {
           j.id === id ? { ...j, [field]: value } : j,
         );
       }
-      return { ...data, data: { ...data.data, slots: newSlots } };
+      const newReturned = (data.data.returned ?? []).map((j) =>
+        j.id === id ? { ...j, [field]: value } : j,
+      );
+      return { ...data, data: { ...data.data, slots: newSlots, returned: newReturned } };
     },
   });
 
@@ -318,7 +322,15 @@ function CommandCenterPageInner() {
 
       {/* ── RETURN VEHICLES — today's completed returns ── */}
       {view === 'table' && detail && (
-        <ReturnVehiclesSection jobs={detail.returned ?? []} handleSave={handleSave} />
+        <ReturnVehiclesSection
+          jobs={detail.returned ?? []}
+          date={date}
+          handleSave={handleSave}
+          expandedId={expandedId}
+          setExpandedId={setExpandedId}
+          setSendTarget={setSendTarget}
+          setConfirmRevoke={setConfirmRevoke}
+        />
       )}
 
       {/* ── BACKLOG: WAIT LIST / RENTAL (inline above Breakdown Jobs) ── */}
@@ -413,7 +425,7 @@ function CommandCenterPageInner() {
       })()}
 
       {sendTarget && (() => {
-        const { job: sj, timeSlot: ts, scope } = sendTarget;
+        const { job: sj, timeSlot: ts, scope, pairIndex } = sendTarget;
         const slotLabel = TIMED_SLOT_META.find((m) => m.key === ts)?.label ?? ts;
         return (
           <SendToRunnerModal
@@ -426,6 +438,22 @@ function CommandCenterPageInner() {
             company={sj.company}
             jobScope={scope ?? sj.jobScope}
             onClose={() => setSendTarget(null)}
+            onAssigned={(runnerName) => {
+              if (pairIndex == null) return;
+              // Re-read the job from the live query cache — the modal can sit
+              // open past a background refetch, and writing back from the
+              // open-time snapshot would silently drop interim edits.
+              const live = queryClient.getQueryData<DetailingResponse>(['detailing', date, picFilter, search]);
+              const liveJob = live
+                ? [...Object.values(live.data.slots).flat(), ...(live.data.returned ?? [])].find((x) => x.id === sj.id)
+                : undefined;
+              const pairs = normalizeWorkshopScopes((liveJob ?? sj).workshopScopes).map((p) => ({ ...p }));
+              if (!pairs[pairIndex]) return;
+              pairs[pairIndex] = { ...pairs[pairIndex], ccr: runnerName };
+              const [assigned] = pairs.splice(pairIndex, 1);
+              pairs.unshift(assigned);
+              handleSave(sj.id, 'workshopScopes', JSON.stringify(pairs));
+            }}
           />
         );
       })()}

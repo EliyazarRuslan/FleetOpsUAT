@@ -68,28 +68,7 @@ export async function GET(request: NextRequest) {
     for (const r of result.recordset) {
       const slot = r.time_slot || '0930';
       if (!slots[slot]) slots[slot] = [];
-      slots[slot].push({
-        id: r.id, sn: r.sn, jobType: r.job_type, pitstopOrderId: r.pitstop_order_id,
-        jobPic: r.job_pic, username: r.username, contactNumber: r.contact_number,
-        vehicleNumber: r.vehicle_number, vehicleModel: r.vehicle_model,
-        replacementVehicle: r.replacement_vehicle, replacementVehicleModel: r.replacement_vehicle_model,
-        replacementDecision: r.replacement_decision ?? null,
-        backToBack: r.back_to_back, company: r.company, address: r.address,
-        jobTime: r.job_time, jobScope: r.job_scope, sendToWorkshop: r.send_to_workshop,
-        workshopScopes: parseWorkshopScopes(r.workshop_scopes) ?? [],
-        pickUpBy: r.pick_up_by, retBy: r.ret_by, remarks: r.remarks,
-        photoUrls: parsePhotoUrls(r.photo_urls),
-        attendedBy: r.attended_by ?? null,
-        rplVehLocation: r.rpl_veh_location, userEmail: r.user_email,
-        detailId: r.detail_id, detailLink: r.detail_link,
-        jobTiming: r.job_timing, jobCreationDate: r.job_creation_date,
-        dateOfActualDetail: r.date_of_actual_detail, status: r.status,
-        taskStatus: r.task_status || '',
-        activeRunnerCount: Number(r.active_runner_count ?? 0),
-        latestJobRef: r.latest_job_ref ?? null,
-        carriedCount: Number(r.carried_count ?? 0),
-        carriedFromDate: r.carried_from_date ?? null,
-      });
+      slots[slot].push(mapJobRow(r));
     }
 
     // Ghost rows — jobs that were scheduled on THIS date but got carried
@@ -118,31 +97,32 @@ export async function GET(request: NextRequest) {
 
     // Return Vehicles — jobs completed for this date (hidden from the slot
     // panels above; surfaced in their own section so returns stay visible).
+    // Full row shape (same mapper as the slot panels) so the section's rows
+    // expand into the same job-detail panel.
     const returnedResult = await pool.request()
       .input('date', sql.VarChar(10), date)
       .query(`
-        SELECT TOP 100 id, time_slot, vehicle_number, vehicle_model, company, username,
-               job_scope, send_to_workshop, workshop_scopes, job_pic, replacement_vehicle,
-               completed_by, attended_by, updated_at, status
-        FROM fc_detailing_jobs
-        WHERE job_date = @date AND status IN ('COMPLETED', 'READY_RETURN')
-        ORDER BY updated_at DESC
+        SELECT TOP 100 j.*,
+          ISNULL((
+            SELECT COUNT(*) FROM fc_runner_tokens t
+            WHERE t.job_id = j.id
+              AND t.revoked_at IS NULL
+              AND t.expires_at > SYSUTCDATETIME()
+          ), 0) AS active_runner_count,
+          (
+            SELECT TOP 1 job_ref FROM fc_runner_tokens t
+            WHERE t.job_id = j.id AND t.job_ref IS NOT NULL
+            ORDER BY t.created_at DESC
+          ) AS latest_job_ref
+        FROM fc_detailing_jobs j
+        WHERE j.job_date = @date AND j.status IN ('COMPLETED', 'READY_RETURN')
+        ORDER BY j.updated_at DESC
       `);
     const returned = returnedResult.recordset.map((r: Record<string, unknown>) => ({
-      id: r.id,
+      ...mapJobRow(r),
       timeSlot: r.time_slot,
-      vehicleNumber: r.vehicle_number,
-      vehicleModel: r.vehicle_model,
-      company: r.company,
-      username: r.username,
-      jobScope: r.job_scope,
-      sendToWorkshop: r.send_to_workshop,
-      workshopScopes: parseWorkshopScopes(r.workshop_scopes) ?? [],
-      jobPic: r.job_pic,
-      replacementVehicle: r.replacement_vehicle,
       completedBy: r.completed_by ?? r.attended_by ?? null,
       completedAt: r.updated_at,
-      status: r.status,
     }));
 
     // Get day summary
@@ -186,9 +166,36 @@ const EDITABLE_FIELDS: Record<string, string> = {
   workshopScopes: 'workshop_scopes',
 };
 
+/** Map one fc_detailing_jobs row (+ runner/carry subquery columns) to the
+ *  DetailingJob API shape. Shared by the slot panels and the returned list. */
+function mapJobRow(r: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id: r.id, sn: r.sn, jobType: r.job_type, pitstopOrderId: r.pitstop_order_id,
+    jobPic: r.job_pic, username: r.username, contactNumber: r.contact_number,
+    vehicleNumber: r.vehicle_number, vehicleModel: r.vehicle_model,
+    replacementVehicle: r.replacement_vehicle, replacementVehicleModel: r.replacement_vehicle_model,
+    replacementDecision: r.replacement_decision ?? null,
+    backToBack: r.back_to_back, company: r.company, address: r.address,
+    jobTime: r.job_time, jobScope: r.job_scope, sendToWorkshop: r.send_to_workshop,
+    workshopScopes: parseWorkshopScopes(r.workshop_scopes) ?? [],
+    pickUpBy: r.pick_up_by, retBy: r.ret_by, remarks: r.remarks,
+    photoUrls: parsePhotoUrls(r.photo_urls),
+    attendedBy: r.attended_by ?? null,
+    rplVehLocation: r.rpl_veh_location, userEmail: r.user_email,
+    detailId: r.detail_id, detailLink: r.detail_link,
+    jobTiming: r.job_timing, jobCreationDate: r.job_creation_date,
+    dateOfActualDetail: r.date_of_actual_detail, status: r.status,
+    taskStatus: r.task_status || '',
+    activeRunnerCount: Number(r.active_runner_count ?? 0),
+    latestJobRef: r.latest_job_ref ?? null,
+    carriedCount: Number(r.carried_count ?? 0),
+    carriedFromDate: r.carried_from_date ?? null,
+  };
+}
+
 /** Parse + validate the Workshop/Job Scope pairs JSON. Returns the normalized
  *  array, or null when the payload is invalid. */
-function parseWorkshopScopes(raw: unknown): { workshop: string; scope: string }[] | null {
+function parseWorkshopScopes(raw: unknown): { workshop: string; scope: string; ccr?: string }[] | null {
   if (raw == null || raw === '') return [];
   let parsed: unknown;
   try {
@@ -197,12 +204,13 @@ function parseWorkshopScopes(raw: unknown): { workshop: string; scope: string }[
     return null;
   }
   if (!Array.isArray(parsed) || parsed.length > 10) return null;
-  const pairs: { workshop: string; scope: string }[] = [];
+  const pairs: { workshop: string; scope: string; ccr?: string }[] = [];
   for (const p of parsed) {
     if (typeof p !== 'object' || p === null) return null;
     const workshop = String((p as Record<string, unknown>).workshop ?? '').trim().slice(0, 255);
     const scope = String((p as Record<string, unknown>).scope ?? '').trim().slice(0, 500);
-    if (workshop || scope) pairs.push({ workshop, scope });
+    const ccr = String((p as Record<string, unknown>).ccr ?? '').trim().slice(0, 100);
+    if (workshop || scope) pairs.push(ccr ? { workshop, scope, ccr } : { workshop, scope });
   }
   return pairs;
 }

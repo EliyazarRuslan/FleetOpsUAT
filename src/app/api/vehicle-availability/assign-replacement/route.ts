@@ -33,6 +33,9 @@ import {
 const bodySchema = z.object({
   id: z.number().int().positive(),
   replacementFor: z.string().trim().min(1).max(20),
+  /** Exact fc_detailing_jobs id the CCE assigned from — pins the Command
+   *  Center sync to that job instead of the most-recent-by-date guess. */
+  detailingJobId: z.string().trim().min(1).max(100).optional(),
   /** Chain controls: why this hop happened + status for a released previous cover. */
   swapReason: z.string().trim().max(200).optional(),
   releasedStatus: z.string().trim().max(50).optional(),
@@ -47,7 +50,7 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: 'Invalid body' }, { status: 400 });
     }
-    const { id, swapReason, releasedStatus } = parsed.data;
+    const { id, detailingJobId, swapReason, releasedStatus } = parsed.data;
     const requestedFor = parsed.data.replacementFor.toUpperCase();
 
     const pool = await getPool();
@@ -136,14 +139,16 @@ export async function POST(request: NextRequest) {
       console.error('[availability assign] chain event failed:', chainErr);
     }
 
-    // Sync the most recent detailing job for the target vehicle — same shape
-    // as the Replacement Pool sync in /api/fleet/replacements PATCH.
+    // Sync the detailing job — the exact job the CCE assigned from when
+    // detailingJobId was sent, else most recent for the vehicle (same shape
+    // as the Replacement Pool sync in /api/fleet/replacements PATCH).
     try {
       const result = await pool.request()
         .input('veh', sql.NVarChar(20), replacementFor)
         .input('rv', sql.NVarChar(50), vehicleNo)
         .input('rm', sql.NVarChar(255), row.make_model)
         .input('rl', sql.NVarChar(100), row.location)
+        .input('jobId', sql.VarChar(100), detailingJobId ?? null)
         .query(`
           UPDATE fc_detailing_jobs
           SET replacement_vehicle = @rv,
@@ -151,11 +156,11 @@ export async function POST(request: NextRequest) {
               rpl_veh_location = @rl,
               replacement_decision = NULL,
               updated_at = GETDATE()
-          WHERE id = (
+          WHERE id = COALESCE(@jobId, (
             SELECT TOP 1 id FROM fc_detailing_jobs
             WHERE vehicle_number = @veh
             ORDER BY job_date DESC, created_at DESC
-          )
+          ))
         `);
       if (result.rowsAffected[0] === 0) {
         console.log(`[availability assign] No detailing job found for ${replacementFor}`);

@@ -62,6 +62,9 @@ const SOURCE_TABS: { key: SourceTab; label: string }[] = [
 
 interface Props {
   sourceVehicleNumber: string;
+  /** Exact detailing job the assign was launched from — pins the Command
+   *  Center sync to that job (a vehicle can hold several open jobs). */
+  detailingJobId?: string | null;
   onClose: () => void;
   /** Called with the assigned plate (plus model/location when known) after a
    *  successful assign (e.g. the SRT form / Create Job form fill their fields). */
@@ -256,7 +259,7 @@ function CandidateList({
   );
 }
 
-export default function AssignReplacementModal({ sourceVehicleNumber, onClose, onAssigned }: Props) {
+export default function AssignReplacementModal({ sourceVehicleNumber, detailingJobId, onClose, onAssigned }: Props) {
   useLockBodyScroll();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -324,6 +327,7 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose, o
         body: JSON.stringify({
           id: poolId,
           replacementFor: sourceVehicleNumber,
+          ...(detailingJobId ? { detailingJobId } : {}),
           ...(isSwap && { swapReason, releasedStatus }),
         }),
       });
@@ -349,6 +353,7 @@ export default function AssignReplacementModal({ sourceVehicleNumber, onClose, o
         body: JSON.stringify({
           id: availabilityId,
           replacementFor: sourceVehicleNumber,
+          ...(detailingJobId ? { detailingJobId } : {}),
           ...(isSwap && { swapReason, releasedStatus }),
         }),
       });
