@@ -22,8 +22,12 @@ export function useCollapsedGroups(prefKey: string) {
     queryKey: ['user-preferences', key],
     queryFn: async () => {
       const res = await fetch(`/api/user-preferences?key=${encodeURIComponent(key)}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? `HTTP ${res.status}`);
+      }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
+      if (!json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
       return json;
     },
     staleTime: 5 * 60_000,
@@ -56,15 +60,14 @@ export function useCollapsedGroups(prefKey: string) {
 
   const toggle = useCallback(
     (name: string) => {
-      setCollapsed((prev) => {
-        const next = new Set(prev);
-        if (next.has(name)) next.delete(name);
-        else next.add(name);
-        persist(next);
-        return next;
-      });
+      const next = new Set(collapsed);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      setCollapsed(next);
+      // Persist outside the state updater — React may replay the updater.
+      persist(next);
     },
-    [persist],
+    [collapsed, persist],
   );
 
   const collapseAll = useCallback(

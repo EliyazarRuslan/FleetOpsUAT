@@ -84,6 +84,10 @@ export default function CreateFollowUpModal({ open, onClose, onCreated }: Create
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error ?? `Failed to create follow-up (HTTP ${res.status})`);
+      }
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
         const msg = json?.error ?? `Failed to create follow-up (HTTP ${res.status})`;

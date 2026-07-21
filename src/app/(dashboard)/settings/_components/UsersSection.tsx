@@ -34,7 +34,11 @@ export default function UsersSection() {
 
   const { data: meData } = useQuery<MeResponse>({
     queryKey: ['auth-me'],
-    queryFn: async () => { const res = await fetch('/api/auth/me'); return res.json(); },
+    queryFn: async () => {
+      const res = await fetch('/api/auth/me');
+      if (!res.ok) throw new Error('Not authenticated');
+      return res.json();
+    },
     staleTime: 5 * 60 * 1000,
   });
   const currentUserId = meData?.data?.id;

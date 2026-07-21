@@ -87,6 +87,7 @@ export default function SendToBreakdownRunnerModal({
     queryKey: ['pickup-runners'],
     queryFn: async () => {
       const res = await fetch('/api/settings/pickup-runners');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
     },
     staleTime: 60_000,
@@ -121,8 +122,12 @@ export default function SendToBreakdownRunnerModal({
           ...(runnerUserIdRef.current ? { runnerUserId: runnerUserIdRef.current } : {}),
         }),
       });
+      if (!res.ok) {
+        const errBody: LinkResponse = await res.json().catch(() => ({ success: false }));
+        throw new Error(errBody.error || 'Could not create runner link');
+      }
       const json: LinkResponse = await res.json().catch(() => ({ success: false }));
-      if (!res.ok || !json.success || !json.data) {
+      if (!json.success || !json.data) {
         throw new Error(json.error || 'Could not create runner link');
       }
 

@@ -164,7 +164,7 @@ export default function KanbanBoard({
                           type="button"
                           onClick={() => onCardClick?.(j.id)}
                           aria-label={`${j.vehicleNumber || 'Unknown vehicle'}${j.company ? ` — ${j.company}` : ''} (${col.label})`}
-                          className="interactive w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-left transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+                          className="interactive w-full rounded-md border border-neutral-200 bg-white px-3 py-2 text-left transition-colors hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <p className="font-mono text-sm font-bold text-charcoal truncate">

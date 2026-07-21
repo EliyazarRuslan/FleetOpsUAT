@@ -101,6 +101,10 @@ export default function LedgerTab() {
       if (periodMonth) params.set('periodMonth', periodMonth);
       if (jobType.trim()) params.set('jobType', jobType.trim());
       const res = await fetch(`/api/incentive-ledger?${params.toString()}`);
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Failed to load ledger');
+      }
       return res.json();
     },
   });
@@ -112,8 +116,12 @@ export default function LedgerTab() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
+      if (!res.ok) {
+        const errBody: ApiResponse<unknown> = await res.json().catch(() => ({ success: false }) as ApiResponse<unknown>);
+        throw new Error(errBody.error ?? 'Action failed');
+      }
       const payload: ApiResponse<unknown> = await res.json();
-      if (!res.ok || !payload.success) throw new Error(payload.error ?? 'Action failed');
+      if (!payload.success) throw new Error(payload.error ?? 'Action failed');
       return payload;
     },
     onSuccess: (_payload, variables) => {

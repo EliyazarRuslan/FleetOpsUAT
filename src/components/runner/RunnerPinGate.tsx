@@ -10,6 +10,7 @@ interface RunnerPinGateProps {
 
 const PIN_LENGTH = 4;
 
+// react-doctor-disable-next-line react-doctor/no-giant-component -- self-contained PIN entry flow (input grid + verify + resend states); splitting scatters the tightly-coupled digit/focus state
 export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps) {
   const [digits, setDigits] = useState<string[]>(() => Array(PIN_LENGTH).fill(''));
   const [error, setError] = useState<string>('');
@@ -39,9 +40,15 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({}),
         });
+        if (cancelled) return;
+        if (!res.ok) {
+          // Legacy token (or any other failure): fall back to the PIN form.
+          setPinRequired(true);
+          return;
+        }
         const data = await res.json().catch(() => ({}));
         if (cancelled) return;
-        if (res.ok && data?.success) {
+        if (data?.success) {
           onVerifiedRef.current();
           return;
         }
@@ -120,11 +127,9 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
     if (!text) return;
     e.preventDefault();
     if (error) setError('');
-    setDigits(() => {
-      const next = Array(PIN_LENGTH).fill('');
-      for (let i = 0; i < text.length; i++) next[i] = text[i];
-      return next;
-    });
+    const next = Array(PIN_LENGTH).fill('');
+    for (let i = 0; i < text.length; i++) next[i] = text[i];
+    setDigits(next);
     const focusIndex = Math.min(text.length, PIN_LENGTH - 1);
     inputsRef.current[focusIndex]?.focus();
   }
@@ -147,8 +152,17 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ pin }),
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        setError((errData as { error?: string })?.error || 'Wrong PIN');
+        triggerShake();
+        // Clear digits on failure so they can try again.
+        setDigits(Array(PIN_LENGTH).fill(''));
+        inputsRef.current[0]?.focus();
+        return;
+      }
       const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.success) {
+      if (data?.success) {
         onVerified();
         return;
       }

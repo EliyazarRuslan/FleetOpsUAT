@@ -63,6 +63,7 @@ export default function IncentiveRulesSection() {
     queryKey: RULES_QUERY_KEY,
     queryFn: async () => {
       const res = await fetch('/api/settings/incentive-rules');
+      if (!res.ok) throw new Error('Failed to load incentive rules');
       return res.json();
     },
   });
@@ -74,8 +75,12 @@ export default function IncentiveRulesSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Failed to save rule');
+      }
       const json: ApiResponse<IncentiveRule[]> = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? 'Failed to save rule');
+      if (!json.success) throw new Error(json.error ?? 'Failed to save rule');
       return json;
     },
     onSuccess: () => {

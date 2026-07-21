@@ -75,18 +75,17 @@ export function NavList({ userRoles, onItemClick, variant = 'sidebar', collapsed
   }, [grouped, isItemActive]);
 
   const toggleGroup = useCallback((group: NavGroup) => {
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(group)) next.delete(group);
-      else next.add(group);
-      try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...next]));
-      } catch {
-        // ignore persistence failures
-      }
-      return next;
-    });
-  }, []);
+    const next = new Set(collapsedGroups);
+    if (next.has(group)) next.delete(group);
+    else next.add(group);
+    // Persist outside the state updater — React may replay the updater.
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...next]));
+    } catch {
+      // ignore persistence failures
+    }
+    setCollapsedGroups(next);
+  }, [collapsedGroups]);
 
   return (
     <>

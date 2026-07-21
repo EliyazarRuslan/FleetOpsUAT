@@ -51,8 +51,12 @@ export default function AssignSalesModal({ open, jobId, jobTitle, onClose }: Ass
     queryKey: ['open-rental-assignees'],
     queryFn: async () => {
       const res = await fetch('/api/jobs/open-rental/assignees');
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || `HTTP ${res.status}`);
+      }
       const json = (await res.json()) as AssigneesResponse;
-      if (!res.ok || !json.success) throw new Error(json.error || `HTTP ${res.status}`);
+      if (!json.success) throw new Error(json.error || `HTTP ${res.status}`);
       return json;
     },
     enabled: open,
@@ -70,8 +74,12 @@ export default function AssignSalesModal({ open, jobId, jobTitle, onClose }: Ass
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ salesExecUserId }),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Assign failed');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Assign failed');
+      if (!json.success) throw new Error(json.error || 'Assign failed');
       return json;
     },
     onSuccess: () => {

@@ -162,10 +162,15 @@ function normalize(status: string): string {
   return status.trim().replace(/[_\s]+/g, ' ').toUpperCase();
 }
 
+/** Escape regex metacharacters so a keyword is matched as a literal string. */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 // Precompile keyword patterns once at module load. Whole-token match
 // ensures "UNASSIGNED" doesn't collide with "ASSIGNED".
 const TONE_PATTERNS: ReadonlyArray<readonly [RegExp, SemanticTone]> = TONE_KEYWORDS.map(
-  ([keyword, tone]) => [new RegExp(`(^|\\s)${keyword}(\\s|$)`), tone] as const,
+  ([keyword, tone]) => [new RegExp(`(^|\\s)${escapeRegExp(keyword)}(\\s|$)`), tone] as const,
 );
 
 function inferTone(status: string): SemanticTone {

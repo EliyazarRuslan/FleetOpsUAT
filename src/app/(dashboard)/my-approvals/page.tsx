@@ -84,8 +84,12 @@ export default function MyApprovalsPage() {
     queryKey: MY_APPROVALS_KEY,
     queryFn: async () => {
       const res = await fetch('/api/workflow/my-approvals');
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Failed to load approvals');
+      }
       const json = (await res.json()) as MyApprovalsResponse;
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to load approvals');
+      if (!json.success) throw new Error(json.error || 'Failed to load approvals');
       return json;
     },
     refetchInterval: 30_000,

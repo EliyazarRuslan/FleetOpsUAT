@@ -193,8 +193,13 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
           photoUrl: photoDataUrl || undefined,
         }),
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        setSubmitError((errData as { error?: string })?.error || 'Could not submit update. Try again.');
+        return;
+      }
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.success) {
+      if (!data?.success) {
         setSubmitError(data?.error || 'Could not submit update. Try again.');
         return;
       }

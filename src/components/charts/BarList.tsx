@@ -24,7 +24,7 @@ export default function BarList({ items, colorFn, valueFormat }: BarListProps) {
             <dd className="text-neutral-500 tabular-nums">{valueFormat ? valueFormat(item.count) : item.count}</dd>
           </dl>
           <div className="mt-1 h-2 rounded-full bg-neutral-100 overflow-hidden">
-            <div className="h-2 rounded-full transition-all" style={{ width: `${(item.count / max) * 100}%`, background: colorFn ? colorFn(item.label) : CHART.charcoal }} />
+            <div className="h-2 w-full origin-left rounded-full transition-transform" style={{ transform: `scaleX(${item.count / max})`, background: colorFn ? colorFn(item.label) : CHART.charcoal }} />
           </div>
         </li>
       ))}

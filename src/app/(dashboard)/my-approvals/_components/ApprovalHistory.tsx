@@ -54,8 +54,12 @@ export default function ApprovalHistory({ instanceId, enabled }: ApprovalHistory
     queryKey: ['workflow-history', instanceId],
     queryFn: async () => {
       const res = await fetch(`/api/workflow/instances/${instanceId}/history`);
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Failed to load history');
+      }
       const json = (await res.json()) as HistoryResponse;
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to load history');
+      if (!json.success) throw new Error(json.error || 'Failed to load history');
       return json;
     },
     enabled,

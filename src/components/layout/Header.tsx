@@ -60,7 +60,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
         className="relative flex h-16 items-center justify-between border-b border-neutral-100 bg-white px-4 sm:px-6"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
-        <span className="absolute bottom-0 left-0 h-[2px] w-full bg-gradient-to-r from-[var(--color-primary)] via-[var(--color-primary)]/30 to-transparent" aria-hidden />
+        <span className="absolute bottom-0 left-0 h-[2px] w-full bg-linear-to-r from-[var(--color-primary)] via-[var(--color-primary)]/30 to-transparent" aria-hidden />
         <div className="flex items-center gap-3">
           {/* Mobile/tablet nav toggle (hidden at lg+) */}
           <button

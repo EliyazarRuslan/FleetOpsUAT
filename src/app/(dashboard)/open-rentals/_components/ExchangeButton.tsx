@@ -145,8 +145,12 @@ function ExchangeDialog({
           issueVoucher,
         }),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Could not record exchange');
+      }
       const json: ExchangeResponse = await res.json().catch(() => ({ success: false }));
-      if (!res.ok || !json.success || !json.data) {
+      if (!json.success || !json.data) {
         throw new Error(json.error || 'Could not record exchange');
       }
 

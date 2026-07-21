@@ -45,6 +45,7 @@ function VehicleChips({ vehicles }: { vehicles: UtilizationVehicle[] }) {
   );
 }
 
+// react-doctor-disable-next-line react-doctor/no-giant-component -- single cohesive dashboard: KPI strip + trend + reconciliation table share one filter/query state; splitting would thread 6+ props through purely visual children
 export default function UtilizationDashboard() {
   const [product, setProduct] = useState('ALL');
   const [trendDays, setTrendDays] = useState<(typeof TREND_RANGES)[number]>(30);
@@ -55,8 +56,12 @@ export default function UtilizationDashboard() {
     queryKey: ['utilization', 'v2', product],
     queryFn: async () => {
       const res = await fetch(`/api/utilization?product=${encodeURIComponent(product)}`);
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Failed to load report');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to load report');
+      if (!json.success) throw new Error(json.error || 'Failed to load report');
       return json;
     },
     staleTime: 5 * 60_000,
@@ -66,6 +71,7 @@ export default function UtilizationDashboard() {
     queryKey: ['utilization-trend', product, trendDays],
     queryFn: async () => {
       const res = await fetch(`/api/utilization/trend?days=${trendDays}&product=${encodeURIComponent(product)}`);
+      if (!res.ok) throw new Error('Failed to load trend');
       return res.json();
     },
     staleTime: 5 * 60_000,
@@ -163,7 +169,7 @@ export default function UtilizationDashboard() {
       {/* Data-quality banners — never silently merged */}
       {report.conflicts.length > 0 && (
         <div className="card border-amber-200 bg-amber-50/70 p-4">
-          <p className="text-xs font-bold uppercase tracking-label text-amber-800">
+          <p className="text-xs font-bold text-amber-800">
             {report.conflicts.length} conflict{report.conflicts.length > 1 ? 's' : ''} — MX shows HIRED and FleetOps shows Replacement out
           </p>
           <p className="mb-2 mt-0.5 text-xs text-amber-700">Same vehicle in two revenue states. Counted once (not double), but ops should reconcile these.</p>
@@ -172,7 +178,7 @@ export default function UtilizationDashboard() {
       )}
       {report.unknownPlates.length > 0 && (
         <div className="card border-red-200 bg-red-50/60 p-4">
-          <p className="text-xs font-bold uppercase tracking-label text-red-700">
+          <p className="text-xs font-bold text-red-700">
             {report.unknownPlates.length} FleetOps replacement plate{report.unknownPlates.length > 1 ? 's' : ''} not in the MX eligible fleet
           </p>
           <p className="mb-2 mt-0.5 text-xs text-red-600">Excluded from every count — fix the plate or the MX asset record.</p>

@@ -36,6 +36,7 @@ export default function WashJobsPage() {
     queryKey: ['wash-jobs'],
     queryFn: async () => {
       const res = await fetch('/api/wash-jobs');
+      if (!res.ok) throw new Error('Failed to load wash jobs');
       return res.json();
     },
   });

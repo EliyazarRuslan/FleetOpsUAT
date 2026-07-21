@@ -51,8 +51,12 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
     setLoading(true);
     try {
       const res = await fetch(base);
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Failed to load documents');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? 'Failed to load documents');
+      if (!json.success) throw new Error(json.error ?? 'Failed to load documents');
       setDocs(json.data as LtaDocument[]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to load documents');
@@ -73,8 +77,12 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
       fd.append('file', file);
       fd.append('docType', docType);
       const res = await fetch(base, { method: 'POST', body: fd });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Upload failed');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? 'Upload failed');
+      if (!json.success) throw new Error(json.error ?? 'Upload failed');
       toast.success('Document uploaded');
       if (fileRef.current) fileRef.current.value = '';
       await load();
@@ -88,8 +96,12 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
   const remove = async (docId: string) => {
     try {
       const res = await fetch(`${base}/${docId}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Delete failed');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? 'Delete failed');
+      if (!json.success) throw new Error(json.error ?? 'Delete failed');
       setDocs((prev) => prev.filter((d) => d.id !== docId));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Delete failed');

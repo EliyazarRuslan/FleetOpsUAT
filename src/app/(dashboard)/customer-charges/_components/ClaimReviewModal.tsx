@@ -31,6 +31,10 @@ export default function ClaimReviewModal({ claimId, onClose }: ClaimReviewModalP
     enabled: isOpen,
     queryFn: async () => {
       const res = await fetch(`/api/customer-claims/${claimId}`);
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error || `HTTP ${res.status}`);
+      }
       let json: ClaimResponse;
       try {
         json = (await res.json()) as ClaimResponse;

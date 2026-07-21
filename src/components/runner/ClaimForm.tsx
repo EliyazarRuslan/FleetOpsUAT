@@ -85,6 +85,10 @@ export default function ClaimForm({ token, job, ccrName, onSubmitted }: Props) {
     queryKey: ['runner-rates'],
     queryFn: async () => {
       const r = await fetch('/api/runner/rates');
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || 'Failed to load rates');
+      }
       const j = await r.json();
       if (!j?.success) throw new Error(j?.error || 'Failed to load rates');
       return j.data as Rates;
@@ -162,8 +166,12 @@ export default function ClaimForm({ token, job, ccrName, onSubmitted }: Props) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || `Submit failed (HTTP ${res.status})`);
+      }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) {
+      if (!json.success) {
         throw new Error(json.error || `Submit failed (HTTP ${res.status})`);
       }
       onSubmitted();

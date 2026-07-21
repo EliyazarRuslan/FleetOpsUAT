@@ -53,6 +53,8 @@ export default function AIChat() {
   const [streaming, setStreaming] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  // Synchronous re-entry lock — a state flag lags a rapid double Enter/click.
+  const sendingRef = useRef(false);
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
@@ -64,7 +66,8 @@ export default function AIChat() {
   }, []);
 
   const handleSend = async () => {
-    if (!input.trim() || streaming) return;
+    if (sendingRef.current || !input.trim() || streaming) return;
+    sendingRef.current = true;
     const userMsg: Message = { id: makeMessageId(), role: 'user', content: input.trim() };
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
@@ -112,8 +115,10 @@ export default function AIChat() {
       if ((err as Error).name !== 'AbortError') {
         setMessages(prev => [...prev, { id: makeMessageId(), role: 'assistant', content: 'Sorry, AI service is currently unavailable. Please check your OpenAI API key.' }]);
       }
+    } finally {
+      setStreaming(false);
+      sendingRef.current = false;
     }
-    setStreaming(false);
   };
 
   return (

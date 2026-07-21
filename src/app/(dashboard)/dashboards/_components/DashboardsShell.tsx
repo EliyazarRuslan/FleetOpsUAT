@@ -59,6 +59,7 @@ export default function DashboardsShell() {
     queryKey: ['auth-me'],
     queryFn: async () => {
       const res = await fetch('/api/auth/me');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json();
     },
     staleTime: 5 * 60 * 1000,

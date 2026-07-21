@@ -56,8 +56,12 @@ export default function CheckOutModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Check-out failed');
+      }
       const json = (await res.json()) as CheckOutResponse;
-      if (!res.ok || !json.success) throw new Error(json.error || 'Check-out failed');
+      if (!json.success) throw new Error(json.error || 'Check-out failed');
       return json;
     },
     onSuccess: (json) => {

@@ -57,7 +57,6 @@ export default function CloseRentalsPage() {
   const [closeRentalFlow, setCloseRentalFlow] = useState(false);
 
   // react-doctor-disable-next-line react-doctor/no-cascading-set-state -- one-shot deep-link sync from URL params; React 18+ batches these setState calls into a single render, and the five states are owned/updated independently elsewhere (search box, check-in dialog), so merging them into a reducer would couple unrelated concerns
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- same rationale: one-shot URL-param sync, batched by React 18+
   useEffect(() => {
     const vehicle = searchParams.get('vehicle')?.trim();
     const jobId = searchParams.get('jobId')?.trim() || null;
@@ -65,6 +64,7 @@ export default function CloseRentalsPage() {
     if (!vehicle) return;
 
     const vn = vehicle.toUpperCase();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot URL-param sync, batched by React 18+
     setSearchInput(vn);
     setActiveVehicle(vn);
     if (autoCheckIn) {
@@ -84,8 +84,12 @@ export default function CloseRentalsPage() {
     queryKey: ['close-rentals'],
     queryFn: async () => {
       const res = await fetch('/api/jobs?jobType=CLOSE_RENTAL&status=IN_PROGRESS&limit=100');
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error || 'Failed to load');
+      }
       const json = (await res.json()) as JobsResponse;
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to load');
+      if (!json.success) throw new Error(json.error || 'Failed to load');
       return json;
     },
     refetchInterval: 30_000,

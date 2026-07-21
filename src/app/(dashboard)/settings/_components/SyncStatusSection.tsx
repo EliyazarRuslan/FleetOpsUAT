@@ -67,8 +67,12 @@ export default function SyncStatusSection() {
     queryKey: ['imports', 'sync-state'],
     queryFn: async () => {
       const res = await fetch('/api/imports/sync-state', { cache: 'no-store' });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Failed to load sync state');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) {
+      if (!json.success) {
         throw new Error(json.error ?? 'Failed to load sync state');
       }
       return (json.data ?? []) as SyncRow[];

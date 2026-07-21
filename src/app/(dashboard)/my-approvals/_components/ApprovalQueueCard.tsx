@@ -111,8 +111,12 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(trimmed ? { comment: trimmed } : {}),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => null);
+        throw new Error((j as { error?: string } | null)?.error || 'Failed to approve');
+      }
       const json = await res.json();
-      if (!res.ok || !json?.success) throw new Error(json?.error || 'Failed to approve');
+      if (!json?.success) throw new Error(json?.error || 'Failed to approve');
       return json;
     },
     onSuccess: () => {
@@ -131,8 +135,12 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: rejectReason }),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => null);
+        throw new Error((j as { error?: string } | null)?.error || 'Failed to reject');
+      }
       const json = await res.json();
-      if (!res.ok || !json?.success) throw new Error(json?.error || 'Failed to reject');
+      if (!json?.success) throw new Error(json?.error || 'Failed to reject');
       return json;
     },
     onSuccess: () => {

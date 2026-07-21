@@ -17,6 +17,7 @@ export function useSettingsUsers() {
     queryKey: ['settings-users'],
     queryFn: async () => {
       const res = await fetch('/api/settings/users');
+      if (!res.ok) throw new Error('Failed to load users');
       return res.json();
     },
     staleTime: 30_000,

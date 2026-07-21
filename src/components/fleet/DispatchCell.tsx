@@ -69,8 +69,12 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
           status: 'PENDING',
         }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || 'Failed to create detailing job');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to create detailing job');
+      if (!json.success) throw new Error(json.error || 'Failed to create detailing job');
       return json.data as { id: string; effectiveSlot: string; movedToWaitlist: boolean };
     },
     onSuccess: (data, urgency) => {
@@ -109,8 +113,12 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
           status: 'PENDING',
         }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || 'Failed to create rental job');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to create rental job');
+      if (!json.success) throw new Error(json.error || 'Failed to create rental job');
       return json.data as { id: string };
     },
     onSuccess: (_data, customer) => {
@@ -140,8 +148,12 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
           customerName: customerName || undefined,
         }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || 'Failed to create breakdown');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to create breakdown');
+      if (!json.success) throw new Error(json.error || 'Failed to create breakdown');
       return json.data;
     },
     onSuccess: (_data, incidentType) => {
@@ -165,8 +177,12 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ vehicleNumber, returnDate: date }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || 'Failed to mark return');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to mark return');
+      if (!json.success) throw new Error(json.error || 'Failed to mark return');
       return json.data;
     },
     onSuccess: () => {

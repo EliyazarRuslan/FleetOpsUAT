@@ -24,8 +24,12 @@ export function useRentalEvents(vehicleNumber: string | null, enabled = true) {
     queryKey: ['rental-events', vehicleNumber],
     queryFn: async () => {
       const res = await fetch(`/api/rentals/${encodeURIComponent(vehicleNumber ?? '')}/events`);
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Failed to load movement history');
+      }
       const json = (await res.json()) as EventsResponse;
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to load movement history');
+      if (!json.success) throw new Error(json.error || 'Failed to load movement history');
       return json;
     },
     enabled: enabled && Boolean(vehicleNumber),

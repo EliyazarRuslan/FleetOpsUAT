@@ -20,6 +20,7 @@ export default function SystemSection() {
     queryKey: ['settings', 'system'],
     queryFn: async () => {
       const res = await fetch('/api/settings/system');
+      if (!res.ok) throw new Error('Failed to load system info');
       return res.json();
     },
     staleTime: 5 * 60 * 1000,

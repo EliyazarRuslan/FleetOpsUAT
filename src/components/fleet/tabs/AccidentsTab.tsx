@@ -418,6 +418,7 @@ function AddAccidentForm({ onClose, onCreated }: { onClose: () => void; onCreate
         setLookup(null);
         setLookupWarning('No vehicle data found — you can still submit.');
       } finally {
+        // react-doctor-disable-next-line react-doctor/no-loading-flag-reset-outside-finally -- reset IS in finally; the !cancelled guard is deliberate so a superseded/unmounted lookup doesn't clear the flag owned by the newer active request
         if (!cancelled) setLookupLoading(false);
       }
     }, 400);

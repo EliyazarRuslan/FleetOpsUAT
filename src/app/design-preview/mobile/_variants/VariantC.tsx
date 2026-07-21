@@ -24,7 +24,7 @@ export default function VariantC({ screen, chrome = 'ios' }: VariantCProps) {
 
   return (
     <div
-      className="relative h-[844px] w-[390px] overflow-hidden bg-gradient-to-br from-amber-100 via-rose-50 to-blue-50 font-sans text-[#111213] antialiased"
+      className="relative h-[844px] w-[390px] overflow-hidden bg-linear-to-br from-amber-100 via-rose-50 to-blue-50 font-sans text-[#111213] antialiased"
       style={{ fontFamily: FONT_STACKS[chrome] }}
     >
       {/* Ambient gradient blobs */}
@@ -196,7 +196,7 @@ function RecoveryRow({
   return (
     <div className="group flex items-center gap-3 rounded-2xl border border-white/60 bg-white/50 px-3 py-3 backdrop-blur-xl shadow-[0_4px_18px_rgba(17,18,19,0.04)] transition active:scale-[0.99]">
       {/* leading vehicle blob */}
-      <div className="relative grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-white/80 to-white/30 ring-1 ring-white/70">
+      <div className="relative grid size-11 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-white/80 to-white/30 ring-1 ring-white/70">
         <VehicleIcon />
         {urgency === 'URGENT' && (
           <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-[#E03A3A] ring-2 ring-white/90" />
@@ -235,13 +235,13 @@ function RecoveryRow({
 function UrgencyPill({ urgency }: { urgency: 'URGENT' | 'OPEN' }) {
   if (urgency === 'URGENT') {
     return (
-      <span className="rounded-full bg-gradient-to-br from-[#FF5A5A] to-[#E03A3A] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white shadow-[0_4px_10px_rgba(224,58,58,0.35)]">
+      <span className="rounded-full bg-linear-to-br from-[#FF5A5A] to-[#E03A3A] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-white shadow-[0_4px_10px_rgba(224,58,58,0.35)]">
         Urgent
       </span>
     );
   }
   return (
-    <span className="rounded-full bg-gradient-to-br from-[#FFCB52] to-[#F8B324] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#3a2900] shadow-[0_4px_10px_rgba(248,179,36,0.35)]">
+    <span className="rounded-full bg-linear-to-br from-[#FFCB52] to-[#F8B324] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[#3a2900] shadow-[0_4px_10px_rgba(248,179,36,0.35)]">
       Open
     </span>
   );
@@ -299,7 +299,7 @@ function VouchersScreen() {
               <span className="font-semibold text-[#111213]">S$ 3,250</span> total issued today
             </p>
           </div>
-          <button type="button" aria-label="Add voucher" className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-[#FFCB52] to-[#F8B324] shadow-[0_6px_18px_rgba(248,179,36,0.45)] transition active:scale-95">
+          <button type="button" aria-label="Add voucher" className="grid size-11 place-items-center rounded-2xl bg-linear-to-br from-[#FFCB52] to-[#F8B324] shadow-[0_6px_18px_rgba(248,179,36,0.45)] transition active:scale-95">
             <PlusIcon />
           </button>
         </div>
@@ -345,7 +345,7 @@ function VoucherRow({
 }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-white/60 bg-white/50 px-3 py-3 backdrop-blur-xl shadow-[0_4px_18px_rgba(17,18,19,0.04)] transition active:scale-[0.99]">
-      <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-white/80 to-white/30 ring-1 ring-white/70">
+      <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-white/80 to-white/30 ring-1 ring-white/70">
         <VoucherIcon />
       </div>
       <div className="min-w-0 flex-1">
@@ -377,19 +377,19 @@ const VOUCHER_STATUS_STYLES: Record<
   { bg: string; shadow: string; text: string; label: string }
 > = {
   issued: {
-    bg: 'bg-gradient-to-br from-[#FFCB52] to-[#F8B324]',
+    bg: 'bg-linear-to-br from-[#FFCB52] to-[#F8B324]',
     shadow: 'shadow-[0_3px_8px_rgba(248,179,36,0.3)]',
     text: 'text-[#3a2900]',
     label: 'Issued',
   },
   sent: {
-    bg: 'bg-gradient-to-br from-[#6DA6F7] to-[#3B82F6]',
+    bg: 'bg-linear-to-br from-[#6DA6F7] to-[#3B82F6]',
     shadow: 'shadow-[0_3px_8px_rgba(59,130,246,0.3)]',
     text: 'text-white',
     label: 'Sent',
   },
   redeemed: {
-    bg: 'bg-gradient-to-br from-[#45C677] to-[#1F9D55]',
+    bg: 'bg-linear-to-br from-[#45C677] to-[#1F9D55]',
     shadow: 'shadow-[0_3px_8px_rgba(31,157,85,0.3)]',
     text: 'text-white',
     label: 'Redeemed',
@@ -511,7 +511,7 @@ function ChargeRow({
 }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-white/60 bg-white/50 px-3 py-3 backdrop-blur-xl shadow-[0_4px_18px_rgba(17,18,19,0.04)] transition active:scale-[0.99]">
-      <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-white/80 to-white/30 ring-1 ring-white/70">
+      <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-white/80 to-white/30 ring-1 ring-white/70">
         <ReceiptIcon />
       </div>
       <div className="min-w-0 flex-1">
@@ -548,25 +548,25 @@ const CHARGE_STATUS_STYLES: Record<
   { bg: string; shadow: string; text: string; label: string }
 > = {
   draft: {
-    bg: 'bg-gradient-to-br from-[#D8DAE0] to-[#A3A6B0]',
+    bg: 'bg-linear-to-br from-[#D8DAE0] to-[#A3A6B0]',
     shadow: 'shadow-[0_3px_8px_rgba(70,71,74,0.2)]',
     text: 'text-white',
     label: 'Draft',
   },
   sent: {
-    bg: 'bg-gradient-to-br from-[#6DA6F7] to-[#3B82F6]',
+    bg: 'bg-linear-to-br from-[#6DA6F7] to-[#3B82F6]',
     shadow: 'shadow-[0_3px_8px_rgba(59,130,246,0.3)]',
     text: 'text-white',
     label: 'Sent',
   },
   paid: {
-    bg: 'bg-gradient-to-br from-[#45C677] to-[#1F9D55]',
+    bg: 'bg-linear-to-br from-[#45C677] to-[#1F9D55]',
     shadow: 'shadow-[0_3px_8px_rgba(31,157,85,0.3)]',
     text: 'text-white',
     label: 'Paid',
   },
   waived: {
-    bg: 'bg-gradient-to-br from-[#FF8FA3] to-[#E03A6A]',
+    bg: 'bg-linear-to-br from-[#FF8FA3] to-[#E03A6A]',
     shadow: 'shadow-[0_3px_8px_rgba(224,58,106,0.3)]',
     text: 'text-white',
     label: 'Waived',
@@ -598,7 +598,7 @@ function SegmentButton({
 }) {
   if (active) {
     return (
-      <button type="button" className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-br from-[#FFCB52] to-[#F8B324] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#2a1f00] shadow-[0_4px_12px_rgba(248,179,36,0.4)]">
+      <button type="button" className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-linear-to-br from-[#FFCB52] to-[#F8B324] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#2a1f00] shadow-[0_4px_12px_rgba(248,179,36,0.4)]">
         <span>{label}</span>
         <span
           className="rounded-full bg-white/40 px-1.5 py-px text-[9.5px]"
@@ -697,7 +697,7 @@ function TabBar({ activeKey }: { activeKey: TabKey }) {
               {isActive && (
                 <span
                   aria-hidden
-                  className="absolute inset-0 -z-10 rounded-full bg-gradient-to-br from-[#FFCB52] to-[#F8B324] shadow-[0_6px_16px_rgba(248,179,36,0.45)]"
+                  className="absolute inset-0 -z-10 rounded-full bg-linear-to-br from-[#FFCB52] to-[#F8B324] shadow-[0_6px_16px_rgba(248,179,36,0.45)]"
                 />
               )}
               <span className="grid size-5 place-items-center">{t.icon}</span>

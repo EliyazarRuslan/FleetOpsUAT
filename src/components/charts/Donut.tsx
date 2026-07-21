@@ -21,10 +21,13 @@ export default function Donut({ items, colorFn = statusColor, centerLabel = 'TOT
   const start = -Math.PI / 2;
   // Build cumulative angle offsets so each arc can compute its sweep without
   // mutating a closure variable inside the map callback (rules-of-react purity).
-  const offsets = items.reduce<number[]>((acc, it) => {
-    const last = acc.length ? acc[acc.length - 1] : 0;
-    return [...acc, last + (it.count / total) * Math.PI * 2];
-  }, []);
+  // Single pass: push the running total instead of spreading the accumulator.
+  const offsets: number[] = [];
+  let sweep = 0;
+  for (const it of items) {
+    sweep += (it.count / total) * Math.PI * 2;
+    offsets.push(sweep);
+  }
   const arcs = items.map((it, idx) => {
     const a0 = start + (idx === 0 ? 0 : offsets[idx - 1]);
     const a1 = start + offsets[idx];

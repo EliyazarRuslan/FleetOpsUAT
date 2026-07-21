@@ -31,6 +31,7 @@ export default function ApprovalsSection() {
     queryKey: ['quotation-approvers'],
     queryFn: async () => {
       const res = await fetch('/api/settings/quotation-approvers');
+      if (!res.ok) throw new Error('Failed to load approvers');
       return res.json();
     },
   });
@@ -50,8 +51,12 @@ export default function ApprovalsSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId }),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Failed to add approver');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? 'Failed to add approver');
+      if (!json.success) throw new Error(json.error ?? 'Failed to add approver');
       return json;
     },
     onSuccess: () => {
@@ -65,8 +70,12 @@ export default function ApprovalsSection() {
   const removeMutation = useMutation({
     mutationFn: async (id: number) => {
       const res = await fetch(`/api/settings/quotation-approvers?id=${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Failed to remove approver');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? 'Failed to remove approver');
+      if (!json.success) throw new Error(json.error ?? 'Failed to remove approver');
       return json;
     },
     onSuccess: () => {

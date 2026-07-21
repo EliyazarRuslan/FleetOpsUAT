@@ -64,8 +64,12 @@ export default function BookingsPage() {
     queryKey: ['bookings'],
     queryFn: async () => {
       const res = await fetch('/api/bookings');
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error((json as { error?: string }).error ?? `HTTP ${res.status}`);
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
+      if (!json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
       return json;
     },
     retry: 1,

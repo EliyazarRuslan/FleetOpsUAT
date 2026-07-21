@@ -6,6 +6,7 @@ export interface HeroMetric {
 }
 
 export interface DispatchItem {
+  // react-doctor-disable-next-line react-doctor/no-unguarded-browser-global-at-module-scope -- `window` is a type property name (the dispatch time-window label), not a read of the browser global
   window: string;
   job: string;
   vehicle: string;

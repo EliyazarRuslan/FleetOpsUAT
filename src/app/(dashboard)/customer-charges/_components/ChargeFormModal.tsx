@@ -116,6 +116,10 @@ export default function ChargeFormModal({ open, charge, onClose }: ChargeFormMod
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          throw new Error((errJson as { error?: string }).error || 'Failed to update charge');
+        }
         const json = await res.json();
         if (!res.ok || !json.success) throw new Error(json.error || 'Failed to update charge');
         return json;
@@ -145,6 +149,10 @@ export default function ChargeFormModal({ open, charge, onClose }: ChargeFormMod
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error((errJson as { error?: string }).error || 'Failed to create charge');
+      }
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || 'Failed to create charge');
       return json;

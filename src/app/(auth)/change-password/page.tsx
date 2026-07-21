@@ -38,8 +38,13 @@ export default function ChangePasswordPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ currentPassword, newPassword }),
       });
+      if (!res.ok) {
+        const data = await res.json();
+        setError(data.error || 'Failed to change password');
+        return;
+      }
       const data = await res.json();
-      if (!res.ok || !data.success) {
+      if (!data.success) {
         setError(data.error || 'Failed to change password');
         return;
       }

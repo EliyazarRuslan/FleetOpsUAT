@@ -66,8 +66,12 @@ export default function SrtFormModal({
     queryKey: ['breakdown-prefill', breakdownCaseId],
     queryFn: async () => {
       const res = await fetch(`/api/breakdowns/${breakdownCaseId}/prefill`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error ?? `HTTP ${res.status}`);
+      }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
+      if (!json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
       return json.data;
     },
     staleTime: 0,
@@ -124,8 +128,12 @@ export default function SrtFormModal({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(state),
     });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error((err as { error?: string }).error ?? `HTTP ${res.status}`);
+    }
     const json = await res.json().catch(() => ({}));
-    if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
+    if (!json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
   };
 
   const handleSave = async (thenSend: boolean) => {

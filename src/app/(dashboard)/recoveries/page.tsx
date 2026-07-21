@@ -114,6 +114,7 @@ export default function RecoveriesPage() {
     queryKey: ['breakdowns'],
     queryFn: async () => {
       const res = await fetch('/api/breakdowns?includeResolved=true');
+      if (!res.ok) throw new Error(`Failed to load breakdowns (HTTP ${res.status})`);
       return res.json();
     },
     refetchInterval: 15_000,
@@ -132,6 +133,7 @@ export default function RecoveriesPage() {
     const t = setTimeout(async () => {
       try {
         const res = await fetch(`/api/fleet/vehicle-lookup?vehicleNumber=${encodeURIComponent(vn)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
         if (cancelled) return;
         if (json?.success && json.data?.customer) {

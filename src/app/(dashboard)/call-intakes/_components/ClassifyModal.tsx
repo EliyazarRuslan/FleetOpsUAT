@@ -52,12 +52,15 @@ export default function ClassifyModal({ intake, onClose, onSaved }: ClassifyModa
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error ?? `Failed to classify (HTTP ${res.status})`);
+      }
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
         const msg = json?.error ?? `Failed to classify (HTTP ${res.status})`;
         setFormError(msg);
         toast.error(msg);
-        setSubmitting(false);
         return;
       }
       toast.success('Intake classified');
@@ -66,6 +69,7 @@ export default function ClassifyModal({ intake, onClose, onSaved }: ClassifyModa
       const msg = err instanceof Error ? err.message : 'Failed to classify';
       setFormError(msg);
       toast.error(msg);
+    } finally {
       setSubmitting(false);
     }
   }

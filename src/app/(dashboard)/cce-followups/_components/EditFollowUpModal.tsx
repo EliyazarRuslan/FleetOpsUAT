@@ -69,6 +69,10 @@ export default function EditFollowUpModal({ followUp, onClose, onSaved }: EditFo
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error ?? `Failed to update (HTTP ${res.status})`);
+      }
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
         const msg = json?.error ?? `Failed to update (HTTP ${res.status})`;

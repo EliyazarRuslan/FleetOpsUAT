@@ -65,8 +65,12 @@ function CronJobCard({ job }: { job: CronJob }) {
           enabled,
         }),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Failed to save schedule');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? 'Failed to save schedule');
+      if (!json.success) throw new Error(json.error ?? 'Failed to save schedule');
       return json;
     },
     onSuccess: () => {
@@ -175,6 +179,7 @@ export default function CronSettingsSection() {
     queryKey: ['settings', 'cron'],
     queryFn: async () => {
       const res = await fetch('/api/settings/cron');
+      if (!res.ok) throw new Error('Failed to load cron settings');
       return res.json();
     },
     staleTime: 30 * 1000,

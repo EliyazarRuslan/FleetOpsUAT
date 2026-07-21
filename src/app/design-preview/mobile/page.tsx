@@ -76,7 +76,7 @@ export default function MobileDesignPreviewPage() {
   const [focused, setFocused] = useState<Variant | null>(null);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-neutral-50 via-amber-50/30 to-neutral-100">
+    <div className="min-h-dvh bg-linear-to-b from-neutral-50 via-amber-50/30 to-neutral-100">
       <header className="sticky top-0 z-40 border-b border-neutral-200/60 bg-white/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-6 px-6 py-4">
           <div>

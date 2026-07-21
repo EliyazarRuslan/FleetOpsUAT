@@ -68,13 +68,17 @@ export default function TrafficPage() {
     queryKey: ['traffic', date],
     queryFn: async () => {
       const res = await fetch(`/api/traffic?date=${date}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error((err as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
+      }
       let json: { success?: boolean; data?: TrafficData; error?: string } = {};
       try {
         json = await res.json();
       } catch {
         throw new Error(`HTTP ${res.status}`);
       }
-      if (!res.ok || !json.success || !json.data) {
+      if (!json.success || !json.data) {
         throw new Error(json.error ?? `HTTP ${res.status}`);
       }
       return json as { success: boolean; data: TrafficData };
@@ -228,7 +232,7 @@ export default function TrafficPage() {
 
                 {/* Progress bar */}
                 <div className="mt-3 h-1.5 rounded-full bg-neutral-100">
-                  <div className="h-1.5 rounded-full bg-emerald-500 transition-all" style={{ width: `${completionPct}%` }} />
+                  <div className="h-1.5 w-full origin-left rounded-full bg-emerald-500 transition-transform" style={{ transform: `scaleX(${completionPct / 100})` }} />
                 </div>
 
                 {/* Job list */}

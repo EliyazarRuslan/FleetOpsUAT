@@ -81,6 +81,10 @@ export default function ClaimsTab() {
       if (to) params.set('to', to);
 
       const res = await fetch(`/api/customer-claims?${params.toString()}`);
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error || `HTTP ${res.status}`);
+      }
       let json: ClaimsResponse;
       try {
         json = (await res.json()) as ClaimsResponse;

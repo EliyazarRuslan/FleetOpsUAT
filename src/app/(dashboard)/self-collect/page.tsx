@@ -58,13 +58,17 @@ function formatDateTime(value: string | null): string {
 
 async function fetchJobs(params: URLSearchParams): Promise<SelfCollectJob[]> {
   const res = await fetch(`/api/jobs?${params.toString()}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error((err as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
+  }
   let json: JobsResponse = { success: false, data: [] };
   try {
     json = (await res.json()) as JobsResponse;
   } catch {
     throw new Error(`HTTP ${res.status}`);
   }
-  if (!res.ok || !json.success) {
+  if (!json.success) {
     throw new Error(json.error ?? `HTTP ${res.status}`);
   }
   return json.data;

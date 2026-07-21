@@ -84,8 +84,12 @@ export default function DispatchToMobileModal({
     queryKey: ['mobile-users'],
     queryFn: async () => {
       const res = await fetch('/api/mobile-users');
+      if (!res.ok) {
+        const err: MobileUsersResponse = await res.json().catch(() => ({ success: false }) as MobileUsersResponse);
+        throw new Error(err.error || 'Failed to load');
+      }
       const json: MobileUsersResponse = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to load');
+      if (!json.success) throw new Error(json.error || 'Failed to load');
       return json.data ?? [];
     },
   });
@@ -97,8 +101,12 @@ export default function DispatchToMobileModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mobileUserId: selected }),
       });
+      if (!res.ok) {
+        const err: DispatchResponse = await res.json().catch(() => ({ success: false }) as DispatchResponse);
+        throw new Error(err.error || 'Dispatch failed');
+      }
       const json: DispatchResponse = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Dispatch failed');
+      if (!json.success) throw new Error(json.error || 'Dispatch failed');
       return json.data;
     },
     onSuccess: (result) => {

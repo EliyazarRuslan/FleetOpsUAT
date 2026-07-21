@@ -115,6 +115,10 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
     enabled: showClaimPicker,
     queryFn: async () => {
       const res = await fetch('/api/customer-claims?status=APPROVED');
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error || `HTTP ${res.status}`);
+      }
       let json: ClaimsResponse;
       try {
         json = (await res.json()) as ClaimsResponse;
@@ -202,6 +206,10 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
           notes: notes.trim() || undefined,
         }),
       });
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errJson.error || 'Failed to create bill');
+      }
       let json: BillCreateResponse;
       try {
         json = (await res.json()) as BillCreateResponse;

@@ -73,8 +73,12 @@ export default function FleetUploadSection() {
       const form = new FormData();
       form.append('file', picked);
       const res = await fetch('/api/fleet/upload/preview', { method: 'POST', body: form });
+      if (!res.ok) {
+        const err: ApiResponse<PreviewData> = await res.json().catch(() => ({ success: false }) as ApiResponse<PreviewData>);
+        throw new Error(err.error ?? 'Could not read that file');
+      }
       const payload: ApiResponse<PreviewData> = await res.json();
-      if (!res.ok || !payload.success || !payload.data) {
+      if (!payload.success || !payload.data) {
         throw new Error(payload.error ?? 'Could not read that file');
       }
       const data = payload.data;
@@ -128,8 +132,12 @@ export default function FleetUploadSection() {
       form.append('file', file);
       form.append('mapping', JSON.stringify(cleanMapping));
       const res = await fetch('/api/fleet/upload/commit', { method: 'POST', body: form });
+      if (!res.ok) {
+        const err: ApiResponse<CommitData> = await res.json().catch(() => ({ success: false }) as ApiResponse<CommitData>);
+        throw new Error(err.error ?? 'Import failed');
+      }
       const payload: ApiResponse<CommitData> = await res.json();
-      if (!res.ok || !payload.success || !payload.data) {
+      if (!payload.success || !payload.data) {
         throw new Error(payload.error ?? 'Import failed');
       }
       const data = payload.data;

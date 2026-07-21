@@ -59,7 +59,11 @@ export default function SettingsPage() {
   // only in the proxy, but this keeps the UI honest if that ever relaxes.
   const { data: meData } = useQuery<MeResponse>({
     queryKey: ['auth-me'],
-    queryFn: async () => { const res = await fetch('/api/auth/me'); return res.json(); },
+    queryFn: async () => {
+      const res = await fetch('/api/auth/me');
+      if (!res.ok) throw new Error('Not authenticated');
+      return res.json();
+    },
     staleTime: 5 * 60 * 1000,
   });
   // Memoized so the fallback expressions don't mint a new array every render
@@ -150,8 +154,8 @@ export default function SettingsPage() {
             })}
           </div>
           {/* Edge fades */}
-          <div className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-white to-transparent" aria-hidden />
-          <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-white to-transparent" aria-hidden />
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-linear-to-r from-white to-transparent" aria-hidden />
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-linear-to-l from-white to-transparent" aria-hidden />
         </div>
       </div>
 

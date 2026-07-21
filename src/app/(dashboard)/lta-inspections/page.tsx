@@ -46,13 +46,17 @@ export default function LtaInspectionsPage() {
 
       const qs = params.toString();
       const res = await fetch(`/api/lta-inspections${qs ? `?${qs}` : ''}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error((err as { error?: string } | null)?.error || `HTTP ${res.status}`);
+      }
       let json: LtaListResponse;
       try {
         json = (await res.json()) as LtaListResponse;
       } catch {
         throw new Error(`HTTP ${res.status}`);
       }
-      if (!res.ok || !json.success) {
+      if (!json.success) {
         throw new Error(json.error || `HTTP ${res.status}`);
       }
       return json;
@@ -95,13 +99,17 @@ export default function LtaInspectionsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error((err as { error?: string } | null)?.error || 'Update failed');
+      }
       let json: LtaPatchResponse;
       try {
         json = (await res.json()) as LtaPatchResponse;
       } catch {
         throw new Error(`HTTP ${res.status}`);
       }
-      if (!res.ok || !json.success) throw new Error(json.error || 'Update failed');
+      if (!json.success) throw new Error(json.error || 'Update failed');
       return json;
     },
     onSuccess: (_data, vars) => {

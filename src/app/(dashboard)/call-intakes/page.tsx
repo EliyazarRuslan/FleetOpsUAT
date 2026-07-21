@@ -77,8 +77,12 @@ export default function CallIntakesPage() {
   const closeMutation = useMutation({
     mutationFn: async (id: string) => {
       const res = await fetch(`/api/call-intakes/${id}/close`, { method: 'POST' });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        throw new Error(errJson?.error || 'Failed to close intake');
+      }
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
+      if (!json?.success) {
         throw new Error(json?.error || 'Failed to close intake');
       }
       return json;

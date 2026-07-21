@@ -31,6 +31,7 @@ export default function RequestQuotationModal({ onClose }: { onClose: () => void
     queryKey: ['workshop', 'open-jobs'],
     queryFn: async () => {
       const res = await fetch('/api/workshop');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const j = await res.json();
       return j.success ? (j.data ?? []) : [];
     },
@@ -49,8 +50,12 @@ export default function RequestQuotationModal({ onClose }: { onClose: () => void
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ workshopJobId: job.id }),
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || 'Failed to create link');
+      }
       const j = await res.json();
-      if (!res.ok || !j.success) throw new Error(j.error || 'Failed to create link');
+      if (!j.success) throw new Error(j.error || 'Failed to create link');
       setLink({ url: j.data.url, vehicle: reg(job) });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to create link');

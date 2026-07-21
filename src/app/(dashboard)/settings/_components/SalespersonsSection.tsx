@@ -36,6 +36,7 @@ function useSalespersons() {
     queryKey: ['salespersons'],
     queryFn: async () => {
       const res = await fetch('/api/salespersons');
+      if (!res.ok) throw new Error('Failed to load salespersons');
       return res.json();
     },
   });
@@ -68,8 +69,12 @@ export default function SalespersonsSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Failed to create salesperson');
+      }
       const payload: SalespersonMutationResponse = await res.json();
-      if (!res.ok || !payload.success) {
+      if (!payload.success) {
         throw new Error(payload.error ?? 'Failed to create salesperson');
       }
       return payload;
@@ -96,8 +101,12 @@ export default function SalespersonsSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error ?? 'Failed to update salesperson');
+      }
       const body: SalespersonMutationResponse = await res.json();
-      if (!res.ok || !body.success) {
+      if (!body.success) {
         throw new Error(body.error ?? 'Failed to update salesperson');
       }
       return body;

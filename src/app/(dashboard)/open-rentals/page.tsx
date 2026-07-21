@@ -48,8 +48,9 @@ export default function OpenRentalsPage() {
     queryKey: ['auth-me'],
     queryFn: async () => {
       const res = await fetch('/api/auth/me');
+      if (!res.ok) throw new Error('Not authenticated');
       const json = (await res.json()) as MeResponse;
-      if (!res.ok || !json.success) throw new Error('Not authenticated');
+      if (!json.success) throw new Error('Not authenticated');
       return json;
     },
     staleTime: 5 * 60_000,
@@ -124,8 +125,12 @@ export default function OpenRentalsPage() {
   const acceptMutation = useMutation({
     mutationFn: async (jobId: string) => {
       const res = await fetch(`/api/jobs/${jobId}/open-rental/accept`, { method: 'POST' });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Failed to accept');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to accept');
+      if (!json.success) throw new Error(json.error || 'Failed to accept');
       return json;
     },
     onSuccess: () => {

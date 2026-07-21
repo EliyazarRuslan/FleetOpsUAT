@@ -144,8 +144,12 @@ export default function BreakdownForm({
           body: JSON.stringify(payload),
         },
       );
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error((err as { error?: string }).error || `Submit failed (HTTP ${res.status})`);
+      }
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) {
+      if (!json.success) {
         throw new Error(json.error || `Submit failed (HTTP ${res.status})`);
       }
       onSubmitted();

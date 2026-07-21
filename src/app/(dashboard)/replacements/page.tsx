@@ -219,8 +219,12 @@ function WashVehicleCheckbox({ vehicleNumber }: { vehicleNumber: string }) {
           notes: 'Queued from Replacement Pool',
         }),
       });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Failed to queue wash job');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to queue wash job');
+      if (!json.success) throw new Error(json.error || 'Failed to queue wash job');
       return json.data;
     },
     onSuccess: () => {
@@ -523,6 +527,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
       if (statusFilter) params.set('status', statusFilter);
       if (search) params.set('q', search);
       const res = await fetch(`/api/fleet/replacements?${params}`);
+      if (!res.ok) throw new Error(`Failed to load replacements (HTTP ${res.status})`);
       return res.json();
     },
   });
@@ -665,8 +670,13 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name }),
     });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      toast.error((j as { error?: string }).error || 'Create failed');
+      return;
+    }
     const json = await res.json().catch(() => ({}));
-    if (!res.ok || !json.success) { toast.error(json.error || 'Create failed'); return; }
+    if (!json.success) { toast.error(json.error || 'Create failed'); return; }
     toast.success(`Category "${name}" created`);
     queryClientPool.invalidateQueries({ queryKey: ['pool-categories'] });
   }, [queryClientPool]);
@@ -677,8 +687,13 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
       : `Delete empty category "${name}"?`;
     if (!window.confirm(msg)) return;
     const res = await fetch(`/api/pool-categories?name=${encodeURIComponent(name)}`, { method: 'DELETE' });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      toast.error((j as { error?: string }).error || 'Delete failed');
+      return;
+    }
     const json = await res.json().catch(() => ({}));
-    if (!res.ok || !json.success) { toast.error(json.error || 'Delete failed'); return; }
+    if (!json.success) { toast.error(json.error || 'Delete failed'); return; }
     toast.success(`Category "${name}" deleted`);
     queryClientPool.invalidateQueries({ queryKey: ['pool-categories'] });
     queryClientPool.invalidateQueries({ queryKey: ['replacements'] });

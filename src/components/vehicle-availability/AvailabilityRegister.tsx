@@ -125,13 +125,17 @@ export default function AvailabilityRegister({ tab, view = 'table' }: Availabili
       if (status) params.set('status', status);
       if (category) params.set('category', category);
       const res = await fetch(`/api/vehicle-availability?${params}`);
+      if (!res.ok) {
+        const err: { error?: string } = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? `HTTP ${res.status}`);
+      }
       let json: Partial<ApiResponse> & { error?: string } = {};
       try {
         json = await res.json();
       } catch {
         throw new Error(`HTTP ${res.status}`);
       }
-      if (!res.ok || !json.success || !json.data) throw new Error(json.error ?? `HTTP ${res.status}`);
+      if (!json.success || !json.data) throw new Error(json.error ?? `HTTP ${res.status}`);
       return json as ApiResponse;
     },
   });
@@ -148,8 +152,12 @@ export default function AvailabilityRegister({ tab, view = 'table' }: Availabili
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: Number(id), ...fields }),
       });
+      if (!res.ok) {
+        const err: { error?: string } = await res.json().catch(() => ({}));
+        throw new Error(err.error ?? `HTTP ${res.status}`);
+      }
       const json: { success?: boolean; error?: string } = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
+      if (!json.success) throw new Error(json.error ?? `HTTP ${res.status}`);
     },
     applyOptimistic: (old, id, field, value) => {
       const o = old as ApiResponse | undefined;

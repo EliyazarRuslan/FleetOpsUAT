@@ -90,6 +90,7 @@ export default function SendToRunnerModal({
     queryKey: ['pickup-runners'],
     queryFn: async () => {
       const res = await fetch('/api/settings/pickup-runners');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json() as Promise<RunnersResponse>;
     },
     staleTime: 60_000,
@@ -135,8 +136,12 @@ export default function SendToRunnerModal({
           ...(runnerUserId ? { runnerUserId } : {}),
         }),
       });
+      if (!res.ok) {
+        const errBody: LinkResponse = await res.json().catch(() => ({ success: false }));
+        throw new Error(errBody.error || 'Could not create runner link');
+      }
       const json: LinkResponse = await res.json().catch(() => ({ success: false }));
-      if (!res.ok || !json.success || !json.data) {
+      if (!json.success || !json.data) {
         throw new Error(json.error || 'Could not create runner link');
       }
 

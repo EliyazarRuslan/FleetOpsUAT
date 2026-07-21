@@ -94,6 +94,7 @@ export default function BreakdownClaimsTab() {
       const params = new URLSearchParams();
       if (status) params.set('status', status);
       const res = await fetch(`/api/runner/breakdown-submissions?${params}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
       if (json.success) setRows(json.data ?? []);
     } catch {
@@ -112,6 +113,11 @@ export default function BreakdownClaimsTab() {
     setActionError('');
     try {
       const res = await fetch(`/api/runner/breakdown-submissions/${id}`);
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        setActionError((j as { error?: string }).error || 'Failed to load submission');
+        return;
+      }
       const json = await res.json();
       if (json.success) setSelected(json.data);
       else setActionError(json.error || 'Failed to load submission');
@@ -128,8 +134,12 @@ export default function BreakdownClaimsTab() {
         `/api/runner/breakdown-submissions/${id}/approve`,
         { method: 'POST' },
       );
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Approve failed');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Approve failed');
+      if (!json.success) throw new Error(json.error || 'Approve failed');
       setSelected(null);
       await load();
     } catch (e) {
@@ -152,8 +162,12 @@ export default function BreakdownClaimsTab() {
           body: JSON.stringify({ reason: rejectReason.trim() }),
         },
       );
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Reject failed');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Reject failed');
+      if (!json.success) throw new Error(json.error || 'Reject failed');
       setConfirmReject(null);
       setRejectReason('');
       setSelected(null);

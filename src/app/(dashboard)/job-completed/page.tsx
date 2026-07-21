@@ -103,6 +103,7 @@ export default function JobCompletedPage() {
       if (from) params.set('from', from);
       if (to) params.set('to', to);
       const res = await fetch(`/api/detailing/completed?${params}`, signal ? { signal } : undefined);
+      if (!res.ok) throw new Error(`Failed to load completed jobs (HTTP ${res.status})`);
       const json = await res.json();
       if (json.success) {
         setRows(json.data);
