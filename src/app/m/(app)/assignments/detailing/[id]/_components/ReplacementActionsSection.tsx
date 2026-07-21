@@ -6,15 +6,17 @@ import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import SectionHeader from './SectionHeader';
 
 // Custody of the replacement (loan) vehicle for this detailing job:
-//   NONE     — sitting at HQ, not yet handed out
-//   OUT      — driven out, currently with the customer/CCR
-//   RETURNED — brought back to HQ (custody leg closed)
-export type ReplacementCustodyState = 'NONE' | 'OUT' | 'RETURNED';
+//   NONE      — sitting at HQ, not yet handed out
+//   OUT       — driven out, currently with the CCR
+//   RETURNED  — brought back to HQ (custody leg closed)
+//   DELIVERED — handed over to the customer (custody leg closed)
+export type ReplacementCustodyState = 'NONE' | 'OUT' | 'RETURNED' | 'DELIVERED';
 
 const CHIP_LABEL: Record<ReplacementCustodyState, string> = {
   NONE: 'At HQ',
   OUT: 'Out with you',
   RETURNED: 'Returned',
+  DELIVERED: 'With customer',
 };
 
 // Chip tones reuse the Button variant palettes so the status reads on the same
@@ -23,6 +25,7 @@ const CHIP_TONE: Record<ReplacementCustodyState, string> = {
   NONE: 'border-[var(--color-warm-border)] bg-[#FDFBF8] text-[#4b4540]',
   OUT: 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]',
   RETURNED: 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]',
+  DELIVERED: 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]',
 };
 
 interface ReplacementActionsSectionProps {
@@ -68,7 +71,7 @@ export default function ReplacementActionsSection({
   // Freeze the plate on mount so a rejection clearing the parent form field
   // can't blank the vehicleNo we still need for the Returned HQ call.
   const [plate] = useState(vehicleNo); // react-doctor-disable-line react-doctor/no-derived-useState -- deliberate mount-time freeze; the live prop is cleared by the rejection flow while this value must survive for replacement-return
-  const [busy, setBusy] = useState<null | 'driveout' | 'return' | 'rejected'>(null);
+  const [busy, setBusy] = useState<null | 'driveout' | 'return' | 'delivered' | 'rejected'>(null);
   const [error, setError] = useState('');
   const [savedFlash, setSavedFlash] = useState(false);
   const [confirmingReject, setConfirmingReject] = useState(false);
@@ -100,19 +103,22 @@ export default function ReplacementActionsSection({
     }
   }
 
-  async function handleReturn() {
+  /** End the custody leg — outcome 'HQ' (Returned HQ) or 'DELIVERED'
+   *  (handed over to the customer). */
+  async function handleClose(outcome: 'HQ' | 'DELIVERED') {
     if (busy) return;
     setError('');
     if (isOffline()) {
       setError('Reconnect to update the replacement leg');
       return;
     }
-    setBusy('return');
+    setBusy(outcome === 'DELIVERED' ? 'delivered' : 'return');
     try {
-      await mobileApi.post<{ custodyState: 'RETURNED' }>(`${base}/replacement-return`, {
-        vehicleNo: plate,
-      });
-      onStateChange('RETURNED');
+      await mobileApi.post<{ custodyState: 'RETURNED' | 'DELIVERED' }>(
+        `${base}/replacement-return`,
+        { vehicleNo: plate, outcome },
+      );
+      onStateChange(outcome === 'DELIVERED' ? 'DELIVERED' : 'RETURNED');
       flashSaved();
     } catch (err) {
       setError(toMessage(err));
@@ -197,17 +203,29 @@ export default function ReplacementActionsSection({
             )}
 
             {state === 'OUT' && (
-              <Button
-                type="button"
-                size="lg"
-                variant="secondary"
-                loading={busy === 'return'}
-                disabled={busy !== null}
-                className="w-full"
-                onClick={handleReturn}
-              >
-                Returned HQ
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  size="lg"
+                  loading={busy === 'delivered'}
+                  disabled={busy !== null}
+                  className="w-full"
+                  onClick={() => handleClose('DELIVERED')}
+                >
+                  Delivered to Customer
+                </Button>
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="secondary"
+                  loading={busy === 'return'}
+                  disabled={busy !== null}
+                  className="w-full"
+                  onClick={() => handleClose('HQ')}
+                >
+                  Returned HQ
+                </Button>
+              </>
             )}
 
             {showRejectButton && !confirmingReject && (

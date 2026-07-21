@@ -93,8 +93,18 @@ export interface DetailingCard {
   /** Open Rental handoff — tap opens Rentals tab with vehicle list. */
   isOpenRental?: boolean;
   /** Custody of the replacement (loan) vehicle: NONE = at HQ, OUT = handed out,
-   *  RETURNED = brought back. Drives the mobile replacement-actions panel. */
-  replacementCustody?: 'NONE' | 'OUT' | 'RETURNED';
+   *  RETURNED = brought back, DELIVERED = handed over to the customer.
+   *  Drives the mobile replacement-actions panel. */
+  replacementCustody?: 'NONE' | 'OUT' | 'RETURNED' | 'DELIVERED';
+  /** Scopes of the workshop pairs assigned to THIS CCR — card shows only
+   *  these when present (a job's pairs can go to different CCRs). */
+  assignedScope?: string | null;
+  /** 1-based position of the first pair assigned to this CCR. */
+  assignedPairSeq?: number | null;
+  /** Per-CCR job number, e.g. CRSVC00037-01 ({jobRef|detailNo}-pairSeq). */
+  assignedDetailNo?: string | null;
+  /** True when every pair assigned to this CCR is already marked completed. */
+  assignedScopeCompleted?: boolean;
 }
 
 export type AssignmentCard = BreakdownCard | DetailingCard;

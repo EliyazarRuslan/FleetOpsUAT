@@ -80,6 +80,16 @@ export async function mobileRequest<T>(
     signal,
   });
 
+  if (!res.ok) {
+    let errBody: ApiEnvelope<T> | null = null;
+    try {
+      errBody = (await res.json()) as ApiEnvelope<T>;
+    } catch {
+      errBody = null;
+    }
+    throw new MobileApiError(errBody?.error || `Request failed (HTTP ${res.status})`, res.status);
+  }
+
   let json: ApiEnvelope<T> | null = null;
   try {
     json = (await res.json()) as ApiEnvelope<T>;
@@ -87,7 +97,7 @@ export async function mobileRequest<T>(
     json = null;
   }
 
-  if (!res.ok || !json || json.success === false) {
+  if (!json || json.success === false) {
     const message = json?.error || `Request failed (HTTP ${res.status})`;
     throw new MobileApiError(message, res.status);
   }

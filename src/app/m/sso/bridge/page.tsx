@@ -26,8 +26,12 @@ export default function SsoBridgePage() {
         const res = await fetch('/api/mobile/auth/from-web', {
           credentials: 'same-origin',
         });
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => null);
+          throw new Error(errBody?.error || 'Bridge failed');
+        }
         const json = await res.json().catch(() => null);
-        if (!res.ok || !json?.success) {
+        if (!json?.success) {
           throw new Error(json?.error || 'Bridge failed');
         }
         if (cancelled) return;

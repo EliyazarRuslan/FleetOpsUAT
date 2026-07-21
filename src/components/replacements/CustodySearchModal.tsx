@@ -24,6 +24,8 @@ interface CustodyRow {
   driverName: string;
   mobileUserId: string | null;
   jobId: string | null;
+  /** Human-readable context for the job the leg belongs to. */
+  job: { detailId: string | null; vehicleNumber: string | null; jobDate: string | null } | null;
   purpose: string;
   outAt: string;
   inAt: string | null;
@@ -195,7 +197,20 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
                         )}
                       </td>
                       <td className="px-3 py-2.5 text-neutral-500">{r.purpose}</td>
-                      <td className="px-3 py-2.5 text-neutral-500">{r.jobId ?? '—'}</td>
+                      <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">
+                        {r.job ? (
+                          <span className="leading-tight">
+                            {r.job.detailId && (
+                              <span className="block font-mono text-[11px] font-semibold text-neutral-600">{r.job.detailId}</span>
+                            )}
+                            <span className="block">
+                              {[r.job.vehicleNumber, r.job.jobDate].filter(Boolean).join(' · ') || (r.job.detailId ? '' : '—')}
+                            </span>
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
                       <td className="px-3 py-2.5 text-neutral-500 whitespace-pre-wrap">{r.notes ?? '—'}</td>
                     </tr>
                   ))}

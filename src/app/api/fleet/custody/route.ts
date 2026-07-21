@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getUserFromRequest } from '@/lib/auth';
-import { getReadPool } from '@/lib/db';
+import { getReadPool, sql } from '@/lib/db';
 import { listCustody } from '@/server/replacements/custody';
 
 /**
@@ -45,7 +45,31 @@ export async function GET(request: NextRequest) {
     }
 
     const pool = await getReadPool();
-    const data = await listCustody(pool, { vehicleNo: parsed.data.vehicle, at: parsed.data.at });
+    const legs = await listCustody(pool, { vehicleNo: parsed.data.vehicle, at: parsed.data.at });
+
+    // Enrich raw job ids with human-readable job context (Detail ID / contract
+    // vehicle / date) — the internal cuid means nothing to a CCE.
+    const jobIds = [...new Set(legs.flatMap((l) => (l.jobId ? [l.jobId] : [])))];
+    const jobInfo = new Map<string, { detailId: string | null; vehicleNumber: string | null; jobDate: string | null }>();
+    if (jobIds.length > 0) {
+      const req = pool.request();
+      const params = jobIds.map((id, i) => {
+        req.input(`j${i}`, sql.VarChar(100), id);
+        return `@j${i}`;
+      });
+      const jobs = await req.query(`
+        SELECT id, detail_id, vehicle_number, CONVERT(varchar(10), job_date, 23) AS job_date
+        FROM fc_detailing_jobs WHERE id IN (${params.join(', ')})
+      `);
+      for (const r of jobs.recordset) {
+        jobInfo.set(String(r.id), {
+          detailId: r.detail_id ?? null,
+          vehicleNumber: r.vehicle_number ?? null,
+          jobDate: r.job_date ?? null,
+        });
+      }
+    }
+    const data = legs.map((l) => ({ ...l, job: l.jobId ? jobInfo.get(l.jobId) ?? null : null }));
 
     return NextResponse.json({ success: true, data });
   } catch (err) {

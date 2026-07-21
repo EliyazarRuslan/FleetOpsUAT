@@ -85,7 +85,7 @@ export default function RentalsLandingPage() {
                 key={`${vehicle.jobId}-${vehicle.role}-${vehicle.vehicleNumber}`}
                 type="button"
                 onClick={() => setSelected(vehicle)}
-                className="flex w-full items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-4 text-left transition-all hover:border-neutral-300 hover:shadow-sm active:scale-[0.99]"
+                className="flex w-full items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-4 text-left transition hover:border-neutral-300 hover:shadow-sm active:scale-[0.99]"
               >
                 <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-sm font-bold text-sky-700">
                   {vehicle.role === 'replacement' ? 'R' : 'V'}
@@ -215,7 +215,7 @@ function ActionCard({
     <button
       type="button"
       onClick={onClick}
-      className="group flex w-full items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-5 text-left transition-all hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-md active:translate-y-0"
+      className="group flex w-full items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-md active:translate-y-0"
     >
       <span className={`flex size-14 shrink-0 items-center justify-center rounded-xl border ${accent}`} aria-hidden>
         {tone === 'out' ? '↗' : '↙'}

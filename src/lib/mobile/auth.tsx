@@ -74,8 +74,12 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
         body: JSON.stringify({ email, password }),
         credentials: 'same-origin',
       });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => null);
+        throw new MobileApiError(errBody?.error || 'Invalid credentials', res.status);
+      }
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
+      if (!json?.success) {
         throw new MobileApiError(json?.error || 'Invalid credentials', res.status);
       }
       // Bridge the web session into a mobile JWT for /api/mobile/* calls.

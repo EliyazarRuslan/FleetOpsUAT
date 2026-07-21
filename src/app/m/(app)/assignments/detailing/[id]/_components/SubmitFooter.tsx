@@ -13,6 +13,12 @@ interface SubmitFooterProps {
   onReopen: () => void;
   onSave: () => void;
   onSubmit: (e: FormEvent) => void;
+  /** "Completed Job" — marks only THIS CCR's workshop scope done (job stays
+   *  open for other CCRs). Hidden when no scope is assigned to the user. */
+  showScopeCompleted: boolean;
+  scopeCompleting: boolean;
+  scopeCompleted: boolean;
+  onScopeCompleted: () => void;
 }
 
 export default function SubmitFooter({
@@ -27,6 +33,10 @@ export default function SubmitFooter({
   onReopen,
   onSave,
   onSubmit,
+  showScopeCompleted,
+  scopeCompleting,
+  scopeCompleted,
+  onScopeCompleted,
 }: SubmitFooterProps) {
   return (
     <div className="sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur">
@@ -68,21 +78,34 @@ export default function SubmitFooter({
             size="lg"
             variant="secondary"
             loading={saving}
-            disabled={saving || submitting}
+            disabled={saving || submitting || scopeCompleting}
             className="flex-1"
             onClick={onSave}
           >
             {saving ? 'Saving…' : savedFlash ? 'Saved ✓' : 'Save'}
           </Button>
+          {showScopeCompleted && (
+            <Button
+              type="button"
+              size="lg"
+              variant="secondary"
+              loading={scopeCompleting}
+              disabled={saving || submitting || scopeCompleting || scopeCompleted}
+              className="flex-1 border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+              onClick={onScopeCompleted}
+            >
+              {scopeCompleting ? 'Marking…' : scopeCompleted ? 'Completed ✓' : 'Completed Job'}
+            </Button>
+          )}
           <Button
             type="submit"
             size="lg"
             loading={submitting}
-            disabled={submitting || saving}
-            className="flex-[2]"
+            disabled={submitting || saving || scopeCompleting}
+            className="flex-1"
             onClick={onSubmit}
           >
-            {submitting ? 'Submitting…' : 'Submit Detailing Report'}
+            {submitting ? 'Submitting…' : 'Submit Job'}
           </Button>
         </div>
       )}
