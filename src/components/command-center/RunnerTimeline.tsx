@@ -77,17 +77,45 @@ export default function RunnerTimeline({ jobId }: Props) {
     return <EmptyState />;
   }
 
-  // Newest first for operator scanning.
+  // Newest first for operator scanning. Live links stay visible; dead ones
+  // (revoked/expired) collapse behind one toggle so the feed stays short.
   const sorted = tokens.toSorted(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
+  const active = sorted.filter((t) => !t.revokedAt && !isExpired(t.expiresAt));
+  const inactive = sorted.filter((t) => t.revokedAt || isExpired(t.expiresAt));
 
   return (
-    <div className="space-y-3">
-      {sorted.map((t) => (
-        <TokenCard key={t.token} token={t} />
+    <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white">
+      {active.map((t) => (
+        <TokenRow key={t.token} token={t} active />
       ))}
+      {active.length === 0 && inactive.length > 0 && (
+        <p className="px-3 py-2 text-[11px] italic text-neutral-400">No live CCR/SRT link — all previous links expired or were revoked.</p>
+      )}
+      {inactive.length > 0 && <InactiveGroup tokens={inactive} />}
     </div>
+  );
+}
+
+/** Dead links (revoked/expired) — one dimmed disclosure row, closed by default. */
+function InactiveGroup({ tokens }: { tokens: RunnerToken[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="interactive flex w-full items-center gap-2 px-3 py-1.5 text-left text-[11px] font-semibold text-neutral-400 hover:bg-neutral-50 hover:text-neutral-600"
+      >
+        <svg aria-hidden className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+        </svg>
+        {tokens.length} inactive link{tokens.length > 1 ? 's' : ''} (expired / revoked)
+      </button>
+      {open && tokens.map((t) => <TokenRow key={t.token} token={t} active={false} />)}
+    </>
   );
 }
 
@@ -111,42 +139,52 @@ function SkeletonRow() {
   );
 }
 
-function TokenCard({ token }: { token: RunnerToken }) {
-  const isActive = !token.revokedAt && !isExpired(token.expiresAt);
+/**
+ * One CCR/SRT link — a single scannable line:
+ *   [status dot] Name · phone   summary (latest event · when)   [pill] [chevron]
+ * Expanding reveals the full event timeline + link metadata.
+ */
+function TokenRow({ token, active }: { token: RunnerToken; active: boolean }) {
+  const [open, setOpen] = useState(false);
   const status = token.currentStatus;
   const events = (token.events ?? []).toSorted(
     (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
   );
-  // Collapsed by default if more than 3 events OR status is DELIVERED.
-  const defaultCollapsed = events.length > 3 || status === 'DELIVERED';
-  const [collapsed, setCollapsed] = useState<boolean>(defaultCollapsed);
   const latestEvent = events[events.length - 1];
+  const summary = latestEvent
+    ? `${eventLabel(latestEvent)} · ${formatRelative(latestEvent.createdAt)}`
+    : `sent ${formatRelative(token.createdAt)} · awaiting check-in`;
 
-  const headerId = `runner-timeline-header-${token.token}`;
-  const bodyId = `runner-timeline-body-${token.token}`;
+  const bodyId = `runner-row-body-${token.token}`;
 
   return (
-    <article className="overflow-hidden rounded-lg border border-neutral-200 bg-white">
+    <div className={active ? '' : 'opacity-60'}>
       <button
         type="button"
-        id={headerId}
         aria-controls={bodyId}
-        aria-expanded={!collapsed}
-        onClick={() => setCollapsed((c) => !c)}
-        className="interactive flex w-full flex-wrap items-center gap-2 border-b border-neutral-100 bg-neutral-50/60 px-3 py-2 text-left hover:bg-neutral-100/60"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="interactive flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-neutral-50"
       >
-        <div className="min-w-0 flex-1">
-          <p className="font-display text-sm font-bold tracking-tight text-charcoal truncate">
+        <span aria-hidden className={`size-2 shrink-0 rounded-full ${dotTone(status, active)}`} />
+        <span className="min-w-0 flex-1 truncate">
+          <span className="text-sm font-semibold tracking-tight text-charcoal">
             {token.runnerName || 'Unnamed runner'}
-          </p>
+          </span>
           {token.runnerPhone && (
-            <p className="font-mono text-[11px] text-neutral-500">{token.runnerPhone}</p>
+            <span className="ml-1.5 font-mono text-[11px] text-neutral-400">{token.runnerPhone}</span>
           )}
-        </div>
-        <StatusPill status={status} active={isActive} />
+          <span className="ml-2 hidden text-[11px] text-neutral-500 sm:inline">{summary}</span>
+        </span>
+        {token.revokedAt && (
+          <span className="shrink-0 rounded-sm bg-[var(--color-gb-alert-soft)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-label text-[var(--color-gb-alert)]">
+            Revoked
+          </span>
+        )}
+        <StatusPill status={status} active={active} />
         <svg
           aria-hidden
-          className={`ml-1 size-4 shrink-0 text-neutral-400 transition-transform ${collapsed ? '' : 'rotate-180'}`}
+          className={`size-3.5 shrink-0 text-neutral-400 transition-transform ${open ? 'rotate-180' : ''}`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -156,47 +194,48 @@ function TokenCard({ token }: { token: RunnerToken }) {
         </svg>
       </button>
 
-      <section id={bodyId} aria-labelledby={headerId}>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[11px] text-neutral-500">
-          <MetaPill label="Created">{formatRelative(token.createdAt)}</MetaPill>
-          {token.expiresAt && (
-            <MetaPill label={isExpired(token.expiresAt) ? 'Expired' : 'Expires'}>
-              {formatRelative(token.expiresAt)}
-            </MetaPill>
-          )}
-          {token.revokedAt && (
-            <span className="rounded-sm bg-[var(--color-gb-alert-soft)] px-1.5 py-0.5 font-semibold uppercase tracking-label text-[var(--color-gb-alert)]">
-              Revoked
-            </span>
-          )}
-          <MetaPill label="Updates">{token.submissions}</MetaPill>
-          {collapsed && latestEvent && (
-            <MetaPill label="Latest">
-              {eventLabel(latestEvent)} · {formatRelative(latestEvent.createdAt)}
-            </MetaPill>
-          )}
-        </div>
-
-        {!collapsed && (
-          events.length > 0 ? (
+      {open && (
+        <section id={bodyId} className="border-t border-neutral-100 bg-neutral-50/40">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-[11px] text-neutral-500">
+            <MetaPill label="Created">{formatRelative(token.createdAt)}</MetaPill>
+            {token.expiresAt && (
+              <MetaPill label={isExpired(token.expiresAt) ? 'Expired' : 'Expires'}>
+                {formatRelative(token.expiresAt)}
+              </MetaPill>
+            )}
+            <MetaPill label="Updates">{token.submissions}</MetaPill>
+          </div>
+          {events.length > 0 ? (
             <ol className="relative space-y-2 border-t border-neutral-100 p-3 pl-8">
-              <span
-                aria-hidden="true"
-                className="absolute left-4 top-3 bottom-3 w-px bg-neutral-200"
-              />
+              <span aria-hidden="true" className="absolute left-4 top-3 bottom-3 w-px bg-neutral-200" />
               {events.map((ev) => (
                 <TimelineRow key={`${ev.eventType}-${ev.createdAt}`} event={ev} />
               ))}
             </ol>
           ) : (
-            <div className="p-3 text-[11px] italic text-neutral-400">
+            <div className="border-t border-neutral-100 p-3 text-[11px] italic text-neutral-400">
               Awaiting runner check-in…
             </div>
-          )
-        )}
-      </section>
-    </article>
+          )}
+        </section>
+      )}
+    </div>
   );
+}
+
+/** Status dot for the one-line row — same palette as the pills. */
+function dotTone(status: RunnerStatus | null, active: boolean): string {
+  if (!active) return 'bg-neutral-300';
+  if (!status) return 'bg-amber-400';
+  const map: Record<RunnerStatus, string> = {
+    TO_START: 'bg-neutral-400',
+    EN_ROUTE: 'bg-sky-500',
+    IN_PROGRESS: 'bg-sky-500',
+    PICKED_UP: 'bg-amber-500',
+    DELIVERED: 'bg-emerald-500',
+    ISSUE: 'bg-[var(--color-gb-alert)]',
+  };
+  return map[status];
 }
 
 function MetaPill({ label, children }: { label: string; children: React.ReactNode }) {

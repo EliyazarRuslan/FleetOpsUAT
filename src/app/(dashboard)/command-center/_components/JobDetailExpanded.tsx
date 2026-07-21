@@ -60,7 +60,8 @@ export default function JobDetailExpanded({
   setConfirmRevoke,
   onDispatch,
 }: JobDetailExpandedProps) {
-  const [runnerCollapsed, setRunnerCollapsed] = useState(false);
+  // Collapsed by default — the link feed can run long; expand on demand.
+  const [runnerCollapsed, setRunnerCollapsed] = useState(true);
   // Reschedule draft — date/slot picks stage locally and only move the job
   // when the CCE presses Reschedule (an onChange move was too easy to fire
   // by accident). Seeded from props; the row remounts per expansion.
