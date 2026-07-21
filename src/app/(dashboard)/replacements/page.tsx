@@ -16,6 +16,7 @@ import { toast } from '@/components/ui/Toast';
 import SaveBar from '@/components/ui/SaveBar';
 import ExportButton from '@/components/ui/ExportButton';
 import ReplacementHistoryModal from '@/components/replacements/ReplacementHistoryModal';
+import CustodySearchModal from '@/components/replacements/CustodySearchModal';
 import PoolBoard from '@/components/replacements/PoolBoard';
 import ViewToggle, { type ModuleView } from '@/components/replacements/ViewToggle';
 import { POOL_STATUS_COLORS, POOL_STATUS_OPTIONS } from '@/components/replacements/poolStatus';
@@ -509,6 +510,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [custodyOpen, setCustodyOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   // Swap flow: assign a new cover for the contract vehicle this row covers.
   const [swapFor, setSwapFor] = useState<string | null>(null);
@@ -710,10 +712,17 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
           </svg>
           Replacement History
         </Button>
+        <Button variant="secondary" size="md" onClick={() => setCustodyOpen(true)}>
+          <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+          Driver Custody
+        </Button>
         <ExportButton items={[{ type: 'replacements', label: 'Replacement Pool' }]} />
       </div>
 
       <ReplacementHistoryModal isOpen={historyOpen} onClose={() => setHistoryOpen(false)} />
+      <CustodySearchModal isOpen={custodyOpen} onClose={() => setCustodyOpen(false)} />
       {swapFor && (
         <AssignReplacementModal
           sourceVehicleNumber={swapFor}

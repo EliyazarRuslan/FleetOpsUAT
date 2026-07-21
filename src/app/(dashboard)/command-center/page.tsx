@@ -346,6 +346,7 @@ function CommandCenterPageInner() {
             jobPic: w.jobPic,
             replacementVehicle: w.replacementVehicle,
             waitingSince: w.jobDate,
+            replRejected: w.replRejected,
           }))}
           onJobClick={(id) => setExpandedId(id)}
           onPromote={(id) => {
@@ -425,13 +426,13 @@ function CommandCenterPageInner() {
       })()}
 
       {sendTarget && (() => {
-        const { job: sj, timeSlot: ts, scope, pairIndex } = sendTarget;
+        const { job: sj, timeSlot: ts, scope, pairIndex, currentCcr } = sendTarget;
         const slotLabel = TIMED_SLOT_META.find((m) => m.key === ts)?.label ?? ts;
         return (
           <SendToRunnerModal
             jobId={sj.id}
             vehicleNumber={sj.vehicleNumber}
-            defaultName={sj.pickUpBy || sj.jobPic}
+            defaultName={currentCcr || sj.pickUpBy || sj.jobPic}
             defaultPhone={sj.contactNumber}
             defaultTimeSlot={slotLabel}
             defaultAddress={sj.address}

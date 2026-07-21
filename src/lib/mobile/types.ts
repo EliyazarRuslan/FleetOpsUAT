@@ -92,6 +92,9 @@ export interface DetailingCard {
   reopenStatus?: string | null;
   /** Open Rental handoff — tap opens Rentals tab with vehicle list. */
   isOpenRental?: boolean;
+  /** Custody of the replacement (loan) vehicle: NONE = at HQ, OUT = handed out,
+   *  RETURNED = brought back. Drives the mobile replacement-actions panel. */
+  replacementCustody?: 'NONE' | 'OUT' | 'RETURNED';
 }
 
 export type AssignmentCard = BreakdownCard | DetailingCard;

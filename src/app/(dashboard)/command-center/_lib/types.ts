@@ -20,7 +20,7 @@ export interface DetailingJob {
   jobTime: string | null;
   jobScope: string | null;
   sendToWorkshop: string | null;
-  workshopScopes?: { workshop: string; scope: string; ccr?: string }[];
+  workshopScopes?: { workshop: string; scope: string; ccr?: string; unsuccessful?: boolean }[];
   pickUpBy: string | null;
   retBy: string | null;
   remarks: string | null;
@@ -52,6 +52,8 @@ export interface SendTarget {
   timeSlot: string;
   scope?: string;
   pairIndex?: number;
+  /** Currently assigned CCR on the pair — preselects the modal dropdown on reassign. */
+  currentCcr?: string;
 }
 
 /** Ready To Return / completed job — full DetailingJob (so the row expands to
@@ -99,6 +101,8 @@ export interface WaitlistJob {
   jobScope: string | null;
   status: string;
   taskStatus: string;
+  /** Customer rejected the assigned replacement — surfaced as a waitlist chip. */
+  replRejected?: boolean;
 }
 
 export interface BreakdownRow {

@@ -22,6 +22,8 @@ interface BacklogJob {
   replacementVehicle: string | null;
   /** ISO date the job was placed on the waitlist (used for aging badge). */
   waitingSince?: string | null;
+  /** Customer rejected the assigned replacement — job needs re-planning. */
+  replRejected?: boolean;
 }
 
 type AgeBucket = 'fresh' | 'aging' | 'stale' | 'critical';
@@ -397,6 +399,14 @@ function WaitJobRow({
                   title={`Waiting ${days} day${days === 1 ? '' : 's'}`}
                 >
                   {days}d
+                </span>
+              )}
+              {job.replRejected && (
+                <span
+                  className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-label text-amber-700"
+                  title="Customer rejected the replacement vehicle — re-plan this job"
+                >
+                  Repl. Rejected
                 </span>
               )}
             </div>

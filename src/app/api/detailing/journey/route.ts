@@ -54,7 +54,9 @@ export async function GET(request: NextRequest) {
             ? `Not taken — carried forward to ${m.to_date}`
             : reason === 'PROMOTE'
               ? `Promoted to ${m.to_date} · ${m.to_slot}`
-              : `Rescheduled ${m.from_date} · ${m.from_slot ?? '—'} → ${m.to_date} · ${m.to_slot ?? '—'}`,
+              : reason === 'REPL_REJECTED'
+                ? 'Replacement rejected by customer — moved to Wait List'
+                : `Rescheduled ${m.from_date} · ${m.from_slot ?? '—'} → ${m.to_date} · ${m.to_slot ?? '—'}`,
         detail: m.moved_by ? `by ${m.moved_by}` : undefined,
       });
     }

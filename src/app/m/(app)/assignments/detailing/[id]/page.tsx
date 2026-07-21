@@ -14,6 +14,9 @@ import { JOB_TYPE_OPTIONS } from './_components/constants';
 import type { FormState } from './_components/types';
 import JobSection from './_components/JobSection';
 import VehicleSection from './_components/VehicleSection';
+import ReplacementActionsSection, {
+  type ReplacementCustodyState,
+} from './_components/ReplacementActionsSection';
 import CustomerSection from './_components/CustomerSection';
 import ScheduleSection from './_components/ScheduleSection';
 import ClaimAllowanceSection from './_components/ClaimAllowanceSection';
@@ -153,6 +156,11 @@ export default function DetailingFormPage() {
   const [isCompleted, setIsCompleted] = useState(false);
   const [reopenStatus, setReopenStatus] = useState<string | null>(null);
   const [reopening, setReopening] = useState(false);
+  // Custody of the replacement (loan) vehicle at prefill time — drives the
+  // initial button state and, alongside a non-empty replacement plate, whether
+  // the replacement-actions panel renders at all.
+  const [replacementCustody, setReplacementCustody] =
+    useState<ReplacementCustodyState>('NONE');
 
   // Passive location sharing while the job is actively being worked
   // (loaded, not completed, and Start pressed → attendedBy set).
@@ -226,6 +234,7 @@ export default function DetailingFormPage() {
       }));
       setSavedPhotoUrls(card.photoUrls ?? []);
       setAttendedBy(card.attendedBy ?? null);
+      setReplacementCustody(card.replacementCustody ?? 'NONE');
     } catch (err) {
       setPrefillError(
         err instanceof MobileApiError
@@ -655,6 +664,23 @@ export default function DetailingFormPage() {
             isCompleted={isCompleted}
             fieldErrors={fieldErrors}
           />
+
+          {/* Replacement-vehicle custody actions — shown when a replacement is
+              assigned, or while one is still out with the driver (so Returned
+              HQ stays reachable even after a rejection clears the plate). */}
+          {(form.replacementVehicle.trim() !== '' || replacementCustody === 'OUT') && (
+            <ReplacementActionsSection
+              jobId={assignmentId}
+              vehicleNo={form.replacementVehicle}
+              state={replacementCustody}
+              onStateChange={setReplacementCustody}
+              completed={isCompleted}
+              onRejected={() => {
+                set('replacementVehicle', '');
+                set('replacementVehicleModel', '');
+              }}
+            />
+          )}
 
           <CustomerSection form={form} set={set} isCompleted={isCompleted} />
 

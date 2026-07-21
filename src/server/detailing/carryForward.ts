@@ -106,7 +106,7 @@ export async function runCarryForwardSweep(now: Date = new Date()): Promise<Carr
 /** Record a human reschedule (manual date/slot edit or Wait List promote). Never throws. */
 export async function recordJobMove(
   pool: ConnectionPool,
-  p: { jobId: string; fromDate: string; fromSlot: string | null; toDate: string; toSlot: string | null; reason: 'MANUAL' | 'PROMOTE'; movedBy: string | null },
+  p: { jobId: string; fromDate: string; fromSlot: string | null; toDate: string; toSlot: string | null; reason: 'MANUAL' | 'PROMOTE' | 'REPL_REJECTED'; movedBy: string | null },
 ): Promise<void> {
   try {
     await pool.request()
