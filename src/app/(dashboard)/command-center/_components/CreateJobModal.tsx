@@ -7,6 +7,7 @@ import DispatchModal from '@/components/fleet/DispatchModal';
 import AssignReplacementModal from './AssignReplacementModal';
 import { SLOT_META, STATUS_OPTIONS } from '../_lib/constants';
 import { useCurrentUserName } from '../_lib/useCurrentUserName';
+import { ContractRecallRail, FleetSnapshotRail, type FleetInfo } from './FleetRecordRails';
 
 interface CreateJobModalProps {
   date: string;
@@ -33,51 +34,6 @@ function pickUrgentSlot(now: Date = new Date()): string {
 
 // Hoisted: static asterisk used to mark required form fields.
 const REQ_MARK = <span className="text-red-500" aria-hidden="true">*</span>;
-
-/** Fleet servicing/compliance snapshot shown beside the form after plate lookup. */
-interface FleetInfo {
-  intervalMonths: string | null;
-  intervalKm: string | null;
-  nextServicingDate: string | null;
-  dueMonth: string | null;
-  dueYear: string | null;
-  ltaOpenDate: string | null;
-  ltaDueDate: string | null;
-  vepInstall: string | null;
-  obuNumber: string | null;
-  regDate: string | null;
-  avpDueDate: string | null;
-  dpsFmp: string | null;
-  workshop: string | null;
-  lastServicingDate: string | null;
-  lastServicingMileage: string | null;
-  nextServicingMileage: string | null;
-  servicingAppBooked: string | null;
-  warrantyRemarks: string | null;
-  vehicleRecall: string | null;
-  noReplClause: string | null;
-  recallCampaign: string | null;
-  dateOfRecall: string | null;
-  picContract: string | null;
-  company: string | null;
-}
-
-/** Render an ISO-ish date as en-SG, pass anything else through untouched. */
-function fmtMaybeDate(v: string | null): string {
-  if (!v) return '—';
-  const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return v;
-  return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
-}
-
-function InfoRow({ label, value, wrap = false }: { label: string; value: string; wrap?: boolean }) {
-  return (
-    <div>
-      <p className="text-[10px] font-semibold uppercase tracking-label text-neutral-400">{label}</p>
-      <p className={`mt-0.5 text-xs font-semibold text-charcoal${wrap ? ' whitespace-pre-wrap break-words' : ''}`}>{value}</p>
-    </div>
-  );
-}
 
 /** Full-form modal for adding a detailing job, used by the toolbar Add Job button. */
 // react-doctor-disable-next-line react-doctor/no-giant-component -- cohesive job-creation modal; all fields share form/submit state and validation
@@ -256,20 +212,7 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
 
           {/* Contract & Recall — key fleet-record facts in a left rail,
               mirroring the servicing/compliance rail on the right. */}
-          {fleetInfo && (
-            <aside className="sticky top-0 hidden max-h-[80dvh] w-56 shrink-0 self-start overflow-y-auto overscroll-contain md:block">
-              <section className={cardCls} aria-labelledby="sec-contract-recall">
-                <p className="crm-caption">Fleet Record</p>
-                <h3 id="sec-contract-recall" className="crm-heading mt-1">Contract &amp; Recall</h3>
-                <div className="mt-4 space-y-3">
-                  <InfoRow label="Customer Name" value={fleetInfo.company || '—'} wrap />
-                  <InfoRow label="PIC Contract (Ops Remarks)" value={fleetInfo.picContract || '—'} wrap />
-                  <InfoRow label="Vehicle Recall" value={fleetInfo.vehicleRecall || '—'} wrap />
-                  <InfoRow label="No Repl/C&D/Termination Clause" value={fleetInfo.noReplClause || '—'} wrap />
-                </div>
-              </section>
-            </aside>
-          )}
+          {fleetInfo && <ContractRecallRail info={fleetInfo} />}
 
           <div className="min-w-0 flex-1 space-y-4">
 
@@ -556,43 +499,7 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
 
           {/* Fleet servicing & compliance snapshot — read-only, appears once
               the plate lookup finds a fleet record. */}
-          {fleetInfo && (
-            <aside className="sticky top-0 hidden max-h-[80dvh] w-56 shrink-0 self-start overflow-y-auto overscroll-contain md:block">
-              <div className={cardCls}>
-                <p className="crm-caption">Fleet Record</p>
-                <h3 className="crm-heading mt-1">{form.vehicleNumber}</h3>
-                <div className="mt-4 space-y-3">
-                  <InfoRow
-                    label="Interval"
-                    value={[
-                      fleetInfo.intervalMonths ? `${fleetInfo.intervalMonths} mth` : null,
-                      fleetInfo.intervalKm ? `${fleetInfo.intervalKm} km` : null,
-                    ].filter(Boolean).join(' / ') || '—'}
-                  />
-                  <InfoRow label="Next SVC" value={fmtMaybeDate(fleetInfo.nextServicingDate)} />
-                  <InfoRow
-                    label="Due Month"
-                    value={[fleetInfo.dueMonth, fleetInfo.dueYear].filter(Boolean).join(' ') || '—'}
-                  />
-                  <InfoRow label="LTA Open" value={fmtMaybeDate(fleetInfo.ltaOpenDate)} />
-                  <InfoRow label="LTA Due" value={fmtMaybeDate(fleetInfo.ltaDueDate)} />
-                  <InfoRow label="VEP Install" value={fleetInfo.vepInstall || '—'} />
-                  <InfoRow label="OBU Number" value={fleetInfo.obuNumber || '—'} />
-                  <InfoRow label="Reg Date" value={fmtMaybeDate(fleetInfo.regDate)} />
-                  <InfoRow label="AVP Due" value={fmtMaybeDate(fleetInfo.avpDueDate)} />
-                  <InfoRow label="DPS FMP" value={fleetInfo.dpsFmp || '—'} />
-                  <InfoRow label="Workshop" value={fleetInfo.workshop || '—'} wrap />
-                  <InfoRow label="Last SVC" value={fmtMaybeDate(fleetInfo.lastServicingDate)} />
-                  <InfoRow label="Last SVC KM" value={fleetInfo.lastServicingMileage || '—'} />
-                  <InfoRow label="Next SVC KM" value={fleetInfo.nextServicingMileage || '—'} />
-                  <InfoRow label="SVC App Booked" value={fleetInfo.servicingAppBooked || '—'} wrap />
-                  <InfoRow label="Warranty" value={fleetInfo.warrantyRemarks || '—'} wrap />
-                  <InfoRow label="Recall Campaign" value={fleetInfo.recallCampaign || '—'} wrap />
-                  <InfoRow label="Date of Recall" value={fmtMaybeDate(fleetInfo.dateOfRecall)} />
-                </div>
-              </div>
-            </aside>
-          )}
+          {fleetInfo && <FleetSnapshotRail info={fleetInfo} plate={form.vehicleNumber || ''} />}
           </div>
           </div>
 
