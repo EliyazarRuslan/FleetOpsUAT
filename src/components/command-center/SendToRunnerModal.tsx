@@ -5,7 +5,6 @@ import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { toast } from '@/components/ui/Toast';
-import { normalizePhone } from '@/lib/runnerHelpers';
 
 interface Props {
   jobId: string;
@@ -16,6 +15,7 @@ interface Props {
   defaultAddress?: string | null;
   company?: string | null;
   jobScope?: string | null;
+  onAssigned?: (runnerName: string) => void;
   onClose: () => void;
 }
 
@@ -50,6 +50,7 @@ export default function SendToRunnerModal({
   defaultAddress,
   company,
   jobScope,
+  onAssigned,
   onClose,
 }: Props) {
   useLockBodyScroll();
@@ -116,10 +117,8 @@ export default function SendToRunnerModal({
     }
   }
 
-  const phoneDigits = useMemo(() => normalizePhone(runnerPhone), [runnerPhone]);
   const nameValid = runnerName.trim().length > 0;
-  const phoneValid = phoneDigits.length >= 8;
-  const canSubmit = nameValid && phoneValid && !submitting;
+  const canSubmit = nameValid && !submitting;
 
   async function handleSubmit() {
     if (!canSubmit) return;
@@ -162,6 +161,7 @@ export default function SendToRunnerModal({
       window.open(waUrl, '_blank', 'noopener,noreferrer');
 
       toast.success(`Link sent to ${runnerName.trim()}`);
+      onAssigned?.(runnerName.trim());
       onClose();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to send runner link';
@@ -229,28 +229,6 @@ export default function SendToRunnerModal({
                 </option>
               ))}
             </select>
-          </div>
-
-          <div>
-            <label className="label-section mb-1 block text-[var(--color-gb-ink-soft)]" htmlFor="runner-phone">
-              CCR/SRT Phone
-            </label>
-            <input
-              id="runner-phone"
-              type="tel"
-              inputMode="tel"
-              value={runnerPhone}
-              onChange={(e) => setRunnerPhone(e.target.value)}
-              placeholder="+65 8123 4567"
-              className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 font-mono text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
-              autoComplete="off"
-              disabled={submitting}
-            />
-            {runnerPhone && !phoneValid && (
-              <p className="mt-1 text-[11px] text-[var(--color-gb-alert)]">
-                Enter at least 8 digits (country code + number).
-              </p>
-            )}
           </div>
 
           {error && (

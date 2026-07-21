@@ -14,11 +14,15 @@ export async function GET(request: NextRequest) {
 
     const pool = await getReadPool();
     const result = await pool.request().query(`
-      SELECT *
-      FROM fc_detailing_jobs
-      WHERE time_slot = 'WAITLIST'
-        AND (status IS NULL OR status NOT IN ('CANCELLED', 'COMPLETED'))
-      ORDER BY job_date ASC, slot_order ASC
+      SELECT j.*,
+        CAST(CASE WHEN EXISTS (
+          SELECT 1 FROM fc_detailing_job_moves m
+          WHERE m.job_id = j.id AND m.reason = 'REPL_REJECTED'
+        ) THEN 1 ELSE 0 END AS bit) AS repl_rejected
+      FROM fc_detailing_jobs j
+      WHERE j.time_slot = 'WAITLIST'
+        AND (j.status IS NULL OR j.status NOT IN ('CANCELLED', 'COMPLETED'))
+      ORDER BY j.job_date ASC, j.slot_order ASC
     `);
 
     const data = result.recordset.map((r: Record<string, unknown>) => ({
@@ -32,6 +36,7 @@ export async function GET(request: NextRequest) {
       jobScope: r.job_scope,
       status: r.status,
       taskStatus: r.task_status || '',
+      replRejected: Boolean(r.repl_rejected),
     }));
 
     return NextResponse.json({ success: true, data });

@@ -1,13 +1,24 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
-import type { ReturnedJob } from '../_lib/types';
+import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
+import type { DetailingJob, ReturnedJob, SendTarget } from '../_lib/types';
+import { SLOT_META } from '../_lib/constants';
+import { normalizeWorkshopScopes } from '../_lib/workshopScopes';
+import JobDetailExpanded from './JobDetailExpanded';
 
 interface Props {
   jobs: ReturnedJob[];
+  date: string;
   /** Reopen — status back to PENDING so the job returns to its slot panel. */
   handleSave: (id: string, key: string, value: string) => void;
+  expandedId: string | null;
+  setExpandedId: (id: string | null) => void;
+  setSendTarget: (t: SendTarget | null) => void;
+  setConfirmRevoke: (
+    s: { job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null,
+  ) => void;
 }
 
 function fmtTime(iso: string | null): string {
@@ -23,10 +34,22 @@ function fmtTime(iso: string | null): string {
  * Ready To Return Vehicles — jobs flagged READY_RETURN (Ready to Return
  * button on a workshop row) plus the day's COMPLETED returns (Return Vehicle
  * button). Mirrors the Wait List band styling: dark collapsible header +
- * count badge. Rows are read-only with a Reopen action.
+ * count badge. Rows expand into the same full job-detail panel as slot rows.
  */
-export default function ReturnVehiclesSection({ jobs, handleSave }: Props) {
+export default function ReturnVehiclesSection({
+  jobs,
+  date,
+  handleSave,
+  expandedId,
+  setExpandedId,
+  setSendTarget,
+  setConfirmRevoke,
+}: Props) {
   const [collapsed, setCollapsed] = useState(false);
+  const [dispatchTarget, setDispatchTarget] = useState<{
+    jobId: string;
+    vehicleNumber: string | null;
+  } | null>(null);
 
   return (
     <div>
@@ -68,42 +91,102 @@ export default function ReturnVehiclesSection({ jobs, handleSave }: Props) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
-                {jobs.map((j) => (
-                  <tr key={j.id} className="hover:bg-neutral-50/50">
-                    <td className="px-3 py-2.5">
-                      <span className="block text-sm font-semibold text-charcoal">{j.vehicleNumber || '—'}</span>
-                      {j.vehicleModel && <span className="block max-w-[120px] truncate text-xs text-neutral-400">{j.vehicleModel}</span>}
-                    </td>
-                    <td className="max-w-[180px] truncate px-3 py-2.5 text-neutral-600" title={j.company ?? ''}>{j.company || '—'}</td>
-                    <td className="hidden max-w-[140px] truncate px-3 py-2.5 text-neutral-600 lg:table-cell">
-                      {(j.workshopScopes.flatMap((p) => (p.workshop ? [p.workshop] : [])).join(' · ') || j.sendToWorkshop) || '—'}
-                    </td>
-                    <td className="hidden max-w-[220px] whitespace-normal break-words px-3 py-2.5 leading-snug text-neutral-600 lg:table-cell">
-                      {(j.workshopScopes.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · ') || j.jobScope) || '—'}
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-neutral-500">{j.timeSlot || '—'}</td>
-                    <td className="px-3 py-2.5">
-                      <StatusBadge tone="warning" size="sm">Ready to Return</StatusBadge>
-                    </td>
-                    <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell">{j.completedBy || '—'}</td>
-                    <td className="px-3 py-2.5 tabular-nums text-neutral-500">{fmtTime(j.completedAt)}</td>
-                    <td className="px-3 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleSave(j.id, 'status', 'PENDING')}
-                        className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50"
-                        title="Reopen — job goes back to its slot"
-                        aria-label={`Reopen job ${j.vehicleNumber ?? ''}`}
+                {jobs.map((j) => {
+                  const isExpanded = expandedId === j.id;
+                  const slotKey = j.timeSlot || '0930';
+                  const slotLabel = SLOT_META.find((m) => m.key === slotKey)?.label ?? slotKey;
+                  // Optimistic cache may hold workshopScopes as a JSON string.
+                  const pairs = normalizeWorkshopScopes(j.workshopScopes);
+                  return (
+                    <Fragment key={j.id}>
+                      <tr
+                        className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`}
+                        onClick={() => setExpandedId(isExpanded ? null : j.id)}
                       >
-                        Reopen
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                        <td className="px-3 py-2.5">
+                          <span className="flex items-center gap-1.5">
+                            <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                            <span className="min-w-0 leading-tight">
+                              <span className="block text-sm font-semibold text-charcoal">{j.vehicleNumber || '—'}</span>
+                              {j.vehicleModel && <span className="block max-w-[120px] truncate text-xs text-neutral-400">{j.vehicleModel}</span>}
+                            </span>
+                          </span>
+                        </td>
+                        <td className="max-w-[180px] truncate px-3 py-2.5 text-neutral-600" title={j.company ?? ''}>{j.company || '—'}</td>
+                        <td className="hidden max-w-[140px] px-3 py-2.5 text-neutral-600 lg:table-cell">
+                          {pairs.length === 0 ? (j.sendToWorkshop || '—') : (
+                            <div className="space-y-0.5">
+                              {pairs.map((p, pi) => (
+                                <div key={pi} className="truncate leading-tight">{p.workshop || '—'}</div> // react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td className="hidden max-w-[220px] whitespace-normal break-words px-3 py-2.5 text-neutral-600 lg:table-cell">
+                          {pairs.length === 0 ? (j.jobScope || '—') : (
+                            <div className="space-y-0.5">
+                              {pairs.map((p, pi) => (
+                                <div key={pi} className="leading-tight">{p.scope || '—'}</div> // react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-neutral-500">{j.timeSlot || '—'}</td>
+                        <td className="px-3 py-2.5">
+                          <StatusBadge tone={j.status === 'COMPLETED' ? 'success' : 'warning'} size="sm">
+                            {j.status === 'COMPLETED' ? 'Completed' : 'Ready to Return'}
+                          </StatusBadge>
+                        </td>
+                        <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell">{j.completedBy || '—'}</td>
+                        <td className="px-3 py-2.5 tabular-nums text-neutral-500">{fmtTime(j.completedAt)}</td>
+                        <td className="px-3 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => handleSave(j.id, 'status', 'PENDING')}
+                            className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50"
+                            title="Reopen — job goes back to its slot"
+                            aria-label={`Reopen job ${j.vehicleNumber ?? ''}`}
+                          >
+                            Reopen
+                          </button>
+                        </td>
+                      </tr>
+
+                      {/* ── Expanded detail row — same panel as slot rows ── */}
+                      {isExpanded && (
+                        <tr>
+                          <td colSpan={9} className="p-0" onClick={(e) => e.stopPropagation()}>
+                            <JobDetailExpanded
+                              job={j}
+                              date={date}
+                              slotKey={slotKey}
+                              slotLabel={slotLabel}
+                              handleSave={handleSave}
+                              setSendTarget={setSendTarget}
+                              setConfirmRevoke={setConfirmRevoke}
+                              onDispatch={setDispatchTarget}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           )}
         </div>
+      )}
+
+      {dispatchTarget && (
+        <DispatchToMobileModal
+          caseId={dispatchTarget.jobId}
+          dispatchPath={`/api/detailing/${dispatchTarget.jobId}/dispatch`}
+          vehicleNumber={dispatchTarget.vehicleNumber}
+          title="Dispatch Detailing Job"
+          invalidateKeys={[['command-center'], ['detailing']]}
+          onClose={() => setDispatchTarget(null)}
+        />
       )}
     </div>
   );

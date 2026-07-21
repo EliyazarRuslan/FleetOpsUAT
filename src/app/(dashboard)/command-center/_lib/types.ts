@@ -20,7 +20,7 @@ export interface DetailingJob {
   jobTime: string | null;
   jobScope: string | null;
   sendToWorkshop: string | null;
-  workshopScopes?: { workshop: string; scope: string }[];
+  workshopScopes?: { workshop: string; scope: string; ccr?: string; unsuccessful?: boolean }[];
   pickUpBy: string | null;
   retBy: string | null;
   remarks: string | null;
@@ -44,22 +44,25 @@ export interface DetailingJob {
   attendedBy?: string | null;
 }
 
-export interface ReturnedJob {
-  id: string;
+/** Target of the Send-to-CCR / reassign flow. `pairIndex` identifies which
+ *  workshop-scope row triggered the send, so the CCR name can be written back
+ *  to that pair on success (absent for the reassign path). */
+export interface SendTarget {
+  job: DetailingJob;
+  timeSlot: string;
+  scope?: string;
+  pairIndex?: number;
+  /** Currently assigned CCR on the pair — preselects the modal dropdown on reassign. */
+  currentCcr?: string;
+}
+
+/** Ready To Return / completed job — full DetailingJob (so the row expands to
+ *  the same detail panel as slot rows) plus return-specific metadata.
+ *  status: 'READY_RETURN' (flagged ready at the workshop) or 'COMPLETED' (returned). */
+export interface ReturnedJob extends DetailingJob {
   timeSlot: string | null;
-  vehicleNumber: string | null;
-  vehicleModel: string | null;
-  company: string | null;
-  username: string | null;
-  jobScope: string | null;
-  sendToWorkshop: string | null;
-  workshopScopes: { workshop: string; scope: string }[];
-  jobPic: string | null;
-  replacementVehicle: string | null;
   completedBy: string | null;
   completedAt: string | null;
-  /** 'READY_RETURN' (flagged ready at the workshop) or 'COMPLETED' (returned). */
-  status: string | null;
 }
 
 /** Carried-forward tombstone — a job that WAS on this date's slot before the
@@ -98,6 +101,8 @@ export interface WaitlistJob {
   jobScope: string | null;
   status: string;
   taskStatus: string;
+  /** Customer rejected the assigned replacement — surfaced as a waitlist chip. */
+  replRejected?: boolean;
 }
 
 export interface BreakdownRow {

@@ -91,6 +91,9 @@ interface DetailingCard {
   reopenStatus: string | null;
   /** Open Rental handoff — routes to Rentals tab instead of detailing form. */
   isOpenRental: boolean;
+  /** Custody of the replacement (loan) vehicle for this job (fc_vehicle_custody):
+   *  NONE = at HQ, OUT = handed out (open leg), RETURNED = latest leg closed. */
+  replacementCustody: 'NONE' | 'OUT' | 'RETURNED';
 }
 
 type AssignmentCard = BreakdownCard | DetailingCard;
@@ -113,7 +116,10 @@ function parseDraft(raw: unknown): Record<string, unknown> | null {
  * mapDetailingRow. Replaces `SELECT *` so each mobile poll skips unused wide
  * columns. `mobile_draft` (NVARCHAR(MAX)) is kept because mapDetailingRow reads
  * it into `draft`. A LEFT JOIN onto fc_fleet_listing (alias `fl`) supplies the
- * live replacement-vehicle model as `live_replacement_model`.
+ * live replacement-vehicle model as `live_replacement_model`. An OUTER APPLY
+ * (alias `cust`) pulls the newest custody leg for the job's replacement vehicle
+ * — `custody_id` distinguishes NONE (no row) from OUT/RETURNED, `custody_in_at`
+ * separates OUT (open leg) from RETURNED (closed).
  */
 const DETAILING_COLUMNS = `
   j.id, j.job_date, j.date_of_actual_detail, j.detail_id, j.vehicle_number,
@@ -122,7 +128,23 @@ const DETAILING_COLUMNS = `
   j.username, j.contact_number, j.company, j.job_scope, j.remarks,
   j.photo_urls, j.mobile_draft, j.attended_by, j.pick_up_by, j.status,
   j.completed_by, j.updated_at, j.reopen_status,
-  fl.model AS live_replacement_model`;
+  fl.model AS live_replacement_model,
+  cust.id AS custody_id, cust.in_at AS custody_in_at`;
+
+/**
+ * OUTER APPLY joined onto fc_detailing_jobs (alias `j`) to resolve the newest
+ * custody leg for the job. Match on job_id ALONE — a rejection nulls
+ * j.replacement_vehicle while the leg is still open, so a plate predicate
+ * would hide the leg and strand "Returned HQ". Both open and completed
+ * detailing queries append this.
+ */
+const CUSTODY_APPLY = `
+  OUTER APPLY (
+    SELECT TOP 1 c.id, c.in_at, c.vehicle_no AS custody_vehicle_no
+    FROM fc_vehicle_custody c
+    WHERE c.job_id = j.id
+    ORDER BY c.out_at DESC
+  ) cust`;
 
 /** Map an fc_detailing_jobs row to the DetailingCard DTO. */
 function mapDetailingRow(j: Record<string, unknown>): DetailingCard {
@@ -178,6 +200,9 @@ function mapDetailingRow(j: Record<string, unknown>): DetailingCard {
       jobScope: j.job_scope as string | null,
       timeSlot: ((j.time_slot as string) ?? (j.job_timing as string)) ?? null,
     }),
+    // No custody row → NONE; open leg (in_at NULL) → OUT; closed leg → RETURNED.
+    replacementCustody:
+      j.custody_id == null ? 'NONE' : j.custody_in_at == null ? 'OUT' : 'RETURNED',
   };
 }
 
@@ -276,6 +301,7 @@ export async function GET(request: NextRequest) {
         `SELECT TOP 100 ${DETAILING_COLUMNS}
          FROM fc_detailing_jobs j
          LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
+         ${CUSTODY_APPLY}
          WHERE j.status = 'COMPLETED'${filter}
          ORDER BY j.updated_at DESC`,
       );
@@ -358,6 +384,7 @@ export async function GET(request: NextRequest) {
       `SELECT TOP 200 ${DETAILING_COLUMNS}
        FROM fc_detailing_jobs j
        LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
+       ${CUSTODY_APPLY}
        WHERE (j.status IS NULL OR j.status <> 'COMPLETED')${filter}
        ORDER BY j.job_date DESC`,
     );

@@ -12,6 +12,7 @@ interface JourneyEvent {
 const KIND_DOT: Record<string, string> = {
   CREATED: 'bg-neutral-400',
   CARRY_FORWARD: 'bg-amber-500',
+  REPL_REJECTED: 'bg-amber-600',
   MANUAL: 'bg-sky-500',
   PROMOTE: 'bg-sky-500',
   ATTENDED: 'bg-emerald-500',

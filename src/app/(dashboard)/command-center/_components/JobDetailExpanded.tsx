@@ -1,0 +1,276 @@
+'use client';
+
+import { useState } from 'react';
+import EditCell from '@/components/command-center/EditCell';
+import EditArea from '@/components/command-center/EditArea';
+import RunnerTimeline from '@/components/command-center/RunnerTimeline';
+import AttachmentGrid from '@/components/command-center/AttachmentGrid';
+import TimeCell from '@/components/command-center/TimeCell';
+
+import type { DetailingJob, SendTarget } from '../_lib/types';
+import { SLOT_META, STATUS_OPTIONS, STATUS_BADGE, s } from '../_lib/constants';
+import { workshopScopesKey } from '../_lib/workshopScopes';
+import WorkshopScopeEditor from './WorkshopScopeEditor';
+import JobJourneyTimeline from './JobJourneyTimeline';
+import FieldRow from './FieldRow';
+
+interface JobDetailExpandedProps {
+  job: DetailingJob;
+  date: string;
+  /** Slot key the job currently sits in (drives the reschedule select). */
+  slotKey: string;
+  /** Human slot label — used in aria labels only. */
+  slotLabel: string;
+  handleSave: (id: string, key: string, value: string) => void;
+  setSendTarget: (t: SendTarget | null) => void;
+  setConfirmRevoke: (
+    s: { job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null,
+  ) => void;
+  onDispatch: (t: { jobId: string; vehicleNumber: string | null }) => void;
+}
+
+/**
+ * Full-width expanded job detail — Job Details + Vehicle & Notes cards,
+ * CCR/SRT Progress and Job Journey. Shared by the slot panels and the
+ * Ready To Return Vehicles section so both expand identically.
+ */
+// react-doctor-disable-next-line react-doctor/no-giant-component -- single cohesive detail panel; splitting would scatter the job-field layout
+export default function JobDetailExpanded({
+  job: j,
+  date,
+  slotKey,
+  slotLabel,
+  handleSave,
+  setSendTarget,
+  setConfirmRevoke,
+  onDispatch,
+}: JobDetailExpandedProps) {
+  const [runnerCollapsed, setRunnerCollapsed] = useState(false);
+  return (
+    <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
+      {/* Header strip */}
+      <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100">
+        <span className="text-sm font-bold text-charcoal">{s(j.vehicleNumber)}</span>
+        <span className="text-xs text-neutral-500">{s(j.vehicleModel)}</span>
+        <span className="text-xs text-neutral-400">|</span>
+        <span className="text-xs text-neutral-500">{s(j.company)}</span>
+        <div className="ml-auto flex items-center gap-2">
+          {/* Reschedule: date + slot */}
+          <div className="flex items-center gap-1 rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1">
+            <svg className="size-3.5 text-neutral-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
+            <input
+              type="date"
+              aria-label="Move to another date"
+              defaultValue={date}
+              onChange={(e) => { if (e.target.value && e.target.value !== date) handleSave(j.id, 'jobDate', e.target.value); }}
+              className="h-6 border-none bg-transparent text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 rounded w-28"
+              title="Move to another date"
+            />
+            <select
+              aria-label="Move to another time slot"
+              defaultValue={slotKey}
+              onChange={(e) => { if (e.target.value !== slotKey) handleSave(j.id, 'timeSlot', e.target.value); }}
+              className="h-6 border-none bg-transparent text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 rounded"
+              title="Move to another time slot"
+            >
+              {SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+            </select>
+          </div>
+          {/* Status */}
+          <select
+            aria-label={`Status for ${s(j.vehicleNumber) || 'job'}`}
+            value={j.status}
+            onChange={(e) => handleSave(j.id, 'status', e.target.value)}
+            className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${STATUS_BADGE[j.status] ?? ''}`}
+          >
+            {/* Statuses outside the standard cycle (e.g. READY_RETURN) still
+                need a visible option, else the select misreports the value. */}
+            {!STATUS_OPTIONS.some((o) => o.value === j.status) && (
+              <option value={j.status}>{j.status.replace(/_/g, ' ')}</option>
+            )}
+            {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </div>
+      </div>
+
+      {/* Two-column card layout */}
+      {/* Left card wider (3/5) so the Workshop rows fit Assign to CCR +
+          Ready to Return; Vehicle & Notes narrows to 2/5. */}
+      <div className="grid gap-4 lg:grid-cols-5">
+        {/* Left: Job Details */}
+        <div className="rounded-lg border border-neutral-200 overflow-hidden lg:col-span-3">
+          <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
+            <h4 className="text-xs font-semibold text-charcoal">Job Details</h4>
+          </div>
+          <div className="px-4 py-3 grid grid-cols-2 gap-3">
+            <FieldRow label="Job Type"><EditCell value={s(j.jobType)} jobId={j.id} field="jobType" onSave={handleSave} /></FieldRow>
+            <FieldRow label="Pitstop Order ID"><EditCell value={s(j.pitstopOrderId)} jobId={j.id} field="pitstopOrderId" onSave={handleSave} /></FieldRow>
+            <FieldRow label="Customer Name"><EditCell value={s(j.username)} jobId={j.id} field="username" onSave={handleSave} /></FieldRow>
+            <FieldRow label="Customer Contact"><EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" onSave={handleSave} /></FieldRow>
+            <FieldRow label="Vehicle Model"><EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" onSave={handleSave} /></FieldRow>
+            <FieldRow label="Job Time"><TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} /></FieldRow>
+            <FieldRow label="Attended By">
+              <span className="text-xs text-neutral-700">
+                {s(j.attendedBy) || <span className="text-neutral-300">-</span>}
+              </span>
+            </FieldRow>
+            <div className="col-span-2">
+              <FieldRow label="Address"><EditCell value={s(j.address)} jobId={j.id} field="address" onSave={handleSave} /></FieldRow>
+            </div>
+            <div className="col-span-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Workshop & Job Scope</span>
+              <div className="mt-1.5">
+                <WorkshopScopeEditor
+                  key={`big-${j.id}-${workshopScopesKey(j.workshopScopes)}`}
+                  jobId={j.id}
+                  pairs={j.workshopScopes ?? []}
+                  legacyWorkshop={s(j.sendToWorkshop)}
+                  legacyScope={s(j.jobScope)}
+                  onSave={handleSave}
+                  onSendJob={(pair, idx) => setSendTarget({ job: j, timeSlot: slotKey, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — '), pairIndex: idx, currentCcr: pair.ccr })}
+                  onReadyToReturn={() => handleSave(j.id, 'status', 'READY_RETURN')}
+                />
+              </div>
+            </div>
+            <FieldRow label="Return By"><EditCell value={s(j.retBy)} jobId={j.id} field="retBy" onSave={handleSave} /></FieldRow>
+          </div>
+        </div>
+
+        {/* Right: Vehicle & Notes */}
+        <div className="rounded-lg border border-neutral-200 overflow-hidden lg:col-span-2">
+          <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
+            <h4 className="text-xs font-semibold text-charcoal">Vehicle & Notes</h4>
+          </div>
+          <div className="px-4 py-3 grid grid-cols-2 gap-3">
+            <FieldRow label="Replacement Vehicle">
+              <span className="text-xs text-neutral-700">
+                {s(j.replacementVehicle) || <span className="text-neutral-300">-</span>}
+              </span>
+            </FieldRow>
+            <FieldRow label="Repl. Model">
+              <span className="text-xs text-neutral-700">
+                {s(j.replacementVehicleModel) || <span className="text-neutral-300">-</span>}
+              </span>
+            </FieldRow>
+            <FieldRow label="Back to Back"><EditCell value={s(j.backToBack)} jobId={j.id} field="backToBack" onSave={handleSave} /></FieldRow>
+            <FieldRow label="Repl. Location"><span className="text-xs text-neutral-700">{s(j.rplVehLocation) || <span className="text-neutral-300">-</span>}</span></FieldRow>
+            <FieldRow label="User Email"><EditCell value={s(j.userEmail)} jobId={j.id} field="userEmail" onSave={handleSave} /></FieldRow>
+            <FieldRow label="Detail ID"><EditCell value={s(j.detailId)} jobId={j.id} field="detailId" onSave={handleSave} /></FieldRow>
+            <div className="col-span-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Detail Link</span>
+              <div className="mt-0.5">
+                {/^https?:\/\//i.test(s(j.detailLink)) ? (
+                  <a href={s(j.detailLink)} target="_blank" rel="noopener noreferrer" className="text-xs text-sky-600 underline hover:text-sky-800 break-all">{s(j.detailLink)}</a>
+                ) : s(j.detailLink) ? (
+                  <span className="text-xs text-neutral-700 break-all">{s(j.detailLink)}</span>
+                ) : (
+                  <span className="text-xs text-neutral-300">-</span>
+                )}
+              </div>
+            </div>
+            <div className="col-span-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Remarks</span>
+              <div className="mt-0.5"><EditArea value={s(j.remarks)} jobId={j.id} field="remarks" onSave={handleSave} /></div>
+            </div>
+            <div className="col-span-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+                {(j.photoUrls ?? []).length > 0 ? `Attachment · ${(j.photoUrls ?? []).length}` : 'Attachment'}
+              </span>
+              <div className="mt-0.5"><AttachmentGrid urls={j.photoUrls ?? []} /></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Runner progress — manager-side view of handoff status */}
+      <div className="mt-4 rounded-lg border border-neutral-200 overflow-hidden">
+        <div className={`bg-neutral-50 px-4 py-2 flex items-center justify-between gap-2 ${runnerCollapsed ? '' : 'border-b border-neutral-200'}`}>
+          <button
+            type="button"
+            onClick={() => setRunnerCollapsed((c) => !c)}
+            aria-expanded={!runnerCollapsed}
+            aria-controls={`runner-progress-${j.id}`}
+            className="interactive flex min-w-0 items-baseline gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+          >
+            <svg className={`size-3 shrink-0 self-center text-neutral-400 transition-transform ${runnerCollapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+            <h4 className="text-xs font-semibold text-charcoal">CCR/SRT Progress</h4>
+            {j.latestJobRef && (
+              <span className="font-mono text-[11px] font-semibold tracking-wider text-neutral-500 truncate">
+                · {j.latestJobRef}
+              </span>
+            )}
+          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setConfirmRevoke({ job: j, timeSlot: slotKey, mode: 'REASSIGN' })}
+              disabled={!(j.activeRunnerCount && j.activeRunnerCount > 0)}
+              className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
+              title={j.activeRunnerCount ? 'Revoke active link + assign new CCR/SRT' : 'No active CCR/SRT link'}
+              aria-label={`Reassign CCR/SRT for ${s(j.vehicleNumber) || 'job'} (${slotLabel})`}
+            >
+              Reassign
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmRevoke({ job: j, timeSlot: slotKey, mode: 'CANCEL' })}
+              disabled={!(j.activeRunnerCount && j.activeRunnerCount > 0)}
+              className="interactive inline-flex h-6 items-center rounded-md border border-red-200 bg-red-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+              title={j.activeRunnerCount ? 'Revoke link + clear CCR/SRT assignment' : 'No active CCR/SRT link'}
+              aria-label={`Cancel CCR/SRT assignment for ${s(j.vehicleNumber) || 'job'} (${slotLabel})`}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => onDispatch({ jobId: j.id, vehicleNumber: j.vehicleNumber })}
+              className="interactive inline-flex h-6 items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-emerald-700 hover:bg-emerald-100"
+              title="Dispatch this job to a field officer's mobile app"
+              aria-label={`Dispatch ${s(j.vehicleNumber) || 'job'} (${slotLabel}) to mobile app`}
+            >
+              Dispatch
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSave(j.id, 'status', 'PENDING')}
+              disabled={j.status !== 'COMPLETED' && j.status !== 'CANCELLED' && j.status !== 'READY_RETURN'}
+              className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
+              title={j.status === 'COMPLETED' || j.status === 'CANCELLED' || j.status === 'READY_RETURN' ? 'Reopen this job — status back to Pending' : 'Only completed, cancelled or ready-to-return jobs can be reopened'}
+              aria-label={`Reopen job ${s(j.vehicleNumber) || ''} (${slotLabel})`}
+            >
+              Reopen Job
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSave(j.id, 'status', 'READY_RETURN')}
+              disabled={j.status === 'COMPLETED' || j.status === 'READY_RETURN'}
+              className="interactive inline-flex h-6 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
+              title="Vehicle ready to return — moves to the Ready To Return Vehicles section"
+              aria-label={`Return vehicle ${s(j.vehicleNumber) || ''} (${slotLabel})`}
+            >
+              Return Vehicle
+            </button>
+          </div>
+        </div>
+        {!runnerCollapsed && (
+          <div id={`runner-progress-${j.id}`} className="px-4 py-3">
+            <RunnerTimeline jobId={j.id} />
+          </div>
+        )}
+      </div>
+
+      {/* Job Journey — full movement history: created,
+          carried-forward hops, reschedules, return. */}
+      <div className="mt-4 rounded-lg border border-neutral-200 overflow-hidden">
+        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
+          <h4 className="text-xs font-semibold text-charcoal">Job Journey</h4>
+        </div>
+        <div className="px-4 py-3">
+          <JobJourneyTimeline jobId={j.id} />
+        </div>
+      </div>
+    </div>
+  );
+}

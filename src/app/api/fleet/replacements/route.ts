@@ -238,10 +238,15 @@ export async function PATCH(request: NextRequest) {
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
     const body = await request.json();
-    // swapReason / releasedStatus steer the replacement chain — they are not
-    // fc_replacement_pool columns, so pull them out before the field filter.
-    const { id, swapReason, releasedStatus, ...fields } = body;
+    // swapReason / releasedStatus steer the replacement chain, detailingJobId
+    // pins the Command Center sync to the exact job the CCE assigned from —
+    // none are fc_replacement_pool columns, so pull them out before the filter.
+    const { id, swapReason, releasedStatus, detailingJobId: rawDetailingJobId, ...fields } = body;
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
+    const detailingJobId =
+      typeof rawDetailingJobId === 'string' && rawDetailingJobId.trim()
+        ? rawDetailingJobId.trim().slice(0, 100)
+        : null;
 
     // Auto-derive status on replacementFor mutation when caller did not specify status.
     //   replacementFor → non-empty  ⇒  status = 'Replacement'
@@ -443,12 +448,16 @@ export async function PATCH(request: NextRequest) {
           const model = info?.make_model || null;
           const location = info?.car_park_location || null;
 
-          // Find most recent detailing job for target vehicle, update replacement fields
+          // Update the exact job the CCE assigned from when the caller sent
+          // one; otherwise fall back to the most recent job for the vehicle
+          // (a vehicle can hold several open jobs — date-sorted guessing
+          // picked the wrong one).
           const result = await pool.request()
             .input('veh', sql.NVarChar(20), replacementFor)
             .input('rv', sql.NVarChar(50), selfVehicle)
             .input('rm', sql.NVarChar(255), model)
             .input('rl', sql.NVarChar(100), location)
+            .input('jobId', sql.VarChar(100), detailingJobId)
             .query(`
               UPDATE fc_detailing_jobs
               SET replacement_vehicle = @rv,
@@ -456,11 +465,11 @@ export async function PATCH(request: NextRequest) {
                   rpl_veh_location = @rl,
                   replacement_decision = NULL,
                   updated_at = GETDATE()
-              WHERE id = (
+              WHERE id = COALESCE(@jobId, (
                 SELECT TOP 1 id FROM fc_detailing_jobs
                 WHERE vehicle_number = @veh
                 ORDER BY job_date DESC, created_at DESC
-              )
+              ))
             `);
           if (result.rowsAffected[0] === 0) {
             console.log(`[replacement sync] No detailing job found for ${replacementFor}`);

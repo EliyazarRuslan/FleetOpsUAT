@@ -46,9 +46,9 @@ function formatNextRun(iso: string | null): string {
 /** One editable job card — schedule, timezone, enabled, per-card save. */
 function CronJobCard({ job }: { job: CronJob }) {
   const queryClient = useQueryClient();
-  const [schedule, setSchedule] = useState(job.schedule);
-  const [timezone, setTimezone] = useState(job.timezone);
-  const [enabled, setEnabled] = useState(job.enabled);
+  const [schedule, setSchedule] = useState(job.schedule); // react-doctor-disable-line react-doctor/no-derived-useState -- user-editable draft seeded once from props; card key remounts on server change
+  const [timezone, setTimezone] = useState(job.timezone); // react-doctor-disable-line react-doctor/no-derived-useState -- user-editable draft seeded once from props; card key remounts on server change
+  const [enabled, setEnabled] = useState(job.enabled); // react-doctor-disable-line react-doctor/no-derived-useState -- user-editable draft seeded once from props; card key remounts on server change
 
   const dirty =
     schedule.trim() !== job.schedule || timezone.trim() !== job.timezone || enabled !== job.enabled;
