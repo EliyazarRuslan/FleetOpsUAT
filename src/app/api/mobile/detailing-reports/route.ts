@@ -6,6 +6,10 @@ import { getPool, sql } from '@/lib/db';
 import { mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
 import { accrueIncentiveForJob } from '@/server/incentives';
+import {
+  normalizeWorkshopScopes,
+  type WorkshopScopePair,
+} from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 
 /**
  * POST /api/mobile/detailing-reports
@@ -239,13 +243,30 @@ export async function POST(request: NextRequest) {
     const data = parsed.data;
 
     // Idempotency — same clientReportId from this user → return existing row.
+    // Re-derive jobCompleted from the job's CURRENT status so a retried
+    // submit renders the same stays-open/completed outcome as the original.
     if (data.clientReportId) {
       const existing = await db.detailingReport.findFirst({
         where: { mobileUserId: mobileUser.id, clientReportId: data.clientReportId },
         select: { id: true },
       });
       if (existing) {
-        return NextResponse.json({ success: true, data: { id: existing.id, deduped: true } });
+        let jobCompleted = true;
+        if (data.detailingJobId) {
+          try {
+            const pool = await getPool();
+            const cur = await pool.request()
+              .input('jid', sql.NVarChar(100), data.detailingJobId)
+              .query<{ status: string | null }>('SELECT status FROM fc_detailing_jobs WHERE id = @jid');
+            jobCompleted = (cur.recordset[0]?.status ?? 'COMPLETED') === 'COMPLETED';
+          } catch (statusErr) {
+            console.error('[detailing-reports] dedupe status check failed:', statusErr);
+          }
+        }
+        return NextResponse.json({
+          success: true,
+          data: { id: existing.id, deduped: true, jobCompleted, scopeCompleted: !jobCompleted },
+        });
       }
     }
 
@@ -288,6 +309,11 @@ export async function POST(request: NextRequest) {
     // Auto-geocode the keyed-in detail address into fc_location_pings (fire-and-forget).
     if (data.addressOfDetail) void recordGeocodedPing({ text: data.addressOfDetail, vehicle: data.vehicleNumber ?? null, jobId: data.detailingJobId ?? null }).catch(() => {});
 
+    // Whole-job completion only when this CCR is the last outstanding one on a
+    // multi-CCR dispatch. Defaults suit the legacy single-CCR path (no pairs).
+    let jobCompleted = true;
+    let scopeCompleted = false;
+
     // Mark dispatch COMPLETED so the card drops off the driver's queue.
     if (data.detailingJobId) {
       await db.mobileDispatch.updateMany({
@@ -309,24 +335,83 @@ export async function POST(request: NextRequest) {
         await mergeDetailingJobPhotoUrls(data.detailingJobId, data.photoUrls);
       }
 
+      const pool = await getPool();
+
+      // Load the workshop pairs to decide whether this submit completes the
+      // whole job or only the submitting CCR's part. When several CCRs share a
+      // job, whole-job completion must wait for the LAST outstanding CCR.
+      const scopeRow = await pool
+        .request()
+        .input('id', sql.NVarChar(100), data.detailingJobId)
+        .query<{ workshop_scopes: string | null }>(
+          'SELECT workshop_scopes FROM fc_detailing_jobs WHERE id = @id',
+        );
+      const pairs = normalizeWorkshopScopes(scopeRow.recordset[0]?.workshop_scopes ?? null);
+      // Match on email (stable identity); fall back to name only for legacy
+      // pairs that carry no ccrEmail.
+      const meName = (mobileUser.fullName ?? '').trim().toLowerCase();
+      const meEmail = (mobileUser.email ?? '').trim().toLowerCase();
+      const isMine = (p: WorkshopScopePair): boolean => {
+        const pe = (p.ccrEmail ?? '').trim().toLowerCase();
+        if (pe) return meEmail !== '' && pe === meEmail;
+        return meName !== '' && (p.ccr ?? '').trim().toLowerCase() === meName;
+      };
+      const myPairs = pairs.filter(isMine);
+      // A pair still outstanding for another CCR blocks whole-job completion. A
+      // failed (unsuccessful) or already-completed pair is NOT outstanding.
+      const otherOutstanding = pairs.filter((p) => {
+        if (isMine(p)) return false;
+        const hasAssignee = (p.ccrEmail ?? '').trim() !== '' || (p.ccr ?? '').trim() !== '';
+        return hasAssignee && p.completed !== true && p.unsuccessful !== true;
+      });
+
       // Flip the detailing job to COMPLETED so the planner row + completed list
       // update, stamping the submitting CCR/SRT as the actual completer. Also
       // close out runner_status (set to IN_PROGRESS at mobile check-in) so the
       // CCR/SRT column matches web runner completion (DELIVERED).
-      const pool = await getPool();
-      await pool
-        .request()
-        .input('id', sql.NVarChar(100), data.detailingJobId)
-        .input('completed_by', sql.NVarChar(255), mobileUser.fullName || mobileUser.email)
-        .query(`
-          UPDATE fc_detailing_jobs
-          SET status = 'COMPLETED',
-              runner_status = 'DELIVERED',
-              task_status = 'DONE',
-              completed_by = @completed_by,
-              updated_at = GETDATE()
-          WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS'))
-        `);
+      const runFullCompletion = () =>
+        pool
+          .request()
+          .input('id', sql.NVarChar(100), data.detailingJobId)
+          .input('completed_by', sql.NVarChar(255), mobileUser.fullName || mobileUser.email)
+          .query(`
+            UPDATE fc_detailing_jobs
+            SET status = 'COMPLETED',
+                runner_status = 'DELIVERED',
+                task_status = 'DONE',
+                completed_by = @completed_by,
+                updated_at = GETDATE()
+            WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS'))
+          `);
+
+      if (pairs.length === 0 || myPairs.length === 0) {
+        // Legacy single-CCR / whole-job dispatch — complete the whole job.
+        await runFullCompletion();
+      } else {
+        // Multi-CCR: mark only this CCR's pairs completed in the JSON. The
+        // legacy mirror columns derive from workshop/scope text only, so they
+        // stay untouched here.
+        // KNOWN RACE (accepted): read-modify-write on the whole pairs JSON —
+        // two CCRs submitting in the same instant can drop the slower one's
+        // completed flag. No version column exists; the 15s planner poll +
+        // per-CCR Completed Job button make the window practically harmless.
+        scopeCompleted = true;
+        const next = pairs.map((p) => (isMine(p) ? { ...p, completed: true } : p));
+        await pool
+          .request()
+          .input('id', sql.NVarChar(100), data.detailingJobId)
+          .input('ws', sql.NVarChar, JSON.stringify(next))
+          .query(
+            'UPDATE fc_detailing_jobs SET workshop_scopes = @ws, updated_at = GETDATE() WHERE id = @id',
+          );
+        if (otherOutstanding.length === 0) {
+          // This CCR was the last one outstanding — complete the whole job.
+          await runFullCompletion();
+        } else {
+          // Others still working — job stays open (IN_PROGRESS unchanged).
+          jobCompleted = false;
+        }
+      }
 
       // Best-effort incentive accrual for the completing CCR. Never throws, but
       // guard anyway so a failure here can't break the detailing completion.
@@ -361,7 +446,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({ success: true, data: { id: report.id } });
+    return NextResponse.json({ success: true, data: { id: report.id, jobCompleted, scopeCompleted } });
   } catch (error) {
     console.error('[detailing-reports] Error:', error);
     return NextResponse.json(

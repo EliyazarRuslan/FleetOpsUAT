@@ -39,7 +39,8 @@ export async function GET(request: NextRequest) {
     const pool = await getPool();
     const result = await pool.request().query(`
       SELECT id, COALESCE(NULLIF(LTRIM(RTRIM(full_name)), ''), email) AS name,
-        COALESCE(NULLIF(LTRIM(RTRIM(phone)), ''), NULL) AS phone
+        COALESCE(NULLIF(LTRIM(RTRIM(phone)), ''), NULL) AS phone,
+        email
       FROM users
       WHERE status = 'active'
         AND (

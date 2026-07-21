@@ -183,13 +183,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
             'SELECT email, full_name FROM users WHERE id = @uid',
           );
         const email = webUserRes.recordset[0]?.email?.trim().toLowerCase();
+        const fullName = webUserRes.recordset[0]?.full_name?.trim() || null;
         if (email && email.includes('@')) {
           const mobileUser = await db.mobileUser.upsert({
             where: { email },
-            update: {},
+            // Keep the mobile display name in step with the web full name when
+            // known (never clobber with a null).
+            update: fullName ? { fullName } : {},
             create: {
               email,
-              fullName: webUserRes.recordset[0]?.full_name || email.split('@')[0],
+              fullName: fullName || email.split('@')[0],
               passwordHash: 'sso:azure-ad', // SSO sentinel — matches /api/mobile/auth/from-web
               role: 'FIELD_OFFICER',
               active: true,

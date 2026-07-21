@@ -170,6 +170,8 @@ export default function DetailingFormPage() {
   const [hasAssignedScope, setHasAssignedScope] = useState(false);
   const [scopeCompleting, setScopeCompleting] = useState(false);
   const [scopeCompleted, setScopeCompleted] = useState(false);
+  // Submit landed as a scope-only completion (job stays open for other CCRs).
+  const [scopeSubmitted, setScopeSubmitted] = useState(false);
 
   // Passive location sharing while the job is actively being worked
   // (loaded, not completed, and Start pressed → attendedBy set).
@@ -577,7 +579,20 @@ export default function DetailingFormPage() {
         return;
       }
 
-      await mobileApi.post('/api/mobile/detailing-reports', reportPayload);
+      const res = await mobileApi.post<{
+        id: string;
+        jobCompleted?: boolean;
+        scopeCompleted?: boolean;
+      }>('/api/mobile/detailing-reports', reportPayload);
+
+      // Multi-CCR job: this submit completed only this CCR's scope; other CCRs
+      // are still outstanding so the job stays open. Keep the CCR on the page
+      // with a success banner instead of treating it as whole-job completion.
+      if (res?.jobCompleted === false) {
+        setScopeCompleted(true);
+        setScopeSubmitted(true);
+        return;
+      }
 
       router.replace('/m/assignments');
     } catch (err) {
@@ -674,6 +689,16 @@ export default function DetailingFormPage() {
           {prefillError && (
             <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
               {prefillError}
+            </div>
+          )}
+
+          {/* Scope-only submit — this CCR is done, job stays open for others. */}
+          {scopeSubmitted && (
+            <div
+              role="status"
+              className="mb-4 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm font-medium text-[#15803D]"
+            >
+              Your job scope is completed. The job stays open for the other assigned CCRs.
             </div>
           )}
 

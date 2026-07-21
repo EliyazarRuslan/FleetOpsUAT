@@ -45,38 +45,42 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
       if (!r.workshop.trim() && !r.scope.trim()) return [];
       const out: WorkshopScopePair = { workshop: r.workshop, scope: r.scope };
       if (r.ccr?.trim()) out.ccr = r.ccr;
+      if (r.ccrEmail?.trim()) out.ccrEmail = r.ccrEmail;
       if (r.unsuccessful) out.unsuccessful = true;
       if (r.completed) out.completed = true;
-      if (r.failedCcr?.trim()) out.failedCcr = r.failedCcr;
-      if (r.failedAt) out.failedAt = r.failedAt;
+      if (r.failures?.length) out.failures = r.failures;
       return [out];
     });
     onSave(jobId, 'workshopScopes', JSON.stringify(clean));
   };
 
   /** CCE/Traffic flag: CCR won't proceed with this visit — persists
-   *  immediately. Ticking FAILED moves the assigned CCR into failedCcr (kept
-   *  for the Failed History section) and clears the live assignment so a new
-   *  CCR can be assigned; unticking clears the failure record. */
+   *  immediately. Ticking FAILED appends a permanent {ccr, at} entry to the
+   *  append-only `failures` log and frees the live assignment so a new CCR can
+   *  be assigned; unticking only clears the current-state flag — the failures
+   *  log (the Failed History record) is left untouched. */
   const toggleUnsuccessful = (i: number) => {
     const next = rows.map((r, idx) => {
       if (idx !== i) return r;
       if (r.unsuccessful) {
-        // Untick — drop the failure record, keep everything else.
+        // Untick — remove only the current-state flag; history stays. The live
+        // assignment (ccr + its email identity) is preserved.
         const cleared: WorkshopScopePair = { workshop: r.workshop, scope: r.scope };
         if (r.ccr?.trim()) cleared.ccr = r.ccr;
+        if (r.ccrEmail?.trim()) cleared.ccrEmail = r.ccrEmail;
         if (r.completed) cleared.completed = true;
+        if (r.failures?.length) cleared.failures = r.failures;
         return cleared;
       }
-      // Tick — move the live CCR into failedCcr and free the assignment.
+      // Tick — append the failure record and free the live assignment.
+      const entry = { ...(r.ccr?.trim() ? { ccr: r.ccr.trim() } : {}), at: new Date().toISOString() };
       const failed: WorkshopScopePair = {
         workshop: r.workshop,
         scope: r.scope,
         unsuccessful: true,
-        failedAt: new Date().toISOString(),
+        failures: [...(r.failures ?? []), entry],
       };
       if (r.completed) failed.completed = true;
-      if (r.ccr?.trim()) failed.failedCcr = r.ccr.trim();
       return failed;
     });
     setRows(next);
@@ -92,8 +96,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
       const cleared: WorkshopScopePair = { workshop: r.workshop, scope: r.scope };
       if (r.unsuccessful) cleared.unsuccessful = true;
       if (r.completed) cleared.completed = true;
-      if (r.failedCcr?.trim()) cleared.failedCcr = r.failedCcr;
-      if (r.failedAt) cleared.failedAt = r.failedAt;
+      if (r.failures?.length) cleared.failures = r.failures;
       return cleared;
     });
     setRows(next);
@@ -195,21 +198,28 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
               RTR
             </button>
           )}
-          {(r.workshop.trim() || r.scope.trim()) && (
-            <label
-              className="flex h-8 shrink-0 cursor-pointer select-none items-center gap-1 text-[9px] font-extrabold uppercase tracking-label text-neutral-500"
-              title="CCR won't proceed with this job — vehicle needs to be returned"
-            >
-              <input
-                type="checkbox"
-                checked={!!r.unsuccessful}
-                onChange={() => toggleUnsuccessful(i)}
-                aria-label={`Mark workshop entry ${i + 1} failed`}
-                className="size-3.5 accent-[var(--color-primary)]"
-              />
-              Failed
-            </label>
-          )}
+          {(r.workshop.trim() || r.scope.trim()) && (() => {
+            // A job can only fail WITH a CCR on it — no assignee, nothing to
+            // fail. Unticking an already-failed pair stays allowed (its ccr
+            // was cleared by the fail itself).
+            const canToggle = Boolean(r.unsuccessful || r.ccr?.trim());
+            return (
+              <label
+                className={`flex h-8 shrink-0 select-none items-center gap-1 text-[9px] font-extrabold uppercase tracking-label ${canToggle ? 'cursor-pointer text-neutral-500' : 'cursor-not-allowed text-neutral-300'}`}
+                title={canToggle ? "CCR won't proceed with this job — vehicle needs to be returned" : 'Assign a CCR first — a job without an assignee cannot fail'}
+              >
+                <input
+                  type="checkbox"
+                  checked={!!r.unsuccessful}
+                  disabled={!canToggle}
+                  onChange={() => toggleUnsuccessful(i)}
+                  aria-label={`Mark workshop entry ${i + 1} failed`}
+                  className="size-3.5 accent-[var(--color-primary)] disabled:cursor-not-allowed"
+                />
+                Failed
+              </label>
+            );
+          })()}
         </div>
       ))}
       <button

@@ -15,7 +15,7 @@ interface Props {
   defaultAddress?: string | null;
   company?: string | null;
   jobScope?: string | null;
-  onAssigned?: (runnerName: string) => void;
+  onAssigned?: (runnerName: string, runnerEmail: string | null) => void;
   onClose: () => void;
 }
 
@@ -29,6 +29,7 @@ interface PickupRunner {
   id: number;
   name: string;
   phone: string | null;
+  email: string | null;
 }
 
 interface RunnersResponse {
@@ -60,6 +61,9 @@ export default function SendToRunnerModal({
   // Web users.id of the picked CCR/SRT — sent so the server can scope the job
   // to that person in the mobile webapp. null when the name is free-typed.
   const [runnerUserId, setRunnerUserId] = useState<number | null>(null);
+  // Email of the picked CCR/SRT — the stable pair↔mobile-user identity key
+  // written back onto the workshop pair. null when the name is free-typed.
+  const [runnerEmail, setRunnerEmail] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
@@ -113,6 +117,7 @@ export default function SendToRunnerModal({
       const match = runners.find((r) => r.name.trim().toLowerCase() === trimmedName);
       if (match) {
         setRunnerUserId(match.id);
+        setRunnerEmail(match.email ?? null);
         if (match.phone && !runnerPhone.trim()) setRunnerPhone(match.phone);
       }
     }
@@ -166,7 +171,7 @@ export default function SendToRunnerModal({
       window.open(waUrl, '_blank', 'noopener,noreferrer');
 
       toast.success(`Link sent to ${runnerName.trim()}`);
-      onAssigned?.(runnerName.trim());
+      onAssigned?.(runnerName.trim(), runnerEmail);
       onClose();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to send runner link';
@@ -219,6 +224,7 @@ export default function SendToRunnerModal({
                 setRunnerName(name);
                 const match = runners.find((r) => r.name === name);
                 setRunnerUserId(match?.id ?? null);
+                setRunnerEmail(match?.email ?? null);
                 if (match?.phone) setRunnerPhone(match.phone);
               }}
               className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"

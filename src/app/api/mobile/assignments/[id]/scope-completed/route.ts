@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
-import { normalizeWorkshopScopes } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import {
+  normalizeWorkshopScopes,
+  type WorkshopScopePair,
+} from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 
 /**
  * POST /api/mobile/assignments/[id]/scope-completed
@@ -38,10 +41,18 @@ export async function POST(
     }
 
     const pairs = normalizeWorkshopScopes(job.workshop_scopes);
-    const me = mobileUser.fullName.trim().toLowerCase();
+    // Match on email (stable identity); fall back to name only for legacy pairs
+    // that carry no ccrEmail.
+    const meName = mobileUser.fullName.trim().toLowerCase();
+    const meEmail = mobileUser.email.trim().toLowerCase();
+    const isMine = (p: WorkshopScopePair): boolean => {
+      const pe = (p.ccrEmail ?? '').trim().toLowerCase();
+      if (pe) return meEmail !== '' && pe === meEmail;
+      return meName !== '' && (p.ccr ?? '').trim().toLowerCase() === meName;
+    };
     let matched = 0;
     const next = pairs.map((p) => {
-      if ((p.ccr ?? '').trim().toLowerCase() !== me) return p;
+      if (!isMine(p)) return p;
       matched++;
       return { ...p, completed: true };
     });

@@ -153,16 +153,21 @@ const DETAILING_COLUMNS = `
  */
 const CUSTODY_APPLY = `
   OUTER APPLY (
-    SELECT TOP 1 c.id, c.in_at, c.vehicle_no AS custody_vehicle_no
+    SELECT TOP 1 c.id, c.in_at, c.notes, c.vehicle_no AS custody_vehicle_no
     FROM fc_vehicle_custody c
     WHERE c.job_id = j.id
     ORDER BY c.out_at DESC
   ) cust`;
 
-/** Map an fc_detailing_jobs row to the DetailingCard DTO. `ccrName` is the
- *  mobile user's full name — pairs whose `ccr` matches it scope the card to
- *  that CCR's own workshop visits. */
-function mapDetailingRow(j: Record<string, unknown>, ccrName: string | null): DetailingCard {
+/** Map an fc_detailing_jobs row to the DetailingCard DTO. A pair is "mine" when
+ *  its `ccrEmail` matches the caller's email (the stable identity key); when a
+ *  pair has no `ccrEmail` (legacy rows), fall back to matching `ccr` against the
+ *  caller's full name. */
+function mapDetailingRow(
+  j: Record<string, unknown>,
+  ccrName: string | null,
+  ccrEmail: string | null,
+): DetailingCard {
   const jobDate = j.job_date instanceof Date
     ? j.job_date.toISOString().slice(0, 10)
     : (j.job_date as string | null) ?? null;
@@ -173,12 +178,15 @@ function mapDetailingRow(j: Record<string, unknown>, ccrName: string | null): De
   const pairs = normalizeWorkshopScopes(
     typeof j.workshop_scopes === 'string' ? j.workshop_scopes : null,
   );
-  const me = (ccrName ?? '').trim().toLowerCase();
-  const mine = me
-    ? pairs.flatMap((p, idx) =>
-        (p.ccr ?? '').trim().toLowerCase() === me ? [{ ...p, seq: idx + 1 }] : [],
-      )
-    : [];
+  const meName = (ccrName ?? '').trim().toLowerCase();
+  const meEmail = (ccrEmail ?? '').trim().toLowerCase();
+  const mine = pairs.flatMap((p, idx) => {
+    const pe = (p.ccrEmail ?? '').trim().toLowerCase();
+    const isMine = pe
+      ? meEmail !== '' && pe === meEmail
+      : meName !== '' && (p.ccr ?? '').trim().toLowerCase() === meName;
+    return isMine ? [{ ...p, seq: idx + 1 }] : [];
+  });
   const assignedScope = mine.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · ') || null;
   const assignedPairSeq = mine[0]?.seq ?? null;
   const assignedScopeCompleted = mine.length > 0 && mine.every((p) => p.completed === true);
@@ -357,7 +365,7 @@ export async function GET(request: NextRequest) {
          ORDER BY j.updated_at DESC`,
       );
       for (const j of result.recordset as Record<string, unknown>[]) {
-        out.push(mapDetailingRow(j, mobileUser.fullName));
+        out.push(mapDetailingRow(j, mobileUser.fullName, mobileUser.email));
       }
       await enrichJobRefs(pool, out);
       stampAssignedDetailNos(out);
@@ -442,7 +450,7 @@ export async function GET(request: NextRequest) {
     );
 
     for (const j of result.recordset as Record<string, unknown>[]) {
-      out.push(mapDetailingRow(j, mobileUser.fullName));
+      out.push(mapDetailingRow(j, mobileUser.fullName, mobileUser.email));
     }
 
     const openRentalCards = out.filter(

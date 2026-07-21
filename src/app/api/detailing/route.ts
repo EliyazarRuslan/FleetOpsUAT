@@ -196,14 +196,45 @@ function mapJobRow(r: Record<string, unknown>): Record<string, unknown> {
 
 /** Parse + validate the Workshop/Job Scope pairs JSON. Returns the normalized
  *  array, or null when the payload is invalid. */
+interface WorkshopFailureJson {
+  ccr?: string;
+  at: string;
+}
+
 interface WorkshopScopePairJson {
   workshop: string;
   scope: string;
   ccr?: string;
+  ccrEmail?: string;
   unsuccessful?: boolean;
   completed?: boolean;
-  failedCcr?: string;
-  failedAt?: string;
+  failures?: WorkshopFailureJson[];
+}
+
+/** Validate the append-only failure log: accept the `failures` array (max 20
+ *  entries; each needs a parseable `at` ≤40 chars and an optional `ccr` ≤100),
+ *  dropping invalid entries. Also fold a legacy `{failedCcr, failedAt}` pair
+ *  into a single entry so old optimistic payloads don't lose their record. */
+function parseFailures(rec: Record<string, unknown>): WorkshopFailureJson[] {
+  const out: WorkshopFailureJson[] = [];
+  const raw = rec.failures;
+  if (Array.isArray(raw)) {
+    for (const f of raw.slice(0, 20)) {
+      if (typeof f !== 'object' || f === null) continue;
+      const fr = f as Record<string, unknown>;
+      const at = String(fr.at ?? '').trim().slice(0, 40);
+      if (!at || Number.isNaN(new Date(at).getTime())) continue;
+      const ccr = String(fr.ccr ?? '').trim().slice(0, 100);
+      out.push({ ...(ccr ? { ccr } : {}), at });
+    }
+    return out;
+  }
+  const failedAt = String(rec.failedAt ?? '').trim().slice(0, 40);
+  if (failedAt && !Number.isNaN(new Date(failedAt).getTime())) {
+    const failedCcr = String(rec.failedCcr ?? '').trim().slice(0, 100);
+    out.push({ ...(failedCcr ? { ccr: failedCcr } : {}), at: failedAt });
+  }
+  return out;
 }
 
 function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
@@ -222,9 +253,8 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
     const workshop = String(rec.workshop ?? '').trim().slice(0, 255);
     const scope = String(rec.scope ?? '').trim().slice(0, 500);
     const ccr = String(rec.ccr ?? '').trim().slice(0, 100);
-    const failedCcr = String(rec.failedCcr ?? '').trim().slice(0, 100);
-    const failedAtRaw = String(rec.failedAt ?? '').trim().slice(0, 40);
-    const failedAt = failedAtRaw && !Number.isNaN(new Date(failedAtRaw).getTime()) ? failedAtRaw : '';
+    const ccrEmail = String(rec.ccrEmail ?? '').trim().toLowerCase().slice(0, 255);
+    const failures = parseFailures(rec);
     const unsuccessful = rec.unsuccessful === true;
     const completed = rec.completed === true;
     if (workshop || scope) {
@@ -232,10 +262,10 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
         workshop,
         scope,
         ...(ccr ? { ccr } : {}),
+        ...(ccrEmail ? { ccrEmail } : {}),
         ...(unsuccessful ? { unsuccessful: true } : {}),
         ...(completed ? { completed: true } : {}),
-        ...(failedCcr ? { failedCcr } : {}),
-        ...(failedAt ? { failedAt } : {}),
+        ...(failures.length ? { failures } : {}),
       });
     }
   }
