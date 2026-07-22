@@ -13,7 +13,9 @@ const CLIENT_ID = process.env.AZURE_AD_CLIENT_ID;
 const CLIENT_SECRET = process.env.AZURE_AD_CLIENT_SECRET;
 const STATIC_REDIRECT_URI = process.env.AZURE_AD_REDIRECT_URI;
 
-const DEFAULT_SSO_ROLE: Role = 'customer_service';
+// New SSO users default to CCE — the planner is the primary surface, and
+// admins can raise/adjust roles from Settings → Users afterwards.
+const DEFAULT_SSO_ROLE: Role = 'cce';
 
 function getStateSecret(): Uint8Array {
   const raw = process.env.JWT_SECRET;
