@@ -85,10 +85,17 @@ export default function SettingsPage() {
     [meData],
   );
 
+  // Sidebar filter — narrows the section list by label ("find a setting").
+  const [navFilter, setNavFilter] = useState('');
   const visibleNav = useMemo(
     () => SETTINGS_NAV.filter((item) => !item.role || currentRoles.includes(item.role)),
     [currentRoles],
   );
+  const filteredNav = useMemo(() => {
+    const q = navFilter.trim().toLowerCase();
+    if (!q) return visibleNav;
+    return visibleNav.filter((item) => item.label.toLowerCase().includes(q));
+  }, [visibleNav, navFilter]);
   const activeItem =
     visibleNav.find((i) => i.id === activeSection) ?? visibleNav[0] ?? SETTINGS_NAV[0];
 
@@ -111,9 +118,28 @@ export default function SettingsPage() {
         aria-label="Settings sections"
         className="hidden lg:flex w-56 shrink-0 flex-col border-r border-neutral-100 bg-white py-4"
       >
+        {/* Find a setting — filters the section list by name */}
+        <div className="px-3 pb-3">
+          <div className="relative">
+            <svg aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-neutral-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+            </svg>
+            <input
+              type="text"
+              aria-label="Find a setting"
+              placeholder="Find a setting…"
+              value={navFilter}
+              onChange={(e) => setNavFilter(e.target.value)}
+              className="h-8 w-full rounded-lg border border-neutral-200 bg-white pl-8 pr-2 text-xs text-charcoal placeholder:text-neutral-400 focus:border-charcoal focus:outline-none"
+            />
+          </div>
+        </div>
         <div className="space-y-5 px-2">
+          {filteredNav.length === 0 && (
+            <p className="px-3 text-xs italic text-neutral-400">No setting matches “{navFilter.trim()}”.</p>
+          )}
           {GROUP_ORDER.map((group) => {
-            const groupItems = visibleNav.filter((i) => i.group === group);
+            const groupItems = filteredNav.filter((i) => i.group === group);
             if (groupItems.length === 0) return null;
             return (
               <div key={group}>
