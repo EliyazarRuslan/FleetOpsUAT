@@ -20,14 +20,16 @@ import {
  * for a fleet vehicle. Mirrors the Replacement Pool assign flow
  * (PATCH /api/fleet/replacements with replacementFor):
  *
- *   1. fc_vehicle_availability row → status 'Replacement', replacement_info,
- *      customer (from the target's fleet listing), date_out = today.
+ *   1. fc_vehicle_availability row → status 'Reserved For Replacement',
+ *      replacement_info, customer (from the target's fleet listing),
+ *      date_out = today. Flips to 'Replacement' on mobile Drive Out.
  *   2. Most recent fc_detailing_jobs row for the target vehicle gets
  *      replacement_vehicle / model / location, decision reset.
  *   3. Matching fc_replacement_pool row (same plate), if any, is kept in
  *      sync so both registers agree.
- *   4. Canonical vehicle_statuses gets REPLACEMENT_OUT via
- *      changeVehicleStatus() — best-effort, never fails the assign.
+ *   4. Canonical vehicle_statuses gets RESERVED via changeVehicleStatus()
+ *      — best-effort, never fails the assign (REPLACEMENT_OUT lands on
+ *      mobile Drive Out).
  */
 
 const bodySchema = z.object({
@@ -96,7 +98,7 @@ export async function POST(request: NextRequest) {
       .input('out', sql.NVarChar(20), today)
       .query(`
         UPDATE fc_vehicle_availability
-        SET status = 'Replacement',
+        SET status = 'Reserved For Replacement',
             replacement_info = @info,
             customer = @cust,
             date_out = @out,
@@ -110,7 +112,7 @@ export async function POST(request: NextRequest) {
       'vehicle-availability',
       'fc_vehicle_availability',
       String(id),
-      { status: 'Replacement', replacementInfo, customer: customer ?? '', dateOut: today },
+      { status: 'Reserved For Replacement', replacementInfo, customer: customer ?? '', dateOut: today },
       { status: 'status', replacementInfo: 'replacement_info', customer: 'customer', dateOut: 'date_out' },
     ).catch((e) => console.error('[availability assign] audit failed:', e));
 
@@ -184,7 +186,7 @@ export async function POST(request: NextRequest) {
           .input('rf', sql.NVarChar(20), replacementFor)
           .query(`
             UPDATE fc_replacement_pool
-            SET status = 'Replacement', replacement_for = @rf, updated_at = GETDATE()
+            SET status = 'Reserved For Replacement', replacement_for = @rf, updated_at = GETDATE()
             WHERE id = @rid
           `);
         logPatchAudit(
@@ -192,7 +194,7 @@ export async function POST(request: NextRequest) {
           'replacements',
           'fc_replacement_pool',
           poolRowId,
-          { replacementFor, status: 'Replacement' },
+          { replacementFor, status: 'Reserved For Replacement' },
           { replacementFor: 'replacement_for', status: 'status' },
         ).catch((e) => console.error('[availability assign] pool audit failed:', e));
       }
@@ -211,7 +213,7 @@ export async function POST(request: NextRequest) {
       if (vehicle) {
         await changeVehicleStatus({
           vehicleId: vehicle.id,
-          newCode: 'REPLACEMENT_OUT',
+          newCode: 'RESERVED',
           source: 'VEHICLE_AVAILABILITY',
           actorUserId: user.userId,
         });

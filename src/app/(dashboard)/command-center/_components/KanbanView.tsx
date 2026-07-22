@@ -5,7 +5,7 @@ import { toast } from '@/components/ui/Toast';
 import KanbanBoard from '@/components/command-center/KanbanBoard';
 import type { JobExpandData } from '@/components/command-center/JobExpandModal';
 
-import type { DetailingJob, WaitlistJob } from '../_lib/types';
+import type { DetailingJob, ReturnedJob, WaitlistJob } from '../_lib/types';
 import { TIMED_SLOT_META } from '../_lib/constants';
 
 interface BreakdownLite {
@@ -18,7 +18,7 @@ interface BreakdownLite {
 }
 
 interface KanbanViewProps {
-  detail: { slots: Record<string, DetailingJob[]> };
+  detail: { slots: Record<string, DetailingJob[]>; returned?: ReturnedJob[] };
   /** The date the planner is currently showing (YYYY-MM-DD) — dropped cards land on THIS board. */
   date: string;
   waitlist: WaitlistJob[];
@@ -60,6 +60,23 @@ export default function KanbanView({
             replacementVehicle: j.replacementVehicle,
           })),
         })),
+        {
+          // Ready To Return — mirror of the table view's section. Read-only
+          // column (leaves via Reopen / Return flows, not drag).
+          key: 'READY_RETURN',
+          label: 'Ready To Return',
+          tone: 'neutral' as const,
+          draggable: false,
+          jobs: (detail.returned ?? []).map((j) => ({
+            id: j.id,
+            vehicleNumber: j.vehicleNumber,
+            company: j.company,
+            jobScope: j.jobScope,
+            jobPic: j.jobPic,
+            status: j.status,
+            replacementVehicle: j.replacementVehicle,
+          })),
+        },
         {
           key: 'WAITLIST',
           label: 'Wait List',
@@ -112,11 +129,12 @@ export default function KanbanView({
           .flatMap((sm) => detail.slots[sm.key] ?? [])
           .find((j) => j.id === id);
         const returnsJob = (detail.slots.RETURNS ?? []).find((j) => j.id === id);
+        const readyReturnJob = (detail.returned ?? []).find((j) => j.id === id);
         const wl = waitlist.find((w) => w.id === id);
-        const source = timedJob ?? returnsJob;
+        const source = timedJob ?? returnsJob ?? readyReturnJob;
         if (source) {
           const slotLabel = TIMED_SLOT_META.find((m) => source && (detail.slots[m.key] ?? []).includes(source))?.label
-            ?? (returnsJob ? 'Open Rental' : null);
+            ?? (returnsJob ? 'Open Rental' : readyReturnJob ? 'Ready To Return' : null);
           setExpandedKanbanJob({
             id: source.id,
             vehicleNumber: source.vehicleNumber,

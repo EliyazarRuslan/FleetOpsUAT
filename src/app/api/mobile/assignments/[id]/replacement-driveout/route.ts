@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
 import { openCustody } from '@/server/replacements/custody';
+import { db } from '@/server/db';
+import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 
 /**
  * POST /api/mobile/assignments/[id]/replacement-driveout
@@ -51,6 +53,40 @@ export async function POST(
       jobId: id,
       purpose: 'REPLACEMENT_DELIVERY',
     });
+
+    // Drive Out = the vehicle actually leaves HQ: flip the registers from
+    // 'Reserved For Replacement' (set at assign) to 'Replacement' and cascade
+    // the canonical store RESERVED → REPLACEMENT_OUT. Best-effort — the
+    // custody leg above is the must-succeed core.
+    try {
+      const rv = replacementVehicle.toUpperCase();
+      await pool.request()
+        .input('rv', sql.NVarChar(50), rv)
+        .query(`UPDATE fc_replacement_pool SET status = 'Replacement', updated_at = GETDATE() WHERE UPPER(LTRIM(RTRIM(vehicle))) = @rv AND status = 'Reserved For Replacement'`);
+      await pool.request()
+        .input('rv', sql.NVarChar(50), rv)
+        .query(`UPDATE fc_vehicle_availability SET status = 'Replacement', updated_at = SYSUTCDATETIME() WHERE UPPER(LTRIM(RTRIM(vehicle_no))) = @rv AND status = 'Reserved For Replacement'`);
+      const vehicle = await db.vehicle.findUnique({
+        where: { vehicleNumber: rv },
+        select: { id: true },
+      });
+      // changeVehicleStatus needs a web users.id actor — resolve it from the
+      // mobile account's email; skip the canonical cascade when unlinked.
+      const webUser = await pool.request()
+        .input('email', sql.NVarChar(255), mobileUser.email)
+        .query<{ id: number }>('SELECT TOP 1 id FROM users WHERE LOWER(email) = LOWER(@email)');
+      const actorUserId = webUser.recordset[0]?.id;
+      if (vehicle && actorUserId != null) {
+        await changeVehicleStatus({
+          vehicleId: vehicle.id,
+          newCode: 'REPLACEMENT_OUT',
+          source: 'MOBILE_DRIVEOUT',
+          actorUserId,
+        });
+      }
+    } catch (statusErr) {
+      console.error('[mobile replacement-driveout] status flip failed:', statusErr);
+    }
 
     return NextResponse.json({ success: true, data: { custodyState: 'OUT', existing } });
   } catch (error) {
