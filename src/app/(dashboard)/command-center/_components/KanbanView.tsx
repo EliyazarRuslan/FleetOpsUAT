@@ -61,11 +61,13 @@ export default function KanbanView({
           })),
         })),
         {
-          // Ready To Return — mirror of the table view's section. Read-only
-          // column (leaves via Reopen / Return flows, not drag).
+          // Ready To Return — mirror of the table view's section. Accepts
+          // drops (drop = status → READY_RETURN, same as the RTR button);
+          // its own cards leave via Reopen / Return flows, not drag.
           key: 'READY_RETURN',
           label: 'Ready To Return',
           tone: 'neutral' as const,
+          dropKey: 'READY_RETURN',
           draggable: false,
           jobs: (detail.returned ?? []).map((j) => ({
             id: j.id,
@@ -179,7 +181,12 @@ export default function KanbanView({
       onMove={async ({ jobId, sourceKey, targetKey }) => {
         if (sourceKey === targetKey) return;
         try {
-          const body: Record<string, unknown> = { id: jobId, timeSlot: targetKey };
+          // Ready To Return is a STATUS move, not a slot move — the job keeps
+          // its slot and surfaces in the Ready To Return section instead.
+          const body: Record<string, unknown> =
+            targetKey === 'READY_RETURN'
+              ? { id: jobId, status: 'READY_RETURN' }
+              : { id: jobId, timeSlot: targetKey };
           // Timed slots + Returns are scoped to the board being viewed — pin
           // jobDate to THAT date so a card dropped on tomorrow's board lands
           // on tomorrow, not today (previous behavior hardcoded today).
@@ -197,7 +204,7 @@ export default function KanbanView({
           }
           const json = await res.json();
           if (!res.ok || !json.success) throw new Error(json.error || 'Move failed');
-          toast.success(`Moved to ${targetKey === 'WAITLIST' ? 'Wait List' : targetKey === 'RETURNS' ? 'Open Rental' : targetKey}`);
+          toast.success(`Moved to ${targetKey === 'WAITLIST' ? 'Wait List' : targetKey === 'RETURNS' ? 'Open Rental' : targetKey === 'READY_RETURN' ? 'Ready To Return' : targetKey}`);
           queryClient.invalidateQueries({ queryKey: ['detailing'] });
           queryClient.invalidateQueries({ queryKey: ['detailing-waitlist'] });
         } catch (err) {

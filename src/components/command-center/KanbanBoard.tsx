@@ -67,7 +67,11 @@ export default function KanbanBoard({
     <div className="flex gap-3 overflow-x-auto pb-3">
       {columns.map((col) => {
         const isCollapsed = !!collapsed[col.key];
-        const canDrop = Boolean(col.dropKey) && col.draggable !== false;
+        // A column ACCEPTS drops whenever it has a dropKey; `draggable`
+        // controls only whether its own cards can be dragged OUT (e.g. the
+        // Ready To Return column accepts drops but its jobs leave via the
+        // Reopen/Return flows, not drag).
+        const canDrop = Boolean(col.dropKey);
         const dropActive = canDrop && dragOver === col.key;
 
         return (
