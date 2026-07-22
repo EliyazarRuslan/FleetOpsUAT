@@ -26,6 +26,7 @@ import SummaryStrip from './_components/SummaryStrip';
 import SlotTablePanel from './_components/SlotTablePanel';
 import KanbanView from './_components/KanbanView';
 import ReturnVehiclesSection from './_components/ReturnVehiclesSection';
+import GlobalSearchResults from './_components/GlobalSearchResults';
 import CreateJobModal from './_components/CreateJobModal';
 import BreakdownJobsSection from './_components/BreakdownJobsSection';
 
@@ -278,6 +279,20 @@ function CommandCenterPageInner() {
           >
             <div className="h-full w-1/3 animate-pulse rounded-full bg-charcoal/60" />
           </output>
+        )}
+
+        {/* Cross-day hits — the planner GET is date-scoped; this band finds
+            the vehicle on ANY date and jumps the board there. */}
+        {searchActive && (
+          <GlobalSearchResults
+            query={search}
+            currentDate={date}
+            onGo={(id, jobDate) => {
+              setDate(jobDate);
+              setExpandedId(id);
+              setSearch('');
+            }}
+          />
         )}
       </div>
 

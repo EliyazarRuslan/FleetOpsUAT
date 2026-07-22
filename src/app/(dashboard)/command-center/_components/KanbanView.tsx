@@ -5,7 +5,7 @@ import { toast } from '@/components/ui/Toast';
 import KanbanBoard from '@/components/command-center/KanbanBoard';
 import type { JobExpandData } from '@/components/command-center/JobExpandModal';
 
-import type { DetailingJob, WaitlistJob } from '../_lib/types';
+import type { DetailingJob, ReturnedJob, WaitlistJob } from '../_lib/types';
 import { TIMED_SLOT_META } from '../_lib/constants';
 
 interface BreakdownLite {
@@ -18,7 +18,7 @@ interface BreakdownLite {
 }
 
 interface KanbanViewProps {
-  detail: { slots: Record<string, DetailingJob[]> };
+  detail: { slots: Record<string, DetailingJob[]>; returned?: ReturnedJob[] };
   /** The date the planner is currently showing (YYYY-MM-DD) — dropped cards land on THIS board. */
   date: string;
   waitlist: WaitlistJob[];
@@ -60,6 +60,25 @@ export default function KanbanView({
             replacementVehicle: j.replacementVehicle,
           })),
         })),
+        {
+          // Ready To Return — mirror of the table view's section. Accepts
+          // drops (drop = status → READY_RETURN, same as the RTR button);
+          // its own cards leave via Reopen / Return flows, not drag.
+          key: 'READY_RETURN',
+          label: 'Ready To Return',
+          tone: 'neutral' as const,
+          dropKey: 'READY_RETURN',
+          draggable: false,
+          jobs: (detail.returned ?? []).map((j) => ({
+            id: j.id,
+            vehicleNumber: j.vehicleNumber,
+            company: j.company,
+            jobScope: j.jobScope,
+            jobPic: j.jobPic,
+            status: j.status,
+            replacementVehicle: j.replacementVehicle,
+          })),
+        },
         {
           key: 'WAITLIST',
           label: 'Wait List',
@@ -112,11 +131,12 @@ export default function KanbanView({
           .flatMap((sm) => detail.slots[sm.key] ?? [])
           .find((j) => j.id === id);
         const returnsJob = (detail.slots.RETURNS ?? []).find((j) => j.id === id);
+        const readyReturnJob = (detail.returned ?? []).find((j) => j.id === id);
         const wl = waitlist.find((w) => w.id === id);
-        const source = timedJob ?? returnsJob;
+        const source = timedJob ?? returnsJob ?? readyReturnJob;
         if (source) {
           const slotLabel = TIMED_SLOT_META.find((m) => source && (detail.slots[m.key] ?? []).includes(source))?.label
-            ?? (returnsJob ? 'Open Rental' : null);
+            ?? (returnsJob ? 'Open Rental' : readyReturnJob ? 'Ready To Return' : null);
           setExpandedKanbanJob({
             id: source.id,
             vehicleNumber: source.vehicleNumber,
@@ -161,7 +181,12 @@ export default function KanbanView({
       onMove={async ({ jobId, sourceKey, targetKey }) => {
         if (sourceKey === targetKey) return;
         try {
-          const body: Record<string, unknown> = { id: jobId, timeSlot: targetKey };
+          // Ready To Return is a STATUS move, not a slot move — the job keeps
+          // its slot and surfaces in the Ready To Return section instead.
+          const body: Record<string, unknown> =
+            targetKey === 'READY_RETURN'
+              ? { id: jobId, status: 'READY_RETURN' }
+              : { id: jobId, timeSlot: targetKey };
           // Timed slots + Returns are scoped to the board being viewed — pin
           // jobDate to THAT date so a card dropped on tomorrow's board lands
           // on tomorrow, not today (previous behavior hardcoded today).
@@ -179,7 +204,7 @@ export default function KanbanView({
           }
           const json = await res.json();
           if (!res.ok || !json.success) throw new Error(json.error || 'Move failed');
-          toast.success(`Moved to ${targetKey === 'WAITLIST' ? 'Wait List' : targetKey === 'RETURNS' ? 'Open Rental' : targetKey}`);
+          toast.success(`Moved to ${targetKey === 'WAITLIST' ? 'Wait List' : targetKey === 'RETURNS' ? 'Open Rental' : targetKey === 'READY_RETURN' ? 'Ready To Return' : targetKey}`);
           queryClient.invalidateQueries({ queryKey: ['detailing'] });
           queryClient.invalidateQueries({ queryKey: ['detailing-waitlist'] });
         } catch (err) {

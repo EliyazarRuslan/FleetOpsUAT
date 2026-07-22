@@ -249,13 +249,15 @@ export async function PATCH(request: NextRequest) {
         : null;
 
     // Auto-derive status on replacementFor mutation when caller did not specify status.
-    //   replacementFor → non-empty  ⇒  status = 'Replacement'
+    //   replacementFor → non-empty  ⇒  status = 'Reserved For Replacement'
+    //     (assignment only RESERVES the vehicle; it flips to 'Replacement'
+    //      when the CCR taps Drive Out on the mobile job)
     //   replacementFor → empty/null ⇒  status = 'Available'
     // Explicit `status` in payload always wins to preserve manual overrides.
     if ('replacementFor' in fields && !('status' in fields)) {
       const v = fields.replacementFor;
       const nonEmpty = v != null && String(v).trim() !== '';
-      fields.status = nonEmpty ? 'Replacement' : 'Available';
+      fields.status = nonEmpty ? 'Reserved For Replacement' : 'Available';
     }
 
     const pool = await getPool();

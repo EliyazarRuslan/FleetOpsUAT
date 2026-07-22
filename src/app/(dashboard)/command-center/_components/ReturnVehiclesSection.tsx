@@ -83,6 +83,7 @@ export default function ReturnVehiclesSection({
                   <th className="label-th p-3 text-left">Company</th>
                   <th className="label-th hidden p-3 text-left lg:table-cell">Workshop</th>
                   <th className="label-th hidden p-3 text-left lg:table-cell">Job Scope</th>
+                  <th className="label-th hidden p-3 text-left lg:table-cell">CCR/SRT</th>
                   <th className="label-th w-20 p-3 text-left">Slot</th>
                   <th className="label-th w-28 p-3 text-left">Status</th>
                   <th className="label-th hidden w-28 p-3 text-left lg:table-cell">By</th>
@@ -131,6 +132,22 @@ export default function ReturnVehiclesSection({
                             </div>
                           )}
                         </td>
+                        {/* CCR/SRT — line-aligned with the Workshop/Job Scope columns */}
+                        <td className="hidden max-w-[160px] px-3 py-2.5 lg:table-cell">
+                          {pairs.length === 0 ? <span className="text-neutral-300">—</span> : (
+                            <div className="space-y-0.5">
+                              {pairs.map((p, pi) => (
+                                <div key={pi} className="truncate leading-tight" title={p.ccr?.trim() || undefined}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array */}
+                                  {p.ccr?.trim() ? (
+                                    <span className="text-[10px] font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
+                                  ) : (
+                                    <span className="text-neutral-300">—</span>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </td>
                         <td className="px-3 py-2.5 font-mono text-neutral-500">{j.timeSlot || '—'}</td>
                         <td className="px-3 py-2.5">
                           <StatusBadge tone={j.status === 'COMPLETED' ? 'success' : 'warning'} size="sm">
@@ -155,7 +172,7 @@ export default function ReturnVehiclesSection({
                       {/* ── Expanded detail row — same panel as slot rows ── */}
                       {isExpanded && (
                         <tr>
-                          <td colSpan={9} className="p-0" onClick={(e) => e.stopPropagation()}>
+                          <td colSpan={10} className="p-0" onClick={(e) => e.stopPropagation()}>
                             <JobDetailExpanded
                               job={j}
                               date={date}
