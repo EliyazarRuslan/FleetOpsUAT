@@ -5,8 +5,9 @@ import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import type { DetailingJob } from '../_lib/types';
-import { s } from '../_lib/constants';
+import { s, JOB_TIME_OPTIONS } from '../_lib/constants';
 import { ContractRecallRail, FleetSnapshotRail, type FleetInfo } from './FleetRecordRails';
+import AddressFields from './AddressFields';
 
 interface EditJobModalProps {
   job: DetailingJob;
@@ -19,7 +20,7 @@ interface EditJobModalProps {
 const FIELDS = [
   'vehicleNumber', 'vehicleModel', 'replacementVehicleModel', 'backToBack', 'rplVehLocation',
   'company', 'username', 'contactNumber', 'address', 'userEmail',
-  'jobType', 'jobTime', 'jobTiming', 'detailId', 'pitstopOrderId',
+  'jobType', 'jobTime', 'detailId',
   'retBy', 'remarks',
 ] as const;
 
@@ -183,10 +184,13 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
                   <label className={labelCls} htmlFor="ej-contactNumber">Contact Number</label>
                   <input id="ej-contactNumber" value={form.contactNumber} onChange={(e) => set('contactNumber', e.target.value)} className={inputCls} />
                 </div>
-                <div className="sm:col-span-2">
-                  <label className={labelCls} htmlFor="ej-address">Address</label>
-                  <input id="ej-address" value={form.address} onChange={(e) => set('address', e.target.value)} className={inputCls} />
-                </div>
+                <AddressFields
+                  idPrefix="ej"
+                  address={form.address}
+                  onAddressChange={(v) => set('address', v)}
+                  inputCls={inputCls}
+                  labelCls={labelCls}
+                />
                 <div>
                   <label className={labelCls} htmlFor="ej-userEmail">User Email</label>
                   <input id="ej-userEmail" value={form.userEmail} onChange={(e) => set('userEmail', e.target.value)} type="email" className={inputCls} />
@@ -205,19 +209,19 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="ej-jobTime">Job Time</label>
-                  <input id="ej-jobTime" type="time" value={form.jobTime} onChange={(e) => set('jobTime', e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="ej-jobTiming">Job Timing</label>
-                  <input id="ej-jobTiming" value={form.jobTiming} onChange={(e) => set('jobTiming', e.target.value)} className={inputCls} />
+                  <select id="ej-jobTime" value={form.jobTime} onChange={(e) => set('jobTime', e.target.value)} className={inputCls}>
+                    <option value="">—</option>
+                    {/* Legacy free-text value stays selectable so an untouched
+                        save doesn't silently clear it. */}
+                    {form.jobTime && !JOB_TIME_OPTIONS.includes(form.jobTime) && (
+                      <option value={form.jobTime}>{form.jobTime}</option>
+                    )}
+                    {JOB_TIME_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="ej-detailId">Detail ID</label>
                   <input id="ej-detailId" value={form.detailId} onChange={(e) => set('detailId', e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="ej-pitstopOrderId">Pitstop Order ID</label>
-                  <input id="ej-pitstopOrderId" value={form.pitstopOrderId} onChange={(e) => set('pitstopOrderId', e.target.value)} className={inputCls} />
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="ej-retBy">Return By</label>

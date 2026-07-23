@@ -53,5 +53,14 @@ export const TASK_BADGE: Record<string, string> = {
   DONE: 'bg-emerald-100 text-emerald-700',
 };
 
+/** Job Time dropdown options — half-hour steps across operating hours,
+ *  HH:MM to match the values a native time input would produce. */
+export const JOB_TIME_OPTIONS: string[] = Array.from({ length: 27 }, (_, i) => {
+  const mins = 7 * 60 + i * 30; // 07:00 → 20:00
+  const h = String(Math.floor(mins / 60)).padStart(2, '0');
+  const m = String(mins % 60).padStart(2, '0');
+  return `${h}:${m}`;
+});
+
 /** Coerce arbitrary values to string ('' for null/undefined). */
 export function s(v: unknown): string { return String(v ?? ''); }

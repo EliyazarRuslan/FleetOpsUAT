@@ -4,10 +4,10 @@ import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
 import DispatchModal from '@/components/fleet/DispatchModal';
-import AssignReplacementModal from './AssignReplacementModal';
-import { SLOT_META, STATUS_OPTIONS } from '../_lib/constants';
+import { SLOT_META, STATUS_OPTIONS, JOB_TIME_OPTIONS } from '../_lib/constants';
 import { useCurrentUserName } from '../_lib/useCurrentUserName';
 import { ContractRecallRail, FleetSnapshotRail, type FleetInfo } from './FleetRecordRails';
+import AddressFields from './AddressFields';
 
 interface CreateJobModalProps {
   date: string;
@@ -62,7 +62,6 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
   const set = (key: string, val: string) => setForm((f) => ({ ...f, [key]: val }));
   const [lookupState, setLookupState] = useState<'idle' | 'loading' | 'hit' | 'miss'>('idle');
   const [fleetInfo, setFleetInfo] = useState<FleetInfo | null>(null);
-  const [assigningReplacement, setAssigningReplacement] = useState(false);
 
   // Fleet autofill: on leaving the plate field, pull the vehicle's fleet
   // record and populate empty fields (never clobbers what the user typed).
@@ -244,61 +243,35 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
                 <div>
                   <span className={labelCls} id="cj-replacementDecision-label">Repl. Vehicle</span>
                   {/* Yes/No decision — same logic as the planner's REPL. VEHICLE
-                      column: Yes = replacement needed → Assign button opens the
-                      pool picker (fleet-level assign, job mirrors it on create);
-                      No = no replacement. Click the active side again to unset. */}
-                  {form.replacementVehicle ? (
-                    <div className="flex h-9 items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-primary)]/15 px-3 py-1.5 text-xs font-bold text-charcoal">
-                        <svg className="size-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                        </svg>
-                        {form.replacementVehicle}
-                      </span>
-                      <span className="text-[11px] text-neutral-400">assigned</span>
-                    </div>
-                  ) : (
-                    <div className="flex h-9 items-center gap-2">
-                      <div
-                        role="group"
-                        aria-labelledby="cj-replacementDecision-label"
-                        className="inline-flex h-full overflow-hidden rounded-lg border border-neutral-200"
+                      column: Yes = replacement needed (assign happens later on
+                      the job row); No = no replacement. Click the active side
+                      again to unset. */}
+                  <div className="flex h-9 items-center gap-2">
+                    <div
+                      role="group"
+                      aria-labelledby="cj-replacementDecision-label"
+                      className="inline-flex h-full overflow-hidden rounded-lg border border-neutral-200"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => set('replacementDecision', form.replacementDecision === 'NEEDED' ? '' : 'NEEDED')}
+                        aria-pressed={form.replacementDecision === 'NEEDED'}
+                        title="Replacement vehicle needed"
+                        className={`interactive inline-flex items-center px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/40 ${form.replacementDecision === 'NEEDED' ? 'bg-[var(--color-primary)] text-black' : 'text-neutral-700 hover:bg-neutral-50'}`}
                       >
-                        <button
-                          type="button"
-                          onClick={() => set('replacementDecision', form.replacementDecision === 'NEEDED' ? '' : 'NEEDED')}
-                          aria-pressed={form.replacementDecision === 'NEEDED'}
-                          title="Replacement vehicle needed"
-                          className={`interactive inline-flex items-center px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/40 ${form.replacementDecision === 'NEEDED' ? 'bg-[var(--color-primary)] text-black' : 'text-neutral-700 hover:bg-neutral-50'}`}
-                        >
-                          Yes
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => set('replacementDecision', form.replacementDecision === 'NONE' ? '' : 'NONE')}
-                          aria-pressed={form.replacementDecision === 'NONE'}
-                          title="No replacement needed"
-                          className={`interactive inline-flex items-center border-l border-neutral-200 px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal ${form.replacementDecision === 'NONE' ? 'bg-charcoal text-white' : 'text-neutral-700 hover:bg-neutral-50'}`}
-                        >
-                          No
-                        </button>
-                      </div>
-                      {form.replacementDecision === 'NEEDED' && (
-                        <button
-                          type="button"
-                          onClick={() => setAssigningReplacement(true)}
-                          disabled={!form.vehicleNumber?.trim()}
-                          title={form.vehicleNumber?.trim() ? 'Assign replacement vehicle' : 'Enter the vehicle number first'}
-                          className="interactive inline-flex h-6 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
-                        >
-                          <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-                          </svg>
-                          Assign
-                        </button>
-                      )}
+                        Yes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => set('replacementDecision', form.replacementDecision === 'NONE' ? '' : 'NONE')}
+                        aria-pressed={form.replacementDecision === 'NONE'}
+                        title="No replacement needed"
+                        className={`interactive inline-flex items-center border-l border-neutral-200 px-4 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal ${form.replacementDecision === 'NONE' ? 'bg-charcoal text-white' : 'text-neutral-700 hover:bg-neutral-50'}`}
+                      >
+                        No
+                      </button>
                     </div>
-                  )}
+                  </div>
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="cj-replacementVehicleModel">Replacement Model</label>
@@ -332,16 +305,56 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
                   <label className={labelCls} htmlFor="cj-contactNumber">Contact Number</label>
                   <input id="cj-contactNumber" value={form.contactNumber || ''} onChange={(e) => set('contactNumber', e.target.value)} className={inputCls} />
                 </div>
-                <div className="sm:col-span-2">
-                  <label className={labelCls} htmlFor="cj-address">Address</label>
-                  <input id="cj-address" value={form.address || ''} onChange={(e) => set('address', e.target.value)} className={inputCls} />
-                </div>
+                <AddressFields
+                  idPrefix="cj"
+                  address={form.address || ''}
+                  onAddressChange={(v) => set('address', v)}
+                  inputCls={inputCls}
+                  labelCls={labelCls}
+                />
                 <div>
                   <label className={labelCls} htmlFor="cj-userEmail">User Email</label>
                   <input id="cj-userEmail" value={form.userEmail || ''} onChange={(e) => set('userEmail', e.target.value)} type="email" className={inputCls} />
                 </div>
               </div>
             </section>
+
+            {/* ── Schedule — above Job Details; hidden in the Recovery/
+                Non-Recovery flow: the URGENT / NON-URGENT picker decides
+                placement instead. ── */}
+            {!urgencyFlow && (
+            <section className={cardCls} aria-labelledby="sec-schedule">
+              <p className="crm-caption">Section</p>
+              <h3 id="sec-schedule" className="crm-heading mt-1">Schedule</h3>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls} htmlFor="cj-date">Date {reqMark}</label>
+                  <input
+                    id="cj-date"
+                    type="date"
+                    value={form.date || ''}
+                    onChange={(e) => set('date', e.target.value)}
+                    className={inputCls}
+                    required
+                    aria-required="true"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="cj-timeSlot">Time Slot {reqMark}</label>
+                  <select
+                    id="cj-timeSlot"
+                    value={form.timeSlot}
+                    onChange={(e) => set('timeSlot', e.target.value)}
+                    className={inputCls}
+                    required
+                    aria-required="true"
+                  >
+                    {SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                  </select>
+                </div>
+              </div>
+            </section>
+            )}
 
             {/* ── Job Details ── */}
             <section className={cardCls} aria-labelledby="sec-job-details">
@@ -354,19 +367,14 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="cj-jobTime">Job Time</label>
-                  <input id="cj-jobTime" value={form.jobTime || ''} onChange={(e) => set('jobTime', e.target.value)} placeholder="e.g. 0930hrs" className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="cj-jobTiming">Job Timing</label>
-                  <input id="cj-jobTiming" value={form.jobTiming || ''} onChange={(e) => set('jobTiming', e.target.value)} placeholder="e.g. AM / PM" className={inputCls} />
+                  <select id="cj-jobTime" value={form.jobTime || ''} onChange={(e) => set('jobTime', e.target.value)} className={inputCls}>
+                    <option value="">—</option>
+                    {JOB_TIME_OPTIONS.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="cj-detailId">Detail ID</label>
                   <input id="cj-detailId" value={form.detailId || ''} onChange={(e) => set('detailId', e.target.value)} className={inputCls} />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="cj-pitstopOrderId">Pitstop Order ID</label>
-                  <input id="cj-pitstopOrderId" value={form.pitstopOrderId || ''} onChange={(e) => set('pitstopOrderId', e.target.value)} className={inputCls} />
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="cj-status">Status</label>
@@ -428,42 +436,6 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
               </div>
             </section>
 
-            {/* ── Schedule — hidden in the Recovery/Non-Recovery flow: the
-                URGENT / NON-URGENT picker decides placement instead. ── */}
-            {!urgencyFlow && (
-            <section className={cardCls} aria-labelledby="sec-schedule">
-              <p className="crm-caption">Section</p>
-              <h3 id="sec-schedule" className="crm-heading mt-1">Schedule</h3>
-              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className={labelCls} htmlFor="cj-date">Date {reqMark}</label>
-                  <input
-                    id="cj-date"
-                    type="date"
-                    value={form.date || ''}
-                    onChange={(e) => set('date', e.target.value)}
-                    className={inputCls}
-                    required
-                    aria-required="true"
-                  />
-                </div>
-                <div>
-                  <label className={labelCls} htmlFor="cj-timeSlot">Time Slot {reqMark}</label>
-                  <select
-                    id="cj-timeSlot"
-                    value={form.timeSlot}
-                    onChange={(e) => set('timeSlot', e.target.value)}
-                    className={inputCls}
-                    required
-                    aria-required="true"
-                  >
-                    {SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-                  </select>
-                </div>
-              </div>
-            </section>
-            )}
-
             {/* ── Assignment ── */}
             <section className={cardCls} aria-labelledby="sec-assignment">
               <p className="crm-caption">Section</p>
@@ -517,29 +489,6 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
           </div>
         </form>
       </div>
-
-      {/* Replacement picker — the planner's assign flow, reachable from the
-          Yes/Assign toggle before the job exists. The fleet-level assign runs
-          immediately; the plate/model/location land in the form so the created
-          job mirrors them (the API's job-sync finds no job yet). */}
-      {assigningReplacement && (
-        <AssignReplacementModal
-          sourceVehicleNumber={(form.vehicleNumber || '').trim()}
-          onClose={() => setAssigningReplacement(false)}
-          onAssigned={(plate, details) => {
-            setForm((f) => ({
-              ...f,
-              replacementVehicle: plate,
-              ...(details?.makeModel && !f.replacementVehicleModel?.trim() ? { replacementVehicleModel: details.makeModel } : {}),
-              ...(details?.location && !f.rplVehLocation?.trim() ? { rplVehLocation: details.location } : {}),
-              // Assigned = decision resolved — matches the planner sync, which
-              // clears replacement_decision once a vehicle covers the job.
-              replacementDecision: '',
-            }));
-            setAssigningReplacement(false);
-          }}
-        />
-      )}
 
       {/* Urgency picker — Recovery/Non-Recovery flow step 2. Urgent → nearest
           slot (server bumps to Wait List when full); Non-urgent → Wait List. */}
