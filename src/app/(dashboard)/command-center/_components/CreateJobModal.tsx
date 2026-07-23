@@ -6,8 +6,10 @@ import Button from '@/components/ui/Button';
 import DispatchModal from '@/components/fleet/DispatchModal';
 import { SLOT_META, STATUS_OPTIONS, JOB_TIME_OPTIONS } from '../_lib/constants';
 import { useCurrentUserName } from '../_lib/useCurrentUserName';
+import { useJobTypes } from '../_lib/useJobTypes';
 import { ContractRecallRail, FleetSnapshotRail, type FleetInfo } from './FleetRecordRails';
 import AddressFields from './AddressFields';
+import VehicleNumberField from './VehicleNumberField';
 
 interface CreateJobModalProps {
   date: string;
@@ -40,6 +42,7 @@ const REQ_MARK = <span className="text-red-500" aria-hidden="true">*</span>;
 export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, initialSlot, initialJobType, urgencyFlow = false }: CreateJobModalProps) {
   useLockBodyScroll();
   const currentUserName = useCurrentUserName();
+  const jobTypes = useJobTypes();
   const [form, setForm] = useState<Record<string, string>>({
     ...(initialJobType ? { jobType: initialJobType } : {}),
     timeSlot: initialSlot || '0930',
@@ -222,15 +225,15 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className={labelCls} htmlFor="cj-vehicleNumber">Vehicle Number {reqMark}</label>
-                  <input
+                  <VehicleNumberField
                     id="cj-vehicleNumber"
                     value={form.vehicleNumber || ''}
-                    onChange={(e) => set('vehicleNumber', e.target.value.toUpperCase())}
-                    onBlur={(e) => lookupVehicle(e.target.value)}
+                    onChange={(v) => set('vehicleNumber', v)}
+                    onPick={(plate) => lookupVehicle(plate)}
+                    onBlur={(v) => lookupVehicle(v)}
                     placeholder="e.g. SNU8247B"
-                    className={inputCls}
+                    inputCls={inputCls}
                     required
-                    aria-required="true"
                   />
                   {lookupState === 'loading' && <p className="mt-1 text-[11px] text-neutral-400">Looking up fleet record…</p>}
                   {lookupState === 'hit' && <p className="mt-1 text-[11px] text-emerald-600">Fleet record found — details filled in.</p>}
@@ -363,7 +366,15 @@ export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, 
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <div>
                   <label className={labelCls} htmlFor="cj-jobType">Job Type</label>
-                  <input id="cj-jobType" value={form.jobType || ''} onChange={(e) => set('jobType', e.target.value)} placeholder="e.g. Open Rental" className={inputCls} />
+                  <select id="cj-jobType" value={form.jobType || ''} onChange={(e) => set('jobType', e.target.value)} className={inputCls}>
+                    <option value="">—</option>
+                    {/* Preset values (Recovery/Non-Recovery quick-add) may not be
+                        in the admin list — keep them selectable. */}
+                    {form.jobType && !jobTypes.includes(form.jobType) && (
+                      <option value={form.jobType}>{form.jobType}</option>
+                    )}
+                    {jobTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="cj-jobTime">Job Time</label>

@@ -5,12 +5,7 @@ import { getReadPool, getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
 import { z } from 'zod';
 import { parseRolesCsv } from '@/types/auth';
-
-const ROLES = [
-  'super_admin', 'branch_manager', 'customer_service', 'rental_officer',
-  'inspector', 'driver', 'finance', 'recovery_team', 'traffic_controller',
-  'workshop_staff', 'wash_vendor', 'cce', 'ccr', 'srt', 'sales_exec',
-] as const;
+import { getValidRoleKeys } from '@/server/customRoles';
 
 // Roles that also need a mobile app (mobile_users) account
 const FIELD_ROLES: readonly string[] = ['ccr', 'srt', 'driver', 'recovery_team', 'inspector'];
@@ -58,7 +53,7 @@ const createSchema = z.object({
   lastName: z.string().max(100).optional(),
   email: z.email().max(255),
   phone: z.string().max(20).optional(),
-  roles: z.array(z.enum(ROLES)).min(1),
+  roles: z.array(z.string().regex(/^[a-z][a-z0-9_]{1,29}$/, 'Invalid role')).min(1),
   password: z.string().min(8).max(128),
   pin: z.string().regex(/^\d{4}$/).optional(),
 });
@@ -76,6 +71,15 @@ export async function POST(request: NextRequest) {
     }
 
     const { firstName, lastName, email, phone, roles, password, pin } = parsed.data;
+
+    // Roles are no longer a fixed enum — validate against built-in + custom
+    // roles (fc_custom_roles).
+    const validRoles = await getValidRoleKeys();
+    const unknown = roles.filter((r) => !validRoles.has(r));
+    if (unknown.length > 0) {
+      return NextResponse.json({ success: false, error: `Unknown role(s): ${unknown.join(', ')}` }, { status: 400 });
+    }
+
     const primaryRole = roles[0];
     const rolesCsv = roles.join(',');
     const fullName = [firstName, lastName].filter(Boolean).join(' ');

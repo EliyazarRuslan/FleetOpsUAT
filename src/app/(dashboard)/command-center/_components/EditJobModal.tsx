@@ -6,8 +6,10 @@ import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import type { DetailingJob } from '../_lib/types';
 import { s, JOB_TIME_OPTIONS } from '../_lib/constants';
+import { useJobTypes } from '../_lib/useJobTypes';
 import { ContractRecallRail, FleetSnapshotRail, type FleetInfo } from './FleetRecordRails';
 import AddressFields from './AddressFields';
+import VehicleNumberField from './VehicleNumberField';
 
 interface EditJobModalProps {
   job: DetailingJob;
@@ -34,6 +36,7 @@ type FieldKey = (typeof FIELDS)[number];
 // react-doctor-disable-next-line react-doctor/no-giant-component -- cohesive job-edit modal; all fields share form/submit state, mirrors CreateJobModal
 export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProps) {
   useLockBodyScroll();
+  const jobTypes = useJobTypes();
   const [initial] = useState<Record<FieldKey, string>>(
     () => Object.fromEntries(FIELDS.map((k) => [k, s(job[k as keyof DetailingJob] as string | null)])) as Record<FieldKey, string>,
   );
@@ -143,7 +146,14 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className={labelCls} htmlFor="ej-vehicleNumber">Vehicle Number</label>
-                  <input id="ej-vehicleNumber" value={form.vehicleNumber} onChange={(e) => set('vehicleNumber', e.target.value.toUpperCase())} className={inputCls} />
+                  {/* Picking a suggestion updates the plate; the vehicle-lookup
+                      useQuery above is keyed on it, so the rails refresh. */}
+                  <VehicleNumberField
+                    id="ej-vehicleNumber"
+                    value={form.vehicleNumber}
+                    onChange={(v) => set('vehicleNumber', v)}
+                    inputCls={inputCls}
+                  />
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="ej-vehicleModel">Vehicle Model</label>
@@ -205,7 +215,15 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <div>
                   <label className={labelCls} htmlFor="ej-jobType">Job Type</label>
-                  <input id="ej-jobType" value={form.jobType} onChange={(e) => set('jobType', e.target.value)} className={inputCls} />
+                  <select id="ej-jobType" value={form.jobType} onChange={(e) => set('jobType', e.target.value)} className={inputCls}>
+                    <option value="">—</option>
+                    {/* Legacy free-text value stays selectable so an untouched
+                        save doesn't silently clear it. */}
+                    {form.jobType && !jobTypes.includes(form.jobType) && (
+                      <option value={form.jobType}>{form.jobType}</option>
+                    )}
+                    {jobTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="ej-jobTime">Job Time</label>

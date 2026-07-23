@@ -2,8 +2,18 @@
 
 import { useState } from 'react';
 import { normalizeWorkshopScopes, type WorkshopScopePair } from '../_lib/workshopScopes';
+import ReasonDialog from './ReasonDialog';
 
 export type { WorkshopScopePair };
+
+/** Sensitive actions that require a reason + confirm before running. */
+type PendingAction = { type: 'remove' | 'reassign' | 'fail'; index: number };
+
+const PENDING_COPY: Record<PendingAction['type'], { title: string; message: string; confirmLabel: string; tone: 'danger' | 'primary' }> = {
+  remove: { title: 'Cancel this job scope?', message: 'The workshop entry is removed from the job. This is recorded in the job history.', confirmLabel: 'Cancel job scope', tone: 'danger' },
+  reassign: { title: 'Reassign to another CCR?', message: 'The current assignment is replaced — you pick the new CCR next. This is recorded in the job history.', confirmLabel: 'Reassign', tone: 'primary' },
+  fail: { title: 'Mark this job as FAILED?', message: 'The CCR is released from the job and the failure is logged permanently in the job history.', confirmLabel: 'Mark FAILED', tone: 'danger' },
+};
 
 interface Props {
   jobId: string;
@@ -38,6 +48,37 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
     if (legacyWorkshop || legacyScope) return [{ workshop: legacyWorkshop, scope: legacyScope }];
     return [{ workshop: '', scope: '' }];
   });
+
+  const [pending, setPending] = useState<PendingAction | null>(null);
+
+  /** Record a reasoned action in the job history — best-effort, never blocks. */
+  const logAction = (action: 'SCOPE_REMOVED' | 'CCR_REASSIGNED' | 'MARKED_FAILED', reason: string, detail: string) => {
+    void fetch('/api/detailing/actions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jobId, action, reason, detail: detail.slice(0, 400) }),
+    }).then((res) => {
+      if (!res.ok) console.error('[WorkshopScopeEditor] action log failed:', res.status);
+    }).catch((err) => console.error('[WorkshopScopeEditor] action log failed:', err));
+  };
+
+  const handleConfirm = (reason: string) => {
+    if (!pending) return;
+    const r = rows[pending.index];
+    if (!r) { setPending(null); return; }
+    const pairText = [r.workshop.trim(), r.scope.trim()].filter(Boolean).join(' · ');
+    if (pending.type === 'remove') {
+      logAction('SCOPE_REMOVED', reason, pairText);
+      removeRow(pending.index);
+    } else if (pending.type === 'fail') {
+      logAction('MARKED_FAILED', reason, `${pairText}${r.ccr?.trim() ? ` (CCR: ${r.ccr.trim()})` : ''}`);
+      toggleUnsuccessful(pending.index);
+    } else {
+      logAction('CCR_REASSIGNED', reason, `${pairText} — from ${r.ccr?.trim() ?? '—'}`);
+      onSendJob?.(r, pending.index);
+    }
+    setPending(null);
+  };
 
   const commit = (next: WorkshopScopePair[]) => {
     // Single pass: drop empty rows, strip empty/false optional keys.
@@ -141,7 +182,11 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
           />
           <button
             type="button"
-            onClick={() => removeRow(i)}
+            onClick={() => {
+              // Blank drafts vanish silently; a filled scope needs a reason.
+              if (!r.workshop.trim() && !r.scope.trim()) removeRow(i);
+              else setPending({ type: 'remove', index: i });
+            }}
             title="Remove this workshop entry"
             aria-label={`Remove workshop entry ${i + 1}`}
             className="interactive mt-1 shrink-0 rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600"
@@ -167,7 +212,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 </button>
                 <button
                   type="button"
-                  onClick={() => onSendJob(r, i)}
+                  onClick={() => setPending({ type: 'reassign', index: i })}
                   title={`Assigned to ${r.ccr.trim()} — click to reassign`}
                   aria-label={`Reassign workshop job ${i + 1} (currently ${r.ccr.trim()})`}
                   className="interactive min-w-0 flex-1 truncate px-1 text-[10px] font-extrabold uppercase tracking-label text-charcoal hover:bg-[var(--color-primary)]/35"
@@ -212,7 +257,12 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                   type="checkbox"
                   checked={!!r.unsuccessful}
                   disabled={!canToggle}
-                  onChange={() => toggleUnsuccessful(i)}
+                  onChange={() => {
+                    // Ticking FAILED needs a reason + confirm; unticking is a
+                    // plain flag clear (history already recorded).
+                    if (r.unsuccessful) toggleUnsuccessful(i);
+                    else setPending({ type: 'fail', index: i });
+                  }}
                   aria-label={`Mark workshop entry ${i + 1} failed`}
                   className="size-3.5 accent-[var(--color-primary)] disabled:cursor-not-allowed"
                 />
@@ -233,6 +283,17 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
         </svg>
         Add workshop
       </button>
+
+      {pending && (
+        <ReasonDialog
+          title={PENDING_COPY[pending.type].title}
+          message={PENDING_COPY[pending.type].message}
+          confirmLabel={PENDING_COPY[pending.type].confirmLabel}
+          tone={PENDING_COPY[pending.type].tone}
+          onConfirm={handleConfirm}
+          onCancel={() => setPending(null)}
+        />
+      )}
     </div>
   );
 }

@@ -3,7 +3,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import SettingsSection from '@/components/settings/SettingsSection';
-import { ROLES, FIELD_MODULES, MODULE_READ_FIELD, MODULE_CREATE_FIELD } from '../_lib/types';
+import { FIELD_MODULES, MODULE_READ_FIELD, MODULE_CREATE_FIELD } from '../_lib/types';
+import { useRoles, roleLabel } from '../_lib/useRoles';
 
 type PermMatrix = Record<string, Record<string, Record<string, boolean>>>;
 
@@ -18,6 +19,7 @@ interface UpsertPayload {
  *  granted here. Module read/create access is allow-by-default and revocable. */
 export default function FieldPermissionsSection() {
   const queryClient = useQueryClient();
+  const { roles } = useRoles();
   const [selectedRole, setSelectedRole] = useState('cce');
 
   const { data } = useQuery<{ success: boolean; data: PermMatrix }>({
@@ -58,7 +60,7 @@ export default function FieldPermissionsSection() {
             onChange={(e) => setSelectedRole(e.target.value)}
             className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none rounded-lg border border-neutral-200 px-3 text-xs"
           >
-            {ROLES.map((r) => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+            {roles.filter((r) => !r.hidden).map((r) => <option key={r.key} value={r.key}>{roleLabel(r)}</option>)}
           </select>
           {selectedRole === 'super_admin' && <span className="text-xs text-emerald-600 font-medium basis-full sm:basis-auto">Super Admin bypasses all checks — full read &amp; write everywhere</span>}
         </div>

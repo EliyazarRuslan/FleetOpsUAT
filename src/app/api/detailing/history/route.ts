@@ -1,0 +1,93 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getUserFromRequest } from '@/lib/auth';
+import { getReadPool, sql } from '@/lib/db';
+
+interface HistoryEvent {
+  at: string;
+  kind: string;
+  label: string;
+  detail: string | null;
+  actor: string | null;
+}
+
+const ACTION_LABEL: Record<string, string> = {
+  SCOPE_REMOVED: 'Job scope cancelled',
+  CCR_REASSIGNED: 'CCR reassigned',
+  MARKED_FAILED: 'Marked FAILED',
+};
+
+/**
+ * GET /api/detailing/history?id=<jobId>
+ * Full per-job history for the History modal: reasoned actions
+ * (fc_detailing_job_actions), field/status updates (fc_audit_log) and
+ * schedule moves (fc_detailing_job_moves), merged newest-first.
+ */
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getUserFromRequest(request);
+    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const id = (request.nextUrl.searchParams.get('id') ?? '').trim().slice(0, 100);
+    if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
+
+    const pool = await getReadPool();
+    const [actions, audit, moves] = await Promise.all([
+      pool.request().input('jobId', sql.VarChar(100), id).query(`
+        IF OBJECT_ID('fc_detailing_job_actions', 'U') IS NOT NULL
+          SELECT action, reason, detail, actor_name, created_at
+          FROM fc_detailing_job_actions WHERE job_id = @jobId
+      `),
+      pool.request().input('jobId', sql.NVarChar(100), id).query(`
+        SELECT TOP 200 field_name, new_value, summary, user_name, created_at
+        FROM fc_audit_log
+        WHERE record_table = 'fc_detailing_jobs' AND record_id = @jobId
+        ORDER BY created_at DESC
+      `),
+      pool.request().input('jobId', sql.VarChar(100), id).query(`
+        SELECT reason, CONVERT(varchar(10), from_date, 23) AS from_date, from_slot,
+               CONVERT(varchar(10), to_date, 23) AS to_date, to_slot, moved_by, created_at
+        FROM fc_detailing_job_moves WHERE job_id = @jobId
+      `),
+    ]);
+
+    const events: HistoryEvent[] = [];
+
+    for (const r of actions.recordset ?? []) {
+      events.push({
+        at: String(r.created_at),
+        kind: String(r.action),
+        label: ACTION_LABEL[String(r.action)] ?? String(r.action),
+        detail: [r.detail, r.reason ? `Reason: ${r.reason}` : null].filter(Boolean).join(' — ') || null,
+        actor: r.actor_name ? String(r.actor_name) : null,
+      });
+    }
+
+    for (const r of audit.recordset ?? []) {
+      events.push({
+        at: String(r.created_at),
+        kind: r.field_name === 'status' ? 'STATUS' : 'UPDATE',
+        label: r.field_name === 'status'
+          ? `Status → ${String(r.new_value ?? '')}`
+          : String(r.summary ?? `Updated ${r.field_name}`),
+        detail: null,
+        actor: r.user_name ? String(r.user_name) : null,
+      });
+    }
+
+    for (const r of moves.recordset ?? []) {
+      events.push({
+        at: String(r.created_at),
+        kind: 'MOVE',
+        label: r.reason === 'CARRY_FORWARD' ? 'Carried forward' : 'Rescheduled',
+        detail: `${r.from_date}${r.from_slot ? ` ${r.from_slot}` : ''} → ${r.to_date}${r.to_slot ? ` ${r.to_slot}` : ''}`,
+        actor: r.moved_by ? String(r.moved_by) : null,
+      });
+    }
+
+    events.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+
+    return NextResponse.json({ success: true, data: events.slice(0, 300) });
+  } catch (err) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
+  }
+}

@@ -3,19 +3,16 @@ import { requireRole, AuthError } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
 import { z } from 'zod';
-
-const ROLES = [
-  'super_admin', 'branch_manager', 'customer_service', 'rental_officer',
-  'inspector', 'driver', 'finance', 'recovery_team', 'traffic_controller',
-  'workshop_staff', 'wash_vendor', 'cce', 'ccr', 'srt', 'sales_exec',
-] as const;
+import { getValidRoleKeys } from '@/server/customRoles';
 
 // Roles that also need a mobile app (mobile_users) account
 const FIELD_ROLES: readonly string[] = ['ccr', 'srt', 'driver', 'recovery_team', 'inspector'];
 
+const ROLE_KEY = z.string().regex(/^[a-z][a-z0-9_]{1,29}$/, 'Invalid role');
+
 const updateSchema = z.object({
-  role: z.enum(ROLES).optional(),
-  roles: z.array(z.enum(ROLES)).min(1).optional(),
+  role: ROLE_KEY.optional(),
+  roles: z.array(ROLE_KEY).min(1).optional(),
   status: z.enum(['active', 'inactive', 'suspended']).optional(),
   fullName: z.string().min(1).max(100).optional(),
   firstName: z.string().min(1).max(100).optional(),
@@ -41,6 +38,20 @@ export async function PATCH(
     const parsed = updateSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
+    }
+
+    // Roles are no longer a fixed enum — validate against built-in + custom
+    // roles (fc_custom_roles).
+    const requestedRoles = [
+      ...(parsed.data.roles ?? []),
+      ...(parsed.data.role ? [parsed.data.role] : []),
+    ];
+    if (requestedRoles.length > 0) {
+      const validRoles = await getValidRoleKeys();
+      const unknown = requestedRoles.filter((r) => !validRoles.has(r));
+      if (unknown.length > 0) {
+        return NextResponse.json({ success: false, error: `Unknown role(s): ${unknown.join(', ')}` }, { status: 400 });
+      }
     }
 
     // Prevent self-deactivation / self-suspension — admins must not lock themselves out
