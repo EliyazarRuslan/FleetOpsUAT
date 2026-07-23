@@ -34,7 +34,13 @@ export async function GET(request: NextRequest) {
     // "Job Completed" module), READY_RETURN (they sit in the planner's
     // Ready To Return Vehicles section instead of a slot panel) and
     // CANCELLED (removed from the board; slot capacity freed).
-    const conditions = ['job_date = @date', "(status IS NULL OR status NOT IN ('COMPLETED', 'READY_RETURN', 'CANCELLED'))"];
+    // Open Rental (RETURNS) follows the Wait List's cross-day logic: an open
+    // job keeps appearing on every board from its job_date onward until it
+    // completes/cancels or moves to a timed slot.
+    const conditions = [
+      "(job_date = @date OR (time_slot = 'RETURNS' AND job_date <= @date))",
+      "(status IS NULL OR status NOT IN ('COMPLETED', 'READY_RETURN', 'CANCELLED'))",
+    ];
     let pi = 0;
     if (pic) { req.input(`pic${pi}`, sql.VarChar(100), `%${pic}%`); conditions.push(`job_pic LIKE @pic${pi}`); pi++; }
     if (search) { req.input(`q${pi}`, sql.VarChar(100), `%${search}%`); conditions.push(`(vehicle_number LIKE @q${pi} OR company LIKE @q${pi} OR job_scope LIKE @q${pi} OR username LIKE @q${pi})`); }
@@ -119,7 +125,8 @@ export async function GET(request: NextRequest) {
             ORDER BY t.created_at DESC
           ) AS latest_job_ref
         FROM fc_detailing_jobs j
-        WHERE j.job_date = @date AND j.status IN ('COMPLETED', 'READY_RETURN')
+        WHERE (j.status = 'READY_RETURN' AND j.job_date <= @date)
+           OR (j.status = 'COMPLETED' AND j.job_date = @date)
         ORDER BY j.updated_at DESC
       `);
     const returned = returnedResult.recordset.map((r: Record<string, unknown>) => ({
