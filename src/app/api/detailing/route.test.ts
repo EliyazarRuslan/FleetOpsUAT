@@ -22,6 +22,8 @@ vi.mock('@/server/audit', () => ({ logPatchAudit: m.logPatchAudit }));
 vi.mock('@/server/fieldPermissions', () => ({
   filterEditableFields: m.filterEditableFields,
   canEditField: m.canEditField,
+  canViewModule: vi.fn(async () => true),
+  canCreateInModule: vi.fn(async () => true),
 }));
 vi.mock('@/server/sync/detailingToWorkshop', () => ({ syncDetailingToWorkshop: m.syncDetailingToWorkshop }));
 vi.mock('@/server/events', () => ({

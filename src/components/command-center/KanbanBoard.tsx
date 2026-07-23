@@ -69,8 +69,7 @@ export default function KanbanBoard({
         const isCollapsed = !!collapsed[col.key];
         // A column ACCEPTS drops whenever it has a dropKey; `draggable`
         // controls only whether its own cards can be dragged OUT (e.g. the
-        // Ready To Return column accepts drops but its jobs leave via the
-        // Reopen/Return flows, not drag).
+        // Breakdown column renders external entities that can't move here).
         const canDrop = Boolean(col.dropKey);
         const dropActive = canDrop && dragOver === col.key;
 

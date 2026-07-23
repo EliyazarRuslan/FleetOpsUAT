@@ -4,12 +4,15 @@ import { randomBytes } from 'crypto';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
-import { filterEditableFields } from '@/server/fieldPermissions';
+import { filterEditableFields, canViewModule } from '@/server/fieldPermissions';
 
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    if (!(await canViewModule(rolesOf(user), 'accidents'))) {
+      return NextResponse.json({ success: false, error: 'No permission to view accident cases' }, { status: 403 });
+    }
 
     const pool = await getReadPool();
     const result = await pool.request().query(`SELECT * FROM fc_accident_cases ORDER BY section, vehicle_number`);

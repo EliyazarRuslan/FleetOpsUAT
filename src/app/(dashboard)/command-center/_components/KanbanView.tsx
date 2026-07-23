@@ -63,13 +63,17 @@ export default function KanbanView({
         {
           // Ready To Return — mirror of the table view's section. Accepts
           // drops (drop = status → READY_RETURN, same as the RTR button);
-          // its own cards leave via Reopen / Return flows, not drag.
+          // dragging a card OUT reopens it (status → PENDING, same as the
+          // Reopen button) into the target column. COMPLETED jobs sink to
+          // the bottom so pending returns stay on top.
           key: 'READY_RETURN',
           label: 'Ready To Return',
           tone: 'neutral' as const,
           dropKey: 'READY_RETURN',
-          draggable: false,
-          jobs: (detail.returned ?? []).map((j) => ({
+          draggable: true,
+          jobs: [...(detail.returned ?? [])]
+            .sort((a, b) => Number(a.status === 'COMPLETED') - Number(b.status === 'COMPLETED'))
+            .map((j) => ({
             id: j.id,
             vehicleNumber: j.vehicleNumber,
             company: j.company,
@@ -187,6 +191,12 @@ export default function KanbanView({
             targetKey === 'READY_RETURN'
               ? { id: jobId, status: 'READY_RETURN' }
               : { id: jobId, timeSlot: targetKey };
+          // Dragging OUT of Ready To Return reopens the job (same as the
+          // Reopen button) — without the status reset it would stay in the
+          // returned list and never appear in the target column.
+          if (sourceKey === 'READY_RETURN' && targetKey !== 'READY_RETURN') {
+            body.status = 'PENDING';
+          }
           // Timed slots + Returns are scoped to the board being viewed — pin
           // jobDate to THAT date so a card dropped on tomorrow's board lands
           // on tomorrow, not today (previous behavior hardcoded today).

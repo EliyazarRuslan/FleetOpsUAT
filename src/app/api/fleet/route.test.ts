@@ -42,7 +42,10 @@ vi.mock('@/lib/db', () => ({
 }));
 vi.mock('@/server/db', () => ({ db: {} }));
 vi.mock('@/server/audit', () => ({ logPatchAudit: m.logPatchAudit }));
-vi.mock('@/server/fieldPermissions', () => ({ filterEditableFields: m.filterEditableFields }));
+vi.mock('@/server/fieldPermissions', () => ({
+  filterEditableFields: m.filterEditableFields,
+  canViewModule: vi.fn(async () => true),
+}));
 vi.mock('@/server/mutations/vehicleStatusChange', () => ({ changeVehicleStatus: m.changeVehicleStatus }));
 vi.mock('@/server/imports/nameNormalization', () => ({
   loadCceNormalizer: m.loadCceNormalizer,

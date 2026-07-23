@@ -4,7 +4,7 @@ import { randomBytes } from 'crypto';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
-import { filterEditableFields, canEditField } from '@/server/fieldPermissions';
+import { filterEditableFields, canEditField, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
 import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
 import { pushDetailingAdded } from '@/server/events';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
@@ -17,6 +17,9 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    if (!(await canViewModule(rolesOf(user), 'detailing'))) {
+      return NextResponse.json({ success: false, error: 'No permission to view Command Center jobs' }, { status: 403 });
+    }
 
     const url = new URL(request.url);
     const date = url.searchParams.get('date') || new Date().toISOString().split('T')[0];
@@ -529,6 +532,9 @@ export async function POST(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    if (!(await canCreateInModule(rolesOf(user), 'detailing'))) {
+      return NextResponse.json({ success: false, error: 'No permission to create Command Center jobs' }, { status: 403 });
+    }
 
     const body = await request.json();
     const { date, timeSlot, ...fields } = body;

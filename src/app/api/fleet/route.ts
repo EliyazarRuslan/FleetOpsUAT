@@ -6,7 +6,7 @@ import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
 import { logPatchAudit } from '@/server/audit';
-import { filterEditableFields } from '@/server/fieldPermissions';
+import { filterEditableFields, canViewModule } from '@/server/fieldPermissions';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { loadCceNormalizer, loadSalesmanNormalizer } from '@/server/imports/nameNormalization';
 
@@ -80,6 +80,9 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    if (!(await canViewModule(rolesOf(user), 'fleet-listing'))) {
+      return NextResponse.json({ success: false, error: 'No permission to view fleet listing' }, { status: 403 });
+    }
 
     const url = new URL(request.url);
     const search = url.searchParams.get('q')?.trim() ?? '';
