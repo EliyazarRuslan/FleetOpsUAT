@@ -12,7 +12,9 @@ import { getReadPool, getPool, sql } from '@/lib/db';
  * shows current status. "Clear" (DELETE) empties the whole list.
  */
 
-const ROLES = ['super_admin', 'branch_manager', 'rental_officer', 'customer_service'] as const;
+// cce + traffic_controller included: they run the day board and stage
+// standby vehicles too (Lucia's report, 2026-07-23).
+const ROLES = ['super_admin', 'branch_manager', 'rental_officer', 'customer_service', 'cce', 'traffic_controller'] as const;
 
 export async function GET(request: NextRequest) {
   try {
