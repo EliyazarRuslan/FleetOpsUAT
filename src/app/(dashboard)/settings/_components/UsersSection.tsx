@@ -1,13 +1,15 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
 import EmptyState from '@/components/ui/EmptyState';
 import SettingsSection from '@/components/settings/SettingsSection';
 
-import { type UserRow, type MeResponse } from '../_lib/types';
+import { humanizeRole, type UserRow, type MeResponse } from '../_lib/types';
 import { useSettingsUsers } from '../_lib/useSettingsUsers';
+import { displayName, userRoles } from './userDisplay.helpers';
 import { ErrorBanner, TableRowSkeleton, MobileCardSkeleton } from './skeletons';
 import DeactivateUserDialog from './DeactivateUserDialog';
 import ResetPasswordDialog from './ResetPasswordDialog';
@@ -21,6 +23,7 @@ import MobileUserSheet from './MobileUserSheet';
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed list/modal/form state; each modal flow is independent
 export default function UsersSection() {
   const queryClient = useQueryClient();
+  const [search, setSearch] = useState('');
   const [showAddUser, setShowAddUser] = useState(false);
   // Modal targets
   const [statusTarget, setStatusTarget] = useState<UserRow | null>(null);
@@ -92,6 +95,16 @@ export default function UsersSection() {
     ? (error instanceof Error ? error.message : 'Failed to load users')
     : data?.error ?? null;
 
+  const filteredUsers = useMemo(() => {
+    const needle = search.trim().toUpperCase();
+    if (!needle) return users;
+    return users.filter((u) => {
+      const roleLabels = userRoles(u).map(humanizeRole).join(' ');
+      return `${displayName(u)} ${u.email} ${roleLabels}`.toUpperCase().includes(needle);
+    });
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); memo recomputes when users/search change
+  }, [users, search]);
+
   const openEdit = (u: UserRow) => { updateUser.reset(); setEditTarget(u); };
   const openPin = (u: UserRow) => { setPinDone(false); setUserPin.reset(); setPinTarget(u); };
   const openReset = (u: UserRow) => { setResetDone(false); resetPassword.reset(); setResetTarget(u); };
@@ -105,9 +118,22 @@ export default function UsersSection() {
           ? 'Manage teammates who can sign in to the Command Center.'
           : errorMsg
           ? 'Manage teammates who can sign in to the Command Center.'
-          : `Manage teammates who can sign in to the Command Center · ${users.length} ${users.length === 1 ? 'user' : 'users'}`
+          : `Manage teammates who can sign in to the Command Center · ${
+              search.trim() ? `${filteredUsers.length} of ${users.length}` : users.length
+            } ${users.length === 1 ? 'user' : 'users'}`
       }
       actions={<Button onClick={() => setShowAddUser(true)} variant="primary">+ Add User</Button>}
+      toolbar={
+        <div className="w-full sm:max-w-xs">
+          <Input
+            inputSize="sm"
+            placeholder="Search by name, email, or role"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search users"
+          />
+        </div>
+      }
     >
       {errorMsg && !isLoading && <ErrorBanner message={errorMsg} onRetry={() => refetch()} />}
 
@@ -135,9 +161,14 @@ export default function UsersSection() {
           description="Add your first teammate to get started."
           action={<Button onClick={() => setShowAddUser(true)}>+ Add User</Button>}
         />
+      ) : filteredUsers.length === 0 ? (
+        <EmptyState
+          title={`No matches for “${search.trim()}”`}
+          description="Try a different name, email, or role."
+        />
       ) : (
         <UsersList
-          users={users}
+          users={filteredUsers}
           currentUserId={currentUserId}
           onEdit={openEdit}
           onSetPin={openPin}

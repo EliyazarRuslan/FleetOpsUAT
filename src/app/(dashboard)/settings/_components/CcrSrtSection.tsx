@@ -1,5 +1,7 @@
 'use client';
 
+import { useMemo, useState } from 'react';
+import Input from '@/components/ui/Input';
 import StatusBadge from '@/components/ui/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
 import SettingsSection from '@/components/settings/SettingsSection';
@@ -23,6 +25,7 @@ function mobileRolesOf(roles: string[]): string[] {
 /** Read-only roster of CCR/SRT (mobile-only) users. Shares the
  *  `settings-users` query cache with UsersSection — no extra endpoint. */
 export default function CcrSrtSection() {
+  const [search, setSearch] = useState('');
   const { data, isLoading, isError, error, refetch } = useSettingsUsers();
 
   const users = (data?.data ?? []).filter((u) =>
@@ -32,6 +35,15 @@ export default function CcrSrtSection() {
     ? (error instanceof Error ? error.message : 'Failed to load users')
     : data?.error ?? null;
 
+  const filteredUsers = useMemo(() => {
+    const needle = search.trim().toUpperCase();
+    if (!needle) return users;
+    return users.filter((u) =>
+      `${displayName(u)} ${u.phone ?? ''} ${u.email}`.toUpperCase().includes(needle),
+    );
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); memo recomputes when users/search change
+  }, [users, search]);
+
   return (
     <SettingsSection
       eyebrow="Team"
@@ -40,6 +52,19 @@ export default function CcrSrtSection() {
         isLoading || errorMsg
           ? 'Mobile-app users with CCR or SRT roles. Read-only — manage them from the Users section.'
           : `Mobile-app users with CCR or SRT roles. Read-only — manage them from the Users section · ${users.length} ${users.length === 1 ? 'user' : 'users'}`
+      }
+      toolbar={
+        users.length > 0 ? (
+          <div className="w-full sm:max-w-xs">
+            <Input
+              inputSize="sm"
+              placeholder="Search by name, phone, or email"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search CCR/SRT users"
+            />
+          </div>
+        ) : undefined
       }
     >
       {errorMsg && !isLoading && <ErrorBanner message={errorMsg} onRetry={() => refetch()} />}
@@ -58,6 +83,11 @@ export default function CcrSrtSection() {
           title="No CCR/SRT users"
           description="Users with the CCR or SRT role will appear here."
         />
+      ) : filteredUsers.length === 0 ? (
+        <EmptyState
+          title={`No matches for “${search.trim()}”`}
+          description="Try a different name, phone, or email."
+        />
       ) : (
       <div className="card overflow-hidden p-0">
         {/* Desktop / Tablet table */}
@@ -73,7 +103,7 @@ export default function CcrSrtSection() {
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100">
-              {users.map((u) => (
+              {filteredUsers.map((u) => (
                 <tr key={u.id} className="hover:bg-neutral-50/50">
                   <td className="px-4 py-2.5 font-semibold text-charcoal">{displayName(u)}</td>
                   <td className="px-4 py-2.5 text-neutral-600">{u.email}</td>
@@ -100,7 +130,7 @@ export default function CcrSrtSection() {
 
         {/* Mobile cards */}
         <div className="md:hidden divide-y divide-neutral-100">
-          {users.map((u) => (
+          {filteredUsers.map((u) => (
             <div key={u.id} className="px-4 py-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">

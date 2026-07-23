@@ -1,9 +1,10 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
 import EmptyState from '@/components/ui/EmptyState';
 import SettingsSection from '@/components/settings/SettingsSection';
 import { ErrorBanner, TableRowSkeleton } from './skeletons';
@@ -64,6 +65,7 @@ function FieldGrid({ form, onChange, idPrefix }: { form: CceForm; onChange: (k: 
 /** CRUD roster of CCE users (Full Name, CCE, Email, Mobile, Work Phone). */
 export default function CceUsersSection() {
   const queryClient = useQueryClient();
+  const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [addForm, setAddForm] = useState<CceForm>(EMPTY_FORM);
   const [editRow, setEditRow] = useState<CceUserRow | null>(null);
@@ -141,6 +143,13 @@ export default function CceUsersSection() {
 
   const users = data?.data ?? [];
   const errorMsg = isError ? (error instanceof Error ? error.message : 'Failed to load CCE users') : data?.error ?? null;
+
+  const filteredUsers = useMemo(() => {
+    const needle = search.trim().toUpperCase();
+    if (!needle) return users;
+    return users.filter((u) => `${u.fullName} ${u.email ?? ''}`.toUpperCase().includes(needle));
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); memo recomputes when users/search change
+  }, [users, search]);
 
   const startEdit = (row: CceUserRow) => {
     setEditRow(row);
