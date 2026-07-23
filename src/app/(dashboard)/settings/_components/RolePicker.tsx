@@ -1,6 +1,6 @@
 'use client';
 
-import { ROLES, humanizeRole } from '../_lib/types';
+import { useRoles, roleLabel } from '../_lib/useRoles';
 
 interface RolePickerProps {
   value: string[];
@@ -14,6 +14,7 @@ interface RolePickerProps {
  * At least one role must stay selected — deselecting the last one is a no-op.
  */
 export default function RolePicker({ value, onChange, disabled }: RolePickerProps) {
+  const { roles } = useRoles();
   const toggle = (role: string) => {
     if (disabled) return;
     const selected = value.includes(role);
@@ -28,7 +29,10 @@ export default function RolePicker({ value, onChange, disabled }: RolePickerProp
 
   return (
     <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label="Roles">
-      {ROLES.map((role) => {
+      {/* Hidden built-ins stay visible on users who already hold them so the
+          selection isn't silently unrepresentable. */}
+      {roles.filter((r) => !r.hidden || value.includes(r.key)).map((r) => {
+        const role = r.key;
         const selected = value.includes(role);
         const lockedOn = selected && value.length === 1;
         return (
@@ -45,7 +49,7 @@ export default function RolePicker({ value, onChange, disabled }: RolePickerProp
                 : 'border-neutral-200 bg-white text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)]'
             }`}
           >
-            {humanizeRole(role)}
+            {roleLabel(r)}
           </button>
         );
       })}
