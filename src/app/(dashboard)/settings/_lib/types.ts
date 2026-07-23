@@ -82,22 +82,6 @@ export const MODULE_LABELS: Record<string, string> = Object.fromEntries(
   NAV_ITEMS.map((item) => [item.href, item.label]),
 );
 
-export const FIELD_MODULES: { module: string; label: string; fields: { key: string; label: string }[] }[] = [
-  { module: 'fleet-listing', label: 'Fleet Listing', fields: [
-    { key: 'cceOwner', label: 'CCE' }, { key: 'backupCce', label: 'Backup CCE' }, { key: 'workshop', label: 'Workshop' },
-    { key: 'vepInstall', label: 'VEP Install' }, { key: 'dpsFmp', label: 'FMP' }, { key: 'remarks1', label: 'Internal Remarks' },
-    { key: 'userRemarks', label: 'User Remarks' }, { key: 'warrantyRemarks', label: 'Warranty' },
-    { key: 'transportCharges', label: 'Transport Charges' }, { key: 'picContract', label: 'PIC Contract' },
-    { key: 'ltaArranged', label: 'LTA Arranged' }, { key: 'servicingAppBooked', label: 'SVC Booked' },
-  ]},
-  { module: 'accidents', label: 'Accidents', fields: [
-    { key: 'cce', label: 'CCE' }, { key: 'claimType', label: 'Claim Type' }, { key: 'workshop', label: 'Workshop' },
-    { key: 'description', label: 'Description' }, { key: 'remarks', label: 'Remarks' }, { key: 'mxStatus', label: 'MX Status' },
-    { key: 'section', label: 'Section Transfer' }, { key: 'excessAmount', label: 'Excess Amount' },
-  ]},
-  { module: 'detailing', label: 'Command Center', fields: [
-    { key: 'jobPic', label: 'Job PIC' }, { key: 'status', label: 'Status' }, { key: 'jobScope', label: 'Job Scope' },
-    { key: 'remarks', label: 'Remarks' }, { key: 'jobDate', label: 'Reschedule Date' }, { key: 'timeSlot', label: 'Time Slot' },
-    { key: 'workshopScopes', label: 'Workshop & Scope' },
-  ]},
-];
+// Field-permission catalog moved to a shared module so API routes and seed
+// scripts stay in sync with the settings UI.
+export { FIELD_MODULES, MODULE_READ_FIELD, MODULE_CREATE_FIELD } from '@/lib/fieldPermissionCatalog';

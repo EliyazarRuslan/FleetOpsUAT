@@ -1,17 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { queryMock, getReadPoolMock } = vi.hoisted(() => {
+const { queryMock, getReadPoolMock, getPoolMock } = vi.hoisted(() => {
   const queryMock = vi.fn();
   const requestMock = vi.fn(() => ({ query: queryMock }));
   const getReadPoolMock = vi.fn(async () => ({ request: requestMock }));
-  return { queryMock, getReadPoolMock };
+  // Write pool only used by ensureFieldPermissionsTable's DDL — always succeeds.
+  const ddlQueryMock = vi.fn(async () => ({}));
+  const ddlRequestMock = vi.fn(() => ({ query: ddlQueryMock }));
+  const getPoolMock = vi.fn(async () => ({ request: ddlRequestMock }));
+  return { queryMock, getReadPoolMock, getPoolMock };
 });
 
 vi.mock('@/lib/db', () => ({
   getReadPool: getReadPoolMock,
+  getPool: getPoolMock,
 }));
 
-import { canEditField, filterEditableFields, clearFieldPermissionCache } from './fieldPermissions';
+import { canEditField, filterEditableFields, canViewModule, canCreateInModule, clearFieldPermissionCache } from './fieldPermissions';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -103,6 +108,43 @@ describe('filterEditableFields', () => {
     const result = await filterEditableFields('runner', 'jobs', { status: 'NEW' }, fieldMap);
     expect(result.allowed).toEqual({});
     expect(result.denied).toEqual(['status']);
+  });
+});
+
+describe('canViewModule / canCreateInModule', () => {
+  it('super_admin bypass — does not hit DB', async () => {
+    expect(await canViewModule('super_admin', 'detailing')).toBe(true);
+    expect(await canCreateInModule('super_admin', 'detailing')).toBe(true);
+    expect(getReadPoolMock).not.toHaveBeenCalled();
+  });
+
+  it('defaults to allowed when no sentinel row exists', async () => {
+    setRows([]);
+    expect(await canViewModule('cce', 'detailing')).toBe(true);
+  });
+
+  it('explicit deny sentinel blocks the module', async () => {
+    setRows([{ role: 'cce', module: 'detailing', field_name: '__module__', can_edit: false }]);
+    expect(await canViewModule('cce', 'detailing')).toBe(false);
+  });
+
+  it('create sentinel deny blocks creation but not viewing', async () => {
+    setRows([{ role: 'cce', module: 'detailing', field_name: '__create__', can_edit: false }]);
+    expect(await canCreateInModule('cce', 'detailing')).toBe(false);
+    expect(await canViewModule('cce', 'detailing')).toBe(true);
+  });
+
+  it('union across roles — one role granting overrides another denying', async () => {
+    setRows([
+      { role: 'cce', module: 'detailing', field_name: '__module__', can_edit: false },
+      { role: 'ccr', module: 'detailing', field_name: '__module__', can_edit: true },
+    ]);
+    expect(await canViewModule(['cce', 'ccr'], 'detailing')).toBe(true);
+  });
+
+  it('deny on one held role blocks when no other role grants', async () => {
+    setRows([{ role: 'cce', module: 'detailing', field_name: '__module__', can_edit: false }]);
+    expect(await canViewModule(['cce', 'driver'], 'detailing')).toBe(false);
   });
 });
 

@@ -1,11 +1,34 @@
-import { getReadPool } from '@/lib/db';
+import { getReadPool, getPool } from '@/lib/db';
+import { MODULE_READ_FIELD, MODULE_CREATE_FIELD } from '@/lib/fieldPermissionCatalog';
 
 /** Cache permissions in memory for 60s to avoid DB hit on every PATCH */
 let cache: { data: Map<string, boolean>; expires: number } | null = null;
 
+let tableEnsured = false;
+/** Self-create fc_field_permissions — the table has no migration script and
+ *  every reader/writer throws if it's absent. Idempotent, once per process. */
+export async function ensureFieldPermissionsTable(): Promise<void> {
+  if (tableEnsured) return;
+  const pool = await getPool();
+  await pool.request().query(`
+    IF NOT EXISTS (SELECT 1 FROM sysobjects WHERE name = 'fc_field_permissions' AND xtype = 'U')
+    BEGIN
+      CREATE TABLE fc_field_permissions (
+        role VARCHAR(30) NOT NULL,
+        module VARCHAR(50) NOT NULL,
+        field_name VARCHAR(100) NOT NULL,
+        can_edit BIT NOT NULL DEFAULT 0,
+        CONSTRAINT PK_fc_field_permissions PRIMARY KEY (role, module, field_name)
+      );
+    END
+  `);
+  tableEnsured = true;
+}
+
 async function loadPermissions(): Promise<Map<string, boolean>> {
   if (cache && cache.expires > Date.now()) return cache.data;
 
+  await ensureFieldPermissionsTable();
   const pool = await getReadPool();
   const result = await pool.request().query('SELECT role, module, field_name, can_edit FROM fc_field_permissions');
 
@@ -72,6 +95,38 @@ export async function filterEditableFields(
   }
 
   return { allowed, denied };
+}
+
+/**
+ * Module-level flag backed by a sentinel row (role::module::__module__ or
+ * ::__create__). Default-ALLOW — the opposite of field edits — so existing
+ * behaviour is preserved until an admin explicitly revokes:
+ * - any held role with an explicit can_edit=1 sentinel → allowed
+ * - otherwise, any explicit can_edit=0 sentinel → denied
+ * - no sentinel rows at all → allowed
+ */
+async function moduleFlag(roleOrRoles: string | string[], module: string, sentinel: string): Promise<boolean> {
+  const roles = toRoles(roleOrRoles);
+  if (roles.includes('super_admin')) return true;
+
+  const perms = await loadPermissions();
+  let sawDeny = false;
+  for (const role of roles) {
+    const v = perms.get(`${role}::${module}::${sentinel}`);
+    if (v === true) return true;
+    if (v === false) sawDeny = true;
+  }
+  return !sawDeny;
+}
+
+/** Can the user READ this module's data? (default allow; admin-revocable) */
+export async function canViewModule(roleOrRoles: string | string[], module: string): Promise<boolean> {
+  return moduleFlag(roleOrRoles, module, MODULE_READ_FIELD);
+}
+
+/** Can the user CREATE records in this module? (default allow; admin-revocable) */
+export async function canCreateInModule(roleOrRoles: string | string[], module: string): Promise<boolean> {
+  return moduleFlag(roleOrRoles, module, MODULE_CREATE_FIELD);
 }
 
 /** Clear cache (call after permission changes) */
