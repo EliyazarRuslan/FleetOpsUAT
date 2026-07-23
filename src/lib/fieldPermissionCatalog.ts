@@ -36,6 +36,28 @@ export const FIELD_MODULES: FieldPermissionModule[] = [
     { key: 'description', label: 'Description' }, { key: 'remarks', label: 'Remarks' }, { key: 'mxStatus', label: 'MX Status' },
     { key: 'section', label: 'Section Transfer' }, { key: 'excessAmount', label: 'Excess Amount' },
   ]},
+  // Union of the two registers behind the combined module: the availability
+  // register (api/vehicle-availability EDITABLE_FIELDS) and the replacement
+  // pool (api/fleet/replacements EDITABLE_FIELDS). Keep in sync with both.
+  { module: 'vehicle-availability', label: 'Vehicle Availability & Replacement', fields: [
+    { key: 'status', label: 'Status' }, { key: 'category', label: 'Category' },
+    { key: 'remarks', label: 'Remarks' }, { key: 'newRemarks', label: 'New Remarks' },
+    { key: 'mileage', label: 'Mileage' }, { key: 'customer', label: 'Customer' },
+    { key: 'company', label: 'Company' }, { key: 'sales', label: 'Sales' },
+    { key: 'dateOut', label: 'Date Out' }, { key: 'daysOut', label: 'Days Out' },
+    { key: 'dateReadyToReturn', label: 'Ready To Return Date' }, { key: 'location', label: 'Location' },
+    { key: 'ordDate', label: 'ORD Date' }, { key: 'ord', label: 'ORD' },
+    { key: 'vepInstall', label: 'VEP Install' }, { key: 'contractEndDate', label: 'Contract End' },
+    { key: 'allocation', label: 'Allocation' }, { key: 'obuUnit', label: 'OBU Unit' },
+    { key: 'vehicle', label: 'Vehicle No' }, { key: 'makeModel', label: 'Make & Model' },
+    { key: 'colour', label: 'Colour' }, { key: 'carParkLocation', label: 'Car Park Location' },
+    { key: 'carParkDriver', label: 'Car Park Driver' }, { key: 'inCarCamera', label: 'In-Car Camera' },
+    { key: 'ownership', label: 'Ownership' }, { key: 'replacementReason', label: 'Replacement Reason' },
+    { key: 'le', label: 'LE' }, { key: 'reservationDate', label: 'Reservation Date' },
+    { key: 'testDriveDate', label: 'Test Drive Date' }, { key: 'rollOutDate', label: 'Roll Out Date' },
+    { key: 'rentalPeriodSt', label: 'Rental Period (ST)' }, { key: 'rentalPeriodLt', label: 'Rental Period (LT)' },
+    { key: 'replacementFor', label: 'Replacement For' },
+  ]},
   // Mirrors EDITABLE_FIELDS in src/app/api/detailing/route.ts — keep in sync,
   // otherwise the missing field is super_admin-only forever.
   { module: 'detailing', label: 'Command Center', fields: [

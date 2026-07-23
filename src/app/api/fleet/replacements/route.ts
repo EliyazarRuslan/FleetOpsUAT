@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
+import { rolesOf } from '@/types/auth';
+import { filterEditableFields, canViewModule } from '@/server/fieldPermissions';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import {
@@ -54,6 +56,9 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    if (!(await canViewModule(rolesOf(user), 'vehicle-availability'))) {
+      return NextResponse.json({ success: false, error: 'No permission to view the replacement pool' }, { status: 403 });
+    }
 
     const url = new URL(request.url);
     const status = url.searchParams.get('status') || '';
@@ -241,8 +246,20 @@ export async function PATCH(request: NextRequest) {
     // swapReason / releasedStatus steer the replacement chain, detailingJobId
     // pins the Command Center sync to the exact job the CCE assigned from —
     // none are fc_replacement_pool columns, so pull them out before the filter.
-    const { id, swapReason, releasedStatus, detailingJobId: rawDetailingJobId, ...fields } = body;
+    const { id, swapReason, releasedStatus, detailingJobId: rawDetailingJobId, ...rawFields } = body;
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
+
+    // Field-level RBAC (Settings → Read & Write Access, module
+    // vehicle-availability) — deny-by-default like detailing/fleet.
+    const { allowed: fields, denied } = await filterEditableFields(
+      rolesOf(user),
+      'vehicle-availability',
+      rawFields,
+      EDITABLE_FIELDS,
+    );
+    if (denied.length > 0 && Object.keys(fields).length === 0) {
+      return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
+    }
     const detailingJobId =
       typeof rawDetailingJobId === 'string' && rawDetailingJobId.trim()
         ? rawDetailingJobId.trim().slice(0, 100)

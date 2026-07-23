@@ -4,6 +4,8 @@ import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { canonicalAvailabilityStatus } from '@/lib/availabilityStatus';
 import { logPatchAudit } from '@/server/audit';
+import { rolesOf } from '@/types/auth';
+import { filterEditableFields, canViewModule } from '@/server/fieldPermissions';
 
 /**
  * GET /api/vehicle-availability
@@ -47,6 +49,9 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    if (!(await canViewModule(rolesOf(user), 'vehicle-availability'))) {
+      return NextResponse.json({ success: false, error: 'No permission to view vehicle availability' }, { status: 403 });
+    }
 
     const url = new URL(request.url);
     const parsed = querySchema.safeParse({
@@ -305,7 +310,20 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Invalid body' }, { status: 400 });
     }
     const { id, ...rawFields } = parsed.data;
-    const fields = Object.entries(rawFields).filter(([k]) => EDITABLE_FIELDS[k]);
+
+    // Field-level RBAC (Settings → Read & Write Access, module
+    // vehicle-availability) — deny-by-default like detailing/fleet.
+    const { allowed, denied } = await filterEditableFields(
+      rolesOf(user),
+      'vehicle-availability',
+      rawFields,
+      AUDIT_FIELD_MAP,
+    );
+    if (denied.length > 0 && Object.keys(allowed).length === 0) {
+      return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
+    }
+
+    const fields = Object.entries(allowed).filter(([k]) => EDITABLE_FIELDS[k]);
     if (fields.length === 0) {
       return NextResponse.json({ success: false, error: 'No editable fields' }, { status: 400 });
     }
