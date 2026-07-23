@@ -27,6 +27,7 @@ function fmtFailedAt(iso: string | undefined): string {
 }
 import WorkshopScopeEditor from './WorkshopScopeEditor';
 import JobJourneyTimeline from './JobJourneyTimeline';
+import JobHistoryModal from './JobHistoryModal';
 import FieldRow from './FieldRow';
 
 interface JobDetailExpandedProps {
@@ -62,6 +63,7 @@ export default function JobDetailExpanded({
 }: JobDetailExpandedProps) {
   // Collapsed by default — the link feed can run long; expand on demand.
   const [runnerCollapsed, setRunnerCollapsed] = useState(true);
+  const [showHistory, setShowHistory] = useState(false);
   // Reschedule draft — date/slot picks stage locally and only move the job
   // when the CCE presses Reschedule (an onChange move was too easy to fire
   // by accident). Seeded from props; the row remounts per expansion.
@@ -205,8 +207,20 @@ export default function JobDetailExpanded({
       <div className="grid gap-4 lg:grid-cols-5">
         {/* Left: Job Details */}
         <div className="rounded-lg border border-neutral-200 overflow-hidden lg:col-span-3">
-          <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
+          <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200 flex items-center justify-between gap-2">
             <h4 className="text-xs font-semibold text-charcoal">Job Details</h4>
+            <button
+              type="button"
+              onClick={() => setShowHistory(true)}
+              title="Job history — comments, status updates and actions"
+              aria-label={`View history for ${s(j.vehicleNumber) || 'job'}`}
+              className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-[10px] font-extrabold uppercase tracking-label text-neutral-600 hover:border-charcoal hover:text-charcoal"
+            >
+              <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              History
+            </button>
           </div>
           <div className="px-4 py-3 grid grid-cols-2 gap-3">
             <FieldRow label="Job Type"><EditCell value={s(j.jobType)} jobId={j.id} field="jobType" onSave={handleSave} /></FieldRow>
@@ -353,6 +367,10 @@ export default function JobDetailExpanded({
           <JobJourneyTimeline jobId={j.id} />
         </div>
       </div>
+
+      {showHistory && (
+        <JobHistoryModal jobId={j.id} vehicleNumber={s(j.vehicleNumber)} onClose={() => setShowHistory(false)} />
+      )}
     </div>
   );
 }
