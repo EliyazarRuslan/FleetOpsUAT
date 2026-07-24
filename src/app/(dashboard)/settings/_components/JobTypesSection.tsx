@@ -33,8 +33,12 @@ export default function JobTypesSection() {
   const addType = useMutation({
     mutationFn: async (label: string) => {
       const res = await fetch('/api/settings/job-types', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }) });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to add');
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Failed to add');
+      }
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Failed to add');
       return json;
     },
     onSuccess: () => { setNewLabel(''); setError(''); invalidate(); },
@@ -44,8 +48,12 @@ export default function JobTypesSection() {
   const renameType = useMutation({
     mutationFn: async ({ id, label }: { id: number; label: string }) => {
       const res = await fetch(`/api/settings/job-types/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }) });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to rename');
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Failed to rename');
+      }
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Failed to rename');
       return json;
     },
     onSuccess: () => { setEditingId(null); setError(''); invalidate(); },
@@ -55,8 +63,12 @@ export default function JobTypesSection() {
   const deleteType = useMutation({
     mutationFn: async (id: number) => {
       const res = await fetch(`/api/settings/job-types/${id}`, { method: 'DELETE' });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to delete');
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Failed to delete');
+      }
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Failed to delete');
       return json;
     },
     onSuccess: () => { setError(''); invalidate(); },

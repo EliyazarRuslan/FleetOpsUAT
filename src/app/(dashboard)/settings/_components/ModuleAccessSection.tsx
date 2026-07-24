@@ -36,8 +36,12 @@ export default function ModuleAccessSection() {
   const createRole = useMutation({
     mutationFn: async (label: string) => {
       const res = await fetch('/api/settings/roles', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }) });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to create role');
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Failed to create role');
+      }
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Failed to create role');
       return json;
     },
     onSuccess: () => {
@@ -52,8 +56,12 @@ export default function ModuleAccessSection() {
   const deleteRole = useMutation({
     mutationFn: async (key: string) => {
       const res = await fetch(`/api/settings/roles/${encodeURIComponent(key)}`, { method: 'DELETE' });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to delete role');
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Failed to delete role');
+      }
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Failed to delete role');
       return json;
     },
     onSuccess: () => {
@@ -71,8 +79,12 @@ export default function ModuleAccessSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ hidden }),
       });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.success) throw new Error(json.error || 'Failed to update role');
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        throw new Error((j as { error?: string }).error || 'Failed to update role');
+      }
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Failed to update role');
       return json;
     },
     onSuccess: () => {

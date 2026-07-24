@@ -25,6 +25,7 @@ export default function ReasonDialog({ title, message, confirmLabel, tone = 'pri
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
       onClick={(e) => { if (e.target === backdropRef.current) onCancel(); }}
       onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- stacks above the job modals' custom overlays (z-60 over their z-50); a native <dialog>'s top-layer would escape that stacking contract — matches CreateJobModal's suppressed overlay rationale
       role="dialog"
       aria-modal="true"
       aria-label={title}

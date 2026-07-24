@@ -27,13 +27,16 @@ export default function RolePicker({ value, onChange, disabled }: RolePickerProp
     }
   };
 
+  const held = new Set(value);
+
   return (
     <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label="Roles">
       {/* Hidden built-ins stay visible on users who already hold them so the
           selection isn't silently unrepresentable. */}
-      {roles.filter((r) => !r.hidden || value.includes(r.key)).map((r) => {
+      {roles.flatMap((r) => {
+        if (r.hidden && !held.has(r.key)) return [];
         const role = r.key;
-        const selected = value.includes(role);
+        const selected = held.has(role);
         const lockedOn = selected && value.length === 1;
         return (
           <button

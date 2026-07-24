@@ -34,13 +34,11 @@ export async function GET(request: NextRequest) {
     if (!res.ok) throw new Error(`OneMap search failed (${res.status})`);
     const json = (await res.json()) as { results?: OneMapResult[] };
 
-    const data = (json.results ?? [])
-      .slice(0, 8)
-      .map((r) => ({
-        address: r.ADDRESS?.trim() ?? '',
-        postal: r.POSTAL && r.POSTAL !== 'NIL' ? r.POSTAL : '',
-      }))
-      .filter((r) => r.address);
+    const data = (json.results ?? []).slice(0, 8).flatMap((r) => {
+      const address = r.ADDRESS?.trim() ?? '';
+      if (!address) return [];
+      return [{ address, postal: r.POSTAL && r.POSTAL !== 'NIL' ? r.POSTAL : '' }];
+    });
 
     return NextResponse.json({ success: true, data });
   } catch (err) {
