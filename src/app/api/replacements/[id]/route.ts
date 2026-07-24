@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { db } from '@/server/db';
+import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { z } from 'zod';
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
@@ -48,29 +49,30 @@ export async function PATCH(
     if (parsed.data.status === 'ACTIVE') {
       updates.startsAt = new Date();
 
-      // Set replacement vehicle status to REPLACEMENT_OUT
-      await db.vehicleStatus.updateMany({
-        where: { vehicleId: existing.replacementVehicleId, isCurrent: true },
-        data: { isCurrent: false },
-      });
-      await db.vehicleStatus.create({
-        data: {
-          vehicleId: existing.replacementVehicleId,
-          code: 'REPLACEMENT_OUT',
-          source: 'REPLACEMENT_ASSIGNMENT',
-          isCurrent: true,
-          assignmentId: id,
-        },
+      // Replacement goes out — through the canonical mutation so the
+      // expire/create/event trio stays atomic and transition-validated
+      // (was a bare updateMany+create that bypassed both).
+      await changeVehicleStatus({
+        vehicleId: existing.replacementVehicleId,
+        newCode: 'REPLACEMENT_OUT',
+        source: 'REPLACEMENT_ASSIGNMENT',
+        actorUserId: user.userId,
+        assignmentId: id,
       });
     }
 
     if (parsed.data.status === 'ENDED') {
       updates.endsAt = new Date();
 
-      // Clear replacement vehicle status
-      await db.vehicleStatus.updateMany({
-        where: { vehicleId: existing.replacementVehicleId, isCurrent: true, code: 'REPLACEMENT_OUT' },
-        data: { isCurrent: false, expiresAt: new Date() },
+      // Replacement comes back — transition to AVAILABLE. The old bare
+      // updateMany cleared REPLACEMENT_OUT without creating a new current
+      // row, leaving the vehicle with NO current status.
+      await changeVehicleStatus({
+        vehicleId: existing.replacementVehicleId,
+        newCode: 'AVAILABLE',
+        source: 'REPLACEMENT_ASSIGNMENT',
+        actorUserId: user.userId,
+        assignmentId: id,
       });
     }
 

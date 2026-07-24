@@ -90,7 +90,7 @@ export default function UsersSection() {
     onSuccess: () => { setPinDone(true); queryClient.invalidateQueries({ queryKey: ['settings-users'] }); },
   });
 
-  const users = data?.data ?? [];
+  const users = useMemo(() => data?.data ?? [], [data]);
   const errorMsg = isError
     ? (error instanceof Error ? error.message : 'Failed to load users')
     : data?.error ?? null;

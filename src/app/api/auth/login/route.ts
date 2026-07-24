@@ -115,8 +115,9 @@ export async function POST(request: NextRequest) {
       .request()
       .input('id', sql.Int, user.id)
       .query('UPDATE users SET last_login_at = GETDATE() WHERE id = @id')
-      .catch(() => {
-        // Non-critical — don't fail login if update fails
+      .catch((err) => {
+        // Non-critical — don't fail login, but never swallow silently.
+        console.error('[auth login] last_login_at stamp failed:', err);
       });
 
     // Sign token — NEVER include password_hash

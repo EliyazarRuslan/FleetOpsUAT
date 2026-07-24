@@ -176,7 +176,7 @@ model WorkshopJob {
   mileageOut       Int?      @map("mileage_out")
   repairType       String    @default("SERVICING") @map("repair_type") @db.NVarChar(50)
   status           String    @default("CHECK_IN") @db.NVarChar(32)
-  quotationAmount  Float?    @map("quotation_amount")
+  quotationAmount  Decimal?  @map("quotation_amount") @db.Decimal(12, 2)
   quotationStatus  String?   @map("quotation_status") @db.NVarChar(32)
   quotationNotes   String?   @map("quotation_notes") @db.NVarChar(1000)
   estimatedReadyAt DateTime? @map("estimated_ready_at") @db.DateTime2
@@ -356,7 +356,7 @@ model Incentive {
   driverName String    @map("driver_name") @db.NVarChar(255)
   jobId      String?   @map("job_id") @db.NVarChar(100)
   jobType    String    @map("job_type") @db.NVarChar(50)
-  amount     Float     @default(0)
+  amount     Decimal   @default(0) @db.Decimal(12, 2)
   status     String    @default("PENDING") @db.NVarChar(32)
   earnedAt   DateTime  @default(now()) @map("earned_at") @db.DateTime2
   paidAt     DateTime? @map("paid_at") @db.DateTime2

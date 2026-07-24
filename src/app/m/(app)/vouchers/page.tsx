@@ -276,7 +276,6 @@ interface FilterItem {
 }
 
 function FilterRow({
-  label: _label,
   items,
   selected,
   onSelect,

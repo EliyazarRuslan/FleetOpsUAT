@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- operational CommonJS script (not part of the Next.js bundle) */
 /**
  * Generate a self-signed cert covering the hostnames we demo on.
  * Writes certs/fleetops.cert.pem and certs/fleetops.key.pem.

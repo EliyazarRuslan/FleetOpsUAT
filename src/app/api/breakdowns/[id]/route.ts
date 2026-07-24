@@ -118,9 +118,15 @@ export async function PATCH(
           }),
         ]);
       } else {
-        await db.vehicleStatus.updateMany({
-          where: { vehicleId: existing.vehicleId, isCurrent: true, code: 'BREAKDOWN' },
-          data: { isCurrent: false, expiresAt: new Date() },
+        // Resolved without workshop — back to AVAILABLE via the canonical
+        // mutation. The old bare updateMany cleared BREAKDOWN without a new
+        // current row, leaving the vehicle with NO current status.
+        await changeVehicleStatus({
+          vehicleId: existing.vehicleId,
+          newCode: 'AVAILABLE',
+          source: 'BREAKDOWN',
+          actorUserId: user.userId,
+          breakdownCaseId: id,
         });
 
         await db.vehicleEvent.create({

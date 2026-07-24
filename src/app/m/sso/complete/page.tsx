@@ -39,7 +39,6 @@ export default function SsoCompletePage() {
       // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- token arrives in the URL fragment, which only the client can read; session is applied to localStorage before redirecting, so a server redirect is impossible
       router.replace(next.startsWith('/m') ? next : '/m/assignments');
     } catch {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setError('Could not read sign-in result. Please try again.');
     }
   }, [setSession, router]);

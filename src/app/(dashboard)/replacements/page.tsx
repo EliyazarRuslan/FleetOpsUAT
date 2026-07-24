@@ -177,7 +177,7 @@ function toDateInputValue(v: string | null): string {
   return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
 }
 
-function EditCell({ value, field, id, onSave, disabled = false }: { value: string; field: string; id: string; onSave: (id: string, key: string, val: string) => void; disabled?: boolean }) {
+function EditCell({ value, field, id, onSave, disabled = false, variant = 'inline' }: { value: string; field: string; id: string; onSave: (id: string, key: string, val: string) => void; disabled?: boolean; variant?: 'inline' | 'box' }) {
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (editing) return <input .../>` branches the JSX
   const [editing, setEditing] = useState(false);
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop on edit-mode entry and Escape
@@ -188,7 +188,9 @@ function EditCell({ value, field, id, onSave, disabled = false }: { value: strin
       <span
         aria-label={`${field} (read-only)`}
         title={NO_EDIT_TITLE}
-        className="cursor-not-allowed rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left text-neutral-500"
+        className={variant === 'box'
+          ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500'
+          : 'cursor-not-allowed rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left text-neutral-500'}
       >
         {value || <span className="text-neutral-300">-</span>}
       </span>
@@ -204,14 +206,18 @@ function EditCell({ value, field, id, onSave, disabled = false }: { value: strin
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== value) onSave(id, field, draft); setEditing(false); }}
         onKeyDown={(e) => { if (e.key === 'Enter') { if (draft !== value) onSave(id, field, draft); setEditing(false); } if (e.key === 'Escape') { setDraft(value); setEditing(false); } }}
-        className="h-6 w-full rounded border border-neutral-300 bg-white px-1.5 text-xs focus:border-charcoal focus:outline-none"
+        className={variant === 'box'
+          ? 'min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs focus:border-charcoal focus:outline-none'
+          : 'h-6 w-full rounded border border-neutral-300 bg-white px-1.5 text-xs focus:border-charcoal focus:outline-none'}
       />
     );
   }
   return (
     <button
       type="button"
-      className="cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left bg-transparent border-0"
+      className={variant === 'box'
+        ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal'
+        : 'cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left bg-transparent border-0'}
       onClick={() => setEditing(true)}
       title="Click to edit"
     >
@@ -281,7 +287,7 @@ function PoolMoveActions({ v }: { v: ReplacementVehicle }) {
   );
 }
 
-function EditDate({ value, field, id, onSave, disabled = false }: { value: string | null; field: string; id: string; onSave: (id: string, key: string, val: string) => void; disabled?: boolean }) {
+function EditDate({ value, field, id, onSave, disabled = false, variant = 'inline' }: { value: string | null; field: string; id: string; onSave: (id: string, key: string, val: string) => void; disabled?: boolean; variant?: 'inline' | 'box' }) {
   const toISO = toDateInputValue;
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (editing) return <input type="date" .../>` branches the JSX
   const [editing, setEditing] = useState(false);
@@ -293,7 +299,9 @@ function EditDate({ value, field, id, onSave, disabled = false }: { value: strin
       <span
         aria-label={`${field} (read-only)`}
         title={NO_EDIT_TITLE}
-        className="cursor-not-allowed rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left text-neutral-500"
+        className={variant === 'box'
+          ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500'
+          : 'cursor-not-allowed rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left text-neutral-500'}
       >
         {value ? formatDate(value) : <span className="text-neutral-300">-</span>}
       </span>
@@ -310,14 +318,18 @@ function EditDate({ value, field, id, onSave, disabled = false }: { value: strin
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== toISO(value)) onSave(id, field, draft); setEditing(false); }}
         onKeyDown={(e) => { if (e.key === 'Enter') { if (draft !== toISO(value)) onSave(id, field, draft); setEditing(false); } if (e.key === 'Escape') { setDraft(toISO(value)); setEditing(false); } }}
-        className="h-6 w-full rounded border border-neutral-300 bg-white px-1.5 text-xs focus:border-charcoal focus:outline-none"
+        className={variant === 'box'
+          ? 'min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs focus:border-charcoal focus:outline-none'
+          : 'h-6 w-full rounded border border-neutral-300 bg-white px-1.5 text-xs focus:border-charcoal focus:outline-none'}
       />
     );
   }
   return (
     <button
       type="button"
-      className="cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left bg-transparent border-0"
+      className={variant === 'box'
+        ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal'
+        : 'cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left bg-transparent border-0'}
       onClick={() => { setDraft(toISO(value)); setEditing(true); }}
       title="Click to edit date"
     >
@@ -326,7 +338,7 @@ function EditDate({ value, field, id, onSave, disabled = false }: { value: strin
   );
 }
 
-function EditArea({ value, field, id, onSave, disabled = false }: { value: string; field: string; id: string; onSave: (id: string, key: string, val: string) => void; disabled?: boolean }) {
+function EditArea({ value, field, id, onSave, disabled = false, variant = 'inline' }: { value: string; field: string; id: string; onSave: (id: string, key: string, val: string) => void; disabled?: boolean; variant?: 'inline' | 'box' }) {
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (editing) return <textarea .../>` branches the JSX
   const [editing, setEditing] = useState(false);
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop on edit-mode entry and Escape
@@ -337,7 +349,9 @@ function EditArea({ value, field, id, onSave, disabled = false }: { value: strin
       <span
         aria-label={`${field} (read-only)`}
         title={NO_EDIT_TITLE}
-        className="block w-full cursor-not-allowed rounded px-1 -mx-1 text-xs text-neutral-500 whitespace-pre-wrap text-left"
+        className={variant === 'box'
+          ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-left text-xs text-neutral-500'
+          : 'block w-full cursor-not-allowed rounded px-1 -mx-1 text-xs text-neutral-500 whitespace-pre-wrap text-left'}
       >
         {value || <span className="text-neutral-300">-</span>}
       </span>
@@ -353,14 +367,18 @@ function EditArea({ value, field, id, onSave, disabled = false }: { value: strin
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => { if (draft !== value) onSave(id, field, draft); setEditing(false); }}
         onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }}
-        className="w-full rounded border border-neutral-300 bg-white px-2 py-1.5 text-xs focus:border-charcoal focus:outline-none min-h-[60px] resize-y"
+        className={variant === 'box'
+          ? 'w-full min-h-[3.25rem] resize-y rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs focus:border-charcoal focus:outline-none'
+          : 'w-full rounded border border-neutral-300 bg-white px-2 py-1.5 text-xs focus:border-charcoal focus:outline-none min-h-[60px] resize-y'}
       />
     );
   }
   return (
     <button
       type="button"
-      className="cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 text-xs text-neutral-700 whitespace-pre-wrap text-left bg-transparent border-0 w-full"
+      className={variant === 'box'
+        ? 'interactive block min-h-[3.25rem] w-full whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-charcoal'
+        : 'cursor-pointer hover:bg-neutral-100 rounded px-1 -mx-1 text-xs text-neutral-700 whitespace-pre-wrap text-left bg-transparent border-0 w-full'}
       onClick={() => setEditing(true)}
       title="Click to edit"
     >
@@ -421,7 +439,7 @@ function ExpandedDetail({ v, onSave, onSwap, canEdit }: { v: ReplacementVehicle;
       <div className="mb-4 p-3 rounded-lg bg-neutral-50 border border-neutral-100">
         <span className="label-section text-neutral-400">Remarks</span>
         <div className="mt-1">
-          <EditArea value={s(v.remarks)} field="remarks" id={v.id} onSave={onSave} disabled={!canEdit('remarks')} />
+          <EditArea value={s(v.remarks)} field="remarks" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('remarks')} />
         </div>
       </div>
 
@@ -432,22 +450,22 @@ function ExpandedDetail({ v, onSave, onSwap, canEdit }: { v: ReplacementVehicle;
         <FieldRow label="OBU Unit"><span className="text-xs">{s(v.obuUnit) || '—'}</span></FieldRow>
         <FieldRow label="Colour"><span className="text-xs">{s(v.colour) || '—'}</span></FieldRow>
         <FieldRow label="VEP Install"><span className="text-xs">{s(v.vepInstall) || '—'}</span></FieldRow>
-        <FieldRow label="Date Out"><EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={onSave} disabled={!canEdit('dateOut')} /></FieldRow>
+        <FieldRow label="Date Out"><EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('dateOut')} /></FieldRow>
         <FieldRow label="Days Out">
           {v.daysOut != null ? (
             <span className={`text-xs font-semibold ${v.daysOut >= 7 ? 'text-red-600' : v.daysOut >= 3 ? 'text-amber-600' : ''}`}>{v.daysOut} days</span>
           ) : <span className="text-xs">-</span>}
         </FieldRow>
         <FieldRow label="Return Date"><span className="text-xs">{v.dateReadyToReturn ? formatDate(v.dateReadyToReturn) : '—'}</span></FieldRow>
-        <FieldRow label="Car Park"><EditCell value={s(v.carParkLocation)} field="carParkLocation" id={v.id} onSave={onSave} disabled={!canEdit('carParkLocation')} /></FieldRow>
-        <FieldRow label="Car Park (Driver)"><EditCell value={s(v.carParkDriver)} field="carParkDriver" id={v.id} onSave={onSave} disabled={!canEdit('carParkDriver')} /></FieldRow>
-        <FieldRow label="In-Car Camera"><EditCell value={s(v.inCarCamera)} field="inCarCamera" id={v.id} onSave={onSave} disabled={!canEdit('inCarCamera')} /></FieldRow>
-        <FieldRow label="Ownership"><EditCell value={s(v.ownership)} field="ownership" id={v.id} onSave={onSave} disabled={!canEdit('ownership')} /></FieldRow>
-        <FieldRow label="Mileage"><EditCell value={s(v.mileage)} field="mileage" id={v.id} onSave={onSave} disabled={!canEdit('mileage')} /></FieldRow>
-        <FieldRow label="Location"><EditCell value={s(v.location)} field="location" id={v.id} onSave={onSave} disabled={!canEdit('location')} /></FieldRow>
-        <FieldRow label="Customer"><EditCell value={s(v.customer)} field="customer" id={v.id} onSave={onSave} disabled={!canEdit('customer')} /></FieldRow>
-        <FieldRow label="LE"><EditCell value={s(v.le)} field="le" id={v.id} onSave={onSave} disabled={!canEdit('le')} /></FieldRow>
-        <FieldRow label="New Remarks"><EditCell value={s(v.newRemarks)} field="newRemarks" id={v.id} onSave={onSave} disabled={!canEdit('newRemarks')} /></FieldRow>
+        <FieldRow label="Car Park"><EditCell value={s(v.carParkLocation)} field="carParkLocation" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('carParkLocation')} /></FieldRow>
+        <FieldRow label="Car Park (Driver)"><EditCell value={s(v.carParkDriver)} field="carParkDriver" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('carParkDriver')} /></FieldRow>
+        <FieldRow label="In-Car Camera"><EditCell value={s(v.inCarCamera)} field="inCarCamera" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('inCarCamera')} /></FieldRow>
+        <FieldRow label="Ownership"><EditCell value={s(v.ownership)} field="ownership" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('ownership')} /></FieldRow>
+        <FieldRow label="Mileage"><EditCell value={s(v.mileage)} field="mileage" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('mileage')} /></FieldRow>
+        <FieldRow label="Location"><EditCell value={s(v.location)} field="location" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('location')} /></FieldRow>
+        <FieldRow label="Customer"><EditCell value={s(v.customer)} field="customer" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('customer')} /></FieldRow>
+        <FieldRow label="LE"><EditCell value={s(v.le)} field="le" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('le')} /></FieldRow>
+        <FieldRow label="New Remarks"><EditCell value={s(v.newRemarks)} field="newRemarks" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('newRemarks')} /></FieldRow>
       </div>
 
       {/* Replacement / Rental details */}
@@ -472,13 +490,13 @@ function ExpandedDetail({ v, onSave, onSwap, canEdit }: { v: ReplacementVehicle;
           </span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3 mt-2">
-          <FieldRow label="Reason"><EditCell value={s(v.replacementReason)} field="replacementReason" id={v.id} onSave={onSave} disabled={!canEdit('replacementReason')} /></FieldRow>
+          <FieldRow label="Reason"><EditCell value={s(v.replacementReason)} field="replacementReason" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('replacementReason')} /></FieldRow>
           <FieldRow label="Reservation Date"><span className="text-xs">{v.reservationDate ? formatDate(v.reservationDate) : '—'}</span></FieldRow>
-          <FieldRow label="Test Drive Date"><EditDate value={v.testDriveDate} field="testDriveDate" id={v.id} onSave={onSave} disabled={!canEdit('testDriveDate')} /></FieldRow>
+          <FieldRow label="Test Drive Date"><EditDate value={v.testDriveDate} field="testDriveDate" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('testDriveDate')} /></FieldRow>
           <FieldRow label="Roll-out Date"><span className="text-xs">{v.rollOutDate ? formatDate(v.rollOutDate) : '—'}</span></FieldRow>
           <FieldRow label="Wash"><WashVehicleCheckbox vehicleNumber={v.vehicle} /></FieldRow>
-          <FieldRow label="Rental (Short Term)"><EditCell value={s(v.rentalPeriodSt)} field="rentalPeriodSt" id={v.id} onSave={onSave} disabled={!canEdit('rentalPeriodSt')} /></FieldRow>
-          <FieldRow label="Rental (Long Term)"><EditCell value={s(v.rentalPeriodLt)} field="rentalPeriodLt" id={v.id} onSave={onSave} disabled={!canEdit('rentalPeriodLt')} /></FieldRow>
+          <FieldRow label="Rental (Short Term)"><EditCell value={s(v.rentalPeriodSt)} field="rentalPeriodSt" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('rentalPeriodSt')} /></FieldRow>
+          <FieldRow label="Rental (Long Term)"><EditCell value={s(v.rentalPeriodLt)} field="rentalPeriodLt" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('rentalPeriodLt')} /></FieldRow>
         </div>
       </div>
     </div>

@@ -71,7 +71,7 @@ must keep both consistent. See `docs/fleet-cascade-map.md`.
 ```bash
 npm run lint            # eslint — must be 0 errors
 npx tsc --noEmit        # typecheck
-npm test                # vitest (currently 127 pass / 1 skipped)
+npm test                # vitest (run it for the live count - totals drift; don't hardcode here)
 npm run build           # production build with placeholder env (CI gate)
 ```
 

@@ -39,7 +39,7 @@ async function loadData() {
     // and breakdownCases.length respectively — no separate count queries needed.
     const [
       replacementCounts,
-      pendingQcCount,
+      , // pending QC count — queried for future card, not consumed yet
       todaysJobs,
       breakdownCases,
       exceptionGroups,

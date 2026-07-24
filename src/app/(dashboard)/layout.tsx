@@ -34,7 +34,27 @@ export default function DashboardLayout({
 
   // react-doctor-disable-next-line react-doctor/no-fetch-in-effect -- auth gate runs before QueryProvider mounts; cannot use useQuery here
   // react-doctor-disable-next-line react-doctor/nextjs-no-client-fetch-for-server-data -- session cookie + must-change-password redirect requires client-side runtime, not a server component
+  // The dashboard is a fixed-viewport shell — all scrolling happens inside
+  // <main>, never the document. Lock body scroll while mounted so stray
+  // body-level portals (Radix aria announcers, toasts) can't stretch the
+  // page and create a phantom document scrollbar. Restored on unmount so
+  // login / mobile-web / public routes keep normal document scroll.
   useEffect(() => {
+    // Lock BOTH html and body — body overflow propagates to the viewport via
+    // <html>, so hiding body alone still lets a tall body-level portal scroll
+    // the document. Restored on unmount for login / mobile / public routes.
+    const html = document.documentElement;
+    const prevHtml = html.style.overflow;
+    const prevBody = document.body.style.overflow;
+    html.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    return () => { html.style.overflow = prevHtml; document.body.style.overflow = prevBody; };
+  }, []);
+
+  // Client-side auth gate: the session cookie is read client-side and drives a
+  // router.push redirect, which a server component can't do — so the
+  // /api/auth/me probe must run in this effect.
+  useEffect(() => { // react-doctor-disable-line react-doctor/no-fetch-in-effect react-doctor/nextjs-no-client-fetch-for-server-data
     // react-doctor-disable-next-line react-doctor/no-promise-then-side-effect-in-effect-without-catch -- chain ends in .catch(() => router.push('/login')) which handles the rejection; .finally always resets loading
     fetch('/api/auth/me')
       .then((res) => {

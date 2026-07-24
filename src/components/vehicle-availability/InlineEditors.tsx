@@ -126,7 +126,8 @@ export function EditCell({
   onSave,
   className = '',
   disabled = false,
-}: EditorProps & { field: AvailabilityEditableField; value: string | null; className?: string; disabled?: boolean }) {
+  variant = 'inline',
+}: EditorProps & { field: AvailabilityEditableField; value: string | null; className?: string; disabled?: boolean; variant?: 'inline' | 'box' }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const current = value?.trim() ?? '';
@@ -141,7 +142,9 @@ export function EditCell({
       <span
         aria-label={`${field} (read-only)`}
         title="Your role has no edit permission for this field"
-        className={`-mx-1 inline-block min-w-[1.5rem] cursor-not-allowed rounded px-1 py-0.5 text-left text-neutral-500 ${className}`}
+        className={variant === 'box'
+          ? `flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500 ${className}`
+          : `-mx-1 inline-block min-w-[1.5rem] cursor-not-allowed rounded px-1 py-0.5 text-left text-neutral-500 ${className}`}
       >
         {current || <span className="text-neutral-300">—</span>}
       </span>
@@ -157,7 +160,9 @@ export function EditCell({
           setDraft(current);
           setEditing(true);
         }}
-        className={`interactive -mx-1 inline-block min-w-[1.5rem] rounded px-1 py-0.5 text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
+        className={variant === 'box'
+          ? `interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal ${className}`
+          : `interactive -mx-1 inline-block min-w-[1.5rem] rounded px-1 py-0.5 text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
         aria-label={`Edit ${field}`}
         title="Click to edit"
       >
@@ -195,7 +200,8 @@ export function EditDate({
   display,
   className = '',
   disabled = false,
-}: EditorProps & { field: AvailabilityEditableField; value: string | null; display: string; className?: string; disabled?: boolean }) {
+  variant = 'inline',
+}: EditorProps & { field: AvailabilityEditableField; value: string | null; display: string; className?: string; disabled?: boolean; variant?: 'inline' | 'box' }) {
   const [editing, setEditing] = useState(false);
   const current = value?.trim() ?? '';
   const iso = /^\d{4}-\d{2}-\d{2}/.test(current) ? current.slice(0, 10) : '';
@@ -205,7 +211,9 @@ export function EditDate({
       <span
         aria-label={`${field} (read-only)`}
         title="Your role has no edit permission for this field"
-        className={`-mx-1 inline-block min-w-[1.5rem] cursor-not-allowed whitespace-nowrap rounded px-1 py-0.5 text-left text-neutral-500 ${className}`}
+        className={variant === 'box'
+          ? `flex min-h-8 w-full cursor-not-allowed items-center whitespace-nowrap rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500 ${className}`
+          : `-mx-1 inline-block min-w-[1.5rem] cursor-not-allowed whitespace-nowrap rounded px-1 py-0.5 text-left text-neutral-500 ${className}`}
       >
         {display !== '—' ? display : <span className="text-neutral-300">—</span>}
       </span>
@@ -220,7 +228,9 @@ export function EditDate({
           e.stopPropagation();
           setEditing(true);
         }}
-        className={`interactive -mx-1 inline-block min-w-[1.5rem] whitespace-nowrap rounded px-1 py-0.5 text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
+        className={variant === 'box'
+          ? `interactive flex min-h-8 w-full cursor-pointer items-center whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal ${className}`
+          : `interactive -mx-1 inline-block min-w-[1.5rem] whitespace-nowrap rounded px-1 py-0.5 text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
         aria-label={`Edit ${field}`}
         title="Click to edit date"
       >
@@ -259,7 +269,7 @@ export function EditDate({
 }
 
 /** Multi-line remarks editor (matches the fleet-listing EditArea idiom). */
-export function RemarksArea({ row, value, onSave, disabled = false }: EditorProps & { value: string | null; disabled?: boolean }) {
+export function RemarksArea({ row, value, onSave, disabled = false, variant = 'inline' }: EditorProps & { value: string | null; disabled?: boolean; variant?: 'inline' | 'box' }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const current = value ?? '';
@@ -274,7 +284,9 @@ export function RemarksArea({ row, value, onSave, disabled = false }: EditorProp
       <span
         aria-label="remarks (read-only)"
         title="Your role has no edit permission for this field"
-        className="block min-h-[1.2rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded px-1 py-0.5 text-left text-xs text-neutral-500"
+        className={variant === 'box'
+          ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-left text-xs text-neutral-500'
+          : 'block min-h-[1.2rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded px-1 py-0.5 text-left text-xs text-neutral-500'}
       >
         {current || <span className="italic text-neutral-300">-</span>}
       </span>
@@ -290,7 +302,9 @@ export function RemarksArea({ row, value, onSave, disabled = false }: EditorProp
           setDraft(current);
           setEditing(true);
         }}
-        className="interactive min-h-[1.2rem] w-full whitespace-pre-wrap break-words rounded px-1 py-0.5 text-left text-xs text-neutral-700 transition-colors hover:bg-amber-50 hover:text-amber-900 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        className={variant === 'box'
+          ? 'interactive block min-h-[3.25rem] w-full whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-charcoal'
+          : 'interactive min-h-[1.2rem] w-full whitespace-pre-wrap break-words rounded px-1 py-0.5 text-left text-xs text-neutral-700 transition-colors hover:bg-amber-50 hover:text-amber-900 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400'}
         aria-label="Edit remarks"
         title="Click to edit remarks"
       >

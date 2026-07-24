@@ -129,10 +129,15 @@ describe('PATCH /api/breakdowns/[id]', () => {
     expect(res.status).toBe(400);
   });
 
-  it('200 status RESOLVED without sendToWorkshop clears breakdown status, no workshop job', async () => {
+  it('200 status RESOLVED without sendToWorkshop transitions back to AVAILABLE, no workshop job', async () => {
     const res = await PATCH(patchReq({ status: 'RESOLVED' }), { params });
     expect(res.status).toBe(200);
-    expect(m.vehicleStatusUpdateMany).toHaveBeenCalled();
+    // Canonical mutation, not a bare updateMany — the old path cleared
+    // BREAKDOWN without creating a new current row (zero-status bug).
+    expect(m.changeVehicleStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ newCode: 'AVAILABLE', source: 'BREAKDOWN' }),
+    );
+    expect(m.vehicleStatusUpdateMany).not.toHaveBeenCalled();
     expect(m.workshopCreate).not.toHaveBeenCalled();
     expect(m.vehicleEventCreate).toHaveBeenCalledWith(
       expect.objectContaining({

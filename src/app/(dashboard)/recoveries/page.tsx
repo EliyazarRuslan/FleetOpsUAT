@@ -57,11 +57,6 @@ interface BreakdownCase {
   } | null;
 }
 
-const RECOVERY_ACTIONS: Record<string, { value: string; label: string }[]> = {
-  DISPATCHED: [{ value: 'ONSITE', label: 'Arrived Onsite' }],
-  ONSITE: [{ value: 'RECOVERED', label: 'Vehicle Recovered' }],
-};
-
 function timeAgo(minutes: number): string {
   if (minutes < 60) return `${minutes}m ago`;
   const h = Math.floor(minutes / 60);
@@ -390,8 +385,7 @@ export default function RecoveriesPage() {
                           className="block size-20 overflow-hidden rounded-lg border border-neutral-200 hover:ring-2 hover:ring-primary"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element -- user-uploaded evidence served from /public/uploads; next/image adds no value for thumbnails */}
-                          {/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- user-uploaded evidence thumbnail from /public/uploads; fixed-size, no responsive srcset needed */}
-                          <img src={p.url} alt="Mobile evidence" className="size-full object-cover" loading="lazy" />
+                          <img src={p.url} alt="Mobile evidence" className="size-full object-cover" loading="lazy" /> {/* react-doctor-disable-line react-doctor/nextjs-no-img-element -- user-uploaded evidence thumbnail from /public/uploads; fixed-size, no responsive srcset needed */}
                         </a>
                       ))}
                     </div>
@@ -431,8 +425,7 @@ export default function RecoveriesPage() {
                         className="block size-9 overflow-hidden rounded border border-neutral-200 hover:ring-2 hover:ring-primary"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element -- evidence thumbnail served from /public/uploads */}
-                        {/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- user-uploaded evidence thumbnail from /public/uploads; fixed-size, no responsive srcset needed */}
-                        <img src={p.url} alt="Mobile evidence" className="size-full object-cover" loading="lazy" />
+                        <img src={p.url} alt="Mobile evidence" className="size-full object-cover" loading="lazy" /> {/* react-doctor-disable-line react-doctor/nextjs-no-img-element -- user-uploaded evidence thumbnail from /public/uploads; fixed-size, no responsive srcset needed */}
                       </a>
                     ))}
                     {c.mobilePhotos.length > 4 && (
