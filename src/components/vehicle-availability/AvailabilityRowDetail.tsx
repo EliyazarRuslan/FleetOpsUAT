@@ -153,7 +153,7 @@ export default function AvailabilityRowDetail({ row, onSave, categoryOptions = N
                 <h4 className="text-xs font-semibold text-charcoal">Remarks</h4>
               </div>
               <div className="px-4 py-3">
-                <RemarksArea row={row} value={row.remarks} onSave={onSave} disabled={!canEdit('remarks')} />
+                <RemarksArea row={row} value={row.remarks} onSave={onSave} disabled={!canEdit('remarks')} variant="box" />
               </div>
             </div>
           ) : (

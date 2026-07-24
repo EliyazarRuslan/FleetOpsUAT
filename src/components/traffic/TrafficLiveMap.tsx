@@ -156,7 +156,20 @@ export default function TrafficLiveMap() {
 
   // Congested links drawn last (on top); smooth roads thin, jams thick.
   const sortedBands = useMemo(
-    () => (data?.speedBands ?? []).slice().sort((a, b) => b.band - a.band),
+    () => {
+      // LTA DataMall repeats segments (same road + coords, e.g. one per
+      // direction/lane) — dedupe on the composite the render keys use, else
+      // React throws duplicate-key errors and may drop polylines.
+      const seen = new Set<string>();
+      return (data?.speedBands ?? [])
+        .filter((b) => {
+          const k = `${b.roadName}-${b.startLat}-${b.startLon}-${b.endLat}-${b.endLon}`;
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        })
+        .sort((a, b) => b.band - a.band);
+    },
     [data?.speedBands],
   );
 
@@ -236,8 +249,8 @@ export default function TrafficLiveMap() {
             />
           ))}
 
-          {layers.incidents && (data?.incidents ?? []).map((inc) => (
-            <Marker key={`inc-${inc.latitude}-${inc.longitude}-${inc.type}`} position={[inc.latitude, inc.longitude]} icon={incidentIcon(inc.type)}>
+          {layers.incidents && (data?.incidents ?? []).map((inc, i) => (
+            <Marker key={`inc-${inc.latitude}-${inc.longitude}-${inc.type}-${i}`} position={[inc.latitude, inc.longitude]} icon={incidentIcon(inc.type)}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only feed refetched whole; two incidents can share spot+type, index disambiguates */}
               <Popup>
                 <p className="text-xs font-bold">{inc.type}</p>
                 <p className="text-xs">{inc.message}</p>
