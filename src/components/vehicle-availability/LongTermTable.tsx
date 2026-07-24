@@ -58,13 +58,18 @@ function SortableTh({
   );
 }
 
+/** Stable default so callers without gating don't churn the prop identity. */
+const ALWAYS_EDITABLE = (): boolean => true;
+
 interface LongTermTableProps {
   rows: AvailabilityRow[];
   /** When provided, status/remarks become inline-editable (staged). */
   onSave?: AvailabilitySave;
+  /** Field-level edit grant check; when a field returns false its editor is greyed + disabled. */
+  canEdit?: (field: string) => boolean;
 }
 
-export default function LongTermTable({ rows, onSave }: LongTermTableProps) {
+export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE }: LongTermTableProps) {
   const [sort, setSort] = useState<SortState | null>(null);
   const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -157,21 +162,21 @@ export default function LongTermTable({ rows, onSave }: LongTermTableProps) {
                 </td>
                 <td className="hidden truncate px-3 py-2.5 text-neutral-600 xl:table-cell">{displayText(r.colour)}</td>
                 <td className="max-w-[220px] truncate px-3 py-2.5 text-neutral-600" title={r.company ?? undefined}>
-                  {onSave ? <EditCell row={r} field="company" value={r.company} onSave={onSave} /> : displayText(r.company)}
+                  {onSave ? <EditCell row={r} field="company" value={r.company} onSave={onSave} disabled={!canEdit('company')} /> : displayText(r.company)}
                 </td>
                 <td className="hidden truncate px-3 py-2.5 text-xs uppercase text-neutral-600 lg:table-cell">
-                  {onSave ? <EditCell row={r} field="sales" value={r.sales} onSave={onSave} /> : displayText(r.sales)}
+                  {onSave ? <EditCell row={r} field="sales" value={r.sales} onSave={onSave} disabled={!canEdit('sales')} /> : displayText(r.sales)}
                 </td>
                 <td className="hidden px-3 py-2.5 text-neutral-600 xl:table-cell">
                   {onSave ? (
-                    <EditDate row={r} field="ordDate" value={r.ordDate} display={displayDate(r.ordDate)} onSave={onSave} />
+                    <EditDate row={r} field="ordDate" value={r.ordDate} display={displayDate(r.ordDate)} onSave={onSave} disabled={!canEdit('ordDate')} />
                   ) : (
                     displayDate(r.ordDate)
                   )}
                 </td>
                 <td className="px-3 py-2.5 text-neutral-600">
                   {onSave ? (
-                    <EditDate row={r} field="dateOut" value={r.dateOut} display={displayDate(r.dateOut)} onSave={onSave} />
+                    <EditDate row={r} field="dateOut" value={r.dateOut} display={displayDate(r.dateOut)} onSave={onSave} disabled={!canEdit('dateOut')} />
                   ) : (
                     displayDate(r.dateOut)
                   )}
@@ -185,6 +190,7 @@ export default function LongTermTable({ rows, onSave }: LongTermTableProps) {
                       display={displayDate(r.contractEndDate)}
                       onSave={onSave}
                       className={contractEndClass(r.contractEndDate)}
+                      disabled={!canEdit('contractEndDate')}
                     />
                   ) : (
                     displayDate(r.contractEndDate)
@@ -192,7 +198,7 @@ export default function LongTermTable({ rows, onSave }: LongTermTableProps) {
                 </td>
                 <td className="px-3 py-2.5">
                   {onSave ? (
-                    <StatusSelect row={r} value={r.status} onSave={onSave} />
+                    <StatusSelect row={r} value={r.status} onSave={onSave} disabled={!canEdit('status')} />
                   ) : r.status?.trim() ? (
                     <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
                       {r.status}
@@ -203,7 +209,7 @@ export default function LongTermTable({ rows, onSave }: LongTermTableProps) {
                 </td>
                 {onSave && (
                   <td className="hidden max-w-[220px] px-3 py-2.5 xl:table-cell">
-                    <RemarksArea row={r} value={r.remarks} onSave={onSave} />
+                    <RemarksArea row={r} value={r.remarks} onSave={onSave} disabled={!canEdit('remarks')} />
                   </td>
                 )}
                 <td className="hidden truncate px-3 py-2.5 font-mono text-neutral-500 lg:table-cell">
@@ -213,7 +219,7 @@ export default function LongTermTable({ rows, onSave }: LongTermTableProps) {
               {expandedId === r.id && (
                 <tr>
                   <td colSpan={colSpan} className="p-0" onClick={(e) => e.stopPropagation()}>
-                    <AvailabilityRowDetail row={r} onSave={onSave} categoryOptions={categoryOptions} />
+                    <AvailabilityRowDetail row={r} onSave={onSave} categoryOptions={categoryOptions} canEdit={canEdit} />
                   </td>
                 </tr>
               )}
@@ -247,7 +253,7 @@ export default function LongTermTable({ rows, onSave }: LongTermTableProps) {
                 <span className={contractEndClass(r.contractEndDate)}>{displayDate(r.contractEndDate)}</span>
               </span>
             </button>
-            {expandedId === r.id && <AvailabilityRowDetail row={r} onSave={onSave} categoryOptions={categoryOptions} />}
+            {expandedId === r.id && <AvailabilityRowDetail row={r} onSave={onSave} categoryOptions={categoryOptions} canEdit={canEdit} />}
           </div>
         ))}
       </div>

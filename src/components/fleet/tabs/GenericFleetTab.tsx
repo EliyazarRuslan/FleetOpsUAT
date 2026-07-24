@@ -11,6 +11,7 @@ import SaveBar from '@/components/ui/SaveBar';
 import { toISODate } from '@/lib/dateField';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
+import { useEditableFields } from '@/hooks/useEditableFields';
 
 export interface CreateFieldDef {
   key: string;
@@ -34,6 +35,8 @@ interface ColumnDef {
 interface GenericFleetTabProps {
   apiUrl: string;
   queryKey: string;
+  /** Permission module for field-level edit grants (RBAC deny-by-default). */
+  module: string;
   columns: ColumnDef[];
   emptyTitle?: string;
   emptyDescription?: string;
@@ -111,11 +114,13 @@ function EditableCell({
   column,
   rowId,
   onSave,
+  disabled = false,
 }: {
   value: unknown;
   column: ColumnDef;
   rowId: string;
   onSave: (id: string, key: string, val: string) => void;
+  disabled?: boolean;
 }) {
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
   const [editing, setEditing] = useState(false);
@@ -134,6 +139,19 @@ function EditableCell({
     setDraft(String(value ?? ''));
     setEditing(false);
   }, [value]);
+
+  if (disabled) {
+    const display = column.format ? column.format(value) : String(value ?? '');
+    return (
+      <span
+        aria-label={`${column.label} (read-only)`}
+        title="Your role has no edit permission for this field"
+        className="cursor-not-allowed rounded px-1 -mx-1 min-w-[2rem] inline-block text-left text-neutral-500"
+      >
+        {display || <span className="text-neutral-300 italic">-</span>}
+      </span>
+    );
+  }
 
   if (!editing) {
     const display = column.format ? column.format(value) : String(value ?? '');
@@ -219,10 +237,12 @@ function MobileCard({
   item,
   columns,
   onSave,
+  canEdit,
 }: {
   item: Record<string, unknown>;
   columns: ColumnDef[];
   onSave?: (id: string, key: string, val: string) => void;
+  canEdit: (field: string) => boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -280,7 +300,7 @@ function MobileCard({
                     <span className="ml-0.5 text-amber-500" title="Editable">*</span>
                   </span>
                   <div className="flex-1 min-w-0">
-                    <EditableCell value={val} column={col} rowId={String(item.id)} onSave={onSave} />
+                    <EditableCell value={val} column={col} rowId={String(item.id)} onSave={onSave} disabled={!canEdit(col.key)} />
                   </div>
                 </div>
               );
@@ -310,7 +330,9 @@ function MobileCard({
 }
 
 // ── Main Component ───────────────────────────────────────────────────
-export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle, emptyDescription, createFields, createTitle }: GenericFleetTabProps) {
+export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emptyTitle, emptyDescription, createFields, createTitle }: GenericFleetTabProps) {
+  const editableFields = useEditableFields(module);
+  const canEdit = (f: string) => editableFields === null || editableFields.has(f);
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState('');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
@@ -499,6 +521,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
                           column={col}
                           rowId={String(item.id)}
                           onSave={handleSave}
+                          disabled={!canEdit(col.key)}
                         />
                       </td>
                     );
@@ -530,7 +553,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, columns, emptyTitle,
       {/* Mobile cards */}
       <div className="md:hidden divide-y divide-neutral-100">
         {items.map((item, i) => (
-          <MobileCard key={String(item.id ?? i)} item={item} columns={columns} onSave={item.id ? handleSave : undefined} />
+          <MobileCard key={String(item.id ?? i)} item={item} columns={columns} onSave={item.id ? handleSave : undefined} canEdit={canEdit} />
         ))}
       </div>
 

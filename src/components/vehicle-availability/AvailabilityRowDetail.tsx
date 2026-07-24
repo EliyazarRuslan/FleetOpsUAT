@@ -55,13 +55,16 @@ interface AvailabilityRowDetailProps {
   onSave?: AvailabilitySave;
   /** Category choices for reassignment (section names of the active tab). */
   categoryOptions?: string[];
+  /** Field-level edit grant check; when a field returns false its editor is greyed + disabled. */
+  canEdit?: (field: string) => boolean;
 }
 
 // Stable default so the memoized children below don't see a new [] each render.
 const NO_OPTIONS: string[] = [];
+const ALWAYS_EDITABLE = (): boolean => true;
 
 /** Expanded detail — renders plain divs (no table assumptions) so mobile can reuse it. */
-export default function AvailabilityRowDetail({ row, onSave, categoryOptions = NO_OPTIONS }: AvailabilityRowDetailProps) {
+export default function AvailabilityRowDetail({ row, onSave, categoryOptions = NO_OPTIONS, canEdit = ALWAYS_EDITABLE }: AvailabilityRowDetailProps) {
   return (
     <div className="border-b-2 border-t border-neutral-200 bg-white px-6 py-5">
       <div className="mb-5 flex flex-wrap items-center gap-3 border-b border-neutral-100 pb-4">
@@ -77,11 +80,11 @@ export default function AvailabilityRowDetail({ row, onSave, categoryOptions = N
           {onSave && (
             <span className="flex items-center gap-1.5">
               <span className="label-th text-neutral-400">Category</span>
-              <CategorySelect row={row} value={row.category} options={categoryOptions} onSave={onSave} />
+              <CategorySelect row={row} value={row.category} options={categoryOptions} onSave={onSave} disabled={!canEdit('category')} />
             </span>
           )}
           {onSave ? (
-            <StatusSelect row={row} value={row.status} onSave={onSave} />
+            <StatusSelect row={row} value={row.status} onSave={onSave} disabled={!canEdit('status')} />
           ) : (
             row.status && (
               <StatusBadge tone={availabilityStatusTone(row.status)} size="sm">
@@ -106,7 +109,7 @@ export default function AvailabilityRowDetail({ row, onSave, categoryOptions = N
                 label: 'Mileage',
                 value: row.mileage,
                 editor: onSave ? (
-                  <TextInput row={row} field="mileage" value={row.mileage} onSave={onSave} ariaLabel="Edit mileage" />
+                  <TextInput row={row} field="mileage" value={row.mileage} onSave={onSave} ariaLabel="Edit mileage" disabled={!canEdit('mileage')} />
                 ) : undefined,
               },
               { label: 'Ownership', value: row.ownership },
@@ -150,7 +153,7 @@ export default function AvailabilityRowDetail({ row, onSave, categoryOptions = N
                 <h4 className="text-xs font-semibold text-charcoal">Remarks</h4>
               </div>
               <div className="px-4 py-3">
-                <RemarksArea row={row} value={row.remarks} onSave={onSave} />
+                <RemarksArea row={row} value={row.remarks} onSave={onSave} disabled={!canEdit('remarks')} />
               </div>
             </div>
           ) : (

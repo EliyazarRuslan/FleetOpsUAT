@@ -65,9 +65,9 @@ function daysOutCell(r: AvailabilityRow): ReactNode {
   return <span className={daysOutClass(r.daysOut)}>{r.daysOut}</span>;
 }
 
-function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined): Column[] {
+function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, canEdit: (field: string) => boolean): Column[] {
   const statusCell = (r: AvailabilityRow): ReactNode => {
-    if (onSave) return <StatusSelect row={r} value={r.status} onSave={onSave} />;
+    if (onSave) return <StatusSelect row={r} value={r.status} onSave={onSave} disabled={!canEdit('status')} />;
     if (!r.status?.trim()) return '—';
     return (
       <StatusBadge tone={availabilityStatusTone(r.status)} size="sm">
@@ -78,18 +78,18 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined): C
 
   const textCell = (field: 'customer' | 'daysOut' | 'dateReadyToReturn' | 'location' | 'vepInstall' | 'mileage', extra = '') =>
     function TextEditableCell(r: AvailabilityRow): ReactNode {
-      if (onSave) return <EditCell row={r} field={field} value={r[field]} onSave={onSave} className={extra} />;
+      if (onSave) return <EditCell row={r} field={field} value={r[field]} onSave={onSave} className={extra} disabled={!canEdit(field)} />;
       return field === 'daysOut' ? daysOutCell(r) : displayText(r[field]);
     };
 
   const dateCell = (field: 'dateOut' | 'ordDate' | 'contractEndDate') =>
     function DateEditableCell(r: AvailabilityRow): ReactNode {
-      if (onSave) return <EditDate row={r} field={field} value={r[field]} display={displayDate(r[field])} onSave={onSave} />;
+      if (onSave) return <EditDate row={r} field={field} value={r[field]} display={displayDate(r[field])} onSave={onSave} disabled={!canEdit(field)} />;
       return displayDate(r[field]);
     };
 
   const daysOutEditable = (r: AvailabilityRow): ReactNode =>
-    onSave ? <EditCell row={r} field="daysOut" value={r.daysOut} onSave={onSave} className={daysOutClass(r.daysOut)} /> : daysOutCell(r);
+    onSave ? <EditCell row={r} field="daysOut" value={r.daysOut} onSave={onSave} className={daysOutClass(r.daysOut)} disabled={!canEdit('daysOut')} /> : daysOutCell(r);
 
   if (variant === 'available') {
     return [
@@ -100,7 +100,7 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined): C
       {
         key: 'remarks',
         label: 'Remarks',
-        render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} /> : displayText(r.remarks)),
+        render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} disabled={!canEdit('remarks')} /> : displayText(r.remarks)),
       },
       { key: 'dateOut', label: 'Date Out', className: 'w-24', sortField: 'dateOut', render: dateCell('dateOut') },
       { key: 'daysOut', label: 'Days Out', className: 'w-16', sortField: 'daysOut', render: daysOutEditable },
@@ -129,7 +129,7 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined): C
       {
         key: 'remarks',
         label: 'Remarks',
-        render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} /> : displayText(r.remarks)),
+        render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} disabled={!canEdit('remarks')} /> : displayText(r.remarks)),
       },
       ...(onSave
         ? [{
@@ -166,14 +166,19 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined): C
   ];
 }
 
+/** Stable default so the buildColumns memo doesn't recompute when no gating is supplied. */
+const ALWAYS_EDITABLE = (): boolean => true;
+
 interface GroupedAvailabilityTableProps {
   rows: AvailabilityRow[];
   variant: Variant;
   /** When provided, status/category/remarks become inline-editable (staged). */
   onSave?: AvailabilitySave;
+  /** Field-level edit grant check; when a field returns false its editor is greyed + disabled. */
+  canEdit?: (field: string) => boolean;
 }
 
-export default function GroupedAvailabilityTable({ rows, variant, onSave }: GroupedAvailabilityTableProps) {
+export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdit = ALWAYS_EDITABLE }: GroupedAvailabilityTableProps) {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   // Per-user persisted collapse state + category order (each login keeps its own layout).
   const { collapsed, toggle: toggleCategory, collapseAll, expandAll } = useCollapsedGroups(variant);
@@ -195,7 +200,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave }: Grou
     );
   };
 
-  const cols = useMemo(() => buildColumns(variant, onSave), [variant, onSave]);
+  const cols = useMemo(() => buildColumns(variant, onSave, canEdit), [variant, onSave, canEdit]);
   // +1: leading Vehicle column (OBU lives in the row detail).
   const colSpan = cols.length + 1;
   // Both variants expand — the detail row hosts the category/remarks editors.
@@ -405,7 +410,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave }: Grou
                         {isExpanded && (
                           <tr>
                             <td colSpan={colSpan} className="p-0" onClick={(e) => e.stopPropagation()}>
-                              <AvailabilityRowDetail row={r} onSave={onSave} categoryOptions={categoryOptions} />
+                              <AvailabilityRowDetail row={r} onSave={onSave} categoryOptions={categoryOptions} canEdit={canEdit} />
                             </td>
                           </tr>
                         )}
@@ -449,7 +454,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave }: Grou
                             .join(' · ') || '—'}
                         </span>
                       </button>
-                      {isExpanded && <AvailabilityRowDetail row={r} onSave={onSave} categoryOptions={categoryOptions} />}
+                      {isExpanded && <AvailabilityRowDetail row={r} onSave={onSave} categoryOptions={categoryOptions} canEdit={canEdit} />}
                     </div>
                   );
                 })}

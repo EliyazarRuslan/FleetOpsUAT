@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import CapacityBar from '@/components/command-center/CapacityBar';
 import EditCell from '@/components/command-center/EditCell';
+import { useEditableFields } from '@/hooks/useEditableFields';
 import EditArea from '@/components/command-center/EditArea';
 import RunnerTimeline from '@/components/command-center/RunnerTimeline';
 import AttachmentGrid from '@/components/command-center/AttachmentGrid';
@@ -93,6 +94,9 @@ export default function SlotTablePanel({
   setConfirmRevoke,
   invalidateDetailing,
 }: SlotTablePanelProps) {
+  // Field-level edit grants — null while loading = don't grey (server enforces).
+  const editableFields = useEditableFields('detailing');
+  const canEdit = (field: string) => editableFields === null || editableFields.has(field);
   const sm = slot;
   const getFresh = useFreshRegistry();
   const [assignTarget, setAssignTarget] = useState<{ vehicle: string; jobId: string } | null>(null);
@@ -326,16 +330,16 @@ export default function SlotTablePanel({
                               </FieldRow>
                             </div>
                             <FieldRow label="Vehicle Model">
-                              <EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" onSave={handleSave} />
+                              <EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" disabled={!canEdit('vehicleModel')} onSave={handleSave} />
                             </FieldRow>
                             <FieldRow label="Job Time">
-                              <TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} />
+                              <TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" disabled={!canEdit('jobTime')} onSave={handleSave} />
                             </FieldRow>
                             <FieldRow label="Return By">
-                              <EditCell value={s(j.retBy)} jobId={j.id} field="retBy" onSave={handleSave} />
+                              <EditCell value={s(j.retBy)} jobId={j.id} field="retBy" disabled={!canEdit('retBy')} onSave={handleSave} />
                             </FieldRow>
                             <FieldRow label="Back to Back">
-                              <EditCell value={s(j.backToBack)} jobId={j.id} field="backToBack" onSave={handleSave} />
+                              <EditCell value={s(j.backToBack)} jobId={j.id} field="backToBack" disabled={!canEdit('backToBack')} onSave={handleSave} />
                             </FieldRow>
                             <FieldRow label="Attended By">
                               <span className="text-xs text-neutral-700">
@@ -343,19 +347,19 @@ export default function SlotTablePanel({
                               </span>
                             </FieldRow>
                             <FieldRow label="Customer Name">
-                              <EditCell value={s(j.username)} jobId={j.id} field="username" onSave={handleSave} />
+                              <EditCell value={s(j.username)} jobId={j.id} field="username" disabled={!canEdit('username')} onSave={handleSave} />
                             </FieldRow>
                             <FieldRow label="Customer Contact">
-                              <EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" onSave={handleSave} />
+                              <EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" disabled={!canEdit('contactNumber')} onSave={handleSave} />
                             </FieldRow>
                             <div className="col-span-2">
                               <FieldRow label="Address">
-                                <EditCell value={s(j.address)} jobId={j.id} field="address" onSave={handleSave} />
+                                <EditCell value={s(j.address)} jobId={j.id} field="address" disabled={!canEdit('address')} onSave={handleSave} />
                               </FieldRow>
                             </div>
                             <div className="col-span-2">
                               <FieldRow label="Remarks">
-                                <EditArea value={s(j.remarks)} jobId={j.id} field="remarks" onSave={handleSave} />
+                                <EditArea value={s(j.remarks)} jobId={j.id} field="remarks" disabled={!canEdit('remarks')} onSave={handleSave} />
                               </FieldRow>
                             </div>
                             <div className="col-span-2">
@@ -447,7 +451,7 @@ export default function SlotTablePanel({
                             </span>
                           </td>
                           <td className="max-w-[180px] px-3 py-2.5 text-neutral-600" title={s(j.company)} onClick={(e) => e.stopPropagation()}>
-                            <EditCell value={s(j.company)} jobId={j.id} field="company" onSave={handleSave} />
+                            <EditCell value={s(j.company)} jobId={j.id} field="company" disabled={!canEdit('company')} onSave={handleSave} />
                             {s(j.username) && (
                               <span className="mt-0.5 block max-w-[170px] truncate text-xs text-neutral-400" title={s(j.username)}>
                                 {s(j.username)}
@@ -505,10 +509,10 @@ export default function SlotTablePanel({
                             })()}
                           </td>
                           <td className="hidden max-w-[160px] px-3 py-2.5 text-neutral-600 xl:table-cell" title={s(j.address)} onClick={(e) => e.stopPropagation()}>
-                            <EditCell value={s(j.address)} jobId={j.id} field="address" onSave={handleSave} />
+                            <EditCell value={s(j.address)} jobId={j.id} field="address" disabled={!canEdit('address')} onSave={handleSave} />
                           </td>
                           <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell" onClick={(e) => e.stopPropagation()}>
-                            <TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} />
+                            <TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" disabled={!canEdit('jobTime')} onSave={handleSave} />
                           </td>
                           {/* Compact: model/location truncate hard so Workshop + Job Scope keep their width */}
                           <td className="hidden max-w-[160px] px-3 py-2.5 lg:table-cell" onClick={(e) => e.stopPropagation()}>

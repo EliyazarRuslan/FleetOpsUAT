@@ -7,6 +7,10 @@ export interface TimeCellProps {
   jobId: string;
   field: string;
   onSave: (id: string, key: string, val: string) => void;
+  /** 'inline' (default) for dense tables; 'box' = visible input outline. */
+  variant?: 'inline' | 'box';
+  /** Role has no edit grant for this field — grey out, non-interactive. */
+  disabled?: boolean;
 }
 
 /** Loose parse of legacy free-text times ("0930hrs", "9.30am", "09:30") into HH:MM for the picker. */
@@ -30,16 +34,32 @@ function toHHMM(raw: string): string {
  * native time picker; commits HH:MM on change/blur, Escape cancels. Legacy
  * free-text values ("0930hrs - 1000hrs") still display until re-picked.
  */
-export default function TimeCell({ value, jobId, field, onSave }: TimeCellProps) {
+export default function TimeCell({ value, jobId, field, onSave, variant = 'inline', disabled = false }: TimeCellProps) {
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
   const [editing, setEditing] = useState(false);
+
+  if (disabled) {
+    return (
+      <span
+        aria-label={`${field} (read-only)`}
+        title="Your role has no edit permission for this field"
+        className={variant === 'box'
+          ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs tabular-nums text-neutral-500'
+          : 'inline-block cursor-not-allowed rounded px-1 text-xs tabular-nums text-neutral-500'}
+      >
+        {value || <span className="text-neutral-300">-</span>}
+      </span>
+    );
+  }
 
   if (!editing) {
     return (
       <button
         type="button"
         aria-label={`Edit ${field}`}
-        className="interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs tabular-nums hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200"
+        className={variant === 'box'
+          ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs tabular-nums hover:border-charcoal'
+          : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs tabular-nums hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200'}
         onClick={() => setEditing(true)}
         title="Click to pick a time"
       >

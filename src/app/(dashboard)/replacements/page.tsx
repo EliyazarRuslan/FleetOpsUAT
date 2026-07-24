@@ -33,6 +33,10 @@ import { AVAILABILITY_TABS } from '@/lib/availabilityStatus';
 import { isTabKey } from '@/components/vehicle-availability/types';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
+import { useEditableFields } from '@/hooks/useEditableFields';
+
+/** Shared tooltip for a field the current role cannot edit. */
+const NO_EDIT_TITLE = 'Your role has no edit permission for this field';
 
 interface ReplacementVehicle {
   id: string;
@@ -173,11 +177,23 @@ function toDateInputValue(v: string | null): string {
   return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
 }
 
-function EditCell({ value, field, id, onSave }: { value: string; field: string; id: string; onSave: (id: string, key: string, val: string) => void }) {
+function EditCell({ value, field, id, onSave, disabled = false }: { value: string; field: string; id: string; onSave: (id: string, key: string, val: string) => void; disabled?: boolean }) {
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (editing) return <input .../>` branches the JSX
   const [editing, setEditing] = useState(false);
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop on edit-mode entry and Escape
   const [draft, setDraft] = useState(value);
+
+  if (disabled) {
+    return (
+      <span
+        aria-label={`${field} (read-only)`}
+        title={NO_EDIT_TITLE}
+        className="cursor-not-allowed rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left text-neutral-500"
+      >
+        {value || <span className="text-neutral-300">-</span>}
+      </span>
+    );
+  }
 
   if (editing) {
     return (
@@ -265,12 +281,24 @@ function PoolMoveActions({ v }: { v: ReplacementVehicle }) {
   );
 }
 
-function EditDate({ value, field, id, onSave }: { value: string | null; field: string; id: string; onSave: (id: string, key: string, val: string) => void }) {
+function EditDate({ value, field, id, onSave, disabled = false }: { value: string | null; field: string; id: string; onSave: (id: string, key: string, val: string) => void; disabled?: boolean }) {
   const toISO = toDateInputValue;
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (editing) return <input type="date" .../>` branches the JSX
   const [editing, setEditing] = useState(false);
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop on edit-mode entry and Escape
   const [draft, setDraft] = useState(() => toISO(value));
+
+  if (disabled) {
+    return (
+      <span
+        aria-label={`${field} (read-only)`}
+        title={NO_EDIT_TITLE}
+        className="cursor-not-allowed rounded px-1 -mx-1 min-h-[20px] inline-block truncate max-w-full text-left text-neutral-500"
+      >
+        {value ? formatDate(value) : <span className="text-neutral-300">-</span>}
+      </span>
+    );
+  }
 
   if (editing) {
     return (
@@ -298,11 +326,23 @@ function EditDate({ value, field, id, onSave }: { value: string | null; field: s
   );
 }
 
-function EditArea({ value, field, id, onSave }: { value: string; field: string; id: string; onSave: (id: string, key: string, val: string) => void }) {
+function EditArea({ value, field, id, onSave, disabled = false }: { value: string; field: string; id: string; onSave: (id: string, key: string, val: string) => void; disabled?: boolean }) {
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (editing) return <textarea .../>` branches the JSX
   const [editing, setEditing] = useState(false);
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop on edit-mode entry and Escape
   const [draft, setDraft] = useState(value);
+
+  if (disabled) {
+    return (
+      <span
+        aria-label={`${field} (read-only)`}
+        title={NO_EDIT_TITLE}
+        className="block w-full cursor-not-allowed rounded px-1 -mx-1 text-xs text-neutral-500 whitespace-pre-wrap text-left"
+      >
+        {value || <span className="text-neutral-300">-</span>}
+      </span>
+    );
+  }
 
   if (editing) {
     return (
@@ -340,7 +380,7 @@ function FieldRow({ label, children }: { label: string; children: React.ReactNod
 
 /** Shared expanded-detail body — reused across mobile card, md table, lg table. */
 /** Category picker — moves a pool vehicle between category bands (writes `category`). */
-function CategorySelect({ v, onSave }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void }) {
+function CategorySelect({ v, onSave, disabled = false }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void; disabled?: boolean }) {
   const { data: categories } = usePoolCategories();
   const current = s(v.category);
   const names = (categories ?? []).map((c) => c.name);
@@ -349,9 +389,11 @@ function CategorySelect({ v, onSave }: { v: ReplacementVehicle; onSave: (id: str
     <select
       value={current}
       aria-label="Category"
+      disabled={disabled}
+      title={disabled ? NO_EDIT_TITLE : undefined}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => { if (e.target.value !== current) onSave(v.id, 'category', e.target.value); }}
-      className="h-7 w-full max-w-[14rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+      className={`h-7 w-full max-w-[14rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
     >
       <option value="">Unallocated</option>
       {options.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -359,7 +401,7 @@ function CategorySelect({ v, onSave }: { v: ReplacementVehicle; onSave: (id: str
   );
 }
 
-function ExpandedDetail({ v, onSave, onSwap }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void; onSwap?: (rootVehicle: string) => void }) {
+function ExpandedDetail({ v, onSave, onSwap, canEdit }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void; onSwap?: (rootVehicle: string) => void; canEdit: (field: string) => boolean }) {
   return (
     <div className="border-t border-neutral-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
       {/* Header */}
@@ -379,33 +421,33 @@ function ExpandedDetail({ v, onSave, onSwap }: { v: ReplacementVehicle; onSave: 
       <div className="mb-4 p-3 rounded-lg bg-neutral-50 border border-neutral-100">
         <span className="label-section text-neutral-400">Remarks</span>
         <div className="mt-1">
-          <EditArea value={s(v.remarks)} field="remarks" id={v.id} onSave={onSave} />
+          <EditArea value={s(v.remarks)} field="remarks" id={v.id} onSave={onSave} disabled={!canEdit('remarks')} />
         </div>
       </div>
 
       {/* Detail grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3">
-        <FieldRow label="Category"><CategorySelect v={v} onSave={onSave} /></FieldRow>
+        <FieldRow label="Category"><CategorySelect v={v} onSave={onSave} disabled={!canEdit('category')} /></FieldRow>
         <FieldRow label="Allocation"><span className="text-xs">{s(v.allocation) || '—'}</span></FieldRow>
         <FieldRow label="OBU Unit"><span className="text-xs">{s(v.obuUnit) || '—'}</span></FieldRow>
         <FieldRow label="Colour"><span className="text-xs">{s(v.colour) || '—'}</span></FieldRow>
         <FieldRow label="VEP Install"><span className="text-xs">{s(v.vepInstall) || '—'}</span></FieldRow>
-        <FieldRow label="Date Out"><EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={onSave} /></FieldRow>
+        <FieldRow label="Date Out"><EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={onSave} disabled={!canEdit('dateOut')} /></FieldRow>
         <FieldRow label="Days Out">
           {v.daysOut != null ? (
             <span className={`text-xs font-semibold ${v.daysOut >= 7 ? 'text-red-600' : v.daysOut >= 3 ? 'text-amber-600' : ''}`}>{v.daysOut} days</span>
           ) : <span className="text-xs">-</span>}
         </FieldRow>
         <FieldRow label="Return Date"><span className="text-xs">{v.dateReadyToReturn ? formatDate(v.dateReadyToReturn) : '—'}</span></FieldRow>
-        <FieldRow label="Car Park"><EditCell value={s(v.carParkLocation)} field="carParkLocation" id={v.id} onSave={onSave} /></FieldRow>
-        <FieldRow label="Car Park (Driver)"><EditCell value={s(v.carParkDriver)} field="carParkDriver" id={v.id} onSave={onSave} /></FieldRow>
-        <FieldRow label="In-Car Camera"><EditCell value={s(v.inCarCamera)} field="inCarCamera" id={v.id} onSave={onSave} /></FieldRow>
-        <FieldRow label="Ownership"><EditCell value={s(v.ownership)} field="ownership" id={v.id} onSave={onSave} /></FieldRow>
-        <FieldRow label="Mileage"><EditCell value={s(v.mileage)} field="mileage" id={v.id} onSave={onSave} /></FieldRow>
-        <FieldRow label="Location"><EditCell value={s(v.location)} field="location" id={v.id} onSave={onSave} /></FieldRow>
-        <FieldRow label="Customer"><EditCell value={s(v.customer)} field="customer" id={v.id} onSave={onSave} /></FieldRow>
-        <FieldRow label="LE"><EditCell value={s(v.le)} field="le" id={v.id} onSave={onSave} /></FieldRow>
-        <FieldRow label="New Remarks"><EditCell value={s(v.newRemarks)} field="newRemarks" id={v.id} onSave={onSave} /></FieldRow>
+        <FieldRow label="Car Park"><EditCell value={s(v.carParkLocation)} field="carParkLocation" id={v.id} onSave={onSave} disabled={!canEdit('carParkLocation')} /></FieldRow>
+        <FieldRow label="Car Park (Driver)"><EditCell value={s(v.carParkDriver)} field="carParkDriver" id={v.id} onSave={onSave} disabled={!canEdit('carParkDriver')} /></FieldRow>
+        <FieldRow label="In-Car Camera"><EditCell value={s(v.inCarCamera)} field="inCarCamera" id={v.id} onSave={onSave} disabled={!canEdit('inCarCamera')} /></FieldRow>
+        <FieldRow label="Ownership"><EditCell value={s(v.ownership)} field="ownership" id={v.id} onSave={onSave} disabled={!canEdit('ownership')} /></FieldRow>
+        <FieldRow label="Mileage"><EditCell value={s(v.mileage)} field="mileage" id={v.id} onSave={onSave} disabled={!canEdit('mileage')} /></FieldRow>
+        <FieldRow label="Location"><EditCell value={s(v.location)} field="location" id={v.id} onSave={onSave} disabled={!canEdit('location')} /></FieldRow>
+        <FieldRow label="Customer"><EditCell value={s(v.customer)} field="customer" id={v.id} onSave={onSave} disabled={!canEdit('customer')} /></FieldRow>
+        <FieldRow label="LE"><EditCell value={s(v.le)} field="le" id={v.id} onSave={onSave} disabled={!canEdit('le')} /></FieldRow>
+        <FieldRow label="New Remarks"><EditCell value={s(v.newRemarks)} field="newRemarks" id={v.id} onSave={onSave} disabled={!canEdit('newRemarks')} /></FieldRow>
       </div>
 
       {/* Replacement / Rental details */}
@@ -418,8 +460,11 @@ function ExpandedDetail({ v, onSave, onSwap }: { v: ReplacementVehicle; onSave: 
             <button
               type="button"
               onClick={() => onSwap(v.replacementFor!)}
-              title={`Assign a different vehicle to cover ${v.replacementFor} — ${v.vehicle} is released automatically`}
-              className="interactive rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+              disabled={!canEdit('replacementFor')}
+              title={canEdit('replacementFor')
+                ? `Assign a different vehicle to cover ${v.replacementFor} — ${v.vehicle} is released automatically`
+                : NO_EDIT_TITLE}
+              className="interactive rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-amber-50"
             >
               Swap replacement
             </button>
@@ -427,13 +472,13 @@ function ExpandedDetail({ v, onSave, onSwap }: { v: ReplacementVehicle; onSave: 
           </span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-3 mt-2">
-          <FieldRow label="Reason"><EditCell value={s(v.replacementReason)} field="replacementReason" id={v.id} onSave={onSave} /></FieldRow>
+          <FieldRow label="Reason"><EditCell value={s(v.replacementReason)} field="replacementReason" id={v.id} onSave={onSave} disabled={!canEdit('replacementReason')} /></FieldRow>
           <FieldRow label="Reservation Date"><span className="text-xs">{v.reservationDate ? formatDate(v.reservationDate) : '—'}</span></FieldRow>
-          <FieldRow label="Test Drive Date"><EditDate value={v.testDriveDate} field="testDriveDate" id={v.id} onSave={onSave} /></FieldRow>
+          <FieldRow label="Test Drive Date"><EditDate value={v.testDriveDate} field="testDriveDate" id={v.id} onSave={onSave} disabled={!canEdit('testDriveDate')} /></FieldRow>
           <FieldRow label="Roll-out Date"><span className="text-xs">{v.rollOutDate ? formatDate(v.rollOutDate) : '—'}</span></FieldRow>
           <FieldRow label="Wash"><WashVehicleCheckbox vehicleNumber={v.vehicle} /></FieldRow>
-          <FieldRow label="Rental (Short Term)"><EditCell value={s(v.rentalPeriodSt)} field="rentalPeriodSt" id={v.id} onSave={onSave} /></FieldRow>
-          <FieldRow label="Rental (Long Term)"><EditCell value={s(v.rentalPeriodLt)} field="rentalPeriodLt" id={v.id} onSave={onSave} /></FieldRow>
+          <FieldRow label="Rental (Short Term)"><EditCell value={s(v.rentalPeriodSt)} field="rentalPeriodSt" id={v.id} onSave={onSave} disabled={!canEdit('rentalPeriodSt')} /></FieldRow>
+          <FieldRow label="Rental (Long Term)"><EditCell value={s(v.rentalPeriodLt)} field="rentalPeriodLt" id={v.id} onSave={onSave} disabled={!canEdit('rentalPeriodLt')} /></FieldRow>
         </div>
       </div>
     </div>
@@ -519,6 +564,14 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
   // Swap flow: assign a new cover for the contract vehicle this row covers.
   const [swapFor, setSwapFor] = useState<string | null>(null);
   const queryClient = useQueryClient();
+
+  // Field-level edit grants for this module. null = loading/unknown → treat as
+  // editable (the server enforces regardless); a Set greys fields the role lacks.
+  const editableFields = useEditableFields('vehicle-availability');
+  const canEdit = useCallback(
+    (field: string) => editableFields === null || editableFields.has(field),
+    [editableFields],
+  );
 
   const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: ReplacementVehicle[]; stats: Stats }>({
     queryKey: ['replacements', statusFilter, search],
@@ -929,8 +982,9 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                                   <button
                                     type="button"
                                     onClick={() => handleAssign(v.id)}
-                                    className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center"
-                                    title={`Assign ${assignVehicle} to ${v.vehicle}`}
+                                    disabled={!canEdit('replacementFor')}
+                                    className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-transparent"
+                                    title={canEdit('replacementFor') ? `Assign ${assignVehicle} to ${v.vehicle}` : NO_EDIT_TITLE}
                                   >
                                     {assignMutation.isPending && assignMutation.variables?.id === v.id ? (
                                       <Spinner size="sm" className="size-3" />
@@ -959,14 +1013,16 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                               <select
                                 aria-label={`Status for ${v.vehicle}`}
                                 value={v.status}
+                                disabled={!canEdit('status')}
+                                title={canEdit('status') ? undefined : NO_EDIT_TITLE}
                                 onChange={(e) => handleSave(v.id, 'status', e.target.value)}
-                                className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}
+                                className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'} ${canEdit('status') ? '' : 'cursor-not-allowed opacity-50'}`}
                               >
                                 {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                               </select>
                             </td>
                             <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                              <EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={handleSave} />
+                              <EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={handleSave} disabled={!canEdit('dateOut')} />
                             </td>
                             <td className="px-3 py-2.5 text-center whitespace-nowrap">
                               {v.daysOut != null ? (
@@ -977,11 +1033,11 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                             </td>
                             <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.dateReadyToReturn ? formatDate(v.dateReadyToReturn) : '—'}</td>
                             <td className="px-3 py-2.5 min-w-[240px]" onClick={(e) => e.stopPropagation()}>
-                              <EditCell value={s(v.remarks)} field="remarks" id={v.id} onSave={handleSave} />
+                              <EditCell value={s(v.remarks)} field="remarks" id={v.id} onSave={handleSave} disabled={!canEdit('remarks')} />
                             </td>
                             <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.carParkLocation) || '—'}</td>
                             <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
-                              <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} />
+                              <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} disabled={!canEdit('replacementFor')} />
                             </td>
                             <td className="px-3 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                               <StandbyVehButton vehicleNo={v.vehicle} source="pool" />
@@ -991,7 +1047,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                           {isExpanded && (
                             <tr>
                               <td colSpan={assignVehicle ? 13 : 12} className="p-0" onClick={(e) => e.stopPropagation()}>
-                                <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} />
+                                <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} />
                               </td>
                             </tr>
                           )}
@@ -1031,8 +1087,9 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                               <button
                                 type="button"
                                 onClick={() => handleAssign(v.id)}
-                                className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center"
-                                title={`Assign ${assignVehicle} to ${v.vehicle}`}
+                                disabled={!canEdit('replacementFor')}
+                                className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-transparent"
+                                title={canEdit('replacementFor') ? `Assign ${assignVehicle} to ${v.vehicle}` : NO_EDIT_TITLE}
                               >
                                 {assignMutation.isPending && assignMutation.variables?.id === v.id ? (
                                   <Spinner size="sm" className="size-3" />
@@ -1055,8 +1112,10 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                           <select
                             aria-label={`Status for ${v.vehicle}`}
                             value={v.status}
+                            disabled={!canEdit('status')}
+                            title={canEdit('status') ? undefined : NO_EDIT_TITLE}
                             onChange={(e) => handleSave(v.id, 'status', e.target.value)}
-                            className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}
+                            className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'} ${canEdit('status') ? '' : 'cursor-not-allowed opacity-50'}`}
                           >
                             {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                           </select>
@@ -1069,14 +1128,14 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                           ) : '—'}
                         </td>
                         <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
-                          <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} />
+                          <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} disabled={!canEdit('replacementFor')} />
                         </td>
                       </tr>
 
                       {isExpanded && (
                         <tr>
                           <td colSpan={assignVehicle ? 5 : 4} className="p-0" onClick={(e) => e.stopPropagation()}>
-                            <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} />
+                            <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} />
                           </td>
                         </tr>
                       )}
@@ -1155,6 +1214,8 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                           variant="primary"
                           size="md"
                           loading={isAssigning}
+                          disabled={!canEdit('replacementFor')}
+                          title={canEdit('replacementFor') ? undefined : NO_EDIT_TITLE}
                           onClick={() => handleAssign(v.id)}
                           className="w-full justify-center"
                         >
@@ -1169,7 +1230,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                     </div>
                   )}
 
-                  {isExpanded && <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} />}
+                  {isExpanded && <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} />}
                 </div>
               );
             })}

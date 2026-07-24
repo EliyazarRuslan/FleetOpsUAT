@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import { z } from 'zod';
+import { rolesOf } from '@/types/auth';
 import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { filterEditableFields, canEditField, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
 import {
   ACCIDENT_ACTIONS,
   applyAccidentAction,
@@ -133,6 +135,9 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    if (!(await canViewModule(rolesOf(user), 'accidents'))) {
+      return NextResponse.json({ success: false, error: 'No permission to view accident cases' }, { status: 403 });
+    }
 
     const url = new URL(request.url);
     const parsed = querySchema.safeParse({
@@ -253,7 +258,11 @@ const createSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    await requireRole(request, [...ROLES]);
+    const user = await requireRole(request, [...ROLES]);
+    // Honors the Settings → Read & Write Access "Create" toggle (default allow).
+    if (!(await canCreateInModule(rolesOf(user), 'accidents'))) {
+      return NextResponse.json({ success: false, error: 'No permission to create accident cases' }, { status: 403 });
+    }
 
     const parsed = createSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
@@ -408,7 +417,19 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Invalid body' }, { status: 400 });
     }
     const { id, action, section, ...rawFields } = parsed.data;
-    const fields = Object.entries(rawFields).filter(([k]) => EDITABLE_FIELDS[k]);
+
+    // Field-level RBAC (Settings → Read & Write Access, module 'accidents').
+    // Strict: any denied field rejects the whole PATCH — no partial saves.
+    const { allowed, denied } = await filterEditableFields(rolesOf(user), 'accidents', rawFields, AUDIT_FIELD_MAP);
+    if (denied.length > 0) {
+      return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
+    }
+    // Group moves are a field edit too — gated on the 'section' grant.
+    if (section && !(await canEditField(rolesOf(user), 'accidents', 'section'))) {
+      return NextResponse.json({ success: false, error: 'No permission to move accident cases between groups' }, { status: 403 });
+    }
+
+    const fields = Object.entries(allowed).filter(([k]) => EDITABLE_FIELDS[k]);
     if (fields.length === 0 && !action && !section) {
       return NextResponse.json({ success: false, error: 'No editable fields' }, { status: 400 });
     }
