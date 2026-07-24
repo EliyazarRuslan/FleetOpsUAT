@@ -55,7 +55,8 @@ export async function GET(
         workOrderNumber: j.workOrderNumber,
         repairType: j.repairType,
         status: j.status,
-        quotationAmount: j.quotationAmount,
+        // DECIMAL(12,2) — coerce so the JSON payload stays a number, not a Decimal string.
+        quotationAmount: j.quotationAmount == null ? null : Number(j.quotationAmount),
         quotationStatus: j.quotationStatus,
         estimatedReadyAt: j.estimatedReadyAt?.toISOString() ?? null,
         checkedInAt: j.checkedInAt.toISOString(),

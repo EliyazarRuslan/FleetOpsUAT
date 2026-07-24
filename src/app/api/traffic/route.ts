@@ -47,7 +47,8 @@ export async function GET(request: NextRequest) {
       _count: { id: true },
     });
     const incentiveMap: Record<string, { earned: number; count: number }> = Object.fromEntries(
-      todayIncentives.map((i) => [i.driverName, { earned: i._sum.amount ?? 0, count: i._count.id }]),
+      // amount is DECIMAL(12,2) — Prisma returns Decimal; coerce for the JSON payload.
+      todayIncentives.map((i) => [i.driverName, { earned: Number(i._sum.amount ?? 0), count: i._count.id }]),
     );
 
     const drivers = Object.entries(byPic)
