@@ -4,12 +4,15 @@ import { randomUUID } from 'node:crypto';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
-import { filterEditableFields } from '@/server/fieldPermissions';
+import { filterEditableFields, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
 
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    if (!(await canViewModule(rolesOf(user), 'obu'))) {
+      return NextResponse.json({ success: false, error: 'No permission to view this module' }, { status: 403 });
+    }
 
     const pool = await getReadPool();
     const result = await pool.request().query(`
@@ -55,6 +58,10 @@ export async function POST(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    // Honors the Settings → Read & Write Access "Create" toggle (default allow).
+    if (!(await canCreateInModule(rolesOf(user), 'obu'))) {
+      return NextResponse.json({ success: false, error: 'No permission to create OBU entries' }, { status: 403 });
+    }
 
     const body = await request.json();
     const vehicleNumber = String(body.vehicleNumber ?? '').trim();

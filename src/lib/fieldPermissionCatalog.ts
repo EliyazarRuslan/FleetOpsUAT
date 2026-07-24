@@ -31,10 +31,66 @@ export const FIELD_MODULES: FieldPermissionModule[] = [
     { key: 'transportCharges', label: 'Transport Charges' }, { key: 'picContract', label: 'PIC Contract' },
     { key: 'ltaArranged', label: 'LTA Arranged' }, { key: 'servicingAppBooked', label: 'SVC Booked' },
   ]},
+  // Generic fleet tabs — module strings match each src/app/api/fleet/<tab>
+  // route's filterEditableFields call; keys mirror its EDITABLE_FIELDS.
+  { module: 'lta', label: 'LTA Inspections', fields: [
+    { key: 'status', label: 'Status' }, { key: 'daysLeft', label: 'Days Left' },
+    { key: 'svcDaysLeft', label: 'SVC Days Left' }, { key: 'roadTaxExpiry', label: 'Road Tax Expiry' },
+    { key: 'inspectionOpenDate', label: 'Inspection Open Date' }, { key: 'remarks', label: 'Remarks' },
+  ]},
+  { module: 'vep', label: 'VEP', fields: [
+    { key: 'jpjStatus', label: 'JPJ Status' }, { key: 'needInstall', label: 'Need Install' },
+    { key: 'arrangeDate', label: 'Arrange Date' }, { key: 'remarks', label: 'Remarks' },
+    { key: 'vepStatus', label: 'VEP Status' }, { key: 'tagStatus', label: 'Tag Status' },
+    { key: 'vehicleType', label: 'Vehicle Type' }, { key: 'paymentDate', label: 'Payment Date' },
+    { key: 'expiryDate', label: 'Expiry Date' },
+  ]},
+  { module: 'obu', label: 'OBU', fields: [
+    { key: 'obuLabel', label: 'OBU Label' }, { key: 'installDate', label: 'Install Date' },
+    { key: 'installedBy', label: 'Installed By' }, { key: 'location', label: 'Location' },
+    { key: 'sortStatus', label: 'Sort Status' }, { key: 'arrangeDate', label: 'Arrange Date' },
+    { key: 'cashCardReceived', label: 'Cash Card Received' },
+  ]},
+  { module: 'car-track', label: 'Car Track', fields: [
+    { key: 'company', label: 'Company' }, { key: 'contractEnd', label: 'Contract End' },
+    { key: 'contractState', label: 'Contract State' }, { key: 'clientName', label: 'Client Name' },
+    { key: 'anniversaryDate', label: 'Anniversary Date' }, { key: 'remarks', label: 'Remarks' },
+  ]},
+  { module: 'avp', label: 'AVP', fields: [
+    { key: 'customer', label: 'Customer' }, { key: 'avpDue', label: 'AVP Due' },
+    { key: 'daysTodue', label: 'Days To Due' }, { key: 'vetaInstall', label: 'VETA Install' },
+    { key: 'cce', label: 'CCE' }, { key: 'action', label: 'Action' }, { key: 'remarks', label: 'Remarks' },
+  ]},
+  { module: 'recalls', label: 'Vehicle Recalls', fields: [
+    { key: 'model', label: 'Model' }, { key: 'recallDate', label: 'Recall Date' },
+    { key: 'details', label: 'Details' }, { key: 'cce', label: 'CCE' },
+    { key: 'appointmentBooked', label: 'Appointment Booked' }, { key: 'remarks', label: 'Remarks' },
+  ]},
+  { module: 'cce-assignment', label: 'CCE Assignment', fields: [
+    { key: 'cceCustomer', label: 'CCE Customer' }, { key: 'backupCce', label: 'Backup CCE' },
+    { key: 'towingVendor', label: 'Towing Vendor' }, { key: 'towPhone', label: 'Tow Phone' },
+    { key: 'transportCode', label: 'Transport Code' }, { key: 'conditions', label: 'Conditions' },
+    { key: 'customerName', label: 'Customer Name' },
+  ]},
+  { module: 'fmp', label: 'FMP Servicing', fields: [
+    { key: 'workshopFmp', label: 'Workshop FMP' }, { key: 'intervalMonths', label: 'Interval (Months)' },
+    { key: 'intervalKm', label: 'Interval (KM)' }, { key: 'nextServiceDate', label: 'Next Service Date' },
+    { key: 'cce', label: 'CCE' }, { key: 'cannotMiss', label: 'Cannot Miss' }, { key: 'remarks', label: 'Remarks' },
+  ]},
+  // Union of the fleet Accidents tab (/api/fleet/accidents) and the Accident
+  // module (/api/accidents) — both enforce module 'accidents'.
   { module: 'accidents', label: 'Accidents', fields: [
     { key: 'cce', label: 'CCE' }, { key: 'claimType', label: 'Claim Type' }, { key: 'workshop', label: 'Workshop' },
     { key: 'description', label: 'Description' }, { key: 'remarks', label: 'Remarks' }, { key: 'mxStatus', label: 'MX Status' },
-    { key: 'section', label: 'Section Transfer' }, { key: 'excessAmount', label: 'Excess Amount' },
+    { key: 'section', label: 'Group Transfer' }, { key: 'excessAmount', label: 'Excess Amount' },
+    { key: 'mxAccidentNo', label: 'MX Accident No' }, { key: 'orderId', label: 'Order ID' },
+    { key: 'vehicleModel', label: 'Vehicle Model' }, { key: 'dateOfAccident', label: 'Accident Date' },
+    { key: 'reportingDate', label: 'Reporting Date' }, { key: 'cxInvoiceNo', label: 'CX Invoice No' },
+    { key: 'undertakingLetter', label: 'Undertaking Letter' }, { key: 'repairRemarks', label: 'Repair Remarks' },
+    { key: 'actionFollowUp', label: 'Action Follow Up' }, { key: 'estReadyDate', label: 'Est Ready Date' },
+    { key: 'dateInWs', label: 'Date In WS' }, { key: 'dateReturn', label: 'Date Return' },
+    { key: 'tpInsurance', label: 'TP Insurance' }, { key: 'userDriver', label: 'User/Driver' },
+    { key: 'customer', label: 'Customer' }, { key: 'sale', label: 'Sale' },
   ]},
   // Union of the two registers behind the combined module: the availability
   // register (api/vehicle-availability EDITABLE_FIELDS) and the replacement

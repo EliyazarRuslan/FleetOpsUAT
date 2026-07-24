@@ -7,6 +7,10 @@ export interface EditAreaProps {
   jobId: string;
   field: string;
   onSave: (id: string, key: string, val: string) => void;
+  /** 'inline' (default) for dense tables; 'box' = visible input outline. */
+  variant?: 'inline' | 'box';
+  /** Role has no edit grant for this field — grey out, non-interactive. */
+  disabled?: boolean;
 }
 
 /**
@@ -18,7 +22,7 @@ export interface EditAreaProps {
  * `text-[10px]/[11px]` replaced with `text-xs`, `.interactive` applied for
  * consistent focus ring, and explicit `focus-visible:ring-2` on the textarea.
  */
-export default function EditArea({ value, jobId, field, onSave }: EditAreaProps) {
+export default function EditArea({ value, jobId, field, onSave, variant = 'inline', disabled = false }: EditAreaProps) {
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
   const [editing, setEditing] = useState(false);
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop on edit-mode entry below
@@ -29,7 +33,37 @@ export default function EditArea({ value, jobId, field, onSave }: EditAreaProps)
     setEditing(false);
   }, [draft, value, jobId, field, onSave]);
 
+  if (disabled) {
+    return (
+      <span
+        aria-label={`${field} (read-only)`}
+        title="Your role has no edit permission for this field"
+        className={variant === 'box'
+          ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-xs text-neutral-500'
+          : 'block cursor-not-allowed whitespace-pre-wrap break-words rounded px-1 py-0.5 text-xs text-neutral-500'}
+      >
+        {value || <span className="italic text-neutral-300">-</span>}
+      </span>
+    );
+  }
+
   if (!editing) {
+    if (variant === 'box') {
+      return (
+        <button
+          type="button"
+          aria-label={`Edit ${field}`}
+          className="interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-charcoal"
+          onClick={() => {
+            setDraft(value);
+            setEditing(true);
+          }}
+          title="Click to edit"
+        >
+          {value || <span className="italic text-neutral-300">-</span>}
+        </button>
+      );
+    }
     return (
       <button
         type="button"

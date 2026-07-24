@@ -61,7 +61,7 @@ function estReadyCell(r: AccidentRow): ReactNode {
   return <span className="text-neutral-600">{label}</span>;
 }
 
-function buildColumns(register: AccidentRegister, onSave: AccidentSave | undefined): Column[] {
+function buildColumns(register: AccidentRegister, onSave: AccidentSave | undefined, canEdit: (field: string) => boolean): Column[] {
   const claimCell = (r: AccidentRow): ReactNode =>
     r.claimType?.trim() ? (
       <StatusBadge tone={claimTypeTone(r.claimType)} size="sm">{r.claimType}</StatusBadge>
@@ -71,7 +71,7 @@ function buildColumns(register: AccidentRegister, onSave: AccidentSave | undefin
 
   const textCell = (field: 'cce' | 'workshop' | 'cxInvoiceNo' | 'remarks') =>
     function AccidentTextCell(r: AccidentRow): ReactNode {
-      if (onSave) return <EditCell row={r} field={field} value={r[field]} onSave={onSave} />;
+      if (onSave) return <EditCell row={r} field={field} value={r[field]} onSave={onSave} disabled={!canEdit(field)} />;
       return displayText(r[field]);
     };
 
@@ -97,7 +97,7 @@ function buildColumns(register: AccidentRegister, onSave: AccidentSave | undefin
         className: 'hidden lg:table-cell',
         sortField: 'remarks',
         render: (r) =>
-          onSave ? <RepairStatusSelect row={r} value={r.remarks} onSave={onSave} /> : displayText(r.remarks),
+          onSave ? <RepairStatusSelect row={r} value={r.remarks} onSave={onSave} disabled={!canEdit('remarks')} /> : displayText(r.remarks),
       },
     ];
   }
@@ -113,9 +113,13 @@ interface GroupedAccidentTableProps {
   register: AccidentRegister;
   onSave?: AccidentSave;
   onAction?: (id: string, action: AccidentAction) => Promise<void>;
+  /** Field-level edit grants — omit / always-true when not gating. */
+  canEdit?: (field: string) => boolean;
 }
 
-export default function GroupedAccidentTable({ rows, register, onSave, onAction }: GroupedAccidentTableProps) {
+const ALWAYS_EDITABLE = () => true;
+
+export default function GroupedAccidentTable({ rows, register, onSave, onAction, canEdit = ALWAYS_EDITABLE }: GroupedAccidentTableProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [sort, setSort] = useState<SortState | null>(null);
@@ -128,7 +132,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction 
     );
   };
 
-  const cols = useMemo(() => buildColumns(register, onSave), [register, onSave]);
+  const cols = useMemo(() => buildColumns(register, onSave, canEdit), [register, onSave, canEdit]);
   const colSpan = cols.length + 1;
 
   const sectionOrder = REGISTER_SECTIONS[register];
@@ -301,7 +305,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction 
                         {isExpanded && (
                           <tr>
                             <td colSpan={colSpan} className="p-0" onClick={(e) => e.stopPropagation()}>
-                              <AccidentRowDetail row={r} onSave={onSave} onAction={onAction} />
+                              <AccidentRowDetail row={r} onSave={onSave} onAction={onAction} canEdit={canEdit} />
                             </td>
                           </tr>
                         )}
@@ -346,7 +350,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction 
                             .join(' · ') || '—'}
                         </span>
                       </button>
-                      {isExpanded && <AccidentRowDetail row={r} onSave={onSave} onAction={onAction} />}
+                      {isExpanded && <AccidentRowDetail row={r} onSave={onSave} onAction={onAction} canEdit={canEdit} />}
                     </div>
                   );
                 })}

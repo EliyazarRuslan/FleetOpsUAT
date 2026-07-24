@@ -9,6 +9,7 @@ import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import SaveBar from '@/components/ui/SaveBar';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
+import { useEditableFields } from '@/hooks/useEditableFields';
 import { normalizeSalesperson } from '@/lib/salesperson';
 
 interface AccidentRow { id: string; [key: string]: unknown; }
@@ -38,24 +39,27 @@ const SECTION_SHORT: Record<string, string> = {
   'Repair Completed': 'Repair Completed',
 };
 
-function EditCell({ value, rowId, field, onSave }: { value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void }) {
+function EditCell({ value, rowId, field, onSave, disabled = false }: { value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void; disabled?: boolean }) {
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
   const [editing, setEditing] = useState(false);
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop when entering edit mode
   const [draft, setDraft] = useState(value);
   const commit = useCallback(() => { if (draft.trim() !== value.trim()) onSave(rowId, field, draft.trim()); setEditing(false); }, [draft, value, rowId, field, onSave]);
-  if (!editing) return <button type="button" aria-label={`Edit ${field}`} title="Click to edit" className="interactive cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-xs text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300">-</span>}</button>;
-  return <input ref={(el) => { el?.focus(); }} aria-label={`Edit ${field}`} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
+  // Detail-panel surface — always-visible box: white/bordered when editable,
+  // grey when the role has no grant.
+  if (disabled) return <span aria-label={`${field} (read-only)`} title="Your role has no edit permission for this field" className="flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500">{value || <span className="text-neutral-300">-</span>}</span>;
+  if (!editing) return <button type="button" aria-label={`Edit ${field}`} title="Click to edit" className="interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300">-</span>}</button>;
+  return <input ref={(el) => { el?.focus(); }} aria-label={`Edit ${field}`} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
 }
 
-function EditArea({ value, rowId, field, onSave }: { value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void }) {
+function EditArea({ value, rowId, field, onSave, disabled = false }: { value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void; disabled?: boolean }) {
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
   const [editing, setEditing] = useState(false);
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop when entering edit mode
   const [draft, setDraft] = useState(value);
   const commit = useCallback(() => { if (draft.trim() !== value.trim()) onSave(rowId, field, draft.trim()); setEditing(false); }, [draft, value, rowId, field, onSave]);
-  // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-700 is default state; on hover text shifts to amber-900 paired with bg-amber-50
-  if (!editing) return <button type="button" aria-label={`Edit ${field}`} title="Click to edit" className="interactive cursor-pointer rounded px-1 py-0.5 text-xs text-neutral-700 hover:text-amber-900 whitespace-pre-wrap break-words min-h-[1.2rem] w-full text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300 italic">-</span>}</button>;
+  if (disabled) return <span aria-label={`${field} (read-only)`} title="Your role has no edit permission for this field" className="block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-left text-xs text-neutral-500">{value || <span className="text-neutral-300 italic">-</span>}</span>;
+  if (!editing) return <button type="button" aria-label={`Edit ${field}`} title="Click to edit" className="interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-charcoal" onClick={() => { setDraft(value); setEditing(true); }}>{value || <span className="text-neutral-300 italic">-</span>}</button>;
   return <textarea ref={(el) => { el?.focus(); }} aria-label={`Edit ${field}`} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} rows={2} className="w-full rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400 resize-y" />;
 }
 
@@ -77,13 +81,14 @@ function claimTypeTone(claim: string): StatusTone {
 interface AccidentDetailBodyProps {
   r: AccidentRow;
   handleSave: (id: string, field: string, value: string) => void;
+  canEdit: (field: string) => boolean;
 }
 
 /**
  * Expanded accident-row detail body. Extracted from the table row so the
  * dense card grid stays within the JSX depth budget; behaviour is unchanged.
  */
-function AccidentDetailBody({ r, handleSave }: AccidentDetailBodyProps) {
+function AccidentDetailBody({ r, handleSave, canEdit }: AccidentDetailBodyProps) {
   return (
       <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
         <div className="flex items-center gap-3 mb-5 pb-4 border-b border-neutral-100 flex-wrap">
@@ -102,14 +107,14 @@ function AccidentDetailBody({ r, handleSave }: AccidentDetailBodyProps) {
                 <InfoCell label="Date of Accident" value={r.dateOfAccident} />
                 <InfoCell label="Reporting Date" value={r.reportingDate} />
                 <InfoCell label="Order ID" value={r.orderId} />
-                <div><span className="text-xs text-neutral-500">Claim Type</span><div className="mt-0.5"><EditCell value={s(r.claimType)} rowId={r.id} field="claimType" onSave={handleSave} /></div></div>
-                <div className="col-span-2"><span className="text-xs text-neutral-500">Description</span><div className="mt-0.5"><EditArea value={s(r.description)} rowId={r.id} field="description" onSave={handleSave} /></div></div>
+                <div><span className="text-xs text-neutral-500">Claim Type</span><div className="mt-0.5"><EditCell value={s(r.claimType)} rowId={r.id} field="claimType" onSave={handleSave} disabled={!canEdit('claimType')} /></div></div>
+                <div className="col-span-2"><span className="text-xs text-neutral-500">Description</span><div className="mt-0.5"><EditArea value={s(r.description)} rowId={r.id} field="description" onSave={handleSave} disabled={!canEdit('description')} /></div></div>
               </div>
             </div>
             <div className="rounded-lg border border-neutral-200 overflow-hidden">
               <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-semibold text-charcoal">Workshop & Repair</h4></div>
               <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                <div><span className="text-xs text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(r.workshop)} rowId={r.id} field="workshop" onSave={handleSave} /></div></div>
+                <div><span className="text-xs text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(r.workshop)} rowId={r.id} field="workshop" onSave={handleSave} disabled={!canEdit('workshop')} /></div></div>
                 <InfoCell label="Days in Workshop" value={r.daysInWs} />
                 <InfoCell label="Date in Workshop" value={r.dateInWs} />
                 <InfoCell label="Date Return" value={r.dateReturn} />
@@ -120,9 +125,9 @@ function AccidentDetailBody({ r, handleSave }: AccidentDetailBodyProps) {
               <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-semibold text-charcoal">Action & Remarks</h4></div>
               <div className="px-4 py-3 space-y-3">
                 <div><span className="text-xs text-neutral-500">Action / Follow Up</span><div className="mt-0.5"><EditArea value={s(r.actionFollowUp)} rowId={r.id} field="actionFollowUp" onSave={handleSave} /></div></div>
-                <div><span className="text-xs text-neutral-500">Remarks</span><div className="mt-0.5"><EditArea value={s(r.remarks)} rowId={r.id} field="remarks" onSave={handleSave} /></div></div>
+                <div><span className="text-xs text-neutral-500">Remarks</span><div className="mt-0.5"><EditArea value={s(r.remarks)} rowId={r.id} field="remarks" onSave={handleSave} disabled={!canEdit('remarks')} /></div></div>
                 <div><span className="text-xs text-neutral-500">Repair Remarks</span><div className="mt-0.5"><EditArea value={s(r.repairRemarks)} rowId={r.id} field="repairRemarks" onSave={handleSave} /></div></div>
-                <div><span className="text-xs text-neutral-500">MX Status</span><div className="mt-0.5"><EditCell value={s(r.mxStatus)} rowId={r.id} field="mxStatus" onSave={handleSave} /></div></div>
+                <div><span className="text-xs text-neutral-500">MX Status</span><div className="mt-0.5"><EditCell value={s(r.mxStatus)} rowId={r.id} field="mxStatus" onSave={handleSave} disabled={!canEdit('mxStatus')} /></div></div>
               </div>
             </div>
           </div>
@@ -130,7 +135,7 @@ function AccidentDetailBody({ r, handleSave }: AccidentDetailBodyProps) {
             <div className="rounded-lg border border-neutral-200 overflow-hidden">
               <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200"><h4 className="text-xs font-semibold text-charcoal">Financial & Excess</h4></div>
               <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                <div><span className="text-xs text-neutral-500">Excess Billed</span><div className="mt-0.5"><EditCell value={s(r.excessAmount)} rowId={r.id} field="excessAmount" onSave={handleSave} /></div></div>
+                <div><span className="text-xs text-neutral-500">Excess Billed</span><div className="mt-0.5"><EditCell value={s(r.excessAmount)} rowId={r.id} field="excessAmount" onSave={handleSave} disabled={!canEdit('excessAmount')} /></div></div>
                 <div><span className="text-xs text-neutral-500">CX Invoice</span><div className="mt-0.5"><EditCell value={s(r.cxInvoiceNo)} rowId={r.id} field="cxInvoiceNo" onSave={handleSave} /></div></div>
                 <div><span className="text-xs text-neutral-500">TM Excess</span><div className="mt-0.5"><EditCell value={s(r.tmExcess)} rowId={r.id} field="tmExcess" onSave={handleSave} /></div></div>
                 <div><span className="text-xs text-neutral-500">OD Excess</span><div className="mt-0.5"><EditCell value={s(r.customerOdExcess)} rowId={r.id} field="customerOdExcess" onSave={handleSave} /></div></div>
@@ -172,6 +177,9 @@ export default function AccidentsTab() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+
+  const editableFields = useEditableFields('accidents');
+  const canEdit = (f: string) => editableFields === null || editableFields.has(f);
 
   const { data, isLoading, isError } = useQuery<AccidentResponse>({
     queryKey: ['fleet-accidents'],
@@ -306,8 +314,10 @@ export default function AccidentsTab() {
                               <select
                                 value={s(r.section)}
                                 onChange={(e) => { void handleSectionChange(r, e.target.value); }}
+                                disabled={!canEdit('section')}
+                                title={canEdit('section') ? undefined : 'Your role has no edit permission for this field'}
                                 aria-label={`Change section for accident ${s(r.vehicleNumber) || s(r.accidentNo) || 'case'}`}
-                                className="h-7 w-full rounded-md border border-neutral-200 bg-white px-1 text-xs focus:border-charcoal focus:outline-none"
+                                className="h-7 w-full rounded-md border border-neutral-200 bg-white px-1 text-xs focus:border-charcoal focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                               >
                                 {SECTIONS.map((sec) => <option key={sec} value={sec}>{SECTION_SHORT[sec] || sec}</option>)}
                               </select>
@@ -317,7 +327,7 @@ export default function AccidentsTab() {
                           {isExpanded && (
                             <tr>
                               <td colSpan={6} className="p-0" onClick={(e) => e.stopPropagation()}>
-                                <AccidentDetailBody r={r} handleSave={handleSave} />
+                                <AccidentDetailBody r={r} handleSave={handleSave} canEdit={canEdit} />
                               </td>
                             </tr>
                           )}

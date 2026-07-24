@@ -13,6 +13,7 @@ import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 import { toISODate } from '@/lib/dateField';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
+import { useEditableFields } from '@/hooks/useEditableFields';
 
 interface FleetVehicle {
   id: string;
@@ -26,7 +27,7 @@ interface FleetResponse {
 }
 
 // Inline edit - single line
-function EditCell({ value, rowId, field, onSave }: { value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void }) {
+function EditCell({ value, rowId, field, onSave, disabled = false }: { value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void; disabled?: boolean }) {
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
   const [editing, setEditing] = useState(false);
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop when entering edit mode
@@ -36,27 +37,43 @@ function EditCell({ value, rowId, field, onSave }: { value: string; rowId: strin
     setEditing(false);
   }, [draft, value, rowId, field, onSave]);
 
+  // Detail-panel surface — always-visible box: white/bordered when editable,
+  // grey when the role has no grant.
+  if (disabled) return (
+    <span aria-label={`${field} (read-only)`} title="Your role has no edit permission for this field" className="flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-500">
+      {value || <span className="text-neutral-300">-</span>}
+    </span>
+  );
+
   if (!editing) return (
-    <button type="button" className="interactive cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 min-w-[1.5rem] inline-block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => { setDraft(value); setEditing(true); }} aria-label={`Edit ${field}`} title="Click to edit">
+    <button type="button" className="interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal" onClick={() => { setDraft(value); setEditing(true); }} aria-label={`Edit ${field}`} title="Click to edit">
       {value || <span className="text-neutral-300">-</span>}
     </button>
   );
-  return <input ref={(el) => { el?.focus(); }} aria-label={`Edit ${field}`} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
+  return <input ref={(el) => { el?.focus(); }} aria-label={`Edit ${field}`} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setDraft(value); setEditing(false); } }} className="min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs outline-none focus:ring-1 focus:ring-amber-400" />;
 }
 
 // Inline edit - date picker
-function EditDate({ label, value, rowId, field, onSave }: { label: string; value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void }) {
+function EditDate({ label, value, rowId, field, onSave, disabled = false }: { label: string; value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void; disabled?: boolean }) {
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
   const [editing, setEditing] = useState(false);
 
   // Parse "25 Mar 2026" / "2 Sept 2026" → "2026-03-25" for input[type=date]
   const toISO = toISODate;
 
+  if (disabled) return (
+    <div>
+      <span className="text-xs text-neutral-500">{label}</span>
+      <span aria-label={`${field} (read-only)`} title="Your role has no edit permission for this field" className="mt-0.5 flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500">
+        {value || <span className="text-neutral-300">-</span>}
+      </span>
+    </div>
+  );
+
   if (!editing) return (
     <div>
       <span className="text-xs text-neutral-500">{label}</span>
-      {/* react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-700 is default state; on hover text shifts to amber-900 paired with bg-amber-50 */}
-      <button type="button" className="interactive mt-0.5 block w-full text-left cursor-pointer rounded px-1 -mx-1 hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 text-xs text-neutral-700 hover:text-amber-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => setEditing(true)} aria-label={`Edit ${field}`} title="Click to edit date">
+      <button type="button" className="interactive mt-0.5 flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs text-neutral-700 hover:border-charcoal" onClick={() => setEditing(true)} aria-label={`Edit ${field}`} title="Click to edit date">
         {value || <span className="text-neutral-300">-</span>}
       </button>
     </div>
@@ -87,7 +104,7 @@ function EditDate({ label, value, rowId, field, onSave }: { label: string; value
 }
 
 // Inline edit - multi-line
-function EditArea({ value, rowId, field, onSave }: { value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void }) {
+function EditArea({ value, rowId, field, onSave, disabled = false }: { value: string; rowId: string; field: string; onSave: (id: string, key: string, val: string) => void; disabled?: boolean }) {
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
   const [editing, setEditing] = useState(false);
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop when entering edit mode
@@ -97,9 +114,14 @@ function EditArea({ value, rowId, field, onSave }: { value: string; rowId: strin
     setEditing(false);
   }, [draft, value, rowId, field, onSave]);
 
+  if (disabled) return (
+    <span aria-label={`${field} (read-only)`} title="Your role has no edit permission for this field" className="block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-left text-xs text-neutral-500">
+      {value || <span className="text-neutral-300 italic">-</span>}
+    </span>
+  );
+
   if (!editing) return (
-    // react-doctor-disable-next-line react-doctor/no-gray-on-colored-background -- neutral-700 is default state; on hover text shifts to amber-900 paired with bg-amber-50
-    <button type="button" className="interactive cursor-pointer rounded px-1 py-0.5 text-xs text-neutral-700 hover:text-amber-900 whitespace-pre-wrap break-words min-h-[1.2rem] w-full text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400" onClick={() => { setDraft(value); setEditing(true); }} aria-label={`Edit ${field}`} title="Click to edit">
+    <button type="button" className="interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-charcoal" onClick={() => { setDraft(value); setEditing(true); }} aria-label={`Edit ${field}`} title="Click to edit">
       {value || <span className="text-neutral-300 italic">-</span>}
     </button>
   );
@@ -312,13 +334,14 @@ interface FleetDetailBodyProps {
   v: FleetVehicle;
   svcBadge: ReturnType<typeof servicingBadge>;
   handleSave: (id: string, field: string, value: string) => void;
+  canEdit: (field: string) => boolean;
 }
 
 /**
  * Expanded fleet-vehicle detail body. Extracted from the table row so the
  * dense multi-card grid stays within the JSX depth budget; behaviour unchanged.
  */
-function FleetDetailBody({ v, svcBadge, handleSave }: FleetDetailBodyProps) {
+function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: FleetDetailBodyProps) {
   return (
       <div className="border-t border-b-2 border-neutral-200 bg-white px-6 py-5">
         {/* Header strip with key metrics */}
@@ -345,7 +368,7 @@ function FleetDetailBody({ v, svcBadge, handleSave }: FleetDetailBodyProps) {
                 <h4 className="text-xs font-semibold text-charcoal">Operations</h4>
               </div>
               <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                <div><span className="text-xs text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(v.workshop)} rowId={v.id} field="workshop" onSave={handleSave} /></div></div>
+                <div><span className="text-xs text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(v.workshop)} rowId={v.id} field="workshop" onSave={handleSave} disabled={!canEdit('workshop')} /></div></div>
                 <div><span className="text-xs text-neutral-500">Accident To</span><div className="mt-0.5"><EditCell value={s(v.accidentTo)} rowId={v.id} field="accidentTo" onSave={handleSave} /></div></div>
                 <div><span className="text-xs text-neutral-500">Towing Vendor</span><div className="mt-0.5"><EditCell value={s(v.towingVendor)} rowId={v.id} field="towingVendor" onSave={handleSave} /></div></div>
                 <div><span className="text-xs text-neutral-500">Tow Phone</span><div className="mt-0.5"><EditCell value={s(v.towPhone)} rowId={v.id} field="towPhone" onSave={handleSave} /></div></div>
@@ -364,9 +387,9 @@ function FleetDetailBody({ v, svcBadge, handleSave }: FleetDetailBodyProps) {
                   <InfoCell label="Next SVC" value={s(v.nextServicingDate) ? `${s(v.nextServicingDate)} (${s(v.nextServicingMileage)} km)` : ''} />
                 </div>
                 <div className="grid grid-cols-3 gap-3 mt-3">
-                  <div><span className="text-xs text-neutral-500">App Booked</span><div className="mt-0.5"><EditCell value={s(v.servicingAppBooked)} rowId={v.id} field="servicingAppBooked" onSave={handleSave} /></div></div>
+                  <div><span className="text-xs text-neutral-500">App Booked</span><div className="mt-0.5"><EditCell value={s(v.servicingAppBooked)} rowId={v.id} field="servicingAppBooked" onSave={handleSave} disabled={!canEdit('servicingAppBooked')} /></div></div>
                   <div><span className="text-xs text-neutral-500">Cannot Miss</span><div className="mt-0.5"><EditCell value={s(v.servicingCannotMiss)} rowId={v.id} field="servicingCannotMiss" onSave={handleSave} /></div></div>
-                  <div><span className="text-xs text-neutral-500">FMP</span><div className="mt-0.5"><EditCell value={s(v.dpsFmp)} rowId={v.id} field="dpsFmp" onSave={handleSave} /></div></div>
+                  <div><span className="text-xs text-neutral-500">FMP</span><div className="mt-0.5"><EditCell value={s(v.dpsFmp)} rowId={v.id} field="dpsFmp" onSave={handleSave} disabled={!canEdit('dpsFmp')} /></div></div>
                 </div>
                 <div className="grid grid-cols-3 gap-3 mt-3 text-xs">
                   <InfoCell label="Due Month" value={s(v.servicingDueMonth) ? `${s(v.servicingDueMonth)} ${s(v.servicingDueYear)}`.trim() : ''} />
@@ -383,9 +406,9 @@ function FleetDetailBody({ v, svcBadge, handleSave }: FleetDetailBodyProps) {
               <div className="px-4 py-3 grid grid-cols-3 gap-3">
                 <EditDate label="LTA Open" value={s(v.ltaOpenDate)} rowId={v.id} field="ltaOpenDate" onSave={handleSave} />
                 <EditDate label="LTA Due" value={s(v.ltaDueDate)} rowId={v.id} field="ltaDueDate" onSave={handleSave} />
-                <div><span className="text-xs text-neutral-500">LTA Arranged</span><div className="mt-0.5"><EditCell value={s(v.ltaArranged)} rowId={v.id} field="ltaArranged" onSave={handleSave} /></div></div>
+                <div><span className="text-xs text-neutral-500">LTA Arranged</span><div className="mt-0.5"><EditCell value={s(v.ltaArranged)} rowId={v.id} field="ltaArranged" onSave={handleSave} disabled={!canEdit('ltaArranged')} /></div></div>
                 <EditDate label="AVP Due" value={s(v.avpDueDate)} rowId={v.id} field="avpDueDate" onSave={handleSave} />
-                <div><span className="text-xs text-neutral-500">VEP Install</span><div className="mt-0.5"><EditCell value={s(v.vepInstall)} rowId={v.id} field="vepInstall" onSave={handleSave} /></div></div>
+                <div><span className="text-xs text-neutral-500">VEP Install</span><div className="mt-0.5"><EditCell value={s(v.vepInstall)} rowId={v.id} field="vepInstall" onSave={handleSave} disabled={!canEdit('vepInstall')} /></div></div>
                 <InfoCell label="Accident Repair" value={v.accidentRepair} />
                 <InfoCell label="Vehicle Recall" value={v.vehicleRecall} />
                 <InfoCell label="Car Track" value={v.withCarTrack} />
@@ -411,8 +434,8 @@ function FleetDetailBody({ v, svcBadge, handleSave }: FleetDetailBodyProps) {
                 <InfoCell label="Contract End" value={v.contractEndDate} />
                 <InfoCell label="COE End" value={v.coeEnd} />
                 <InfoCell label="No Repl Clause" value={v.noReplClause} />
-                <div><span className="text-xs text-neutral-500">Transport Charges</span><div className="mt-0.5"><EditCell value={s(v.transportCharges)} rowId={v.id} field="transportCharges" onSave={handleSave} /></div></div>
-                <div><span className="text-xs text-neutral-500">PIC Contract</span><div className="mt-0.5"><EditCell value={s(v.picContract)} rowId={v.id} field="picContract" onSave={handleSave} /></div></div>
+                <div><span className="text-xs text-neutral-500">Transport Charges</span><div className="mt-0.5"><EditCell value={s(v.transportCharges)} rowId={v.id} field="transportCharges" onSave={handleSave} disabled={!canEdit('transportCharges')} /></div></div>
+                <div><span className="text-xs text-neutral-500">PIC Contract</span><div className="mt-0.5"><EditCell value={s(v.picContract)} rowId={v.id} field="picContract" onSave={handleSave} disabled={!canEdit('picContract')} /></div></div>
               </div>
             </div>
 
@@ -425,12 +448,12 @@ function FleetDetailBody({ v, svcBadge, handleSave }: FleetDetailBodyProps) {
                 <h4 className="text-xs font-semibold text-charcoal">Remarks</h4>
               </div>
               <div className="px-4 py-3 space-y-3">
-                <div><span className="text-xs text-neutral-500 block mb-1">Warranty</span><EditArea value={s(v.warrantyRemarks)} rowId={v.id} field="warrantyRemarks" onSave={handleSave} /></div>
+                <div><span className="text-xs text-neutral-500 block mb-1">Warranty</span><EditArea value={s(v.warrantyRemarks)} rowId={v.id} field="warrantyRemarks" onSave={handleSave} disabled={!canEdit('warrantyRemarks')} /></div>
                 <div className="grid grid-cols-2 gap-3">
-                  <div><span className="text-xs text-neutral-500 block mb-1">Internal Remarks</span><EditArea value={s(v.remarks1)} rowId={v.id} field="remarks1" onSave={handleSave} /></div>
+                  <div><span className="text-xs text-neutral-500 block mb-1">Internal Remarks</span><EditArea value={s(v.remarks1)} rowId={v.id} field="remarks1" onSave={handleSave} disabled={!canEdit('remarks1')} /></div>
                   <div><span className="text-xs text-neutral-500 block mb-1">Remarks 2</span><EditArea value={s(v.remarks2)} rowId={v.id} field="remarks2" onSave={handleSave} /></div>
                 </div>
-                <div><span className="text-xs text-neutral-500 block mb-1">User Remarks</span><EditArea value={s(v.userRemarks)} rowId={v.id} field="userRemarks" onSave={handleSave} /></div>
+                <div><span className="text-xs text-neutral-500 block mb-1">User Remarks</span><EditArea value={s(v.userRemarks)} rowId={v.id} field="userRemarks" onSave={handleSave} disabled={!canEdit('userRemarks')} /></div>
               </div>
             </div>
           </div>
@@ -451,6 +474,9 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const limit = FLEET_LISTING_PAGE_SIZE;
+
+  const editableFields = useEditableFields('fleet-listing');
+  const canEdit = (f: string) => editableFields === null || editableFields.has(f);
 
   const queryString = new URLSearchParams({
     ...(search && { q: search }),
@@ -607,7 +633,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
                       {isExpanded && (
                         <tr>
                           <td colSpan={8} className="p-0" onClick={(e) => e.stopPropagation()}>
-                            <FleetDetailBody v={v} svcBadge={svcBadge} handleSave={handleSave} />
+                            <FleetDetailBody v={v} svcBadge={svcBadge} handleSave={handleSave} canEdit={canEdit} />
                           </td>
                         </tr>
                       )}
@@ -675,7 +701,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
                           <h4 className="text-xs font-semibold text-charcoal">Operations</h4>
                         </div>
                         <div className="px-3 py-2 grid grid-cols-2 gap-2">
-                          <div><span className="text-xs text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(v.workshop)} rowId={v.id} field="workshop" onSave={handleSave} /></div></div>
+                          <div><span className="text-xs text-neutral-500">Workshop</span><div className="mt-0.5"><EditCell value={s(v.workshop)} rowId={v.id} field="workshop" onSave={handleSave} disabled={!canEdit('workshop')} /></div></div>
                           <div><span className="text-xs text-neutral-500">Accident To</span><div className="mt-0.5"><EditCell value={s(v.accidentTo)} rowId={v.id} field="accidentTo" onSave={handleSave} /></div></div>
                           <div><span className="text-xs text-neutral-500">Towing Vendor</span><div className="mt-0.5"><EditCell value={s(v.towingVendor)} rowId={v.id} field="towingVendor" onSave={handleSave} /></div></div>
                           <div><span className="text-xs text-neutral-500">Tow Phone</span><div className="mt-0.5"><EditCell value={s(v.towPhone)} rowId={v.id} field="towPhone" onSave={handleSave} /></div></div>
@@ -692,8 +718,8 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
                             <InfoCell label="Next SVC" value={s(v.nextServicingDate)} />
                           </div>
                           <div className="grid grid-cols-2 gap-2">
-                            <div><span className="text-xs text-neutral-500">App Booked</span><div className="mt-0.5"><EditCell value={s(v.servicingAppBooked)} rowId={v.id} field="servicingAppBooked" onSave={handleSave} /></div></div>
-                            <div><span className="text-xs text-neutral-500">FMP</span><div className="mt-0.5"><EditCell value={s(v.dpsFmp)} rowId={v.id} field="dpsFmp" onSave={handleSave} /></div></div>
+                            <div><span className="text-xs text-neutral-500">App Booked</span><div className="mt-0.5"><EditCell value={s(v.servicingAppBooked)} rowId={v.id} field="servicingAppBooked" onSave={handleSave} disabled={!canEdit('servicingAppBooked')} /></div></div>
+                            <div><span className="text-xs text-neutral-500">FMP</span><div className="mt-0.5"><EditCell value={s(v.dpsFmp)} rowId={v.id} field="dpsFmp" onSave={handleSave} disabled={!canEdit('dpsFmp')} /></div></div>
                           </div>
                         </div>
                       </div>
@@ -703,8 +729,8 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
                           <h4 className="text-xs font-semibold text-charcoal">Remarks</h4>
                         </div>
                         <div className="px-3 py-2 space-y-2">
-                          <div><span className="text-xs text-neutral-500 block mb-1">Warranty</span><EditArea value={s(v.warrantyRemarks)} rowId={v.id} field="warrantyRemarks" onSave={handleSave} /></div>
-                          <div><span className="text-xs text-neutral-500 block mb-1">User Remarks</span><EditArea value={s(v.userRemarks)} rowId={v.id} field="userRemarks" onSave={handleSave} /></div>
+                          <div><span className="text-xs text-neutral-500 block mb-1">Warranty</span><EditArea value={s(v.warrantyRemarks)} rowId={v.id} field="warrantyRemarks" onSave={handleSave} disabled={!canEdit('warrantyRemarks')} /></div>
+                          <div><span className="text-xs text-neutral-500 block mb-1">User Remarks</span><EditArea value={s(v.userRemarks)} rowId={v.id} field="userRemarks" onSave={handleSave} disabled={!canEdit('userRemarks')} /></div>
                         </div>
                       </div>
                     </div>

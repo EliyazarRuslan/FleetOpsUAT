@@ -52,6 +52,7 @@ function FleetPageInner() {
           <GenericFleetTab
             apiUrl="/api/fleet/lta-inspections"
             queryKey="fleet-lta"
+            module="lta"
             emptyTitle="No LTA inspections"
             columns={[
               { key: 'vehicleNumber', label: 'Vehicle' },
@@ -69,6 +70,7 @@ function FleetPageInner() {
           <GenericFleetTab
             apiUrl="/api/fleet/vep"
             queryKey="fleet-vep"
+            module="vep"
             emptyTitle="No VEP data"
             columns={[
               { key: 'vehicleNumber', label: 'Vehicle' },
@@ -87,6 +89,7 @@ function FleetPageInner() {
           <GenericFleetTab
             apiUrl="/api/fleet/obu"
             queryKey="fleet-obu"
+            module="obu"
             emptyTitle="No OBU data"
             createTitle="Create OBU Record"
             createFields={[
@@ -116,6 +119,7 @@ function FleetPageInner() {
           <GenericFleetTab
             apiUrl="/api/fleet/car-track"
             queryKey="fleet-cartrack"
+            module="car-track"
             emptyTitle="No GPS tracker data"
             columns={[
               { key: 'vehicle', label: 'Vehicle' },
@@ -131,6 +135,7 @@ function FleetPageInner() {
           <GenericFleetTab
             apiUrl="/api/fleet/avp"
             queryKey="fleet-avp"
+            module="avp"
             emptyTitle="No AVP data"
             columns={[
               { key: 'vehicle', label: 'Vehicle' },
@@ -148,6 +153,7 @@ function FleetPageInner() {
           <GenericFleetTab
             apiUrl="/api/fleet/recalls"
             queryKey="fleet-recalls"
+            module="recalls"
             emptyTitle="No active recalls"
             columns={[
               { key: 'vehicleNo', label: 'Vehicle' },
@@ -164,6 +170,7 @@ function FleetPageInner() {
           <GenericFleetTab
             apiUrl="/api/fleet/cce-assignment"
             queryKey="fleet-cce"
+            module="cce-assignment"
             emptyTitle="No CCE assignments"
             columns={[
               { key: 'sales', label: 'Sales' },
@@ -180,6 +187,7 @@ function FleetPageInner() {
           <GenericFleetTab
             apiUrl="/api/fleet/fmp"
             queryKey="fleet-fmp"
+            module="fmp"
             emptyTitle="No FMP data"
             columns={[
               { key: 'vehicleNo', label: 'Vehicle' },

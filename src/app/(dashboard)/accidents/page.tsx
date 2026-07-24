@@ -9,6 +9,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import SaveBar from '@/components/ui/SaveBar';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
+import { useEditableFields } from '@/hooks/useEditableFields';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
 import {
@@ -153,6 +154,13 @@ function AccidentsInner() {
     },
   });
 
+  // Field-level edit grants — null while loading = don't grey (server enforces).
+  const editableFields = useEditableFields('accidents');
+  const canEdit = useCallback(
+    (field: string) => editableFields === null || editableFields.has(field),
+    [editableFields],
+  );
+
   // Inline edits are staged and flushed via SaveBar.
   const { stage, isDirty, count, saving, save, discard } = useStagedEdits({
     queryKey: ['accidents'],
@@ -291,7 +299,7 @@ function AccidentsInner() {
           />
         )
       ) : (
-        <GroupedAccidentTable rows={rows} register={register} onSave={handleSave} onAction={handleAction} />
+        <GroupedAccidentTable rows={rows} register={register} onSave={handleSave} onAction={handleAction} canEdit={canEdit} />
       )}
 
       <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />

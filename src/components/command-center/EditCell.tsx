@@ -7,6 +7,11 @@ export interface EditCellProps {
   jobId: string;
   field: string;
   onSave: (id: string, key: string, val: string) => void;
+  /** 'inline' (default) = quiet text that highlights on hover, for dense
+   *  slot tables. 'box' = always-visible input outline, for detail panels. */
+  variant?: 'inline' | 'box';
+  /** Role has no edit grant for this field — grey out, non-interactive. */
+  disabled?: boolean;
 }
 
 /**
@@ -20,7 +25,7 @@ export interface EditCellProps {
  *   - `.interactive` utility for consistent focus ring
  *   - `focus-visible:ring-2` on the active input
  */
-export default function EditCell({ value, jobId, field, onSave }: EditCellProps) {
+export default function EditCell({ value, jobId, field, onSave, variant = 'inline', disabled = false }: EditCellProps) {
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- editing IS read in render: `if (!editing) return <button .../>` branches the JSX
   const [editing, setEditing] = useState(false);
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft; reset from prop on edit-mode entry below
@@ -31,12 +36,28 @@ export default function EditCell({ value, jobId, field, onSave }: EditCellProps)
     setEditing(false);
   }, [draft, value, jobId, field, onSave]);
 
+  if (disabled) {
+    return (
+      <span
+        aria-label={`${field} (read-only)`}
+        title="Your role has no edit permission for this field"
+        className={variant === 'box'
+          ? 'flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-500'
+          : 'inline-block cursor-not-allowed rounded px-1 text-xs text-neutral-500'}
+      >
+        {value || <span className="text-neutral-300">-</span>}
+      </span>
+    );
+  }
+
   if (!editing) {
     return (
       <button
         type="button"
         aria-label={`Edit ${field}`}
-        className="interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200"
+        className={variant === 'box'
+          ? 'interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal'
+          : 'interactive inline-block min-w-[1.5rem] -mx-1 cursor-pointer rounded px-1 text-left text-xs hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200'}
         onClick={() => {
           setDraft(value);
           setEditing(true);
@@ -62,7 +83,9 @@ export default function EditCell({ value, jobId, field, onSave }: EditCellProps)
           setEditing(false);
         }
       }}
-      className="w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className={variant === 'box'
+        ? 'flex min-h-8 w-full rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400'
+        : 'w-full rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-amber-400'}
     />
   );
 }

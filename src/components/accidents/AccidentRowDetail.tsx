@@ -19,6 +19,8 @@ interface AccidentRowDetailProps {
   onSave?: AccidentSave;
   /** Runs a lifecycle action immediately (not staged). */
   onAction?: (id: string, action: AccidentAction) => Promise<void>;
+  /** Field-level edit grants — omit / always-true when not gating. */
+  canEdit?: (field: string) => boolean;
 }
 
 /** Contextual lifecycle buttons per state — the automation entry points. */
@@ -53,7 +55,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export default function AccidentRowDetail({ row, onSave, onAction }: AccidentRowDetailProps) {
+export default function AccidentRowDetail({ row, onSave, onAction, canEdit = () => true }: AccidentRowDetailProps) {
   const [busy, setBusy] = useState<AccidentAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const section = row.section ?? 'Active Backlog';
@@ -75,10 +77,10 @@ export default function AccidentRowDetail({ row, onSave, onAction }: AccidentRow
   };
 
   const text = (field: Parameters<AccidentSave>[1], value: string | null) =>
-    onSave ? <EditCell row={row} field={field} value={value} onSave={onSave} /> : (value?.trim() || '—');
+    onSave ? <EditCell row={row} field={field} value={value} onSave={onSave} variant="box" disabled={!canEdit(field)} /> : (value?.trim() || '—');
 
   const area = (field: Parameters<AccidentSave>[1], value: string | null) =>
-    onSave ? <EditArea row={row} field={field} value={value} onSave={onSave} /> : (value?.trim() || '—');
+    onSave ? <EditArea row={row} field={field} value={value} onSave={onSave} variant="box" disabled={!canEdit(field)} /> : (value?.trim() || '—');
 
   const date = (field: Parameters<AccidentSave>[1], value: string | null) =>
     onSave ? (
@@ -88,6 +90,8 @@ export default function AccidentRowDetail({ row, onSave, onAction }: AccidentRow
         value={value ? String(value).slice(0, 10) : null}
         display={isoDate(value)}
         onSave={onSave}
+        variant="box"
+        disabled={!canEdit(field)}
       />
     ) : (
       isoDate(value)
@@ -115,10 +119,12 @@ export default function AccidentRowDetail({ row, onSave, onAction }: AccidentRow
             <select
               value={section}
               aria-label="Move to group"
+              disabled={!canEdit('section')}
+              title={!canEdit('section') ? 'Your role has no edit permission for this field' : undefined}
               onChange={(e) => {
                 if (e.target.value !== section) onSave(row.id, 'section', e.target.value);
               }}
-              className="h-7 max-w-[16rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+              className="h-7 max-w-[16rem] rounded-lg border border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {!sections.some((s) => s.key === section) && <option value={section}>{section}</option>}
               {sections.map((s) => (

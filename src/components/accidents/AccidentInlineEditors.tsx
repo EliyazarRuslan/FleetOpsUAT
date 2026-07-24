@@ -21,7 +21,9 @@ interface EditorProps {
  * "Repair not done" on a completed case reopens it. Legacy free-text remark
  * values are kept selectable so they stay visible until changed.
  */
-export function RepairStatusSelect({ row, value, onSave }: EditorProps & { value: string | null }) {
+const NO_EDIT_TITLE = 'Your role has no edit permission for this field';
+
+export function RepairStatusSelect({ row, value, onSave, disabled = false }: EditorProps & { value: string | null; disabled?: boolean }) {
   const current = value?.trim() ?? '';
   const done = isRepairDoneRemark(current);
   const toneClasses = done
@@ -34,12 +36,14 @@ export function RepairStatusSelect({ row, value, onSave }: EditorProps & { value
     <select
       value={current}
       aria-label="Repair status"
+      disabled={disabled}
+      title={disabled ? NO_EDIT_TITLE : undefined}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => {
         const next = e.target.value;
         if (next && next !== current) onSave(row.id, 'remarks', next);
       }}
-      className={`h-6 w-full max-w-[11rem] rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${toneClasses}`}
+      className={`h-6 w-full max-w-[11rem] rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 ${toneClasses}`}
     >
       {!current && <option value="">—</option>}
       {options.map((o) => (
@@ -58,7 +62,9 @@ export function EditCell({
   value,
   onSave,
   className = '',
-}: EditorProps & { field: AccidentEditableField; value: string | null; className?: string }) {
+  variant = 'inline',
+  disabled = false,
+}: EditorProps & { field: AccidentEditableField; value: string | null; className?: string; variant?: 'inline' | 'box'; disabled?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const current = value?.trim() ?? '';
@@ -67,6 +73,20 @@ export function EditCell({
     if (draft.trim() !== current) onSave(row.id, field, draft.trim());
     setEditing(false);
   };
+
+  if (disabled) {
+    return (
+      <span
+        aria-label={`${field} (read-only)`}
+        title={NO_EDIT_TITLE}
+        className={variant === 'box'
+          ? `flex min-h-8 w-full cursor-not-allowed items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500 ${className}`
+          : `inline-block cursor-not-allowed rounded px-1 py-0.5 text-left text-neutral-500 ${className}`}
+      >
+        {current || <span className="text-neutral-300">—</span>}
+      </span>
+    );
+  }
 
   if (!editing) {
     return (
@@ -77,7 +97,9 @@ export function EditCell({
           setDraft(current);
           setEditing(true);
         }}
-        className={`interactive -mx-1 inline-block min-w-[1.5rem] rounded px-1 py-0.5 text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
+        className={variant === 'box'
+          ? `interactive flex min-h-8 w-full cursor-pointer items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal ${className}`
+          : `interactive -mx-1 inline-block min-w-[1.5rem] rounded px-1 py-0.5 text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
         aria-label={`Edit ${field}`}
         title="Click to edit"
       >
@@ -111,10 +133,26 @@ export function EditDate({
   onSave,
   display,
   className = '',
-}: EditorProps & { field: AccidentEditableField; value: string | null; display: string; className?: string }) {
+  variant = 'inline',
+  disabled = false,
+}: EditorProps & { field: AccidentEditableField; value: string | null; display: string; className?: string; variant?: 'inline' | 'box'; disabled?: boolean }) {
   const [editing, setEditing] = useState(false);
   const current = value?.trim() ?? '';
   const iso = /^\d{4}-\d{2}-\d{2}/.test(current) ? current.slice(0, 10) : '';
+
+  if (disabled) {
+    return (
+      <span
+        aria-label={`${field} (read-only)`}
+        title={NO_EDIT_TITLE}
+        className={variant === 'box'
+          ? `flex min-h-8 w-full cursor-not-allowed items-center whitespace-nowrap rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-left text-xs text-neutral-500 ${className}`
+          : `inline-block cursor-not-allowed whitespace-nowrap rounded px-1 py-0.5 text-left text-neutral-500 ${className}`}
+      >
+        {display !== '—' ? display : <span className="text-neutral-300">—</span>}
+      </span>
+    );
+  }
 
   if (!editing) {
     return (
@@ -124,7 +162,9 @@ export function EditDate({
           e.stopPropagation();
           setEditing(true);
         }}
-        className={`interactive -mx-1 inline-block min-w-[1.5rem] whitespace-nowrap rounded px-1 py-0.5 text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
+        className={variant === 'box'
+          ? `interactive flex min-h-8 w-full cursor-pointer items-center whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-left text-xs hover:border-charcoal ${className}`
+          : `interactive -mx-1 inline-block min-w-[1.5rem] whitespace-nowrap rounded px-1 py-0.5 text-left hover:bg-amber-50 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${className}`}
         aria-label={`Edit ${field}`}
         title="Click to edit date"
       >
@@ -168,7 +208,9 @@ export function EditArea({
   field,
   value,
   onSave,
-}: EditorProps & { field: AccidentEditableField; value: string | null }) {
+  variant = 'inline',
+  disabled = false,
+}: EditorProps & { field: AccidentEditableField; value: string | null; variant?: 'inline' | 'box'; disabled?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const current = value ?? '';
@@ -177,6 +219,20 @@ export function EditArea({
     if (draft.trim() !== current.trim()) onSave(row.id, field, draft.trim());
     setEditing(false);
   };
+
+  if (disabled) {
+    return (
+      <span
+        aria-label={`${field} (read-only)`}
+        title={NO_EDIT_TITLE}
+        className={variant === 'box'
+          ? 'block min-h-[3.25rem] w-full cursor-not-allowed whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1.5 text-left text-xs text-neutral-500'
+          : 'block cursor-not-allowed whitespace-pre-wrap break-words rounded px-1 py-0.5 text-left text-xs text-neutral-500'}
+      >
+        {current || <span className="italic text-neutral-300">-</span>}
+      </span>
+    );
+  }
 
   if (!editing) {
     return (
@@ -187,7 +243,9 @@ export function EditArea({
           setDraft(current);
           setEditing(true);
         }}
-        className="interactive min-h-[1.2rem] w-full whitespace-pre-wrap break-words rounded px-1 py-0.5 text-left text-xs text-neutral-700 transition-colors hover:bg-amber-50 hover:text-amber-900 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        className={variant === 'box'
+          ? 'interactive block min-h-[3.25rem] w-full cursor-pointer whitespace-pre-wrap break-words rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-xs text-neutral-700 hover:border-charcoal'
+          : 'interactive min-h-[1.2rem] w-full whitespace-pre-wrap break-words rounded px-1 py-0.5 text-left text-xs text-neutral-700 transition-colors hover:bg-amber-50 hover:text-amber-900 hover:outline hover:outline-1 hover:outline-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400'}
         aria-label={`Edit ${field}`}
         title="Click to edit"
       >

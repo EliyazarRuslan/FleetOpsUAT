@@ -8,6 +8,7 @@ import SaveBar from '@/components/ui/SaveBar';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
+import { useEditableFields } from '@/hooks/useEditableFields';
 import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
 import AvailabilityFilters from './AvailabilityFilters';
 import AvailabilityStatsStrip from './AvailabilityStatsStrip';
@@ -171,6 +172,14 @@ export default function AvailabilityRegister({ tab, view = 'table' }: Availabili
     [stage],
   );
 
+  // Permission-aware inline editing: greys + disables editors the role can't edit.
+  // null = permissions unknown/loading → treat every field as editable (server still enforces).
+  const editableFields = useEditableFields('vehicle-availability');
+  const canEdit = useCallback(
+    (field: string) => editableFields === null || editableFields.has(field),
+    [editableFields],
+  );
+
   const rows = useMemo(() => data?.data ?? [], [data]);
   const hasActiveFilters = Boolean(q.trim() || status || category);
 
@@ -258,9 +267,9 @@ export default function AvailabilityRegister({ tab, view = 'table' }: Availabili
       ) : view === 'board' ? (
         <AvailabilityBoard rows={rows} />
       ) : tab === 'long-term' ? (
-        <LongTermTable rows={rows} onSave={handleSave} />
+        <LongTermTable rows={rows} onSave={handleSave} canEdit={canEdit} />
       ) : (
-        <GroupedAvailabilityTable rows={rows} variant={tab as Exclude<TabKey, 'long-term'>} onSave={handleSave} />
+        <GroupedAvailabilityTable rows={rows} variant={tab as Exclude<TabKey, 'long-term'>} onSave={handleSave} canEdit={canEdit} />
       )}
 
       <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
