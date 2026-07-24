@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { rolesOf } from '@/types/auth';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { canViewModule, canEditField } from '@/server/fieldPermissions';
 
 /** Reasoned job actions (scope cancelled, CCR reassigned, marked failed…) —
  *  the CCE must give a reason; each entry lands in the job's History log. */
@@ -50,8 +52,23 @@ export async function POST(request: NextRequest) {
     }
     const { jobId, action, reason, detail } = parsed.data;
 
+    // All three reasoned actions mutate the job's workshop/scope pairs — the
+    // same right the PATCH enforces. Without this, any authenticated role
+    // could fabricate history entries.
+    if (!(await canEditField(rolesOf(user), 'detailing', 'workshopScopes'))) {
+      return NextResponse.json({ success: false, error: 'No permission to record job actions' }, { status: 403 });
+    }
+
     await ensureTable();
     const pool = await getPool();
+
+    // Only real jobs get history rows.
+    const job = await pool.request()
+      .input('jid', sql.VarChar(100), jobId)
+      .query('SELECT 1 FROM fc_detailing_jobs WHERE id = @jid');
+    if (job.recordset.length === 0) {
+      return NextResponse.json({ success: false, error: 'Job not found' }, { status: 404 });
+    }
 
     // Actor name for the history log — full name when available, else email.
     const me = await pool.request()
@@ -82,6 +99,9 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    if (!(await canViewModule(rolesOf(user), 'detailing'))) {
+      return NextResponse.json({ success: false, error: 'No permission to view job actions' }, { status: 403 });
+    }
 
     const id = (request.nextUrl.searchParams.get('id') ?? '').trim().slice(0, 100);
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });

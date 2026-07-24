@@ -5,7 +5,7 @@ import { getReadPool, getPool, sql } from '@/lib/db';
 import { canonicalAvailabilityStatus } from '@/lib/availabilityStatus';
 import { logPatchAudit } from '@/server/audit';
 import { rolesOf } from '@/types/auth';
-import { filterEditableFields, canViewModule } from '@/server/fieldPermissions';
+import { filterEditableFields, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
 
 /**
  * GET /api/vehicle-availability
@@ -196,7 +196,12 @@ const createSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    await requireRole(request, ['super_admin', 'branch_manager', 'rental_officer', 'customer_service']);
+    const user = await requireRole(request, ['super_admin', 'branch_manager', 'rental_officer', 'customer_service']);
+    // On top of the role gate, honor the Settings → Read & Write Access
+    // "Create" toggle (default allow, admin-revocable).
+    if (!(await canCreateInModule(rolesOf(user), 'vehicle-availability'))) {
+      return NextResponse.json({ success: false, error: 'No permission to create availability entries' }, { status: 403 });
+    }
 
     const parsed = createSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
@@ -319,7 +324,8 @@ export async function PATCH(request: NextRequest) {
       rawFields,
       AUDIT_FIELD_MAP,
     );
-    if (denied.length > 0 && Object.keys(allowed).length === 0) {
+    // Strict: any denied field rejects the whole PATCH — no silent partial saves.
+    if (denied.length > 0) {
       return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
     }
 

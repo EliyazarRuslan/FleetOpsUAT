@@ -38,6 +38,11 @@ vi.mock('@/lib/db', () => ({
 }));
 vi.mock('@/server/db', () => ({ db: {} }));
 vi.mock('@/server/audit', () => ({ logPatchAudit: m.logPatchAudit }));
+vi.mock('@/server/fieldPermissions', () => ({
+  filterEditableFields: vi.fn(async (_r: unknown, _m: unknown, fields: Record<string, string>) => ({ allowed: fields, denied: [] })),
+  canViewModule: vi.fn(async () => true),
+  canCreateInModule: vi.fn(async () => true),
+}));
 vi.mock('@/server/mutations/vehicleStatusChange', () => ({ changeVehicleStatus: m.changeVehicleStatus }));
 vi.mock('@/server/replacements/chain', () => ({
   resolveRootVehicle: vi.fn(),
