@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { rolesOf } from '@/types/auth';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, sql } from '@/lib/db';
+import { canViewModule } from '@/server/fieldPermissions';
 
 interface HistoryEvent {
   at: string;
@@ -26,6 +28,9 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    if (!(await canViewModule(rolesOf(user), 'detailing'))) {
+      return NextResponse.json({ success: false, error: 'No permission to view job history' }, { status: 403 });
+    }
 
     const id = (request.nextUrl.searchParams.get('id') ?? '').trim().slice(0, 100);
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });

@@ -309,9 +309,12 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    // Filter fields by role permissions
+    // Filter fields by role permissions. Strict: ANY denied field rejects the
+    // whole PATCH — a partial apply (e.g. Kanban drag sending status+timeSlot+
+    // jobDate with only some granted) would flip part of the schedule and
+    // strand the job on a board nobody can see.
     const { allowed: fields, denied } = await filterEditableFields(rolesOf(user), 'detailing', rawFields, EDITABLE_FIELDS);
-    if (denied.length > 0 && Object.keys(fields).length === 0 && !hasReplacementDecision) {
+    if (denied.length > 0) {
       return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
     }
 

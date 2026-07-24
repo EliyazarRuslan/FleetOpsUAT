@@ -41,6 +41,7 @@ export default function JobHistoryModal({ jobId, vehicleNumber, onClose }: { job
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
       onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
       onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- mirrors the job modals' custom overlay (backdrop-click close + tuned scroll container); matches CreateJobModal's suppressed overlay rationale
       role="dialog"
       aria-modal="true"
       aria-label={`Job history${vehicleNumber ? ` for ${vehicleNumber}` : ''}`}
@@ -68,7 +69,7 @@ export default function JobHistoryModal({ jobId, vehicleNumber, onClose }: { job
           )}
           <ol className="space-y-0">
             {events.map((e, i) => (
-              <li key={`${e.at}-${e.kind}-${i}`} className="relative flex gap-3 pb-4 last:pb-0">
+              <li key={`${e.at}-${e.kind}-${i}`} className="relative flex gap-3 pb-4 last:pb-0"> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only snapshot refetched whole; same-second audit rows share at+kind, index disambiguates */}
                 <span className="flex flex-col items-center">
                   <span className={`mt-1 size-2 shrink-0 rounded-full ${KIND_DOT[e.kind] ?? 'bg-neutral-300'}`} aria-hidden />
                   {i < events.length - 1 && <span className="w-px flex-1 bg-neutral-200" aria-hidden />}

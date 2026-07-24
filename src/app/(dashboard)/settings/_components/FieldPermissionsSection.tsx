@@ -60,7 +60,7 @@ export default function FieldPermissionsSection() {
             onChange={(e) => setSelectedRole(e.target.value)}
             className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none rounded-lg border border-neutral-200 px-3 text-xs"
           >
-            {roles.filter((r) => !r.hidden).map((r) => <option key={r.key} value={r.key}>{roleLabel(r)}</option>)}
+            {roles.flatMap((r) => (r.hidden ? [] : [<option key={r.key} value={r.key}>{roleLabel(r)}</option>]))}
           </select>
           {selectedRole === 'super_admin' && <span className="text-xs text-emerald-600 font-medium basis-full sm:basis-auto">Super Admin bypasses all checks — full read &amp; write everywhere</span>}
         </div>

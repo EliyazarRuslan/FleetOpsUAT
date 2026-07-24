@@ -114,9 +114,11 @@ export default function AddressFields({ idPrefix, address, onAddressChange, inpu
             className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-lg"
           >
             {suggestions.map((sugg) => (
-              <li key={`${sugg.postal}-${sugg.address}`} role="option" aria-selected={false}>
+              <li key={`${sugg.postal}-${sugg.address}`}>
                 <button
                   type="button"
+                  role="option"
+                  aria-selected={false}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(sugg)}
                   className="interactive block w-full px-3 py-2 text-left text-xs text-neutral-700 hover:bg-[var(--color-primary)]/10"

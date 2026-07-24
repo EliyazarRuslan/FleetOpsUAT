@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { rolesOf } from '@/types/auth';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, sql } from '@/lib/db';
+import { canViewModule } from '@/server/fieldPermissions';
 
 /**
  * GET /api/detailing/vehicle-suggest?q=SNV
@@ -11,6 +13,11 @@ export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    // Serves the job forms — same read gate as the sibling /api/detailing GET,
+    // else a detailing-denied role could enumerate fleet plates + customers.
+    if (!(await canViewModule(rolesOf(user), 'detailing'))) {
+      return NextResponse.json({ success: false, error: 'No permission to search vehicles' }, { status: 403 });
+    }
 
     const q = (request.nextUrl.searchParams.get('q') ?? '').trim().toUpperCase().slice(0, 20);
     if (q.length < 2) return NextResponse.json({ success: true, data: [] });
@@ -25,14 +32,16 @@ export async function GET(request: NextRequest) {
         ORDER BY vehicle_no
       `);
 
-    const data = result.recordset.map((r: Record<string, unknown>) => {
+    const data = result.recordset.flatMap((r: Record<string, unknown>) => {
+      const plate = String(r.vehicle_no ?? '').trim();
+      if (!plate) return [];
       const customer = String(r.customer_name ?? '').trim();
-      return {
-        plate: String(r.vehicle_no ?? '').trim(),
+      return [{
+        plate,
         model: String(r.model ?? '').trim() || null,
         customer: customer && customer.toUpperCase() !== 'IDLE' ? customer : null,
-      };
-    }).filter((r) => r.plate);
+      }];
+    });
 
     return NextResponse.json({ success: true, data });
   } catch (err) {

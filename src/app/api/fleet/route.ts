@@ -6,7 +6,7 @@ import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
 import { logPatchAudit } from '@/server/audit';
-import { filterEditableFields, canViewModule } from '@/server/fieldPermissions';
+import { filterEditableFields, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { loadCceNormalizer, loadSalesmanNormalizer } from '@/server/imports/nameNormalization';
 
@@ -314,6 +314,11 @@ const createFleetSchema = z.object({
 export async function POST(request: NextRequest) {
   try {
     const user = await requireRole(request, ['super_admin', 'branch_manager']);
+    // On top of the role gate, honor the Settings → Read & Write Access
+    // "Create" toggle (default allow, admin-revocable).
+    if (!(await canCreateInModule(rolesOf(user), 'fleet-listing'))) {
+      return NextResponse.json({ success: false, error: 'No permission to create fleet vehicles' }, { status: 403 });
+    }
 
     const parsed = createFleetSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
