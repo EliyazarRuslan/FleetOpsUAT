@@ -39,6 +39,9 @@ interface HistoryResponse {
 interface Props {
   isOpen: boolean;
   onClose: () => void;
+  /** Pre-fill the search — e.g. a job's vehicle number so the modal opens
+   *  straight onto that vehicle's replacement chain. */
+  initialQuery?: string;
 }
 
 function useDebounced(value: string, delay = 350): string {
@@ -195,8 +198,8 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
   );
 }
 
-export default function ReplacementHistoryModal({ isOpen, onClose }: Props) {
-  const [query, setQuery] = useState('');
+export default function ReplacementHistoryModal({ isOpen, onClose, initialQuery }: Props) {
+  const [query, setQuery] = useState(initialQuery ?? ''); // react-doctor-disable-line react-doctor/no-derived-useState -- seed only; callers that pass initialQuery mount the modal fresh per open
   const debouncedQuery = useDebounced(query, 350);
 
   const { data, isLoading, isError } = useQuery<HistoryResponse>({

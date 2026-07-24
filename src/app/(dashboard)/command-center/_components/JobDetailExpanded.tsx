@@ -10,6 +10,7 @@ import TimeCell from '@/components/command-center/TimeCell';
 import type { DetailingJob, SendTarget } from '../_lib/types';
 import { SLOT_META, STATUS_OPTIONS, STATUS_BADGE, s } from '../_lib/constants';
 import { normalizeWorkshopScopes, workshopScopesKey } from '../_lib/workshopScopes';
+import { useEditableFields } from '@/hooks/useEditableFields';
 
 /** dd MMM HH:mm (SGT) for the Failed History rows. */
 function fmtFailedAt(iso: string | undefined): string {
@@ -28,6 +29,7 @@ function fmtFailedAt(iso: string | undefined): string {
 import WorkshopScopeEditor from './WorkshopScopeEditor';
 import JobJourneyTimeline from './JobJourneyTimeline';
 import JobHistoryModal from './JobHistoryModal';
+import ReplacementHistoryModal from '@/components/replacements/ReplacementHistoryModal';
 import FieldRow from './FieldRow';
 
 interface JobDetailExpandedProps {
@@ -64,6 +66,11 @@ export default function JobDetailExpanded({
   // Collapsed by default — the link feed can run long; expand on demand.
   const [runnerCollapsed, setRunnerCollapsed] = useState(true);
   const [showHistory, setShowHistory] = useState(false);
+  const [showReplHistory, setShowReplHistory] = useState(false);
+  // Field-level edit grants for the current user — null = unknown (still
+  // loading), don't grey anything; the server enforces regardless.
+  const editableFields = useEditableFields('detailing');
+  const canEdit = (field: string) => editableFields === null || editableFields.has(field);
   // Reschedule draft — date/slot picks stage locally and only move the job
   // when the CCE presses Reschedule (an onChange move was too easy to fire
   // by accident). Seeded from props; the row remounts per expansion.
@@ -223,19 +230,19 @@ export default function JobDetailExpanded({
             </button>
           </div>
           <div className="px-4 py-3 grid grid-cols-2 gap-3">
-            <FieldRow label="Job Type"><EditCell value={s(j.jobType)} jobId={j.id} field="jobType" onSave={handleSave} /></FieldRow>
-            <FieldRow label="Pitstop Order ID"><EditCell value={s(j.pitstopOrderId)} jobId={j.id} field="pitstopOrderId" onSave={handleSave} /></FieldRow>
-            <FieldRow label="Customer Name"><EditCell value={s(j.username)} jobId={j.id} field="username" onSave={handleSave} /></FieldRow>
-            <FieldRow label="Customer Contact"><EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" onSave={handleSave} /></FieldRow>
-            <FieldRow label="Vehicle Model"><EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" onSave={handleSave} /></FieldRow>
-            <FieldRow label="Job Time"><TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" onSave={handleSave} /></FieldRow>
+            <FieldRow label="Job Type"><EditCell value={s(j.jobType)} jobId={j.id} field="jobType" variant="box" disabled={!canEdit('jobType')} onSave={handleSave} /></FieldRow>
+            <FieldRow label="Pitstop Order ID"><EditCell value={s(j.pitstopOrderId)} jobId={j.id} field="pitstopOrderId" variant="box" disabled={!canEdit('pitstopOrderId')} onSave={handleSave} /></FieldRow>
+            <FieldRow label="Customer Name"><EditCell value={s(j.username)} jobId={j.id} field="username" variant="box" disabled={!canEdit('username')} onSave={handleSave} /></FieldRow>
+            <FieldRow label="Customer Contact"><EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" variant="box" disabled={!canEdit('contactNumber')} onSave={handleSave} /></FieldRow>
+            <FieldRow label="Vehicle Model"><EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" variant="box" disabled={!canEdit('vehicleModel')} onSave={handleSave} /></FieldRow>
+            <FieldRow label="Job Time"><TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" variant="box" disabled={!canEdit('jobTime')} onSave={handleSave} /></FieldRow>
             <FieldRow label="Attended By">
               <span className="text-xs text-neutral-700">
                 {s(j.attendedBy) || <span className="text-neutral-300">-</span>}
               </span>
             </FieldRow>
             <div className="col-span-2">
-              <FieldRow label="Address"><EditCell value={s(j.address)} jobId={j.id} field="address" onSave={handleSave} /></FieldRow>
+              <FieldRow label="Address"><EditCell value={s(j.address)} jobId={j.id} field="address" variant="box" disabled={!canEdit('address')} onSave={handleSave} /></FieldRow>
             </div>
             <div className="col-span-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Workshop & Job Scope</span>
@@ -279,30 +286,53 @@ export default function JobDetailExpanded({
                 </div>
               );
             })()}
-            <FieldRow label="Return By"><EditCell value={s(j.retBy)} jobId={j.id} field="retBy" onSave={handleSave} /></FieldRow>
+            <FieldRow label="Return By"><EditCell value={s(j.retBy)} jobId={j.id} field="retBy" variant="box" disabled={!canEdit('retBy')} onSave={handleSave} /></FieldRow>
           </div>
         </div>
 
         {/* Right: Vehicle & Notes */}
         <div className="rounded-lg border border-neutral-200 overflow-hidden lg:col-span-2">
-          <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
+          <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200 flex items-center justify-between gap-2">
             <h4 className="text-xs font-semibold text-charcoal">Vehicle & Notes</h4>
+            <button
+              type="button"
+              onClick={() => setShowReplHistory(true)}
+              title="Replacement history — every unit that ever covered this vehicle, with assign/release dates"
+              aria-label={`View replacement history for ${s(j.vehicleNumber) || 'job'}`}
+              className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-[10px] font-extrabold uppercase tracking-label text-neutral-600 hover:border-charcoal hover:text-charcoal"
+            >
+              <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+              </svg>
+              Repl. History
+            </button>
           </div>
           <div className="px-4 py-3 grid grid-cols-2 gap-3">
             <FieldRow label="Replacement Vehicle">
-              <span className="text-xs text-neutral-700">
-                {s(j.replacementVehicle) || <span className="text-neutral-300">-</span>}
-              </span>
+              {/* No plate yet — surface the Yes/No decision so a job waiting
+                  for a replacement doesn't read as "-". */}
+              {s(j.replacementVehicle) ? (
+                <span className="text-xs text-neutral-700">{s(j.replacementVehicle)}</span>
+              ) : j.replacementDecision === 'NEEDED' ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-label text-amber-800">
+                  <span className="size-1.5 rounded-full bg-amber-500" aria-hidden />
+                  Yes — needed
+                </span>
+              ) : j.replacementDecision === 'NONE' ? (
+                <span className="text-xs text-neutral-500">No — not needed</span>
+              ) : (
+                <span className="text-xs text-neutral-300">-</span>
+              )}
             </FieldRow>
             <FieldRow label="Repl. Model">
               <span className="text-xs text-neutral-700">
                 {s(j.replacementVehicleModel) || <span className="text-neutral-300">-</span>}
               </span>
             </FieldRow>
-            <FieldRow label="Back to Back"><EditCell value={s(j.backToBack)} jobId={j.id} field="backToBack" onSave={handleSave} /></FieldRow>
+            <FieldRow label="Back to Back"><EditCell value={s(j.backToBack)} jobId={j.id} field="backToBack" variant="box" disabled={!canEdit('backToBack')} onSave={handleSave} /></FieldRow>
             <FieldRow label="Repl. Location"><span className="text-xs text-neutral-700">{s(j.rplVehLocation) || <span className="text-neutral-300">-</span>}</span></FieldRow>
-            <FieldRow label="User Email"><EditCell value={s(j.userEmail)} jobId={j.id} field="userEmail" onSave={handleSave} /></FieldRow>
-            <FieldRow label="Detail ID"><EditCell value={s(j.detailId)} jobId={j.id} field="detailId" onSave={handleSave} /></FieldRow>
+            <FieldRow label="User Email"><EditCell value={s(j.userEmail)} jobId={j.id} field="userEmail" variant="box" disabled={!canEdit('userEmail')} onSave={handleSave} /></FieldRow>
+            <FieldRow label="Detail ID"><EditCell value={s(j.detailId)} jobId={j.id} field="detailId" variant="box" disabled={!canEdit('detailId')} onSave={handleSave} /></FieldRow>
             <div className="col-span-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Detail Link</span>
               <div className="mt-0.5">
@@ -317,7 +347,7 @@ export default function JobDetailExpanded({
             </div>
             <div className="col-span-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Remarks</span>
-              <div className="mt-0.5"><EditArea value={s(j.remarks)} jobId={j.id} field="remarks" onSave={handleSave} /></div>
+              <div className="mt-0.5"><EditArea value={s(j.remarks)} jobId={j.id} field="remarks" variant="box" disabled={!canEdit('remarks')} onSave={handleSave} /></div>
             </div>
             <div className="col-span-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
@@ -370,6 +400,12 @@ export default function JobDetailExpanded({
 
       {showHistory && (
         <JobHistoryModal jobId={j.id} vehicleNumber={s(j.vehicleNumber)} onClose={() => setShowHistory(false)} />
+      )}
+
+      {/* Replacement chain history for this vehicle — fc_replacement_events
+          keeps every hop, so cleared/released covers stay visible here. */}
+      {showReplHistory && (
+        <ReplacementHistoryModal isOpen onClose={() => setShowReplHistory(false)} initialQuery={s(j.vehicleNumber)} />
       )}
     </div>
   );
