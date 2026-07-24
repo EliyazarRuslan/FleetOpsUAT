@@ -132,10 +132,13 @@ function EditArea({ value, rowId, field, onSave, disabled = false }: { value: st
 function InfoCell({ label, value }: { label: string; value: unknown }) {
   const v = String(value ?? '');
   if (!v) return null;
+  // Read-only value (edited in its own tab or computed) — grey filled box so
+  // the panel reads uniformly against the white editable fields, while staying
+  // visibly non-interactive.
   return (
     <div>
       <span className="label-th text-neutral-400">{label}</span>
-      <p className="text-xs text-neutral-700 mt-0.5 whitespace-pre-wrap break-words">{v}</p>
+      <div className="mt-0.5 min-h-8 w-full rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 text-xs text-neutral-600 whitespace-pre-wrap break-words">{v}</div>
     </div>
   );
 }
@@ -272,7 +275,8 @@ function KeysCard({ v, onSave }: KeysCardProps) {
         </div>
         <div>
           <span className="label-th text-neutral-400">On Hand</span>
-          <p className="mt-0.5 text-sm font-bold font-mono text-neutral-800">{onHand}</p>
+          {/* Computed (total − handed) — read-only grey box, matches InfoCell. */}
+          <div className="mt-0.5 flex min-h-8 w-full items-center rounded-lg border border-neutral-200 bg-neutral-100 px-2.5 py-1 font-mono text-sm font-bold text-neutral-800">{onHand}</div>
         </div>
         <div />
         <div>
