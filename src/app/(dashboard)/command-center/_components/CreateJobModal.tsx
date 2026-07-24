@@ -39,7 +39,7 @@ const REQ_MARK = <span className="text-red-500" aria-hidden="true">*</span>;
 
 /** Full-form modal for adding a detailing job, used by the toolbar Add Job button. */
 // react-doctor-disable-next-line react-doctor/no-giant-component -- cohesive job-creation modal; all fields share form/submit state and validation
-export default function CreateJobModal({ date, pics: _pics, onClose, onCreated, initialSlot, initialJobType, urgencyFlow = false }: CreateJobModalProps) {
+export default function CreateJobModal({ date, onClose, onCreated, initialSlot, initialJobType, urgencyFlow = false }: CreateJobModalProps) {
   useLockBodyScroll();
   const currentUserName = useCurrentUserName();
   const jobTypes = useJobTypes();

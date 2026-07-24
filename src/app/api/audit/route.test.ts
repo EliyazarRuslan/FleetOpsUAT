@@ -11,7 +11,7 @@ const { getUserFromRequestMock, getReadPoolMock, requestFactoryMock } = vi.hoist
 vi.mock('@/lib/auth', () => ({ getUserFromRequest: getUserFromRequestMock }));
 vi.mock('@/lib/db', () => ({
   getReadPool: getReadPoolMock,
-  sql: { VarChar: (_n: number) => 'VarChar', Int: 'Int', NVarChar: 'NVarChar' },
+  sql: { VarChar: () => 'VarChar', Int: 'Int', NVarChar: 'NVarChar' },
 }));
 
 import { GET } from './route';

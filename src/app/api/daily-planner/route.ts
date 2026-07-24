@@ -2,13 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { db } from '@/server/db';
 
-/** Time slot boundaries matching Excel layout */
-const TIME_SLOTS = [
-  { id: 'slot-0930', label: '0930hrs to 1000hrs', startMin: 0, endMin: 630 },
-  { id: 'slot-1130', label: '1130hrs - 1200hrs', startMin: 630, endMin: 750 },
-  { id: 'slot-1330', label: '1330hrs - 1400hrs', startMin: 750, endMin: 1440 },
-] as const;
-
 function minuteOfDay(d: Date): number {
   return d.getHours() * 60 + d.getMinutes();
 }

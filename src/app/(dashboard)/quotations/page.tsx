@@ -407,6 +407,7 @@ function CreateQuotationForm({ onClose, onCreated }: { onClose: () => void; onCr
     setFormError(null);
     setSubmitting(true);
     try {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructure-omit: strip the client-only _key before POST
       const apiItems = items.map(({ _key: _omit, ...rest }) => rest);
       const res = await fetch('/api/quotations', {
         method: 'POST',

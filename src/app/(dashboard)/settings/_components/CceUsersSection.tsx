@@ -141,7 +141,7 @@ export default function CceUsersSection() {
     },
   });
 
-  const users = data?.data ?? [];
+  const users = useMemo(() => data?.data ?? [], [data]);
   const errorMsg = isError ? (error instanceof Error ? error.message : 'Failed to load CCE users') : data?.error ?? null;
 
   const filteredUsers = useMemo(() => {
@@ -179,6 +179,17 @@ export default function CceUsersSection() {
           {showAdd ? 'Close' : '+ Add CCE User'}
         </Button>
       }
+      toolbar={
+        <div className="w-full sm:max-w-xs">
+          <Input
+            inputSize="sm"
+            placeholder="Search by name or email"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search CCE users"
+          />
+        </div>
+      }
     >
       {errorMsg && !isLoading && <ErrorBanner message={errorMsg} onRetry={() => refetch()} />}
 
@@ -209,7 +220,7 @@ export default function CceUsersSection() {
         <div className="card overflow-hidden p-0">
           {/* Mobile list */}
           <ul className="md:hidden divide-y divide-neutral-100">
-            {users.map((u) => (
+            {filteredUsers.map((u) => (
               <li key={u.id} className="px-4 py-3 space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-charcoal text-sm">{u.fullName}</span>
@@ -242,7 +253,7 @@ export default function CceUsersSection() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
-                {users.map((u) => (
+                {filteredUsers.map((u) => (
                   <tr key={u.id} className="hover:bg-neutral-50/50">
                     <td className="px-4 py-2.5 font-semibold text-charcoal">{u.fullName}</td>
                     <td className="px-4 py-2.5 text-neutral-600">{u.cce || <span className="text-neutral-300">—</span>}</td>

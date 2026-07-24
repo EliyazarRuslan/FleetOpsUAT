@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- operational CommonJS script (not part of the Next.js bundle) */
 const sql = require('mssql');
 const bcrypt = require('bcryptjs');
 

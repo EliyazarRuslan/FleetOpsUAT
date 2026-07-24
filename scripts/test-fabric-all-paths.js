@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- operational CommonJS script (not part of the Next.js bundle) */
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const { ClientSecretCredential, UsernamePasswordCredential } = require('@azure/identity');
 const sql = require('mssql');

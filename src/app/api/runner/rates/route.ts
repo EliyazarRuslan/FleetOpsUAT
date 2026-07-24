@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { getPool } from '@/lib/db';
+import { NextResponse } from 'next/server';
+import { getReadPool } from '@/lib/db';
 
 type RateRow = {
   key_name: string;
@@ -7,9 +7,9 @@ type RateRow = {
   amount_sgd: number;
 };
 
-export async function GET(_request: NextRequest): Promise<NextResponse> {
+export async function GET(): Promise<NextResponse> {
   try {
-    const pool = await getPool();
+    const pool = await getReadPool();
     const r = await pool.request().query<RateRow>(`
       SELECT key_name, label, amount_sgd
       FROM fc_runner_rates
@@ -23,11 +23,10 @@ export async function GET(_request: NextRequest): Promise<NextResponse> {
     }
     return NextResponse.json({ success: true, data: rates });
   } catch (err) {
+    // Log internals server-side; never leak raw DB error text to the client.
+    console.error('[runner rates] load failed:', err);
     return NextResponse.json(
-      {
-        success: false,
-        error: err instanceof Error ? err.message : 'Failed to load rates',
-      },
+      { success: false, error: 'Failed to load rates' },
       { status: 500 },
     );
   }
