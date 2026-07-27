@@ -25,14 +25,14 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
   const tomorrowIso = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); })();
 
   return (
-    <div className="overflow-hidden rounded-md border border-neutral-200 border-b-[3px] border-b-[var(--color-gb-gold)] bg-[var(--color-band-bg)] px-4 sm:px-5 py-4 text-[var(--color-band-fg)] space-y-3">
+    <div className="overflow-hidden rounded-md border border-neutral-200 border-b-[3px] border-b-[var(--color-gb-gold)] bg-[var(--color-band-bg)] px-4 sm:px-5 py-2.5 text-[var(--color-band-fg)] space-y-2">
       {/* Mobile row 1 (<sm): Title + date nav. Desktop (md+): full row with Add Job */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto flex items-center gap-3">
-          <span className="font-display flex size-8 items-center justify-center rounded-sm bg-[var(--color-gb-gold)] text-xs font-black text-black">GB</span>
+          <span className="font-display flex size-7 items-center justify-center rounded-sm bg-[var(--color-gb-gold)] text-xs font-black text-black">GB</span>
           <div>
-            <p className="text-xs uppercase tracking-eyebrow text-[var(--color-gb-gold)]">Goldbell · Fleet Ops</p>
-            <h1 className="font-display text-xl font-semibold tracking-tight">Detailing Planner</h1>
+            <p className="text-[10px] leading-tight uppercase tracking-eyebrow text-[var(--color-gb-gold)]">Goldbell · Fleet Ops</p>
+            <h1 className="font-display text-lg leading-tight font-semibold tracking-tight">Detailing Planner</h1>
           </div>
         </div>
 
@@ -88,7 +88,8 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
 
       </div>
 
-      {/* Row 2: job-creation actions — Add Job + Recovery / Non-Recovery presets */}
+      {/* Row 2: job-creation actions + quick date chips + CCE filter — one
+          compact row (wraps on narrow viewports) */}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -116,10 +117,9 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
           <span className="size-1.5 rounded-full bg-[var(--color-gb-gold)]" aria-hidden />
           Non-Recovery
         </button>
-      </div>
 
-      {/* Row 2: Quick date chips + PIC filter (+ Add Job on <sm) */}
-      <div className="flex flex-wrap items-center gap-2">
+        <span className="mx-1 hidden h-5 w-px bg-neutral-200 sm:block" aria-hidden />
+
         <button
           type="button"
           onClick={() => setDate(yesterdayIso)}
@@ -148,7 +148,6 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
             {pics.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         )}
-
       </div>
     </div>
   );

@@ -181,14 +181,40 @@ function CommandCenterPageInner() {
   const invalidateDetailing = () => queryClient.invalidateQueries({ queryKey: ['detailing'] });
   const toggleCollapse = (key: string) => setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
 
-  // Breakdown KPI → jump to the Breakdown Jobs section (table view only renders it).
-  const jumpToBreakdowns = () => {
+  // KPI card clicks → jump to the matching section (table view only renders
+  // them): switch view, force the section open, then smooth-scroll to it.
+  const [readyReturnOpenSignal, setReadyReturnOpenSignal] = useState(0);
+  const [backlogOpenSignal, setBacklogOpenSignal] = useState(0);
+  const jumpToSection = (id: string, prepare?: () => void) => {
     if (view !== 'table') setViewPersist('table');
-    setCollapsed((prev) => ({ ...prev, BREAKDOWNS: false }));
+    prepare?.();
     setTimeout(() => {
-      document.getElementById('breakdown-jobs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const el = document.getElementById(id);
+      // scrollIntoView scroll-chains into the overflow-hidden html/body (the
+      // dashboard is a fixed-viewport shell) and strands the document at a
+      // phantom offset with no scrollbar to recover — scroll only the
+      // dashboard <main> container instead.
+      const container = el?.closest('main');
+      if (!el || !container) return;
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      const top = container.scrollTop + el.getBoundingClientRect().top - container.getBoundingClientRect().top - 16;
+      container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
     }, 100);
   };
+  const jumpToBreakdowns = () =>
+    jumpToSection('breakdown-jobs', () => setCollapsed((prev) => ({ ...prev, BREAKDOWNS: false })));
+  const jumpToReadyReturn = () =>
+    jumpToSection('ready-return-vehicles', () => setReadyReturnOpenSignal((n) => n + 1));
+  const jumpToSlot = (slotKey: string) =>
+    jumpToSection(`slot-section-${slotKey}`, () => setCollapsed((prev) => ({ ...prev, [slotKey]: false })));
+  const jumpToWaitlist = () =>
+    jumpToSection('backlog-wait-list', () => setBacklogOpenSignal((n) => n + 1));
+  const jumpToOpenRental = () =>
+    jumpToSection('backlog-open-rental', () => setBacklogOpenSignal((n) => n + 1));
+  // Total Jobs → top of the job list (first slot panel), all slots open.
+  const jumpToTotal = () =>
+    jumpToSection(`slot-section-${TIMED_SLOT_META[0].key}`, () => setCollapsed({}));
 
   return (
     <div className="page-container-fluid space-y-3 animate-fade-in">
@@ -216,8 +242,14 @@ function CommandCenterPageInner() {
             detail={detail}
             waitlistCount={waitlistCount}
             breakdownCount={breakdownCount}
+            readyReturnCount={(detail?.returned ?? []).length}
             isSaving={saving}
+            onTotalClick={jumpToTotal}
+            onSlotClick={jumpToSlot}
+            onWaitlistClick={jumpToWaitlist}
+            onOpenRentalClick={jumpToOpenRental}
             onBreakdownClick={jumpToBreakdowns}
+            onReadyReturnClick={jumpToReadyReturn}
           />
         )}
       </div>
@@ -353,15 +385,18 @@ function CommandCenterPageInner() {
 
       {/* ── RETURN VEHICLES — today's completed returns ── */}
       {view === 'table' && detail && (
-        <ReturnVehiclesSection
-          jobs={detail.returned ?? []}
-          date={date}
-          handleSave={handleSave}
-          expandedId={expandedId}
-          setExpandedId={setExpandedId}
-          setSendTarget={setSendTarget}
-          setConfirmRevoke={setConfirmRevoke}
-        />
+        <div id="ready-return-vehicles" className="scroll-mt-20">
+          <ReturnVehiclesSection
+            jobs={detail.returned ?? []}
+            date={date}
+            handleSave={handleSave}
+            expandedId={expandedId}
+            setExpandedId={setExpandedId}
+            setSendTarget={setSendTarget}
+            setConfirmRevoke={setConfirmRevoke}
+            openSignal={readyReturnOpenSignal}
+          />
+        </div>
       )}
 
       {/* ── BACKLOG: WAIT LIST / RENTAL (inline above Breakdown Jobs) ── */}
@@ -380,6 +415,7 @@ function CommandCenterPageInner() {
             replRejected: w.replRejected,
           }))}
           onJobClick={(id) => setExpandedId(id)}
+          openSignal={backlogOpenSignal}
           onCancel={async (id) => {
             const job = (waitlistData?.data ?? []).find((w) => w.id === id);
             const label = job?.vehicleNumber || 'this job';

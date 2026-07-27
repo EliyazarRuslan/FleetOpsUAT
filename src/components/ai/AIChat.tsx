@@ -56,7 +56,10 @@ export default function AIChat() {
   // Synchronous re-entry lock — a state flag lags a rapid double Enter/click.
   const sendingRef = useRef(false);
 
-  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
+  // block:'nearest' — default 'start' scroll-chains into the overflow-hidden
+  // html/body (fixed-viewport dashboard shell) and strands the document at a
+  // phantom offset.
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [messages]);
 
   useEffect(() => {
     return () => {

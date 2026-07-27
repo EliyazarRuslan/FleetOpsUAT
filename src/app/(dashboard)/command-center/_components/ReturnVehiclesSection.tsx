@@ -19,6 +19,8 @@ interface Props {
   setConfirmRevoke: (
     s: { job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null,
   ) => void;
+  /** Bump to force the panel open (Ready To Return KPI card click). */
+  openSignal?: number;
 }
 
 function fmtTime(iso: string | null): string {
@@ -44,8 +46,16 @@ export default function ReturnVehiclesSection({
   setExpandedId,
   setSendTarget,
   setConfirmRevoke,
+  openSignal = 0,
 }: Props) {
   const [collapsed, setCollapsed] = useState(false);
+  // Force-open when the KPI card is clicked (adjust-state-during-render with
+  // a seen-guard — same pattern as the planner page's deep-link handling).
+  const [seenOpenSignal, setSeenOpenSignal] = useState(openSignal);
+  if (openSignal !== seenOpenSignal) {
+    setSeenOpenSignal(openSignal);
+    if (collapsed) setCollapsed(false);
+  }
   const [dispatchTarget, setDispatchTarget] = useState<{
     jobId: string;
     vehicleNumber: string | null;
