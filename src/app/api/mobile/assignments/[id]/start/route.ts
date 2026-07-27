@@ -10,6 +10,10 @@ import { getPool, getReadPool, sql } from '@/lib/db';
  * Command Center planner shows who attended the job beside its hour.
  * Re-pressing Start (or a different runner starting) overwrites with the
  * latest attender.
+ *
+ * Also starts the job clock: date_of_actual_detail (Detail Date) and
+ * job_time (Start Time) are stamped with the SGT wall clock — the mobile
+ * form shows both read-only, driven by this stamp.
  */
 export async function POST(
   request: NextRequest,
@@ -36,14 +40,23 @@ export async function POST(
     const attendedBy =
       userResult.recordset[0]?.full_name || mobileUser.fullName || mobileUser.email;
 
+    // SGT wall clock — the job clock the CCE sees on the planner.
+    const now = new Date();
+    const detailDate = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' }); // YYYY-MM-DD
+    const startTime = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Singapore' }); // HH:mm
+
     const pool = await getPool();
     const result = await pool
       .request()
       .input('id', sql.NVarChar(100), id)
       .input('attendedBy', sql.NVarChar(255), attendedBy)
+      .input('detailDate', sql.VarChar(10), detailDate)
+      .input('startTime', sql.NVarChar(20), startTime)
       .query(`
         UPDATE fc_detailing_jobs
-        SET attended_by = @attendedBy, attended_at = GETDATE(), updated_at = GETDATE()
+        SET attended_by = @attendedBy, attended_at = GETDATE(),
+            date_of_actual_detail = @detailDate, job_time = @startTime,
+            updated_at = GETDATE()
         WHERE id = @id
       `);
 
@@ -54,7 +67,7 @@ export async function POST(
       );
     }
 
-    return NextResponse.json({ success: true, data: { attendedBy } });
+    return NextResponse.json({ success: true, data: { attendedBy, detailDate, startTime } });
   } catch (error) {
     console.error('[mobile start] failed:', error);
     return NextResponse.json(

@@ -157,6 +157,21 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
     setRows((prev) => [...prev, { workshop: '', scope: '' }]);
   };
 
+  /** RTR click: auto-append the collect-back leg ("Returning of Vehicle",
+   *  no CCR yet — the gold CCR button on the new row assigns one), then let
+   *  the parent flip the job to READY_RETURN. Appended once — repeat RTR
+   *  clicks don't stack return rows. */
+  const RETURN_SCOPE = 'Returning of Vehicle';
+  const handleReadyToReturn = (r: WorkshopScopePair) => {
+    const hasReturnLeg = rows.some((p) => p.scope.trim().toLowerCase() === RETURN_SCOPE.toLowerCase());
+    if (!hasReturnLeg && rows.length < MAX_PAIRS) {
+      const next = [...rows, { workshop: '', scope: RETURN_SCOPE }];
+      setRows(next);
+      commit(next);
+    }
+    onReadyToReturn?.(r);
+  };
+
   const removeRow = (i: number) => {
     const next = rows.filter((_, idx) => idx !== i);
     const ensured = next.length > 0 ? next : [{ workshop: '', scope: '' }];
@@ -249,7 +264,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
           {onReadyToReturn && (r.workshop.trim() || r.scope.trim()) && (
             <button
               type="button"
-              onClick={() => onReadyToReturn(r)}
+              onClick={() => handleReadyToReturn(r)}
               title="Ready to Return — vehicle ready, send the collect-back job to a CCR"
               aria-label={`Send ready-to-return for workshop entry ${i + 1} to a CCR`}
               className="interactive inline-flex h-8 shrink-0 items-center rounded-md bg-emerald-100 px-2.5 text-[10px] font-extrabold uppercase tracking-label text-emerald-800 hover:bg-emerald-200"
