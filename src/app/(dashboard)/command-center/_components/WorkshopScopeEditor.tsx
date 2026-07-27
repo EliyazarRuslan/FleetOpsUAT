@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { normalizeWorkshopScopes, type WorkshopScopePair } from '../_lib/workshopScopes';
+import { useJobTypes } from '../_lib/useJobTypes';
+import { useWorkshops } from '../_lib/useWorkshops';
 import ReasonDialog from './ReasonDialog';
 
 export type { WorkshopScopePair };
@@ -50,6 +52,8 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
   });
 
   const [pending, setPending] = useState<PendingAction | null>(null);
+  const workshopOptions = useWorkshops();
+  const jobTypeOptions = useJobTypes();
 
   /** Record a reasoned action in the job history — best-effort, never blocks. */
   const logAction = (action: 'SCOPE_REMOVED' | 'CCR_REASSIGNED' | 'MARKED_FAILED', reason: string, detail: string) => {
@@ -162,11 +166,20 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
 
   return (
     <div className="space-y-1.5">
+      {/* Suggestion lists — ids scoped by jobId so several editors can mount
+          on one board without duplicate datalist ids. */}
+      <datalist id={`ws-options-${jobId}`}>
+        {workshopOptions.map((w) => <option key={w} value={w} />)}
+      </datalist>
+      <datalist id={`scope-options-${jobId}`}>
+        {jobTypeOptions.map((t) => <option key={t} value={t} />)}
+      </datalist>
       {rows.map((r, i) => (
         <div key={i} className={`flex items-start gap-1.5 ${r.unsuccessful ? '-mx-1.5 rounded-lg bg-amber-100/70 px-1.5 py-1' : r.completed ? '-mx-1.5 rounded-lg bg-emerald-100/70 px-1.5 py-1' : ''}`}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; commit reads live state, not keys */}
           <input
             aria-label={`Workshop ${i + 1}`}
             placeholder="Workshop"
+            list={`ws-options-${jobId}`}
             value={r.workshop}
             onChange={(e) => update(i, 'workshop', e.target.value)}
             onBlur={() => commit(rows)}
@@ -175,6 +188,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
           <input
             aria-label={`Job scope ${i + 1}`}
             placeholder="Job scope"
+            list={`scope-options-${jobId}`}
             value={r.scope}
             onChange={(e) => update(i, 'scope', e.target.value)}
             onBlur={() => commit(rows)}
