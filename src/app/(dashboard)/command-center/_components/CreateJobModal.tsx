@@ -4,9 +4,10 @@ import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
 import DispatchModal from '@/components/fleet/DispatchModal';
-import { SLOT_META, STATUS_OPTIONS, JOB_TIME_OPTIONS } from '../_lib/constants';
+import { SLOT_META, JOB_TIME_OPTIONS } from '../_lib/constants';
 import { useCurrentUserName } from '../_lib/useCurrentUserName';
 import { useJobTypes } from '../_lib/useJobTypes';
+import { useWorkshops } from '../_lib/useWorkshops';
 import { ContractRecallRail, FleetSnapshotRail, type FleetInfo } from './FleetRecordRails';
 import AddressFields from './AddressFields';
 import VehicleNumberField from './VehicleNumberField';
@@ -43,6 +44,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
   useLockBodyScroll();
   const currentUserName = useCurrentUserName();
   const jobTypes = useJobTypes();
+  const workshops = useWorkshops();
   const [form, setForm] = useState<Record<string, string>>({
     ...(initialJobType ? { jobType: initialJobType } : {}),
     timeSlot: initialSlot || '0930',
@@ -103,6 +105,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
   const requiredReady =
     Boolean(form.vehicleNumber?.trim()) &&
     hasScope &&
+    (form.replacementDecision === 'NEEDED' || form.replacementDecision === 'NONE') &&
     (urgencyFlow || (Boolean(form.date?.trim()) && Boolean(form.timeSlot?.trim())));
 
   async function createJob(overrides: Record<string, string> = {}) {
@@ -244,11 +247,11 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
                   <input id="cj-vehicleModel" value={form.vehicleModel || ''} onChange={(e) => set('vehicleModel', e.target.value)} className={inputCls} />
                 </div>
                 <div>
-                  <span className={labelCls} id="cj-replacementDecision-label">Repl. Vehicle</span>
+                  <span className={labelCls} id="cj-replacementDecision-label">Repl. Vehicle{reqMark}</span>
                   {/* Yes/No decision — same logic as the planner's REPL. VEHICLE
                       column: Yes = replacement needed (assign happens later on
-                      the job row); No = no replacement. Click the active side
-                      again to unset. */}
+                      the job row); No = no replacement. MANDATORY — the submit
+                      gate blocks until one side is picked. */}
                   <div className="flex h-9 items-center gap-2">
                     <div
                       role="group"
@@ -365,18 +368,6 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
               <h3 id="sec-job-details" className="crm-heading mt-1">Job Details</h3>
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <div>
-                  <label className={labelCls} htmlFor="cj-jobType">Job Type</label>
-                  <select id="cj-jobType" value={form.jobType || ''} onChange={(e) => set('jobType', e.target.value)} className={inputCls}>
-                    <option value="">—</option>
-                    {/* Preset values (Recovery/Non-Recovery quick-add) may not be
-                        in the admin list — keep them selectable. */}
-                    {form.jobType && !jobTypes.includes(form.jobType) && (
-                      <option value={form.jobType}>{form.jobType}</option>
-                    )}
-                    {jobTypes.map((t) => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                </div>
-                <div>
                   <label className={labelCls} htmlFor="cj-jobTime">Job Time</label>
                   <select id="cj-jobTime" value={form.jobTime || ''} onChange={(e) => set('jobTime', e.target.value)} className={inputCls}>
                     <option value="">—</option>
@@ -387,20 +378,26 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
                   <label className={labelCls} htmlFor="cj-detailId">Detail ID</label>
                   <input id="cj-detailId" value={form.detailId || ''} onChange={(e) => set('detailId', e.target.value)} className={inputCls} />
                 </div>
-                <div>
-                  <label className={labelCls} htmlFor="cj-status">Status</label>
-                  <select id="cj-status" value={form.status} onChange={(e) => set('status', e.target.value)} className={inputCls}>
-                    {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
-                </div>
+                {/* Status field removed — new jobs always start PENDING (form
+                    state default); Job Type select removed — job types now live
+                    in the Job Scope dropdown suggestions below. */}
                 <div className="sm:col-span-2 lg:col-span-3">
                   <span className={labelCls}>Workshop &amp; Job Scope {reqMark}</span>
+                  {/* Shared suggestion lists: workshops from Settings → Workshops,
+                      job scopes from Settings → Job Types. */}
+                  <datalist id="cj-workshop-options">
+                    {workshops.map((w) => <option key={w} value={w} />)}
+                  </datalist>
+                  <datalist id="cj-scope-options">
+                    {jobTypes.map((t) => <option key={t} value={t} />)}
+                  </datalist>
                   <div className="space-y-1.5">
                     {scopePairs.map((r, i) => (
                       <div key={i} className="flex items-start gap-1.5"> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; submit reads live state, not keys */}
                         <input
                           aria-label={`Workshop ${i + 1}`}
                           placeholder="Workshop"
+                          list="cj-workshop-options"
                           value={r.workshop}
                           onChange={(e) => setScopePairs((prev) => prev.map((p, idx) => (idx === i ? { ...p, workshop: e.target.value } : p)))}
                           className="h-9 w-36 shrink-0 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
@@ -408,6 +405,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
                         <input
                           aria-label={`Job scope ${i + 1}`}
                           placeholder="Job scope"
+                          list="cj-scope-options"
                           value={r.scope}
                           onChange={(e) => setScopePairs((prev) => prev.map((p, idx) => (idx === i ? { ...p, scope: e.target.value } : p)))}
                           className="h-9 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"

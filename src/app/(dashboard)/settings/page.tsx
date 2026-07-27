@@ -23,6 +23,7 @@ import EmailSettingsSection from './_components/EmailSettingsSection';
 import VendorsSection from './_components/VendorsSection';
 import CronSettingsSection from './_components/CronSettingsSection';
 import JobTypesSection from './_components/JobTypesSection';
+import WorkshopsSection from './_components/WorkshopsSection';
 
 interface SettingsNavItem {
   id: string;
@@ -53,6 +54,7 @@ const SETTINGS_NAV: SettingsNavItem[] = [
   { id: 'field-permissions', label: 'Read & Write Access', icon: 'M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z', group: 'people' },
   { id: 'active-sessions', label: 'Active Sessions', icon: 'M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 011.06 0z', role: 'super_admin', group: 'people' },
   { id: 'job-types', label: 'Job Types', icon: 'M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z', role: 'super_admin', group: 'operations' },
+  { id: 'workshops', label: 'Workshops', icon: 'M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085', role: 'super_admin', group: 'operations' },
   { id: 'approvals', label: 'Approvals', icon: 'M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z', role: 'super_admin', group: 'operations' },
   { id: 'workflows', label: 'Workflows', icon: 'M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5M9 11.25v1.5M12 9v3.75m3-6v6', role: 'super_admin', group: 'operations' },
   { id: 'incentive-rules', label: 'Incentive Rules', icon: 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0zM9.75 9.75a2.25 2.25 0 104.5 0 2.25 2.25 0 00-4.5 0z', role: 'super_admin', group: 'operations' },
@@ -257,6 +259,7 @@ export default function SettingsPage() {
 {activeSection === 'cce' && <CceUsersSection />}
         {activeSection === 'salespersons' && currentRoles.includes('super_admin') && <SalespersonsSection />}
         {activeSection === 'job-types' && currentRoles.includes('super_admin') && <JobTypesSection />}
+        {activeSection === 'workshops' && currentRoles.includes('super_admin') && <WorkshopsSection />}
         {activeSection === 'approvals' && currentRoles.includes('super_admin') && <ApprovalsSection />}
         {activeSection === 'workflows' && currentRoles.includes('super_admin') && <WorkflowsSection />}
         {activeSection === 'incentive-rules' && currentRoles.includes('super_admin') && <IncentiveRulesSection />}

@@ -434,11 +434,18 @@ export async function PATCH(request: NextRequest) {
           await pool.request()
             .input('rid2', sql.NVarChar(100), id)
             .query("UPDATE fc_replacement_pool SET replacement_for = NULL, updated_at = GETDATE() WHERE id = @rid2");
-          // Clear Command Center detailing job
+          // Clear Command Center detailing job — but COMPLETED jobs keep their
+          // replacement_vehicle as a historical record (the admin freeing the
+          // vehicle back to Available must not erase what covered the job).
           if (self.vehicle) {
             await pool.request()
               .input('rv', sql.NVarChar(50), self.vehicle)
-              .query(`UPDATE fc_detailing_jobs SET replacement_vehicle = NULL, replacement_vehicle_model = NULL, rpl_veh_location = NULL, updated_at = GETDATE() WHERE replacement_vehicle = @rv`);
+              .query(`
+                UPDATE fc_detailing_jobs
+                SET replacement_vehicle = NULL, replacement_vehicle_model = NULL, rpl_veh_location = NULL, updated_at = GETDATE()
+                WHERE replacement_vehicle = @rv
+                  AND (status IS NULL OR status <> 'COMPLETED')
+              `);
             // Close the chain event with the status the vehicle moved to.
             await releaseCoverEvents(pool, String(self.vehicle), actorName, fields.status);
           }

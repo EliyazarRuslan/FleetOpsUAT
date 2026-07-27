@@ -71,6 +71,9 @@ export interface ReturnedJob extends DetailingJob {
   timeSlot: string | null;
   completedBy: string | null;
   completedAt: string | null;
+  /** When the job entered READY_RETURN — drives the "Day N" badge and the
+   *  60-day retention window. Null on legacy rows from before the column. */
+  readyReturnAt: string | null;
 }
 
 /** Carried-forward tombstone — a job that WAS on this date's slot before the

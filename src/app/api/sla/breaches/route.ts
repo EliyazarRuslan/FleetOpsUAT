@@ -18,6 +18,8 @@ import { getReadPool } from '@/lib/db';
  *                             calendar days. Severity escalates at 14d.
  *   3. BREAKDOWN_NO_REPL    — open breakdown for a vehicle that has no
  *                             active fc_replacement_pool assignment.
+ *   4. RTR_AGED             — vehicle flagged Ready To Return still not
+ *                             returned after >3 days. Severity escalates at 7d.
  *
  * Future rules (need event log to query cleanly):
  *   - WORKSHOP_QUOTE_AGED   — quote_pending event >24h with no approval
@@ -27,7 +29,7 @@ import { getReadPool } from '@/lib/db';
 
 interface SlaBreach {
   id: string;
-  type: 'RECOVERY_IDLE' | 'WAITLIST_AGED' | 'BREAKDOWN_NO_REPL';
+  type: 'RECOVERY_IDLE' | 'WAITLIST_AGED' | 'BREAKDOWN_NO_REPL' | 'RTR_AGED';
   severity: 'warn' | 'breach';
   vehicleNo: string | null;
   customer: string | null;
@@ -41,6 +43,8 @@ const RECOVERY_WARN_MIN = 30;
 const RECOVERY_BREACH_MIN = 60;
 const WAITLIST_WARN_DAYS = 7;
 const WAITLIST_BREACH_DAYS = 14;
+const RTR_WARN_DAYS = 3;   // pending return >3 days (badge turns red on Day 4)
+const RTR_BREACH_DAYS = 7;
 
 export async function GET(request: NextRequest) {
   try {
@@ -49,7 +53,7 @@ export async function GET(request: NextRequest) {
 
     const pool = await getReadPool();
 
-    const [recoveryRes, waitlistRes, noReplRes] = await Promise.all([
+    const [recoveryRes, waitlistRes, noReplRes, rtrRes] = await Promise.all([
       // Rule 1: Recovery idle
       pool.request().query(`
         SELECT
@@ -97,6 +101,21 @@ export async function GET(request: NextRequest) {
           )
           AND DATEDIFF(MINUTE, bc.reported_at, GETDATE()) >= ${RECOVERY_WARN_MIN}
         ORDER BY bc.reported_at ASC
+      `),
+
+      // Rule 4: Ready To Return aged — flagged ready but not returned >3 days
+      pool.request().query(`
+        SELECT
+          dj.id,
+          dj.vehicle_number AS vehicle_no,
+          dj.company AS customer,
+          CONVERT(VARCHAR(10), dj.job_date, 23) AS job_date,
+          DATEDIFF(DAY, dj.ready_return_at, GETDATE()) AS actual_days
+        FROM fc_detailing_jobs dj
+        WHERE dj.status = 'READY_RETURN'
+          AND dj.ready_return_at IS NOT NULL
+          AND DATEDIFF(DAY, dj.ready_return_at, GETDATE()) >= ${RTR_WARN_DAYS}
+        ORDER BY dj.ready_return_at ASC
       `),
     ]);
 
@@ -162,6 +181,27 @@ export async function GET(request: NextRequest) {
         actualMinutes: r.actual_minutes,
         message: 'Open breakdown · no replacement assigned',
         href: `/replacements?assign=${encodeURIComponent(r.vehicle_no ?? '')}`,
+      });
+    }
+
+    for (const r of rtrRes.recordset as Array<{
+      id: string;
+      vehicle_no: string | null;
+      customer: string | null;
+      job_date: string | null;
+      actual_days: number;
+    }>) {
+      const sev = r.actual_days >= RTR_BREACH_DAYS ? 'breach' : 'warn';
+      breaches.push({
+        id: `rtr_aged_${r.id}`,
+        type: 'RTR_AGED',
+        severity: sev,
+        vehicleNo: r.vehicle_no,
+        customer: r.customer,
+        thresholdMinutes: RTR_WARN_DAYS * 1440,
+        actualMinutes: r.actual_days * 1440,
+        message: `Ready to Return ${r.actual_days} days — vehicle not collected back`,
+        href: `/command-center`,
       });
     }
 

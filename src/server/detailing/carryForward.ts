@@ -13,6 +13,22 @@ import { getPool, sql } from '@/lib/db';
 
 const TIMED_SLOTS = ['0930', '1130', '1330'];
 
+/** True when any workshop_scopes pair carries a non-empty CCR name. */
+export function hasAssignedCcr(workshopScopesJson: string | null | undefined): boolean {
+  if (!workshopScopesJson) return false;
+  try {
+    const parsed: unknown = JSON.parse(workshopScopesJson);
+    if (!Array.isArray(parsed)) return false;
+    return parsed.some(
+      (p) => typeof p === 'object' && p !== null
+        && typeof (p as { ccr?: unknown }).ccr === 'string'
+        && ((p as { ccr: string }).ccr).trim() !== '',
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Today's date in SGT as YYYY-MM-DD. */
 export function sgtToday(now: Date = new Date()): string {
   return now.toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' });
@@ -46,6 +62,8 @@ export async function nextWorkingDay(pool: ConnectionPool, fromIso: string): Pro
 export interface CarryForwardResult {
   scanned: number;
   carried: number;
+  /** Jobs without any assigned CCR — parked on the Wait List instead of rolling. */
+  waitlisted: number;
   toDate: string | null;
   errors: string[];
 }
@@ -63,7 +81,7 @@ export async function runCarryForwardSweep(now: Date = new Date()): Promise<Carr
     pool.request()
     .input('today', sql.Date, today)
     .query(`
-      SELECT j.id, j.time_slot
+      SELECT j.id, j.time_slot, j.workshop_scopes
       FROM fc_detailing_jobs j
       WHERE j.job_date = @today
         AND j.time_slot IN ('${TIMED_SLOTS.join("','")}')
@@ -79,28 +97,47 @@ export async function runCarryForwardSweep(now: Date = new Date()): Promise<Carr
   ]);
 
   let carried = 0;
-  for (const row of candidates.recordset as Array<{ id: string; time_slot: string }>) {
+  let waitlisted = 0;
+  for (const row of candidates.recordset as Array<{ id: string; time_slot: string; workshop_scopes: string | null }>) {
     try {
-      await pool.request()
-        .input('id', sql.NVarChar(100), row.id)
-        .input('to', sql.Date, target)
-        .query('UPDATE fc_detailing_jobs SET job_date = @to, updated_at = GETDATE() WHERE id = @id');
-      await pool.request()
-        .input('id', sql.NVarChar(100), row.id)
-        .input('from', sql.Date, today)
-        .input('slot', sql.NVarChar(20), row.time_slot)
-        .input('to', sql.Date, target)
-        .query(`
-          INSERT INTO fc_detailing_job_moves (job_id, from_date, from_slot, to_date, to_slot, reason, moved_by)
-          VALUES (@id, @from, @slot, @to, @slot, 'CARRY_FORWARD', 'system')
-        `);
-      carried++;
+      if (hasAssignedCcr(row.workshop_scopes)) {
+        // CCR already on the job — keep its slot, roll to the next working day.
+        await pool.request()
+          .input('id', sql.NVarChar(100), row.id)
+          .input('to', sql.Date, target)
+          .query('UPDATE fc_detailing_jobs SET job_date = @to, updated_at = GETDATE() WHERE id = @id');
+        await pool.request()
+          .input('id', sql.NVarChar(100), row.id)
+          .input('from', sql.Date, today)
+          .input('slot', sql.NVarChar(20), row.time_slot)
+          .input('to', sql.Date, target)
+          .query(`
+            INSERT INTO fc_detailing_job_moves (job_id, from_date, from_slot, to_date, to_slot, reason, moved_by)
+            VALUES (@id, @from, @slot, @to, @slot, 'CARRY_FORWARD', 'system')
+          `);
+        carried++;
+      } else {
+        // No CCR assigned — park on the Wait List instead of rolling the slot.
+        // job_date stays put so the waitlist aging badge counts from today.
+        await pool.request()
+          .input('id', sql.NVarChar(100), row.id)
+          .query("UPDATE fc_detailing_jobs SET time_slot = 'WAITLIST', updated_at = GETDATE() WHERE id = @id");
+        await pool.request()
+          .input('id', sql.NVarChar(100), row.id)
+          .input('from', sql.Date, today)
+          .input('slot', sql.NVarChar(20), row.time_slot)
+          .query(`
+            INSERT INTO fc_detailing_job_moves (job_id, from_date, from_slot, to_date, to_slot, reason, moved_by)
+            VALUES (@id, @from, @slot, @from, 'WAITLIST', 'CARRY_FORWARD', 'system')
+          `);
+        waitlisted++;
+      }
     } catch (err) {
       errors.push(`${row.id}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
-  return { scanned: candidates.recordset.length, carried, toDate: carried > 0 ? target : null, errors };
+  return { scanned: candidates.recordset.length, carried, waitlisted, toDate: carried > 0 ? target : null, errors };
 }
 
 /** Record a human reschedule (manual date/slot edit or Wait List promote). Never throws. */
