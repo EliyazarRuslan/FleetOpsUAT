@@ -21,6 +21,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
   const [vehicleNumber, setVehicleNumber] = useState('');
   const [company, setCompany] = useState('');
   const [jobScope, setJobScope] = useState('');
+  const [replacementDecision, setReplacementDecision] = useState<'' | 'NEEDED' | 'NONE'>('');
   const jobPic = useCurrentUserName();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -31,7 +32,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
   }, []);
 
   const save = async () => {
-    if (!vehicleNumber.trim()) return;
+    if (!vehicleNumber.trim() || !replacementDecision) return;
     setError('');
 
     setSaving(true);
@@ -39,7 +40,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
       const res = await fetch('/api/detailing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date, timeSlot, vehicleNumber: vehicleNumber.trim(), company: company.trim(), jobScope: jobScope.trim(), jobPic: jobPic.trim() }),
+        body: JSON.stringify({ date, timeSlot, vehicleNumber: vehicleNumber.trim(), company: company.trim(), jobScope: jobScope.trim(), jobPic: jobPic.trim(), replacementDecision }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
@@ -75,7 +76,30 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
             <label htmlFor="new-job-pic" className="label-th block mb-1">PIC</label>
             <input id="new-job-pic" value={jobPic} readOnly className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-neutral-50 px-2 text-xs text-neutral-600 focus:outline-none" />
           </div>
-          <Button onClick={save} disabled={saving || !vehicleNumber.trim()} loading={saving}>
+          <div className="shrink-0">
+            <span className="label-th block mb-1" id="new-job-repl-label">Repl. Vehicle<span className="text-red-500" aria-hidden="true">*</span></span>
+            <div role="group" aria-labelledby="new-job-repl-label" className="inline-flex h-9 sm:h-7 overflow-hidden rounded-lg border border-neutral-200 bg-white">
+              <button
+                type="button"
+                onClick={() => setReplacementDecision((d) => (d === 'NEEDED' ? '' : 'NEEDED'))}
+                aria-pressed={replacementDecision === 'NEEDED'}
+                title="Replacement vehicle needed"
+                className={`interactive inline-flex items-center px-3 text-xs font-semibold ${replacementDecision === 'NEEDED' ? 'bg-[var(--color-primary)] text-black' : 'text-neutral-700 hover:bg-neutral-50'}`}
+              >
+                Yes
+              </button>
+              <button
+                type="button"
+                onClick={() => setReplacementDecision((d) => (d === 'NONE' ? '' : 'NONE'))}
+                aria-pressed={replacementDecision === 'NONE'}
+                title="No replacement needed"
+                className={`interactive inline-flex items-center border-l border-neutral-200 px-3 text-xs font-semibold ${replacementDecision === 'NONE' ? 'bg-charcoal text-white' : 'text-neutral-700 hover:bg-neutral-50'}`}
+              >
+                No
+              </button>
+            </div>
+          </div>
+          <Button onClick={save} disabled={saving || !vehicleNumber.trim() || !replacementDecision} loading={saving}>
             {saving ? 'Saving...' : 'Add'}
           </Button>
           <Button variant="outline" onClick={onClose}>Cancel</Button>

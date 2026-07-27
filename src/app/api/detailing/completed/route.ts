@@ -49,6 +49,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const dCond: string[] = [
       "j.status = 'COMPLETED'",
       "(j.time_slot IS NULL OR j.time_slot <> 'RETURNS')",
+      // Jobs completed via Ready To Return stay in the planner's RTR section
+      // (60-day window) instead of moving here.
+      'j.ready_return_at IS NULL',
     ];
     const rCond: string[] = ["b.status = 'RESOLVED'"];   // closed recovery cases
 

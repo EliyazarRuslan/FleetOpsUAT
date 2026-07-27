@@ -26,6 +26,7 @@ const TYPE_LABEL: Record<string, string> = {
   RECOVERY_IDLE: 'Recovery idle',
   WAITLIST_AGED: 'Waitlist aged',
   BREAKDOWN_NO_REPL: 'No replacement',
+  RTR_AGED: 'Return overdue',
 };
 
 /**

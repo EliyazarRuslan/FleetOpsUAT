@@ -32,6 +32,18 @@ function fmtTime(iso: string | null): string {
   }
 }
 
+/** Whole days since the job entered Ready To Return, day-granular (entry day
+ *  = Day 1). Same midnight-diff approach as the Wait List aging badge. */
+function rtrDayNumber(iso: string | null): number | null {
+  if (!iso) return null;
+  const start = new Date(iso);
+  if (isNaN(start.getTime())) return null;
+  const today = new Date();
+  const startMid = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
+  const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  return Math.max(0, Math.round((todayMid - startMid) / 86_400_000)) + 1;
+}
+
 /**
  * Ready To Return Vehicles — jobs flagged READY_RETURN (Ready to Return
  * button on a workshop row) plus the day's COMPLETED returns (Return Vehicle
@@ -120,6 +132,20 @@ export default function ReturnVehiclesSection({
                             <span className="min-w-0 leading-tight">
                               <span className="block text-sm font-semibold text-charcoal">{j.vehicleNumber || '—'}</span>
                               {j.vehicleModel && <span className="block max-w-[120px] truncate text-xs text-neutral-400">{j.vehicleModel}</span>}
+                              {(() => {
+                                const day = rtrDayNumber(j.readyReturnAt);
+                                if (day == null) return null;
+                                // Red from Day 4 — pending return >3 days (mirrors the RTR_AGED SLA rule).
+                                const tone = day >= 4 ? 'bg-red-100 text-red-800' : 'bg-neutral-100 text-neutral-600';
+                                return (
+                                  <span
+                                    className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${tone}`}
+                                    title={`Ready to Return since ${new Date(j.readyReturnAt!).toLocaleDateString('en-SG', { timeZone: 'Asia/Singapore' })} — removed from this list after 60 days`}
+                                  >
+                                    Day {day}
+                                  </span>
+                                );
+                              })()}
                             </span>
                           </span>
                         </td>

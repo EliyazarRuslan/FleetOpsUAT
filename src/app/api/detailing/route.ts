@@ -125,8 +125,18 @@ export async function GET(request: NextRequest) {
             ORDER BY t.created_at DESC
           ) AS latest_job_ref
         FROM fc_detailing_jobs j
-        WHERE (j.status = 'READY_RETURN' AND j.job_date <= @date)
-           OR (j.status = 'COMPLETED' AND j.job_date = @date)
+        WHERE (
+            -- RTR-stamped jobs (READY_RETURN, and COMPLETED ones that went
+            -- through RTR) stay in the section for 60 days from the stamp,
+            -- then drop off.
+            j.ready_return_at IS NOT NULL
+            AND j.status IN ('READY_RETURN', 'COMPLETED')
+            AND CAST(j.ready_return_at AS date) <= @date
+            AND j.ready_return_at >= DATEADD(day, -60, CAST(@date AS datetime2))
+          )
+           -- Legacy rows from before the ready_return_at column: old behavior.
+           OR (j.ready_return_at IS NULL AND j.status = 'READY_RETURN' AND j.job_date <= @date)
+           OR (j.ready_return_at IS NULL AND j.status = 'COMPLETED' AND j.job_date = @date)
         ORDER BY j.updated_at DESC
       `);
     const returned = returnedResult.recordset.map((r: Record<string, unknown>) => ({
@@ -134,6 +144,7 @@ export async function GET(request: NextRequest) {
       timeSlot: r.time_slot,
       completedBy: r.completed_by ?? r.attended_by ?? null,
       completedAt: r.updated_at,
+      readyReturnAt: r.ready_return_at ?? null,
     }));
 
     // Get day summary
@@ -404,6 +415,19 @@ export async function PATCH(request: NextRequest) {
 
     if (setClauses.length === 0) return NextResponse.json({ success: false, error: 'No valid fields' }, { status: 400 });
     setClauses.push('updated_at = GETDATE()');
+
+    // Entering Ready To Return: stamp the RTR clock — drives the "Day N"
+    // badge and the 60-day retention window of the Ready To Return section.
+    // Only on a real transition (current status differs) so unrelated edits
+    // while already in RTR never reset the clock.
+    if (String(fields.status ?? '').toUpperCase() === 'READY_RETURN') {
+      const cur = await pool.request()
+        .input('sid', sql.VarChar(100), id)
+        .query('SELECT status FROM fc_detailing_jobs WHERE id = @sid');
+      if ((cur.recordset[0]?.status ?? '') !== 'READY_RETURN') {
+        setClauses.push('ready_return_at = GETDATE()');
+      }
+    }
 
     // Completing from the web: stamp the actual completer — otherwise the
     // completed-job view falls back to the dispatched runner's name.

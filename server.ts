@@ -94,7 +94,7 @@ startCronScheduler({
     try {
       const res = await runCarryForwardSweep();
       console.log(
-        `[carry-forward-cron] scanned ${res.scanned} • carried ${res.carried}${res.toDate ? ` → ${res.toDate}` : ''}${res.errors.length ? ` • errors ${res.errors.length}` : ''} in ${Date.now() - t0}ms`,
+        `[carry-forward-cron] scanned ${res.scanned} • carried ${res.carried}${res.toDate ? ` → ${res.toDate}` : ''} • waitlisted ${res.waitlisted}${res.errors.length ? ` • errors ${res.errors.length}` : ''} in ${Date.now() - t0}ms`,
       );
       if (res.errors.length) console.error(`[carry-forward-cron] errors: ${res.errors.join('; ')}`);
     } catch (e) {
