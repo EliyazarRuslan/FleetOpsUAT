@@ -36,6 +36,9 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
           </div>
         </div>
 
+        {/* Right column: date nav + view toggle on top, quick date chips below */}
+        <div className="flex flex-col items-end gap-2">
+        <div className="flex items-center gap-2">
         <div className="flex items-center gap-1.5">
           <button type="button" onClick={prevDay} className="inline-flex size-9 items-center justify-center rounded-lg bg-neutral-100 hover:bg-neutral-200" aria-label="Previous day">
             <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
@@ -85,11 +88,36 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
             Board
           </button>
         </div>
+        </div>
 
+        {/* Quick date chips — under the date nav / view toggle */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setDate(yesterdayIso)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === yesterdayIso ? 'bg-neutral-200 text-charcoal' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100 hover:text-charcoal'}`}
+          >
+            Yesterday
+          </button>
+          <button
+            type="button"
+            onClick={() => setDate(todayIso)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === todayIso ? 'bg-neutral-200 text-charcoal' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100 hover:text-charcoal'}`}
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            onClick={() => setDate(tomorrowIso)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === tomorrowIso ? 'bg-neutral-200 text-charcoal' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100 hover:text-charcoal'}`}
+          >
+            Tomorrow
+          </button>
+        </div>
+        </div>
       </div>
 
-      {/* Row 2: job-creation actions + quick date chips + CCE filter — one
-          compact row (wraps on narrow viewports) */}
+      {/* Row 2: job-creation actions + CCE filter */}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -116,30 +144,6 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
         >
           <span className="size-1.5 rounded-full bg-[var(--color-gb-gold)]" aria-hidden />
           Non-Recovery
-        </button>
-
-        <span className="mx-1 hidden h-5 w-px bg-neutral-200 sm:block" aria-hidden />
-
-        <button
-          type="button"
-          onClick={() => setDate(yesterdayIso)}
-          className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === yesterdayIso ? 'bg-neutral-200 text-charcoal' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100 hover:text-charcoal'}`}
-        >
-          Yesterday
-        </button>
-        <button
-          type="button"
-          onClick={() => setDate(todayIso)}
-          className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === todayIso ? 'bg-neutral-200 text-charcoal' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100 hover:text-charcoal'}`}
-        >
-          Today
-        </button>
-        <button
-          type="button"
-          onClick={() => setDate(tomorrowIso)}
-          className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${date === tomorrowIso ? 'bg-neutral-200 text-charcoal' : 'bg-neutral-50 text-neutral-500 hover:bg-neutral-100 hover:text-charcoal'}`}
-        >
-          Tomorrow
         </button>
 
         {pics.length > 0 && (
