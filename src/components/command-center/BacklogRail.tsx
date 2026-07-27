@@ -63,11 +63,14 @@ export default function BacklogRail({
   waitlist,
   onJobClick,
   onPromote,
+  openSignal = 0,
 }: {
   returns: BacklogJob[];
   waitlist: BacklogJob[];
   onJobClick?: (jobId: string) => void;
   onPromote?: (jobId: string) => void;
+  /** Bump to force both sections open (KPI card click on the planner). */
+  openSignal?: number;
 }) {
   return (
     <aside
@@ -79,6 +82,7 @@ export default function BacklogRail({
         jobs={waitlist}
         onJobClick={onJobClick}
         onPromote={onPromote}
+        openSignal={openSignal}
       />
 
       {/* Rental — small, plain section */}
@@ -87,6 +91,7 @@ export default function BacklogRail({
         subtitle=""
         jobs={returns}
         empty="No rental jobs today"
+        openSignal={openSignal}
         renderAction={(job) => (
           <button
             type="button"
@@ -118,12 +123,20 @@ function WaitListSection({
   jobs,
   onJobClick,
   onPromote,
+  openSignal = 0,
 }: {
   jobs: BacklogJob[];
   onJobClick?: (jobId: string) => void;
   onPromote?: (jobId: string) => void;
+  openSignal?: number;
 }) {
   const [collapsed, setCollapsed] = useState(false);
+  // Force-open on KPI card click (adjust-state-during-render + seen-guard).
+  const [seenOpenSignal, setSeenOpenSignal] = useState(openSignal);
+  if (openSignal !== seenOpenSignal) {
+    setSeenOpenSignal(openSignal);
+    if (collapsed) setCollapsed(false);
+  }
   const [search, setSearch] = useState('');
   const [ageFilter, setAgeFilter] = useState<AgeFilter>('all');
   const [sort, setSort] = useState<SortKey>('oldest');
@@ -186,7 +199,7 @@ function WaitListSection({
   const totalShown = sorted.length;
 
   return (
-    <section>
+    <section id="backlog-wait-list" className="scroll-mt-20">
       {/* Header */}
       <button
         type="button"
@@ -448,6 +461,7 @@ function BacklogSection({
   empty,
   renderAction,
   onJobClick,
+  openSignal = 0,
 }: {
   title: string;
   subtitle: string;
@@ -455,13 +469,21 @@ function BacklogSection({
   empty: string;
   renderAction: (job: BacklogJob) => React.ReactNode;
   onJobClick?: (jobId: string) => void;
+  openSignal?: number;
 }) {
   const [collapsed, setCollapsed] = useState(false);
-  const panelId = `backlog-panel-${title.toLowerCase().replace(/\s+/g, '-')}`;
+  // Force-open on KPI card click (adjust-state-during-render + seen-guard).
+  const [seenOpenSignal, setSeenOpenSignal] = useState(openSignal);
+  if (openSignal !== seenOpenSignal) {
+    setSeenOpenSignal(openSignal);
+    if (collapsed) setCollapsed(false);
+  }
+  const slug = title.toLowerCase().replace(/\s+/g, '-');
+  const panelId = `backlog-panel-${slug}`;
   const getFresh = useFreshRegistry();
 
   return (
-    <section>
+    <section id={`backlog-${slug}`} className="scroll-mt-20">
       <button
         type="button"
         onClick={() => setCollapsed((c) => !c)}

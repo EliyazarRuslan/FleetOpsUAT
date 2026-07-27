@@ -107,7 +107,7 @@ export default function SlotTablePanel({
   } | null>(null);
 
   return (
-    <div>
+    <div id={`slot-section-${sm.key}`} className="scroll-mt-20">
       {/* Section header — dark bg, white text, collapsible */}
       <button
         type="button"
