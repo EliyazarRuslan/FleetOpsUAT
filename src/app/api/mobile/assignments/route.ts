@@ -106,6 +106,9 @@ interface DetailingCard {
   assignedDetailNo: string | null;
   /** True when every pair assigned to this CCR is already marked completed. */
   assignedScopeCompleted: boolean;
+  /** True while ANY workshop pair (any CCR's) is still open — gates Submit
+   *  Job on mobile until the CCE flags Ready To Return. */
+  anyPairOutstanding: boolean;
 }
 
 type AssignmentCard = BreakdownCard | DetailingCard;
@@ -190,6 +193,11 @@ function mapDetailingRow(
   const assignedScope = mine.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · ') || null;
   const assignedPairSeq = mine[0]?.seq ?? null;
   const assignedScopeCompleted = mine.length > 0 && mine.every((p) => p.completed === true);
+  // ANY pair (mine or another CCR's) still open — gates Submit Job on mobile
+  // until the CCE flags Ready To Return.
+  const anyPairOutstanding = pairs.some(
+    (p) => (p.workshop?.trim() || p.scope?.trim()) && p.completed !== true && p.unsuccessful !== true,
+  );
 
   return {
     type: 'DETAILING',
@@ -252,6 +260,7 @@ function mapDetailingRow(
     assignedPairSeq,
     assignedDetailNo: null, // filled after jobRef enrichment
     assignedScopeCompleted,
+    anyPairOutstanding,
   };
 }
 

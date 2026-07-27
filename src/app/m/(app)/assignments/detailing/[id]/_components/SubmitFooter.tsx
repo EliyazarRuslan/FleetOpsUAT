@@ -19,6 +19,12 @@ interface SubmitFooterProps {
   scopeCompleting: boolean;
   scopeCompleted: boolean;
   onScopeCompleted: () => void;
+  /** CCE flagged Ready To Return — Submit Job unlocks; Save + Completed Job
+   *  lock (the job is past working state, only the final report remains). */
+  isReadyReturn: boolean;
+  /** ANY workshop pair still open — Submit Job stays locked until the CCE
+   *  flags Ready To Return. */
+  anyPairOutstanding: boolean;
 }
 
 export default function SubmitFooter({
@@ -37,7 +43,13 @@ export default function SubmitFooter({
   scopeCompleting,
   scopeCompleted,
   onScopeCompleted,
+  isReadyReturn,
+  anyPairOutstanding,
 }: SubmitFooterProps) {
+  const busy = saving || submitting || scopeCompleting;
+  // Submit locked while any workshop pair is still open — unless the CCE
+  // flagged Ready To Return, which unlocks Submit and locks Save/Completed.
+  const submitLocked = anyPairOutstanding && !isReadyReturn;
   return (
     <div className="sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur">
       {submitError && (
@@ -78,7 +90,8 @@ export default function SubmitFooter({
             size="lg"
             variant="secondary"
             loading={saving}
-            disabled={saving || submitting || scopeCompleting}
+            disabled={busy || isReadyReturn}
+            title={isReadyReturn ? 'Vehicle is Ready To Return — submit the job report' : undefined}
             className="flex-1"
             onClick={onSave}
           >
@@ -90,7 +103,8 @@ export default function SubmitFooter({
               size="lg"
               variant="secondary"
               loading={scopeCompleting}
-              disabled={saving || submitting || scopeCompleting || scopeCompleted}
+              disabled={busy || scopeCompleted || isReadyReturn}
+              title={isReadyReturn ? 'Vehicle is Ready To Return — submit the job report' : undefined}
               className="flex-1 border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
               onClick={onScopeCompleted}
             >
@@ -101,7 +115,8 @@ export default function SubmitFooter({
             type="submit"
             size="lg"
             loading={submitting}
-            disabled={submitting || saving || scopeCompleting}
+            disabled={busy || submitLocked}
+            title={submitLocked ? 'Workshop jobs still active — Submit unlocks when the CCE flags Ready To Return' : undefined}
             className="flex-1"
             onClick={onSubmit}
           >

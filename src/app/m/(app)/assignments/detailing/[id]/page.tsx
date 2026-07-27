@@ -154,6 +154,10 @@ export default function DetailingFormPage() {
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   // Completed jobs render read-only — no check-in gate, no Save/Submit.
   const [isCompleted, setIsCompleted] = useState(false);
+  // CCE flagged Ready To Return — Submit Job unlocks, Save/Completed lock.
+  const [isReadyReturn, setIsReadyReturn] = useState(false);
+  // ANY workshop pair (any CCR's) still open — Submit Job stays locked.
+  const [anyPairOutstanding, setAnyPairOutstanding] = useState(false);
   const [reopenStatus, setReopenStatus] = useState<string | null>(null);
   const [reopening, setReopening] = useState(false);
   // Custody of the replacement (loan) vehicle at prefill time — drives the
@@ -214,6 +218,8 @@ export default function DetailingFormPage() {
         return;
       }
       setIsCompleted(card.status === 'COMPLETED');
+      setIsReadyReturn(card.status === 'READY_RETURN');
+      setAnyPairOutstanding(card.anyPairOutstanding ?? false);
       setReopenStatus(card.reopenStatus ?? null);
       const detailNo = card.detailNo ?? card.jobRef ?? '';
       setForm((prev) => ({
@@ -336,11 +342,18 @@ export default function DetailingFormPage() {
   // Start: check in (tracker events + Pick Up By) AND stamp this CCR/SRT as
   // the job's attender. Viewing a job records nothing — only Start does.
   async function doStart() {
-    const res = await mobileApi.post<{ attendedBy: string }>(
+    const res = await mobileApi.post<{ attendedBy: string; detailDate?: string; startTime?: string }>(
       `/api/mobile/assignments/${assignmentId}/start`,
       {},
     );
     setAttendedBy(res.attendedBy);
+    // Start also starts the job clock — server stamps Detail Date + Start
+    // Time (SGT); mirror them into the read-only Schedule fields.
+    setForm((prev) => ({
+      ...prev,
+      ...(res.detailDate ? { detailDate: res.detailDate } : {}),
+      ...(res.startTime ? { startTime: res.startTime } : {}),
+    }));
   }
 
   async function handleStart() {
@@ -785,6 +798,8 @@ export default function DetailingFormPage() {
         scopeCompleting={scopeCompleting}
         scopeCompleted={scopeCompleted}
         onScopeCompleted={handleScopeCompleted}
+        isReadyReturn={isReadyReturn}
+        anyPairOutstanding={anyPairOutstanding}
       />
     </div>
   );

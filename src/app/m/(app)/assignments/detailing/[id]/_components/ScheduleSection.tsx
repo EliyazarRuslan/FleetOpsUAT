@@ -15,14 +15,16 @@ export default function ScheduleSection({ form, set, isCompleted }: ScheduleSect
     <>
       <SectionHeader title="Schedule" />
       <div className="flex flex-col gap-4">
+        {/* Detail Date + Start Time are the job clock — stamped by the Start
+            button (server writes date_of_actual_detail + job_time), never
+            hand-edited. */}
         <Input
           label="Detail Date"
           inputSize="lg"
           type="date"
           value={form.detailDate}
-          onChange={(e) => set('detailDate', e.target.value)}
-          readOnly={isCompleted}
-          disabled={isCompleted}
+          readOnly
+          disabled
         />
 
         <Input
@@ -30,9 +32,8 @@ export default function ScheduleSection({ form, set, isCompleted }: ScheduleSect
           inputSize="lg"
           type="time"
           value={form.startTime}
-          onChange={(e) => set('startTime', e.target.value)}
-          readOnly={isCompleted}
-          disabled={isCompleted}
+          readOnly
+          disabled
         />
 
         <div className="flex flex-col gap-1.5">

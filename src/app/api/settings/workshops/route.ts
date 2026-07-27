@@ -114,9 +114,17 @@ async function ensureTable(): Promise<void> {
       CREATE TABLE fc_workshops (
         id INT IDENTITY(1,1) PRIMARY KEY,
         label NVARCHAR(150) NOT NULL UNIQUE,
+        status NVARCHAR(10) NOT NULL DEFAULT 'ACTIVE',
         sort_order INT NOT NULL DEFAULT 0,
         created_at DATETIME2 NOT NULL DEFAULT GETDATE()
       );
+    END
+  `);
+  // Tables created before the status column existed: add it in place.
+  await pool.request().query(`
+    IF COL_LENGTH('fc_workshops', 'status') IS NULL
+    BEGIN
+      ALTER TABLE fc_workshops ADD status NVARCHAR(10) NOT NULL DEFAULT 'ACTIVE';
     END
   `);
   // Seed defaults only while the table is empty — admin edits stay untouched.
@@ -133,19 +141,28 @@ async function ensureTable(): Promise<void> {
 }
 
 /** GET — workshop options, in admin-defined order. Any authenticated user
- *  (the Add/Edit Job forms need it for autosuggest). */
+ *  (the Add/Edit Job forms need it for autosuggest). `?active=1` returns only
+ *  ACTIVE rows (the form suggestion lists); default returns all with status
+ *  (the Settings admin list). */
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
     await ensureTable();
+    const activeOnly = new URL(request.url).searchParams.get('active') === '1';
     const pool = await getReadPool();
-    const result = await pool.request().query('SELECT id, label FROM fc_workshops ORDER BY sort_order, label');
+    const result = await pool.request().query(
+      `SELECT id, label, status FROM fc_workshops ${activeOnly ? "WHERE status = 'ACTIVE'" : ''} ORDER BY sort_order, label`,
+    );
 
     return NextResponse.json({
       success: true,
-      data: result.recordset.map((r: Record<string, unknown>) => ({ id: Number(r.id), label: String(r.label) })),
+      data: result.recordset.map((r: Record<string, unknown>) => ({
+        id: Number(r.id),
+        label: String(r.label),
+        status: String(r.status ?? 'ACTIVE'),
+      })),
     });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });

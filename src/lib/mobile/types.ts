@@ -105,6 +105,9 @@ export interface DetailingCard {
   assignedDetailNo?: string | null;
   /** True when every pair assigned to this CCR is already marked completed. */
   assignedScopeCompleted?: boolean;
+  /** True while ANY workshop pair (any CCR's) is still open — gates Submit
+   *  Job until the CCE flags Ready To Return. */
+  anyPairOutstanding?: boolean;
 }
 
 export type AssignmentCard = BreakdownCard | DetailingCard;

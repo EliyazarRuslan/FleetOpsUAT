@@ -7,6 +7,7 @@ import SettingsSection from '@/components/settings/SettingsSection';
 interface Workshop {
   id: number;
   label: string;
+  status: 'ACTIVE' | 'INACTIVE';
 }
 
 /** Admin-editable Workshop suggestion list for the Workshop fields on the
@@ -68,15 +69,17 @@ export default function WorkshopsSection() {
     onError,
   });
 
-  const deleteWorkshop = useMutation({
-    mutationFn: async (id: number) => {
-      const res = await fetch(`/api/settings/workshops/${id}`, { method: 'DELETE' });
+  // No delete — records are never removed, only flipped ACTIVE/INACTIVE so
+  // history stays intact and nothing is lost by accident.
+  const setStatus = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: 'ACTIVE' | 'INACTIVE' }) => {
+      const res = await fetch(`/api/settings/workshops/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        throw new Error((j as { error?: string }).error || 'Failed to delete');
+        throw new Error((j as { error?: string }).error || 'Failed to update status');
       }
       const json = await res.json();
-      if (!json.success) throw new Error(json.error || 'Failed to delete');
+      if (!json.success) throw new Error(json.error || 'Failed to update status');
       return json;
     },
     onSuccess: () => { setError(''); invalidate(); },
@@ -87,7 +90,7 @@ export default function WorkshopsSection() {
     <SettingsSection
       eyebrow="Operations"
       title="Workshops"
-      description="Names suggested in the Workshop fields on the Add/Edit Job forms. Removing one doesn't change jobs already saved with it."
+      description="Names suggested in the Workshop fields on the Add/Edit Job forms. Workshops are never deleted — set one INACTIVE to hide it from suggestions; jobs already saved with it keep their text."
       toolbar={
         <form
           className="flex flex-wrap items-center gap-2 w-full"
@@ -153,7 +156,10 @@ export default function WorkshopsSection() {
                 </form>
               ) : (
                 <>
-                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-charcoal">{w.label}</span>
+                  <span className={`min-w-0 flex-1 truncate text-xs font-medium ${w.status === 'INACTIVE' ? 'text-neutral-400 line-through decoration-neutral-300' : 'text-charcoal'}`}>{w.label}</span>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-label ${w.status === 'INACTIVE' ? 'bg-neutral-100 text-neutral-500' : 'bg-emerald-100 text-emerald-700'}`}>
+                    {w.status === 'INACTIVE' ? 'Inactive' : 'Active'}
+                  </span>
                   <button
                     type="button"
                     onClick={() => { setEditingId(w.id); setEditLabel(w.label); }}
@@ -167,16 +173,17 @@ export default function WorkshopsSection() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (window.confirm(`Remove "${w.label}" from the Workshop suggestions?`)) deleteWorkshop.mutate(w.id);
-                    }}
-                    title={`Delete ${w.label}`}
-                    aria-label={`Delete ${w.label}`}
-                    className="interactive rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600"
+                    onClick={() => setStatus.mutate({ id: w.id, status: w.status === 'INACTIVE' ? 'ACTIVE' : 'INACTIVE' })}
+                    disabled={setStatus.isPending}
+                    title={w.status === 'INACTIVE' ? `Reactivate ${w.label}` : `Deactivate ${w.label} — hides it from suggestions`}
+                    aria-label={w.status === 'INACTIVE' ? `Reactivate ${w.label}` : `Deactivate ${w.label}`}
+                    className={`interactive shrink-0 rounded-lg border px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-label disabled:opacity-50 ${
+                      w.status === 'INACTIVE'
+                        ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
+                        : 'border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-charcoal'
+                    }`}
                   >
-                    <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-                    </svg>
+                    {w.status === 'INACTIVE' ? 'Activate' : 'Deactivate'}
                   </button>
                 </>
               )}
