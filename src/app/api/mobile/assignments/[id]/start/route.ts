@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { pushRunnerUpdate } from '@/server/events';
+import {
+  normalizeWorkshopScopes,
+  type WorkshopScopePair,
+} from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 
 /**
  * POST /api/mobile/assignments/[id]/start
@@ -11,10 +16,27 @@ import { getPool, getReadPool, sql } from '@/lib/db';
  * Re-pressing Start (or a different runner starting) overwrites with the
  * latest attender.
  *
+ * Per-visit clock: the caller's first outstanding workshop pair without a
+ * startedAt gets stamped (startedAt/startedBy in the workshop_scopes JSON) —
+ * each visit (-01, -02, …) records its own Start, surfaced to the CCE in the
+ * CCR/SRT Progress timeline via a MOBILE_STARTED runner event.
+ *
  * Also starts the job clock: date_of_actual_detail (Detail Date) and
  * job_time (Start Time) are stamped with the SGT wall clock — the mobile
- * form shows both read-only, driven by this stamp.
+ * form shows both read-only, driven by this stamp. Only BLANK values are
+ * stamped: a job already clocked (e.g. started days ago, or mid-flight when
+ * the Start gate shipped) keeps its original date/time on a re-press.
  */
+
+/** Match a pair to the caller — email is the stable key; name is the legacy
+ *  fallback (mirrors mapDetailingRow in ../route.ts). */
+function pairIsMine(p: WorkshopScopePair, name: string, email: string): boolean {
+  const pe = (p.ccrEmail ?? '').trim().toLowerCase();
+  return pe
+    ? email !== '' && pe === email
+    : name !== '' && (p.ccr ?? '').trim().toLowerCase() === name;
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -52,22 +74,118 @@ export async function POST(
       .input('attendedBy', sql.NVarChar(255), attendedBy)
       .input('detailDate', sql.VarChar(10), detailDate)
       .input('startTime', sql.NVarChar(20), startTime)
-      .query(`
+      .query<{ date_of_actual_detail: unknown; job_time: unknown; workshop_scopes: string | null }>(`
         UPDATE fc_detailing_jobs
         SET attended_by = @attendedBy, attended_at = GETDATE(),
-            date_of_actual_detail = @detailDate, job_time = @startTime,
+            date_of_actual_detail = CASE
+              WHEN date_of_actual_detail IS NULL
+                OR LTRIM(RTRIM(CAST(date_of_actual_detail AS NVARCHAR(20)))) = ''
+              THEN @detailDate ELSE date_of_actual_detail END,
+            job_time = CASE
+              WHEN job_time IS NULL OR LTRIM(RTRIM(job_time)) = ''
+              THEN @startTime ELSE job_time END,
             updated_at = GETDATE()
+        OUTPUT INSERTED.date_of_actual_detail, INSERTED.job_time, INSERTED.workshop_scopes
         WHERE id = @id
       `);
 
-    if (result.rowsAffected[0] === 0) {
+    const row = result.recordset[0];
+    if (!row) {
       return NextResponse.json(
         { success: false, error: 'Job not found' },
         { status: 404 },
       );
     }
 
-    return NextResponse.json({ success: true, data: { attendedBy, detailDate, startTime } });
+    // ── Per-visit start stamp ─────────────────────────────────────────────
+    // Stamp startedAt/startedBy onto the caller's first outstanding un-started
+    // pair. Read-modify-write on the JSON column — same accepted narrow race
+    // as scope-completed (single CCR pressing their own Start).
+    const meName = (mobileUser.fullName ?? '').trim().toLowerCase();
+    const meEmail = (mobileUser.email ?? '').trim().toLowerCase();
+    const pairs = normalizeWorkshopScopes(row.workshop_scopes);
+    const target = pairs.find(
+      (p) =>
+        pairIsMine(p, meName, meEmail) &&
+        p.completed !== true &&
+        p.unsuccessful !== true &&
+        !p.startedAt,
+    );
+    let startedScope: string | null = null;
+    if (target) {
+      target.startedAt = now.toISOString();
+      target.startedBy = attendedBy;
+      startedScope = target.scope || target.workshop || null;
+      await pool
+        .request()
+        .input('id', sql.NVarChar(100), id)
+        .input('scopes', sql.NVarChar(sql.MAX), JSON.stringify(pairs))
+        .query(`UPDATE fc_detailing_jobs SET workshop_scopes = @scopes WHERE id = @id`);
+    }
+
+    // ── CCE progress timeline event (best-effort) ─────────────────────────
+    // MOBILE_STARTED on the job's latest live runner token — surfaces in the
+    // CCR/SRT Progress panel. Undispatched pool jobs have no token; skip.
+    try {
+      const tokenResult = await pool
+        .request()
+        .input('id', sql.VarChar(100), id)
+        .query<{ token: string }>(`
+          SELECT TOP 1 token
+          FROM fc_runner_tokens
+          WHERE job_id = @id AND revoked_at IS NULL
+          ORDER BY created_at DESC
+        `);
+      const token = tokenResult.recordset[0]?.token ?? null;
+      if (token) {
+        await pool
+          .request()
+          .input('token', sql.VarChar(100), token)
+          .input('event_type', sql.VarChar(20), 'MOBILE_STARTED')
+          .input(
+            'remarks',
+            sql.NVarChar(1000),
+            startedScope ? `Started: ${startedScope} — ${attendedBy}` : `Started by ${attendedBy}`,
+          )
+          .query(`
+            INSERT INTO fc_runner_token_events (
+              token, event_type, status, remarks, photo_url, ip, user_agent, created_at
+            )
+            VALUES (
+              @token, @event_type, NULL, @remarks, NULL, NULL, NULL, SYSUTCDATETIME()
+            )
+          `);
+        pushRunnerUpdate({
+          jobId: id,
+          token,
+          status: 'IN_PROGRESS',
+          createdAt: now.toISOString(),
+        });
+      }
+    } catch (eventErr) {
+      console.error('[mobile start] progress event failed:', eventErr);
+    }
+
+    // Return the PERSISTED clock (kept values on an already-clocked job) so
+    // the mobile form mirrors what the planner shows.
+    const persistedDate =
+      row.date_of_actual_detail instanceof Date
+        ? row.date_of_actual_detail.toISOString().slice(0, 10)
+        : String(row.date_of_actual_detail ?? detailDate).slice(0, 10);
+    const persistedTime =
+      typeof row.job_time === 'string' && row.job_time.trim()
+        ? row.job_time.trim()
+        : startTime;
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        attendedBy,
+        detailDate: persistedDate,
+        startTime: persistedTime,
+        visitStarted: true,
+      },
+    });
   } catch (error) {
     console.error('[mobile start] failed:', error);
     return NextResponse.json(

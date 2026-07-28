@@ -1,10 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
+import { mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+
+const bodySchema = z.object({
+  // Photos uploaded via /api/mobile/photos for THIS visit — attached to the
+  // pair being completed. /uploads/ paths only (stored-XSS guard).
+  photoUrls: z
+    .array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path'))
+    .max(20)
+    .optional(),
+});
 
 /**
  * POST /api/mobile/assignments/[id]/scope-completed
@@ -26,6 +37,16 @@ export async function POST(
     }
 
     const { id } = await params;
+
+    const body = await request.json().catch(() => ({}));
+    const parsed = bodySchema.safeParse(body ?? {});
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid body' },
+        { status: 400 },
+      );
+    }
+    const photoUrls = parsed.data.photoUrls ?? [];
 
     const pool = await getPool();
     const jobResult = await pool
@@ -50,16 +71,42 @@ export async function POST(
       if (pe) return meEmail !== '' && pe === meEmail;
       return meName !== '' && (p.ccr ?? '').trim().toLowerCase() === meName;
     };
+    // Per-visit completion: mark only the CURRENT visit — the first pair of
+    // mine still outstanding. Later visits (-02, -03 …) each get their own
+    // Start + Completed press. Idempotent when everything is already done.
     let matched = 0;
+    let stamped = false;
+    const nowIso = new Date().toISOString();
     const next = pairs.map((p) => {
       if (!isMine(p)) return p;
       matched++;
-      return { ...p, completed: true };
+      if (stamped || p.completed === true || p.unsuccessful === true) return p;
+      stamped = true;
+      // Attach this visit's photos to the pair being completed.
+      const photos = [...new Set([...(p.photos ?? []), ...photoUrls])].slice(0, 30);
+      return {
+        ...p,
+        completed: true,
+        completedAt: nowIso,
+        ...(photos.length ? { photos } : {}),
+      };
     });
 
     if (matched === 0) {
       return NextResponse.json(
         { success: false, error: 'No workshop scope is assigned to you on this job' },
+        { status: 400 },
+      );
+    }
+
+    // Photos are mandatory per visit — the pair being completed must carry at
+    // least one (just-uploaded or previously saved on the pair).
+    const completingPair = stamped
+      ? next.find((p) => isMine(p) && p.completedAt === nowIso)
+      : null;
+    if (completingPair && (completingPair.photos?.length ?? 0) === 0) {
+      return NextResponse.json(
+        { success: false, error: 'At least one photo is required to complete this job scope' },
         { status: 400 },
       );
     }
@@ -73,6 +120,11 @@ export async function POST(
       .query(
         `UPDATE fc_detailing_jobs SET workshop_scopes = @ws, updated_at = GETDATE() WHERE id = @id`,
       );
+
+    // Mirror the visit photos into job-level photo_urls (planner Attachment grid).
+    if (photoUrls.length > 0) {
+      await mergeDetailingJobPhotoUrls(id, photoUrls);
+    }
 
     return NextResponse.json({ success: true, data: { completedPairs: matched } });
   } catch (error) {

@@ -186,7 +186,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
             AND r.mobile_user_id = md.mobile_user_id
           ORDER BY r.submitted_at DESC
         ) dr
-        WHERE md.case_type = 'DETAILING' AND md.case_id = @case_id
+        WHERE md.case_id = @case_id
         ORDER BY md.dispatched_at DESC
       `);
 

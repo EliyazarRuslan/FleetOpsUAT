@@ -79,6 +79,30 @@ export default function DashboardLayout({
       .finally(() => setLoading(false));
   }, [router]);
 
+  // Session watchdog: the cookie expires after 8h, but long-lived tabs keep
+  // showing cached query data — writes then fail with "Not authenticated"
+  // out of nowhere. Re-probe every 5 min (and on tab refocus) and bounce to
+  // login the moment the session is gone.
+  useEffect(() => { // react-doctor-disable-line react-doctor/no-fetch-in-effect react-doctor/nextjs-no-client-fetch-for-server-data
+    let redirected = false;
+    const check = async () => {
+      try {
+        const res = await fetch('/api/auth/me');
+        if (res.status === 401 && !redirected) {
+          redirected = true;
+          // react-doctor-disable-next-line react-doctor/nextjs-no-client-side-redirect -- session-expiry redirect from polled auth state; server redirect() unavailable in client useEffect
+          router.push('/login');
+        }
+      } catch {
+        // Network blips are not logouts — only a definitive 401 redirects.
+      }
+    };
+    const interval = setInterval(check, 5 * 60_000);
+    const onFocus = () => { void check(); };
+    window.addEventListener('focus', onFocus);
+    return () => { clearInterval(interval); window.removeEventListener('focus', onFocus); };
+  }, [router]);
+
   if (loading || !user) {
     return (
       <div className="flex h-[100dvh] items-center justify-center bg-surface">

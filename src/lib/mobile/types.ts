@@ -99,7 +99,8 @@ export interface DetailingCard {
   /** Scopes of the workshop pairs assigned to THIS CCR — card shows only
    *  these when present (a job's pairs can go to different CCRs). */
   assignedScope?: string | null;
-  /** 1-based position of the first pair assigned to this CCR. */
+  /** This CCR's visit number on the job — finished visits count first,
+   *  outstanding continue after (-01, -02, …). */
   assignedPairSeq?: number | null;
   /** Per-CCR job number, e.g. CRSVC00037-01 ({jobRef|detailNo}-pairSeq). */
   assignedDetailNo?: string | null;
@@ -108,6 +109,31 @@ export interface DetailingCard {
   /** True while ANY workshop pair (any CCR's) is still open — gates Submit
    *  Job until the CCE flags Ready To Return. */
   anyPairOutstanding?: boolean;
+  /** All workshop & job scope pairs on the job — mirrors the planner's
+   *  Workshop & Job Scope rows so mobile shows the same picture. */
+  workshopPairs?: MobileWorkshopPair[];
+  /** Explicit replacement decision from the planner: 'NONE' = replacement not
+   *  needed (mobile hides the replacement fields); 'NEEDED' or null otherwise. */
+  replacementDecision?: string | null;
+  /** Whether the caller's CURRENT visit (first outstanding pair) has had its
+   *  Start pressed. Null when the caller has no outstanding pair — the form
+   *  falls back to the job-level attendedBy gate. */
+  visitStarted?: boolean | null;
+}
+
+/** One workshop & job scope pair, trimmed for the mobile form display. */
+export interface MobileWorkshopPair {
+  workshop: string;
+  scope: string;
+  ccr: string | null;
+  completed: boolean;
+  unsuccessful: boolean;
+  /** True when this pair is assigned to the calling CCR. */
+  mine: boolean;
+  /** Start Job pressed for this visit. */
+  started: boolean;
+  /** Photos captured on this visit (/uploads/ paths). */
+  photos: string[];
 }
 
 export type AssignmentCard = BreakdownCard | DetailingCard;

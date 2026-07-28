@@ -318,6 +318,8 @@ function eventLabel(event: TimelineEvent): string {
       return 'Dispatched to mobile';
     case 'MOBILE_ACK':
       return 'CCR opened the job';
+    case 'MOBILE_STARTED':
+      return 'Job started';
     case 'REPORT_SUBMITTED':
       return 'Detailing report submitted';
     case 'MOBILE_COMPLETED':

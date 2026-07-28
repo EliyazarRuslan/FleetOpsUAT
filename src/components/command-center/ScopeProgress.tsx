@@ -1,0 +1,165 @@
+'use client';
+
+import { useState } from 'react';
+import RunnerTimeline from './RunnerTimeline';
+import {
+  normalizeWorkshopScopes,
+  type WorkshopScopePair,
+} from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+
+type ScopeStatus = 'PENDING' | 'DISPATCHED' | 'STARTED' | 'COMPLETED' | 'FAILED';
+
+interface ScopeProgressProps {
+  jobId: string;
+  /** Workshop & Job Scope pairs (array or raw JSON string). Jobs without
+   *  pairs (breakdowns, legacy) fall back to the raw runner timeline. */
+  workshopScopes?: WorkshopScopePair[] | string | null;
+}
+
+/**
+ * Scope-centric progress panel — one row per workshop visit, driven by the
+ * pair stamps (dispatchedAt / startedAt / completedAt / failures) instead of
+ * the token-event feed. The raw runner timeline stays available behind a
+ * collapsed History toggle for auditing.
+ */
+export default function ScopeProgress({ jobId, workshopScopes }: ScopeProgressProps) {
+  const pairs = normalizeWorkshopScopes(workshopScopes).filter(
+    (p) => p.workshop.trim() || p.scope.trim(),
+  );
+
+  // No pairs (breakdown case / legacy job) — the token feed is the only trail.
+  if (pairs.length === 0) {
+    return <RunnerTimeline jobId={jobId} />;
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white">
+        {pairs.map((p, i) => (
+          <ScopeRow key={i} pair={p} /> // react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array
+        ))}
+      </div>
+      <HistoryToggle jobId={jobId} />
+    </div>
+  );
+}
+
+function scopeStatus(p: WorkshopScopePair): ScopeStatus {
+  if (p.unsuccessful) return 'FAILED';
+  if (p.completed) return 'COMPLETED';
+  if (p.startedAt) return 'STARTED';
+  if (p.ccr?.trim()) return 'DISPATCHED';
+  return 'PENDING';
+}
+
+const STATUS_TONE: Record<ScopeStatus, string> = {
+  PENDING: 'bg-neutral-100 text-neutral-500',
+  DISPATCHED: 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark,#B37A0E)]',
+  STARTED: 'bg-sky-100 text-sky-700',
+  COMPLETED: 'bg-emerald-100 text-emerald-700',
+  FAILED: 'bg-amber-100 text-amber-800',
+};
+
+const DOT_TONE: Record<ScopeStatus, string> = {
+  PENDING: 'bg-neutral-300',
+  DISPATCHED: 'bg-[var(--color-primary)] animate-pulse',
+  STARTED: 'bg-sky-500 animate-pulse',
+  COMPLETED: 'bg-emerald-500',
+  FAILED: 'bg-amber-500',
+};
+
+function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
+  const status = scopeStatus(pair);
+  const milestones: { label: string; at: string }[] = [];
+  if (pair.dispatchedAt) milestones.push({ label: 'Dispatched', at: pair.dispatchedAt });
+  if (pair.startedAt) milestones.push({ label: 'Started', at: pair.startedAt });
+  if (pair.completedAt) milestones.push({ label: 'Completed', at: pair.completedAt });
+  const lastFailure = pair.failures?.[pair.failures.length - 1];
+  if (status === 'FAILED' && lastFailure) {
+    milestones.push({ label: 'Failed', at: lastFailure.at });
+  }
+
+  return (
+    <div className="flex items-start gap-2.5 px-3 py-2">
+      <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${DOT_TONE[status]}`} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          {pair.workshop.trim() && (
+            <span className="rounded-sm bg-neutral-100 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-label text-neutral-600">
+              {pair.workshop.trim()}
+            </span>
+          )}
+          <span className="text-sm font-semibold tracking-tight text-charcoal">
+            {pair.scope.trim() || '—'}
+          </span>
+          {pair.ccr?.trim() && (
+            <span className="text-[11px] text-neutral-500">— {pair.ccr.trim()}</span>
+          )}
+        </div>
+        {milestones.length > 0 ? (
+          <p className="mt-0.5 font-mono text-[10px] uppercase tracking-label text-neutral-400">
+            {milestones.map((m, i) => (
+              <span key={m.label}>
+                {i > 0 && <span className="mx-1 text-neutral-300">→</span>}
+                {m.label} {formatStamp(m.at)}
+              </span>
+            ))}
+          </p>
+        ) : (
+          <p className="mt-0.5 text-[10px] italic text-neutral-400">
+            {status === 'PENDING' ? 'Not dispatched yet' : 'Awaiting activity'}
+          </p>
+        )}
+      </div>
+      <span
+        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-label ${STATUS_TONE[status]}`}
+      >
+        {status === 'DISPATCHED' ? 'Dispatched' : status.charAt(0) + status.slice(1).toLowerCase()}
+      </span>
+    </div>
+  );
+}
+
+/** Raw token-event feed, collapsed by default — the audit trail. */
+function HistoryToggle({ jobId }: { jobId: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="interactive flex items-center gap-1.5 rounded px-1 py-0.5 text-[11px] font-semibold text-neutral-400 hover:text-neutral-600"
+      >
+        <svg
+          aria-hidden
+          className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`}
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2}
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+        </svg>
+        History
+      </button>
+      {open && (
+        <div className="mt-1.5">
+          <RunnerTimeline jobId={jobId} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function formatStamp(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-SG', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
