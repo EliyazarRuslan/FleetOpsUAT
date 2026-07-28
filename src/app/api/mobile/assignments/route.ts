@@ -6,6 +6,7 @@ import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { isOpenRentalDetailingJob } from '@/lib/openRental';
 import { getVehiclesWithClosedOpenRentalHandoff } from '@/server/closeRental';
 import { normalizeWorkshopScopes } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import type { MobileWorkshopPair } from '@/lib/mobile/types';
 
 /**
  * GET /api/mobile/assignments
@@ -99,7 +100,9 @@ interface DetailingCard {
    *  mobile user's name). Null when no pair names them — card falls back to
    *  the full job scope. */
   assignedScope: string | null;
-  /** 1-based position of the first pair assigned to this CCR. */
+  /** This CCR's visit number on the job — finished visits count first,
+   *  outstanding continue after (-01, -02, …). Stable against the planner's
+   *  assigned-first reordering of the pairs array. */
   assignedPairSeq: number | null;
   /** Per-CCR job number: `{jobRef|detailNo}-NN` (NN = assignedPairSeq).
    *  Filled after jobRef enrichment. */
@@ -109,6 +112,16 @@ interface DetailingCard {
   /** True while ANY workshop pair (any CCR's) is still open — gates Submit
    *  Job on mobile until the CCE flags Ready To Return. */
   anyPairOutstanding: boolean;
+  /** All workshop & job scope pairs on the job — mirrors the planner's
+   *  Workshop & Job Scope rows so mobile shows the same picture. */
+  workshopPairs: MobileWorkshopPair[];
+  /** Explicit replacement decision from the planner: 'NONE' = replacement not
+   *  needed (mobile hides the replacement fields); 'NEEDED' or null otherwise. */
+  replacementDecision: string | null;
+  /** Whether the caller's CURRENT visit (first outstanding pair) has had its
+   *  Start pressed. Null when the caller has no outstanding pair — the form
+   *  falls back to the job-level attendedBy gate. */
+  visitStarted: boolean | null;
 }
 
 type AssignmentCard = BreakdownCard | DetailingCard;
@@ -141,7 +154,7 @@ const DETAILING_COLUMNS = `
   j.vehicle_model, j.address, j.job_type, j.job_pic, j.replacement_vehicle,
   j.replacement_vehicle_model, j.job_time, j.time_slot, j.job_timing,
   j.username, j.contact_number, j.company, j.job_scope, j.remarks,
-  j.workshop_scopes,
+  j.workshop_scopes, j.replacement_decision,
   j.photo_urls, j.mobile_draft, j.attended_by, j.pick_up_by, j.status,
   j.completed_by, j.updated_at, j.reopen_status,
   fl.model AS live_replacement_model,
@@ -170,6 +183,7 @@ function mapDetailingRow(
   j: Record<string, unknown>,
   ccrName: string | null,
   ccrEmail: string | null,
+  view: 'active' | 'completed' = 'active',
 ): DetailingCard {
   const jobDate = j.job_date instanceof Date
     ? j.job_date.toISOString().slice(0, 10)
@@ -183,15 +197,54 @@ function mapDetailingRow(
   );
   const meName = (ccrName ?? '').trim().toLowerCase();
   const meEmail = (ccrEmail ?? '').trim().toLowerCase();
-  const mine = pairs.flatMap((p, idx) => {
+  const pairIsMine = (p: (typeof pairs)[number]): boolean => {
     const pe = (p.ccrEmail ?? '').trim().toLowerCase();
-    const isMine = pe
+    return pe
       ? meEmail !== '' && pe === meEmail
       : meName !== '' && (p.ccr ?? '').trim().toLowerCase() === meName;
-    return isMine ? [{ ...p, seq: idx + 1 }] : [];
+  };
+  const mine = pairs.filter(pairIsMine);
+  // Visit numbering (-01/-02) counts this CCR's FINISHED visits first, then
+  // outstanding ones continue after — stable against the planner's
+  // assigned-first reordering of the stored pairs array. The active card
+  // surfaces the next outstanding visit; the completed view surfaces the
+  // visits already done.
+  const mineDone = mine.filter(
+    (p) => p.completed === true || p.unsuccessful === true,
+  );
+  const mineCompleted = mine.filter((p) => p.completed === true);
+  const mineOutstanding = mine.filter(
+    (p) => p.completed !== true && p.unsuccessful !== true,
+  );
+  const inCompletedView = view === 'completed';
+  const scopeList = inCompletedView
+    ? (mineCompleted.length > 0 ? mineCompleted : mine)
+    : (mineOutstanding.length > 0 ? mineOutstanding : mine);
+  const visitSeq =
+    mine.length === 0
+      ? null
+      : inCompletedView || mineOutstanding.length === 0
+        ? Math.max(mineDone.length, 1)
+        : mineDone.length + 1;
+  // Full pair list for the mobile form — same rows the planner shows, with
+  // blank drafts dropped and each pair flagged when it belongs to the caller.
+  const workshopPairs: MobileWorkshopPair[] = pairs.flatMap((p) => {
+    const workshop = (p.workshop ?? '').trim();
+    const scope = (p.scope ?? '').trim();
+    if (!workshop && !scope) return [];
+    return [{
+      workshop,
+      scope,
+      ccr: (p.ccr ?? '').trim() || null,
+      completed: p.completed === true,
+      unsuccessful: p.unsuccessful === true,
+      mine: pairIsMine(p),
+      started: Boolean(p.startedAt),
+      photos: p.photos ?? [],
+    }];
   });
-  const assignedScope = mine.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · ') || null;
-  const assignedPairSeq = mine[0]?.seq ?? null;
+  const assignedScope = scopeList.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · ') || null;
+  const assignedPairSeq = visitSeq;
   const assignedScopeCompleted = mine.length > 0 && mine.every((p) => p.completed === true);
   // ANY pair (mine or another CCR's) still open — gates Submit Job on mobile
   // until the CCE flags Ready To Return.
@@ -261,6 +314,10 @@ function mapDetailingRow(
     assignedDetailNo: null, // filled after jobRef enrichment
     assignedScopeCompleted,
     anyPairOutstanding,
+    workshopPairs,
+    replacementDecision: ((j.replacement_decision as string | null) ?? '').trim() || null,
+    visitStarted:
+      mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].startedAt) : null,
   };
 }
 
@@ -362,9 +419,23 @@ export async function GET(request: NextRequest) {
     const completedOnly =
       new URL(request.url).searchParams.get('completed') === '1';
     if (completedOnly) {
+      // The active id list excludes COMPLETED dispatches — the completed tab
+      // needs them (a submitted job marks its dispatch COMPLETED), so build
+      // its own list dropping only CANCELLED.
+      let completedIds: string[] | null = null;
+      if (!isAdmin) {
+        const doneDispatches = await db.mobileDispatch.findMany({
+          where: { mobileUserId: mobileUser.id, status: { not: 'CANCELLED' } },
+          select: { caseType: true, caseId: true },
+        });
+        completedIds = doneDispatches
+          .filter((d) => d.caseType === 'DETAILING')
+          .map((d) => d.caseId);
+      }
+
       const pool = await getReadPool();
       const req = pool.request();
-      const filter = detailingIdFilter(req, detailingIds);
+      const filter = detailingIdFilter(req, completedIds);
       const result = await req.query(
         `SELECT TOP 100 ${DETAILING_COLUMNS}
          FROM fc_detailing_jobs j
@@ -374,8 +445,35 @@ export async function GET(request: NextRequest) {
          ORDER BY j.updated_at DESC`,
       );
       for (const j of result.recordset as Record<string, unknown>[]) {
-        out.push(mapDetailingRow(j, mobileUser.fullName, mobileUser.email));
+        out.push(mapDetailingRow(j, mobileUser.fullName, mobileUser.email, 'completed'));
       }
+
+      // Also surface OPEN jobs where THIS CCR already completed at least one
+      // of their workshop visits — that visit belongs in their history even
+      // while the job stays open (for other CCRs, or their own next visit).
+      const openReq = pool.request();
+      const openFilter = detailingIdFilter(openReq, completedIds);
+      const openResult = await openReq.query(
+        `SELECT TOP 200 ${DETAILING_COLUMNS}
+         FROM fc_detailing_jobs j
+         LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
+         ${CUSTODY_APPLY}
+         WHERE (j.status IS NULL OR j.status <> 'COMPLETED')
+           AND j.workshop_scopes IS NOT NULL${openFilter}
+         ORDER BY j.updated_at DESC`,
+      );
+      for (const j of openResult.recordset as Record<string, unknown>[]) {
+        const card = mapDetailingRow(j, mobileUser.fullName, mobileUser.email, 'completed');
+        if (card.workshopPairs.some((p) => p.mine && p.completed)) out.push(card);
+      }
+
+      // Newest first across both sources (whole-job + scope-only completions).
+      out.sort((a, b) => {
+        const at = a.type === 'DETAILING' ? a.completedAt ?? '' : '';
+        const bt = b.type === 'DETAILING' ? b.completedAt ?? '' : '';
+        return bt.localeCompare(at);
+      });
+
       await enrichJobRefs(pool, out);
       stampAssignedDetailNos(out);
       return NextResponse.json({ success: true, data: out });
@@ -459,7 +557,12 @@ export async function GET(request: NextRequest) {
     );
 
     for (const j of result.recordset as Record<string, unknown>[]) {
-      out.push(mapDetailingRow(j, mobileUser.fullName, mobileUser.email));
+      const card = mapDetailingRow(j, mobileUser.fullName, mobileUser.email);
+      // This CCR finished every pair assigned to them — their work here is
+      // done, so the job leaves their active queue (it stays open on the
+      // planner until all pairs complete and the report is submitted).
+      if (card.assignedPairSeq != null && card.assignedScopeCompleted) continue;
+      out.push(card);
     }
 
     const openRentalCards = out.filter(

@@ -3,7 +3,8 @@ import type { SelectOption } from './constants';
 
 interface JobTypeRowsProps {
   purposeOfDetail: string[];
-  isCompleted: boolean;
+  /** Rows render read-only — job completed OR not started yet. */
+  locked: boolean;
   canAdd: boolean;
   optionsFor: (index: number) => SelectOption[];
   onChangeAt: (index: number, value: string) => void;
@@ -13,7 +14,7 @@ interface JobTypeRowsProps {
 
 export default function JobTypeRows({
   purposeOfDetail,
-  isCompleted,
+  locked,
   canAdd,
   optionsFor,
   onChangeAt,
@@ -33,12 +34,12 @@ export default function JobTypeRows({
             aria-label={index === 0 ? undefined : `Job type ${index + 1}`}
             value={value}
             onChange={(e) => onChangeAt(index, e.target.value)}
-            disabled={isCompleted}
+            disabled={locked}
             className={cn(
               'h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
               'appearance-none transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
-              isCompleted && 'bg-neutral-50 text-neutral-600',
+              locked && 'bg-neutral-50 text-neutral-600',
             )}
           >
             <option value="">Select job type…</option>
@@ -46,7 +47,7 @@ export default function JobTypeRows({
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
           </select>
-          {index > 0 && !isCompleted && (
+          {index > 0 && !locked && (
             <button
               type="button"
               onClick={() => onRemoveRow(index)}
@@ -71,7 +72,7 @@ export default function JobTypeRows({
           )}
         </div>
       ))}
-      {canAdd && !isCompleted && (
+      {canAdd && !locked && (
         <button
           type="button"
           onClick={onAddRow}

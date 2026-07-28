@@ -25,6 +25,11 @@ interface SubmitFooterProps {
   /** ANY workshop pair still open — Submit Job stays locked until the CCE
    *  flags Ready To Return. */
   anyPairOutstanding: boolean;
+  /** Job not started yet — footer shows Start Job instead of Submit/Completed
+   *  (fields are locked until Start is pressed). */
+  notStarted: boolean;
+  starting: boolean;
+  onStart: () => void;
 }
 
 export default function SubmitFooter({
@@ -45,8 +50,11 @@ export default function SubmitFooter({
   onScopeCompleted,
   isReadyReturn,
   anyPairOutstanding,
+  notStarted,
+  starting,
+  onStart,
 }: SubmitFooterProps) {
-  const busy = saving || submitting || scopeCompleting;
+  const busy = saving || submitting || scopeCompleting || starting;
   // Submit locked while any workshop pair is still open — unless the CCE
   // flagged Ready To Return, which unlocks Submit and locks Save/Completed.
   const submitLocked = anyPairOutstanding && !isReadyReturn;
@@ -83,6 +91,32 @@ export default function SubmitFooter({
             {reopening ? 'Requesting…' : 'Reopen Job'}
           </Button>
         )
+      ) : notStarted ? (
+        // Not started — fields are locked; Start Job is the only forward
+        // action. Save stays available so queued photos can still be kept.
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            size="lg"
+            variant="secondary"
+            loading={saving}
+            disabled={busy}
+            className="flex-1"
+            onClick={onSave}
+          >
+            {saving ? 'Saving…' : savedFlash ? 'Saved ✓' : 'Save'}
+          </Button>
+          <Button
+            type="button"
+            size="lg"
+            loading={starting}
+            disabled={busy}
+            className="flex-[2]"
+            onClick={onStart}
+          >
+            {starting ? 'Starting…' : 'Start Job'}
+          </Button>
+        </div>
       ) : (
         <div className="flex gap-2">
           <Button

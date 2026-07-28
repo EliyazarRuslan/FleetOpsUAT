@@ -230,6 +230,16 @@ interface WorkshopScopePairJson {
   unsuccessful?: boolean;
   completed?: boolean;
   failures?: WorkshopFailureJson[];
+  /** Mobile Start Job stamp for this visit (ISO) — preserved through planner
+   *  edits; written by /api/mobile/assignments/[id]/start. */
+  startedAt?: string;
+  startedBy?: string;
+  /** Dispatch + completion stamps for the visit (ISO) — preserved through
+   *  planner edits. */
+  dispatchedAt?: string;
+  completedAt?: string;
+  /** Photos captured on this visit (/uploads/ paths only — stored XSS guard). */
+  photos?: string[];
 }
 
 /** Validate the append-only failure log: accept the `failures` array (max 20
@@ -278,6 +288,23 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
     const failures = parseFailures(rec);
     const unsuccessful = rec.unsuccessful === true;
     const completed = rec.completed === true;
+    const isoOrEmpty = (v: unknown): string => {
+      const s = String(v ?? '').trim().slice(0, 40);
+      return s && !Number.isNaN(new Date(s).getTime()) ? s : '';
+    };
+    const startedAt = isoOrEmpty(rec.startedAt);
+    const startedBy = String(rec.startedBy ?? '').trim().slice(0, 100);
+    const dispatchedAt = isoOrEmpty(rec.dispatchedAt);
+    const completedAt = isoOrEmpty(rec.completedAt);
+    // Visit photos: app-relative upload paths only (rendered as <img src> in
+    // the dashboard — arbitrary URLs would be stored XSS).
+    const photos = Array.isArray(rec.photos)
+      ? (rec.photos as unknown[])
+          .filter((u): u is string => typeof u === 'string')
+          .map((u) => u.trim().slice(0, 500))
+          .filter((u) => /^\/(api\/)?uploads\//.test(u))
+          .slice(0, 30)
+      : [];
     if (workshop || scope) {
       pairs.push({
         workshop,
@@ -287,6 +314,11 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
         ...(unsuccessful ? { unsuccessful: true } : {}),
         ...(completed ? { completed: true } : {}),
         ...(failures.length ? { failures } : {}),
+        ...(startedAt ? { startedAt } : {}),
+        ...(startedBy ? { startedBy } : {}),
+        ...(dispatchedAt ? { dispatchedAt } : {}),
+        ...(completedAt ? { completedAt } : {}),
+        ...(photos.length ? { photos } : {}),
       });
     }
   }

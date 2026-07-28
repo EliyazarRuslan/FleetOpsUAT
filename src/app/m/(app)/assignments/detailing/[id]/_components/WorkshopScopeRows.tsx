@@ -1,0 +1,55 @@
+import { cn } from '@/lib/utils';
+import type { MobileWorkshopPair } from '@/lib/mobile/types';
+
+interface WorkshopScopeRowsProps {
+  pairs: MobileWorkshopPair[];
+}
+
+/**
+ * Read-only mirror of the planner's Workshop & Job Scope rows — the mobile
+ * form shows the same workshop + scope pairs the CCE keyed in, with the same
+ * amber (failed) / green (completed) row washes. Pairs assigned to the
+ * calling CCR are highlighted with a gold "You" pill.
+ */
+export default function WorkshopScopeRows({ pairs }: WorkshopScopeRowsProps) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="label-th">Workshop &amp; Job Scope</span>
+      {pairs.map((p, i) => (
+        <div
+          // Pairs are positional server data — no reorder on mobile, index is stable per render.
+          key={i}
+          className={cn(
+            'flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2.5',
+            p.unsuccessful && 'border-amber-200 bg-amber-50',
+            !p.unsuccessful && p.completed && 'border-emerald-200 bg-emerald-50',
+            p.mine && !p.unsuccessful && !p.completed && 'border-[var(--color-primary)]/40',
+          )}
+        >
+          {p.workshop && (
+            <span className="shrink-0 rounded-md bg-neutral-100 px-2 py-1 text-[10px] font-extrabold uppercase tracking-label text-neutral-600">
+              {p.workshop}
+            </span>
+          )}
+          <span className="min-w-0 flex-1 truncate text-sm text-neutral-900">
+            {p.scope || '—'}
+          </span>
+          {p.mine && (
+            <span className="shrink-0 rounded-md bg-[var(--color-primary)]/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-label text-charcoal">
+              You
+            </span>
+          )}
+          {p.unsuccessful ? (
+            <span className="shrink-0 text-[9px] font-extrabold uppercase tracking-label text-amber-700">
+              Failed
+            </span>
+          ) : p.completed ? (
+            <span className="shrink-0 text-[9px] font-extrabold uppercase tracking-label text-emerald-700">
+              Completed
+            </span>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -30,6 +30,19 @@ export interface WorkshopScopePair {
   /** CCR marked their visit done from mobile ("Completed Job") — drives the
    *  light-green row highlight. Whole-job completion stays a separate step. */
   completed?: boolean;
+  /** CCR pressed Start Job on this visit from mobile (ISO timestamp) — feeds
+   *  the CCE progress timeline. Cleared when the pair is reassigned. */
+  startedAt?: string;
+  /** Who pressed Start on this visit. */
+  startedBy?: string;
+  /** When the visit was dispatched to its CCR (ISO) — stamped on assignment. */
+  dispatchedAt?: string;
+  /** When the CCR marked this visit done (ISO) — stamped by Completed Job /
+   *  report submit. */
+  completedAt?: string;
+  /** Photos captured on THIS visit (/uploads/ paths) — later visits see
+   *  earlier visits' photos read-only on mobile. */
+  photos?: string[];
 }
 
 /** Fold a raw pair's failure log — accepts the current `failures` array and
@@ -67,6 +80,14 @@ function toPair(p: Record<string, unknown>): WorkshopScopePair {
   if (p?.ccrEmail) out.ccrEmail = String(p.ccrEmail);
   if (p?.unsuccessful) out.unsuccessful = true;
   if (p?.completed) out.completed = true;
+  if (p?.startedAt) out.startedAt = String(p.startedAt);
+  if (p?.startedBy) out.startedBy = String(p.startedBy);
+  if (p?.dispatchedAt) out.dispatchedAt = String(p.dispatchedAt);
+  if (p?.completedAt) out.completedAt = String(p.completedAt);
+  if (Array.isArray(p?.photos)) {
+    const photos = (p.photos as unknown[]).filter((u): u is string => typeof u === 'string');
+    if (photos.length) out.photos = photos;
+  }
   const failures = foldFailures(p);
   if (failures) out.failures = failures;
   return out;

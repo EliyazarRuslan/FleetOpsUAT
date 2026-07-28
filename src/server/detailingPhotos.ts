@@ -1,4 +1,8 @@
 import { getPool, sql } from '@/lib/db';
+import {
+  normalizeWorkshopScopes,
+  type WorkshopScopePair,
+} from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 
 /**
  * fc_detailing_jobs.photo_urls — NVARCHAR(MAX) JSON array of URL strings,
@@ -52,4 +56,58 @@ export async function mergeDetailingJobPhotoUrls(
       WHERE id = @id
     `);
   return true;
+}
+
+/** Per-pair photo cap — keeps the workshop_scopes JSON bounded. */
+const MAX_VISIT_PHOTOS = 30;
+
+/**
+ * Attach uploaded photo URLs to the caller's CURRENT visit — the first
+ * workshop pair assigned to them still outstanding (falls back to their last
+ * pair when everything is done, e.g. photos added right at completion).
+ * Append + dedupe, capped at {@link MAX_VISIT_PHOTOS}. No-op when the job has
+ * no pairs or none belong to the caller — job-level photo_urls (merged
+ * separately) stays the only record for legacy jobs.
+ *
+ * Same accepted read-modify-write race as scope-completed: a single CCR
+ * attaching photos to their own visit makes the window practically harmless.
+ */
+export async function appendVisitPhotos(
+  jobId: string,
+  caller: { fullName: string | null; email: string | null },
+  urls: string[],
+): Promise<void> {
+  if (urls.length === 0) return;
+  const pool = await getPool();
+  const row = await pool
+    .request()
+    .input('id', sql.NVarChar(100), jobId)
+    .query<{ workshop_scopes: string | null }>(
+      'SELECT workshop_scopes FROM fc_detailing_jobs WHERE id = @id',
+    );
+  const raw = row.recordset[0]?.workshop_scopes ?? null;
+  const pairs = normalizeWorkshopScopes(raw);
+  if (pairs.length === 0) return;
+
+  const meName = (caller.fullName ?? '').trim().toLowerCase();
+  const meEmail = (caller.email ?? '').trim().toLowerCase();
+  const isMine = (p: WorkshopScopePair): boolean => {
+    const pe = (p.ccrEmail ?? '').trim().toLowerCase();
+    if (pe) return meEmail !== '' && pe === meEmail;
+    return meName !== '' && (p.ccr ?? '').trim().toLowerCase() === meName;
+  };
+  const mine = pairs.filter(isMine);
+  if (mine.length === 0) return;
+  const target =
+    mine.find((p) => p.completed !== true && p.unsuccessful !== true) ??
+    mine[mine.length - 1];
+
+  const merged = [...new Set([...(target.photos ?? []), ...urls])].slice(0, MAX_VISIT_PHOTOS);
+  target.photos = merged;
+
+  await pool
+    .request()
+    .input('id', sql.NVarChar(100), jobId)
+    .input('ws', sql.NVarChar(sql.MAX), JSON.stringify(pairs))
+    .query('UPDATE fc_detailing_jobs SET workshop_scopes = @ws WHERE id = @id');
 }

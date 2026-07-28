@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
-import { mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
+import { appendVisitPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
 
 /**
@@ -138,6 +138,9 @@ export async function POST(
 
     if (parsed.data.photoUrls && parsed.data.photoUrls.length > 0) {
       await mergeDetailingJobPhotoUrls(id, parsed.data.photoUrls);
+      // Also attribute the photos to the caller's current workshop visit so
+      // later visits (-02, -03 …) can see them grouped per visit.
+      await appendVisitPhotos(id, mobileUser, parsed.data.photoUrls);
     }
 
     return NextResponse.json({ success: true });

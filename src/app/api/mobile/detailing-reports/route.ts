@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
-import { mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
+import { appendVisitPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
 import { accrueIncentiveForJob } from '@/server/incentives';
 import {
@@ -330,9 +330,12 @@ export async function POST(request: NextRequest) {
       });
 
       // Mirror report photos onto the planner row (append + dedupe into
-      // fc_detailing_jobs.photo_urls) so the Command Center sees them.
+      // fc_detailing_jobs.photo_urls) so the Command Center sees them, and
+      // attribute them to the caller's current workshop visit (BEFORE the
+      // completion pass below re-reads + rewrites the pairs JSON).
       if (data.photoUrls && data.photoUrls.length > 0) {
         await mergeDetailingJobPhotoUrls(data.detailingJobId, data.photoUrls);
+        await appendVisitPhotos(data.detailingJobId, mobileUser, data.photoUrls);
       }
 
       const pool = await getPool();
@@ -396,7 +399,12 @@ export async function POST(request: NextRequest) {
         // completed flag. No version column exists; the 15s planner poll +
         // per-CCR Completed Job button make the window practically harmless.
         scopeCompleted = true;
-        const next = pairs.map((p) => (isMine(p) ? { ...p, completed: true } : p));
+        const submitIso = new Date().toISOString();
+        const next = pairs.map((p) =>
+          isMine(p)
+            ? { ...p, completed: true, ...(p.completed ? {} : { completedAt: submitIso }) }
+            : p,
+        );
         await pool
           .request()
           .input('id', sql.NVarChar(100), data.detailingJobId)

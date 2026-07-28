@@ -1,40 +1,43 @@
 import Input from '@/components/ui/Input';
 import { cn } from '@/lib/utils';
-import SectionHeader from './SectionHeader';
+import CollapsibleSection from './CollapsibleSection';
 import { TIME_SLOT_OPTIONS } from './constants';
 import type { FormState, SetField } from './types';
 
 interface ScheduleSectionProps {
   form: FormState;
   set: SetField;
-  isCompleted: boolean;
+  /** Fields render read-only — job completed OR not started yet. */
+  locked: boolean;
 }
 
-export default function ScheduleSection({ form, set, isCompleted }: ScheduleSectionProps) {
+export default function ScheduleSection({ form, set, locked }: ScheduleSectionProps) {
   return (
     <>
-      <SectionHeader title="Schedule" />
+      <CollapsibleSection title="Schedule">
       <div className="flex flex-col gap-4">
         {/* Detail Date + Start Time are the job clock — stamped by the Start
             button (server writes date_of_actual_detail + job_time), never
             hand-edited. */}
-        <Input
-          label="Detail Date"
-          inputSize="lg"
-          type="date"
-          value={form.detailDate}
-          readOnly
-          disabled
-        />
+        <div className="grid grid-cols-2 gap-3">
+          <Input
+            label="Detail Date"
+            inputSize="lg"
+            type="date"
+            value={form.detailDate}
+            readOnly
+            disabled
+          />
 
-        <Input
-          label="Start Time"
-          inputSize="lg"
-          type="time"
-          value={form.startTime}
-          readOnly
-          disabled
-        />
+          <Input
+            label="Start Time"
+            inputSize="lg"
+            type="time"
+            value={form.startTime}
+            readOnly
+            disabled
+          />
+        </div>
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="timeSlot" className="label-th">Time Slot</label>
@@ -42,12 +45,12 @@ export default function ScheduleSection({ form, set, isCompleted }: ScheduleSect
             id="timeSlot"
             value={form.timeSlot}
             onChange={(e) => set('timeSlot', e.target.value)}
-            disabled={isCompleted}
+            disabled={locked}
             className={cn(
               'h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
               'appearance-none transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
-              isCompleted && 'bg-neutral-50 text-neutral-600',
+              locked && 'bg-neutral-50 text-neutral-600',
             )}
           >
             <option value="">Select time slot…</option>
@@ -62,10 +65,11 @@ export default function ScheduleSection({ form, set, isCompleted }: ScheduleSect
           inputSize="lg"
           value={form.addressOfDetail}
           onChange={(e) => set('addressOfDetail', e.target.value)}
-          readOnly={isCompleted}
+          readOnly={locked}
           placeholder="Detailing location"
         />
       </div>
+    </CollapsibleSection>
     </>
   );
 }

@@ -3,13 +3,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
-import MobileCheckInGate from '@/components/mobile/MobileCheckInGate';
 import Spinner from '@/components/ui/spinner';
 import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload';
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
 import { enqueue } from '@/lib/offline/queue';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
-import type { AssignmentCard, DetailingCard } from '@/lib/mobile/types';
+import type { AssignmentCard, DetailingCard, MobileWorkshopPair } from '@/lib/mobile/types';
 import { JOB_TYPE_OPTIONS } from './_components/constants';
 import type { FormState } from './_components/types';
 import JobSection from './_components/JobSection';
@@ -137,7 +136,6 @@ export default function DetailingFormPage() {
   // Stable client report id for idempotent retry — generated once on mount.
   const [clientReportId] = useState<string>(() => genId());
 
-  const [showPinGate, setShowPinGate] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [prefillLoading, setPrefillLoading] = useState(true);
@@ -170,12 +168,53 @@ export default function DetailingFormPage() {
   // specific workshop pair — display only, never written back.
   const [assignedDetailNo, setAssignedDetailNo] = useState<string | null>(null);
 
+  // Planner Workshop & Job Scope pairs — read-only mirror of the web rows;
+  // when present they replace the legacy job-type selector.
+  const [workshopPairs, setWorkshopPairs] = useState<MobileWorkshopPair[]>([]);
+  // Planner replacement decision — 'NONE' hides the replacement fields.
+  const [replacementDecision, setReplacementDecision] = useState<string | null>(null);
+  // Per-visit Start state — null when the caller has no outstanding pair
+  // (legacy jobs fall back to the job-level attendedBy gate).
+  const [visitStarted, setVisitStarted] = useState<boolean | null>(null);
+
   // "Completed Job" — per-CCR scope completion (job stays open for others).
   const [hasAssignedScope, setHasAssignedScope] = useState(false);
   const [scopeCompleting, setScopeCompleting] = useState(false);
   const [scopeCompleted, setScopeCompleted] = useState(false);
   // Submit landed as a scope-only completion (job stays open for other CCRs).
   const [scopeSubmitted, setScopeSubmitted] = useState(false);
+
+  // ── Per-visit photos ──────────────────────────────────────────────────────
+  // Current visit = first outstanding pair assigned to me. Its photos are
+  // "this visit"; every other pair with photos renders read-only as an
+  // earlier-visit group (so -02 sees what -01 captured).
+  const currentVisitIdx = workshopPairs.findIndex(
+    (p) => p.mine && !p.completed && !p.unsuccessful,
+  );
+  const currentVisitSaved =
+    currentVisitIdx >= 0 ? workshopPairs[currentVisitIdx].photos : savedPhotoUrls;
+  const previousVisitGroups = workshopPairs
+    .filter((p, i) => i !== currentVisitIdx && p.photos.length > 0)
+    .map((p) => ({
+      label: [p.workshop, p.scope].filter(Boolean).join(' · ') || 'Earlier visit',
+      ccr: p.ccr,
+      photos: p.photos,
+    }));
+  // Photos are mandatory per visit — picked now or already saved on the visit.
+  const photoRequirementMet = photos.length > 0 || currentVisitSaved.length > 0;
+
+  // Not started = Start Job is the pending action. Per-VISIT when the caller
+  // has an outstanding workshop pair (each -01/-02 visit gets its own Start);
+  // job-level attendedBy gate for legacy jobs without pairs. A READY_RETURN
+  // job is exempt — the CCE flagged it past working state (Submit must stay
+  // reachable even when no CCR ever pressed Start on it).
+  const notStarted =
+    !isCompleted &&
+    !isReadyReturn &&
+    (visitStarted != null ? !visitStarted : !attendedBy);
+  // Fields lock until Start Job is pressed (photo attachments stay allowed);
+  // completed jobs stay read-only throughout.
+  const fieldsLocked = isCompleted || notStarted;
 
   // Passive location sharing while the job is actively being worked
   // (loaded, not completed, and Start pressed → attendedBy set).
@@ -257,6 +296,9 @@ export default function DetailingFormPage() {
       setAssignedDetailNo(card.assignedDetailNo ?? null);
       setHasAssignedScope(card.assignedPairSeq != null);
       setScopeCompleted(card.assignedScopeCompleted ?? false);
+      setWorkshopPairs(card.workshopPairs ?? []);
+      setReplacementDecision(card.replacementDecision ?? null);
+      setVisitStarted(card.visitStarted ?? null);
     } catch (err) {
       setPrefillError(
         err instanceof MobileApiError
@@ -342,11 +384,15 @@ export default function DetailingFormPage() {
   // Start: check in (tracker events + Pick Up By) AND stamp this CCR/SRT as
   // the job's attender. Viewing a job records nothing — only Start does.
   async function doStart() {
-    const res = await mobileApi.post<{ attendedBy: string; detailDate?: string; startTime?: string }>(
-      `/api/mobile/assignments/${assignmentId}/start`,
-      {},
-    );
+    const res = await mobileApi.post<{
+      attendedBy: string;
+      detailDate?: string;
+      startTime?: string;
+      visitStarted?: boolean;
+    }>(`/api/mobile/assignments/${assignmentId}/start`, {});
     setAttendedBy(res.attendedBy);
+    // Per-visit gate: this visit is now started (no-op for legacy jobs).
+    setVisitStarted((prev) => (prev == null ? prev : true));
     // Start also starts the job clock — server stamps Detail Date + Start
     // Time (SGT); mirror them into the read-only Schedule fields.
     setForm((prev) => ({
@@ -361,18 +407,14 @@ export default function DetailingFormPage() {
     setSubmitError('');
     setStarting(true);
     try {
-      // Check-in first — appends the "Checked in:" tracker events and stamps
-      // pick_up_by. Unverified accounts get the one-time PIN gate.
+      // Check-in first — appends the "Checked in:" tracker event and stamps
+      // pick_up_by. No PIN — the account login is the identity gate.
       await mobileApi.post(`/api/mobile/assignments/${assignmentId}/check-in`, {});
       await doStart();
     } catch (err) {
-      if (err instanceof MobileApiError && err.message === 'PIN required') {
-        setShowPinGate(true);
-      } else {
-        setSubmitError(
-          err instanceof MobileApiError ? err.message : 'Failed to start. Please try again.',
-        );
-      }
+      setSubmitError(
+        err instanceof MobileApiError ? err.message : 'Failed to start. Please try again.',
+      );
     } finally {
       setStarting(false);
     }
@@ -406,14 +448,41 @@ export default function DetailingFormPage() {
   // completed pair light green. Whole-job completion = Submit Job.
   async function handleScopeCompleted() {
     if (scopeCompleting || scopeCompleted) return;
+    // Photos mandatory per visit — picked now or already saved on the visit.
+    if (!photoRequirementMet) {
+      setSubmitError('At least one photo is required before completing this job scope.');
+      return;
+    }
     setSubmitError('');
     setScopeCompleting(true);
     try {
+      // Upload pending photos first — they attach to the visit being completed.
+      const token = getMobileToken();
+      let photoUrls: string[] = [];
+      if (photos.length > 0 && token) {
+        photoUrls = await uploadDetailingPhotos(photos, token);
+      }
       await mobileApi.post<{ completedPairs: number }>(
         `/api/mobile/assignments/${assignmentId}/scope-completed`,
-        {},
+        photoUrls.length > 0 ? { photoUrls } : {},
       );
-      setScopeCompleted(true);
+      if (photos.length > 0) setPhotos([]);
+      // Mirror the completion locally: current visit pair closes; the next
+      // outstanding visit (if any) resets the Start gate + Completed button.
+      const idx = workshopPairs.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
+      if (idx >= 0) {
+        const updated = workshopPairs.map((p, i) =>
+          i === idx
+            ? { ...p, completed: true, photos: [...new Set([...p.photos, ...photoUrls])] }
+            : p,
+        );
+        setWorkshopPairs(updated);
+        const nextOut = updated.find((p) => p.mine && !p.completed && !p.unsuccessful);
+        setVisitStarted(nextOut ? nextOut.started : null);
+        setScopeCompleted(!nextOut);
+      } else {
+        setScopeCompleted(true);
+      }
     } catch (err) {
       setSubmitError(
         err instanceof MobileApiError
@@ -492,9 +561,17 @@ export default function DetailingFormPage() {
 
       await mobileApi.post(saveUrl, savePayload);
       // Clear uploaded photos so re-saving doesn't duplicate uploads; show
-      // them in the saved-attachments strip instead.
+      // them in the saved-attachments strip instead (and on the current
+      // visit's pair — the server attributed them there too).
       if (photoUrls.length > 0) {
         setSavedPhotoUrls((prev) => Array.from(new Set([...prev, ...photoUrls])));
+        setWorkshopPairs((prev) => {
+          const idx = prev.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
+          if (idx < 0) return prev;
+          return prev.map((p, i) =>
+            i === idx ? { ...p, photos: [...new Set([...p.photos, ...photoUrls])] } : p,
+          );
+        });
         setPhotos([]);
       }
       setSavedFlash(true);
@@ -513,6 +590,11 @@ export default function DetailingFormPage() {
     if (isCompleted) return;
     if (submitting) return;
     if (!validate()) return;
+    // Photos mandatory — picked now or already saved on the current visit.
+    if (!photoRequirementMet) {
+      setSubmitError('At least one photo is required before submitting the job.');
+      return;
+    }
 
     setSubmitError('');
     setSubmitting(true);
@@ -654,33 +736,6 @@ export default function DetailingFormPage() {
     );
   }
 
-  // ── One-time PIN gate — only when Start is pressed by an unverified
-  // account. Plain viewing never checks in / never touches the tracker.
-
-  if (showPinGate) {
-    return (
-      <div className="flex flex-1 flex-col">
-        <MobileHeader
-          title="Detailing Form"
-          subtitle={form.vehicleNumber || undefined}
-          leading={backButton}
-        />
-        <MobileCheckInGate
-          jobId={assignmentId}
-          jobLabel={form.vehicleNumber || undefined}
-          onCheckedIn={() => {
-            setShowPinGate(false);
-            void doStart().catch((err) =>
-              setSubmitError(
-                err instanceof MobileApiError ? err.message : 'Failed to start. Please try again.',
-              ),
-            );
-          }}
-        />
-      </div>
-    );
-  }
-
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
@@ -718,15 +773,13 @@ export default function DetailingFormPage() {
           <JobSection
             form={form}
             set={set}
-            isCompleted={isCompleted}
+            locked={fieldsLocked}
             fieldErrors={fieldErrors}
             attendedBy={attendedBy}
             locationActive={locationActive}
             locationDenied={locationDenied}
-            starting={starting}
-            submitting={submitting}
-            saving={saving}
-            onStart={handleStart}
+            notStarted={notStarted}
+            workshopPairs={workshopPairs}
             onJobTypeChangeAt={setJobTypeAt}
             onAddJobTypeRow={addJobTypeRow}
             onRemoveJobTypeRow={removeJobTypeRow}
@@ -738,14 +791,16 @@ export default function DetailingFormPage() {
           <VehicleSection
             form={form}
             set={set}
-            isCompleted={isCompleted}
+            locked={fieldsLocked}
             fieldErrors={fieldErrors}
+            hideReplacement={replacementDecision === 'NONE'}
           />
 
           {/* Replacement-vehicle custody actions — shown when a replacement is
               assigned, or while one is still out with the driver (so Returned
               HQ stays reachable even after a rejection clears the plate). */}
-          {(form.replacementVehicle.trim() !== '' || replacementCustody === 'OUT') && (
+          {(replacementDecision !== 'NONE' || replacementCustody === 'OUT') &&
+            (form.replacementVehicle.trim() !== '' || replacementCustody === 'OUT') && (
             <ReplacementActionsSection
               jobId={assignmentId}
               vehicleNo={form.replacementVehicle}
@@ -759,16 +814,17 @@ export default function DetailingFormPage() {
             />
           )}
 
-          <CustomerSection form={form} set={set} isCompleted={isCompleted} />
+          <CustomerSection form={form} set={set} locked={fieldsLocked} />
 
-          <ScheduleSection form={form} set={set} isCompleted={isCompleted} />
+          <ScheduleSection form={form} set={set} locked={fieldsLocked} />
 
-          <ClaimAllowanceSection form={form} set={set} isCompleted={isCompleted} />
+          <ClaimAllowanceSection form={form} set={set} locked={fieldsLocked} />
 
-          <NotesSection form={form} set={set} isCompleted={isCompleted} />
+          <NotesSection form={form} set={set} locked={fieldsLocked} />
 
           <PhotosSection
-            savedPhotoUrls={savedPhotoUrls}
+            previousVisits={previousVisitGroups}
+            savedPhotoUrls={currentVisitSaved}
             photos={photos}
             onPhotosChange={setPhotos}
             isCompleted={isCompleted}
@@ -800,6 +856,9 @@ export default function DetailingFormPage() {
         onScopeCompleted={handleScopeCompleted}
         isReadyReturn={isReadyReturn}
         anyPairOutstanding={anyPairOutstanding}
+        notStarted={notStarted}
+        starting={starting}
+        onStart={handleStart}
       />
     </div>
   );
