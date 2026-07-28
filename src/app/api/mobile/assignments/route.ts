@@ -428,9 +428,9 @@ export async function GET(request: NextRequest) {
           where: { mobileUserId: mobileUser.id, status: { not: 'CANCELLED' } },
           select: { caseType: true, caseId: true },
         });
-        completedIds = doneDispatches
-          .filter((d) => d.caseType === 'DETAILING')
-          .map((d) => d.caseId);
+        completedIds = doneDispatches.flatMap((d) =>
+          d.caseType === 'DETAILING' ? [d.caseId] : [],
+        );
       }
 
       const pool = await getReadPool();

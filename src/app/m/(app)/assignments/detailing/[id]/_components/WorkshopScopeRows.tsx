@@ -17,7 +17,7 @@ export default function WorkshopScopeRows({ pairs }: WorkshopScopeRowsProps) {
       <span className="label-th">Workshop &amp; Job Scope</span>
       {pairs.map((p, i) => (
         <div
-          // Pairs are positional server data — no reorder on mobile, index is stable per render.
+          // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- pairs are positional server data; no reorder/filter on mobile, list is read-only
           key={i}
           className={cn(
             'flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2.5',
