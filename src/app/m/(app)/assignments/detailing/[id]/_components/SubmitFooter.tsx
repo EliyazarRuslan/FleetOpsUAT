@@ -30,6 +30,9 @@ interface SubmitFooterProps {
   notStarted: boolean;
   starting: boolean;
   onStart: () => void;
+  /** When set, Start Job is disabled with this reason (e.g. the CCE hasn't
+   *  decided Replacement Yes/No yet). */
+  startBlockedReason?: string | null;
 }
 
 export default function SubmitFooter({
@@ -53,6 +56,7 @@ export default function SubmitFooter({
   notStarted,
   starting,
   onStart,
+  startBlockedReason,
 }: SubmitFooterProps) {
   const busy = saving || submitting || scopeCompleting || starting;
   // Submit locked while any workshop pair is still open — unless the CCE
@@ -110,7 +114,8 @@ export default function SubmitFooter({
             type="button"
             size="lg"
             loading={starting}
-            disabled={busy}
+            disabled={busy || Boolean(startBlockedReason)}
+            title={startBlockedReason ?? undefined}
             className="flex-[2]"
             onClick={onStart}
           >
