@@ -158,14 +158,20 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
   };
 
   /** RTR click: auto-append the collect-back leg ("Returning of Vehicle",
-   *  no CCR yet — the gold CCR button on the new row assigns one), then let
-   *  the parent flip the job to READY_RETURN. Appended once — repeat RTR
-   *  clicks don't stack return rows. */
+   *  carrying the clicked row's workshop — the vehicle is collected from
+   *  there; no CCR yet, the gold CCR button on the new row assigns one),
+   *  then let the parent flip the job to READY_RETURN. Appended once per
+   *  workshop — repeat RTR clicks don't stack return rows. */
   const RETURN_SCOPE = 'Returning of Vehicle';
   const handleReadyToReturn = (r: WorkshopScopePair) => {
-    const hasReturnLeg = rows.some((p) => p.scope.trim().toLowerCase() === RETURN_SCOPE.toLowerCase());
+    const workshop = r.workshop.trim();
+    const hasReturnLeg = rows.some(
+      (p) =>
+        p.scope.trim().toLowerCase() === RETURN_SCOPE.toLowerCase() &&
+        p.workshop.trim().toLowerCase() === workshop.toLowerCase(),
+    );
     if (!hasReturnLeg && rows.length < MAX_PAIRS) {
-      const next = [...rows, { workshop: '', scope: RETURN_SCOPE }];
+      const next = [...rows, { workshop, scope: RETURN_SCOPE }];
       setRows(next);
       commit(next);
     }
