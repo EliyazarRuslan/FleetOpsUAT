@@ -6,7 +6,7 @@ import CapacityBar from '@/components/command-center/CapacityBar';
 import EditCell from '@/components/command-center/EditCell';
 import { useEditableFields } from '@/hooks/useEditableFields';
 import EditArea from '@/components/command-center/EditArea';
-import RunnerTimeline from '@/components/command-center/RunnerTimeline';
+import ScopeProgress from '@/components/command-center/ScopeProgress';
 import AttachmentGrid from '@/components/command-center/AttachmentGrid';
 import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
 import { jobMatchesNeedsYou, type NeedsYouCategory } from '@/components/command-center/needsYou';
@@ -369,7 +369,7 @@ export default function SlotTablePanel({
                             </div>
                             <div className="col-span-2">
                               <FieldRow label="CCR/SRT Progress">
-                                <RunnerTimeline jobId={j.id} />
+                                <ScopeProgress jobId={j.id} workshopScopes={j.workshopScopes ?? []} />
                               </FieldRow>
                             </div>
                           </div>
@@ -466,7 +466,25 @@ export default function SlotTablePanel({
                               return (
                                 <div className="space-y-0.5">
                                   {scPairs.map((p, pi) => (
-                                    <div key={pi} className="leading-tight">{p.scope || '—'}</div> // react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array
+                                    <div key={pi} className="flex items-center gap-1.5 leading-tight"> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array */}
+                                      <span className="min-w-0">{p.scope || '—'}</span>
+                                      {/* Dispatch state dot: pulsing gold = sent to a CCR, in
+                                          progress; solid green = that CCR marked it done. */}
+                                      {p.ccr?.trim() && !p.completed && (
+                                        <span
+                                          className="size-1.5 shrink-0 animate-pulse rounded-full bg-[var(--color-primary)]"
+                                          title={`Assigned to ${p.ccr.trim()} — in progress`}
+                                          aria-label={`Assigned to ${p.ccr.trim()} — in progress`}
+                                        />
+                                      )}
+                                      {p.completed && (
+                                        <span
+                                          className="size-1.5 shrink-0 rounded-full bg-emerald-500"
+                                          title="Completed by the assigned CCR"
+                                          aria-label="Completed by the assigned CCR"
+                                        />
+                                      )}
+                                    </div>
                                   ))}
                                 </div>
                               );

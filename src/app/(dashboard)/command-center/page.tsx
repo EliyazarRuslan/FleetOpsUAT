@@ -531,6 +531,8 @@ function CommandCenterPageInner() {
                 ccr: runnerName,
                 ...(runnerEmail ? { ccrEmail: runnerEmail } : {}),
                 ...(base.failures?.length ? { failures: base.failures } : {}),
+                // Visit dispatch stamp — feeds the scope progress panel.
+                dispatchedAt: new Date().toISOString(),
               };
               const [assigned] = pairs.splice(pairIndex, 1);
               pairs.unshift(assigned);

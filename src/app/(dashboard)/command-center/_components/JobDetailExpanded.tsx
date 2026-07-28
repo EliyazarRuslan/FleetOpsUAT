@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import EditCell from '@/components/command-center/EditCell';
 import EditArea from '@/components/command-center/EditArea';
-import RunnerTimeline from '@/components/command-center/RunnerTimeline';
+import ScopeProgress from '@/components/command-center/ScopeProgress';
 import AttachmentGrid from '@/components/command-center/AttachmentGrid';
 import TimeCell from '@/components/command-center/TimeCell';
 
@@ -382,7 +382,7 @@ export default function JobDetailExpanded({
         </div>
         {!runnerCollapsed && (
           <div id={`runner-progress-${j.id}`} className="px-4 py-3">
-            <RunnerTimeline jobId={j.id} />
+            <ScopeProgress jobId={j.id} workshopScopes={j.workshopScopes ?? []} />
           </div>
         )}
       </div>
