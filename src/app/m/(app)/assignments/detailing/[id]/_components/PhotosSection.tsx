@@ -100,10 +100,10 @@ function PhotoGrid({ urls, labelPrefix }: { urls: string[]; labelPrefix: string 
           target="_blank"
           rel="noreferrer"
           className="block size-16 overflow-hidden rounded-lg border border-neutral-200"
-          aria-label={`Open ${labelPrefix} photo ${i + 1}`}
+          aria-label={`Open ${labelPrefix} attachment ${i + 1}`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded photo; fixed-size thumbnail */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded photo thumbnail */}
-          <img src={url} alt={`${labelPrefix} photo ${i + 1}`} className="size-full object-cover" loading="lazy" />
+          <img src={url} alt={`${labelPrefix} attachment ${i + 1}`} className="size-full object-cover" loading="lazy" />
         </a>
       ))}
     </div>

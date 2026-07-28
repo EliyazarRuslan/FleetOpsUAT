@@ -193,13 +193,15 @@ export default function DetailingFormPage() {
   );
   const currentVisitSaved =
     currentVisitIdx >= 0 ? workshopPairs[currentVisitIdx].photos : savedPhotoUrls;
-  const previousVisitGroups = workshopPairs
-    .filter((p, i) => i !== currentVisitIdx && p.photos.length > 0)
-    .map((p) => ({
-      label: [p.workshop, p.scope].filter(Boolean).join(' · ') || 'Earlier visit',
-      ccr: p.ccr,
-      photos: p.photos,
-    }));
+  const previousVisitGroups = workshopPairs.flatMap((p, i) =>
+    i !== currentVisitIdx && p.photos.length > 0
+      ? [{
+          label: [p.workshop, p.scope].filter(Boolean).join(' · ') || 'Earlier visit',
+          ccr: p.ccr,
+          photos: p.photos,
+        }]
+      : [],
+  );
   // Photos are mandatory per visit — picked now or already saved on the visit.
   const photoRequirementMet = photos.length > 0 || currentVisitSaved.length > 0;
 

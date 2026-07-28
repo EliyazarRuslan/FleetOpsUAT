@@ -300,9 +300,11 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
     // the dashboard — arbitrary URLs would be stored XSS).
     const photos = Array.isArray(rec.photos)
       ? (rec.photos as unknown[])
-          .filter((u): u is string => typeof u === 'string')
-          .map((u) => u.trim().slice(0, 500))
-          .filter((u) => /^\/(api\/)?uploads\//.test(u))
+          .flatMap((u) => {
+            if (typeof u !== 'string') return [];
+            const trimmed = u.trim().slice(0, 500);
+            return /^\/(api\/)?uploads\//.test(trimmed) ? [trimmed] : [];
+          })
           .slice(0, 30)
       : [];
     if (workshop || scope) {
