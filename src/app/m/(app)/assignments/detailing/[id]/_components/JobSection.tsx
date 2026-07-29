@@ -18,6 +18,8 @@ interface JobSectionProps {
   locationDenied: boolean;
   /** Start not pressed yet — show the "fields unlock after Start" hint. */
   notStarted: boolean;
+  /** CCE hasn't decided Replacement Yes/No — Start stays locked. */
+  replDecisionPending: boolean;
   /** Planner Workshop & Job Scope pairs — when present they replace the
    *  legacy job-type selector (read-only mirror of the web rows). */
   workshopPairs: MobileWorkshopPair[];
@@ -41,6 +43,7 @@ export default function JobSection({
   locationActive,
   locationDenied,
   notStarted,
+  replDecisionPending,
   workshopPairs,
   onJobTypeChangeAt,
   onAddJobTypeRow,
@@ -54,8 +57,18 @@ export default function JobSection({
       {notStarted && (
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5">
           <p className="text-sm font-medium text-amber-800">
-            Press <span className="font-semibold">Start Job</span> below to begin —
-            fields unlock after start. Photos can be attached anytime.
+            {replDecisionPending ? (
+              <>
+                Waiting for the CCE to decide{' '}
+                <span className="font-semibold">Replacement Yes/No</span> — Start Job
+                unlocks after the decision.
+              </>
+            ) : (
+              <>
+                Press <span className="font-semibold">Start Job</span> below to begin —
+                fields unlock after start. Photos can be attached anytime.
+              </>
+            )}
           </p>
         </div>
       )}

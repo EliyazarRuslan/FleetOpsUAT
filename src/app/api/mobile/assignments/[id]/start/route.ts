@@ -53,6 +53,34 @@ export async function POST(
     const { id } = await params;
 
     const readPool = await getReadPool();
+
+    // Gate: the CCE must decide the replacement Yes/No before any CCR can
+    // start work on the job.
+    const jobCheck = await readPool
+      .request()
+      .input('id', sql.NVarChar(100), id)
+      .query<{ replacement_decision: string | null }>(
+        `SELECT replacement_decision FROM fc_detailing_jobs WHERE id = @id`,
+      );
+    const jobRow = jobCheck.recordset[0];
+    if (!jobRow) {
+      return NextResponse.json(
+        { success: false, error: 'Job not found' },
+        { status: 404 },
+      );
+    }
+    const decision = (jobRow.replacement_decision ?? '').trim();
+    if (decision !== 'NEEDED' && decision !== 'NONE') {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Replacement decision pending — the CCE must set Yes/No before the job can start',
+          code: 'REPLACEMENT_DECISION_PENDING',
+        },
+        { status: 409 },
+      );
+    }
+
     const userResult = await readPool
       .request()
       .input('email', sql.VarChar(256), mobileUser.email.toLowerCase())

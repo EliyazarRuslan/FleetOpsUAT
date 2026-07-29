@@ -32,6 +32,9 @@ interface Props {
   /** When provided, each filled row gets a "Ready to Return" button — sends
    *  the collect-back leg for that workshop visit to a CCR/SRT. */
   onReadyToReturn?: (pair: WorkshopScopePair) => void;
+  /** When set, the CCR assign button is disabled with this reason — e.g. the
+   *  replacement Yes/No decision is still pending. */
+  assignBlockedReason?: string | null;
 }
 
 const MAX_PAIRS = 10;
@@ -42,7 +45,7 @@ const MAX_PAIRS = 10;
  * workshop_scopes JSON on commit (the API mirrors the legacy single-value
  * columns for the table/exports).
  */
-export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, legacyScope, onSave, onSendJob, onReadyToReturn }: Props) {
+export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, legacyScope, onSave, onSendJob, onReadyToReturn, assignBlockedReason }: Props) {
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft seeded once from props; server state refreshes remount via key
   const [rows, setRows] = useState<WorkshopScopePair[]>(() => {
     const initial = normalizeWorkshopScopes(pairs);
@@ -255,6 +258,16 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                   {r.ccr.trim()}
                 </button>
               </span>
+            ) : assignBlockedReason ? (
+              <button
+                type="button"
+                disabled
+                title={assignBlockedReason}
+                aria-label={`Assign workshop job ${i + 1} to a CCR — ${assignBlockedReason}`}
+                className="inline-flex h-8 w-28 shrink-0 cursor-not-allowed items-center justify-center rounded-md bg-neutral-200 px-2.5 text-[10px] font-extrabold uppercase tracking-label text-neutral-400"
+              >
+                CCR
+              </button>
             ) : (
               <button
                 type="button"

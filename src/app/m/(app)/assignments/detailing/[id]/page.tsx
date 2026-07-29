@@ -214,6 +214,10 @@ export default function DetailingFormPage() {
     !isCompleted &&
     !isReadyReturn &&
     (visitStarted != null ? !visitStarted : !attendedBy);
+  // Start is gated on the CCE's replacement Yes/No decision — the server
+  // rejects Start (409) until replacement_decision is NEEDED or NONE.
+  const replDecisionPending =
+    notStarted && replacementDecision !== 'NEEDED' && replacementDecision !== 'NONE';
   // Fields lock until Start Job is pressed (photo attachments stay allowed);
   // completed jobs stay read-only throughout.
   const fieldsLocked = isCompleted || notStarted;
@@ -781,6 +785,7 @@ export default function DetailingFormPage() {
             locationActive={locationActive}
             locationDenied={locationDenied}
             notStarted={notStarted}
+            replDecisionPending={replDecisionPending}
             workshopPairs={workshopPairs}
             onJobTypeChangeAt={setJobTypeAt}
             onAddJobTypeRow={addJobTypeRow}
@@ -861,6 +866,11 @@ export default function DetailingFormPage() {
         notStarted={notStarted}
         starting={starting}
         onStart={handleStart}
+        startBlockedReason={
+          replDecisionPending
+            ? 'Waiting for the CCE to decide Replacement Yes/No'
+            : null
+        }
       />
     </div>
   );
