@@ -848,6 +848,10 @@ model DetailingReport {
   // Capture
   signatureUrl String? @map("signature_url") @db.NVarChar(500)
   remarks      String? @db.NVarChar(2000)
+  /// CCR-declared vehicle expenses — JSON array of {type, amount,
+  /// billableToCustomer, ccrClaim, photoUrls}. Requires the
+  /// add-vehicle-expenses-columns migration.
+  vehicleExpenses String? @map("vehicle_expenses") @db.NVarChar(Max)
 
   // Sync
   submittedAt    DateTime @default(now()) @map("submitted_at") @db.DateTime2

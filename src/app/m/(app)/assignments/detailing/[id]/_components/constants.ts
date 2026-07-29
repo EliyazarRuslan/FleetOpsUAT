@@ -35,3 +35,14 @@ export const NUM_DETAIL_OPTIONS: SelectOption[] = Array.from({ length: 20 }, (_,
   label: String(i + 1),
   value: String(i + 1),
 }));
+
+/** Vehicle Expense categories — mirrors the legacy Jotform "Vehicle Expense"
+ *  Type dropdown. Values are stored verbatim in the expenses JSON. */
+export const EXPENSE_TYPE_OPTIONS: SelectOption[] = [
+  { label: 'Petrol', value: 'Petrol' },
+  { label: 'EV Charging', value: 'EV Charging' },
+  { label: 'ERP', value: 'ERP' },
+  { label: 'Car Park', value: 'Car Park' },
+  { label: 'Car Wash', value: 'Car Wash' },
+  { label: 'Taxi/Grab', value: 'Taxi/Grab' },
+];

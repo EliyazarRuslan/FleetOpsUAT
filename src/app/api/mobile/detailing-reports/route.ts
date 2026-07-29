@@ -80,6 +80,24 @@ const reportSchema = z.object({
     .array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path'))
     .max(20)
     .optional(),
+
+  // Vehicle expenses (Jotform "Vehicle Expense" table: Type, Amount,
+  // Billable to Customer, CCR Claim + receipt photos). Amounts in SGD.
+  vehicleExpenses: z
+    .array(
+      z.object({
+        type: z.enum(['Petrol', 'EV Charging', 'ERP', 'Car Park', 'Car Wash', 'Taxi/Grab']),
+        amount: z.number().positive().max(999_999),
+        billableToCustomer: z.boolean(),
+        ccrClaim: z.boolean(),
+        photoUrls: z
+          .array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path'))
+          .max(10)
+          .default([]),
+      }),
+    )
+    .max(20)
+    .optional(),
 });
 
 /**
@@ -297,6 +315,11 @@ export async function POST(request: NextRequest) {
         totalTripAllowance: data.totalTripAllowance,
         signatureUrl: data.signatureUrl,
         remarks: data.remarks,
+        // Requires the add-vehicle-expenses-columns migration; the field is
+        // omitted entirely when no expenses were declared.
+        ...(data.vehicleExpenses && data.vehicleExpenses.length > 0
+          ? { vehicleExpenses: JSON.stringify(data.vehicleExpenses) }
+          : {}),
         photos: data.photoUrls && data.photoUrls.length > 0
           ? {
               create: data.photoUrls.map((url) => ({ url })),
@@ -336,6 +359,41 @@ export async function POST(request: NextRequest) {
       if (data.photoUrls && data.photoUrls.length > 0) {
         await mergeDetailingJobPhotoUrls(data.detailingJobId, data.photoUrls);
         await appendVisitPhotos(data.detailingJobId, mobileUser, data.photoUrls);
+      }
+
+      // Mirror declared expenses onto the job row (append — multi-CCR jobs
+      // accumulate each visit's expenses). Best-effort: the column comes from
+      // the add-vehicle-expenses-columns migration.
+      if (data.vehicleExpenses && data.vehicleExpenses.length > 0) {
+        try {
+          const expPool = await getPool();
+          const cur = await expPool
+            .request()
+            .input('id', sql.NVarChar(100), data.detailingJobId)
+            .query<{ vehicle_expenses: string | null }>(
+              'SELECT vehicle_expenses FROM fc_detailing_jobs WHERE id = @id',
+            );
+          let existing: unknown[] = [];
+          try {
+            const parsed = JSON.parse(cur.recordset[0]?.vehicle_expenses ?? '[]');
+            if (Array.isArray(parsed)) existing = parsed;
+          } catch {
+            // Corrupt column JSON — start fresh rather than fail the report.
+          }
+          const declaredBy = mobileUser.fullName || mobileUser.email;
+          const stamped = data.vehicleExpenses.map((e) => ({
+            ...e,
+            declaredBy,
+            declaredAt: new Date().toISOString(),
+          }));
+          await expPool
+            .request()
+            .input('id', sql.NVarChar(100), data.detailingJobId)
+            .input('exp', sql.NVarChar(sql.MAX), JSON.stringify([...existing, ...stamped]))
+            .query('UPDATE fc_detailing_jobs SET vehicle_expenses = @exp WHERE id = @id');
+        } catch (expErr) {
+          console.error('[detailing-report] expense mirror failed:', expErr);
+        }
       }
 
       const pool = await getPool();
