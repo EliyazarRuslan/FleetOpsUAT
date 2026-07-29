@@ -54,9 +54,11 @@ function splitJobTypes(raw: string | null | undefined): string[] {
 function hydrateDraft(draft: Record<string, unknown> | null | undefined): Partial<FormState> {
   if (!draft) return {};
   const out: Partial<FormState> = {};
+  // obuNumber + fuelType are deliberately absent — they flow read-only from
+  // the fleet master, never from a saved draft.
   const stringKeys: (keyof FormState)[] = [
     'detailNo', 'jobPic', 'reference', 'vehicleNumber', 'vehicleModel',
-    'replacementVehicle', 'replacementVehicleModel', 'obuNumber', 'fuelType',
+    'replacementVehicle', 'replacementVehicleModel',
     'company', 'userName', 'contactNumber', 'detailDate', 'startTime',
     'timeSlot', 'addressOfDetail', 'numberOfDetail', 'totalTripAllowance',
     'remarks',
@@ -326,7 +328,9 @@ export default function DetailingFormPage() {
         remarks: card.remarks ?? '',
         detailDate: card.detailDate ? card.detailDate.slice(0, 10) : todayIso(),
         // A saved mid-job draft restores the exact form state — it wins over
-        // the job-card values for every field it carries.
+        // the job-card values for every field it carries. (OBU + fuel type
+        // are fleet-sourced read-only fields — excluded from hydrateDraft so
+        // the fleet master always wins.)
         ...draftPatch,
         // Detail No. is the CRSVC running number from the dispatch/job ref.
         // Keep it stable even if an older draft had a blank manual value.

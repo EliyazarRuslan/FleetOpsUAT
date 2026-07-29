@@ -99,8 +99,8 @@ export interface DetailingCard {
   /** Scopes of the workshop pairs assigned to THIS CCR — card shows only
    *  these when present (a job's pairs can go to different CCRs). */
   assignedScope?: string | null;
-  /** This CCR's visit number on the job — finished visits count first,
-   *  outstanding continue after (-01, -02, …). */
+  /** 1-based row position of this CCR's current pair in the planner's
+   *  Workshop & Job Scope list (-01…-10) — mobile mirrors the web row number. */
   assignedPairSeq?: number | null;
   /** Per-CCR job number, e.g. CRSVC00037-01 ({jobRef|detailNo}-pairSeq). */
   assignedDetailNo?: string | null;

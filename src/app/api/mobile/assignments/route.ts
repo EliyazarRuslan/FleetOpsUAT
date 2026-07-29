@@ -100,9 +100,8 @@ interface DetailingCard {
    *  mobile user's name). Null when no pair names them — card falls back to
    *  the full job scope. */
   assignedScope: string | null;
-  /** This CCR's visit number on the job — finished visits count first,
-   *  outstanding continue after (-01, -02, …). Stable against the planner's
-   *  assigned-first reordering of the pairs array. */
+  /** 1-based row position of this CCR's current pair in the planner's
+   *  Workshop & Job Scope list (-01…-10) — mobile mirrors the web row number. */
   assignedPairSeq: number | null;
   /** Per-CCR job number: `{jobRef|detailNo}-NN` (NN = assignedPairSeq).
    *  Filled after jobRef enrichment. */
@@ -125,6 +124,19 @@ interface DetailingCard {
 }
 
 type AssignmentCard = BreakdownCard | DetailingCard;
+
+/** Known mobile fuel-type option codes (mirrors FUEL_TYPE_OPTIONS on the
+ *  detailing form). */
+const FUEL_TYPE_CODES = new Set([
+  'PETROL', 'DIESEL', 'PETROL_HYBRID', 'DIESEL_HYBRID', 'ELECTRIC', 'OTHER',
+]);
+
+/** Normalize a fleet-master fuel_type value ("Petrol Hybrid", "diesel") to
+ *  the mobile form's option code; unknown values → null (left unselected). */
+function normalizeFuelType(raw: unknown): string | null {
+  const code = String(raw ?? '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+  return FUEL_TYPE_CODES.has(code) ? code : null;
+}
 
 /** Defensive parse of the mobile_draft JSON column. */
 function parseDraft(raw: unknown): Record<string, unknown> | null {
@@ -158,7 +170,13 @@ const DETAILING_COLUMNS = `
   j.photo_urls, j.mobile_draft, j.attended_by, j.pick_up_by, j.status,
   j.completed_by, j.updated_at, j.reopen_status,
   fl.model AS live_replacement_model,
+  flv.obu_number AS veh_obu_number, flv.fuel_type AS veh_fuel_type,
   cust.id AS custody_id, cust.in_at AS custody_in_at, cust.notes AS custody_notes`;
+
+/** Fleet-master join for the job's PRIMARY vehicle — supplies OBU number +
+ *  fuel type so the mobile form prefills from fleet. */
+const VEHICLE_FLEET_JOIN = `
+  LEFT JOIN fc_fleet_listing flv ON flv.vehicle_no = j.vehicle_number`;
 
 /**
  * OUTER APPLY joined onto fc_detailing_jobs (alias `j`) to resolve the newest
@@ -203,29 +221,20 @@ function mapDetailingRow(
       ? meEmail !== '' && pe === meEmail
       : meName !== '' && (p.ccr ?? '').trim().toLowerCase() === meName;
   };
-  const mine = pairs.filter(pairIsMine);
-  // Visit numbering (-01/-02) counts this CCR's FINISHED visits first, then
-  // outstanding ones continue after — stable against the planner's
-  // assigned-first reordering of the stored pairs array. The active card
-  // surfaces the next outstanding visit; the completed view surfaces the
-  // visits already done.
-  const mineDone = mine.filter(
-    (p) => p.completed === true || p.unsuccessful === true,
-  );
+  // Suffix (-01…-10) = the pair's 1-based ROW POSITION in the planner's
+  // Workshop & Job Scope list — mobile and web always show the same number.
+  const withSeq = pairs.map((p, idx) => ({ ...p, seq: idx + 1 }));
+  const mine = withSeq.filter(pairIsMine);
   const mineCompleted = mine.filter((p) => p.completed === true);
   const mineOutstanding = mine.filter(
     (p) => p.completed !== true && p.unsuccessful !== true,
   );
-  const inCompletedView = view === 'completed';
-  const scopeList = inCompletedView
+  // The active card surfaces the next outstanding visit; the completed view
+  // surfaces the visits already done.
+  const scopeList = view === 'completed'
     ? (mineCompleted.length > 0 ? mineCompleted : mine)
     : (mineOutstanding.length > 0 ? mineOutstanding : mine);
-  const visitSeq =
-    mine.length === 0
-      ? null
-      : inCompletedView || mineOutstanding.length === 0
-        ? Math.max(mineDone.length, 1)
-        : mineDone.length + 1;
+  const visitSeq = scopeList[0]?.seq ?? null;
   // Full pair list for the mobile form — same rows the planner shows, with
   // blank drafts dropped and each pair flagged when it belongs to the caller.
   const workshopPairs: MobileWorkshopPair[] = pairs.flatMap((p) => {
@@ -276,8 +285,9 @@ function mapDetailingRow(
     timeSlot: ((j.time_slot as string) ?? (j.job_timing as string)) ?? null,
     userName: (j.username as string) ?? null,
     contactNumber: (j.contact_number as string) ?? null,
-    obuNumber: null,
-    fuelType: null,
+    // Fleet-master snapshot for the primary vehicle (fc_fleet_listing).
+    obuNumber: ((j.veh_obu_number as string | null) ?? '').trim() || null,
+    fuelType: normalizeFuelType(j.veh_fuel_type),
     company: (j.company as string) ?? null,
     jobScope: (j.job_scope as string) ?? null,
     remarks: (j.remarks as string) ?? null,
@@ -440,6 +450,7 @@ export async function GET(request: NextRequest) {
         `SELECT TOP 100 ${DETAILING_COLUMNS}
          FROM fc_detailing_jobs j
          LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
+         ${VEHICLE_FLEET_JOIN}
          ${CUSTODY_APPLY}
          WHERE j.status = 'COMPLETED'${filter}
          ORDER BY j.updated_at DESC`,
@@ -457,6 +468,7 @@ export async function GET(request: NextRequest) {
         `SELECT TOP 200 ${DETAILING_COLUMNS}
          FROM fc_detailing_jobs j
          LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
+         ${VEHICLE_FLEET_JOIN}
          ${CUSTODY_APPLY}
          WHERE (j.status IS NULL OR j.status <> 'COMPLETED')
            AND j.workshop_scopes IS NOT NULL${openFilter}
@@ -551,6 +563,7 @@ export async function GET(request: NextRequest) {
       `SELECT TOP 200 ${DETAILING_COLUMNS}
        FROM fc_detailing_jobs j
        LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
+         ${VEHICLE_FLEET_JOIN}
        ${CUSTODY_APPLY}
        WHERE (j.status IS NULL OR j.status <> 'COMPLETED')${filter}
        ORDER BY j.job_date DESC`,
