@@ -65,6 +65,7 @@ export default function JobDetailExpanded({
 }: JobDetailExpandedProps) {
   // Collapsed by default — the link feed can run long; expand on demand.
   const [runnerCollapsed, setRunnerCollapsed] = useState(true);
+  const [failedHistoryOpen, setFailedHistoryOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showReplHistory, setShowReplHistory] = useState(false);
   // Field-level edit grants for the current user — null = unknown (still
@@ -272,24 +273,43 @@ export default function JobDetailExpanded({
                 lands here, newest first. */}
             {(() => {
               const failures = normalizeWorkshopScopes(j.workshopScopes)
-                .flatMap((p) => (p.failures ?? []).map((f) => ({ workshop: p.workshop, scope: p.scope, ccr: f.ccr, at: f.at })))
+                .flatMap((p) => (p.failures ?? []).map((f) => ({ workshop: p.workshop, scope: p.scope, ccr: f.ccr, at: f.at, reason: f.reason })))
                 .sort((a, b) => b.at.localeCompare(a.at));
               if (failures.length === 0) return null;
               return (
                 <div className="col-span-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-red-600">Failed History</span>
-                  <div className="mt-1.5 divide-y divide-red-100 rounded-lg border border-red-200 bg-red-50/50">
+                  <button
+                    type="button"
+                    onClick={() => setFailedHistoryOpen((o) => !o)}
+                    aria-expanded={failedHistoryOpen}
+                    aria-controls={`failed-history-${j.id}`}
+                    className="interactive flex items-center gap-1.5 rounded text-xs font-semibold uppercase tracking-wider text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+                  >
+                    <svg className={`size-3 shrink-0 transition-transform ${failedHistoryOpen ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                    </svg>
+                    Failed History
+                    <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">{failures.length}</span>
+                  </button>
+                  {failedHistoryOpen && (
+                  <div id={`failed-history-${j.id}`} className="mt-1.5 divide-y divide-red-100 rounded-lg border border-red-200 bg-red-50/50">
                     {failures.map((f) => (
-                      <div key={`${f.workshop}-${f.scope}-${f.at}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-1.5 text-xs">
-                        <span className="font-semibold text-charcoal">{f.workshop || '—'}</span>
-                        <span className="min-w-0 flex-1 truncate text-neutral-600" title={f.scope}>{f.scope || '—'}</span>
-                        <span className="text-[10px] font-extrabold uppercase tracking-label text-red-700">
-                          {f.ccr || 'Unassigned'}
-                        </span>
-                        <span className="tabular-nums text-neutral-500">{fmtFailedAt(f.at)}</span>
+                      <div key={`${f.workshop}-${f.scope}-${f.at}`} className="px-3 py-1.5 text-xs">
+                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                          <span className="font-semibold text-charcoal">{f.workshop || '—'}</span>
+                          <span className="min-w-0 flex-1 truncate text-neutral-600" title={f.scope}>{f.scope || '—'}</span>
+                          <span className="text-[10px] font-extrabold uppercase tracking-label text-red-700">
+                            {f.ccr || 'Unassigned'}
+                          </span>
+                          <span className="tabular-nums text-neutral-500">{fmtFailedAt(f.at)}</span>
+                        </div>
+                        {f.reason && (
+                          <p className="mt-0.5 text-[11px] italic text-red-800/80">“{f.reason}”</p>
+                        )}
                       </div>
                     ))}
                   </div>
+                  )}
                 </div>
               );
             })()}

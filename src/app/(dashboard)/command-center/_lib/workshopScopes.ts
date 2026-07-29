@@ -3,11 +3,13 @@
 // field can hold: the parsed array from the API and the raw JSON string the
 // optimistic cache stores right after a save.
 
-/** One permanent FAILED record — who was on the visit (if assigned) and when
- *  it was ticked. Appended on each tick; never removed. */
+/** One permanent FAILED record — who was on the visit (if assigned), when
+ *  it was ticked, and the CCE's reason. Appended on each tick; never removed. */
 export interface WorkshopFailure {
   ccr?: string;
   at: string;
+  /** Why the visit failed — the required reason from the FAILED dialog. */
+  reason?: string;
 }
 
 export interface WorkshopScopePair {
@@ -58,6 +60,7 @@ function foldFailures(p: Record<string, unknown>): WorkshopFailure[] | undefined
       if (!at) return [];
       const entry: WorkshopFailure = { at };
       if (rec.ccr) entry.ccr = String(rec.ccr);
+      if (rec.reason) entry.reason = String(rec.reason);
       return [entry];
     });
     return out.length ? out : undefined;

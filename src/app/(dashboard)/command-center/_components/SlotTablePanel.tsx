@@ -473,25 +473,7 @@ export default function SlotTablePanel({
                               return (
                                 <div className="space-y-0.5">
                                   {scPairs.map((p, pi) => (
-                                    <div key={pi} className="flex items-center gap-1.5 leading-tight"> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array */}
-                                      <span className="min-w-0">{p.scope || '—'}</span>
-                                      {/* Dispatch state dot: pulsing gold = sent to a CCR, in
-                                          progress; solid green = that CCR marked it done. */}
-                                      {p.ccr?.trim() && !p.completed && (
-                                        <span
-                                          className="size-1.5 shrink-0 animate-pulse rounded-full bg-[var(--color-primary)]"
-                                          title={`Assigned to ${p.ccr.trim()} — in progress`}
-                                          aria-label={`Assigned to ${p.ccr.trim()} — in progress`}
-                                        />
-                                      )}
-                                      {p.completed && (
-                                        <span
-                                          className="size-1.5 shrink-0 rounded-full bg-emerald-500"
-                                          title="Completed by the assigned CCR"
-                                          aria-label="Completed by the assigned CCR"
-                                        />
-                                      )}
-                                    </div>
+                                    <div key={pi} className="leading-tight">{p.scope || '—'}</div> // react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array
                                   ))}
                                 </div>
                               );
@@ -521,9 +503,17 @@ export default function SlotTablePanel({
                               return (
                                 <div className="space-y-0.5">
                                   {wsPairs.map((p, pi) => (
-                                    <div key={pi} className="truncate leading-tight" title={p.ccr?.trim() || undefined}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array */}
+                                    <div key={pi} className="flex items-center gap-1.5 truncate leading-tight" title={p.ccr?.trim() || undefined}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array */}
                                       {p.ccr?.trim() ? (
-                                        <span className="text-[10px] font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
+                                        <>
+                                          {/* Dispatch state dot: pulsing gold = in progress; green = visit done. */}
+                                          <span
+                                            className={`size-1.5 shrink-0 rounded-full ${p.completed ? 'bg-emerald-500' : 'animate-pulse bg-[var(--color-primary)]'}`}
+                                            title={p.completed ? 'Completed by the assigned CCR' : `Assigned to ${p.ccr.trim()} — in progress`}
+                                            aria-label={p.completed ? 'Completed by the assigned CCR' : `Assigned to ${p.ccr.trim()} — in progress`}
+                                          />
+                                          <span className="truncate text-[10px] font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
+                                        </>
                                       ) : (
                                         <span className="text-neutral-300">—</span>
                                       )}

@@ -286,6 +286,10 @@ model BreakdownCase {
   customerName     String?   @map("customer_name") @db.NVarChar(255)
   customerPhone    String?   @map("customer_phone") @db.NVarChar(50)
   claimType        String?   @map("claim_type") @db.NVarChar(32) // OWN_DAMAGE / THIRD_PARTY
+  /// fc_detailing_jobs.id this case was replicated FROM (FAILED → Accident
+  /// flow). Recoveries renders the source job read-only with an editable
+  /// Workshop & Job Scope. Requires the add-source-detailing-job migration.
+  sourceDetailingJobId String? @map("source_detailing_job_id") @db.NVarChar(100)
   assignedTo       Int?      @map("assigned_to")
   assignedCce      String?   @map("assigned_cce") @db.NVarChar(100)
   createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime2
