@@ -133,6 +133,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
       if (r.dispatchedAt) out.dispatchedAt = r.dispatchedAt;
       if (r.completedAt) out.completedAt = r.completedAt;
       if (r.photos?.length) out.photos = r.photos;
+      if (r.photosAt && Object.keys(r.photosAt).length) out.photosAt = r.photosAt;
       return [out];
     });
     onSave(jobId, 'workshopScopes', JSON.stringify(clean));
@@ -154,6 +155,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
         ...(r.dispatchedAt ? { dispatchedAt: r.dispatchedAt } : {}),
         ...(r.completedAt ? { completedAt: r.completedAt } : {}),
         ...(r.photos?.length ? { photos: r.photos } : {}),
+        ...(r.photosAt && Object.keys(r.photosAt).length ? { photosAt: r.photosAt } : {}),
       };
       if (r.unsuccessful) {
         // Untick — remove only the current-state flag; history stays. The live

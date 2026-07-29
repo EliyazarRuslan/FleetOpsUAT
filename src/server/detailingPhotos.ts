@@ -104,6 +104,11 @@ export async function appendVisitPhotos(
 
   const merged = [...new Set([...(target.photos ?? []), ...urls])].slice(0, MAX_VISIT_PHOTOS);
   target.photos = merged;
+  // Stamp capture time for the newly attached URLs (existing stamps kept).
+  const nowIso = new Date().toISOString();
+  const photosAt = { ...(target.photosAt ?? {}) };
+  for (const u of urls) if (!photosAt[u]) photosAt[u] = nowIso;
+  target.photosAt = photosAt;
 
   await pool
     .request()

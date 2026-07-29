@@ -241,6 +241,8 @@ interface WorkshopScopePairJson {
   completedAt?: string;
   /** Photos captured on this visit (/uploads/ paths only — stored XSS guard). */
   photos?: string[];
+  /** Per-photo capture timestamp (ISO), keyed by URL. */
+  photosAt?: Record<string, string>;
 }
 
 /** Validate the append-only failure log: accept the `failures` array (max 20
@@ -309,6 +311,16 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
           })
           .slice(0, 30)
       : [];
+    // Per-photo timestamps — only entries whose key survived the photos
+    // filter and whose value parses as a date.
+    const photosAt: Record<string, string> = {};
+    if (rec.photosAt && typeof rec.photosAt === 'object' && !Array.isArray(rec.photosAt)) {
+      const photoSet = new Set(photos);
+      for (const [k, v] of Object.entries(rec.photosAt as Record<string, unknown>)) {
+        const at = isoOrEmpty(v);
+        if (at && photoSet.has(k)) photosAt[k] = at;
+      }
+    }
     if (workshop || scope) {
       pairs.push({
         workshop,
@@ -323,6 +335,7 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
         ...(dispatchedAt ? { dispatchedAt } : {}),
         ...(completedAt ? { completedAt } : {}),
         ...(photos.length ? { photos } : {}),
+        ...(Object.keys(photosAt).length ? { photosAt } : {}),
       });
     }
   }

@@ -21,7 +21,7 @@ import {
   TASK_BADGE,
   s,
 } from '../_lib/constants';
-import { normalizeWorkshopScopes, workshopScopesKey } from '../_lib/workshopScopes';
+import { normalizeWorkshopScopes, photoCaptionMap, workshopScopesKey } from '../_lib/workshopScopes';
 import TimeCell from '@/components/command-center/TimeCell';
 import WorkshopScopeEditor from './WorkshopScopeEditor';
 import JobDetailExpanded from './JobDetailExpanded';
@@ -371,7 +371,7 @@ export default function SlotTablePanel({
                             </div>
                             <div className="col-span-2">
                               <FieldRow label={(j.photoUrls ?? []).length > 0 ? `Attachment · ${(j.photoUrls ?? []).length}` : 'Attachment'}>
-                                <AttachmentGrid urls={j.photoUrls ?? []} />
+                                <AttachmentGrid urls={j.photoUrls ?? []} captions={photoCaptionMap(j.workshopScopes)} />
                               </FieldRow>
                             </div>
                             <div className="col-span-2">
