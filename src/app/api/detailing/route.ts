@@ -235,9 +235,11 @@ interface WorkshopScopePairJson {
    *  edits; written by /api/mobile/assignments/[id]/start. */
   startedAt?: string;
   startedBy?: string;
-  /** Dispatch + completion stamps for the visit (ISO) — preserved through
-   *  planner edits. */
+  /** Dispatch + collection + completion stamps for the visit (ISO) —
+   *  preserved through planner edits. */
   dispatchedAt?: string;
+  collectedAt?: string;
+  collectedBy?: string;
   completedAt?: string;
   /** Photos captured on this visit (/uploads/ paths only — stored XSS guard). */
   photos?: string[];
@@ -299,6 +301,8 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
     const startedAt = isoOrEmpty(rec.startedAt);
     const startedBy = String(rec.startedBy ?? '').trim().slice(0, 100);
     const dispatchedAt = isoOrEmpty(rec.dispatchedAt);
+    const collectedAt = isoOrEmpty(rec.collectedAt);
+    const collectedBy = String(rec.collectedBy ?? '').trim().slice(0, 100);
     const completedAt = isoOrEmpty(rec.completedAt);
     // Visit photos: app-relative upload paths only (rendered as <img src> in
     // the dashboard — arbitrary URLs would be stored XSS).
@@ -333,6 +337,8 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
         ...(startedAt ? { startedAt } : {}),
         ...(startedBy ? { startedBy } : {}),
         ...(dispatchedAt ? { dispatchedAt } : {}),
+        ...(collectedAt ? { collectedAt } : {}),
+        ...(collectedBy ? { collectedBy } : {}),
         ...(completedAt ? { completedAt } : {}),
         ...(photos.length ? { photos } : {}),
         ...(Object.keys(photosAt).length ? { photosAt } : {}),

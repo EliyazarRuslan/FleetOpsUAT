@@ -33,8 +33,15 @@ interface SubmitFooterProps {
   /** When set, Start Job is disabled with this reason (e.g. the CCE hasn't
    *  decided Replacement Yes/No yet). */
   startBlockedReason?: string | null;
+  /** Collected — the CCR physically collected the vehicle for this visit.
+   *  Hidden for legacy jobs without workshop pairs. */
+  showCollected: boolean;
+  collecting: boolean;
+  collected: boolean;
+  onCollected: () => void;
 }
 
+// react-doctor-disable-next-line react-doctor/no-many-boolean-props -- the flags mirror mutually exclusive server-driven job states (completed / not-started / ready-return) plus per-action busy bits; the footer is the single sticky action bar and a variant split would re-thread the same props through a coordinator
 export default function SubmitFooter({
   submitError,
   offlineFlash,
@@ -57,8 +64,12 @@ export default function SubmitFooter({
   starting,
   onStart,
   startBlockedReason,
+  showCollected,
+  collecting,
+  collected,
+  onCollected,
 }: SubmitFooterProps) {
-  const busy = saving || submitting || scopeCompleting || starting;
+  const busy = saving || submitting || scopeCompleting || starting || collecting;
   // Submit locked while any workshop pair is still open — unless the CCE
   // flagged Ready To Return, which unlocks Submit and locks Save/Completed.
   const submitLocked = anyPairOutstanding && !isReadyReturn;
@@ -136,6 +147,20 @@ export default function SubmitFooter({
           >
             {saving ? 'Saving…' : savedFlash ? 'Saved ✓' : 'Save'}
           </Button>
+          {showCollected && (
+            <Button
+              type="button"
+              size="lg"
+              variant="secondary"
+              loading={collecting}
+              disabled={busy || collected || isReadyReturn}
+              title={collected ? 'Vehicle collected for this visit' : 'Mark the vehicle as collected'}
+              className="flex-1 border-sky-200 bg-sky-50 text-sky-700"
+              onClick={onCollected}
+            >
+              {collecting ? 'Marking…' : collected ? 'Collected ✓' : 'Collected'}
+            </Button>
+          )}
           {showScopeCompleted && (
             <Button
               type="button"

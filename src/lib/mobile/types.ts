@@ -119,6 +119,8 @@ export interface DetailingCard {
    *  Start pressed. Null when the caller has no outstanding pair — the form
    *  falls back to the job-level attendedBy gate. */
   visitStarted?: boolean | null;
+  /** Whether the caller's CURRENT visit has had Collected pressed. */
+  visitCollected?: boolean | null;
 }
 
 /** One workshop & job scope pair, trimmed for the mobile form display. */
@@ -132,6 +134,8 @@ export interface MobileWorkshopPair {
   mine: boolean;
   /** Start Job pressed for this visit. */
   started: boolean;
+  /** Vehicle collected on this visit. */
+  collected: boolean;
   /** Photos captured on this visit (/uploads/ paths). */
   photos: string[];
 }

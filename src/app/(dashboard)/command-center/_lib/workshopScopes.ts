@@ -39,6 +39,10 @@ export interface WorkshopScopePair {
   startedBy?: string;
   /** When the visit was dispatched to its CCR (ISO) — stamped on assignment. */
   dispatchedAt?: string;
+  /** CCR collected the vehicle on this visit (ISO) — mobile Collected button. */
+  collectedAt?: string;
+  /** Who collected the vehicle. */
+  collectedBy?: string;
   /** When the CCR marked this visit done (ISO) — stamped by Completed Job /
    *  report submit. */
   completedAt?: string;
@@ -89,6 +93,8 @@ function toPair(p: Record<string, unknown>): WorkshopScopePair {
   if (p?.startedAt) out.startedAt = String(p.startedAt);
   if (p?.startedBy) out.startedBy = String(p.startedBy);
   if (p?.dispatchedAt) out.dispatchedAt = String(p.dispatchedAt);
+  if (p?.collectedAt) out.collectedAt = String(p.collectedAt);
+  if (p?.collectedBy) out.collectedBy = String(p.collectedBy);
   if (p?.completedAt) out.completedAt = String(p.completedAt);
   if (Array.isArray(p?.photos)) {
     const photos = (p.photos as unknown[]).filter((u): u is string => typeof u === 'string');

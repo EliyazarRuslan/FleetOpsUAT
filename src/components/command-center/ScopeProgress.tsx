@@ -7,7 +7,7 @@ import {
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 
-type ScopeStatus = 'PENDING' | 'DISPATCHED' | 'STARTED' | 'COMPLETED' | 'FAILED';
+type ScopeStatus = 'PENDING' | 'DISPATCHED' | 'STARTED' | 'COLLECTED' | 'COMPLETED' | 'FAILED';
 
 interface ScopeProgressProps {
   jobId: string;
@@ -47,6 +47,7 @@ export default function ScopeProgress({ jobId, workshopScopes }: ScopeProgressPr
 function scopeStatus(p: WorkshopScopePair): ScopeStatus {
   if (p.unsuccessful) return 'FAILED';
   if (p.completed) return 'COMPLETED';
+  if (p.collectedAt) return 'COLLECTED';
   if (p.startedAt) return 'STARTED';
   if (p.ccr?.trim()) return 'DISPATCHED';
   return 'PENDING';
@@ -56,6 +57,7 @@ const STATUS_TONE: Record<ScopeStatus, string> = {
   PENDING: 'bg-neutral-100 text-neutral-500',
   DISPATCHED: 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark,#B37A0E)]',
   STARTED: 'bg-sky-100 text-sky-700',
+  COLLECTED: 'bg-indigo-100 text-indigo-700',
   COMPLETED: 'bg-emerald-100 text-emerald-700',
   FAILED: 'bg-amber-100 text-amber-800',
 };
@@ -64,6 +66,7 @@ const DOT_TONE: Record<ScopeStatus, string> = {
   PENDING: 'bg-neutral-300',
   DISPATCHED: 'bg-[var(--color-primary)] animate-pulse',
   STARTED: 'bg-sky-500 animate-pulse',
+  COLLECTED: 'bg-indigo-500 animate-pulse',
   COMPLETED: 'bg-emerald-500',
   FAILED: 'bg-amber-500',
 };
@@ -73,6 +76,7 @@ function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
   const milestones: { label: string; at: string }[] = [];
   if (pair.dispatchedAt) milestones.push({ label: 'Dispatched', at: pair.dispatchedAt });
   if (pair.startedAt) milestones.push({ label: 'Started', at: pair.startedAt });
+  if (pair.collectedAt) milestones.push({ label: 'Collected', at: pair.collectedAt });
   if (pair.completedAt) milestones.push({ label: 'Completed', at: pair.completedAt });
   const lastFailure = pair.failures?.[pair.failures.length - 1];
   if (status === 'FAILED' && lastFailure) {
@@ -114,7 +118,7 @@ function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
       <span
         className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-label ${STATUS_TONE[status]}`}
       >
-        {status === 'DISPATCHED' ? 'Dispatched' : status.charAt(0) + status.slice(1).toLowerCase()}
+        {status.charAt(0) + status.slice(1).toLowerCase()}
       </span>
     </div>
   );
