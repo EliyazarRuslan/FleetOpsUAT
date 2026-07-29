@@ -210,6 +210,9 @@ export default function DetailingFormPage() {
   // Per-visit Start state — null when the caller has no outstanding pair
   // (legacy jobs fall back to the job-level attendedBy gate).
   const [visitStarted, setVisitStarted] = useState<boolean | null>(null);
+  // Per-visit Collected state — CCR physically collected the vehicle.
+  const [visitCollected, setVisitCollected] = useState<boolean | null>(null);
+  const [collecting, setCollecting] = useState(false);
 
   // "Completed Job" — per-CCR scope completion (job stays open for others).
   const [hasAssignedScope, setHasAssignedScope] = useState(false);
@@ -350,6 +353,7 @@ export default function DetailingFormPage() {
       setWorkshopPairs(card.workshopPairs ?? []);
       setReplacementDecision(card.replacementDecision ?? null);
       setVisitStarted(card.visitStarted ?? null);
+      setVisitCollected(card.visitCollected ?? null);
     } catch (err) {
       setPrefillError(
         err instanceof MobileApiError
@@ -554,6 +558,32 @@ export default function DetailingFormPage() {
     }
   }
 
+  // Collected: the CCR physically collected the vehicle for this visit —
+  // stamps the pair + logs a MOBILE_COLLECTED event for the CCE timeline.
+  async function handleCollected() {
+    if (collecting || visitCollected) return;
+    setSubmitError('');
+    setCollecting(true);
+    try {
+      await mobileApi.post(`/api/mobile/assignments/${assignmentId}/collected`, {});
+      setVisitCollected(true);
+      // Mirror onto the local pair state so the scope rows stay consistent.
+      setWorkshopPairs((prev) => {
+        const idx = prev.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
+        if (idx < 0) return prev;
+        return prev.map((p, i) => (i === idx ? { ...p, collected: true } : p));
+      });
+    } catch (err) {
+      setSubmitError(
+        err instanceof MobileApiError
+          ? err.message
+          : 'Failed to mark the vehicle collected. Please try again.',
+      );
+    } finally {
+      setCollecting(false);
+    }
+  }
+
   // Reopen: request approval to reopen a completed job — flips the footer to
   // the amber PENDING APPROVAL state once the request is accepted.
   async function handleReopen() {
@@ -613,6 +643,7 @@ export default function DetailingFormPage() {
         setWorkshopPairs(updated);
         const nextOut = updated.find((p) => p.mine && !p.completed && !p.unsuccessful);
         setVisitStarted(nextOut ? nextOut.started : null);
+        setVisitCollected(nextOut ? nextOut.collected : null);
         setScopeCompleted(!nextOut);
       } else {
         setScopeCompleted(true);
@@ -1037,6 +1068,10 @@ export default function DetailingFormPage() {
         notStarted={notStarted}
         starting={starting}
         onStart={handleStart}
+        showCollected={visitCollected != null}
+        collecting={collecting}
+        collected={visitCollected === true}
+        onCollected={handleCollected}
         startBlockedReason={
           replDecisionPending
             ? 'Waiting for the CCE to decide Replacement Yes/No'

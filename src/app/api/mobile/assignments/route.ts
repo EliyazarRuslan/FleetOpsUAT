@@ -121,6 +121,9 @@ interface DetailingCard {
    *  Start pressed. Null when the caller has no outstanding pair — the form
    *  falls back to the job-level attendedBy gate. */
   visitStarted: boolean | null;
+  /** Whether the caller's CURRENT visit has had Collected pressed. Null when
+   *  the caller has no outstanding pair. */
+  visitCollected: boolean | null;
 }
 
 type AssignmentCard = BreakdownCard | DetailingCard;
@@ -249,6 +252,7 @@ function mapDetailingRow(
       unsuccessful: p.unsuccessful === true,
       mine: pairIsMine(p),
       started: Boolean(p.startedAt),
+      collected: Boolean(p.collectedAt),
       photos: p.photos ?? [],
     }];
   });
@@ -328,6 +332,8 @@ function mapDetailingRow(
     replacementDecision: ((j.replacement_decision as string | null) ?? '').trim() || null,
     visitStarted:
       mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].startedAt) : null,
+    visitCollected:
+      mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].collectedAt) : null,
   };
 }
 
