@@ -45,6 +45,9 @@ export interface WorkshopScopePair {
   /** Photos captured on THIS visit (/uploads/ paths) — later visits see
    *  earlier visits' photos read-only on mobile. */
   photos?: string[];
+  /** Per-photo capture timestamp (ISO), keyed by URL — stamped when the
+   *  photo is attached to the visit. */
+  photosAt?: Record<string, string>;
 }
 
 /** Fold a raw pair's failure log — accepts the current `failures` array and
@@ -91,6 +94,13 @@ function toPair(p: Record<string, unknown>): WorkshopScopePair {
     const photos = (p.photos as unknown[]).filter((u): u is string => typeof u === 'string');
     if (photos.length) out.photos = photos;
   }
+  if (p?.photosAt && typeof p.photosAt === 'object' && !Array.isArray(p.photosAt)) {
+    const photosAt: Record<string, string> = {};
+    for (const [k, v] of Object.entries(p.photosAt as Record<string, unknown>)) {
+      if (typeof v === 'string' && v) photosAt[k] = v;
+    }
+    if (Object.keys(photosAt).length) out.photosAt = photosAt;
+  }
   const failures = foldFailures(p);
   if (failures) out.failures = failures;
   return out;
@@ -111,6 +121,30 @@ export function normalizeWorkshopScopes(
     }
   }
   return [];
+}
+
+/** Per-photo caption info for the Attachment grid — which visit (scope) a
+ *  photo belongs to and when it was captured. `at` falls back to the pair's
+ *  completion/start/dispatch stamp for photos attached before per-photo
+ *  timestamps existed. */
+export interface PhotoCaption {
+  scope: string | null;
+  at: string | null;
+}
+
+/** Build a url → caption map from the job's workshop pairs. */
+export function photoCaptionMap(
+  raw: WorkshopScopePair[] | string | null | undefined,
+): Record<string, PhotoCaption> {
+  const out: Record<string, PhotoCaption> = {};
+  for (const p of normalizeWorkshopScopes(raw)) {
+    const fallbackAt = p.completedAt ?? p.startedAt ?? p.dispatchedAt ?? null;
+    const scope = p.scope.trim() || p.workshop.trim() || null;
+    for (const url of p.photos ?? []) {
+      out[url] = { scope, at: p.photosAt?.[url] ?? fallbackAt };
+    }
+  }
+  return out;
 }
 
 /** Remount signature for WorkshopScopeEditor: changes only when a pair is

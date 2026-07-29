@@ -9,7 +9,7 @@ import TimeCell from '@/components/command-center/TimeCell';
 
 import type { DetailingJob, SendTarget } from '../_lib/types';
 import { SLOT_META, STATUS_OPTIONS, STATUS_BADGE, s } from '../_lib/constants';
-import { normalizeWorkshopScopes, workshopScopesKey } from '../_lib/workshopScopes';
+import { normalizeWorkshopScopes, photoCaptionMap, workshopScopesKey } from '../_lib/workshopScopes';
 import { useEditableFields } from '@/hooks/useEditableFields';
 
 /** dd MMM HH:mm (SGT) for the Failed History rows. */
@@ -380,7 +380,7 @@ export default function JobDetailExpanded({
               <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
                 {(j.photoUrls ?? []).length > 0 ? `Attachment · ${(j.photoUrls ?? []).length}` : 'Attachment'}
               </span>
-              <div className="mt-0.5"><AttachmentGrid urls={j.photoUrls ?? []} /></div>
+              <div className="mt-0.5"><AttachmentGrid urls={j.photoUrls ?? []} captions={photoCaptionMap(j.workshopScopes)} /></div>
             </div>
           </div>
         </div>

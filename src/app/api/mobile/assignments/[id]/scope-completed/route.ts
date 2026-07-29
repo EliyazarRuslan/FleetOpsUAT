@@ -84,11 +84,14 @@ export async function POST(
       stamped = true;
       // Attach this visit's photos to the pair being completed.
       const photos = [...new Set([...(p.photos ?? []), ...photoUrls])].slice(0, 30);
+      const photosAt = { ...(p.photosAt ?? {}) };
+      for (const u of photoUrls) if (!photosAt[u]) photosAt[u] = nowIso;
       return {
         ...p,
         completed: true,
         completedAt: nowIso,
         ...(photos.length ? { photos } : {}),
+        ...(Object.keys(photosAt).length ? { photosAt } : {}),
       };
     });
 
