@@ -59,8 +59,8 @@ export async function POST(
     const jobCheck = await readPool
       .request()
       .input('id', sql.NVarChar(100), id)
-      .query<{ replacement_decision: string | null }>(
-        `SELECT replacement_decision FROM fc_detailing_jobs WHERE id = @id`,
+      .query<{ replacement_decision: string | null; replacement_vehicle: string | null }>(
+        `SELECT replacement_decision, replacement_vehicle FROM fc_detailing_jobs WHERE id = @id`,
       );
     const jobRow = jobCheck.recordset[0];
     if (!jobRow) {
@@ -70,7 +70,10 @@ export async function POST(
       );
     }
     const decision = (jobRow.replacement_decision ?? '').trim();
-    if (decision !== 'NEEDED' && decision !== 'NONE') {
+    // An assigned replacement vehicle IS the decision — the assign flow
+    // clears replacement_decision to NULL once a plate is picked.
+    const hasReplacementVehicle = (jobRow.replacement_vehicle ?? '').trim() !== '';
+    if (decision !== 'NEEDED' && decision !== 'NONE' && !hasReplacementVehicle) {
       return NextResponse.json(
         {
           success: false,

@@ -9,14 +9,12 @@ interface PlannerHeaderProps {
   view: 'table' | 'kanban';
   setView: (v: 'table' | 'kanban') => void;
   onAddJob: () => void;
-  /** Add Job preset with the Recovery job type. */
-  onAddRecovery: () => void;
   /** Add Job preset with the Non-Recovery job type. */
   onAddNonRecovery: () => void;
 }
 
 /** Goldbell Classic top bar: title, date nav, view toggle, Add Job, PIC filter. */
-export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFilter, view, setView, onAddJob, onAddRecovery, onAddNonRecovery }: PlannerHeaderProps) {
+export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFilter, view, setView, onAddJob, onAddNonRecovery }: PlannerHeaderProps) {
   function prevDay() { const d = new Date(date); d.setDate(d.getDate() - 1); setDate(d.toISOString().slice(0, 10)); }
   function nextDay() { const d = new Date(date); d.setDate(d.getDate() + 1); setDate(d.toISOString().slice(0, 10)); }
 
@@ -126,15 +124,6 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
         >
           <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
           Add Job
-        </button>
-        <button
-          type="button"
-          onClick={onAddRecovery}
-          title="Add a Recovery job — enter the vehicle details first"
-          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-red-300 bg-red-50 px-3 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors"
-        >
-          <span className="size-1.5 rounded-full bg-red-500" aria-hidden />
-          Recovery
         </button>
         <button
           type="button"

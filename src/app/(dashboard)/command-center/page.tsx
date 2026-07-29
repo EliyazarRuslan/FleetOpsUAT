@@ -232,7 +232,6 @@ function CommandCenterPageInner() {
           view={view}
           setView={setViewPersist}
           onAddJob={() => { setCreateModalSlot(undefined); setCreateModalJobType(undefined); setShowCreateModal(true); }}
-          onAddRecovery={() => { setCreateModalSlot(undefined); setCreateModalJobType('Recovery'); setShowCreateModal(true); }}
           onAddNonRecovery={() => { setCreateModalSlot(undefined); setCreateModalJobType('Non-Recovery'); setShowCreateModal(true); }}
         />
 

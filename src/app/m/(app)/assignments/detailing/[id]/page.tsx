@@ -247,9 +247,14 @@ export default function DetailingFormPage() {
     !isReadyReturn &&
     (visitStarted != null ? !visitStarted : !attendedBy);
   // Start is gated on the CCE's replacement Yes/No decision — the server
-  // rejects Start (409) until replacement_decision is NEEDED or NONE.
+  // rejects Start (409) until replacement_decision is NEEDED/NONE. An
+  // assigned replacement vehicle IS the decision (the assign flow clears
+  // the decision field once a plate is picked).
   const replDecisionPending =
-    notStarted && replacementDecision !== 'NEEDED' && replacementDecision !== 'NONE';
+    notStarted &&
+    replacementDecision !== 'NEEDED' &&
+    replacementDecision !== 'NONE' &&
+    form.replacementVehicle.trim() === '';
   // Fields lock until Start Job is pressed (photo attachments stay allowed);
   // completed jobs stay read-only throughout.
   const fieldsLocked = isCompleted || notStarted;
