@@ -220,6 +220,7 @@ function mapJobRow(r: Record<string, unknown>): Record<string, unknown> {
 interface WorkshopFailureJson {
   ccr?: string;
   at: string;
+  reason?: string;
 }
 
 interface WorkshopScopePairJson {
@@ -256,7 +257,8 @@ function parseFailures(rec: Record<string, unknown>): WorkshopFailureJson[] {
       const at = String(fr.at ?? '').trim().slice(0, 40);
       if (!at || Number.isNaN(new Date(at).getTime())) continue;
       const ccr = String(fr.ccr ?? '').trim().slice(0, 100);
-      out.push({ ...(ccr ? { ccr } : {}), at });
+      const reason = String(fr.reason ?? '').trim().slice(0, 400);
+      out.push({ ...(ccr ? { ccr } : {}), at, ...(reason ? { reason } : {}) });
     }
     return out;
   }

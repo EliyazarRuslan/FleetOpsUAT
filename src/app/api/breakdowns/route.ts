@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { db } from '@/server/db';
-import { getReadPool } from '@/lib/db';
+import { getReadPool, sql } from '@/lib/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { pushBreakdownNew } from '@/server/events';
 import { recordGeocodedPing } from '@/server/geocode';
@@ -70,6 +70,47 @@ export async function GET(request: NextRequest) {
       },
     });
 
+    // Source detailing jobs for accident cases replicated from a FAILED
+    // workshop visit — Recoveries renders them read-only with an editable
+    // Workshop & Job Scope.
+    const sourceIds = [...new Set(cases.flatMap((c) => (c.sourceDetailingJobId ? [c.sourceDetailingJobId] : [])))];
+    const sourceJobs = new Map<string, Record<string, unknown>>();
+    if (sourceIds.length > 0) {
+      const pool = await getReadPool();
+      const req = pool.request();
+      const params = sourceIds.map((id, i) => {
+        req.input(`sj${i}`, sql.NVarChar(100), id);
+        return `@sj${i}`;
+      });
+      const result = await req.query(`
+        SELECT id, detail_id, job_type, vehicle_number, vehicle_model, address,
+               username, contact_number, company, job_pic, job_time,
+               replacement_vehicle, replacement_vehicle_model, remarks,
+               workshop_scopes, status
+        FROM fc_detailing_jobs WHERE id IN (${params.join(', ')})
+      `);
+      for (const r of result.recordset as Record<string, unknown>[]) {
+        sourceJobs.set(r.id as string, {
+          id: r.id,
+          detailId: r.detail_id,
+          jobType: r.job_type,
+          vehicleNumber: r.vehicle_number,
+          vehicleModel: r.vehicle_model,
+          address: r.address,
+          customerName: r.username,
+          contactNumber: r.contact_number,
+          company: r.company,
+          jobPic: r.job_pic,
+          jobTime: r.job_time,
+          replacementVehicle: r.replacement_vehicle,
+          replacementVehicleModel: r.replacement_vehicle_model,
+          remarks: r.remarks,
+          workshopScopes: typeof r.workshop_scopes === 'string' ? r.workshop_scopes : null,
+          status: r.status,
+        });
+      }
+    }
+
     // Compute time since reported + flatten mobile photos / latest mobile report.
     const now = Date.now();
     const data = cases.map((c) => {
@@ -80,6 +121,9 @@ export async function GET(request: NextRequest) {
       const latest = breakdownReports[0];
       return {
         ...rest,
+        sourceJob: c.sourceDetailingJobId
+          ? sourceJobs.get(c.sourceDetailingJobId) ?? null
+          : null,
         minutesSinceReport: Math.floor((now - c.reportedAt.getTime()) / 60_000),
         mobilePhotos,
         mobileReport: latest

@@ -8,13 +8,17 @@ interface ReasonDialogProps {
   confirmLabel: string;
   /** Danger = red confirm (cancel scope / failed); default gold. */
   tone?: 'danger' | 'primary';
+  /** Optional second confirm action (e.g. "Accident?") — same required
+   *  reason, different follow-through. */
+  secondaryLabel?: string;
+  onSecondary?: (reason: string) => void;
   onConfirm: (reason: string) => void;
   onCancel: () => void;
 }
 
 /** Confirm popup that requires a reason before a sensitive job action
  *  (cancel scope / reassign CCR / mark failed) goes through. */
-export default function ReasonDialog({ title, message, confirmLabel, tone = 'primary', onConfirm, onCancel }: ReasonDialogProps) {
+export default function ReasonDialog({ title, message, confirmLabel, tone = 'primary', secondaryLabel, onSecondary, onConfirm, onCancel }: ReasonDialogProps) {
   const [reason, setReason] = useState('');
   const backdropRef = useRef<HTMLDivElement>(null);
   const ready = reason.trim().length >= 3;
@@ -53,6 +57,17 @@ export default function ReasonDialog({ title, message, confirmLabel, tone = 'pri
           >
             Cancel
           </button>
+          {secondaryLabel && onSecondary && (
+            <button
+              type="button"
+              disabled={!ready}
+              onClick={() => onSecondary(reason.trim())}
+              title="Mark FAILED and replicate this job into Recoveries as an accident case"
+              className="interactive rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-600 disabled:opacity-50"
+            >
+              {secondaryLabel}
+            </button>
+          )}
           <button
             type="button"
             disabled={!ready}

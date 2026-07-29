@@ -45,6 +45,7 @@ const MAX_PAIRS = 10;
  * workshop_scopes JSON on commit (the API mirrors the legacy single-value
  * columns for the table/exports).
  */
+// react-doctor-disable-next-line react-doctor/no-giant-component -- one cohesive controlled row-list: every row action (commit/fail/reassign/RTR/accident) mutates the same rows state + pending dialog; splitting forces 10+ callback props through a row component with no independent state
 export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, legacyScope, onSave, onSendJob, onReadyToReturn, assignBlockedReason }: Props) {
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft seeded once from props; server state refreshes remount via key
   const [rows, setRows] = useState<WorkshopScopePair[]>(() => {
@@ -79,7 +80,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
       removeRow(pending.index);
     } else if (pending.type === 'fail') {
       logAction('MARKED_FAILED', reason, `${pairText}${r.ccr?.trim() ? ` (CCR: ${r.ccr.trim()})` : ''}`);
-      toggleUnsuccessful(pending.index);
+      toggleUnsuccessful(pending.index, reason);
     } else {
       logAction('CCR_REASSIGNED', reason, `${pairText} — from ${r.ccr?.trim() ?? '—'}`);
       onSendJob?.(r, pending.index);
@@ -87,8 +88,38 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
     setPending(null);
   };
 
+  /** FAILED because of an ACCIDENT — mark the visit failed as usual, then
+   *  replicate the job into Recoveries as an accident case (best-effort;
+   *  the failure itself never rolls back if the replication errors). */
+  const handleConfirmAccident = (reason: string) => {
+    if (!pending || pending.type !== 'fail') return;
+    const r = rows[pending.index];
+    if (!r) { setPending(null); return; }
+    const pairText = [r.workshop.trim(), r.scope.trim()].filter(Boolean).join(' · ');
+    logAction('MARKED_FAILED', `[ACCIDENT] ${reason}`, `${pairText}${r.ccr?.trim() ? ` (CCR: ${r.ccr.trim()})` : ''}`);
+    toggleUnsuccessful(pending.index, reason);
+    void fetch('/api/detailing/failed-accident', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jobId, reason, workshop: r.workshop, scope: r.scope }),
+    }).then(async (res) => {
+      if (!res.ok) {
+        console.error('[WorkshopScopeEditor] accident replication failed:', res.status);
+        return;
+      }
+      const json = await res.json().catch(() => ({}));
+      if (!json.success) {
+        console.error('[WorkshopScopeEditor] accident replication failed:', json.error);
+      }
+    }).catch((err) => console.error('[WorkshopScopeEditor] accident replication failed:', err));
+    setPending(null);
+  };
+
   const commit = (next: WorkshopScopePair[]) => {
-    // Single pass: drop empty rows, strip empty/false optional keys.
+    // Single pass: drop empty rows, strip empty/false optional keys. The
+    // per-visit stamps (startedAt/dispatchedAt/completedAt/photos) are
+    // mobile/assign-written — always carried through so a text edit never
+    // wipes them.
     const clean = next.flatMap((r) => {
       if (!r.workshop.trim() && !r.scope.trim()) return [];
       const out: WorkshopScopePair = { workshop: r.workshop, scope: r.scope };
@@ -97,6 +128,11 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
       if (r.unsuccessful) out.unsuccessful = true;
       if (r.completed) out.completed = true;
       if (r.failures?.length) out.failures = r.failures;
+      if (r.startedAt) out.startedAt = r.startedAt;
+      if (r.startedBy) out.startedBy = r.startedBy;
+      if (r.dispatchedAt) out.dispatchedAt = r.dispatchedAt;
+      if (r.completedAt) out.completedAt = r.completedAt;
+      if (r.photos?.length) out.photos = r.photos;
       return [out];
     });
     onSave(jobId, 'workshopScopes', JSON.stringify(clean));
@@ -107,26 +143,41 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
    *  append-only `failures` log and frees the live assignment so a new CCR can
    *  be assigned; unticking only clears the current-state flag — the failures
    *  log (the Failed History record) is left untouched. */
-  const toggleUnsuccessful = (i: number) => {
+  const toggleUnsuccessful = (i: number, reason?: string) => {
     const next = rows.map((r, idx) => {
       if (idx !== i) return r;
+      // Visit stamps + photos survive both tick and untick — commit() strips
+      // empty keys, so carrying them here keeps the record intact.
+      const stamps: Partial<WorkshopScopePair> = {
+        ...(r.startedAt ? { startedAt: r.startedAt } : {}),
+        ...(r.startedBy ? { startedBy: r.startedBy } : {}),
+        ...(r.dispatchedAt ? { dispatchedAt: r.dispatchedAt } : {}),
+        ...(r.completedAt ? { completedAt: r.completedAt } : {}),
+        ...(r.photos?.length ? { photos: r.photos } : {}),
+      };
       if (r.unsuccessful) {
         // Untick — remove only the current-state flag; history stays. The live
         // assignment (ccr + its email identity) is preserved.
-        const cleared: WorkshopScopePair = { workshop: r.workshop, scope: r.scope };
+        const cleared: WorkshopScopePair = { workshop: r.workshop, scope: r.scope, ...stamps };
         if (r.ccr?.trim()) cleared.ccr = r.ccr;
         if (r.ccrEmail?.trim()) cleared.ccrEmail = r.ccrEmail;
         if (r.completed) cleared.completed = true;
         if (r.failures?.length) cleared.failures = r.failures;
         return cleared;
       }
-      // Tick — append the failure record and free the live assignment.
-      const entry = { ...(r.ccr?.trim() ? { ccr: r.ccr.trim() } : {}), at: new Date().toISOString() };
+      // Tick — append the failure record (with the required reason) and free
+      // the live assignment.
+      const entry = {
+        ...(r.ccr?.trim() ? { ccr: r.ccr.trim() } : {}),
+        at: new Date().toISOString(),
+        ...(reason?.trim() ? { reason: reason.trim().slice(0, 400) } : {}),
+      };
       const failed: WorkshopScopePair = {
         workshop: r.workshop,
         scope: r.scope,
         unsuccessful: true,
         failures: [...(r.failures ?? []), entry],
+        ...stamps,
       };
       if (r.completed) failed.completed = true;
       return failed;
@@ -338,6 +389,8 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
           message={PENDING_COPY[pending.type].message}
           confirmLabel={PENDING_COPY[pending.type].confirmLabel}
           tone={PENDING_COPY[pending.type].tone}
+          secondaryLabel={pending.type === 'fail' ? 'Accident?' : undefined}
+          onSecondary={pending.type === 'fail' ? handleConfirmAccident : undefined}
           onConfirm={handleConfirm}
           onCancel={() => setPending(null)}
         />

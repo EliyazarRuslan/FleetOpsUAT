@@ -15,6 +15,8 @@ import SendToBreakdownRunnerModal from '@/components/recoveries/SendToBreakdownR
 import SrtFormModal from '@/components/recoveries/SrtFormModal';
 import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
 import ScopeProgress from '@/components/command-center/ScopeProgress';
+import WorkshopScopeEditor from '@/app/(dashboard)/command-center/_components/WorkshopScopeEditor';
+import { workshopScopesKey } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 
 interface BreakdownCase {
   id: string;
@@ -56,6 +58,118 @@ interface BreakdownCase {
     jobType: string;
     submittedAt: string;
   } | null;
+  /** Source detailing job for accident cases replicated from a FAILED
+   *  workshop visit — rendered read-only with an editable Workshop & Job
+   *  Scope. */
+  sourceJob?: SourceJob | null;
+}
+
+interface SourceJob {
+  id: string;
+  detailId: string | null;
+  jobType: string | null;
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+  address: string | null;
+  customerName: string | null;
+  contactNumber: string | null;
+  company: string | null;
+  jobPic: string | null;
+  jobTime: string | null;
+  replacementVehicle: string | null;
+  replacementVehicleModel: string | null;
+  remarks: string | null;
+  workshopScopes: string | null;
+  status: string | null;
+}
+
+/** Read-only field for the replicated job panel. */
+function ReadField({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div>
+      <p className="label-th">{label}</p>
+      <p className="mt-0.5 min-h-[20px] text-xs text-neutral-700">{value?.trim() || '—'}</p>
+    </div>
+  );
+}
+
+/**
+ * Job Details panel for an accident case replicated from a FAILED detailing
+ * visit — mirrors the planner's expanded job card: every field read-only,
+ * only Workshop & Job Scope editable (writes back to the SOURCE detailing
+ * job so the planner and mobile stay in sync).
+ */
+function SourceJobPanel({ job, onScopesSaved }: { job: SourceJob; onScopesSaved: () => void }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const bodyId = `source-job-${job.id}`;
+  return (
+    <div className="mt-3 rounded-lg border border-neutral-200 overflow-hidden">
+      <div className={`bg-neutral-50 px-4 py-2 ${collapsed ? '' : 'border-b border-neutral-200'}`}>
+        <button
+          type="button"
+          onClick={() => setCollapsed((v) => !v)}
+          aria-expanded={!collapsed}
+          aria-controls={bodyId}
+          className="interactive flex min-w-0 items-center gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
+        >
+          <svg className={`size-3 shrink-0 text-neutral-400 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+          <h4 className="text-xs font-semibold text-charcoal">Job Details</h4>
+          {job.detailId && (
+            <span className="font-mono text-[11px] font-semibold tracking-wider text-neutral-500">· {job.detailId}</span>
+          )}
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-label text-amber-800">
+            Replicated from planner
+          </span>
+        </button>
+      </div>
+      {!collapsed && (
+        <div id={bodyId} className="px-4 py-3">
+          <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ReadField label="Job Type" value={job.jobType} />
+            <ReadField label="Customer Name" value={job.customerName} />
+            <ReadField label="Customer Contact" value={job.contactNumber} />
+            <ReadField label="Company" value={job.company} />
+            <ReadField label="Vehicle Model" value={job.vehicleModel} />
+            <ReadField label="Job Time" value={job.jobTime} />
+            <ReadField label="CCE" value={job.jobPic} />
+            <ReadField label="Repl. Vehicle" value={job.replacementVehicle} />
+            <ReadField label="Repl. Model" value={job.replacementVehicleModel} />
+            <div className="sm:col-span-2 lg:col-span-3">
+              <ReadField label="Address" value={job.address} />
+            </div>
+            <div className="sm:col-span-2 lg:col-span-3">
+              <ReadField label="Remarks" value={job.remarks} />
+            </div>
+          </div>
+          <div className="mt-3">
+            <p className="label-th mb-1.5">Workshop &amp; Job Scope</p>
+            <WorkshopScopeEditor
+              key={`${job.id}-${workshopScopesKey(job.workshopScopes)}`}
+              jobId={job.id}
+              pairs={job.workshopScopes}
+              legacyWorkshop=""
+              legacyScope=""
+              onSave={async (id, key, value) => {
+                try {
+                  const res = await fetch('/api/detailing', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id, [key]: value }),
+                  });
+                  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                  onScopesSaved();
+                } catch (err) {
+                  console.error('[recoveries] workshop scope save failed:', err);
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** CCR/SRT Progress — collapsible runner-link + mobile-dispatch feed for a
@@ -402,6 +516,15 @@ export default function RecoveriesPage() {
                     <p className="mt-0.5 text-xs text-neutral-500">Remarks: {c.mobileReport.remarks}</p>
                   )}
                 </div>
+              )}
+
+              {/* Replicated-from-planner accident case — source job details,
+                  read-only except Workshop & Job Scope. */}
+              {c.sourceJob && (
+                <SourceJobPanel
+                  job={c.sourceJob}
+                  onScopesSaved={() => queryClient.invalidateQueries({ queryKey: ['breakdowns'] })}
+                />
               )}
 
               {/* CCR/SRT Progress — runner links + mobile dispatches for this
