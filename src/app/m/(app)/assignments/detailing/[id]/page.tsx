@@ -10,7 +10,8 @@ import { enqueue } from '@/lib/offline/queue';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import type { AssignmentCard, DetailingCard, MobileWorkshopPair } from '@/lib/mobile/types';
 import { JOB_TYPE_OPTIONS } from './_components/constants';
-import type { FormState } from './_components/types';
+import type { FormState, VehicleExpenseRow } from './_components/types';
+import VehicleExpensesSection from './_components/VehicleExpensesSection';
 import JobSection from './_components/JobSection';
 import VehicleSection from './_components/VehicleSection';
 import ReplacementActionsSection, {
@@ -77,6 +78,32 @@ function hydrateDraft(draft: Record<string, unknown> | null | undefined): Partia
     });
     out.purposeOfDetail = cleaned.length > 0 ? cleaned : [''];
   }
+  // Vehicle expenses are serialized as a JSON string in the draft (the save
+  // schema only allows primitive values). Validate each row's shape.
+  if (typeof draft.expensesJson === 'string') {
+    try {
+      const parsed = JSON.parse(draft.expensesJson);
+      if (Array.isArray(parsed)) {
+        out.expenses = parsed.flatMap((r): VehicleExpenseRow[] => {
+          if (typeof r !== 'object' || r === null) return [];
+          const rec = r as Record<string, unknown>;
+          const billable = rec.billable === 'YES' || rec.billable === 'NO' ? rec.billable : '';
+          const ccrClaim = rec.ccrClaim === 'YES' || rec.ccrClaim === 'NO' ? rec.ccrClaim : '';
+          return [{
+            type: typeof rec.type === 'string' ? rec.type : '',
+            amount: typeof rec.amount === 'string' ? rec.amount : '',
+            billable,
+            ccrClaim,
+            photoUrls: Array.isArray(rec.photoUrls)
+              ? (rec.photoUrls as unknown[]).filter((u): u is string => typeof u === 'string')
+              : [],
+          }];
+        });
+      }
+    } catch {
+      // Corrupt draft JSON — start with no expense rows.
+    }
+  }
   return out;
 }
 
@@ -122,6 +149,7 @@ const EMPTY_FORM: FormState = {
   claim25: false,
   claim40: false,
   totalTripAllowance: '',
+  expenses: [],
   remarks: '',
 };
 
@@ -138,6 +166,10 @@ export default function DetailingFormPage() {
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
+  // Receipt photos picked per expense row (parallel to form.expenses) —
+  // blobs can't live in FormState (the draft must stay JSON-serializable).
+  const [expensePhotos, setExpensePhotos] = useState<PickedPhoto[][]>([]);
+  const [expenseErrors, setExpenseErrors] = useState<(string | null)[]>([]);
   const [prefillLoading, setPrefillLoading] = useState(true);
   const [prefillError, setPrefillError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -267,6 +299,7 @@ export default function DetailingFormPage() {
       setAnyPairOutstanding(card.anyPairOutstanding ?? false);
       setReopenStatus(card.reopenStatus ?? null);
       const detailNo = card.detailNo ?? card.jobRef ?? '';
+      const draftPatch = hydrateDraft(card.draft);
       setForm((prev) => ({
         ...prev,
         detailingJobId: card.id,
@@ -289,11 +322,14 @@ export default function DetailingFormPage() {
         detailDate: card.detailDate ? card.detailDate.slice(0, 10) : todayIso(),
         // A saved mid-job draft restores the exact form state — it wins over
         // the job-card values for every field it carries.
-        ...hydrateDraft(card.draft),
+        ...draftPatch,
         // Detail No. is the CRSVC running number from the dispatch/job ref.
         // Keep it stable even if an older draft had a blank manual value.
         detailNo,
       }));
+      // Parallel per-row receipt picker state must match the restored rows.
+      setExpensePhotos((draftPatch.expenses ?? []).map(() => []));
+      setExpenseErrors((draftPatch.expenses ?? []).map(() => null));
       setSavedPhotoUrls(card.photoUrls ?? []);
       setAttendedBy(card.attendedBy ?? null);
       setReplacementCustody(card.replacementCustody ?? 'NONE');
@@ -374,6 +410,89 @@ export default function DetailingFormPage() {
   const canAddJobType =
     form.purposeOfDetail.length < JOB_TYPE_OPTIONS.length &&
     form.purposeOfDetail.every((v) => v !== '');
+
+  // ── Vehicle expense rows ──────────────────────────────────────────────────
+
+  function setExpenseRow(index: number, patch: Partial<VehicleExpenseRow>) {
+    setForm((prev) => ({
+      ...prev,
+      expenses: prev.expenses.map((r, i) => (i === index ? { ...r, ...patch } : r)),
+    }));
+    setExpenseErrors((prev) => prev.map((e, i) => (i === index ? null : e)));
+  }
+
+  function addExpenseRow() {
+    setForm((prev) => ({
+      ...prev,
+      expenses: [...prev.expenses, { type: '', amount: '', billable: '', ccrClaim: '', photoUrls: [] }],
+    }));
+    setExpensePhotos((prev) => [...prev, []]);
+    setExpenseErrors((prev) => [...prev, null]);
+  }
+
+  function removeExpenseRow(index: number) {
+    setForm((prev) => ({
+      ...prev,
+      expenses: prev.expenses.filter((_, i) => i !== index),
+    }));
+    setExpensePhotos((prev) => prev.filter((_, i) => i !== index));
+    setExpenseErrors((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function setExpenseRowPhotos(index: number, picked: PickedPhoto[]) {
+    setExpensePhotos((prev) => {
+      const next = [...prev];
+      while (next.length <= index) next.push([]);
+      next[index] = picked;
+      return next;
+    });
+    setExpenseErrors((prev) => prev.map((e, i) => (i === index ? null : e)));
+  }
+
+  /** A row the user hasn't touched at all — ignored on save/submit. */
+  function isEmptyExpense(r: VehicleExpenseRow, index: number): boolean {
+    return (
+      !r.type && !r.amount.trim() && r.billable === '' && r.ccrClaim === '' &&
+      r.photoUrls.length === 0 && (expensePhotos[index]?.length ?? 0) === 0
+    );
+  }
+
+  /** Validate filled expense rows — Type/Amount/Billable/CCR Claim required;
+   *  a billable expense needs at least one receipt photo. */
+  function validateExpenses(): boolean {
+    const errors = form.expenses.map((r, i) => {
+      if (isEmptyExpense(r, i)) return null;
+      if (!r.type) return 'Select the expense type.';
+      const amount = Number.parseFloat(r.amount);
+      if (!Number.isFinite(amount) || amount <= 0) return 'Enter the amount.';
+      if (r.billable === '') return 'Choose whether this is billable to the customer.';
+      if (r.ccrClaim === '') return 'Choose whether this is a CCR claim.';
+      if (r.billable === 'YES' && r.photoUrls.length === 0 && (expensePhotos[i]?.length ?? 0) === 0) {
+        return 'Attach a receipt photo for a billable expense.';
+      }
+      return null;
+    });
+    setExpenseErrors(errors);
+    return errors.every((e) => e === null);
+  }
+
+  /** Upload each row's pending receipt photos and fold the URLs into the row.
+   *  Returns the updated rows (also written into form state). */
+  async function uploadExpensePhotos(token: string): Promise<VehicleExpenseRow[]> {
+    const updated = await Promise.all(
+      form.expenses.map(async (row, i) => {
+        const picked = expensePhotos[i] ?? [];
+        if (picked.length === 0) return row;
+        const urls = await uploadDetailingPhotos(picked, token);
+        return urls.length > 0
+          ? { ...row, photoUrls: [...new Set([...row.photoUrls, ...urls])] }
+          : row;
+      }),
+    );
+    setForm((prev) => ({ ...prev, expenses: updated }));
+    setExpensePhotos(updated.map(() => []));
+    return updated;
+  }
 
   // ── Validation ────────────────────────────────────────────────────────────
 
@@ -515,6 +634,10 @@ export default function DetailingFormPage() {
         photoUrls = await uploadDetailingPhotos(photos, token);
       }
 
+      // Upload per-expense receipt photos and fold their URLs into the rows
+      // so the draft (and later restore) carries them.
+      const expenseRows = token ? await uploadExpensePhotos(token) : form.expenses;
+
       // Sync planner-visible fields to their job columns + persist the FULL
       // form state as a draft so reopening the job restores everything.
       const purposeOfDetailCsv = Array.from(
@@ -529,6 +652,10 @@ export default function DetailingFormPage() {
       const draftFields: Record<string, unknown> = { ...form };
       delete draftFields.detailingJobId;
       delete draftFields.dispatchId;
+      // Expense rows are objects — the draft schema only allows primitives,
+      // so serialize them as a JSON string (hydrateDraft parses it back).
+      delete draftFields.expenses;
+      draftFields.expensesJson = JSON.stringify(expenseRows);
       const savePayload = {
         remarks: form.remarks,
         purposeOfDetail: purposeOfDetailCsv,
@@ -601,6 +728,10 @@ export default function DetailingFormPage() {
       setSubmitError('At least one photo is required before submitting the job.');
       return;
     }
+    if (!validateExpenses()) {
+      setSubmitError('Complete the vehicle expense rows before submitting.');
+      return;
+    }
 
     setSubmitError('');
     setSubmitting(true);
@@ -613,6 +744,24 @@ export default function DetailingFormPage() {
       if (photos.length > 0 && token) {
         photoUrls = await uploadDetailingPhotos(photos, token);
       }
+
+      // Upload per-expense receipts and build the expenses payload —
+      // untouched blank rows are dropped.
+      const expenseRows = token ? await uploadExpensePhotos(token) : form.expenses;
+      const vehicleExpenses = expenseRows.flatMap((r) => {
+        const amount = Number.parseFloat(r.amount);
+        const isEmpty =
+          !r.type && !r.amount.trim() && r.billable === '' && r.ccrClaim === '' &&
+          r.photoUrls.length === 0;
+        if (isEmpty || !r.type || !Number.isFinite(amount)) return [];
+        return [{
+          type: r.type,
+          amount,
+          billableToCustomer: r.billable === 'YES',
+          ccrClaim: r.ccrClaim === 'YES',
+          photoUrls: r.photoUrls,
+        }];
+      });
 
       // Build majorJobClaim CSV.
       const claimParts: string[] = [];
@@ -662,6 +811,7 @@ export default function DetailingFormPage() {
         totalTripAllowance: Number.isFinite(totalTripAllowance) ? totalTripAllowance : undefined,
         remarks: form.remarks || undefined,
         photoUrls: photoUrls.length > 0 ? photoUrls : undefined,
+        vehicleExpenses: vehicleExpenses.length > 0 ? vehicleExpenses : undefined,
       };
 
       // Offline: queue the report (clientReportId dedupes server-side; photos
@@ -826,6 +976,18 @@ export default function DetailingFormPage() {
           <ScheduleSection form={form} set={set} locked={fieldsLocked} />
 
           <ClaimAllowanceSection form={form} set={set} locked={fieldsLocked} />
+
+          <VehicleExpensesSection
+            rows={form.expenses}
+            pickedPhotos={expensePhotos}
+            onRowChange={setExpenseRow}
+            onRowPhotosChange={setExpenseRowPhotos}
+            onAddRow={addExpenseRow}
+            onRemoveRow={removeExpenseRow}
+            locked={fieldsLocked}
+            busy={submitting || saving}
+            errors={expenseErrors}
+          />
 
           <NotesSection form={form} set={set} locked={fieldsLocked} />
 

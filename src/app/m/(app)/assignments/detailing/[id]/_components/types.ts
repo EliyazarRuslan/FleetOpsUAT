@@ -2,6 +2,18 @@
 // Shared by the page (owns the state) and its presentational section
 // components (read values, write via `set`).
 
+/** One CCR-declared vehicle expense row (Jotform "Vehicle Expense" columns:
+ *  Type, Amount, Billable to Customer, CCR Claim + receipt photos). */
+export interface VehicleExpenseRow {
+  type: string;
+  /** Decimal string, SGD (money convention: 2dp, never cents). */
+  amount: string;
+  billable: '' | 'YES' | 'NO';
+  ccrClaim: '' | 'YES' | 'NO';
+  /** Uploaded receipt photo URLs (/uploads/ paths). */
+  photoUrls: string[];
+}
+
 export interface FormState {
   // Linkage
   detailingJobId: string;
@@ -34,6 +46,9 @@ export interface FormState {
   claim25: boolean;
   claim40: boolean;
   totalTripAllowance: string;
+  /** Vehicle expenses (Petrol / EV Charging / ERP / Car Park / Car Wash /
+   *  Taxi/Grab) — serialized into the draft as JSON. */
+  expenses: VehicleExpenseRow[];
   // Notes
   remarks: string;
 }
