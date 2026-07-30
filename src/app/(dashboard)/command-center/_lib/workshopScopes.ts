@@ -15,6 +15,12 @@ export interface WorkshopFailure {
 export interface WorkshopScopePair {
   workshop: string;
   scope: string;
+  /** Stable visit number for this pair (1-based) — the NN in the mobile job
+   *  number `{jobRef}-NN`. Persisted so it survives the assign write-back
+   *  moving the dispatched pair to the top of the array: without it the
+   *  numbering was derived from array position and a late-added visit (e.g.
+   *  the Ready-To-Return leg) reset to -01. Assigned by {@link withPairSeqs}. */
+  seq?: number;
   /** Assigned CCR/SRT name once this workshop visit has been dispatched. */
   ccr?: string;
   /** Assigned CCR/SRT email — the stable identity key for pair↔mobile-user
@@ -46,6 +52,11 @@ export interface WorkshopScopePair {
   /** When the CCR marked this visit done (ISO) — stamped by Completed Job /
    *  report submit. */
   completedAt?: string;
+  /** CCR handed the vehicle back on this visit (ISO) — mobile Return button,
+   *  only reachable once the job is Ready To Return. */
+  returnedAt?: string;
+  /** Who returned the vehicle. */
+  returnedBy?: string;
   /** Photos captured on THIS visit (/uploads/ paths) — later visits see
    *  earlier visits' photos read-only on mobile. */
   photos?: string[];
@@ -86,6 +97,8 @@ function toPair(p: Record<string, unknown>): WorkshopScopePair {
     workshop: String(p?.workshop ?? ''),
     scope: String(p?.scope ?? ''),
   };
+  const seq = Number(p?.seq);
+  if (Number.isInteger(seq) && seq > 0) out.seq = seq;
   if (p?.ccr) out.ccr = String(p.ccr);
   if (p?.ccrEmail) out.ccrEmail = String(p.ccrEmail);
   if (p?.unsuccessful) out.unsuccessful = true;
@@ -96,6 +109,8 @@ function toPair(p: Record<string, unknown>): WorkshopScopePair {
   if (p?.collectedAt) out.collectedAt = String(p.collectedAt);
   if (p?.collectedBy) out.collectedBy = String(p.collectedBy);
   if (p?.completedAt) out.completedAt = String(p.completedAt);
+  if (p?.returnedAt) out.returnedAt = String(p.returnedAt);
+  if (p?.returnedBy) out.returnedBy = String(p.returnedBy);
   if (Array.isArray(p?.photos)) {
     const photos = (p.photos as unknown[]).filter((u): u is string => typeof u === 'string');
     if (photos.length) out.photos = photos;
@@ -127,6 +142,42 @@ export function normalizeWorkshopScopes(
     }
   }
   return [];
+}
+
+/** Highest visit number ever used on the job — the seed for the next pair.
+ *  Counts persisted `seq` values only; pairs without one are positional
+ *  legacy rows that {@link withPairSeqs} numbers from their index. */
+function highestSeq(pairs: readonly { seq?: number }[]): number {
+  let max = 0;
+  for (const p of pairs) {
+    if (Number.isInteger(p.seq) && (p.seq as number) > max) max = p.seq as number;
+  }
+  return max;
+}
+
+/**
+ * Give every pair a stable visit number.
+ *
+ * A pair keeps its persisted `seq`; pairs without one (legacy rows, or a row
+ * the CCE just added) are numbered from `max(existing seq) + 1` upward in
+ * array order — so a job whose pairs never carried a seq still numbers
+ * 1…n by position, exactly as the old index-based numbering did.
+ *
+ * The numbering MUST NOT come from array position: the assign-to-CCR
+ * write-back moves the dispatched pair to the front of the array, which used
+ * to renumber a late visit (the Ready-To-Return leg) back to -01.
+ */
+export function withPairSeqs<T extends { seq?: number }>(
+  pairs: readonly T[],
+): (T & { seq: number })[] {
+  let next = highestSeq(pairs) + 1;
+  const taken = new Set<number>();
+  return pairs.map((p) => {
+    const keep = Number.isInteger(p.seq) && (p.seq as number) > 0 && !taken.has(p.seq as number);
+    const seq = keep ? (p.seq as number) : next++;
+    taken.add(seq);
+    return { ...p, seq };
+  });
 }
 
 /** Per-photo caption info for the Attachment grid — which visit (scope) a

@@ -5,7 +5,10 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { isOpenRentalDetailingJob } from '@/lib/openRental';
 import { getVehiclesWithClosedOpenRentalHandoff } from '@/server/closeRental';
-import { normalizeWorkshopScopes } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import {
+  normalizeWorkshopScopes,
+  withPairSeqs,
+} from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import type { MobileWorkshopPair } from '@/lib/mobile/types';
 
 /**
@@ -100,8 +103,9 @@ interface DetailingCard {
    *  mobile user's name). Null when no pair names them — card falls back to
    *  the full job scope. */
   assignedScope: string | null;
-  /** 1-based row position of this CCR's current pair in the planner's
-   *  Workshop & Job Scope list (-01…-10) — mobile mirrors the web row number. */
+  /** Stable visit number of this CCR's current pair (-01…-10) — persisted on
+   *  the pair, so it continues across the job's lifetime instead of tracking
+   *  the pair's (re-orderable) position in the array. */
   assignedPairSeq: number | null;
   /** Per-CCR job number: `{jobRef|detailNo}-NN` (NN = assignedPairSeq).
    *  Filled after jobRef enrichment. */
@@ -124,6 +128,9 @@ interface DetailingCard {
   /** Whether the caller's CURRENT visit has had Collected pressed. Null when
    *  the caller has no outstanding pair. */
   visitCollected: boolean | null;
+  /** Whether the caller's CURRENT visit has had Return pressed (vehicle handed
+   *  back). Null when the caller has no outstanding pair. */
+  visitReturned: boolean | null;
 }
 
 type AssignmentCard = BreakdownCard | DetailingCard;
@@ -224,9 +231,11 @@ function mapDetailingRow(
       ? meEmail !== '' && pe === meEmail
       : meName !== '' && (p.ccr ?? '').trim().toLowerCase() === meName;
   };
-  // Suffix (-01…-10) = the pair's 1-based ROW POSITION in the planner's
-  // Workshop & Job Scope list — mobile and web always show the same number.
-  const withSeq = pairs.map((p, idx) => ({ ...p, seq: idx + 1 }));
+  // Suffix (-01…-10) = the pair's STABLE visit number, persisted on the pair.
+  // Not the array position: dispatching a pair moves it to the front of the
+  // array, which used to renumber a late visit (the Ready-To-Return leg) back
+  // to -01. Pairs with no stored seq are numbered from their position.
+  const withSeq = withPairSeqs(pairs);
   const mine = withSeq.filter(pairIsMine);
   const mineCompleted = mine.filter((p) => p.completed === true);
   const mineOutstanding = mine.filter(
@@ -253,6 +262,7 @@ function mapDetailingRow(
       mine: pairIsMine(p),
       started: Boolean(p.startedAt),
       collected: Boolean(p.collectedAt),
+      returned: Boolean(p.returnedAt),
       photos: p.photos ?? [],
     }];
   });
@@ -334,6 +344,8 @@ function mapDetailingRow(
       mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].startedAt) : null,
     visitCollected:
       mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].collectedAt) : null,
+    visitReturned:
+      mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].returnedAt) : null,
   };
 }
 

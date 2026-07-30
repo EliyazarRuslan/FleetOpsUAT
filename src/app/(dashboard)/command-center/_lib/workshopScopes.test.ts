@@ -1,0 +1,85 @@
+import { describe, it, expect } from 'vitest';
+import {
+  normalizeWorkshopScopes,
+  withPairSeqs,
+  type WorkshopScopePair,
+} from './workshopScopes';
+
+const pair = (over: Partial<WorkshopScopePair> = {}): WorkshopScopePair => ({
+  workshop: 'GBS',
+  scope: 'Servicing',
+  ...over,
+});
+
+describe('withPairSeqs', () => {
+  it('numbers legacy pairs (no seq) 1..n by position', () => {
+    const out = withPairSeqs([pair(), pair({ scope: 'Polishing' }), pair({ scope: 'Wash' })]);
+    expect(out.map((p) => p.seq)).toEqual([1, 2, 3]);
+  });
+
+  it('keeps a persisted seq regardless of array position', () => {
+    const out = withPairSeqs([pair({ scope: 'Wash', seq: 3 }), pair({ seq: 1 }), pair({ seq: 2 })]);
+    expect(out.map((p) => p.seq)).toEqual([3, 1, 2]);
+  });
+
+  it('numbers a newly added pair from max(seq) + 1', () => {
+    const out = withPairSeqs([pair({ seq: 1 }), pair({ seq: 2 }), pair({ scope: 'Returning of Vehicle' })]);
+    expect(out[2].seq).toBe(3);
+  });
+
+  // Regression — the Ready-To-Return reset. The RTR click appends the
+  // "Returning of Vehicle" leg, then assigning it to a CCR moves that pair to
+  // the FRONT of the array (command-center page.tsx onAssigned). Position-based
+  // numbering showed the third visit as -01; the persisted seq keeps it at -03.
+  it('keeps the RTR return leg at its own visit number after the assign reorder', () => {
+    const afterRtr = withPairSeqs([
+      pair({ seq: 1, completed: true }),
+      pair({ seq: 2, scope: 'Polishing', completed: true }),
+      pair({ scope: 'Returning of Vehicle' }),
+    ]);
+    const [returnLeg] = afterRtr.splice(2, 1);
+    const afterDispatch = withPairSeqs([{ ...returnLeg, ccr: 'Runner A' }, ...afterRtr]);
+
+    expect(afterDispatch[0].scope).toBe('Returning of Vehicle');
+    expect(afterDispatch[0].seq).toBe(3);
+    expect(afterDispatch.map((p) => p.seq)).toEqual([3, 1, 2]);
+  });
+
+  it('never hands two pairs the same number when a seq is duplicated', () => {
+    const out = withPairSeqs([pair({ seq: 2 }), pair({ seq: 2 }), pair()]);
+    expect(new Set(out.map((p) => p.seq)).size).toBe(3);
+  });
+});
+
+describe('normalizeWorkshopScopes', () => {
+  it('preserves seq, returnedAt and returnedBy', () => {
+    const raw = JSON.stringify([
+      {
+        workshop: 'GBS',
+        scope: 'Returning of Vehicle',
+        seq: 3,
+        collectedAt: '2026-07-29T02:00:00.000Z',
+        returnedAt: '2026-07-29T03:00:00.000Z',
+        returnedBy: 'Runner A',
+      },
+    ]);
+    expect(normalizeWorkshopScopes(raw)[0]).toMatchObject({
+      seq: 3,
+      returnedAt: '2026-07-29T03:00:00.000Z',
+      returnedBy: 'Runner A',
+    });
+  });
+
+  it('drops a non-positive or non-integer seq', () => {
+    const raw = JSON.stringify([
+      { workshop: 'GBS', scope: 'A', seq: 0 },
+      { workshop: 'GBS', scope: 'B', seq: 1.5 },
+      { workshop: 'GBS', scope: 'C', seq: '2' },
+    ]);
+    const pairs = normalizeWorkshopScopes(raw);
+    expect(pairs[0].seq).toBeUndefined();
+    expect(pairs[1].seq).toBeUndefined();
+    // Numeric strings still resolve — the JSON column round-trips loosely.
+    expect(pairs[2].seq).toBe(2);
+  });
+});
