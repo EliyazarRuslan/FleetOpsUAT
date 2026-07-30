@@ -14,6 +14,7 @@ import { toISODate } from '@/lib/dateField';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useEditableFields } from '@/hooks/useEditableFields';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 
 interface FleetVehicle {
   id: string;
@@ -221,9 +222,10 @@ function SortableTh({ label, columnKey, sortKey, sortDir, onSort, className }: {
 interface KeysCardProps {
   v: FleetVehicle;
   onSave: (id: string, key: string, val: string) => void;
+  canEdit: (field: string) => boolean;
 }
 
-function KeysCard({ v, onSave }: KeysCardProps) {
+function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
   const keysTotal = v.keysTotal == null ? null : Number(v.keysTotal);
   const keysHanded = v.keysHanded == null ? null : Number(v.keysHanded);
   const onHand = Math.max(0, (keysTotal ?? 0) - (keysHanded ?? 0));
@@ -237,7 +239,9 @@ function KeysCard({ v, onSave }: KeysCardProps) {
             type="checkbox"
             checked={Boolean(v.keysMissing)}
             onChange={(e) => onSave(String(v.id), 'keysMissing', e.target.checked ? '1' : '0')}
-            className="size-3.5 accent-red-600"
+            disabled={!canEdit('keysMissing')}
+            title={canEdit('keysMissing') ? undefined : 'Not permitted for your role'}
+            className="size-3.5 accent-red-600 disabled:cursor-not-allowed disabled:opacity-50"
           />
           Missing
         </label>
@@ -255,7 +259,9 @@ function KeysCard({ v, onSave }: KeysCardProps) {
               const n = e.target.value.trim();
               if (n !== String(keysTotal ?? '')) onSave(String(v.id), 'keysTotal', n);
             }}
-            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300"
+            disabled={!canEdit('keysTotal')}
+            title={canEdit('keysTotal') ? undefined : 'Not permitted for your role'}
+            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
         </div>
         <div>
@@ -270,7 +276,9 @@ function KeysCard({ v, onSave }: KeysCardProps) {
               const n = e.target.value.trim();
               if (n !== String(keysHanded ?? '')) onSave(String(v.id), 'keysHanded', n);
             }}
-            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300"
+            disabled={!canEdit('keysHanded')}
+            title={canEdit('keysHanded') ? undefined : 'Not permitted for your role'}
+            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
         </div>
         <div>
@@ -289,7 +297,9 @@ function KeysCard({ v, onSave }: KeysCardProps) {
               const val = e.target.value;
               if (val !== toDateInput(v.datePassKey)) onSave(String(v.id), 'datePassKey', val);
             }}
-            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300"
+            disabled={!canEdit('datePassKey')}
+            title={canEdit('datePassKey') ? undefined : 'Not permitted for your role'}
+            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
         </div>
         <div>
@@ -302,7 +312,9 @@ function KeysCard({ v, onSave }: KeysCardProps) {
               const val = e.target.value;
               if (val !== toDateInput(v.dateReturnKey)) onSave(String(v.id), 'dateReturnKey', val);
             }}
-            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300"
+            disabled={!canEdit('dateReturnKey')}
+            title={canEdit('dateReturnKey') ? undefined : 'Not permitted for your role'}
+            className="mt-0.5 block w-full rounded border border-neutral-200 px-1.5 py-0.5 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
         </div>
         <div className="col-span-2">
@@ -315,7 +327,9 @@ function KeysCard({ v, onSave }: KeysCardProps) {
               const val = e.target.value;
               if (val !== String(v.keyRemarks ?? '')) onSave(String(v.id), 'keyRemarks', val);
             }}
-            className="mt-0.5 block w-full resize-y rounded border border-neutral-200 px-1.5 py-1 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300"
+            disabled={!canEdit('keyRemarks')}
+            title={canEdit('keyRemarks') ? undefined : 'Not permitted for your role'}
+            className="mt-0.5 block w-full resize-y rounded border border-neutral-200 px-1.5 py-1 text-xs text-neutral-700 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-300 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
         </div>
       </div>
@@ -444,7 +458,7 @@ function FleetDetailBody({ v, svcBadge, handleSave, canEdit }: FleetDetailBodyPr
             </div>
 
             {/* Keys Card (revamped) */}
-            <KeysCard v={v} onSave={handleSave} />
+            <KeysCard v={v} onSave={handleSave} canEdit={canEdit} />
 
             {/* Remarks Card */}
             <div className="rounded-lg border border-neutral-200 overflow-hidden">
@@ -481,6 +495,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
 
   const editableFields = useEditableFields('fleet-listing');
   const canEdit = (f: string) => editableFields === null || editableFields.has(f);
+  const { canCreate } = useModulePermissions('fleet-listing');
 
   const queryString = new URLSearchParams({
     ...(search && { q: search }),
@@ -552,7 +567,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
           {(search || typeFilter || cceFilter || overdueFilter) && (
             <button type="button" onClick={() => { setSearch(''); setTypeFilter(''); setCceFilter(''); setOverdueFilter(''); setPage(1); }} className="interactive h-8 rounded-lg bg-neutral-100 px-3 text-xs font-medium text-neutral-600 hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Clear</button>
           )}
-          <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>+ New Vehicle</Button>
+          {canCreate && <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>+ New Vehicle</Button>}
           <span className="text-xs text-neutral-500 ml-auto">{meta.total.toLocaleString()} vehicles{saving && ' • Saving...'}</span>
         </div>
       </div>

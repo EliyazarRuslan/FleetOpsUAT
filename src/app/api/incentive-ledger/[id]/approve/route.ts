@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { approveIncentive } from '@/server/incentives';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const MUTATE_ROLES: Role[] = ['super_admin', 'branch_manager', 'finance'];
@@ -14,10 +16,16 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireRole(request, MUTATE_ROLES);
+    const user = await requireModuleAction(request, 'incentives', 'ledger-approve', { legacyRoles: MUTATE_ROLES });
     const { id } = await params;
 
     await approveIncentive(id, user.userId);
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'incentives', recordTable: 'fc_incentives', recordId: id,
+      summary: `Approved incentive ${id}`,
+    }).catch((e) => console.error('[incentive-ledger approve] audit failed:', e));
+
     return NextResponse.json({ success: true, data: { id, status: 'APPROVED' } });
   } catch (error) {
     if (error instanceof AuthError) {

@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { rejectIncentive } from '@/server/incentives';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const MUTATE_ROLES: Role[] = ['super_admin', 'branch_manager', 'finance'];
@@ -19,7 +21,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireRole(request, MUTATE_ROLES);
+    const user = await requireModuleAction(request, 'incentives', 'ledger-reject', { legacyRoles: MUTATE_ROLES });
     const { id } = await params;
 
     let reason: string | undefined;
@@ -39,6 +41,12 @@ export async function POST(
     }
 
     await rejectIncentive(id, user.userId, reason);
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'incentives', recordTable: 'fc_incentives', recordId: id,
+      summary: `Rejected incentive ${id}${reason ? ` — ${reason}` : ''}`,
+    }).catch((e) => console.error('[incentive-ledger reject] audit failed:', e));
+
     return NextResponse.json({ success: true, data: { id, status: 'REJECTED' } });
   } catch (error) {
     if (error instanceof AuthError) {

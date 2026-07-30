@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 import { getBillById, addLinesFromClaims } from '@/server/customerBills';
 
@@ -40,7 +42,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireRole(request, BILL_ROLES);
+    const user = await requireModuleAction(request, 'customer-bills', 'add-lines', { legacyRoles: BILL_ROLES });
 
     const { id } = await params;
     const billId = parseInt(id, 10);
@@ -77,6 +79,11 @@ export async function POST(
     if (!bill) {
       return NextResponse.json({ success: false, error: 'Bill not found' }, { status: 404 });
     }
+
+    logActionAudit(user, {
+      action: 'CREATE', module: 'customer-bills', recordTable: 'fc_customer_bill_lines', recordId: String(billId),
+      summary: `Added ${parsed.data.claimIds.length} claim line(s) to bill ${bill.billRef} — new total SGD ${bill.totalAmount.toFixed(2)}`,
+    }).catch((e) => console.error('[customer-bills/:id/lines POST] audit failed:', e));
 
     return NextResponse.json({ success: true, data: bill });
   } catch (error) {

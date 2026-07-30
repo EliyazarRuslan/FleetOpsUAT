@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { getIncentiveSummary } from '@/server/incentives';
 import type { Role } from '@/types/auth';
 
@@ -11,7 +12,7 @@ const READ_ROLES: Role[] = ['super_admin', 'branch_manager', 'cce', 'finance'];
  */
 export async function GET(request: NextRequest) {
   try {
-    await requireRole(request, READ_ROLES);
+    await requireModuleView(request, 'incentives', { legacyRoles: READ_ROLES });
 
     const periodMonth = new URL(request.url).searchParams.get('periodMonth') ?? '';
     const data = await getIncentiveSummary(periodMonth || undefined);

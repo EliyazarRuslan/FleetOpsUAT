@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
+import { filterEditableFields } from '@/server/fieldPermissions';
+import { rolesOf } from '@/types/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
+
+/** Pre-v2 allowlist (was login-only): the export TYPE_ROLES for this module. */
+const WRITE_ROLES = [
+  'super_admin', 'branch_manager', 'rental_officer', 'inspector', 'workshop_staff',
+] as const;
 
 interface LtaRow {
   id: string;
@@ -90,6 +98,16 @@ export async function GET(request: NextRequest) {
   }
 }
 
+/** Body key → column, and the field-permission keys checked per edit. */
+const EDITABLE_FIELDS: Record<string, string> = {
+  status: 'status',
+  remarks: 'remarks',
+  inspectionOpenDate: 'inspection_open_date',
+  inspectionDueDate: 'inspection_due_date',
+  roadTaxExpiry: 'road_tax_expiry',
+  svcDaysLeft: 'svc_days_left',
+};
+
 const patchSchema = z.object({
   status: z.string().max(50).nullable().optional(),
   remarks: z.string().max(1000).nullable().optional(),
@@ -101,8 +119,7 @@ const patchSchema = z.object({
 
 export async function PATCH(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleView(request, 'lta-inspections', { legacyRoles: [...WRITE_ROLES] });
 
     const url = new URL(request.url);
     const id = url.searchParams.get('id');
@@ -115,7 +132,18 @@ export async function PATCH(request: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
     }
-    const data = parsed.data;
+
+    // filterEditableFields is value-agnostic (it only keys off the field name),
+    // so the nullable/number-valued patch body rides through the string map.
+    const { allowed, denied } = await filterEditableFields(
+      rolesOf(user), 'lta-inspections',
+      parsed.data as unknown as Record<string, string>,
+      EDITABLE_FIELDS,
+    );
+    if (denied.length > 0 && Object.keys(allowed).length === 0) {
+      return NextResponse.json({ success: false, error: `No permission to edit: ${denied.join(', ')}` }, { status: 403 });
+    }
+    const data = allowed as unknown as z.infer<typeof patchSchema>;
 
     const pool = await getPool();
     const existing = await pool.request()

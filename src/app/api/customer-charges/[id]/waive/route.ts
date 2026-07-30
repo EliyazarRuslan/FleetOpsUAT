@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const WAIVE_ROLES: Role[] = ['finance', 'super_admin', 'branch_manager'];
@@ -15,7 +17,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireRole(request, WAIVE_ROLES);
+    const user = await requireModuleAction(request, 'customer-charges', 'waive', { legacyRoles: WAIVE_ROLES });
     const { id } = await params;
 
     const body = await request.json().catch(() => null);
@@ -30,7 +32,7 @@ export async function POST(
     const pool = await getPool();
     const existing = await pool.request()
       .input('id', sql.NVarChar(100), id)
-      .query('SELECT status, description FROM fc_customer_charges WHERE id = @id');
+      .query('SELECT status, description, amount, customer_code FROM fc_customer_charges WHERE id = @id');
 
     if (existing.recordset.length === 0) {
       return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
@@ -61,6 +63,12 @@ export async function POST(
             updated_at = GETDATE()
         WHERE id = @id
       `);
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'customer-charges', recordTable: 'fc_customer_charges', recordId: id,
+      fieldName: 'status', oldValue: row.status, newValue: 'WAIVED',
+      summary: `Waived charge ${id} for ${row.customer_code} — SGD ${Number(row.amount).toFixed(2)} (${reason})`,
+    }).catch((e) => console.error('[customer-charges waive] audit failed:', e));
 
     return NextResponse.json({ success: true, data: { id, status: 'WAIVED' } });
   } catch (error) {

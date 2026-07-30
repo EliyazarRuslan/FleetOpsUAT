@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import crypto from 'node:crypto';
 import { getPool, getReadPool, sql } from '@/lib/db';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleAction } from '@/server/accessControl';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const RECOVERY_ROLES: Role[] = ['recovery_team', 'super_admin', 'branch_manager'];
@@ -46,11 +48,7 @@ const createSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    if (!READ_ROLES.includes(user.role)) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
-    }
+    await requireModuleView(request, 'vouchers', { legacyRoles: READ_ROLES });
 
     const { searchParams } = new URL(request.url);
     const type = searchParams.get('type');
@@ -115,23 +113,18 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-
     const body = await request.json().catch(() => null);
     const parsed = createSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
     }
 
+    // Voucher type decides the legacy allowlist: recovery vouchers were the
+    // recovery team's to issue, exchange vouchers the CCE side's.
     const data = parsed.data;
-    const allowed = data.type === 'RECOVERY' ? RECOVERY_ROLES : EXCHANGE_ROLES;
-    if (!allowed.includes(user.role)) {
-      return NextResponse.json(
-        { success: false, error: `Role ${user.role} cannot issue ${data.type} vouchers` },
-        { status: 403 },
-      );
-    }
+    const user = await requireModuleAction(request, 'vouchers', 'issue', {
+      legacyRoles: data.type === 'RECOVERY' ? RECOVERY_ROLES : EXCHANGE_ROLES,
+    });
 
     const pool = await getPool();
 
@@ -154,7 +147,7 @@ export async function POST(request: NextRequest) {
         .input('vehicle_id', sql.NVarChar(100), data.vehicleId ?? null)
         .input('amount', sql.Decimal(12, 2), data.amount ?? null)
         .input('valid_until', sql.DateTime2, data.validUntil ?? null)
-        .input('issued_by_user_id', sql.Int, user!.userId)
+        .input('issued_by_user_id', sql.Int, user.userId)
         .input('notes', sql.NVarChar(1000), data.notes ?? null);
 
       const result = await req.query(`
@@ -188,6 +181,11 @@ export async function POST(request: NextRequest) {
         throw err;
       }
     }
+
+    logActionAudit(user, {
+      action: 'CREATE', module: 'vouchers', recordTable: 'fc_vouchers', recordId: String(row.id),
+      summary: `Issued ${data.type} voucher ${row.voucher_ref} for ${data.customerName ?? data.customerCode ?? 'customer'} — SGD ${(data.amount ?? 0).toFixed(2)}`,
+    }).catch((e) => console.error('[vouchers POST] audit failed:', e));
 
     return NextResponse.json({ success: true, data: row }, { status: 201 });
   } catch (error) {

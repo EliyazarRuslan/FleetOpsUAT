@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { z } from 'zod';
+
+/** Pre-v2 allowlist for replacement assignment writes (was login-only). */
+const LEGACY_WRITE_ROLES = [
+  'super_admin', 'branch_manager', 'rental_officer', 'customer_service', 'cce', 'traffic_controller',
+] as const;
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
   PLANNED: ['ACTIVE', 'ENDED'],
@@ -20,9 +26,6 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-
     const { id } = await params;
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
@@ -31,6 +34,14 @@ export async function PATCH(
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
     }
+
+    // Activating sends a cover out, ending releases it — separate grants.
+    const user = await requireModuleAction(
+      request,
+      'vehicle-availability',
+      parsed.data.status === 'ACTIVE' ? 'assign-replacement' : 'unassign-replacement',
+      { legacyRoles: [...LEGACY_WRITE_ROLES] },
+    );
 
     const existing = await db.replacementAssignment.findUnique({ where: { id } });
     if (!existing) return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });

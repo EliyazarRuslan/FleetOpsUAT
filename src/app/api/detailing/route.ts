@@ -387,7 +387,8 @@ export async function PATCH(request: NextRequest) {
     let decisionAllowed = false;
     if (hasReplacementDecision) {
       decisionAllowed =
-        user.role === 'super_admin' || (await canEditField(rolesOf(user), 'detailing', 'replacementVehicle'));
+        rolesOf(user).includes('super_admin')
+        || (await canEditField(rolesOf(user), 'detailing', 'replacementVehicle'));
       if (!decisionAllowed && Object.keys(fields).length === 0) {
         return NextResponse.json({ success: false, error: 'No permission to set replacement decision' }, { status: 403 });
       }

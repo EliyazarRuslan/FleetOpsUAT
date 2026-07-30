@@ -1,8 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const m = vi.hoisted(() => ({
-  getUserFromRequest: vi.fn(),
+const m = vi.hoisted(() => {
+  class AuthError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
+  }
+  return {
+  AuthError,
+  requireModuleCreate: vi.fn(),
   vehicleFindUnique: vi.fn(),
   breakdownCreate: vi.fn(),
   vehicleEventCreate: vi.fn(),
@@ -10,13 +19,12 @@ const m = vi.hoisted(() => ({
   pushBreakdownNew: vi.fn(),
   getReadPool: vi.fn(),
   sendPushToUser: vi.fn(),
-}));
+  };
+});
 
-vi.mock('@/lib/auth', () => ({
-  getUserFromRequest: m.getUserFromRequest,
-  AuthError: class AuthError extends Error {
-    status = 401;
-  },
+vi.mock('@/lib/auth', () => ({ AuthError: m.AuthError }));
+vi.mock('@/server/accessControl', () => ({
+  requireModuleCreate: m.requireModuleCreate,
 }));
 vi.mock('@/server/db', () => ({
   db: {
@@ -51,7 +59,7 @@ function postReq(body: unknown) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.getUserFromRequest.mockResolvedValue({ userId: 1, email: 'u@x.com' });
+  m.requireModuleCreate.mockResolvedValue({ userId: 1, email: 'u@x.com', role: 'cce' });
   m.vehicleFindUnique.mockResolvedValue({ id: 100, vehicleNumber: 'SBA1234X' });
   m.breakdownCreate.mockResolvedValue({ id: 'B-1', summary: 'engine' });
   m.vehicleEventCreate.mockResolvedValue({ id: 1 });
@@ -67,7 +75,7 @@ beforeEach(() => {
 
 describe('POST /api/breakdowns', () => {
   it('401 unauthenticated', async () => {
-    m.getUserFromRequest.mockResolvedValueOnce(null);
+    m.requireModuleCreate.mockRejectedValueOnce(new m.AuthError('Not authenticated', 401));
     const res = await POST(postReq({ vehicleNumber: 'X', summary: 'y' }));
     expect(res.status).toBe(401);
   });

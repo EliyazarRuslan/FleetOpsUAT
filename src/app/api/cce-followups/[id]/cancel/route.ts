@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getPool, sql } from '@/lib/db';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
-import type { Role } from '@/types/auth';
-
-const CCE_ROLES: Role[] = ['cce', 'customer_service', 'super_admin', 'branch_manager'];
-const ELEVATED_ROLES: Role[] = ['super_admin', 'branch_manager'];
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
+import { CCE_ROLES, isElevated } from '../../access';
+import { logActionAudit } from '@/server/audit';
 
 const cancelSchema = z.object({
   reason: z.string().trim().min(1).max(500).optional(),
@@ -16,11 +15,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    if (!CCE_ROLES.includes(user.role)) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
-    }
+    const user = await requireModuleAction(request, 'cce-followups', 'cancel', { legacyRoles: CCE_ROLES });
 
     const body = await request.json().catch(() => ({}));
     const parsed = cancelSchema.safeParse(body ?? {});
@@ -43,7 +38,7 @@ export async function POST(
       id: string; cce_user_id: number; status: string; notes: string | null;
     };
     const isOwner = current.cce_user_id === user.userId;
-    if (!isOwner && !ELEVATED_ROLES.includes(user.role)) {
+    if (!isOwner && !isElevated(user)) {
       return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
     }
 
@@ -77,6 +72,12 @@ export async function POST(
         { status: 409 },
       );
     }
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'cce-followups', recordTable: 'fc_cce_followups', recordId: id,
+      fieldName: 'status', oldValue: current.status, newValue: 'CANCELLED',
+      summary: `Cancelled follow-up${parsed.data.reason ? `: ${parsed.data.reason}` : ''}`,
+    }).catch((e) => console.error('[cce-followups cancel] audit failed:', e));
 
     return NextResponse.json({ success: true, data: result.recordset[0] });
   } catch (error) {

@@ -28,6 +28,8 @@ interface ExchangeButtonProps {
   /** Forwarded to the trigger Button. */
   size?: 'compact' | 'sm' | 'md' | 'lg';
   className?: string;
+  /** Access Control v2 gate — disables the trigger when the caller lacks the action. */
+  disabled?: boolean;
 }
 
 interface ExchangeResponse {
@@ -44,6 +46,7 @@ export default function ExchangeButton({
   defaultCustomerName,
   size = 'sm',
   className,
+  disabled = false,
 }: ExchangeButtonProps) {
   const [open, setOpen] = useState(false);
   useLockBodyScroll(open);
@@ -55,6 +58,8 @@ export default function ExchangeButton({
         size={size}
         className={className}
         onClick={() => setOpen(true)}
+        disabled={disabled}
+        title={disabled ? 'Not permitted for your role' : undefined}
       >
         Exchange Vehicle
       </Button>

@@ -12,8 +12,8 @@ import EmptyState from '@/components/ui/EmptyState';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/Toast';
-import type { Role } from '@/types/auth';
 import ExportButton from '@/components/ui/ExportButton';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import IssueVoucherModal from './_components/IssueVoucherModal';
 import { VoucherRow, VoucherCard } from './_components/VoucherRow';
 import type { Voucher } from './_components/types';
@@ -23,11 +23,6 @@ interface ListResponse {
   data: Voucher[];
   meta?: { total: number; page: number; limit: number };
   error?: string;
-}
-
-interface MeResponse {
-  success: boolean;
-  data?: { id: number; email: string; full_name: string; role: Role; roles?: Role[] };
 }
 
 const TYPE_OPTIONS = [
@@ -44,34 +39,17 @@ const STATUS_OPTIONS = [
   { label: 'Void', value: 'VOID' },
 ];
 
-const ISSUE_ROLES = new Set<Role>(['recovery_team', 'cce', 'customer_service', 'super_admin', 'branch_manager']);
-
-function canIssue(roles: Role[]): boolean {
-  return roles.some((r) => ISSUE_ROLES.has(r));
-}
-
 // react-doctor-disable-next-line react-doctor/no-giant-component -- page orchestrator: filters + table + issue/void modals share query state; sections are already extracted components
 export default function VouchersPage() {
   const queryClient = useQueryClient();
+  const { canDo } = useModulePermissions('vouchers');
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [showIssue, setShowIssue] = useState(false);
   const [voidTarget, setVoidTarget] = useState<{ id: string; ref: string } | null>(null);
   const [voidReason, setVoidReason] = useState('');
 
-  const { data: meData } = useQuery<MeResponse>({
-    queryKey: ['auth-me'],
-    queryFn: async () => {
-      const res = await fetch('/api/auth/me');
-      if (!res.ok) throw new Error('Not authenticated');
-      return res.json();
-    },
-    staleTime: 5 * 60_000,
-  });
-  const meRoles: Role[] = meData?.data
-    ? (meData.data.roles && meData.data.roles.length > 0 ? meData.data.roles : [meData.data.role])
-    : [];
-  const userCanIssue = canIssue(meRoles);
+  const userCanIssue = canDo('issue');
 
   const filters = useMemo(
     () => ({ type: typeFilter, status: statusFilter }),
@@ -186,7 +164,11 @@ export default function VouchersPage() {
         description="Recovery and exchange vouchers issued to customers"
         actions={
           <>
-            <ExportButton items={[{ type: 'vouchers', label: 'Vouchers' }]} />
+            <ExportButton
+              items={[{ type: 'vouchers', label: 'Vouchers' }]}
+              disabled={!canDo('export')}
+              title={canDo('export') ? undefined : 'Not permitted for your role'}
+            />
             {userCanIssue && (
               <Button onClick={() => setShowIssue(true)}>+ Issue Voucher</Button>
             )}
@@ -267,6 +249,7 @@ export default function VouchersPage() {
                       key={v.id}
                       voucher={v}
                       busy={actionMutation.isPending}
+                      canDo={canDo}
                       onSend={() => handleSend(v)}
                       onRedeem={() => handleRedeem(v)}
                       onVoid={() => openVoid(v)}
@@ -284,6 +267,7 @@ export default function VouchersPage() {
                 key={v.id}
                 voucher={v}
                 busy={actionMutation.isPending}
+                canDo={canDo}
                 onSend={() => handleSend(v)}
                 onRedeem={() => handleRedeem(v)}
                 onVoid={() => openVoid(v)}
@@ -341,7 +325,8 @@ export default function VouchersPage() {
             <Button
               variant="destructive"
               onClick={confirmVoid}
-              disabled={!voidReason.trim() || actionMutation.isPending}
+              disabled={!voidReason.trim() || actionMutation.isPending || !canDo('void')}
+              title={canDo('void') ? undefined : 'Not permitted for your role'}
               loading={actionMutation.isPending}
             >
               Void Voucher

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { listClaims } from '@/server/customerClaims';
 import type {
   ClaimCategory,
@@ -21,7 +22,7 @@ const CLAIM_CATEGORIES: ClaimCategory[] = ['ERP', 'PARKING', 'PETROL', 'DAMAGES'
 
 export async function GET(request: NextRequest) {
   try {
-    await requireRole(request, READ_ROLES);
+    await requireModuleView(request, 'customer-charges', { legacyRoles: READ_ROLES });
 
     const url = new URL(request.url);
     const filters: ListClaimsFilters = {};

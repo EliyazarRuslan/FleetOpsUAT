@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const CRUD_ROLES: Role[] = [
@@ -16,7 +18,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, CRUD_ROLES);
+    const user = await requireModuleAction(request, 'customer-charges', 'send', { legacyRoles: CRUD_ROLES });
     const { id } = await params;
 
     const pool = await getPool();
@@ -58,6 +60,12 @@ export async function POST(
         SET status = 'SENT', sent_at = GETDATE(), updated_at = GETDATE()
         WHERE id = @id
       `);
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'customer-charges', recordTable: 'fc_customer_charges', recordId: id,
+      fieldName: 'status', oldValue: row.status, newValue: 'SENT',
+      summary: `Sent charge ${id} to ${row.customer_code} — SGD ${Number(row.amount).toFixed(2)}`,
+    }).catch((e) => console.error('[customer-charges send] audit failed:', e));
 
     return NextResponse.json({ success: true, data: { id, status: 'SENT' } });
   } catch (error) {

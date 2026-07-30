@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const APPROVER_ROLES: Role[] = ['super_admin', 'branch_manager', 'finance'];
@@ -15,21 +17,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user)
-      return NextResponse.json(
-        { success: false, error: 'Not authenticated' },
-        { status: 401 },
-      );
-    if (!APPROVER_ROLES.includes(user.role)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Only branch manager / finance / super admin can reject',
-        },
-        { status: 403 },
-      );
-    }
+    const user = await requireModuleAction(request, 'incentives', 'srt-reject', { legacyRoles: APPROVER_ROLES });
 
     const { id } = await params;
     const sid = parseInt(id);
@@ -70,8 +58,17 @@ export async function POST(
         { status: 409 },
       );
     }
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'incentives', recordTable: 'fc_breakdown_submissions', recordId: String(sid),
+      summary: `Rejected breakdown submission ${sid} — ${parsed.data.reason}`,
+    }).catch((e) => console.error('[breakdown-submissions reject] audit failed:', e));
+
     return NextResponse.json({ success: true });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
     return NextResponse.json(
       { success: false, error: err instanceof Error ? err.message : 'Reject failed' },
       { status: 500 },

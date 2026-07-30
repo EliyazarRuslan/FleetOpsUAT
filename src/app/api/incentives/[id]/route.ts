@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPlatformPool, sql } from '@/lib/platformdb';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleCreate, requireModuleAction } from '@/server/accessControl';
 import { logAudit } from '@/lib/audit';
+import type { Role } from '@/types/auth';
+
+const MUTATE_ROLES: Role[] = ['super_admin', 'branch_manager', 'finance'];
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const currentUser = await getUserFromRequest(req);
-    if (!currentUser) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
+    await requireModuleView(req, 'incentives');
 
     const { id } = await params;
     const numId = parseInt(id, 10);
@@ -25,6 +26,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
     return NextResponse.json(result.recordset[0]);
   } catch (error: unknown) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Incentive GET error:', error);
     return NextResponse.json({ error: 'Failed to fetch incentive' }, { status: 500 });
   }
@@ -32,10 +36,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const currentUser = await getUserFromRequest(req);
-    if (!currentUser) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
+    const currentUser = await requireModuleCreate(req, 'incentives', { legacyRoles: MUTATE_ROLES });
 
     const { id } = await params;
     const numId = parseInt(id, 10);
@@ -60,9 +61,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     if (body.status !== undefined) {
       if (body.status === 'approved' || body.status === 'paid') {
-        if (!['super_admin', 'branch_manager', 'finance'].includes(currentUser.role)) {
-          return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 });
-        }
+        await requireModuleAction(
+          req, 'incentives', body.status === 'approved' ? 'ledger-approve' : 'ledger-paid',
+          { legacyRoles: MUTATE_ROLES },
+        );
       }
 
       fields.push('status = @status');
@@ -102,6 +104,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     return NextResponse.json({ message: 'Incentive updated' });
   } catch (error: unknown) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Incentive PUT error:', error);
     return NextResponse.json({ error: 'Failed to update incentive' }, { status: 500 });
   }

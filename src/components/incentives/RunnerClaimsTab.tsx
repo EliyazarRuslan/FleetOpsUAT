@@ -6,12 +6,14 @@ import Select from '@/components/ui/Select';
 import Dialog from '@/components/ui/Dialog';
 import StatCard from '@/components/ui/StatCard';
 import { formatCurrency } from '@/lib/utils';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import ClaimsTable from './runner-claims/ClaimsTable';
 import ClaimDetailView from './runner-claims/ClaimDetailView';
 import type { ClaimDetail, ClaimListRow } from './runner-claims/types';
 
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed list/filter/modal state; each useState has independent lifecycle (data fetch vs. UI toggles)
 export default function RunnerClaimsTab() {
+  const { canDo } = useModulePermissions('incentives');
   // TODO: refactor to useReducer (8 useState — mixed list/selection/reject-flow concerns)
   const [rows, setRows] = useState<ClaimListRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -164,6 +166,7 @@ export default function RunnerClaimsTab() {
             <ClaimDetailView
               claim={selected}
               working={working}
+              canDo={canDo}
               onApprove={() => void approve(selected.id)}
               onReject={() => {
                 setRejectReason('');
@@ -205,7 +208,8 @@ export default function RunnerClaimsTab() {
               variant="accent"
               onClick={() => void reject()}
               loading={working}
-              disabled={working || !rejectReason.trim()}
+              disabled={working || !rejectReason.trim() || !canDo('ccr-reject')}
+              title={canDo('ccr-reject') ? undefined : 'Not permitted for your role'}
               className="bg-red-600 text-white hover:bg-red-700"
               aria-label={`Confirm rejection of claim #${confirmReject?.id ?? ''} · ${confirmReject?.job.vehicleNumber ?? 'Unknown vehicle'}`}
             >

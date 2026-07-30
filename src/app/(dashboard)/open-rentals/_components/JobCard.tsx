@@ -37,6 +37,8 @@ interface JobListProps {
   onCheckOut: (job: OpenRentalJob) => void;
   onCloseRental: (job: OpenRentalJob) => void;
   accepting: boolean;
+  /** Access Control v2 action gate — defaults to allow when omitted. */
+  canDo?: (action: string) => boolean;
 }
 
 function formatTime(iso: string | null): string {
@@ -49,7 +51,7 @@ function formatTime(iso: string | null): string {
   }
 }
 
-export default function JobList({ tab, jobs, me, isCce, isElevated, onAssign, onAccept, onCheckOut, onCloseRental, accepting }: JobListProps) {
+export default function JobList({ tab, jobs, me, isCce, isElevated, onAssign, onAccept, onCheckOut, onCloseRental, accepting, canDo = () => true }: JobListProps) {
   if (jobs.length === 0) {
     const emptyMsg = tab === 'unassigned'
       ? 'No open rental handoffs are waiting for a sales exec.'
@@ -73,6 +75,7 @@ export default function JobList({ tab, jobs, me, isCce, isElevated, onAssign, on
           onCheckOut={onCheckOut}
           onCloseRental={onCloseRental}
           accepting={accepting}
+          canDo={canDo}
         />
       ))}
     </div>
@@ -90,19 +93,20 @@ interface JobCardProps {
   onCheckOut: (job: OpenRentalJob) => void;
   onCloseRental: (job: OpenRentalJob) => void;
   accepting: boolean;
+  canDo: (action: string) => boolean;
 }
 
-function JobCard({ job, tab, me, isCce, isElevated, onAssign, onAccept, onCheckOut, onCloseRental, accepting }: JobCardProps) {
+function JobCard({ job, tab, me, isCce, isElevated, onAssign, onAccept, onCheckOut, onCloseRental, accepting, canDo }: JobCardProps) {
   const vehicle = job.sourceVehicle?.vehicleNumber || '—';
   const model = job.sourceVehicle?.model;
   const replacement = job.replacementVehicle?.vehicleNumber;
   const isMine = me ? job.assignedSalesExecId === me.id : false;
-  const canAccept = (isMine || isElevated) && tab === 'awaiting';
-  const canAssign = isCce && tab === 'unassigned';
+  const canAccept = (isMine || isElevated) && tab === 'awaiting' && canDo('accept');
+  const canAssign = isCce && tab === 'unassigned' && canDo('assign-sales');
   const hasVehicle = Boolean(job.sourceVehicle?.vehicleNumber);
   // Once a handoff is accepted the sales exec (or an elevated viewer) can record
   // the customer check-out for the vehicle.
-  const canCheckOut = tab === 'accepted' && hasVehicle && (isMine || isElevated || isCce);
+  const canCheckOut = tab === 'accepted' && hasVehicle && (isMine || isElevated || isCce) && canDo('check-out');
   const canCloseRental = canCheckOut;
   const urgent = job.priority === 'URGENT';
 

@@ -1,13 +1,13 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 
 import type { MeResponse } from './_lib/types';
 import UsersSection from './_components/UsersSection';
 import CcrSrtSection from './_components/CcrSrtSection';
-import ModuleAccessSection from './_components/ModuleAccessSection';
+import AccessControlSection from './_components/access-control/AccessControlSection';
 import SystemSection from './_components/SystemSection';
 import DataSyncSection from './_components/DataSyncSection';
 import SyncStatusSection from './_components/SyncStatusSection';
@@ -16,7 +16,6 @@ import SalespersonsSection from './_components/SalespersonsSection';
 import ApprovalsSection from './_components/ApprovalsSection';
 import WorkflowsSection from './_components/workflows/WorkflowsSection';
 import IncentiveRulesSection from './_components/IncentiveRulesSection';
-import FieldPermissionsSection from './_components/FieldPermissionsSection';
 import AuditLogSection from './_components/AuditLogSection';
 import ActiveSessionsSection from './_components/ActiveSessionsSection';
 import EmailSettingsSection from './_components/EmailSettingsSection';
@@ -45,13 +44,19 @@ const GROUP_LABEL: Record<SettingsGroup, string> = {
 
 const GROUP_ORDER: SettingsGroup[] = ['people', 'operations', 'system'];
 
+/** Section ids that folded into Access Control — kept so existing deep links
+ *  ("module-access", "field-permissions") still land somewhere sensible. */
+const SECTION_ALIASES: Record<string, string> = {
+  'module-access': 'access-control',
+  'field-permissions': 'access-control',
+};
+
 const SETTINGS_NAV: SettingsNavItem[] = [
   { id: 'users', label: 'Users', icon: 'M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z', group: 'people' },
   { id: 'ccr-srt', label: 'CCR/SRT', icon: 'M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3', group: 'people' },
   { id: 'cce', label: 'CCE', icon: 'M2.25 8.25l9.546-3.182a.75.75 0 01.474 0L21.75 8.25M4.5 9v9.75A1.5 1.5 0 006 20.25h12a1.5 1.5 0 001.5-1.5V9M9.75 21V12.75h4.5V21', group: 'people' },
   { id: 'salespersons', label: 'Salespersons', icon: 'M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z', role: 'super_admin', group: 'people' },
-  { id: 'module-access', label: 'Module Access', icon: 'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z', group: 'people' },
-  { id: 'field-permissions', label: 'Read & Write Access', icon: 'M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z', group: 'people' },
+  { id: 'access-control', label: 'Access Control', icon: 'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z', group: 'people' },
   { id: 'active-sessions', label: 'Active Sessions', icon: 'M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 011.06 0z', role: 'super_admin', group: 'people' },
   { id: 'job-types', label: 'Job Types', icon: 'M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z', role: 'super_admin', group: 'operations' },
   { id: 'workshops', label: 'Workshops', icon: 'M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085', role: 'super_admin', group: 'operations' },
@@ -68,6 +73,20 @@ const SETTINGS_NAV: SettingsNavItem[] = [
 
 export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState('users');
+  const section = SECTION_ALIASES[activeSection] ?? activeSection;
+
+  // Deep link: /settings?section=audit-log opens that pane (Audit Log filter
+  // links rely on this). One-time URL read on mount, same pattern as the
+  // close-rentals deep-link effect; unknown ids fall back to Users.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('section');
+    if (!wanted) return;
+    const resolved = SECTION_ALIASES[wanted] ?? wanted;
+    if (SETTINGS_NAV.some((item) => item.id === resolved)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time deep-link restore from the URL on mount
+      setActiveSection(resolved);
+    }
+  }, []);
 
   // Read the current user's role once at the top level so nav items with a
   // `role` restriction (e.g. Salespersons → super_admin) can be filtered out
@@ -101,7 +120,7 @@ export default function SettingsPage() {
     return visibleNav.filter((item) => item.label.toLowerCase().includes(q));
   }, [visibleNav, navFilter]);
   const activeItem =
-    visibleNav.find((i) => i.id === activeSection) ?? visibleNav[0] ?? SETTINGS_NAV[0];
+    visibleNav.find((i) => i.id === section) ?? visibleNav[0] ?? SETTINGS_NAV[0];
 
   return (
     <div className="flex flex-col min-h-0 animate-fade-in">
@@ -152,7 +171,7 @@ export default function SettingsPage() {
                 </p>
                 <div className="space-y-0.5">
                   {groupItems.map((item) => {
-                    const isActive = activeSection === item.id;
+                    const isActive = section === item.id;
                     return (
                       <button
                         key={item.id}
@@ -187,7 +206,7 @@ export default function SettingsPage() {
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
             {visibleNav.map((item) => {
-              const isActive = activeSection === item.id;
+              const isActive = section === item.id;
               return (
                 <button
                   key={item.id}
@@ -217,7 +236,7 @@ export default function SettingsPage() {
         <div className="relative">
           <select
             id="settings-section"
-            value={activeSection}
+            value={section}
             onChange={(e) => setActiveSection(e.target.value)}
             className="w-full appearance-none rounded-lg border border-neutral-200 bg-white px-3 py-2.5 pr-9 text-sm font-medium text-charcoal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
           >
@@ -246,29 +265,28 @@ export default function SettingsPage() {
 
       {/* Content area */}
       <div className="flex-1 min-w-0 p-4 sm:p-6 lg:pt-6 lg:overflow-y-auto">
-        {activeSection === 'users' && <UsersSection />}
-        {activeSection === 'ccr-srt' && <CcrSrtSection />}
-        {activeSection === 'module-access' && <ModuleAccessSection />}
-        {activeSection === 'system' && <SystemSection />}
-        {activeSection === 'data-sync' && (
+        {section === 'users' && <UsersSection />}
+        {section === 'ccr-srt' && <CcrSrtSection />}
+        {section === 'access-control' && <AccessControlSection />}
+        {section === 'system' && <SystemSection />}
+        {section === 'data-sync' && (
           <div className="space-y-6">
             <DataSyncSection />
             <SyncStatusSection />
           </div>
         )}
-{activeSection === 'cce' && <CceUsersSection />}
-        {activeSection === 'salespersons' && currentRoles.includes('super_admin') && <SalespersonsSection />}
-        {activeSection === 'job-types' && currentRoles.includes('super_admin') && <JobTypesSection />}
-        {activeSection === 'workshops' && currentRoles.includes('super_admin') && <WorkshopsSection />}
-        {activeSection === 'approvals' && currentRoles.includes('super_admin') && <ApprovalsSection />}
-        {activeSection === 'workflows' && currentRoles.includes('super_admin') && <WorkflowsSection />}
-        {activeSection === 'incentive-rules' && currentRoles.includes('super_admin') && <IncentiveRulesSection />}
-        {activeSection === 'field-permissions' && <FieldPermissionsSection />}
-        {activeSection === 'active-sessions' && currentRoles.includes('super_admin') && <ActiveSessionsSection />}
-        {activeSection === 'audit-log' && <AuditLogSection />}
-        {activeSection === 'email' && currentRoles.includes('super_admin') && <EmailSettingsSection />}
-        {activeSection === 'vendors' && currentRoles.includes('super_admin') && <VendorsSection />}
-        {activeSection === 'scheduled-jobs' && currentRoles.includes('super_admin') && <CronSettingsSection />}
+{section === 'cce' && <CceUsersSection />}
+        {section === 'salespersons' && currentRoles.includes('super_admin') && <SalespersonsSection />}
+        {section === 'job-types' && currentRoles.includes('super_admin') && <JobTypesSection />}
+        {section === 'workshops' && currentRoles.includes('super_admin') && <WorkshopsSection />}
+        {section === 'approvals' && currentRoles.includes('super_admin') && <ApprovalsSection />}
+        {section === 'workflows' && currentRoles.includes('super_admin') && <WorkflowsSection />}
+        {section === 'incentive-rules' && currentRoles.includes('super_admin') && <IncentiveRulesSection />}
+        {section === 'active-sessions' && currentRoles.includes('super_admin') && <ActiveSessionsSection />}
+        {section === 'audit-log' && <AuditLogSection />}
+        {section === 'email' && currentRoles.includes('super_admin') && <EmailSettingsSection />}
+        {section === 'vendors' && currentRoles.includes('super_admin') && <VendorsSection />}
+        {section === 'scheduled-jobs' && currentRoles.includes('super_admin') && <CronSettingsSection />}
       </div>
       </div>
     </div>

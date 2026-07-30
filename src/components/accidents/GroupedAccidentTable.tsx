@@ -115,11 +115,14 @@ interface GroupedAccidentTableProps {
   onAction?: (id: string, action: AccidentAction) => Promise<void>;
   /** Field-level edit grants — omit / always-true when not gating. */
   canEdit?: (field: string) => boolean;
+  /** Action grants for the lifecycle buttons — omit / always-true when not gating. */
+  canDo?: (action: string) => boolean;
 }
 
 const ALWAYS_EDITABLE = () => true;
+const ALWAYS_PERMITTED = () => true;
 
-export default function GroupedAccidentTable({ rows, register, onSave, onAction, canEdit = ALWAYS_EDITABLE }: GroupedAccidentTableProps) {
+export default function GroupedAccidentTable({ rows, register, onSave, onAction, canEdit = ALWAYS_EDITABLE, canDo = ALWAYS_PERMITTED }: GroupedAccidentTableProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [sort, setSort] = useState<SortState | null>(null);
@@ -305,7 +308,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction,
                         {isExpanded && (
                           <tr>
                             <td colSpan={colSpan} className="p-0" onClick={(e) => e.stopPropagation()}>
-                              <AccidentRowDetail row={r} onSave={onSave} onAction={onAction} canEdit={canEdit} />
+                              <AccidentRowDetail row={r} onSave={onSave} onAction={onAction} canEdit={canEdit} canDo={canDo} />
                             </td>
                           </tr>
                         )}
@@ -350,7 +353,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction,
                             .join(' · ') || '—'}
                         </span>
                       </button>
-                      {isExpanded && <AccidentRowDetail row={r} onSave={onSave} onAction={onAction} canEdit={canEdit} />}
+                      {isExpanded && <AccidentRowDetail row={r} onSave={onSave} onAction={onAction} canEdit={canEdit} canDo={canDo} />}
                     </div>
                   );
                 })}

@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 
 const CCE_SIDE_ROLES = ['cce', 'customer_service', 'super_admin', 'branch_manager'] as const;
 
@@ -39,7 +41,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, [...CCE_SIDE_ROLES]);
+    const user = await requireModuleAction(request, 'call-intakes', 'classify', { legacyRoles: [...CCE_SIDE_ROLES] });
     const { id } = await params;
 
     const body = await request.json().catch(() => null);
@@ -79,6 +81,12 @@ export async function POST(
         OUTPUT INSERTED.*
         WHERE id = @id
       `);
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'call-intakes', recordTable: 'fc_call_intakes', recordId: id,
+      fieldName: 'classification', newValue: parsed.data.classification,
+      summary: `Classified as ${parsed.data.classification} / ${resolved.urgency}`,
+    }).catch((e) => console.error('[call-intakes classify] audit failed:', e));
 
     return NextResponse.json({ success: true, data: result.recordset[0] });
   } catch (error) {

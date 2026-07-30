@@ -135,9 +135,9 @@ export default function RepairCompletedPage() {
         {isLoading ? (
           <div className="flex items-center justify-center py-16"><Spinner /></div>
         ) : isError ? (
-          <div className="p-4"><EmptyState tone="error" title="Failed to load repair completed cases" /></div>
+          <EmptyState bare tone="error" title="Failed to load repair completed cases" />
         ) : rows.length === 0 ? (
-          <div className="p-4"><EmptyState title="No repair completed cases" description="Try a different search." /></div>
+          <EmptyState bare title="No repair completed cases" description="Try a different search." />
         ) : (
           <>
             {/* ── Mobile card view ── */}

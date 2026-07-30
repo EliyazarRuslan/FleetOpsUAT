@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { approveClaim, getClaimById } from '@/server/customerClaims';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const CRUD_ROLES: Role[] = [
@@ -23,7 +25,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireRole(request, CRUD_ROLES);
+    const user = await requireModuleAction(request, 'customer-charges', 'claim-approve', { legacyRoles: CRUD_ROLES });
     const { id } = await params;
 
     const body = await request.json().catch(() => null);
@@ -48,6 +50,12 @@ export async function POST(
     if (!claim) {
       return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
     }
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'customer-charges', recordTable: 'fc_customer_claims', recordId: id,
+      summary: `Approved claim ${claim.claimRef} for ${claim.customerName ?? parsed.data.customerName} — SGD ${claim.amount.toFixed(2)}`,
+    }).catch((e) => console.error('[customer-claims approve POST] audit failed:', e));
+
     return NextResponse.json({ success: true, data: claim });
   } catch (error) {
     if (error instanceof AuthError) {

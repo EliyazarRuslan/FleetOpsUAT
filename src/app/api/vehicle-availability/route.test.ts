@@ -45,6 +45,13 @@ vi.mock('@/server/fieldPermissions', () => ({
 vi.mock('@/lib/availabilityStatus', () => ({
   canonicalAvailabilityStatus: m.canonicalAvailabilityStatus,
 }));
+// Access Control v2 helpers gate the same way requireRole did (AuthError
+// 401/403), so the existing scenarios drive them through the same mock.
+vi.mock('@/server/accessControl', () => ({
+  requireModuleView: (req: unknown) => m.requireRole(req, []),
+  requireModuleCreate: (req: unknown) => m.requireRole(req, []),
+  requireModuleAction: (req: unknown) => m.requireRole(req, []),
+}));
 
 import { POST } from './route';
 

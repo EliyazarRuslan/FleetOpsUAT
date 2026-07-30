@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleAction } from '@/server/accessControl';
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const TOW_READ_ROLES: Role[] = [
@@ -30,7 +32,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, TOW_READ_ROLES);
+    await requireModuleView(request, 'recoveries', { legacyRoles: TOW_READ_ROLES });
 
     const { id } = await params;
     const pool = await getReadPool();
@@ -63,7 +65,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireRole(request, TOW_WRITE_ROLES);
+    const user = await requireModuleAction(request, 'recoveries', 'tow-dispatch', { legacyRoles: TOW_WRITE_ROLES });
 
     const { id: breakdownId } = await params;
     const body = await request.json().catch(() => null);
@@ -155,6 +157,11 @@ export async function POST(
             updated_at = GETDATE()
         WHERE id = @id
       `);
+
+    logActionAudit(user, {
+      action: 'CREATE', module: 'recoveries', recordTable: 'fc_tow_dispatches', recordId: dispatchId,
+      summary: `Tow dispatched via ${vRow.name}${parsed.data.destination ? ` to ${parsed.data.destination}` : ''} for breakdown ${breakdownId}`,
+    }).catch((e) => console.error('[tow-dispatch POST] audit failed:', e));
 
     return NextResponse.json(
       { success: true, data: { id: dispatchId, breakdownId, vendorId: vRow.id, status: 'REQUESTED' } },

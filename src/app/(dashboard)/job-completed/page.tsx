@@ -7,6 +7,7 @@ import ResponsiveTable, { type ResponsiveColumn } from '@/components/ui/Responsi
 import StatusBadge from '@/components/ui/StatusBadge';
 import Input from '@/components/ui/Input';
 import { formatCurrency } from '@/lib/utils';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import CompletedJobDetailModal from './_components/CompletedJobDetailModal';
 import ApproveReopenDialog, { type ReopenTarget } from './_components/ApproveReopenDialog';
 
@@ -94,6 +95,9 @@ export default function JobCompletedPage() {
   const [to, setTo] = useState('');
   const [detailId, setDetailId] = useState<string | null>(null);
   const [reopenTarget, setReopenTarget] = useState<ReopenTarget | null>(null);
+  // Reopen approval is a `detailing` action; the export belongs to this page's module.
+  const canApproveReopen = useModulePermissions('detailing').canDo('approve-reopen');
+  const canExport = useModulePermissions('job-completed').canDo('export');
 
   const load = useCallback(async (signal?: AbortSignal): Promise<void> => {
     setLoading(true);
@@ -196,7 +200,9 @@ export default function JobCompletedPage() {
                   reopenRequestedBy: r.reopenRequestedBy ?? null,
                 });
               }}
-              className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 transition-colors hover:bg-amber-200"
+              disabled={!canApproveReopen}
+              title={canApproveReopen ? undefined : 'Not permitted for your role'}
+              className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 transition-colors hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-amber-100"
             >
               Pending Approval
             </button>
@@ -212,7 +218,13 @@ export default function JobCompletedPage() {
         eyebrow="Operations"
         title="Job Completed"
         description={`${total} record${total !== 1 ? 's' : ''} · Detailing & recovery jobs marked Completed`}
-        actions={<ExportButton items={[{ type: 'job-completed', label: 'Completed Jobs' }]} />}
+        actions={
+          <ExportButton
+            items={[{ type: 'job-completed', label: 'Completed Jobs' }]}
+            disabled={!canExport}
+            title={canExport ? undefined : 'Not permitted for your role'}
+          />
+        }
       />
 
       <div className="flex flex-wrap gap-2">

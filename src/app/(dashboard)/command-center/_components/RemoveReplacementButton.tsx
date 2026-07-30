@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 
 interface Props {
   /** Plate of the assigned replacement vehicle to release. */
@@ -21,6 +22,8 @@ export default function RemoveReplacementButton({ replacementVehicle, sourceVehi
   const queryClient = useQueryClient();
   const [armed, setArmed] = useState(false);
   const disarmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Releasing a cover is a vehicle-availability action, not a detailing one.
+  const canUnassign = useModulePermissions('vehicle-availability').canDo('unassign-replacement');
 
   useEffect(() => () => {
     if (disarmTimer.current) clearTimeout(disarmTimer.current);
@@ -73,10 +76,10 @@ export default function RemoveReplacementButton({ replacementVehicle, sourceVehi
         e.stopPropagation();
         handleClick();
       }}
-      disabled={removeMutation.isPending}
-      title={armed ? `Click again to release ${replacementVehicle}` : 'Remove replacement vehicle'}
+      disabled={removeMutation.isPending || !canUnassign}
+      title={!canUnassign ? 'Not permitted for your role' : armed ? `Click again to release ${replacementVehicle}` : 'Remove replacement vehicle'}
       aria-label={`Remove replacement ${replacementVehicle} from ${sourceVehicleNumber}`}
-      className={`interactive inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/40 disabled:opacity-50 ${
+      className={`interactive inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/40 disabled:cursor-not-allowed disabled:opacity-50 ${
         armed
           ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100'
           : 'border-neutral-200 bg-white text-neutral-500 hover:border-red-200 hover:text-red-600'

@@ -27,13 +27,15 @@ interface AssignSalesModalProps {
   jobId: string | null;
   jobTitle: string;
   onClose: () => void;
+  /** Access Control v2 gate for the 'assign-sales' action — defaults to allow. */
+  canSubmit?: boolean;
 }
 
 /**
  * Modal for CCE / customer_service / branch_manager / super_admin to assign a
  * Customer Service user as the sales exec on an OPEN_RENTAL_HANDOFF job.
  */
-export default function AssignSalesModal({ open, jobId, jobTitle, onClose }: AssignSalesModalProps) {
+export default function AssignSalesModal({ open, jobId, jobTitle, onClose, canSubmit = true }: AssignSalesModalProps) {
   const queryClient = useQueryClient();
   const [selectedUserId, setSelectedUserId] = useState('');
 
@@ -141,7 +143,8 @@ export default function AssignSalesModal({ open, jobId, jobTitle, onClose }: Ass
           <Button
             onClick={submit}
             loading={assignMutation.isPending}
-            disabled={!selectedUserId || assigneesIsPending || assigneesIsError || assignees.length === 0}
+            disabled={!selectedUserId || assigneesIsPending || assigneesIsError || assignees.length === 0 || !canSubmit}
+            title={canSubmit ? undefined : 'Not permitted for your role'}
           >
             Assign
           </Button>

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
 import type { Role } from '@/types/auth';
 
@@ -15,7 +16,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, SELF_COLLECT_ROLES);
+    await requireModuleAction(request, 'self-collect', 'picked', { legacyRoles: SELF_COLLECT_ROLES });
     const { id } = await params;
 
     const pool = await getPool();

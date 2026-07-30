@@ -82,7 +82,7 @@ const handles = {
 };
 
 const cases: RouteCase[] = [
-  { method: 'GET', path: '/api/settings/field-permissions', handler: fieldPermsGet, gate: 'auth' },
+  { method: 'GET', path: '/api/settings/field-permissions', handler: fieldPermsGet, gate: 'role' },
   { method: 'POST', path: '/api/settings/field-permissions', handler: fieldPermsPost, gate: 'role', body: {} },
   { method: 'GET', path: '/api/settings/roles', handler: rolesGet, gate: 'role' },
   { method: 'POST', path: '/api/settings/roles', handler: rolesPost, gate: 'role', body: {} },

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
+import { WORKSHOP_WRITE_ROLES } from '../access';
 import { getReadPool } from '@/lib/db';
 
 /**
@@ -200,10 +202,7 @@ async function loadSummary(): Promise<SummaryPayload> {
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) {
-      return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    }
+    await requireModuleView(request, 'workshop', { legacyRoles: WORKSHOP_WRITE_ROLES });
 
     if (cache && Date.now() - cache.at < CACHE_MS) {
       return NextResponse.json({ success: true, data: cache.payload });
@@ -214,6 +213,9 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ success: true, data: payload });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     console.error('[workshop summary] failed:', error);
     return NextResponse.json(
       { success: false, error: 'Failed to load workshop summary' },

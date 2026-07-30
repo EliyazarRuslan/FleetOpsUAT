@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import type { Role } from '@/types/auth';
 
@@ -30,7 +31,7 @@ const createSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    await requireRole(request, VENDOR_READ_ROLES);
+    await requireModuleView(request, 'recoveries', { legacyRoles: VENDOR_READ_ROLES });
 
     const { searchParams } = new URL(request.url);
     const activeParam = searchParams.get('active');
@@ -71,7 +72,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    await requireRole(request, VENDOR_WRITE_ROLES);
+    await requireModuleCreate(request, 'recoveries', { legacyRoles: VENDOR_WRITE_ROLES });
 
     const body = await request.json().catch(() => null);
     const parsed = createSchema.safeParse(body);

@@ -27,6 +27,10 @@ interface CheckInModalProps {
   onClose: () => void;
   /** Query keys to invalidate on success. */
   invalidateKeys?: readonly string[][];
+  /** Access Control v2 field gate, forwarded to RentalEventForm. Defaults to allow. */
+  canEdit?: (field: string) => boolean;
+  /** Access Control v2 gate for the 'check-in' action. Defaults to allow. */
+  canConfirm?: boolean;
 }
 
 /**
@@ -42,6 +46,8 @@ export default function CheckInModal({
   moveToIdle = false,
   onClose,
   invalidateKeys = [['close-rentals']],
+  canEdit,
+  canConfirm = true,
 }: CheckInModalProps) {
   const queryClient = useQueryClient();
   const { value, setValue, reset } = useRentalEventForm();
@@ -107,14 +113,19 @@ export default function CheckInModal({
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
-          <Button onClick={() => mutation.mutate()} loading={mutation.isPending} disabled={!vehicleNumber}>
+          <Button
+            onClick={() => mutation.mutate()}
+            loading={mutation.isPending}
+            disabled={!vehicleNumber || !canConfirm}
+            title={canConfirm ? undefined : 'Not permitted for your role'}
+          >
             {moveToIdle ? 'Confirm Close Rental' : 'Confirm Check In'}
           </Button>
         </div>
       }
     >
       <div className="space-y-6 px-6 py-5">
-        <RentalEventForm value={value} onChange={setValue} disabled={mutation.isPending} />
+        <RentalEventForm value={value} onChange={setValue} disabled={mutation.isPending} canEdit={canEdit} />
         <section className="border-t border-neutral-100 pt-4">
           <h3 className="mb-2 text-sm font-semibold text-charcoal">Movement history</h3>
           <MovementHistory vehicleNumber={vehicleNumber} enabled={open} />

@@ -23,6 +23,10 @@ interface CheckOutModalProps {
   onClose: () => void;
   /** Query keys to invalidate on success (e.g. ['open-rentals']). */
   invalidateKeys?: readonly string[][];
+  /** Access Control v2 field gate, forwarded to RentalEventForm. Defaults to allow. */
+  canEdit?: (field: string) => boolean;
+  /** Access Control v2 gate for the 'check-out' action. Defaults to allow. */
+  canConfirm?: boolean;
 }
 
 /**
@@ -36,6 +40,8 @@ export default function CheckOutModal({
   jobTitle,
   onClose,
   invalidateKeys = [['open-rentals']],
+  canEdit,
+  canConfirm = true,
 }: CheckOutModalProps) {
   const queryClient = useQueryClient();
   const { value, setValue, reset } = useRentalEventForm();
@@ -94,14 +100,19 @@ export default function CheckOutModal({
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={mutation.isPending}>Cancel</Button>
-          <Button onClick={() => mutation.mutate()} loading={mutation.isPending} disabled={!vehicleNumber}>
+          <Button
+            onClick={() => mutation.mutate()}
+            loading={mutation.isPending}
+            disabled={!vehicleNumber || !canConfirm}
+            title={canConfirm ? undefined : 'Not permitted for your role'}
+          >
             Confirm Check Out
           </Button>
         </div>
       }
     >
       <div className="px-6 py-5">
-        <RentalEventForm value={value} onChange={setValue} disabled={mutation.isPending} />
+        <RentalEventForm value={value} onChange={setValue} disabled={mutation.isPending} canEdit={canEdit} />
       </div>
     </Dialog>
   );

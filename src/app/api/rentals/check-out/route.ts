@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { recordRentalEvent } from '@/server/rentalEvents';
 import { issueVoucher } from '@/server/voucherIssue';
+import { logActionAudit } from '@/server/audit';
 import { z } from 'zod';
 
 const checkOutSchema = z.object({
@@ -22,8 +24,11 @@ const checkOutSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    // Web caller is the Open Rentals CheckOutModal; the mobile twin lives on
+    // /api/mobile/rentals/check-out with bearer auth.
+    const user = await requireModuleAction(request, 'open-rentals', 'check-out', {
+      legacyRoles: ['super_admin', 'branch_manager', 'cce', 'customer_service', 'sales_exec'],
+    });
 
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
@@ -67,6 +72,11 @@ export async function POST(request: NextRequest) {
       actorUserId: user.userId,
       notes: data.bookingId ? `Rental check-out: ${data.bookingId}` : 'Rental check-out',
     }).catch(() => {});
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'open-rentals', recordTable: 'rental_events', recordId: String(eventId),
+      summary: `Checked out ${data.vehicleNumber}${data.bookingId ? ` for booking ${data.bookingId}` : ''}`,
+    }).catch((e) => console.error('[rentals check-out] audit failed:', e));
 
     let voucherRef: string | undefined;
     if (data.issueVoucher) {

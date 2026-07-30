@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
 import Dialog from '@/components/ui/Dialog';
 import StatCard from '@/components/ui/StatCard';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 
 interface BreakdownClaimRow {
   id: number;
@@ -78,6 +79,7 @@ interface BreakdownClaimDetail {
 // react-doctor-disable-next-line react-doctor/no-giant-component -- cohesive list+detail+modal flow; sub-components share fetched claim row data
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed list/filter/modal concerns; independent state slices, no shared transitions
 export default function BreakdownClaimsTab() {
+  const { canDo } = useModulePermissions('incentives');
   // TODO: refactor to useReducer (8 useState — mixed list/selection/reject-flow concerns)
   const [rows, setRows] = useState<BreakdownClaimRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -379,6 +381,7 @@ export default function BreakdownClaimsTab() {
             <BreakdownClaimDetailView
               claim={selected}
               working={working}
+              canDo={canDo}
               onApprove={() => void approve(selected.id)}
               onReject={() => {
                 setRejectReason('');
@@ -424,7 +427,8 @@ export default function BreakdownClaimsTab() {
               variant="accent"
               onClick={() => void reject()}
               loading={working}
-              disabled={working || !rejectReason.trim()}
+              disabled={working || !rejectReason.trim() || !canDo('srt-reject')}
+              title={canDo('srt-reject') ? undefined : 'Not permitted for your role'}
               className="bg-red-600 text-white hover:bg-red-700"
               aria-label={`Confirm rejection of breakdown submission #${confirmReject?.id ?? ''}`}
             >
@@ -440,11 +444,14 @@ export default function BreakdownClaimsTab() {
 function BreakdownClaimDetailView({
   claim,
   working,
+  canDo = () => true,
   onApprove,
   onReject,
 }: {
   claim: BreakdownClaimDetail;
   working: boolean;
+  /** Action permission check — defaults to allow-all when not provided. */
+  canDo?: (action: string) => boolean;
   onApprove: () => void;
   onReject: () => void;
 }) {
@@ -548,7 +555,8 @@ function BreakdownClaimDetailView({
           <Button
             variant="outline"
             onClick={onReject}
-            disabled={working}
+            disabled={working || !canDo('srt-reject')}
+            title={canDo('srt-reject') ? undefined : 'Not permitted for your role'}
             aria-label={`Reject breakdown submission #${claim.id}`}
           >
             Reject
@@ -557,7 +565,8 @@ function BreakdownClaimDetailView({
             variant="accent"
             onClick={onApprove}
             loading={working}
-            disabled={working}
+            disabled={working || !canDo('srt-approve')}
+            title={canDo('srt-approve') ? undefined : 'Not permitted for your role'}
             aria-label={`Approve breakdown submission #${claim.id}`}
           >
             Approve

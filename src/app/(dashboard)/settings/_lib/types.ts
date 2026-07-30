@@ -15,7 +15,6 @@ export interface UserRow {
   branch_id: number | null;
   status: string;
   must_change_password: boolean;
-  has_pin: boolean;
   last_login_at: string | null;
   created_at: string;
 }
@@ -44,20 +43,35 @@ export const ROLE_TONE: Record<string, StatusTone> = {
   ccr: 'warning',
   srt: 'warning',
   sales_exec: 'success',
+  manager: 'info',
+  asset: 'success',
+  admin_team: 'warning',
 };
 
 export const roleTone = (role: string): StatusTone => ROLE_TONE[role] ?? 'neutral';
 
 /** Acronym roles that should render fully uppercased, not title-cased. */
 const ROLE_ACRONYMS: Record<string, string> = {
-  ccr: 'CCR',
+  ccr: 'CSR',
   srt: 'SRT',
   cce: 'CCE',
 };
 
+/** Display-name overrides for the GBCR role model (access-control v2).
+ *  Keys stay stable; only the label changes. */
+const ROLE_LABEL_OVERRIDES: Record<string, string> = {
+  super_admin: 'System Admin',
+  traffic_controller: 'Traffic',
+  ccr: 'CSR',
+  manager: 'Manager',
+  asset: 'Asset',
+  admin_team: 'Admin Team',
+};
+
 /** Humanize a role key for display, e.g. "customer_service" → "Customer Service",
- *  "ccr" → "CCR". Acronyms in ROLE_ACRONYMS are uppercased whole. */
+ *  "ccr" → "CSR". Overrides and acronyms win over title-casing. */
 export const humanizeRole = (role: string): string =>
+  ROLE_LABEL_OVERRIDES[role] ??
   ROLE_ACRONYMS[role] ??
   role
     .split('_')
@@ -67,7 +81,8 @@ export const humanizeRole = (role: string): string =>
 export const ROLES = [
   'super_admin', 'branch_manager', 'customer_service', 'rental_officer',
   'inspector', 'driver', 'finance', 'recovery_team', 'traffic_controller',
-  'workshop_staff', 'wash_vendor', 'cce', 'ccr', 'srt',
+  'workshop_staff', 'wash_vendor', 'cce', 'ccr', 'srt', 'sales_exec',
+  'manager', 'asset', 'admin_team',
 ];
 
 /** Mobile-only roles — these accounts can ONLY use the mobile app (/m),

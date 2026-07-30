@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { buildUtilizationReport } from '@/server/utilization';
 
 const querySchema = z.object({
@@ -13,7 +14,9 @@ const querySchema = z.object({
  */
 export async function GET(request: NextRequest) {
   try {
-    await requireRole(request, ['super_admin', 'branch_manager', 'finance']);
+    await requireModuleView(request, 'utilization', {
+      legacyRoles: ['super_admin', 'branch_manager', 'finance'],
+    });
 
     const parsed = querySchema.safeParse({
       product: request.nextUrl.searchParams.get('product') ?? undefined,

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { db } from '@/server/db';
 
 /**
@@ -13,8 +14,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    // Login-only pre-v2; no legacyRoles so legacy mode keeps admitting any
+    // authenticated caller while v2 mode requires Vouchers view.
+    await requireModuleView(request, 'vouchers');
 
     const { id } = await params;
 

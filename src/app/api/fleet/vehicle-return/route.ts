@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { db } from '@/server/db';
 import { getPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 
 /**
  * POST /api/fleet/vehicle-return
@@ -19,8 +21,9 @@ const schema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleAction(request, 'fleet-listing', 'vehicle-return', {
+      legacyRoles: ['super_admin', 'branch_manager', 'rental_officer', 'customer_service'],
+    });
 
     const body = await request.json().catch(() => null);
     const parsed = schema.safeParse(body);
@@ -69,8 +72,17 @@ export async function POST(request: NextRequest) {
       .input('vn', sql.VarChar(50), vehicleNumber)
       .query(`UPDATE fc_fleet_listing SET customer_name = 'IDLE', updated_at = GETDATE() WHERE vehicle_no = @vn`);
 
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'fleet-listing', recordTable: 'fc_fleet_listing', recordId: vehicleNumber,
+      oldValue: priorCustomer ?? undefined, newValue: 'IDLE',
+      summary: `Returned ${vehicleNumber} from ${priorCustomer ?? 'customer'} → IDLE`,
+    }).catch((e) => console.error('[vehicle-return POST] audit failed:', e));
+
     return NextResponse.json({ success: true, data: { vehicleNumber, priorCustomer, returnDate } });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
     return NextResponse.json(
       { success: false, error: err instanceof Error ? err.message : 'Failed to mark return' },
       { status: 500 },

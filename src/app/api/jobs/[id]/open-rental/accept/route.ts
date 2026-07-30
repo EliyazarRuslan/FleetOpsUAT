@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
-import type { Role } from '@/types/auth';
+import { rolesOf, type Role } from '@/types/auth';
 
 const ACCEPT_ROLES: Role[] = ['customer_service', 'sales_exec', 'super_admin', 'branch_manager'];
 const OVERRIDE_ROLES: Role[] = ['super_admin', 'branch_manager'];
@@ -11,7 +12,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireRole(request, ACCEPT_ROLES);
+    const user = await requireModuleAction(request, 'open-rentals', 'accept', { legacyRoles: ACCEPT_ROLES });
     const { id } = await params;
 
     const pool = await getPool();
@@ -31,7 +32,8 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Already accepted' }, { status: 400 });
     }
 
-    const isOverride = OVERRIDE_ROLES.includes(user.role);
+    // Union across held roles — a second role must grant the override too.
+    const isOverride = rolesOf(user).some((r) => OVERRIDE_ROLES.includes(r));
     if (!isOverride && job.assigned_sales_exec_id !== user.userId) {
       return NextResponse.json(
         { success: false, error: 'Only the assigned sales exec can accept this job' },

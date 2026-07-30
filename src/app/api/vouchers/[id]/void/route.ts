@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getPool, sql } from '@/lib/db';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const RECOVERY_ROLES: Role[] = ['recovery_team', 'super_admin', 'branch_manager'];
 const EXCHANGE_ROLES: Role[] = ['cce', 'customer_service', 'super_admin', 'branch_manager'];
-const ALWAYS_ALLOWED: Role[] = ['super_admin', 'branch_manager'];
 
 const voidSchema = z.object({
   reason: z.string().trim().min(1).max(500),
@@ -41,15 +42,10 @@ export async function POST(
       id: string; type: string; status: string; notes: string | null;
     };
 
-    if (!ALWAYS_ALLOWED.includes(user.role)) {
-      const allowed = voucher.type === 'RECOVERY' ? RECOVERY_ROLES : EXCHANGE_ROLES;
-      if (!allowed.includes(user.role)) {
-        return NextResponse.json(
-          { success: false, error: `Role ${user.role} cannot void ${voucher.type} vouchers` },
-          { status: 403 },
-        );
-      }
-    }
+    // Checked after the lookup: the legacy allowlist depends on voucher type.
+    await requireModuleAction(request, 'vouchers', 'void', {
+      legacyRoles: voucher.type === 'RECOVERY' ? RECOVERY_ROLES : EXCHANGE_ROLES,
+    });
 
     if (voucher.status === 'REDEEMED') {
       return NextResponse.json(
@@ -86,7 +82,14 @@ export async function POST(
       );
     }
 
-    return NextResponse.json({ success: true, data: result.recordset[0] });
+    const updated = result.recordset[0];
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'vouchers', recordTable: 'fc_vouchers', recordId: id,
+      fieldName: 'status', oldValue: voucher.status, newValue: 'VOID',
+      summary: `Voided voucher ${updated.voucher_ref} (${parsed.data.reason})${updated.amount != null ? ` — SGD ${Number(updated.amount).toFixed(2)}` : ''}`,
+    }).catch((e) => console.error('[vouchers void] audit failed:', e));
+
+    return NextResponse.json({ success: true, data: updated });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });

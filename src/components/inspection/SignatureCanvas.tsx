@@ -6,9 +6,10 @@ import React, { useRef, useState, useEffect, useCallback } from 'react';
 interface SignatureCanvasProps {
   onSave: (dataUrl: string) => void;
   existingSignature?: string;
+  disabled?: boolean;
 }
 
-export default function SignatureCanvas({ onSave, existingSignature }: SignatureCanvasProps) {
+export default function SignatureCanvas({ onSave, existingSignature, disabled = false }: SignatureCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const isDrawingRef = useRef(false);
   const [hasDrawn, setHasDrawn] = useState(false);
@@ -92,6 +93,14 @@ export default function SignatureCanvas({ onSave, existingSignature }: Signature
     return (
       <div className="border border-neutral-200 rounded-lg p-4 bg-neutral-50">
         <Image src={existingSignature} alt="Signature" width={320} height={128} unoptimized className="max-h-32 mx-auto w-auto h-auto" />
+      </div>
+    );
+  }
+
+  if (disabled) {
+    return (
+      <div className="border border-dashed border-neutral-300 rounded-lg p-4 bg-neutral-50 text-center text-xs text-neutral-400">
+        No signature captured — this inspection is locked.
       </div>
     );
   }

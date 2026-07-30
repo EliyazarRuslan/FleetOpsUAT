@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import { STANDBY_CATEGORIES } from '@/lib/standbyVehicles';
 import { usePoolCategories } from '@/hooks/usePoolCategories';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 
 /**
  * Shared row actions for the Vehicle Availability & Replacement module:
@@ -50,6 +51,7 @@ export function MoveMenu({ context }: { context: MoveContext }) {
   const queryClient = useQueryClient();
   // Only availability rows can move INTO the pool, so only they need the list.
   const { data: poolCategories } = usePoolCategories();
+  const canMove = useModulePermissions('vehicle-availability').canDo('move');
 
   const mutation = useMutation({
     // target encodes the destination: an availability tab code, 'pool' (→
@@ -85,11 +87,13 @@ export function MoveMenu({ context }: { context: MoveContext }) {
     <select
       value=""
       aria-label={`Move ${context.vehicleNo} to another tab`}
-      disabled={mutation.isPending || covering}
+      disabled={mutation.isPending || covering || !canMove}
       title={
-        covering
-          ? `Release ${context.vehicleNo} first — it is covering ${context.kind === 'pool' ? context.covering : ''}`
-          : 'Send this vehicle to another tab — it will leave the current one'
+        !canMove
+          ? 'Not permitted for your role'
+          : covering
+            ? `Release ${context.vehicleNo} first — it is covering ${context.kind === 'pool' ? context.covering : ''}`
+            : 'Send this vehicle to another tab — it will leave the current one'
       }
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => {

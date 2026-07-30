@@ -13,6 +13,7 @@ import { SkeletonTable } from '@/components/ui/Skeleton';
 import FAB from '@/components/ui/fab';
 import { toast } from '@/components/ui/Toast';
 import ExportButton from '@/components/ui/ExportButton';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import ChargeFormModal from './_components/ChargeFormModal';
 import ReasonDialog from './_components/ReasonDialog';
 import ChargesTable from './_components/ChargesTable';
@@ -35,6 +36,7 @@ type ReasonAction = 'WAIVE' | 'DISPUTE';
 
 export default function CustomerChargesPage() {
   const queryClient = useQueryClient();
+  const { canCreate, canDo } = useModulePermissions('customer-charges');
 
   const [status, setStatus] = useState<ChargeStatus | ''>('');
   const [category, setCategory] = useState('');
@@ -164,10 +166,16 @@ export default function CustomerChargesPage() {
         description="Charges and claims billed to customers"
         actions={
           <>
-            <ExportButton items={[{ type: 'customer-charges', label: 'Customer Charges' }]} />
-            <Button onClick={() => { setEditing(null); setShowForm(true); }} className="hidden md:inline-flex">
-              + New Charge
-            </Button>
+            <ExportButton
+              items={[{ type: 'customer-charges', label: 'Customer Charges' }]}
+              disabled={!canDo('export')}
+              title={canDo('export') ? undefined : 'Not permitted for your role'}
+            />
+            {canCreate && (
+              <Button onClick={() => { setEditing(null); setShowForm(true); }} className="hidden md:inline-flex">
+                + New Charge
+              </Button>
+            )}
           </>
         }
       />
@@ -276,15 +284,18 @@ export default function CustomerChargesPage() {
             ? 'No charges match the current filters.'
             : 'Create the first charge to start billing customers for claims, passthroughs, or misc costs.'}
           action={
-            <Button onClick={() => { setEditing(null); setShowForm(true); }}>
-              + New Charge
-            </Button>
+            canCreate ? (
+              <Button onClick={() => { setEditing(null); setShowForm(true); }}>
+                + New Charge
+              </Button>
+            ) : undefined
           }
         />
       ) : (
         <ChargesTable
           charges={charges}
           busy={transition.isPending || isFetching}
+          canDo={canDo}
           onEdit={(c) => { setEditing(c); setShowForm(true); }}
           onSend={send}
           onMarkPaid={markPaid}
@@ -293,7 +304,9 @@ export default function CustomerChargesPage() {
         />
       )}
 
-      <FAB label="New Charge" onClick={() => { setEditing(null); setShowForm(true); }} />
+      {canCreate && (
+        <FAB label="New Charge" onClick={() => { setEditing(null); setShowForm(true); }} />
+      )}
 
       <ChargeFormModal
         open={showForm}

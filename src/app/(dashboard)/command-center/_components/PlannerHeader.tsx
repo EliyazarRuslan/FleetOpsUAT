@@ -11,10 +11,12 @@ interface PlannerHeaderProps {
   onAddJob: () => void;
   /** Add Job preset with the Non-Recovery job type. */
   onAddNonRecovery: () => void;
+  /** `canCreate` on the `detailing` module — false hides both job-creation buttons. */
+  canCreate?: boolean;
 }
 
 /** Goldbell Classic top bar: title, date nav, view toggle, Add Job, PIC filter. */
-export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFilter, view, setView, onAddJob, onAddNonRecovery }: PlannerHeaderProps) {
+export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFilter, view, setView, onAddJob, onAddNonRecovery, canCreate = true }: PlannerHeaderProps) {
   function prevDay() { const d = new Date(date); d.setDate(d.getDate() - 1); setDate(d.toISOString().slice(0, 10)); }
   function nextDay() { const d = new Date(date); d.setDate(d.getDate() + 1); setDate(d.toISOString().slice(0, 10)); }
 
@@ -117,23 +119,27 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
 
       {/* Row 2: job-creation actions + CCE filter */}
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onAddJob}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--color-gb-gold)] px-3 text-xs font-semibold text-black hover:bg-[var(--color-gb-gold-deep)] transition-colors"
-        >
-          <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-          Add Job
-        </button>
-        <button
-          type="button"
-          onClick={onAddNonRecovery}
-          title="Add a Non-Recovery job — enter the vehicle details first"
-          className="inline-flex h-8 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-700 hover:bg-amber-100 transition-colors"
-        >
-          <span className="size-1.5 rounded-full bg-[var(--color-gb-gold)]" aria-hidden />
-          Non-Recovery
-        </button>
+        {canCreate && (
+          <>
+            <button
+              type="button"
+              onClick={onAddJob}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--color-gb-gold)] px-3 text-xs font-semibold text-black hover:bg-[var(--color-gb-gold-deep)] transition-colors"
+            >
+              <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+              Add Job
+            </button>
+            <button
+              type="button"
+              onClick={onAddNonRecovery}
+              title="Add a Non-Recovery job — enter the vehicle details first"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-700 hover:bg-amber-100 transition-colors"
+            >
+              <span className="size-1.5 rounded-full bg-[var(--color-gb-gold)]" aria-hidden />
+              Non-Recovery
+            </button>
+          </>
+        )}
 
         {pics.length > 0 && (
           <select aria-label="Filter by PIC" value={picFilter} onChange={(e) => setPicFilter(e.target.value)} className="h-8 rounded-lg bg-neutral-100 px-2 text-xs text-charcoal border-none focus:outline-none focus:ring-2 focus:ring-charcoal/30 ">

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AuthError, requireRole } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
 import { dateRange, formatBucketLabel, periodBucket } from '@/server/dashboards/period';
 import type {
@@ -232,7 +233,9 @@ export async function GET(
   request: NextRequest,
 ): Promise<NextResponse<ApiResponse<ManagementPayload>>> {
   try {
-    await requireRole(request, ['super_admin', 'branch_manager', 'finance']);
+    await requireModuleView(request, 'dashboards-management', {
+      legacyRoles: ['super_admin', 'branch_manager', 'finance'],
+    });
 
     const filters = parseFilters(request);
 

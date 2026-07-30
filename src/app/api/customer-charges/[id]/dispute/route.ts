@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const CRUD_ROLES: Role[] = [
@@ -21,7 +23,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, CRUD_ROLES);
+    const user = await requireModuleAction(request, 'customer-charges', 'dispute', { legacyRoles: CRUD_ROLES });
     const { id } = await params;
 
     const body = await request.json().catch(() => null);
@@ -36,7 +38,7 @@ export async function POST(
     const pool = await getPool();
     const existing = await pool.request()
       .input('id', sql.NVarChar(100), id)
-      .query('SELECT status, description FROM fc_customer_charges WHERE id = @id');
+      .query('SELECT status, description, amount, customer_code FROM fc_customer_charges WHERE id = @id');
 
     if (existing.recordset.length === 0) {
       return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
@@ -65,6 +67,12 @@ export async function POST(
             updated_at = GETDATE()
         WHERE id = @id
       `);
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'customer-charges', recordTable: 'fc_customer_charges', recordId: id,
+      fieldName: 'status', oldValue: row.status, newValue: 'DISPUTED',
+      summary: `Disputed charge ${id} for ${row.customer_code} — SGD ${Number(row.amount).toFixed(2)} (${reason})`,
+    }).catch((e) => console.error('[customer-charges dispute] audit failed:', e));
 
     return NextResponse.json({ success: true, data: { id, status: 'DISPUTED' } });
   } catch (error) {

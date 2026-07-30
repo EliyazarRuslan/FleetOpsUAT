@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPlatformPool, sql } from '@/lib/platformdb';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
+import { logActionAudit } from '@/server/audit';
+import type { Role } from '@/types/auth';
+
+const WRITE_ROLES: Role[] = ['super_admin', 'branch_manager', 'customer_service', 'finance', 'cce'];
 
 export async function GET(req: NextRequest) {
   try {
-    const currentUser = await getUserFromRequest(req);
-    if (!currentUser) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
+    // Login-only pre-v2, so no legacyRoles: legacy mode is unchanged and v2
+    // mode requires Quotations view.
+    await requireModuleView(req, 'quotations');
 
     const pool = await getPlatformPool();
     const { searchParams } = new URL(req.url);
@@ -49,6 +53,9 @@ export async function GET(req: NextRequest) {
       pagination: { page, limit, total, pages: Math.ceil(total / limit) },
     });
   } catch (error: unknown) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Quotations GET error:', error);
     return NextResponse.json({ error: 'Failed to fetch quotations' }, { status: 500 });
   }
@@ -56,13 +63,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const currentUser = await getUserFromRequest(req);
-    if (!currentUser) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
+    const currentUser = await requireModuleCreate(req, 'quotations', { legacyRoles: WRITE_ROLES });
 
-    const pool = await getPlatformPool();
-    const body = await req.json();
+    const [pool, body] = await Promise.all([getPlatformPool(), req.json()]);
 
     const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const seqResult = await pool.request()
@@ -147,6 +150,11 @@ export async function POST(req: NextRequest) {
 
       await transaction.commit();
 
+      logActionAudit(currentUser, {
+        action: 'CREATE', module: 'quotations', recordTable: 'quotations', recordId: String(quotationId),
+        summary: `Created quotation ${quotationRef} for ${body.vehicle_regno || body.customer_name || 'customer'} — SGD ${totalAmount.toFixed(2)}`,
+      }).catch((e) => console.error('[quotations POST] audit failed:', e));
+
       return NextResponse.json(
         { id: quotationId, quotation_ref: quotationRef, message: 'Quotation created' },
         { status: 201 }
@@ -156,6 +164,9 @@ export async function POST(req: NextRequest) {
       throw txError;
     }
   } catch (error: unknown) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Quotations POST error:', error);
     return NextResponse.json({ error: 'Failed to create quotation' }, { status: 500 });
   }

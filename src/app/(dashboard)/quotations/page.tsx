@@ -16,6 +16,7 @@ import Dialog from '@/components/ui/Dialog';
 import EmptyState from '@/components/ui/EmptyState';
 import { toast } from '@/components/ui/Toast';
 import ExportButton from '@/components/ui/ExportButton';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import RequestQuotationModal from './_components/RequestQuotationModal';
 
 interface QuotationItem {
@@ -52,6 +53,7 @@ const STATUSES = ['draft', 'sent', 'approved', 'rejected', 'expired'];
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed data/filter/UI concerns with independent update paths (load, search, status filter, modals)
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function QuotationsPage() {
+  const { canCreate, canDo } = useModulePermissions('quotations');
   // TODO: refactor to useReducer (10 useState — mixed data/filter/UI concerns)
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -168,13 +170,19 @@ export default function QuotationsPage() {
         description={`${pagination.total} quotation${pagination.total !== 1 ? 's' : ''}`}
         actions={
           <>
-            <ExportButton items={[{ type: 'quotations', label: 'Quotations' }]} />
+            <ExportButton
+              items={[{ type: 'quotations', label: 'Quotations' }]}
+              disabled={!canDo('export')}
+              title={canDo('export') ? undefined : 'Not permitted for your role'}
+            />
             <Button variant="secondary" onClick={() => setShowRequest(true)} className="hidden md:inline-flex">
               Request from Workshop
             </Button>
-            <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
-              New Quotation
-            </Button>
+            {canCreate && (
+              <Button onClick={() => setShowCreate(true)} className="hidden md:inline-flex">
+                New Quotation
+              </Button>
+            )}
           </>
         }
       />
@@ -228,7 +236,7 @@ export default function QuotationsPage() {
         <EmptyState
           title="No quotations yet"
           description="Create your first quotation to get started."
-          action={<Button onClick={() => setShowCreate(true)}>+ New Quotation</Button>}
+          action={canCreate ? <Button onClick={() => setShowCreate(true)}>+ New Quotation</Button> : undefined}
         />
       ) : (
         <>
@@ -265,10 +273,12 @@ export default function QuotationsPage() {
                         {['draft', 'sent'].includes(q.status) && (
                           <>
                             <Button variant="ghost" size="compact" onClick={() => handleApprove(q.id)}
+                              disabled={!canDo('approve')} title={canDo('approve') ? undefined : 'Not permitted for your role'}
                               className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
                               Approve
                             </Button>
                             <Button variant="ghost" size="compact" onClick={() => setRejectDialog({ id: q.id })}
+                              disabled={!canDo('reject')} title={canDo('reject') ? undefined : 'Not permitted for your role'}
                               className="bg-red-50 text-red-700 hover:bg-red-100">
                               Reject
                             </Button>
@@ -279,13 +289,8 @@ export default function QuotationsPage() {
                   </tr>
                 ))}
                 {quotations.length === 0 && (
-                  <tr><td colSpan={9} className="px-4 py-12 text-center text-neutral-400 text-sm font-medium">
-                    <div className="flex flex-col items-center gap-2">
-                      <svg className="size-8 text-neutral-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                      </svg>
-                      No quotations match the current filters.
-                    </div>
+                  <tr><td colSpan={9}>
+                    <EmptyState bare title="No quotations match the current filters" />
                   </td></tr>
                 )}
               </tbody>
@@ -296,9 +301,7 @@ export default function QuotationsPage() {
           {/* Mobile: card list */}
           <div className="md:hidden space-y-3">
             {quotations.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-neutral-200 px-4 py-12 text-center text-sm font-medium text-neutral-400">
-                No quotations match the current filters.
-              </div>
+              <EmptyState title="No quotations match the current filters" />
             ) : (
               quotations.map(q => (
                 <div key={q.id} className="bg-white rounded-2xl border border-neutral-200/80 p-4">
@@ -320,10 +323,12 @@ export default function QuotationsPage() {
                   {['draft', 'sent'].includes(q.status) && (
                     <div className="mt-3 flex gap-2 border-t border-neutral-100 pt-3">
                       <Button variant="ghost" size="sm" onClick={() => handleApprove(q.id)}
+                        disabled={!canDo('approve')} title={canDo('approve') ? undefined : 'Not permitted for your role'}
                         className="flex-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
                         Approve
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => setRejectDialog({ id: q.id })}
+                        disabled={!canDo('reject')} title={canDo('reject') ? undefined : 'Not permitted for your role'}
                         className="flex-1 bg-red-50 text-red-700 hover:bg-red-100">
                         Reject
                       </Button>
@@ -336,7 +341,7 @@ export default function QuotationsPage() {
         </>
       )}
 
-      <FAB label="New Quotation" onClick={() => setShowCreate(true)} />
+      {canCreate && <FAB label="New Quotation" onClick={() => setShowCreate(true)} />}
 
       <Dialog isOpen={!!rejectDialog} onClose={() => { setRejectDialog(null); setRejectReason(''); }} size="sm">
         <div className="p-5 space-y-4">
@@ -355,7 +360,14 @@ export default function QuotationsPage() {
           />
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => { setRejectDialog(null); setRejectReason(''); }}>Cancel</Button>
-            <Button variant="destructive" onClick={handleRejectConfirm} disabled={!rejectReason.trim()}>Reject</Button>
+            <Button
+              variant="destructive"
+              onClick={handleRejectConfirm}
+              disabled={!rejectReason.trim() || !canDo('reject')}
+              title={canDo('reject') ? undefined : 'Not permitted for your role'}
+            >
+              Reject
+            </Button>
           </div>
         </div>
       </Dialog>

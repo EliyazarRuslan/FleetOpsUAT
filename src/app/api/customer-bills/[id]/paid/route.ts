@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 import { getBillById, markBillPaid } from '@/server/customerBills';
 
@@ -30,7 +32,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireRole(request, FINANCE_ROLES);
+    const user = await requireModuleAction(request, 'customer-bills', 'mark-paid', { legacyRoles: FINANCE_ROLES });
 
     const { id } = await params;
     const billId = parseInt(id, 10);
@@ -54,6 +56,11 @@ export async function POST(
     if (!bill) {
       return NextResponse.json({ success: false, error: 'Bill not found' }, { status: 404 });
     }
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'customer-bills', recordTable: 'fc_customer_bills', recordId: String(billId),
+      summary: `Marked bill ${bill.billRef} PAID — SGD ${bill.totalAmount.toFixed(2)}`,
+    }).catch((e) => console.error('[customer-bills/:id/paid POST] audit failed:', e));
 
     return NextResponse.json({ success: true, data: bill });
   } catch (error) {

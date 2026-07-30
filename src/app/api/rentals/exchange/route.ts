@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { recordRentalEvent, type RentalEventType } from '@/server/rentalEvents';
 import { issueVoucher } from '@/server/voucherIssue';
+import { logActionAudit } from '@/server/audit';
 
 /**
  * POST /api/rentals/exchange  (web cookie auth)
@@ -46,8 +48,11 @@ function newExchangeRef(): string {
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    // Web caller is the Open Rentals ExchangeButton; the mobile twin lives on
+    // /api/mobile/rentals/exchange with bearer auth.
+    const user = await requireModuleAction(request, 'open-rentals', 'exchange', {
+      legacyRoles: ['super_admin', 'branch_manager', 'cce', 'customer_service', 'sales_exec'],
+    });
 
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
@@ -94,7 +99,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (data.customerName) checklist.customerName = data.customerName;
 
     // EXCHANGE_IN — outgoing vehicle returned by the customer.
-    await recordRentalEvent({
+    const outgoingEventId = await recordRentalEvent({
       eventType: EXCHANGE_IN,
       assetId: outgoing.id,
       vehicleStatus: 'AVAILABLE',
@@ -106,7 +111,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     });
 
     // EXCHANGE_OUT — incoming vehicle handed over to the customer.
-    await recordRentalEvent({
+    const incomingEventId = await recordRentalEvent({
       eventType: EXCHANGE_OUT,
       assetId: incoming.id,
       vehicleStatus: 'SHORT_TERM',
@@ -116,6 +121,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       notes: linkNote('Exchange out'),
       performedBy: user.userId,
     });
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'open-rentals', recordTable: 'rental_events', recordId: String(outgoingEventId),
+      summary: `Exchange ${exchangeRef}: returned ${data.outgoingVehicle}, issued ${data.incomingVehicle}`,
+    }).catch((e) => console.error('[rentals exchange] audit failed:', e));
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'open-rentals', recordTable: 'rental_events', recordId: String(incomingEventId),
+      summary: `Exchange ${exchangeRef}: issued ${data.incomingVehicle} to replace ${data.outgoingVehicle}`,
+    }).catch((e) => console.error('[rentals exchange] audit failed:', e));
 
     // Transition both statuses — non-blocking, a vehicle may already sit in a
     // non-transition-compatible state.

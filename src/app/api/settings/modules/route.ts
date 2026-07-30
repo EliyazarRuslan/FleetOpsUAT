@@ -3,6 +3,7 @@ import { requireRole, AuthError } from '@/lib/auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { z } from 'zod';
 import { NAV_ITEMS } from '@/components/layout/nav-config';
+import { logActionAudit } from '@/server/audit';
 
 // Derived from the sidebar nav so the matrix always matches real modules.
 const MODULES = NAV_ITEMS.map((item) => item.href);
@@ -38,7 +39,7 @@ const assignSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    await requireRole(request, ['super_admin']);
+    const user = await requireRole(request, ['super_admin']);
 
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
@@ -70,6 +71,12 @@ export async function POST(request: NextRequest) {
         .input('has_access', sql.Bit, hasAccess ? 1 : 0)
         .query('INSERT INTO nav_access (nav_href, role, has_access, updated_at) VALUES (@nav_href, @role, @has_access, GETDATE())');
     }
+
+    logActionAudit(user, {
+      action: 'CREATE', module: 'settings', recordTable: 'nav_access', recordId: `${role}::${navHref}`,
+      newValue: String(hasAccess),
+      summary: `${hasAccess ? 'Granted' : 'Revoked'} ${role} access to module ${navHref}`,
+    }).catch((e) => console.error('[settings/modules POST] audit failed:', e));
 
     return NextResponse.json({ success: true });
   } catch (error) {

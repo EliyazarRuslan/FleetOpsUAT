@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Sidebar from '@/components/layout/Sidebar';
 import Header from '@/components/layout/Header';
+import AccessGuard from '@/components/layout/AccessGuard';
 import QueryProvider from '@/components/providers/QueryProvider';
 import SocketListener from '@/components/providers/SocketListener';
 import { OverlayProvider } from '@/components/providers/OverlayProvider';
@@ -154,7 +155,7 @@ export default function DashboardLayout({
                   'calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px))',
               }}
             >
-              {children}
+              <AccessGuard userRoles={user.roles ?? [user.role]}>{children}</AccessGuard>
             </main>
           </div>
         </div>

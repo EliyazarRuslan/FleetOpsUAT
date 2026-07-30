@@ -13,8 +13,11 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
+import { RECOVERY_WRITE_ROLES } from '../../access';
 import { db } from '@/server/db';
+import { logActionAudit } from '@/server/audit';
 
 const dispatchSchema = z.object({
   mobileUserId: z.string().min(1).max(100),
@@ -25,13 +28,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const dispatcher = await getUserFromRequest(request);
-    if (!dispatcher) {
-      return NextResponse.json(
-        { success: false, error: 'Not authenticated' },
-        { status: 401 },
-      );
-    }
+    const dispatcher = await requireModuleAction(request, 'recoveries', 'dispatch', {
+      legacyRoles: RECOVERY_WRITE_ROLES,
+    });
 
     const { id } = await params;
 
@@ -146,6 +145,11 @@ export async function POST(
       },
     });
 
+    logActionAudit(dispatcher, {
+      action: 'UPDATE', module: 'recoveries', recordTable: 'BreakdownCase', recordId: id,
+      summary: `Dispatched breakdown ${id} to ${mobileUser.fullName || mobileUser.email}`,
+    }).catch((e) => console.error('[breakdowns dispatch] audit failed:', e));
+
     return NextResponse.json({
       success: true,
       data: {
@@ -158,6 +162,9 @@ export async function POST(
       },
     });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     console.error('[dispatch] Error:', error);
     return NextResponse.json(
       { success: false, error: 'Failed to dispatch' },

@@ -11,6 +11,7 @@ import type { DetailingJob, SendTarget } from '../_lib/types';
 import { SLOT_META, STATUS_OPTIONS, STATUS_BADGE, s } from '../_lib/constants';
 import { normalizeWorkshopScopes, photoCaptionMap, workshopScopesKey } from '../_lib/workshopScopes';
 import { useEditableFields } from '@/hooks/useEditableFields';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 
 /** dd MMM HH:mm (SGT) for the Failed History rows. */
 function fmtFailedAt(iso: string | undefined): string {
@@ -72,6 +73,8 @@ export default function JobDetailExpanded({
   // loading), don't grey anything; the server enforces regardless.
   const editableFields = useEditableFields('detailing');
   const canEdit = (field: string) => editableFields === null || editableFields.has(field);
+  const { canDo } = useModulePermissions('detailing');
+  const canDispatch = canDo('dispatch');
   // Reschedule draft — date/slot picks stage locally and only move the job
   // when the CCE presses Reschedule (an onChange move was too easy to fire
   // by accident). Seeded from props; the row remounts per expansion.
@@ -113,8 +116,9 @@ export default function JobDetailExpanded({
           <button
             type="button"
             onClick={() => onDispatch({ jobId: j.id, vehicleNumber: j.vehicleNumber })}
-            className="interactive inline-flex h-6 items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-emerald-700 hover:bg-emerald-100"
-            title="Dispatch this job to a field officer's mobile app"
+            disabled={!canDispatch}
+            className="interactive inline-flex h-6 items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
+            title={canDispatch ? "Dispatch this job to a field officer's mobile app" : 'Not permitted for your role'}
             aria-label={`Dispatch ${s(j.vehicleNumber) || 'job'} (${slotLabel}) to mobile app`}
           >
             Dispatch
@@ -255,6 +259,7 @@ export default function JobDetailExpanded({
                   legacyWorkshop={s(j.sendToWorkshop)}
                   legacyScope={s(j.jobScope)}
                   onSave={handleSave}
+                  canEditScopes={canEdit('workshopScopes')}
                   onSendJob={(pair, idx) => setSendTarget({ job: j, timeSlot: slotKey, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — '), pairIndex: idx, currentCcr: pair.ccr })}
                   onReadyToReturn={() => handleSave(j.id, 'status', 'READY_RETURN')}
                   assignBlockedReason={

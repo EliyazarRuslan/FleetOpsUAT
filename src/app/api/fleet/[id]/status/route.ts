@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { VEHICLE_STATUS_CODES } from '@/server/status/transitions';
+import { logActionAudit } from '@/server/audit';
 import { z } from 'zod';
 
 const statusSchema = z.object({
@@ -18,8 +20,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleAction(request, 'fleet-listing', 'status-change', {
+      legacyRoles: ['super_admin', 'branch_manager', 'rental_officer', 'customer_service'],
+    });
 
     const { id } = await params;
     const body = await request.json().catch(() => null);
@@ -42,6 +45,12 @@ export async function PATCH(
       replacementForVehicleId,
       notes,
     });
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'fleet-listing', recordTable: 'VehicleStatus', recordId: id,
+      oldValue: result.previousCode ?? undefined, newValue: result.newCode,
+      summary: `Vehicle ${id}: ${result.previousCode ?? 'NONE'} → ${result.newCode}`,
+    }).catch((e) => console.error('[fleet status PATCH] audit failed:', e));
 
     return NextResponse.json({ success: true, data: result });
   } catch (error) {

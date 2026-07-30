@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireRole, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { BUILT_IN_ROLES, ensureCustomRolesTable, isBuiltInRole, getHiddenRoleKeys } from '@/server/customRoles';
+import { logActionAudit } from '@/server/audit';
 
 /** GET — all roles: built-in (fixed, with hidden flag) + custom (fc_custom_roles). */
 export async function GET(request: NextRequest) {
@@ -41,7 +42,7 @@ const createSchema = z.object({
  *  (lowercase snake_case, ≤30 chars to fit every role column). */
 export async function POST(request: NextRequest) {
   try {
-    await requireRole(request, ['super_admin']);
+    const user = await requireRole(request, ['super_admin']);
 
     const parsed = createSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
@@ -74,6 +75,11 @@ export async function POST(request: NextRequest) {
       .input('key', sql.VarChar(30), key)
       .input('label', sql.NVarChar(100), label)
       .query('INSERT INTO fc_custom_roles (role_key, label) VALUES (@key, @label)');
+
+    logActionAudit(user, {
+      action: 'CREATE', module: 'settings', recordTable: 'fc_custom_roles', recordId: key,
+      summary: `Created role ${key} (${label})`,
+    }).catch((e) => console.error('[settings/roles POST] audit failed:', e));
 
     return NextResponse.json({ success: true, data: { key, label, builtIn: false } }, { status: 201 });
   } catch (err) {

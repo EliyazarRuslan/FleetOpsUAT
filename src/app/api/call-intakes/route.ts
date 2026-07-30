@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 
 const CCE_SIDE_ROLES = ['cce', 'customer_service', 'super_admin', 'branch_manager'] as const;
 const CCE_CREATE_ROLES = ['cce', 'customer_service', 'super_admin'] as const;
@@ -34,7 +36,7 @@ const createSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await requireRole(request, [...CCE_SIDE_ROLES]);
+    const user = await requireModuleView(request, 'call-intakes', { legacyRoles: [...CCE_SIDE_ROLES] });
 
     const url = new URL(request.url);
     const parsed = listQuerySchema.safeParse(Object.fromEntries(url.searchParams));
@@ -110,7 +112,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await requireRole(request, [...CCE_CREATE_ROLES]);
+    const user = await requireModuleCreate(request, 'call-intakes', { legacyRoles: [...CCE_CREATE_ROLES] });
 
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
@@ -162,6 +164,11 @@ export async function POST(request: NextRequest) {
           @vehicleId, @channel, @classification, @urgency, @summary, 'OPEN', GETDATE(), GETDATE()
         )
       `);
+
+    logActionAudit(user, {
+      action: 'CREATE', module: 'call-intakes', recordTable: 'fc_call_intakes', recordId: id,
+      summary: `Logged call intake${data.vehicleNumber ? ` for ${data.vehicleNumber}` : ''}${data.customerName ? ` (${data.customerName})` : ''}`,
+    }).catch((e) => console.error('[call-intakes POST] audit failed:', e));
 
     return NextResponse.json({ success: true, data: result.recordset[0] }, { status: 201 });
   } catch (error) {

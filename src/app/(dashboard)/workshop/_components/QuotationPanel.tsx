@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useRef, useId } from 'react';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import Textarea from '@/components/ui/textarea';
@@ -108,6 +109,7 @@ function NewQuotationForm({
   isPending,
   error,
   approvers,
+  canSubmit,
 }: {
   onSubmit: (
     items: { description: string; quantity: number; unitPrice: number }[],
@@ -118,6 +120,7 @@ function NewQuotationForm({
   isPending: boolean;
   error: string | null;
   approvers: Approver[];
+  canSubmit: boolean;
 }) {
   const nextKey = useRef(1);
   const [items, setItems] = useState<DraftItem[]>([
@@ -263,7 +266,13 @@ function NewQuotationForm({
       )}
 
       <div className="flex gap-2">
-        <Button type="submit" size="sm" loading={isPending} disabled={!valid || isPending}>
+        <Button
+          type="submit"
+          size="sm"
+          loading={isPending}
+          disabled={!valid || isPending || !canSubmit}
+          title={canSubmit ? undefined : 'Not permitted for your role'}
+        >
           Submit Quotation
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={isPending}>
@@ -399,6 +408,7 @@ function QuotationCard({
 
 export default function QuotationPanel({ jobId, vehicleNumber, onClose }: QuotationPanelProps) {
   const queryClient = useQueryClient();
+  const { canDo } = useModulePermissions('workshop');
   const [showForm, setShowForm] = useState(false);
   // Once the server answers 403 on approve/reject, hide decision controls.
   const [canDecide, setCanDecide] = useState(true);
@@ -512,7 +522,7 @@ export default function QuotationPanel({ jobId, vehicleNumber, onClose }: Quotat
                   key={q.id}
                   quotation={q}
                   assignedApproverName={approverName(q.assignedApprover)}
-                  canDecide={canDecide}
+                  canDecide={canDecide && canDo('decide-quotation')}
                   decisionPending={decisionPending}
                   decisionError={decisionError?.qid === q.id ? decisionError.message : null}
                   onApprove={() => approveMutation.mutate(q.id, { onError: handleDecisionError(q.id) })}
@@ -528,9 +538,16 @@ export default function QuotationPanel({ jobId, vehicleNumber, onClose }: Quotat
                 onCancel={() => { setShowForm(false); createMutation.reset(); }}
                 isPending={createMutation.isPending}
                 error={createMutation.isError ? createMutation.error.message : null}
+                canSubmit={canDo('submit-quotation')}
               />
             ) : (
-              <Button variant="outline" size="sm" onClick={() => setShowForm(true)}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowForm(true)}
+                disabled={!canDo('submit-quotation')}
+                title={canDo('submit-quotation') ? undefined : 'Not permitted for your role'}
+              >
                 + New Quotation
               </Button>
             )}

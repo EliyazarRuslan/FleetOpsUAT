@@ -1,21 +1,31 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const m = vi.hoisted(() => ({
-  getUserFromRequest: vi.fn(),
+const m = vi.hoisted(() => {
+  class AuthError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
+  }
+  return {
+  AuthError,
+  requireModuleView: vi.fn(),
+  requireModuleAction: vi.fn(),
   findUnique: vi.fn(),
   update: vi.fn(),
   workshopCreate: vi.fn(),
   vehicleEventCreate: vi.fn(),
   vehicleStatusUpdateMany: vi.fn(),
   changeVehicleStatus: vi.fn(),
-}));
+  };
+});
 
-vi.mock('@/lib/auth', () => ({
-  getUserFromRequest: m.getUserFromRequest,
-  AuthError: class AuthError extends Error {
-    status = 401;
-  },
+vi.mock('@/lib/auth', () => ({ AuthError: m.AuthError }));
+vi.mock('@/server/accessControl', () => ({
+  requireModuleView: m.requireModuleView,
+  requireModuleAction: m.requireModuleAction,
 }));
 vi.mock('@/server/db', () => ({
   db: {
@@ -43,7 +53,8 @@ const params = Promise.resolve({ id: 'B-1' });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.getUserFromRequest.mockResolvedValue({ userId: 1, email: 'u@x.com' });
+  m.requireModuleView.mockResolvedValue({ userId: 1, email: 'u@x.com', role: 'cce' });
+  m.requireModuleAction.mockResolvedValue({ userId: 1, email: 'u@x.com', role: 'cce' });
   m.findUnique.mockResolvedValue({
     id: 'B-1',
     vehicleId: 100,
@@ -64,7 +75,7 @@ beforeEach(() => {
 
 describe('PATCH /api/breakdowns/[id]', () => {
   it('401 unauthenticated', async () => {
-    m.getUserFromRequest.mockResolvedValueOnce(null);
+    m.requireModuleView.mockRejectedValueOnce(new m.AuthError('Not authenticated', 401));
     const res = await PATCH(patchReq({ status: 'RESOLVED' }), { params });
     expect(res.status).toBe(401);
   });

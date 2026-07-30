@@ -34,9 +34,17 @@ interface RentalEventFormProps {
   value: RentalEventFormValue;
   onChange: (next: RentalEventFormValue) => void;
   disabled?: boolean;
+  /**
+   * Access Control v2 field gate. This form is shared by CheckOutModal
+   * (open-rentals) and CheckInModal (close-rentals) — the two modules have
+   * independent permission grants, so the caller passes its own module's
+   * `canEdit`, rather than this component calling the hook itself.
+   * Defaults to allow when omitted.
+   */
+  canEdit?: (field: string) => boolean;
 }
 
-export default function RentalEventForm({ value, onChange, disabled }: RentalEventFormProps) {
+export default function RentalEventForm({ value, onChange, disabled, canEdit = () => true }: RentalEventFormProps) {
   // Immutable patch helper — never mutate the incoming value.
   const patch = (partial: Partial<RentalEventFormValue>) => onChange({ ...value, ...partial });
 
@@ -126,7 +134,9 @@ export default function RentalEventForm({ value, onChange, disabled }: RentalEve
               value={value.voucherAmount}
               onChange={(e) => patch({ voucherAmount: e.target.value })}
               placeholder="e.g. 50.00"
-              disabled={disabled}
+              disabled={disabled || !canEdit('voucherAmount')}
+              title={canEdit('voucherAmount') ? undefined : 'Not permitted for your role'}
+              className="disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
             />
           </div>
         )}

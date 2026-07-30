@@ -4,9 +4,15 @@ import { getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
 import { z } from 'zod';
 import { getValidRoleKeys } from '@/server/customRoles';
+import { logPatchAudit } from '@/server/audit';
 
 // Roles that also need a mobile app (mobile_users) account
 const FIELD_ROLES: readonly string[] = ['ccr', 'srt', 'driver', 'recovery_team', 'inspector'];
+
+const USER_AUDIT_FIELDS: Record<string, string> = {
+  role: 'Primary Role', roles: 'Roles', status: 'Status', fullName: 'Full Name',
+  firstName: 'First Name', lastName: 'Last Name', email: 'Email', phone: 'Phone',
+};
 
 const ROLE_KEY = z.string().regex(/^[a-z][a-z0-9_]{1,29}$/, 'Invalid role');
 
@@ -155,6 +161,21 @@ export async function PATCH(
     }
 
     await req.query(`UPDATE users SET ${sets.join(', ')} WHERE id = @id`);
+
+    // Compliance trail. PATCH never carries a password, so nothing sensitive
+    // can reach the log; old values come from the preUpdate row above.
+    logPatchAudit(
+      authUser, 'settings', 'users', String(userId),
+      Object.fromEntries(
+        Object.entries(parsed.data).map(([k, v]) => [k, Array.isArray(v) ? v.join(',') : String(v ?? '')]),
+      ),
+      USER_AUDIT_FIELDS,
+      {
+        email: oldEmailLower,
+        role: preUpdate.recordset[0]?.role ?? null,
+        roles: existingRoles.join(','),
+      },
+    ).catch((e) => console.error('[settings/users PATCH] audit failed:', e));
 
     // ── Mobile (mobile_users) sync ────────────────────────────────────────
     // Keep the driver-facing mobile account consistent with the web user on

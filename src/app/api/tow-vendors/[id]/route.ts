@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import type { Role } from '@/types/auth';
 
@@ -28,7 +29,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, VENDOR_READ_ROLES);
+    await requireModuleView(request, 'recoveries', { legacyRoles: VENDOR_READ_ROLES });
 
     const { id } = await params;
     const pool = await getReadPool();
@@ -60,7 +61,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, VENDOR_WRITE_ROLES);
+    await requireModuleView(request, 'recoveries', { legacyRoles: VENDOR_WRITE_ROLES });
 
     const { id } = await params;
     const body = await request.json().catch(() => null);
@@ -139,7 +140,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, VENDOR_WRITE_ROLES);
+    await requireModuleView(request, 'recoveries', { legacyRoles: VENDOR_WRITE_ROLES });
 
     const { id } = await params;
     const pool = await getPool();

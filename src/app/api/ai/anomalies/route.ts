@@ -1,8 +1,15 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getMaxPool } from '@/lib/maxdb';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
+import type { Role } from '@/types/auth';
 
-export async function GET() {
+const READ_ROLES: Role[] = ['super_admin', 'branch_manager'];
+
+export async function GET(request: NextRequest) {
   try {
+    await requireModuleView(request, 'ai-insights', { legacyRoles: READ_ROLES });
+
     const pool = await getMaxPool();
     const anomalies: { type: string; entity: string; severity: string; description: string; value: number }[] = [];
 
@@ -85,6 +92,11 @@ export async function GET() {
 
     return NextResponse.json(anomalies);
   } catch (error: unknown) {
+    // Ahead of the empty-array fallback: an auth failure must surface as 401/403,
+    // not as "no anomalies".
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Anomaly detection error:', error);
     return NextResponse.json([]);
   }

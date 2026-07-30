@@ -107,6 +107,7 @@ export default function WashJobsPage() {
           <div className="flex items-center justify-center py-20"><Spinner /></div>
         ) : jobs.length === 0 ? (
           <EmptyState
+            bare
             title="No wash jobs yet"
             description="Schedule a wash to start tracking vehicles heading to vendors."
             action={

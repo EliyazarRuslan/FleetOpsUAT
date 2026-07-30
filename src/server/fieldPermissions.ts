@@ -1,5 +1,6 @@
 import { getReadPool, getPool } from '@/lib/db';
 import { MODULE_READ_FIELD, MODULE_CREATE_FIELD } from '@/lib/fieldPermissionCatalog';
+import { POLICY_ROLE, POLICY_MODULE, POLICY_V2_FIELD } from '@/lib/accessCatalog/types';
 
 /** Cache permissions in memory for 60s to avoid DB hit on every PATCH */
 let cache: { data: Map<string, boolean>; expires: number } | null = null;
@@ -45,6 +46,24 @@ async function loadPermissions(): Promise<Map<string, boolean>> {
 /** Normalise a single role or a multi-role array into a role list. */
 function toRoles(roleOrRoles: string | string[]): string[] {
   return Array.isArray(roleOrRoles) ? roleOrRoles : [roleOrRoles];
+}
+
+/** The loaded permission map (role::module::field → can_edit), for callers
+ *  that evaluate several checks in one request (accessControl service). */
+export async function getPermissionMap(): Promise<Map<string, boolean>> {
+  return loadPermissions();
+}
+
+/** Access Control v2 mode: ON once the seed writes the policy marker row.
+ *  Legacy mode (no marker) keeps today's allow-by-default module/action
+ *  behaviour; v2 flips module view/create and sensitive actions to
+ *  deny-by-default. Rollback = delete the marker row. */
+export function isPolicyV2(perms: Map<string, boolean>): boolean {
+  return perms.get(`${POLICY_ROLE}::${POLICY_MODULE}::${POLICY_V2_FIELD}`) === true;
+}
+
+export async function getPolicyV2(): Promise<boolean> {
+  return isPolicyV2(await loadPermissions());
 }
 
 /**
@@ -98,25 +117,36 @@ export async function filterEditableFields(
 }
 
 /**
+ * Union verdict for one role::module::field triple across held roles:
+ * true when any role grants, false when only explicit denies exist,
+ * undefined when no rows exist (caller applies the mode default).
+ */
+export function explicitVerdict(
+  perms: Map<string, boolean>, roles: string[], module: string, fieldName: string,
+): boolean | undefined {
+  let sawDeny = false;
+  for (const role of roles) {
+    const v = perms.get(`${role}::${module}::${fieldName}`);
+    if (v === true) return true;
+    if (v === false) sawDeny = true;
+  }
+  return sawDeny ? false : undefined;
+}
+
+/**
  * Module-level flag backed by a sentinel row (role::module::__module__ or
- * ::__create__). Default-ALLOW — the opposite of field edits — so existing
- * behaviour is preserved until an admin explicitly revokes:
- * - any held role with an explicit can_edit=1 sentinel → allowed
- * - otherwise, any explicit can_edit=0 sentinel → denied
- * - no sentinel rows at all → allowed
+ * ::__create__). Legacy mode is default-ALLOW (explicit deny revokes) so
+ * existing behaviour holds until the v2 seed runs; v2 mode is
+ * deny-by-default like field edits.
  */
 async function moduleFlag(roleOrRoles: string | string[], module: string, sentinel: string): Promise<boolean> {
   const roles = toRoles(roleOrRoles);
   if (roles.includes('super_admin')) return true;
 
   const perms = await loadPermissions();
-  let sawDeny = false;
-  for (const role of roles) {
-    const v = perms.get(`${role}::${module}::${sentinel}`);
-    if (v === true) return true;
-    if (v === false) sawDeny = true;
-  }
-  return !sawDeny;
+  const verdict = explicitVerdict(perms, roles, module, sentinel);
+  if (verdict !== undefined) return verdict;
+  return !isPolicyV2(perms);
 }
 
 /** Can the user READ this module's data? (default allow; admin-revocable) */

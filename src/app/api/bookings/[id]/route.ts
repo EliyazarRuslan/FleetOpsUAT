@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { db } from '@/server/db';
+import { logActionAudit } from '@/server/audit';
 import { z } from 'zod';
 
 const TRANSITIONS: Record<string, string[]> = {
@@ -17,14 +19,22 @@ const updateSchema = z.object({
   status: z.string().max(20),
 });
 
+/** Each lifecycle transition is its own grantable action. */
+const STATUS_ACTIONS: Record<string, string> = {
+  CONFIRMED: 'confirm',
+  ACTIVE: 'activate',
+  COMPLETED: 'complete',
+  CANCELLED: 'cancel',
+};
+
+/** Pre-v2 allowlist for booking writes (was login-only). */
+const BOOKING_ROLES = ['super_admin', 'branch_manager', 'cce', 'customer_service'] as const;
+
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-
     const { id } = await params;
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
@@ -33,6 +43,12 @@ export async function PATCH(
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
     }
+
+    const action = STATUS_ACTIONS[parsed.data.status];
+    if (!action) {
+      return NextResponse.json({ success: false, error: `Unsupported status ${parsed.data.status}` }, { status: 400 });
+    }
+    const user = await requireModuleAction(request, 'bookings', action, { legacyRoles: [...BOOKING_ROLES] });
 
     const pool = await getPool();
 
@@ -61,6 +77,12 @@ export async function PATCH(
       .input('status', sql.VarChar(20), parsed.data.status)
       .input('updated_by', sql.Int, user.userId)
       .query('UPDATE bookings SET status = @status, updated_at = GETDATE(), updated_by = @updated_by WHERE id = @id');
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'bookings', recordTable: 'bookings', recordId: String(id),
+      fieldName: 'status', oldValue: booking.status, newValue: parsed.data.status,
+      summary: `Booking for ${booking.assetnum} moved ${booking.status} → ${parsed.data.status}`,
+    }).catch((e) => console.error('[bookings PATCH] audit failed:', e));
 
     // Side effects based on new status
     const vehicleNumber = booking.assetnum;

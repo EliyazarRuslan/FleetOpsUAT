@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
+import { TRAFFIC_VIEW_ROLES } from './access';
 import { db } from '@/server/db';
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    await requireModuleView(request, 'traffic', { legacyRoles: TRAFFIC_VIEW_ROLES });
 
     const url = new URL(request.url);
     const dateStr = url.searchParams.get('date');
@@ -95,7 +96,10 @@ export async function GET(request: NextRequest) {
         },
       },
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     return NextResponse.json({ success: false, error: 'Failed to load traffic data' }, { status: 500 });
   }
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
 
 /* ----------------------------------------------------------------------------
@@ -120,10 +121,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) {
-      return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    }
+    await requireModuleView(request, 'detailing');
 
     const { id } = await params;
     if (!id) {
@@ -220,6 +218,9 @@ export async function GET(
       },
     });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
     console.error('[detailing completed] failed:', err);
     return NextResponse.json(
       { success: false, error: 'Failed to load job detail' },

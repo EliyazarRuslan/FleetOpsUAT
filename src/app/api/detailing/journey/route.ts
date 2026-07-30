@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
 
 /**
@@ -10,8 +11,7 @@ import { getReadPool, sql } from '@/lib/db';
  */
 export async function GET(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    await requireModuleView(request, 'detailing');
 
     const id = (request.nextUrl.searchParams.get('id') ?? '').trim().slice(0, 100);
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
@@ -84,6 +84,9 @@ export async function GET(request: NextRequest) {
       data: { current: { date: job.job_date, slot: job.time_slot, status: job.status }, events },
     });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     console.error('[detailing journey] failed:', error);
     return NextResponse.json({ success: false, error: 'Failed to load journey' }, { status: 500 });
   }

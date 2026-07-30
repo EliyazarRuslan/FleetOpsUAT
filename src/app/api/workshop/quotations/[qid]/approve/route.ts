@@ -3,10 +3,10 @@ import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
 import { getQuotationById, canDecideQuotation } from '@/server/workshopQuotations';
+import { canDecideQuotationByPolicy } from '../../access';
 import { rolesOf } from '@/types/auth';
 import * as engine from '@/server/workflow';
-
-const LEGACY_DECIDER_ROLES = ['super_admin', 'branch_manager', 'cce', 'customer_service'];
+import { logActionAudit } from '@/server/audit';
 
 /** Map a workflow-engine error message to the HTTP status the clients expect. */
 function engineErrorStatus(error: string | undefined): number {
@@ -50,6 +50,11 @@ export async function POST(
           { status: engineErrorStatus(decided.error) },
         );
       }
+      logActionAudit(user, {
+        action: 'UPDATE', module: 'workshop', recordTable: 'quotations', recordId: qid,
+        fieldName: 'status', oldValue: existing.status, newValue: 'APPROVED',
+        summary: `Approved quotation ${existing.quotationRef} for ${existing.vehicleRegno ?? 'vehicle'} — $${existing.totalAmount.toFixed(2)}`,
+      }).catch((e) => console.error('[workshop quotation approve POST] audit failed:', e));
       const data = await getQuotationById(quotationId);
       return NextResponse.json({ success: true, data });
     }
@@ -57,9 +62,9 @@ export async function POST(
     // Legacy fallback (no engine instance — quotation created before the engine):
     // keep the original inline approve logic unchanged.
     // Assigned approver / approver-pool rule; legacy role check when no pool configured.
-    const roles = user.roles ?? [user.role];
+    const roles = rolesOf(user);
     const decision = await canDecideQuotation(user.userId, roles, existing.assignedApprover);
-    const allowed = decision === 'LEGACY' ? roles.some((r) => LEGACY_DECIDER_ROLES.includes(r)) : decision;
+    const allowed = decision === 'LEGACY' ? await canDecideQuotationByPolicy(request) : decision;
     if (!allowed) {
       return NextResponse.json(
         { success: false, error: 'This quotation is assigned to another approver' },
@@ -99,6 +104,12 @@ export async function POST(
         data: { quotationStatus: 'APPROVED', quotationAmount: existing.totalAmount },
       });
     }
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'workshop', recordTable: 'quotations', recordId: qid,
+      fieldName: 'status', oldValue: existing.status, newValue: 'APPROVED',
+      summary: `Approved quotation ${existing.quotationRef} for ${existing.vehicleRegno ?? 'vehicle'} — $${existing.totalAmount.toFixed(2)}`,
+    }).catch((e) => console.error('[workshop quotation approve POST] audit failed:', e));
 
     const data = await getQuotationById(quotationId);
     return NextResponse.json({ success: true, data });

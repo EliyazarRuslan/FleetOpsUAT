@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMaxPool } from '@/lib/maxdb';
 import { getReadPool } from '@/lib/db';
 import { fetchGbcrFleetSummary } from '@/lib/fleet-stats';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { checkRateLimit } from '@/lib/rate-limit';
+import type { Role } from '@/types/auth';
 import { z } from 'zod';
 import Anthropic from '@anthropic-ai/sdk';
 
@@ -24,6 +26,8 @@ const messageSchema = z.object({
 const requestSchema = z.object({
   messages: z.array(messageSchema).min(1).max(40),
 });
+
+const READ_ROLES: Role[] = ['super_admin', 'branch_manager'];
 
 async function getFleetContext(): Promise<string> {
   try {
@@ -54,10 +58,7 @@ async function getFleetContext(): Promise<string> {
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await getUserFromRequest(req);
-    if (!user) {
-      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
-    }
+    const user = await requireModuleAction(req, 'ai-insights', 'chat', { legacyRoles: READ_ROLES });
 
     const rl = await checkRateLimit(`ai-chat:${user.userId}`);
     if (!rl.allowed) {
@@ -125,6 +126,9 @@ Provide concise, actionable insights. Use numbers and data when possible. Format
       headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Connection': 'keep-alive' },
     });
   } catch (error: unknown) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     console.error('AI Chat error:', error);
     return new Response(JSON.stringify({ error: 'AI service unavailable' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
   }

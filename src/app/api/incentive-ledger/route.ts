@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { listLedger, type LedgerFilters } from '@/server/incentives';
 import type { Role } from '@/types/auth';
 
@@ -11,7 +12,7 @@ const READ_ROLES: Role[] = ['super_admin', 'branch_manager', 'cce', 'finance'];
  */
 export async function GET(request: NextRequest) {
   try {
-    await requireRole(request, READ_ROLES);
+    await requireModuleView(request, 'incentives', { legacyRoles: READ_ROLES });
 
     const url = new URL(request.url);
     const status = url.searchParams.get('status') ?? '';

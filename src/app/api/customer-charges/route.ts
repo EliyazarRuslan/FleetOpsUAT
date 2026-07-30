@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const READ_ROLES: Role[] = [
@@ -44,7 +46,7 @@ function isUniqueViolation(err: unknown): boolean {
 
 export async function GET(request: NextRequest) {
   try {
-    await requireRole(request, READ_ROLES);
+    await requireModuleView(request, 'customer-charges', { legacyRoles: READ_ROLES });
 
     const pool = await getReadPool();
     const url = new URL(request.url);
@@ -127,7 +129,7 @@ const createSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await requireRole(request, CRUD_ROLES);
+    const user = await requireModuleCreate(request, 'customer-charges', { legacyRoles: CRUD_ROLES });
 
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
@@ -204,6 +206,11 @@ export async function POST(request: NextRequest) {
         throw err;
       }
     }
+
+    logActionAudit(user, {
+      action: 'CREATE', module: 'customer-charges', recordTable: 'fc_customer_charges', recordId: inserted.id,
+      summary: `Created ${data.sourceType} charge ${inserted.chargeRef} for ${data.customerName} — SGD ${data.amount.toFixed(2)}`,
+    }).catch((e) => console.error('[customer-charges POST] audit failed:', e));
 
     return NextResponse.json(
       { success: true, data: { id: inserted.id, charge_ref: inserted.chargeRef, status: 'DRAFT' } },

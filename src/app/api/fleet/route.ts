@@ -2,11 +2,12 @@ import { rolesOf } from '@/types/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
+import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
 import { logPatchAudit } from '@/server/audit';
-import { filterEditableFields, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
+import { filterEditableFields, canViewModule } from '@/server/fieldPermissions';
+import { requireModuleCreate } from '@/server/accessControl';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { loadCceNormalizer, loadSalesmanNormalizer } from '@/server/imports/nameNormalization';
 
@@ -313,12 +314,11 @@ const createFleetSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await requireRole(request, ['super_admin', 'branch_manager']);
-    // On top of the role gate, honor the Settings → Read & Write Access
-    // "Create" toggle (default allow, admin-revocable).
-    if (!(await canCreateInModule(rolesOf(user), 'fleet-listing'))) {
-      return NextResponse.json({ success: false, error: 'No permission to create fleet vehicles' }, { status: 403 });
-    }
+    // Settings → Access Control "Create" grant; falls back to the pre-v2 role
+    // allowlist until the policy marker is seeded.
+    const user = await requireModuleCreate(request, 'fleet-listing', {
+      legacyRoles: ['super_admin', 'branch_manager'],
+    });
 
     const parsed = createFleetSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {

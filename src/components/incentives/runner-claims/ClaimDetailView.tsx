@@ -10,11 +10,14 @@ import type { ClaimDetail } from './types';
 export default function ClaimDetailView({
   claim,
   working,
+  canDo = () => true,
   onApprove,
   onReject,
 }: {
   claim: ClaimDetail;
   working: boolean;
+  /** Action permission check — defaults to allow-all when not provided. */
+  canDo?: (action: string) => boolean;
   onApprove: () => void;
   onReject: () => void;
 }) {
@@ -106,7 +109,8 @@ export default function ClaimDetailView({
           <Button
             variant="outline"
             onClick={onReject}
-            disabled={working}
+            disabled={working || !canDo('ccr-reject')}
+            title={canDo('ccr-reject') ? undefined : 'Not permitted for your role'}
             aria-label={`Reject claim #${claim.id} · ${claim.job.vehicleNumber ?? 'Unknown vehicle'}`}
           >
             Reject
@@ -115,7 +119,8 @@ export default function ClaimDetailView({
             variant="accent"
             onClick={onApprove}
             loading={working}
-            disabled={working}
+            disabled={working || !canDo('ccr-approve')}
+            title={canDo('ccr-approve') ? undefined : 'Not permitted for your role'}
             aria-label={`Approve claim #${claim.id} · ${claim.job.vehicleNumber ?? 'Unknown vehicle'}`}
           >
             Approve

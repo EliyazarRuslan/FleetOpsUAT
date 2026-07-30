@@ -202,11 +202,11 @@ export default function BookingsPage() {
             </output>
           </>
         ) : isError ? (
-          <EmptyState tone="error" title="Couldn't load bookings"
+          <EmptyState bare tone="error" title="Couldn't load bookings"
             description="The bookings service is unavailable."
             action={<Button variant="outline" onClick={() => refetch()}>Retry</Button>} />
         ) : bookings.length === 0 ? (
-          <EmptyState title="No bookings yet" description="Bookings from GBCR Platform will appear here once created." />
+          <EmptyState bare title="No bookings yet" description="Bookings from GBCR Platform will appear here once created." />
         ) : (
           <>
             {/* Desktop / tablet table — gold list-page header band.

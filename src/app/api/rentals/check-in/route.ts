@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { recordRentalEvent } from '@/server/rentalEvents';
 import { issueVoucher } from '@/server/voucherIssue';
 import { finalizeOpenRentalClose } from '@/server/closeRental';
+import { logActionAudit } from '@/server/audit';
 import { z } from 'zod';
 
 const checkInSchema = z.object({
@@ -29,8 +31,11 @@ const checkInSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    // Web caller is the Close Rentals surface (open-rentals CheckInModal); the
+    // mobile twin lives on /api/mobile/rentals/check-in with bearer auth.
+    const user = await requireModuleAction(request, 'close-rentals', 'check-in', {
+      legacyRoles: ['super_admin', 'branch_manager', 'cce', 'customer_service', 'sales_exec'],
+    });
 
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
@@ -73,6 +78,11 @@ export async function POST(request: NextRequest) {
       actorUserId: user.userId,
       notes: data.bookingId ? `Rental check-in: ${data.bookingId}` : 'Rental check-in',
     }).catch(() => {});
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'close-rentals', recordTable: 'rental_events', recordId: String(eventId),
+      summary: `Closed rental for ${data.vehicleNumber}`,
+    }).catch((e) => console.error('[rentals check-in] audit failed:', e));
 
     if (data.moveToIdle || data.openRentalJobId || data.detailingJobId) {
       await finalizeOpenRentalClose({

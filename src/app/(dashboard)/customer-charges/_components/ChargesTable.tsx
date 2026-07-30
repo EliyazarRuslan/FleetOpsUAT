@@ -8,6 +8,8 @@ import { humanizeCategory, type CustomerCharge } from './types';
 interface TableProps {
   charges: CustomerCharge[];
   busy: boolean;
+  /** Action permission check — defaults to allow-all when not provided. */
+  canDo?: (action: string) => boolean;
   onEdit: (c: CustomerCharge) => void;
   onSend: (c: CustomerCharge) => void;
   onMarkPaid: (c: CustomerCharge) => void;
@@ -22,30 +24,31 @@ function sourceLabel(c: CustomerCharge): string {
   return c.source_type;
 }
 
-function RowActions({ c, busy, onEdit, onSend, onMarkPaid, onWaive, onDispute }: TableProps & { c: CustomerCharge }) {
+function RowActions({ c, busy, canDo = () => true, onEdit, onSend, onMarkPaid, onWaive, onDispute }: TableProps & { c: CustomerCharge }) {
+  const notPermittedTitle = 'Not permitted for your role';
   if (c.status === 'DRAFT') {
     return (
       <div className="flex flex-wrap gap-1.5">
         <Button variant="ghost" size="compact" disabled={busy} onClick={() => onEdit(c)}>Edit</Button>
-        <Button variant="ghost" size="compact" disabled={busy} onClick={() => onSend(c)} className="bg-blue-50 text-blue-700 hover:bg-blue-100">Send</Button>
-        <Button variant="ghost" size="compact" disabled={busy} onClick={() => onWaive(c)} className="bg-red-50 text-red-700 hover:bg-red-100">Waive</Button>
+        <Button variant="ghost" size="compact" disabled={busy || !canDo('send')} title={canDo('send') ? undefined : notPermittedTitle} onClick={() => onSend(c)} className="bg-blue-50 text-blue-700 hover:bg-blue-100">Send</Button>
+        <Button variant="ghost" size="compact" disabled={busy || !canDo('waive')} title={canDo('waive') ? undefined : notPermittedTitle} onClick={() => onWaive(c)} className="bg-red-50 text-red-700 hover:bg-red-100">Waive</Button>
       </div>
     );
   }
   if (c.status === 'SENT') {
     return (
       <div className="flex flex-wrap gap-1.5">
-        <Button variant="ghost" size="compact" disabled={busy} onClick={() => onMarkPaid(c)} className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Mark Paid</Button>
-        <Button variant="ghost" size="compact" disabled={busy} onClick={() => onWaive(c)} className="bg-red-50 text-red-700 hover:bg-red-100">Waive</Button>
-        <Button variant="ghost" size="compact" disabled={busy} onClick={() => onDispute(c)} className="bg-amber-50 text-amber-800 hover:bg-amber-100">Dispute</Button>
+        <Button variant="ghost" size="compact" disabled={busy || !canDo('mark-paid')} title={canDo('mark-paid') ? undefined : notPermittedTitle} onClick={() => onMarkPaid(c)} className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Mark Paid</Button>
+        <Button variant="ghost" size="compact" disabled={busy || !canDo('waive')} title={canDo('waive') ? undefined : notPermittedTitle} onClick={() => onWaive(c)} className="bg-red-50 text-red-700 hover:bg-red-100">Waive</Button>
+        <Button variant="ghost" size="compact" disabled={busy || !canDo('dispute')} title={canDo('dispute') ? undefined : notPermittedTitle} onClick={() => onDispute(c)} className="bg-amber-50 text-amber-800 hover:bg-amber-100">Dispute</Button>
       </div>
     );
   }
   if (c.status === 'DISPUTED') {
     return (
       <div className="flex flex-wrap gap-1.5">
-        <Button variant="ghost" size="compact" disabled={busy} onClick={() => onSend(c)} className="bg-blue-50 text-blue-700 hover:bg-blue-100">Resend</Button>
-        <Button variant="ghost" size="compact" disabled={busy} onClick={() => onWaive(c)} className="bg-red-50 text-red-700 hover:bg-red-100">Waive</Button>
+        <Button variant="ghost" size="compact" disabled={busy || !canDo('send')} title={canDo('send') ? undefined : notPermittedTitle} onClick={() => onSend(c)} className="bg-blue-50 text-blue-700 hover:bg-blue-100">Resend</Button>
+        <Button variant="ghost" size="compact" disabled={busy || !canDo('waive')} title={canDo('waive') ? undefined : notPermittedTitle} onClick={() => onWaive(c)} className="bg-red-50 text-red-700 hover:bg-red-100">Waive</Button>
       </div>
     );
   }

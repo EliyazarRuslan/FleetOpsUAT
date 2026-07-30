@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 
 const CCE_SIDE_ROLES = ['cce', 'customer_service', 'super_admin', 'branch_manager'] as const;
 
@@ -48,7 +50,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireRole(request, [...CCE_SIDE_ROLES]);
+    const user = await requireModuleAction(request, 'call-intakes', 'route-downstream', { legacyRoles: [...CCE_SIDE_ROLES] });
     const { id } = await params;
 
     const body = (await request.json().catch(() => ({}))) ?? {};
@@ -132,6 +134,11 @@ export async function POST(
           WHERE id = @id
         `);
 
+      logActionAudit(user, {
+        action: 'UPDATE', module: 'call-intakes', recordTable: 'fc_call_intakes', recordId: intake.id,
+        summary: `Routed to BREAKDOWN ${breakdownId} (${severity} severity)`,
+      }).catch((e) => console.error('[call-intakes route-to-downstream] audit failed:', e));
+
       return NextResponse.json({
         success: true,
         data: {
@@ -201,6 +208,11 @@ export async function POST(
         OUTPUT INSERTED.*
         WHERE id = @id
       `);
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'call-intakes', recordTable: 'fc_call_intakes', recordId: intake.id,
+      summary: `Routed to JOB ${jobId} (${jobType})`,
+    }).catch((e) => console.error('[call-intakes route-to-downstream] audit failed:', e));
 
     return NextResponse.json({
       success: true,

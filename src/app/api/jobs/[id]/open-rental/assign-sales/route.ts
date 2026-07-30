@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
 import { parseRolesCsv, type Role } from '@/types/auth';
 
@@ -20,7 +21,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, ASSIGN_ROLES);
+    await requireModuleAction(request, 'open-rentals', 'assign-sales', { legacyRoles: ASSIGN_ROLES });
     const { id } = await params;
 
     const body = await request.json().catch(() => null);

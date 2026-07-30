@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
 import { rolesOf } from '@/types/auth';
 import * as engine from '@/server/workflow';
@@ -24,12 +25,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   try {
-    const user = await requireRole(request, [
-      'super_admin',
-      'branch_manager',
-      'cce',
-      'customer_service',
-    ]);
+    const user = await requireModuleAction(request, 'detailing', 'approve-reopen', {
+      legacyRoles: ['super_admin', 'branch_manager', 'cce', 'customer_service'],
+    });
 
     const { id } = await params;
 

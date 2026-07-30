@@ -2,15 +2,19 @@ import { useQuery } from '@tanstack/react-query';
 import type { Role } from '@/types/auth';
 import { NAV_ITEMS, type NavItem } from './nav-config';
 
+export interface NavAccess {
+  success: boolean;
+  data: string[];
+  /** 'v2' once the `__policy__` marker row is seeded, 'legacy' until then. */
+  mode?: 'legacy' | 'v2';
+}
+
 /**
- * Returns nav items accessible by any of the user's roles (union semantics).
- * Two sources combine additively:
- * - the hardcoded per-item role lists in nav-config (built-in roles)
- * - Module Access matrix grants (nav_access, via /api/me/nav) — the only
- *   path for admin-created custom roles to see modules
+ * Shared react-query entry for GET /api/me/nav — one fetch feeds both the
+ * sidebar (useVisibleNav) and the page guard (AccessGuard).
  */
-export function useVisibleNav(userRoles: Role[]): NavItem[] {
-  const { data } = useQuery<{ success: boolean; data: string[] }>({
+export function useNavAccess() {
+  return useQuery<NavAccess>({
     queryKey: ['me-nav'],
     queryFn: async () => {
       const res = await fetch('/api/me/nav');
@@ -19,8 +23,28 @@ export function useVisibleNav(userRoles: Role[]): NavItem[] {
     },
     staleTime: 5 * 60_000,
   });
+}
+
+/**
+ * Nav items the current user may see.
+ *
+ * - v2 mode: the granted hrefs from /api/me/nav are the only source of truth
+ *   (fc_field_permissions, deny-by-default). The hardcoded nav-config role
+ *   lists are ignored; super_admin is covered by the API returning every href.
+ * - legacy mode: the pre-v2 union — hardcoded per-item role lists ∪ nav_access
+ *   grants, the only path for admin-created custom roles to see a module.
+ */
+export function useVisibleNav(userRoles: Role[]): NavItem[] {
+  const { data } = useNavAccess();
   const granted = new Set(data?.success ? data.data : []);
 
+  if (data?.success && data.mode === 'v2') {
+    return NAV_ITEMS.filter((item) => granted.has(item.href));
+  }
+
+  // Legacy — and the first paint before /api/me/nav resolves, where the wider
+  // legacy union avoids a sidebar that pops items in. Pages are guarded
+  // separately (AccessGuard) and every API enforces server-side regardless.
   const held = new Set(userRoles);
   return NAV_ITEMS.filter(
     (item) => !item.roles || item.roles.some((r) => held.has(r)) || granted.has(item.href),
