@@ -18,11 +18,14 @@ const ACTION_LABEL: Record<string, string> = {
   MARKED_FAILED: 'Marked FAILED',
 };
 
+const CREATED = 'JOB_CREATED';
+
 /**
  * GET /api/detailing/history?id=<jobId>
- * Full per-job history for the History modal: reasoned actions
- * (fc_detailing_job_actions), field/status updates (fc_audit_log) and
- * schedule moves (fc_detailing_job_moves), merged newest-first.
+ * Full per-job history for the History modal: the job's creation, reasoned
+ * actions (fc_detailing_job_actions), field/status updates (fc_audit_log) and
+ * schedule moves (fc_detailing_job_moves), merged oldest-first so the modal
+ * reads top→bottom with the newest entry at the bottom.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -36,7 +39,7 @@ export async function GET(request: NextRequest) {
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
 
     const pool = await getReadPool();
-    const [actions, audit, moves] = await Promise.all([
+    const [actions, audit, moves, job] = await Promise.all([
       pool.request().input('jobId', sql.VarChar(100), id).query(`
         IF OBJECT_ID('fc_detailing_job_actions', 'U') IS NOT NULL
           SELECT action, reason, detail, actor_name, created_at
@@ -53,17 +56,40 @@ export async function GET(request: NextRequest) {
                CONVERT(varchar(10), to_date, 23) AS to_date, to_slot, moved_by, created_at
         FROM fc_detailing_job_moves WHERE job_id = @jobId
       `),
+      pool.request().input('jobId', sql.VarChar(100), id).query(`
+        SELECT created_at, job_date, time_slot FROM fc_detailing_jobs WHERE id = @jobId
+      `),
     ]);
 
     const events: HistoryEvent[] = [];
 
     for (const r of actions.recordset ?? []) {
+      const action = String(r.action);
+      const actor = r.actor_name ? String(r.actor_name) : null;
       events.push({
         at: String(r.created_at),
-        kind: String(r.action),
-        label: ACTION_LABEL[String(r.action)] ?? String(r.action),
-        detail: [r.detail, r.reason ? `Reason: ${r.reason}` : null].filter(Boolean).join(' — ') || null,
-        actor: r.actor_name ? String(r.actor_name) : null,
+        kind: action,
+        label: action === CREATED
+          ? (actor ? `Job created by ${actor}` : 'Job created')
+          : ACTION_LABEL[action] ?? action,
+        // A creation row's reason is the channel stamp, not a CCE-typed reason.
+        detail: action === CREATED
+          ? (r.detail ? String(r.detail) : null)
+          : [r.detail, r.reason ? `Reason: ${r.reason}` : null].filter(Boolean).join(' — ') || null,
+        actor,
+      });
+    }
+
+    // Jobs created before the JOB_CREATED stamp existed still deserve a first
+    // entry — derived from the job row, without a name we cannot know.
+    if (!events.some((e) => e.kind === CREATED) && job.recordset[0]) {
+      const row = job.recordset[0];
+      events.push({
+        at: String(row.created_at),
+        kind: CREATED,
+        label: 'Job created',
+        detail: null,
+        actor: null,
       });
     }
 
@@ -89,9 +115,20 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    events.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+    // Oldest first; the creation entry wins any tie so it always heads the list.
+    events.sort((a, b) => {
+      const delta = new Date(a.at).getTime() - new Date(b.at).getTime();
+      if (delta !== 0) return delta;
+      if (a.kind === CREATED) return -1;
+      if (b.kind === CREATED) return 1;
+      return 0;
+    });
 
-    return NextResponse.json({ success: true, data: events.slice(0, 300) });
+    // Cap the payload from the top, keeping the creation entry and the newest
+    // activity — the two ends users actually read.
+    const data = events.length > 300 ? [events[0], ...events.slice(-299)] : events;
+
+    return NextResponse.json({ success: true, data });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }

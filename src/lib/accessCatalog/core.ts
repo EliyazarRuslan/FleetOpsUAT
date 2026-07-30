@@ -26,6 +26,7 @@ export const CORE_MODULES: AccessModule[] = [
     { key: 'row-actions', label: 'Row Actions (scope/CCR/failed)' },
     { key: 'failed-accident', label: 'Failed → Accident', sensitive: true },
     { key: 'approve-reopen', label: 'Approve Reopen', sensitive: true },
+    { key: 'manage-slots', label: 'Manage Slot Capacity', sensitive: true },
     { key: 'export', label: 'Export' },
   ]},
   // Union of src/app/api/fleet/route.ts EDITABLE_FIELDS (incl. Keys card).

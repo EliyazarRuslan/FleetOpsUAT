@@ -21,6 +21,7 @@ import ExportButton from '@/components/ui/ExportButton';
 
 import type { DetailingJob, DetailingResponse, SendTarget, WaitlistJob } from './_lib/types';
 import { TIMED_SLOT_META } from './_lib/constants';
+import { useSlotCapacities } from './_lib/useSlotCapacities';
 import { normalizeWorkshopScopes } from './_lib/workshopScopes';
 import PlannerHeader from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
@@ -39,6 +40,10 @@ function CommandCenterPageInner() {
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
   const searchParams = useSearchParams();
   const { canCreate, canDo } = useModulePermissions('detailing');
+  // Capacities as Traffic has them set; the SLOT_META numbers are the fallback
+  // until the first fetch lands.
+  const slotCapacities = useSlotCapacities();
+  const timedSlots = TIMED_SLOT_META.map((m) => ({ ...m, maxSlots: slotCapacities?.[m.key] ?? m.maxSlots }));
   // TODO: refactor to useReducer (15 useState — large dashboard with mixed modal/view/filter/dnd concerns)
   const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
   const [sendTarget, setSendTarget] = useState<SendTarget | null>(null);
@@ -360,7 +365,7 @@ function CommandCenterPageInner() {
       )}
 
       {/* ── TABLE / LIST VIEW ── */}
-      {view === 'table' && TIMED_SLOT_META.map((sm, idx) => (
+      {view === 'table' && timedSlots.map((sm, idx) => (
         <SlotTablePanel
           key={sm.key}
           slot={sm}
@@ -456,7 +461,7 @@ function CommandCenterPageInner() {
         ]) {
           if (!source) continue;
           const remaining: Record<string, number> = {};
-          for (const m of TIMED_SLOT_META) {
+          for (const m of timedSlots) {
             const used = source[m.key]?.length ?? 0;
             remaining[m.key] = (m.maxSlots ?? 0) - used;
           }
@@ -467,7 +472,7 @@ function CommandCenterPageInner() {
             vehicleNumber={promoteJob.vehicleNumber}
             currentDate={(promoteJob.jobDate ?? '').slice(0, 10)}
             capacityByDate={capacityByDate}
-            slotMeta={TIMED_SLOT_META.reduce<{ key: string; label: string; maxSlots: number }[]>((acc, m) => {
+            slotMeta={timedSlots.reduce<{ key: string; label: string; maxSlots: number }[]>((acc, m) => {
               if (m.maxSlots != null) acc.push({ key: m.key, label: m.label, maxSlots: m.maxSlots! });
               return acc;
             }, [])}
@@ -534,6 +539,10 @@ function CommandCenterPageInner() {
               pairs[pairIndex] = {
                 workshop: base.workshop,
                 scope: base.scope,
+                // Visit number stays with the pair — it moves to the front of
+                // the array below, and mobile numbers `{jobRef}-NN` from this,
+                // not from the position.
+                ...(base.seq ? { seq: base.seq } : {}),
                 ccr: runnerName,
                 ...(runnerEmail ? { ccrEmail: runnerEmail } : {}),
                 ...(base.failures?.length ? { failures: base.failures } : {}),

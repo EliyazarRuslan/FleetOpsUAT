@@ -5,34 +5,12 @@ import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { requireModuleAction } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { canViewModule, canEditField } from '@/server/fieldPermissions';
+import { ensureJobActionsTable, recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
 
 /** Reasoned job actions (scope cancelled, CCR reassigned, marked failed…) —
  *  the CCE must give a reason; each entry lands in the job's History log. */
 
 const ACTIONS = ['SCOPE_REMOVED', 'CCR_REASSIGNED', 'MARKED_FAILED'] as const;
-
-let tableEnsured = false;
-async function ensureTable(): Promise<void> {
-  if (tableEnsured) return;
-  const pool = await getPool();
-  await pool.request().query(`
-    IF NOT EXISTS (SELECT 1 FROM sysobjects WHERE name = 'fc_detailing_job_actions' AND xtype = 'U')
-    BEGIN
-      CREATE TABLE fc_detailing_job_actions (
-        id INT IDENTITY(1,1) PRIMARY KEY,
-        job_id VARCHAR(100) NOT NULL,
-        action VARCHAR(40) NOT NULL,
-        reason NVARCHAR(500) NOT NULL,
-        detail NVARCHAR(400) NULL,
-        actor_email NVARCHAR(255) NULL,
-        actor_name NVARCHAR(255) NULL,
-        created_at DATETIME2 NOT NULL DEFAULT GETDATE()
-      );
-      CREATE INDEX IX_fc_detailing_job_actions_job ON fc_detailing_job_actions(job_id);
-    END
-  `);
-  tableEnsured = true;
-}
 
 const createSchema = z.object({
   jobId: z.string().trim().min(1).max(100),
@@ -59,7 +37,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'No permission to record job actions' }, { status: 403 });
     }
 
-    await ensureTable();
+    await ensureJobActionsTable();
     const pool = await getPool();
 
     // Only real jobs get history rows.
@@ -70,23 +48,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Job not found' }, { status: 404 });
     }
 
-    // Actor name for the history log — full name when available, else email.
-    const me = await pool.request()
-      .input('uid', sql.Int, user.userId)
-      .query('SELECT full_name FROM users WHERE id = @uid');
-    const actorName = me.recordset[0]?.full_name || user.email;
-
-    await pool.request()
-      .input('jobId', sql.VarChar(100), jobId)
-      .input('action', sql.VarChar(40), action)
-      .input('reason', sql.NVarChar(500), reason)
-      .input('detail', sql.NVarChar(400), detail ?? null)
-      .input('email', sql.NVarChar(255), user.email)
-      .input('name', sql.NVarChar(255), actorName)
-      .query(`
-        INSERT INTO fc_detailing_job_actions (job_id, action, reason, detail, actor_email, actor_name)
-        VALUES (@jobId, @action, @reason, @detail, @email, @name)
-      `);
+    await recordJobAction({
+      jobId,
+      action,
+      reason,
+      detail: detail ?? null,
+      actorEmail: user.email,
+      actorName: await resolveActorName(user.userId, user.email),
+    });
 
     return NextResponse.json({ success: true }, { status: 201 });
   } catch (err) {
@@ -109,7 +78,7 @@ export async function GET(request: NextRequest) {
     const id = (request.nextUrl.searchParams.get('id') ?? '').trim().slice(0, 100);
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
 
-    await ensureTable();
+    await ensureJobActionsTable();
     const pool = await getReadPool();
     const result = await pool.request()
       .input('jobId', sql.VarChar(100), id)

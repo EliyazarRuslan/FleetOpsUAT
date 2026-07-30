@@ -65,7 +65,7 @@ vi.mock('@/server/fieldPermissions', () => ({
   canEditField: m.canEditField,
   filterEditableFields: m.filterEditableFields,
 }));
-vi.mock('@/server/audit', () => ({ logPatchAudit: vi.fn() }));
+vi.mock('@/server/audit', () => ({ logPatchAudit: vi.fn(), logActionAudit: vi.fn() }));
 vi.mock('@/server/sync/detailingToWorkshop', () => ({ syncDetailingToWorkshop: vi.fn(async () => {}) }));
 vi.mock('@/server/events', () => ({
   pushDetailingAdded: vi.fn(),
@@ -80,6 +80,7 @@ import { GET as detailingGet, PATCH as detailingPatch, POST as detailingPost } f
 import { GET as actionsGet, POST as actionsPost } from '../detailing/actions/route';
 import { GET as historyGet } from '../detailing/history/route';
 import { GET as suggestGet } from '../detailing/vehicle-suggest/route';
+import { GET as slotsGet, PATCH as slotsPatch } from '../detailing/slots/route';
 
 const handles = {
   getUserFromRequest: m.getUserFromRequest,
@@ -99,6 +100,8 @@ const cases: RouteCase[] = [
   { method: 'POST', path: '/api/detailing/actions', handler: actionsPost, gate: 'role', body: { jobId: 'JOB1', action: 'MARKED_FAILED', reason: 'contract test' } },
   { method: 'GET', path: '/api/detailing/history', handler: historyGet, gate: 'permission', query: { id: 'JOB1' } },
   { method: 'GET', path: '/api/detailing/vehicle-suggest', handler: suggestGet, gate: 'permission', query: { q: 'sba' } },
+  { method: 'GET', path: '/api/detailing/slots', handler: slotsGet, gate: 'permission' },
+  { method: 'PATCH', path: '/api/detailing/slots', handler: slotsPatch, gate: 'role', body: { slot: '0930', capacity: 9 } },
 ];
 
 runAuthContract('authz contract — detailing', handles, cases);

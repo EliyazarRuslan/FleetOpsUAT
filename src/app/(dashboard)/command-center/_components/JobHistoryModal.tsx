@@ -12,6 +12,7 @@ interface HistoryEvent {
 }
 
 const KIND_DOT: Record<string, string> = {
+  JOB_CREATED: 'bg-[var(--color-primary)]',
   SCOPE_REMOVED: 'bg-red-400',
   CCR_REASSIGNED: 'bg-amber-400',
   MARKED_FAILED: 'bg-red-500',
@@ -20,8 +21,9 @@ const KIND_DOT: Record<string, string> = {
   UPDATE: 'bg-neutral-300',
 };
 
-/** Full per-job history: reasoned actions (with comments), status updates
- *  and schedule moves, newest first. */
+/** Full per-job history: who created the job, reasoned actions (with
+ *  comments), status updates and schedule moves — oldest first, so the
+ *  timeline reads top→bottom with the latest entry at the bottom. */
 export default function JobHistoryModal({ jobId, vehicleNumber, onClose }: { jobId: string; vehicleNumber?: string | null; onClose: () => void }) {
   const backdropRef = useRef<HTMLDivElement>(null);
 
