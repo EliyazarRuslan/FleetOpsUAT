@@ -8,6 +8,7 @@ import Input from '@/components/ui/Input';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { toast } from '@/components/ui/Toast';
 import { formatDate } from '@/lib/utils';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { STATUS_TONE, type CustomerClaimDto } from './claimTypes';
 import { postJson, type PromoteResponse } from './claimApi';
 
@@ -26,6 +27,7 @@ export default function ClaimActionPanel({
   onMutated: () => void;
 }) {
   const queryClient = useQueryClient();
+  const { canDo, canEdit } = useModulePermissions('customer-charges');
 
   // Approve form state
   const [customerCode, setCustomerCode] = useState(claim.customerCode ?? '');
@@ -128,7 +130,8 @@ export default function ClaimActionPanel({
               placeholder={String(Number(claim.amount))}
               hint="Optional — leave blank to bill the submitted amount."
               error={overrideInvalid ? 'Enter a valid non-negative amount.' : undefined}
-              disabled={busy}
+              disabled={busy || !canEdit('claimAmountOverride')}
+              title={canEdit('claimAmountOverride') ? undefined : 'Not permitted for your role'}
               className="sm:col-span-2"
             />
           </div>
@@ -136,7 +139,8 @@ export default function ClaimActionPanel({
             <Button
               variant="outline"
               onClick={() => setRejecting(true)}
-              disabled={busy}
+              disabled={busy || !canDo('claim-reject')}
+              title={canDo('claim-reject') ? undefined : 'Not permitted for your role'}
               aria-label={`Reject claim ${claim.claimRef}`}
             >
               Reject
@@ -145,7 +149,8 @@ export default function ClaimActionPanel({
               variant="accent"
               onClick={() => approve.mutate()}
               loading={approve.isPending}
-              disabled={busy || !canApprove}
+              disabled={busy || !canApprove || !canDo('claim-approve')}
+              title={canDo('claim-approve') ? undefined : 'Not permitted for your role'}
               aria-label={`Approve claim ${claim.claimRef}`}
             >
               Approve
@@ -188,7 +193,8 @@ export default function ClaimActionPanel({
               variant="accent"
               onClick={() => reject.mutate()}
               loading={reject.isPending}
-              disabled={reject.isPending || rejectReason.trim().length === 0}
+              disabled={reject.isPending || rejectReason.trim().length === 0 || !canDo('claim-reject')}
+              title={canDo('claim-reject') ? undefined : 'Not permitted for your role'}
               className="bg-red-600 text-white hover:bg-red-700"
               aria-label={`Confirm rejection of claim ${claim.claimRef}`}
             >
@@ -223,7 +229,8 @@ export default function ClaimActionPanel({
                 variant="accent"
                 onClick={() => promote.mutate()}
                 loading={promote.isPending}
-                disabled={busy}
+                disabled={busy || !canDo('claim-promote')}
+                title={canDo('claim-promote') ? undefined : 'Not permitted for your role'}
                 aria-label={`Promote claim ${claim.claimRef} to a customer charge`}
               >
                 Promote to Charge

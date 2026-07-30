@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 import {
   listBills,
@@ -50,7 +52,7 @@ const createSchema = z.object({
 /** GET /api/customer-bills — list bills filtered by status/customer/date range. */
 export async function GET(request: NextRequest) {
   try {
-    await requireRole(request, BILL_ROLES);
+    await requireModuleView(request, 'customer-bills', { legacyRoles: BILL_ROLES });
 
     const url = new URL(request.url);
     const statusParam = url.searchParams.get('status');
@@ -80,7 +82,7 @@ export async function GET(request: NextRequest) {
 /** POST /api/customer-bills — create a DRAFT bill with its lines. */
 export async function POST(request: NextRequest) {
   try {
-    const user = await requireRole(request, BILL_ROLES);
+    const user = await requireModuleCreate(request, 'customer-bills', { legacyRoles: BILL_ROLES });
 
     const body = await request.json().catch(() => null);
     if (!body) {
@@ -116,6 +118,12 @@ export async function POST(request: NextRequest) {
     );
 
     const bill = await getBillById(newId);
+
+    logActionAudit(user, {
+      action: 'CREATE', module: 'customer-bills', recordTable: 'fc_customer_bills', recordId: String(newId),
+      summary: `Created bill ${bill?.billRef ?? newId} for ${data.customerName} — SGD ${(bill?.totalAmount ?? 0).toFixed(2)}`,
+    }).catch((e) => console.error('[customer-bills POST] audit failed:', e));
+
     return NextResponse.json({ success: true, data: bill }, { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPool, sql } from '@/lib/db';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
 import { logAudit } from '@/lib/audit';
 
 const ALLOWED_ROLES = ['super_admin', 'branch_manager', 'rental_officer', 'inspector'] as const;
@@ -9,7 +10,7 @@ const validTypes = ['pre_rental', 'post_return', 'ad_hoc'];
 
 export async function GET(request: NextRequest) {
   try {
-    await requireRole(request, [...ALLOWED_ROLES]);
+    await requireModuleView(request, 'inspections', { legacyRoles: [...ALLOWED_ROLES] });
 
     const { searchParams } = new URL(request.url);
     const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
@@ -95,7 +96,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const currentUser = await requireRole(request, [...ALLOWED_ROLES]);
+    const currentUser = await requireModuleCreate(request, 'inspections', { legacyRoles: [...ALLOWED_ROLES] });
 
     const body = await request.json();
     const { vehicle_assetnum, vehicle_regno, inspection_type, booking_id } = body;

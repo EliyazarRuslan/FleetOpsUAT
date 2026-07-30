@@ -51,7 +51,7 @@ export interface AuthContractHandles {
 }
 
 export interface RouteCase {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** URL path, used both to build the NextRequest and to name the test. */
   path: string;
   handler: RouteHandler;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { normalizeWorkshopScopes, type WorkshopScopePair } from '../_lib/workshopScopes';
 import { useJobTypes } from '../_lib/useJobTypes';
 import { useWorkshops } from '../_lib/useWorkshops';
@@ -35,6 +36,9 @@ interface Props {
   /** When set, the CCR assign button is disabled with this reason — e.g. the
    *  replacement Yes/No decision is still pending. */
   assignBlockedReason?: string | null;
+  /** `canEdit('workshopScopes')` on the `detailing` module — false locks the
+   *  workshop/scope inputs and the add/remove row controls. */
+  canEditScopes?: boolean;
 }
 
 const MAX_PAIRS = 10;
@@ -46,7 +50,7 @@ const MAX_PAIRS = 10;
  * columns for the table/exports).
  */
 // react-doctor-disable-next-line react-doctor/no-giant-component -- one cohesive controlled row-list: every row action (commit/fail/reassign/RTR/accident) mutates the same rows state + pending dialog; splitting forces 10+ callback props through a row component with no independent state
-export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, legacyScope, onSave, onSendJob, onReadyToReturn, assignBlockedReason }: Props) {
+export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, legacyScope, onSave, onSendJob, onReadyToReturn, assignBlockedReason, canEditScopes = true }: Props) {
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft seeded once from props; server state refreshes remount via key
   const [rows, setRows] = useState<WorkshopScopePair[]>(() => {
     const initial = normalizeWorkshopScopes(pairs);
@@ -58,6 +62,9 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
   const [pending, setPending] = useState<PendingAction | null>(null);
   const workshopOptions = useWorkshops();
   const jobTypeOptions = useJobTypes();
+  // "Accident?" replicates the failure into Recoveries — a detailing action
+  // regardless of which page hosts this editor.
+  const canFailToAccident = useModulePermissions('detailing').canDo('failed-accident');
 
   /** Record a reasoned action in the job history — best-effort, never blocks. */
   const logAction = (action: 'SCOPE_REMOVED' | 'CCR_REASSIGNED' | 'MARKED_FAILED', reason: string, detail: string) => {
@@ -264,7 +271,9 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             value={r.workshop}
             onChange={(e) => update(i, 'workshop', e.target.value)}
             onBlur={() => commit(rows)}
-            className="h-8 w-32 shrink-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none"
+            disabled={!canEditScopes}
+            title={canEditScopes ? undefined : 'Not permitted for your role'}
+            className="h-8 w-32 shrink-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
           <input
             aria-label={`Job scope ${i + 1}`}
@@ -273,7 +282,9 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             value={r.scope}
             onChange={(e) => update(i, 'scope', e.target.value)}
             onBlur={() => commit(rows)}
-            className="h-8 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none"
+            disabled={!canEditScopes}
+            title={canEditScopes ? undefined : 'Not permitted for your role'}
+            className="h-8 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
           <button
             type="button"
@@ -282,9 +293,10 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
               if (!r.workshop.trim() && !r.scope.trim()) removeRow(i);
               else setPending({ type: 'remove', index: i });
             }}
-            title="Remove this workshop entry"
+            disabled={!canEditScopes}
+            title={canEditScopes ? 'Remove this workshop entry' : 'Not permitted for your role'}
             aria-label={`Remove workshop entry ${i + 1}`}
-            className="interactive mt-1 shrink-0 rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600"
+            className="interactive mt-1 shrink-0 rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-neutral-400"
           >
             <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -380,7 +392,8 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
       <button
         type="button"
         onClick={addRow}
-        disabled={rows.length >= MAX_PAIRS}
+        disabled={rows.length >= MAX_PAIRS || !canEditScopes}
+        title={canEditScopes ? undefined : 'Not permitted for your role'}
         className="interactive inline-flex items-center gap-1 rounded-md border border-dashed border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-500 hover:border-charcoal hover:text-charcoal disabled:opacity-40"
       >
         <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -395,8 +408,8 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
           message={PENDING_COPY[pending.type].message}
           confirmLabel={PENDING_COPY[pending.type].confirmLabel}
           tone={PENDING_COPY[pending.type].tone}
-          secondaryLabel={pending.type === 'fail' ? 'Accident?' : undefined}
-          onSecondary={pending.type === 'fail' ? handleConfirmAccident : undefined}
+          secondaryLabel={pending.type === 'fail' && canFailToAccident ? 'Accident?' : undefined}
+          onSecondary={pending.type === 'fail' && canFailToAccident ? handleConfirmAccident : undefined}
           onConfirm={handleConfirm}
           onCancel={() => setPending(null)}
         />

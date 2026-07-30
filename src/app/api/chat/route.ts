@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError, getUserFromRequest } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { CHAT_TOOLS, runChatTool } from '@/server/chatTools';
 
@@ -47,10 +47,11 @@ Out-of-scope:
 
 export async function POST(request: NextRequest) {
   try {
+    // Global assistant in the dashboard layout for every authenticated role —
+    // not a module surface; do not couple to ai-insights (the /api/ai/chat tab
+    // route carries that gate). Login-only by design.
     const user = await getUserFromRequest(request);
-    if (!user) {
-      return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    }
+    if (!user) throw new AuthError('Not authenticated', 401);
 
     // Rate limit per user — protect API budget
     const limit = await checkRateLimit(`chat:user:${user.userId}`);
@@ -139,6 +140,9 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     console.error('[chat] Error:', error);
     return NextResponse.json(
       { success: false, error: 'Chat service failed' },

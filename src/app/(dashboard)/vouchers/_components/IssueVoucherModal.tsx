@@ -7,6 +7,7 @@ import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
 import { toast } from '@/components/ui/Toast';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 
 interface IssueVoucherModalProps {
   open: boolean;
@@ -23,6 +24,7 @@ interface ApiResponse {
 type VoucherType = 'RECOVERY' | 'EXCHANGE';
 
 export default function IssueVoucherModal({ open, onClose, onCreated }: IssueVoucherModalProps) {
+  const { canEdit } = useModulePermissions('vouchers');
   const [type, setType] = useState<VoucherType>('RECOVERY');
   const [breakdownId, setBreakdownId] = useState('');
   const [jobId, setJobId] = useState('');
@@ -131,6 +133,8 @@ export default function IssueVoucherModal({ open, onClose, onCreated }: IssueVou
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder="e.g. 50.00"
+            disabled={!canEdit('amount')}
+            title={canEdit('amount') ? undefined : 'Not permitted for your role'}
           />
         </div>
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
 
 const MAX_DAYS = 180;
@@ -11,7 +12,9 @@ const MAX_DAYS = 180;
  */
 export async function GET(request: NextRequest) {
   try {
-    await requireRole(request, ['super_admin', 'branch_manager', 'finance']);
+    await requireModuleView(request, 'utilization', {
+      legacyRoles: ['super_admin', 'branch_manager', 'finance'],
+    });
 
     const daysRaw = Number(request.nextUrl.searchParams.get('days') ?? 30);
     const days = Number.isFinite(daysRaw) ? Math.min(Math.max(Math.trunc(daysRaw), 1), MAX_DAYS) : 30;

@@ -696,11 +696,13 @@ function ChecklistSection({
             label="Cleanliness Interior"
             value={data.cleanliness_interior || 0}
             onChange={(v) => updateField('cleanliness_interior', v)}
+            disabled={!isEditable}
           />
           <StarRating
             label="Cleanliness Exterior"
             value={data.cleanliness_exterior || 0}
             onChange={(v) => updateField('cleanliness_exterior', v)}
+            disabled={!isEditable}
           />
           <Select
             label="Smell"
@@ -966,6 +968,7 @@ function SignaturesSection({
         <SignatureCanvas
           onSave={(url) => saveSignature('inspector_signature', url)}
           existingSignature={data.inspector_signature ? `/api/files/${data.inspector_signature}` : undefined}
+          disabled={!isEditable}
         />
       </Card>
 
@@ -981,6 +984,7 @@ function SignaturesSection({
           <SignatureCanvas
             onSave={(url) => saveSignature('customer_signature', url)}
             existingSignature={data.customer_signature ? `/api/files/${data.customer_signature}` : undefined}
+            disabled={!isEditable}
           />
         )}
       </Card>

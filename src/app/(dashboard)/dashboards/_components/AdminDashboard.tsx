@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { BarList, Donut, StatTile, statusColor } from '@/components/charts';
 import ExportButton from '@/components/ui/ExportButton';
+import EmptyState from '@/components/ui/EmptyState';
 import { formatCurrency } from '@/lib/utils';
 import { useDashboardFilters } from './FilterContext';
 import type { AdminPayload, ApiResponse } from '@/server/dashboards/types';
@@ -241,10 +242,10 @@ export default function AdminDashboard() {
       </section>
 
       {isEmpty ? (
-        <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-neutral-300 bg-white px-6 py-16 text-center">
-          <p className="text-sm font-semibold text-charcoal">No billing activity</p>
-          <p className="text-xs text-neutral-500">There are no bills, claims, or charges to summarise yet.</p>
-        </div>
+        <EmptyState
+          title="No billing activity"
+          description="There are no bills, claims, or charges to summarise yet."
+        />
       ) : (
         <>
           {/* ── Bill lifecycle funnel + aging — editorial split, funnel leads ── */}

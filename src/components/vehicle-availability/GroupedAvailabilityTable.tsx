@@ -153,7 +153,7 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, ca
     {
       key: 'remarks',
       label: 'Remarks',
-      render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} /> : displayText(r.remarks)),
+      render: (r) => (onSave ? <RemarksArea row={r} value={r.remarks} onSave={onSave} disabled={!canEdit('remarks')} /> : displayText(r.remarks)),
     },
     ...(onSave
       ? [{

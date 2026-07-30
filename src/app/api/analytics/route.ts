@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { getReadPool } from '@/lib/db';
+import type { Role } from '@/types/auth';
+
+const READ_ROLES: Role[] = ['super_admin', 'branch_manager', 'finance'];
 
 // In-process cache (same pattern as /api/workshop/summary). The payload is
 // rebuilt at most once per CACHE_MS, so the 12 parallel aggregation queries —
@@ -74,8 +78,7 @@ async function loadAnalytics(): Promise<Record<string, unknown>> {
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    await requireModuleView(request, 'analytics', { legacyRoles: READ_ROLES });
 
     if (cache && Date.now() - cache.at < CACHE_MS) {
       return NextResponse.json({ success: true, data: cache.payload });
@@ -86,6 +89,9 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ success: true, data: payload });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }
 }

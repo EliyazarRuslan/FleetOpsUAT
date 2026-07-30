@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
@@ -40,6 +41,7 @@ const ELEVATED_ROLES = new Set(['super_admin', 'branch_manager']);
 export default function OpenRentalsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { canDo, canEdit } = useModulePermissions('open-rentals');
   const [activeTab, setActiveTab] = useState<OpenRentalTab>('unassigned');
   const [assignTarget, setAssignTarget] = useState<{ jobId: string; title: string } | null>(null);
   const [checkOutTarget, setCheckOutTarget] = useState<{ vehicleNumber: string; title: string } | null>(null);
@@ -160,7 +162,14 @@ export default function OpenRentalsPage() {
         eyebrow="Sales"
         title="Open Rentals"
         description="Vehicles assigned for open rental customer pickup"
-        actions={<><ExportButton items={[{ type: 'open-rentals', label: 'Open Rentals' }]} /><ExchangeButton /></>}
+        actions={<>
+          {<ExportButton
+              items={[{ type: 'open-rentals', label: 'Open Rentals' }]}
+              disabled={!canDo('export')}
+              title={canDo('export') ? undefined : 'Not permitted for your role'}
+            />}
+          <ExchangeButton disabled={!canDo('exchange')} />
+        </>}
       />
 
       <div className="grid grid-cols-3 gap-3">
@@ -241,6 +250,7 @@ export default function OpenRentalsPage() {
             router.push(`/close-rentals?${params.toString()}`);
           }}
           accepting={acceptMutation.isPending}
+          canDo={canDo}
         />
       )}
 
@@ -249,6 +259,7 @@ export default function OpenRentalsPage() {
         jobId={assignTarget?.jobId ?? null}
         jobTitle={assignTarget?.title ?? ''}
         onClose={() => setAssignTarget(null)}
+        canSubmit={canDo('assign-sales')}
       />
 
       <CheckOutModal
@@ -257,6 +268,8 @@ export default function OpenRentalsPage() {
         jobTitle={checkOutTarget?.title}
         onClose={() => setCheckOutTarget(null)}
         invalidateKeys={[['open-rentals']]}
+        canEdit={canEdit}
+        canConfirm={canDo('check-out')}
       />
     </div>
   );

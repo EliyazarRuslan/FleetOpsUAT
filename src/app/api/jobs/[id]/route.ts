@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { db } from '@/server/db';
 import { createIncentiveForJob } from '@/server/incentives';
+import { logActionAudit } from '@/server/audit';
 import { z } from 'zod';
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
@@ -50,6 +51,14 @@ export async function PATCH(
     }
 
     const updated = await db.job.update({ where: { id }, data: parsed.data });
+
+    if (parsed.data.status) {
+      logActionAudit(user, {
+        action: 'UPDATE', module: 'traffic', recordTable: 'Job', recordId: id,
+        fieldName: 'status', oldValue: existing.status, newValue: parsed.data.status,
+        summary: `${existing.jobType} job status ${existing.status} → ${parsed.data.status}`,
+      }).catch((e) => console.error('[jobs PATCH] audit failed:', e));
+    }
 
     // Log event if vehicle is linked
     if (parsed.data.status && existing.sourceVehicleId) {

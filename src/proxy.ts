@@ -15,15 +15,19 @@ const PUBLIC_PATHS = new Set([
   '/design-preview',
 ]);
 
-// Server-side role enforcement — routes only accessible to specific roles
+// Belt-and-braces role enforcement for the two system surfaces that are
+// super_admin-only under every policy mode.
+//
+// The other five entries that used to live here (/analytics, /traffic,
+// /workshop, /wash-jobs, /recoveries) moved to AccessGuard + the per-route API
+// gates. Hardcoded Role literals here could never be satisfied by an
+// admin-created custom role, nor by the new manager / asset / admin_team
+// presets, so a granted module stayed unreachable. Page visibility is now
+// policy-driven (fc_field_permissions → /api/me/nav → AccessGuard) and every
+// API enforces its own gate server-side. See docs/access-control-redesign.md.
 const ROLE_PROTECTED_PATHS: Record<string, Role[]> = {
   '/settings': ['super_admin'],
   '/data-load': ['super_admin'],
-  '/analytics': ['super_admin', 'branch_manager', 'finance'],
-  '/traffic': ['super_admin', 'branch_manager', 'traffic_controller'],
-  '/workshop': ['super_admin', 'branch_manager', 'workshop_staff'],
-  '/wash-jobs': ['super_admin', 'branch_manager', 'wash_vendor'],
-  '/recoveries': ['super_admin', 'branch_manager', 'recovery_team'],
 };
 
 function isPublicPath(pathname: string): boolean {

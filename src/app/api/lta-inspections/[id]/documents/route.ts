@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'node:crypto';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { saveFile } from '@/lib/file-storage';
+
+/** Pre-v2 allowlist (was login-only): the export TYPE_ROLES for this module. */
+const WRITE_ROLES = [
+  'super_admin', 'branch_manager', 'rental_officer', 'inspector', 'workshop_staff',
+] as const;
 
 /**
  * LTA inspection documents (Module D — LTA document handling).
@@ -92,8 +98,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleAction(request, 'lta-inspections', 'upload-document', {
+      legacyRoles: [...WRITE_ROLES],
+    });
 
     const { id } = await params;
 

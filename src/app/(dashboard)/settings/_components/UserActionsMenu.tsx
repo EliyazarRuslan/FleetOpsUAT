@@ -7,8 +7,6 @@ import { cn } from '@/lib/utils';
 interface UserActionsMenuProps {
   /** Opens the Edit dialog — rendered as the primary, always-visible button. */
   onEdit: () => void;
-  /** Opens the Set PIN dialog. */
-  onSetPin: () => void;
   /** Opens the Reset password dialog. */
   onResetPassword: () => void;
   /** Toggles active↔inactive. */
@@ -25,7 +23,7 @@ interface UserActionsMenuProps {
  * IBM Maximo-style "Select Action" menu for a single user row.
  *
  * Renders a primary "Edit" button plus a kebab (⋯) trigger that opens a
- * portaled dropdown with Set PIN / Reset password / Change status items.
+ * portaled dropdown with Reset password / Change status items.
  *
  * Accessibility: kebab is a real <button> with aria-haspopup="menu" and
  * aria-expanded; items are <button role="menuitem">; the menu closes on
@@ -33,7 +31,6 @@ interface UserActionsMenuProps {
  */
 export default function UserActionsMenu({
   onEdit,
-  onSetPin,
   onResetPassword,
   onChangeStatus,
   changeStatusDisabled = false,
@@ -146,14 +143,6 @@ export default function UserActionsMenu({
             style={{ position: 'fixed', top: pos.top, left: pos.left, width: pos.width }}
             className="z-[80] rounded-xl border border-neutral-200 bg-white py-1 text-left shadow-lg"
           >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => runAndClose(onSetPin)}
-              className="block w-full px-3 py-2 text-left text-sm text-neutral-600 hover:bg-neutral-50 hover:text-charcoal focus-visible:bg-neutral-50 focus-visible:outline-none"
-            >
-              Set PIN
-            </button>
             <button
               type="button"
               role="menuitem"

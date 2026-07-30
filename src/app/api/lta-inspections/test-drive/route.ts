@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
 import type { Role } from '@/types/auth';
 
@@ -48,7 +49,7 @@ function buildNotes(data: z.infer<typeof bodySchema>): string {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await requireRole(request, WRITE_ROLES);
+    const user = await requireModuleAction(request, 'lta-inspections', 'test-drive', { legacyRoles: WRITE_ROLES });
 
     const raw = await request.json().catch(() => null);
     if (!raw) {

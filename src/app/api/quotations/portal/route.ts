@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getDb } from '@/server/db';
 import { mintQuotationToken } from '@/server/quotationPortal';
 import type { Role } from '@/types/auth';
@@ -15,11 +16,7 @@ const schema = z.object({ workshopJobId: z.string().min(1).max(100) });
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    if (!ALLOWED_ROLES.includes(user.role)) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
-    }
+    const user = await requireModuleAction(request, 'quotations', 'portal-link', { legacyRoles: ALLOWED_ROLES });
 
     const body = await request.json().catch(() => null);
     const parsed = schema.safeParse(body);

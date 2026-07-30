@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
+import { RECOVERY_WRITE_ROLES } from './access';
 import { db } from '@/server/db';
 import { getReadPool, sql } from '@/lib/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { pushBreakdownNew } from '@/server/events';
 import { recordGeocodedPing } from '@/server/geocode';
+import { logActionAudit } from '@/server/audit';
 import { z } from 'zod';
 
 const createSchema = z.object({
@@ -25,8 +28,7 @@ const createSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    await requireModuleView(request, 'recoveries', { legacyRoles: RECOVERY_WRITE_ROLES });
 
     const url = new URL(request.url);
     const status = url.searchParams.get('status');
@@ -143,15 +145,17 @@ export async function GET(request: NextRequest) {
     });
 
     return NextResponse.json({ success: true, data });
-  } catch {
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     return NextResponse.json({ success: false, error: 'Failed to load breakdowns' }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleCreate(request, 'recoveries', { legacyRoles: RECOVERY_WRITE_ROLES });
 
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
@@ -249,6 +253,11 @@ export async function POST(request: NextRequest) {
 
     // Push real-time event
     pushBreakdownNew({ id: breakdown.id, vehicleNumber, severity, urgency: resolvedUrgency });
+
+    logActionAudit(user, {
+      action: 'CREATE', module: 'recoveries', recordTable: 'BreakdownCase', recordId: breakdown.id,
+      summary: `Reported ${resolvedUrgency === 'URGENT' ? 'URGENT ' : ''}breakdown for ${vehicleNumber}: ${summary}`,
+    }).catch((e) => console.error('[breakdowns POST] audit failed:', e));
 
     return NextResponse.json({ success: true, data: breakdown }, { status: 201 });
   } catch (error) {

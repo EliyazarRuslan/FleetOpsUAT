@@ -34,9 +34,11 @@ import { isTabKey } from '@/components/vehicle-availability/types';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useEditableFields } from '@/hooks/useEditableFields';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 
 /** Shared tooltip for a field the current role cannot edit. */
 const NO_EDIT_TITLE = 'Your role has no edit permission for this field';
+const NO_ACTION_TITLE = 'Not permitted for your role';
 
 interface ReplacementVehicle {
   id: string;
@@ -419,7 +421,7 @@ function CategorySelect({ v, onSave, disabled = false }: { v: ReplacementVehicle
   );
 }
 
-function ExpandedDetail({ v, onSave, onSwap, canEdit }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void; onSwap?: (rootVehicle: string) => void; canEdit: (field: string) => boolean }) {
+function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign = true }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void; onSwap?: (rootVehicle: string) => void; canEdit: (field: string) => boolean; canAssign?: boolean }) {
   return (
     <div className="border-t border-neutral-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
       {/* Header */}
@@ -478,10 +480,12 @@ function ExpandedDetail({ v, onSave, onSwap, canEdit }: { v: ReplacementVehicle;
             <button
               type="button"
               onClick={() => onSwap(v.replacementFor!)}
-              disabled={!canEdit('replacementFor')}
-              title={canEdit('replacementFor')
-                ? `Assign a different vehicle to cover ${v.replacementFor} — ${v.vehicle} is released automatically`
-                : NO_EDIT_TITLE}
+              disabled={!canEdit('replacementFor') || !canAssign}
+              title={!canAssign
+                ? NO_ACTION_TITLE
+                : canEdit('replacementFor')
+                  ? `Assign a different vehicle to cover ${v.replacementFor} — ${v.vehicle} is released automatically`
+                  : NO_EDIT_TITLE}
               className="interactive rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-amber-50"
             >
               Swap replacement
@@ -590,6 +594,8 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
     (field: string) => editableFields === null || editableFields.has(field),
     [editableFields],
   );
+  const { canCreate, canDo } = useModulePermissions('vehicle-availability');
+  const canAssign = canDo('assign-replacement');
 
   const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: ReplacementVehicle[]; stats: Stats }>({
     queryKey: ['replacements', statusFilter, search],
@@ -804,7 +810,11 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
           </svg>
           Driver Custody
         </Button>
-        <ExportButton items={[{ type: 'replacements', label: 'Replacement Pool' }]} />
+        <ExportButton
+          items={[{ type: 'replacements', label: 'Replacement Pool' }]}
+          disabled={!canDo('export')}
+          title={canDo('export') ? undefined : 'Not permitted for your role'}
+        />
       </div>
 
       <ReplacementHistoryModal isOpen={historyOpen} onClose={() => setHistoryOpen(false)} />
@@ -866,7 +876,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
             ...STATUS_OPTIONS.map((opt) => ({ label: opt, value: opt })),
           ]}
         />
-        <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>+ New Vehicle</Button>
+        {canCreate && <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>+ New Vehicle</Button>}
       </div>
 
       <CreateVehicleModal
@@ -1012,9 +1022,9 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                                   <button
                                     type="button"
                                     onClick={() => handleAssign(v.id)}
-                                    disabled={!canEdit('replacementFor')}
+                                    disabled={!canEdit('replacementFor') || !canAssign}
                                     className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-transparent"
-                                    title={canEdit('replacementFor') ? `Assign ${assignVehicle} to ${v.vehicle}` : NO_EDIT_TITLE}
+                                    title={!canAssign ? NO_ACTION_TITLE : canEdit('replacementFor') ? `Assign ${assignVehicle} to ${v.vehicle}` : NO_EDIT_TITLE}
                                   >
                                     {assignMutation.isPending && assignMutation.variables?.id === v.id ? (
                                       <Spinner size="sm" className="size-3" />
@@ -1077,7 +1087,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                           {isExpanded && (
                             <tr>
                               <td colSpan={assignVehicle ? 13 : 12} className="p-0" onClick={(e) => e.stopPropagation()}>
-                                <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} />
+                                <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} canAssign={canAssign} />
                               </td>
                             </tr>
                           )}
@@ -1117,9 +1127,9 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                               <button
                                 type="button"
                                 onClick={() => handleAssign(v.id)}
-                                disabled={!canEdit('replacementFor')}
+                                disabled={!canEdit('replacementFor') || !canAssign}
                                 className="size-5 rounded border-2 border-neutral-300 hover:border-charcoal hover:bg-charcoal/5 transition-colors flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-neutral-300 disabled:hover:bg-transparent"
-                                title={canEdit('replacementFor') ? `Assign ${assignVehicle} to ${v.vehicle}` : NO_EDIT_TITLE}
+                                title={!canAssign ? NO_ACTION_TITLE : canEdit('replacementFor') ? `Assign ${assignVehicle} to ${v.vehicle}` : NO_EDIT_TITLE}
                               >
                                 {assignMutation.isPending && assignMutation.variables?.id === v.id ? (
                                   <Spinner size="sm" className="size-3" />
@@ -1165,7 +1175,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                       {isExpanded && (
                         <tr>
                           <td colSpan={assignVehicle ? 5 : 4} className="p-0" onClick={(e) => e.stopPropagation()}>
-                            <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} />
+                            <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} canAssign={canAssign} />
                           </td>
                         </tr>
                       )}
@@ -1260,7 +1270,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                     </div>
                   )}
 
-                  {isExpanded && <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} />}
+                  {isExpanded && <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} canAssign={canAssign} />}
                 </div>
               );
             })}

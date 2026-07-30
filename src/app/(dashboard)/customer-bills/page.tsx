@@ -14,6 +14,7 @@ import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import { SkeletonTable } from '@/components/ui/Skeleton';
 import FAB from '@/components/ui/fab';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import BillFormModal from './_components/BillFormModal';
 import BillDetailDrawer from './_components/BillDetailDrawer';
 
@@ -88,6 +89,7 @@ function ageLabel(iso: string): string {
 }
 
 export default function CustomerBillsPage() {
+  const { canCreate, canDo } = useModulePermissions('customer-bills');
   const [status, setStatus] = useState('');
   const [customerCode, setCustomerCode] = useState('');
   const [from, setFrom] = useState('');
@@ -149,10 +151,16 @@ export default function CustomerBillsPage() {
         description="Consolidated bill-requests assembled from approved claims and ad-hoc charges"
         actions={
           <>
-            <ExportButton items={[{ type: 'customer-bills', label: 'Customer Bills' }]} />
-            <Button onClick={() => setShowForm(true)} className="hidden md:inline-flex">
-              + New Bill
-            </Button>
+            <ExportButton
+              items={[{ type: 'customer-bills', label: 'Customer Bills' }]}
+              disabled={!canDo('export')}
+              title={canDo('export') ? undefined : 'Not permitted for your role'}
+            />
+            {canCreate && (
+              <Button onClick={() => setShowForm(true)} className="hidden md:inline-flex">
+                + New Bill
+              </Button>
+            )}
           </>
         }
       />
@@ -251,7 +259,7 @@ export default function CustomerBillsPage() {
           description={hasFilters
             ? 'No bills match the current filters.'
             : 'Create the first bill to consolidate approved claims and ad-hoc charges into a single request.'}
-          action={<Button onClick={() => setShowForm(true)}>+ New Bill</Button>}
+          action={canCreate ? <Button onClick={() => setShowForm(true)}>+ New Bill</Button> : undefined}
         />
       ) : (
         <BillsTable
@@ -261,7 +269,7 @@ export default function CustomerBillsPage() {
         />
       )}
 
-      <FAB label="New Bill" onClick={() => setShowForm(true)} />
+      {canCreate && <FAB label="New Bill" onClick={() => setShowForm(true)} />}
 
       <BillFormModal open={showForm} onClose={() => setShowForm(false)} />
 

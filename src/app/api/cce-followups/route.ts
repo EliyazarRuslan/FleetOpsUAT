@@ -2,11 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import crypto from 'node:crypto';
 import { getPool, getReadPool, sql } from '@/lib/db';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
-import type { Role } from '@/types/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
+import { CCE_ROLES, isElevated, isOwnRecordsOnly } from './access';
+import { logActionAudit } from '@/server/audit';
 
-const CCE_ROLES: Role[] = ['cce', 'customer_service', 'super_admin', 'branch_manager'];
-const ELEVATED_ROLES: Role[] = ['super_admin', 'branch_manager'];
 const REASON_VALUES = ['RETURN_VEHICLE', 'CLAIM_BILL', 'VOUCHER_SEND', 'QUOTE_CHASE', 'GENERAL'] as const;
 
 function cuid(): string {
@@ -30,11 +30,7 @@ const createSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    if (!CCE_ROLES.includes(user.role)) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
-    }
+    const user = await requireModuleView(request, 'cce-followups', { legacyRoles: CCE_ROLES });
 
     const { searchParams } = new URL(request.url);
     const cceParam = searchParams.get('cce');
@@ -55,7 +51,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Restriction: plain CCE role may only see their own (regardless of filter)
-    if (user.role === 'cce' || user.role === 'customer_service') {
+    if (isOwnRecordsOnly(user)) {
       cceUserIdFilter = user.userId;
     }
 
@@ -112,11 +108,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    if (!CCE_ROLES.includes(user.role)) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
-    }
+    const user = await requireModuleCreate(request, 'cce-followups', { legacyRoles: CCE_ROLES });
 
     const body = await request.json().catch(() => null);
     const parsed = createSchema.safeParse(body);
@@ -125,7 +117,7 @@ export async function POST(request: NextRequest) {
     }
 
     const data = parsed.data;
-    const ownerId = (ELEVATED_ROLES.includes(user.role) && data.cceUserId)
+    const ownerId = (isElevated(user) && data.cceUserId)
       ? data.cceUserId
       : user.userId;
 
@@ -152,6 +144,11 @@ export async function POST(request: NextRequest) {
           @due_at, 'OPEN', @notes, GETDATE(), GETDATE()
         )
       `);
+
+    logActionAudit(user, {
+      action: 'CREATE', module: 'cce-followups', recordTable: 'fc_cce_followups', recordId: id,
+      summary: `Created ${data.reason} follow-up due ${data.dueAt}`,
+    }).catch((e) => console.error('[cce-followups POST] audit failed:', e));
 
     return NextResponse.json({ success: true, data: result.recordset[0] }, { status: 201 });
   } catch (error) {

@@ -1,30 +1,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPlatformPool, sql } from '@/lib/platformdb';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { logAudit } from '@/lib/audit';
+import type { Role } from '@/types/auth';
+
+const APPROVER_ROLES: Role[] = ['super_admin', 'branch_manager', 'finance', 'cce'];
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const currentUser = await getUserFromRequest(req);
-    if (!currentUser) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
-    if (!['super_admin', 'branch_manager', 'finance', 'cce'].includes(currentUser.role)) {
-      return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 });
-    }
-
     const { id } = await params;
     const numId = parseInt(id, 10);
     if (isNaN(numId) || numId <= 0) {
       return NextResponse.json({ error: 'Invalid ID' }, { status: 400 });
     }
-    const pool = await getPlatformPool();
     const body = await req.json();
 
     const action = body.action as string;
     if (!['approve', 'reject'].includes(action)) {
       return NextResponse.json({ error: 'Invalid action. Must be "approve" or "reject".' }, { status: 400 });
     }
+
+    // One endpoint serves both decisions, so the gate keys off the parsed action.
+    const currentUser = await requireModuleAction(req, 'quotations', action, { legacyRoles: APPROVER_ROLES });
+
+    const pool = await getPlatformPool();
 
     // Verify quotation exists and is in a valid state
     const existing = await pool.request()
@@ -79,6 +79,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       message: `Quotation ${quotation.quotation_ref} ${newStatus}`,
     });
   } catch (error: unknown) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Quotation approve/reject error:', error);
     return NextResponse.json({ error: 'Failed to process quotation action' }, { status: 500 });
   }

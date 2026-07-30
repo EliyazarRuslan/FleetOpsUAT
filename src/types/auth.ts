@@ -13,7 +13,10 @@ export type Role =
   | 'cce'
   | 'ccr'
   | 'srt'
-  | 'sales_exec';
+  | 'sales_exec'
+  | 'manager'
+  | 'asset'
+  | 'admin_team';
 
 export interface AuthUser {
   userId: number;

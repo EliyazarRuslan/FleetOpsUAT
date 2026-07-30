@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
+import { db } from '@/server/db';
 import { setDelegate, clearDelegate } from '@/server/workflow';
 // The public engine surface does not expose a delegate read; this is the
 // documented data path for the current user's active delegate.
@@ -51,6 +52,20 @@ export async function POST(request: NextRequest) {
     if (typeof delegateUserId !== 'number' || !Number.isInteger(delegateUserId)) {
       return NextResponse.json(
         { success: false, error: 'A valid delegateUserId is required' },
+        { status: 400 },
+      );
+    }
+
+    // Delegation hands over this user's approval authority, so the recipient
+    // must be a real active user. The delegating user is always the caller —
+    // there is no way to set someone else's delegate through this endpoint.
+    const delegate = await db.user.findUnique({
+      where: { id: delegateUserId },
+      select: { status: true },
+    });
+    if (!delegate || delegate.status !== 'active') {
+      return NextResponse.json(
+        { success: false, error: 'Delegate must be an active user' },
         { status: 400 },
       );
     }

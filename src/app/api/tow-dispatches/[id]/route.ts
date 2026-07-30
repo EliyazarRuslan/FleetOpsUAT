@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleAction } from '@/server/accessControl';
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const TOW_READ_ROLES: Role[] = [
@@ -38,7 +40,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, TOW_READ_ROLES);
+    await requireModuleView(request, 'recoveries', { legacyRoles: TOW_READ_ROLES });
 
     const { id } = await params;
     const pool = await getReadPool();
@@ -77,7 +79,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, TOW_WRITE_ROLES);
+    const user = await requireModuleAction(request, 'recoveries', 'tow-dispatch', { legacyRoles: TOW_WRITE_ROLES });
 
     const { id } = await params;
     const body = await request.json().catch(() => null);
@@ -184,6 +186,12 @@ export async function PATCH(
 
     await req.query(`UPDATE fc_tow_dispatches SET ${sets.join(', ')} WHERE id = @id`);
 
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'recoveries', recordTable: 'fc_tow_dispatches', recordId: id,
+      oldValue: current.status, newValue: nextStatus ?? current.status,
+      summary: `Updated tow dispatch ${id}${nextStatus ? ` → ${nextStatus}` : ''}`,
+    }).catch((e) => console.error('[tow-dispatches PATCH] audit failed:', e));
+
     return NextResponse.json({ success: true, data: { id, status: nextStatus ?? current.status } });
   } catch (error) {
     if (error instanceof AuthError) {
@@ -199,7 +207,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, TOW_WRITE_ROLES);
+    const user = await requireModuleAction(request, 'recoveries', 'tow-dispatch', { legacyRoles: TOW_WRITE_ROLES });
 
     const { id } = await params;
     const pool = await getPool();
@@ -222,6 +230,11 @@ export async function DELETE(
       .request()
       .input('id', sql.NVarChar(100), id)
       .query('DELETE FROM fc_tow_dispatches WHERE id = @id');
+
+    logActionAudit(user, {
+      action: 'DELETE', module: 'recoveries', recordTable: 'fc_tow_dispatches', recordId: id,
+      summary: `Deleted tow dispatch ${id}`,
+    }).catch((e) => console.error('[tow-dispatches DELETE] audit failed:', e));
 
     return NextResponse.json({ success: true });
   } catch (error) {

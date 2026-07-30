@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleAction } from '@/server/accessControl';
+import { WORKSHOP_WRITE_ROLES } from '../../access';
 import { db } from '@/server/db';
 import {
   listQuotationsForJob,
@@ -9,6 +11,7 @@ import {
   getQuotationById,
 } from '@/server/workshopQuotations';
 import * as engine from '@/server/workflow';
+import { logActionAudit } from '@/server/audit';
 import { z } from 'zod';
 
 const GST_RATE = 0.09; // Singapore GST
@@ -47,8 +50,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    await requireModuleView(request, 'workshop', { legacyRoles: WORKSHOP_WRITE_ROLES });
 
     const { id } = await params;
     const job = await db.workshopJob.findUnique({ where: { id }, select: { id: true } });
@@ -71,8 +73,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleAction(request, 'workshop', 'submit-quotation', {
+      legacyRoles: WORKSHOP_WRITE_ROLES,
+    });
 
     const { id } = await params;
 
@@ -155,6 +158,11 @@ export async function POST(
     } catch (engineError) {
       console.error('Failed to start QUOTATION workflow:', engineError);
     }
+
+    logActionAudit(user, {
+      action: 'CREATE', module: 'workshop', recordTable: 'quotations', recordId: String(quotationId),
+      summary: `Submitted quotation for ${job.vehicle.vehicleNumber} — $${totalAmount.toFixed(2)}`,
+    }).catch((e) => console.error('[workshop quotations POST] audit failed:', e));
 
     const data = await getQuotationById(quotationId);
     return NextResponse.json({ success: true, data }, { status: 201 });

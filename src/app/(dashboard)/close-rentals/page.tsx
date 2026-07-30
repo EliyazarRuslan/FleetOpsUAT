@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import Button from '@/components/ui/Button';
@@ -49,6 +50,7 @@ function deriveStatus(events: RentalEvent[]): 'out' | 'returned' | 'unknown' {
 }
 
 export default function CloseRentalsPage() {
+  const { canDo, canEdit } = useModulePermissions('close-rentals');
   const searchParams = useSearchParams();
   const [searchInput, setSearchInput] = useState('');
   const [activeVehicle, setActiveVehicle] = useState<string | null>(null);
@@ -123,7 +125,13 @@ export default function CloseRentalsPage() {
         eyebrow="Sales"
         title="Close Rentals"
         description="Record customer returns and check in rental vehicles"
-        actions={<ExportButton items={[{ type: 'close-rentals', label: 'Close Rentals' }]} />}
+        actions={
+          <ExportButton
+              items={[{ type: 'close-rentals', label: 'Close Rentals' }]}
+              disabled={!canDo('export')}
+              title={canDo('export') ? undefined : 'Not permitted for your role'}
+            />
+        }
       />
 
       {/* Vehicle lookup */}
@@ -156,7 +164,8 @@ export default function CloseRentalsPage() {
               <Button
                 size="sm"
                 onClick={() => setCheckInTarget(activeVehicle)}
-                disabled={eventsPending}
+                disabled={eventsPending || !canDo('check-in')}
+                title={canDo('check-in') ? undefined : 'Not permitted for your role'}
               >
                 Check In
               </Button>
@@ -189,6 +198,7 @@ export default function CloseRentalsPage() {
                 job={job}
                 onCheckIn={(vn) => setCheckInTarget(vn)}
                 onView={(vn) => { setActiveVehicle(vn); setSearchInput(vn); }}
+                canCheckIn={canDo('check-in')}
               />
             ))}
           </div>
@@ -206,6 +216,8 @@ export default function CloseRentalsPage() {
           setCloseRentalFlow(false);
         }}
         invalidateKeys={[['close-rentals'], ['open-rentals']]}
+        canEdit={canEdit}
+        canConfirm={canDo('check-in')}
       />
     </div>
   );
@@ -215,9 +227,11 @@ interface OutVehicleCardProps {
   job: CloseRentalJob;
   onCheckIn: (vehicleNumber: string) => void;
   onView: (vehicleNumber: string) => void;
+  /** Access Control v2 gate for the 'check-in' action. Defaults to allow. */
+  canCheckIn?: boolean;
 }
 
-function OutVehicleCard({ job, onCheckIn, onView }: OutVehicleCardProps) {
+function OutVehicleCard({ job, onCheckIn, onView, canCheckIn = true }: OutVehicleCardProps) {
   const vehicle = job.sourceVehicle?.vehicleNumber;
   const model = job.sourceVehicle?.model;
 
@@ -237,7 +251,14 @@ function OutVehicleCard({ job, onCheckIn, onView }: OutVehicleCardProps) {
       <div className="mt-4 flex flex-wrap gap-2 border-t border-neutral-100 pt-3">
         {vehicle ? (
           <>
-            <Button size="sm" onClick={() => onCheckIn(vehicle)}>Check In</Button>
+            <Button
+              size="sm"
+              onClick={() => onCheckIn(vehicle)}
+              disabled={!canCheckIn}
+              title={canCheckIn ? undefined : 'Not permitted for your role'}
+            >
+              Check In
+            </Button>
             <Button size="sm" variant="outline" onClick={() => onView(vehicle)}>View history</Button>
           </>
         ) : (

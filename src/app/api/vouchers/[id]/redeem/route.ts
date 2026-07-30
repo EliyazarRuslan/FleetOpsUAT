@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPool, sql } from '@/lib/db';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const RECOVERY_ROLES: Role[] = ['recovery_team', 'super_admin', 'branch_manager'];
 const EXCHANGE_ROLES: Role[] = ['cce', 'customer_service', 'super_admin', 'branch_manager'];
-const ALWAYS_ALLOWED: Role[] = ['super_admin', 'branch_manager'];
 
 export async function POST(
   request: NextRequest,
@@ -28,15 +29,10 @@ export async function POST(
 
     const voucher = lookup.recordset[0] as { id: string; type: string; status: string };
 
-    if (!ALWAYS_ALLOWED.includes(user.role)) {
-      const allowed = voucher.type === 'RECOVERY' ? RECOVERY_ROLES : EXCHANGE_ROLES;
-      if (!allowed.includes(user.role)) {
-        return NextResponse.json(
-          { success: false, error: `Role ${user.role} cannot redeem ${voucher.type} vouchers` },
-          { status: 403 },
-        );
-      }
-    }
+    // Checked after the lookup: the legacy allowlist depends on voucher type.
+    await requireModuleAction(request, 'vouchers', 'redeem', {
+      legacyRoles: voucher.type === 'RECOVERY' ? RECOVERY_ROLES : EXCHANGE_ROLES,
+    });
 
     if (voucher.status === 'REDEEMED' || voucher.status === 'VOID') {
       return NextResponse.json(
@@ -61,7 +57,14 @@ export async function POST(
       );
     }
 
-    return NextResponse.json({ success: true, data: result.recordset[0] });
+    const updated = result.recordset[0];
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'vouchers', recordTable: 'fc_vouchers', recordId: id,
+      fieldName: 'status', oldValue: voucher.status, newValue: 'REDEEMED',
+      summary: `Redeemed voucher ${updated.voucher_ref} for ${updated.customer_name ?? updated.customer_code ?? 'customer'}${updated.amount != null ? ` — SGD ${Number(updated.amount).toFixed(2)}` : ''}`,
+    }).catch((e) => console.error('[vouchers redeem] audit failed:', e));
+
+    return NextResponse.json({ success: true, data: updated });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });

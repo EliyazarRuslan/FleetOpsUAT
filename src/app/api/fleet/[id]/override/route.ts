@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { db } from '@/server/db';
+import { logActionAudit } from '@/server/audit';
 import { z } from 'zod';
 
 const overrideSchema = z.object({
@@ -16,8 +18,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleAction(request, 'fleet-listing', 'override', {
+      legacyRoles: ['super_admin', 'branch_manager', 'rental_officer', 'customer_service'],
+    });
 
     const { id } = await params;
     const body = await request.json().catch(() => null);
@@ -40,6 +43,12 @@ export async function PATCH(
         updatedByUserId: user.userId,
       },
     });
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'fleet-listing', recordTable: 'VehicleOverride', recordId: id,
+      newValue: JSON.stringify(parsed.data),
+      summary: `Overrode ${Object.keys(parsed.data).join(', ')} for vehicle ${id}${parsed.data.notes ? ` — ${parsed.data.notes}` : ''}`,
+    }).catch((e) => console.error('[fleet override PATCH] audit failed:', e));
 
     return NextResponse.json({ success: true, data: override });
   } catch (error) {

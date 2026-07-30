@@ -13,7 +13,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { db } from '@/server/db';
 import { getPool, getReadPool, sql } from '@/lib/db';
 
@@ -26,13 +27,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const dispatcher = await getUserFromRequest(request);
-    if (!dispatcher) {
-      return NextResponse.json(
-        { success: false, error: 'Not authenticated' },
-        { status: 401 },
-      );
-    }
+    const dispatcher = await requireModuleAction(request, 'detailing', 'dispatch');
 
     const { id } = await params;
 
@@ -141,6 +136,9 @@ export async function POST(
       },
     });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     console.error('[detailing-dispatch] Error:', error);
     return NextResponse.json(
       { success: false, error: 'Failed to dispatch' },

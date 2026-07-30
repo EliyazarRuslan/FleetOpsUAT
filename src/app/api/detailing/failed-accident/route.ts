@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/server/db';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
 
 /**
@@ -38,10 +39,7 @@ type JobRow = {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) {
-      return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    }
+    await requireModuleAction(request, 'detailing', 'failed-accident');
 
     const parsed = bodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
@@ -116,6 +114,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, data: { id: created.id, existed: false } });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     console.error('[failed-accident] Error:', error);
     return NextResponse.json(
       { success: false, error: 'Failed to replicate the job into Recoveries' },

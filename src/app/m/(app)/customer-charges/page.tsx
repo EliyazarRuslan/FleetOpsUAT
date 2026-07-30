@@ -257,9 +257,9 @@ function FilterChip({
       type="button"
       onClick={onClick}
       className={cn(
-        'shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+        'inline-flex min-h-[40px] shrink-0 items-center rounded-full border px-3 text-xs font-medium transition-colors',
         active
-          ? 'border-[var(--color-primary)] bg-[var(--color-primary-50,#FEF3E2)] text-[var(--color-primary-dark,#B37A0E)]'
+          ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-dark)]'
           : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)]',
       )}
     >

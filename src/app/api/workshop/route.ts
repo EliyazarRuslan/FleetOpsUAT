@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleAction } from '@/server/accessControl';
+import { WORKSHOP_WRITE_ROLES } from './access';
 import { db } from '@/server/db';
 import { getPool, sql } from '@/lib/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
+import { logActionAudit, logRowDiffAudit } from '@/server/audit';
 import { z } from 'zod';
 
 const REPAIR_TYPES = ['SERVICING', 'ACCIDENT_REPAIR', 'LTA_INSPECTION', 'GENERAL_REPAIR', 'BODY_WORK'] as const;
@@ -26,6 +29,12 @@ const WS_STATUS_TRANSITIONS: Record<string, string[]> = {
   CANCELLED: [],
 };
 
+const WS_AUDIT_FIELDS: Record<string, string> = {
+  status: 'Status', quotationAmount: 'Quotation Amount', quotationStatus: 'Quotation Status',
+  quotationNotes: 'Quotation Notes', estimatedReadyAt: 'Est. Ready', nextWorkshopJob: 'Next Job',
+  mileageOut: 'Mileage Out', notes: 'Notes',
+};
+
 const updateSchema = z.object({
   status: z.string().max(32).optional(),
   quotationAmount: z.number().positive().optional(),
@@ -39,8 +48,7 @@ const updateSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    await requireModuleView(request, 'workshop', { legacyRoles: WORKSHOP_WRITE_ROLES });
 
     const url = new URL(request.url);
     const status = url.searchParams.get('status');
@@ -107,15 +115,17 @@ export async function GET(request: NextRequest) {
       data,
       meta: { total, page, limit: take, paginated: hasPaging },
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     return NextResponse.json({ success: false, error: 'Failed to load workshop jobs' }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleAction(request, 'workshop', 'check-in', { legacyRoles: WORKSHOP_WRITE_ROLES });
 
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
@@ -175,6 +185,11 @@ export async function POST(request: NextRequest) {
       // Vehicle may already be in a non-transition-compatible state — non-blocking
     });
 
+    logActionAudit(user, {
+      action: 'CREATE', module: 'workshop', recordTable: 'WorkshopJob', recordId: wsJob.id,
+      summary: `Checked in ${vehicleNumber} to ${workshopName} (${repairType})`,
+    }).catch((e) => console.error('[workshop POST] audit failed:', e));
+
     return NextResponse.json({ success: true, data: wsJob }, { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {
@@ -186,8 +201,7 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleAction(request, 'workshop', 'status-change', { legacyRoles: WORKSHOP_WRITE_ROLES });
 
     const url = new URL(request.url);
     const id = url.searchParams.get('id');
@@ -228,6 +242,9 @@ export async function PATCH(request: NextRequest) {
     if (parsed.data.status === 'COMPLETED') updates.completedAt = existing.completedAt ?? new Date();
 
     const updated = await db.workshopJob.update({ where: { id }, data: updates });
+
+    logRowDiffAudit(user, 'workshop', 'WorkshopJob', id, parsed.data, existing, WS_AUDIT_FIELDS)
+      .catch((e) => console.error('[workshop PATCH] audit failed:', e));
 
     // If completed, transition vehicle back to PENDING_QC
     if (parsed.data.status === 'COMPLETED') {

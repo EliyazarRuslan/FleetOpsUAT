@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
+import type { Role } from '@/types/auth';
 
 /**
  * GET/PUT /api/breakdowns/[id]/prefill
@@ -13,14 +15,14 @@ import { db } from '@/server/db';
  * information the CCE already keyed in.
  */
 
-const ALLOWED_ROLES = new Set([
+const ALLOWED_ROLES: Role[] = [
   'super_admin',
   'branch_manager',
   'customer_service',
   'rental_officer',
   'traffic_controller',
   'cce',
-]);
+];
 
 /** Mirrors BreakdownFormState (src/components/mobile/breakdown/types.ts). */
 const prefillSchema = z
@@ -57,15 +59,9 @@ const prefillSchema = z
   })
   .partial();
 
-function forbidden() {
-  return NextResponse.json({ success: false, error: 'Forbidden' }, { status: 403 });
-}
-
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    if (!ALLOWED_ROLES.has(user.role)) return forbidden();
+    await requireModuleView(request, 'recoveries', { legacyRoles: ALLOWED_ROLES });
 
     const { id } = await params;
     const pool = await getReadPool();
@@ -85,15 +81,16 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
     return NextResponse.json({ success: true, data });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }
 }
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    if (!ALLOWED_ROLES.has(user.role)) return forbidden();
+    const user = await requireModuleView(request, 'recoveries', { legacyRoles: ALLOWED_ROLES });
 
     const { id } = await params;
     const body = await request.json().catch(() => null);
@@ -125,6 +122,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
     return NextResponse.json({ success: true });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }
 }

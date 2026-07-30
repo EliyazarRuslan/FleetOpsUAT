@@ -1,12 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
+import { rolesOf } from '@/types/auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { logPatchAudit } from '@/server/audit';
 
 const CCE_SIDE_ROLES = ['cce', 'customer_service', 'super_admin', 'branch_manager'] as const;
+const ELEVATED_ROLES = ['super_admin', 'branch_manager'] as const;
 const CLASSIFICATIONS = ['RECOVERY', 'NON_RECOVERY', 'OPEN_RENTAL', 'SELF_COLLECT'] as const;
 const URGENCIES = ['URGENT', 'NON_URGENT', 'APPOINTMENT'] as const;
 const CHANNELS = ['CALL', 'SMS', 'EMAIL', 'WHATSAPP'] as const;
+
+const CI_AUDIT_FIELDS: Record<string, string> = {
+  customerCode: 'Customer Code', customerName: 'Customer Name', customerPhone: 'Customer Phone',
+  vehicleId: 'Vehicle', channel: 'Channel', summary: 'Summary',
+  classification: 'Classification', urgency: 'Urgency',
+};
 
 const updateSchema = z.object({
   customerCode: z.string().max(50).nullable().optional(),
@@ -24,7 +34,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, [...CCE_SIDE_ROLES]);
+    await requireModuleView(request, 'call-intakes', { legacyRoles: [...CCE_SIDE_ROLES] });
     const { id } = await params;
 
     const pool = await getReadPool();
@@ -61,11 +71,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    if (!(CCE_SIDE_ROLES as readonly string[]).includes(user.role)) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
-    }
+    const user = await requireModuleView(request, 'call-intakes', { legacyRoles: [...CCE_SIDE_ROLES] });
 
     const { id } = await params;
     const body = await request.json().catch(() => null);
@@ -90,7 +96,7 @@ export async function PATCH(
     }
 
     const isOwner = existing.cce_user_id === user.userId;
-    const isOverride = user.role === 'super_admin' || user.role === 'branch_manager';
+    const isOverride = rolesOf(user).some((r) => (ELEVATED_ROLES as readonly string[]).includes(r));
     if (!isOwner && !isOverride) {
       return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
     }
@@ -142,6 +148,13 @@ export async function PATCH(
       OUTPUT INSERTED.*
       WHERE id = @id
     `);
+
+    const auditFields: Record<string, string> = {};
+    (Object.keys(data) as (keyof typeof data)[]).forEach((key) => {
+      if (data[key] !== undefined && key in CI_AUDIT_FIELDS) auditFields[key] = String(data[key] ?? '');
+    });
+    logPatchAudit(user, 'call-intakes', 'fc_call_intakes', id, auditFields, CI_AUDIT_FIELDS)
+      .catch((e) => console.error('[call-intakes PATCH] audit failed:', e));
 
     return NextResponse.json({ success: true, data: result.recordset[0] });
   } catch (error) {

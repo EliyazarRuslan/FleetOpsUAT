@@ -84,4 +84,64 @@ describe('buildAuditWhere', () => {
     );
     expect(req.calls.map((c) => c.name)).toEqual(['m0', 'u1', 'q2']);
   });
+
+  it('binds a0 when only action is provided', () => {
+    const req = makeFakeRequest();
+    const where = buildAuditWhere(req, { module: '', userId: '', search: '', action: 'DELETE' });
+    expect(where).toBe('WHERE action = @a0');
+    expect(req.calls).toEqual([{ name: 'a0', value: 'DELETE' }]);
+  });
+
+  it('matches the user filter against both name and email', () => {
+    const req = makeFakeRequest();
+    const where = buildAuditWhere(req, { module: '', userId: '', search: '', user: 'siti' });
+    expect(where).toBe('WHERE (user_name LIKE @n0 OR user_email LIKE @n0)');
+    expect(req.calls).toEqual([{ name: 'n0', value: '%siti%' }]);
+  });
+
+  it('binds the date range as an inclusive lower and exclusive upper bound', () => {
+    const req = makeFakeRequest();
+    const where = buildAuditWhere(req, {
+      module: '',
+      userId: '',
+      search: '',
+      from: '2026-07-28T00:00:00.000Z',
+      to: '2026-07-29T00:00:00.000Z',
+    });
+    expect(where).toBe('WHERE created_at >= @f0 AND created_at < @t1');
+    expect(req.calls.map((c) => c.name)).toEqual(['f0', 't1']);
+    expect(req.calls[0].value).toBeInstanceOf(Date);
+    expect((req.calls[0].value as Date).toISOString()).toBe('2026-07-28T00:00:00.000Z');
+  });
+
+  it('appends new filters after the original three so existing indices never move', () => {
+    // module/userId/search must keep m0/u1/q2 whatever else is active — the
+    // bind-name space is the contract between the data and count queries.
+    const req = makeFakeRequest();
+    buildAuditWhere(req, {
+      module: 'jobs',
+      userId: '5',
+      search: 'x',
+      action: 'UPDATE',
+      user: 'siti',
+      from: '2026-07-01T00:00:00.000Z',
+      to: '2026-07-31T00:00:00.000Z',
+    });
+    expect(req.calls.map((c) => c.name)).toEqual(['m0', 'u1', 'q2', 'a3', 'n4', 'f5', 't6']);
+  });
+
+  it('still agrees between two requests once the new filters are active', () => {
+    const dataReq = makeFakeRequest();
+    const countReq = makeFakeRequest();
+    const filters = {
+      module: '',
+      userId: '',
+      search: 'abc',
+      action: 'CREATE',
+      from: '2026-07-01T00:00:00.000Z',
+    };
+
+    expect(buildAuditWhere(dataReq, filters)).toBe(buildAuditWhere(countReq, filters));
+    expect(dataReq.calls.map((c) => c.name)).toEqual(countReq.calls.map((c) => c.name));
+  });
 });

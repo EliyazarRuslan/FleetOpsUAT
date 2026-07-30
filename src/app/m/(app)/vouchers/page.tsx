@@ -288,14 +288,14 @@ function FilterRow({
   hideCount?: boolean;
 }) {
   return (
-    <div className="flex gap-2 overflow-x-auto px-4 pb-2 pt-1 scrollbar-none">
+    <div className="scrollbar-none flex gap-2 overflow-x-auto px-4 py-2">
       {items.map((item) => (
         <button
           key={item.value}
           type="button"
           onClick={() => onSelect(item.value)}
           className={cn(
-            'flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+            'flex min-h-[40px] shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors',
             selected === item.value
               ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-dark)]'
               : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)]',

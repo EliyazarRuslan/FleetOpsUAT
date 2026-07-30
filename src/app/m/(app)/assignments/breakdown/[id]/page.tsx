@@ -228,7 +228,7 @@ export default function BreakdownFormPage({
       onClick={() => router.back()}
       disabled={submitting}
       aria-label="Back"
-      className="-ml-1 flex size-9 items-center justify-center rounded-lg text-neutral-700 transition-colors hover:bg-[var(--color-primary-50)] disabled:opacity-50"
+      className="-ml-1 flex size-10 items-center justify-center rounded-lg text-neutral-700 transition-colors hover:bg-[var(--color-primary-50)] disabled:opacity-50"
     >
       <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
         <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />

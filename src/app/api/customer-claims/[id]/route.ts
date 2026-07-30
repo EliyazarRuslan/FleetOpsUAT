@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { getClaimById } from '@/server/customerClaims';
 import type { Role } from '@/types/auth';
 
@@ -16,7 +17,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, READ_ROLES);
+    await requireModuleView(request, 'customer-charges', { legacyRoles: READ_ROLES });
     const { id } = await params;
 
     const claim = await getClaimById(id);

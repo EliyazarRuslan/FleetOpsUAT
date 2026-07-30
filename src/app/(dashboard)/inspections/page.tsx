@@ -13,6 +13,7 @@ import Select from '@/components/ui/Select';
 import Modal from '@/components/ui/modal';
 import EmptyState from '@/components/ui/EmptyState';
 import ExportButton from '@/components/ui/ExportButton';
+import PageHeader from '@/components/ui/PageHeader';
 import { formatDate } from '@/lib/utils';
 
 interface Inspection {
@@ -227,14 +228,15 @@ export default function InspectionsPage() {
 
   return (
     <div className="space-y-4 animate-fade-in">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-semibold text-neutral-900">Inspections</h1>
-        <div className="flex items-center gap-2">
-          <ExportButton items={[{ type: 'inspections', label: 'Inspections' }]} />
-          <Button onClick={() => setShowCreate(true)} className="text-sm font-bold">New Inspection</Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Inspections"
+        actions={
+          <>
+            <ExportButton items={[{ type: 'inspections', label: 'Inspections' }]} />
+            <Button onClick={() => setShowCreate(true)}>New Inspection</Button>
+          </>
+        }
+      />
 
       {/* Filters */}
       <div className="space-y-2">

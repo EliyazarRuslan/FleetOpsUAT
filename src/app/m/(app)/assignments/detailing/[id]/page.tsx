@@ -10,6 +10,7 @@ import { enqueue } from '@/lib/offline/queue';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import type { AssignmentCard, DetailingCard, MobileWorkshopPair } from '@/lib/mobile/types';
 import { JOB_TYPE_OPTIONS } from './_components/constants';
+import { deriveTripAllowance, PER_DETAIL_ALLOWANCE } from './_components/tripAllowance';
 import type { FormState, VehicleExpenseRow } from './_components/types';
 import VehicleExpensesSection from './_components/VehicleExpensesSection';
 import JobSection from './_components/JobSection';
@@ -150,7 +151,7 @@ const EMPTY_FORM: FormState = {
   claim12: false,
   claim25: false,
   claim40: false,
-  totalTripAllowance: '',
+  totalTripAllowance: String(PER_DETAIL_ALLOWANCE),
   expenses: [],
   remarks: '',
 };
@@ -339,6 +340,9 @@ export default function DetailingFormPage() {
         // Keep it stable even if an older draft had a blank manual value.
         detailNo,
       }));
+      // Trip allowance is derived (claims replace the per-detail default) —
+      // recompute from the restored claims so a stale drafted value never wins.
+      setForm((prev) => ({ ...prev, totalTripAllowance: deriveTripAllowance(prev) }));
       // Parallel per-row receipt picker state must match the restored rows.
       setExpensePhotos((draftPatch.expenses ?? []).map(() => []));
       setExpenseErrors((draftPatch.expenses ?? []).map(() => null));
@@ -374,7 +378,16 @@ export default function DetailingFormPage() {
   // ── Field helpers ─────────────────────────────────────────────────────────
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
-    setForm((prev) => ({ ...prev, [key]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [key]: value };
+      // Total Trip Allowance is DERIVED, never typed: any checked major-job
+      // claim replaces the per-detail default outright (business rule
+      // 2026-07-30). Recompute whenever an input it depends on changes.
+      if (key === 'claim12' || key === 'claim25' || key === 'claim40' || key === 'numberOfDetail') {
+        next.totalTripAllowance = deriveTripAllowance(next);
+      }
+      return next;
+    });
     if (fieldErrors[key]) {
       setFieldErrors((prev) => ({ ...prev, [key]: undefined }));
     }
@@ -904,7 +917,7 @@ export default function DetailingFormPage() {
       type="button"
       onClick={() => router.back()}
       aria-label="Go back"
-      className="flex size-9 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-dark)]"
+      className="flex size-10 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-dark)]"
     >
       <svg
         className="size-5"

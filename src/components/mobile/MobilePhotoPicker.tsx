@@ -89,7 +89,7 @@ export default function MobilePhotoPicker({
               onClick={() => remove(idx)}
               disabled={disabled}
               aria-label={`Remove photo ${idx + 1}`}
-              className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-black/60 text-white"
+              className="absolute right-1 top-1 flex size-8 items-center justify-center rounded-full bg-black/60 text-white"
             >
               <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

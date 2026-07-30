@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
+import { WORKSHOP_WRITE_ROLES } from '../../access';
 import { db } from '@/server/db';
+import { logActionAudit } from '@/server/audit';
 import { z } from 'zod';
 
 const bodySchema = z.object({
@@ -19,8 +22,9 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleAction(request, 'workshop', 'customer-update', {
+      legacyRoles: WORKSHOP_WRITE_ROLES,
+    });
 
     const { id } = await params;
     const body = await request.json().catch(() => ({}));
@@ -44,6 +48,11 @@ export async function POST(
         eventPayload: parsed.data.message ?? null,
       },
     });
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'workshop', recordTable: 'WorkshopJob', recordId: id,
+      summary: `Sent WhatsApp customer update — ${job.workshopName} (${job.status})`,
+    }).catch((e) => console.error('[workshop customer-update POST] audit failed:', e));
 
     return NextResponse.json({ success: true, data: { id: event.id } }, { status: 201 });
   } catch (error) {

@@ -13,13 +13,12 @@ import { displayName, userRoles } from './userDisplay.helpers';
 import { ErrorBanner, TableRowSkeleton, MobileCardSkeleton } from './skeletons';
 import DeactivateUserDialog from './DeactivateUserDialog';
 import ResetPasswordDialog from './ResetPasswordDialog';
-import SetPinDialog from './SetPinDialog';
 import EditUserDialog, { type EditUserPayload } from './EditUserDialog';
 import AddUserForm from './AddUserForm';
 import UsersList from './UsersList';
 import MobileUserSheet from './MobileUserSheet';
 
-/** Users list with create/edit/deactivate/reset/set-PIN flows. */
+/** Users list with create/edit/deactivate/reset-password flows. */
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed list/modal/form state; each modal flow is independent
 export default function UsersSection() {
   const queryClient = useQueryClient();
@@ -28,8 +27,6 @@ export default function UsersSection() {
   // Modal targets
   const [statusTarget, setStatusTarget] = useState<UserRow | null>(null);
   const [editTarget, setEditTarget] = useState<UserRow | null>(null);
-  const [pinTarget, setPinTarget] = useState<UserRow | null>(null);
-  const [pinDone, setPinDone] = useState(false);
   const [resetTarget, setResetTarget] = useState<UserRow | null>(null);
   const [resetDone, setResetDone] = useState(false);
   // Mobile action sheet
@@ -78,18 +75,6 @@ export default function UsersSection() {
     onSuccess: () => { setResetDone(true); queryClient.invalidateQueries({ queryKey: ['settings-users'] }); },
   });
 
-  const setUserPin = useMutation({
-    mutationFn: async ({ id, pin }: { id: number; pin: string }) => {
-      const res = await fetch(`/api/settings/users/${id}/set-pin`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin }),
-      });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
-      return res.json();
-    },
-    onSuccess: () => { setPinDone(true); queryClient.invalidateQueries({ queryKey: ['settings-users'] }); },
-  });
-
   const users = useMemo(() => data?.data ?? [], [data]);
   const errorMsg = isError
     ? (error instanceof Error ? error.message : 'Failed to load users')
@@ -106,7 +91,6 @@ export default function UsersSection() {
   }, [users, search]);
 
   const openEdit = (u: UserRow) => { updateUser.reset(); setEditTarget(u); };
-  const openPin = (u: UserRow) => { setPinDone(false); setUserPin.reset(); setPinTarget(u); };
   const openReset = (u: UserRow) => { setResetDone(false); resetPassword.reset(); setResetTarget(u); };
 
   return (
@@ -171,7 +155,6 @@ export default function UsersSection() {
           users={filteredUsers}
           currentUserId={currentUserId}
           onEdit={openEdit}
-          onSetPin={openPin}
           onResetPassword={openReset}
           onChangeStatus={setStatusTarget}
           onMobileSelect={setMobileTarget}
@@ -183,7 +166,6 @@ export default function UsersSection() {
         onClose={() => setMobileTarget(null)}
         currentUserId={currentUserId}
         onEdit={(u) => { setMobileTarget(null); openEdit(u); }}
-        onSetPin={(u) => { setMobileTarget(null); openPin(u); }}
         onResetPassword={(u) => { setMobileTarget(null); openReset(u); }}
         onChangeStatus={(u) => { setStatusTarget(u); setMobileTarget(null); }}
       />
@@ -202,16 +184,6 @@ export default function UsersSection() {
         }}
         isPending={updateUser.isPending}
         error={updateUser.isError ? updateUser.error?.message : null}
-      />
-
-      <SetPinDialog
-        key={pinTarget?.id ?? 'set-pin-none'}
-        target={pinTarget}
-        onClose={() => { setPinTarget(null); setUserPin.reset(); setPinDone(false); }}
-        onSubmit={(p) => { if (pinTarget) setUserPin.mutate({ id: pinTarget.id, pin: p }); }}
-        isPending={setUserPin.isPending}
-        error={setUserPin.isError ? setUserPin.error?.message : null}
-        done={pinDone}
       />
 
       <ResetPasswordDialog

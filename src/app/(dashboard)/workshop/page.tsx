@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useMemo, useState, useId } from 'react';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import EmptyState from '@/components/ui/EmptyState';
@@ -191,6 +192,7 @@ const formatDuration = (days: number): string => (days >= 10 ? String(Math.round
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed modal/form/filter state; each slice has independent lifecycle
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function WorkshopPage() {
+  const { canDo } = useModulePermissions('workshop');
   // TODO: refactor to useReducer (8 useState — modal create form + list filters mixed)
   const [showCreate, setShowCreate] = useState(false);
   const [vehicleNumber, setVehicleNumber] = useState('');
@@ -296,8 +298,16 @@ export default function WorkshopPage() {
         }
         actions={
           <>
-            <ExportButton items={[{ type: 'workshop', label: 'Workshop Jobs' }]} />
-            <Button onClick={() => setShowCreate(true)}>
+            {<ExportButton
+              items={[{ type: 'workshop', label: 'Workshop Jobs' }]}
+              disabled={!canDo('export')}
+              title={canDo('export') ? undefined : 'Not permitted for your role'}
+            />}
+            <Button
+              onClick={() => setShowCreate(true)}
+              disabled={!canDo('check-in')}
+              title={canDo('check-in') ? undefined : 'Not permitted for your role'}
+            >
               + Check In Vehicle
             </Button>
           </>
@@ -381,7 +391,11 @@ export default function WorkshopPage() {
               <Textarea id={wsNotesId} label="Notes" rows={3} value={wsNotes} onChange={(e) => setWsNotes(e.target.value)} placeholder="Optional remarks..." />
             </div>
             <div className="sm:col-span-2 flex gap-2">
-              <Button type="submit" disabled={createMutation.isPending}>
+              <Button
+                type="submit"
+                disabled={createMutation.isPending || !canDo('check-in')}
+                title={canDo('check-in') ? undefined : 'Not permitted for your role'}
+              >
                 {createMutation.isPending ? 'Creating...' : 'Check In'}
               </Button>
               <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
@@ -448,7 +462,12 @@ export default function WorkshopPage() {
             title="No workshop jobs"
             description="Check in a vehicle to create one."
             action={
-              <Button variant="outline" onClick={() => setShowCreate(true)}>
+              <Button
+                variant="outline"
+                onClick={() => setShowCreate(true)}
+                disabled={!canDo('check-in')}
+                title={canDo('check-in') ? undefined : 'Not permitted for your role'}
+              >
                 + Check In Vehicle
               </Button>
             }

@@ -1,14 +1,13 @@
 import StatusBadge from '@/components/ui/StatusBadge';
 import { type UserRow } from '../_lib/types';
 import UserActionsMenu from './UserActionsMenu';
-import { PinIndicator, RoleBadges } from './userDisplay';
+import { RoleBadges } from './userDisplay';
 import { displayName, userRoles, formatLastLogin } from './userDisplay.helpers';
 
 interface UsersListProps {
   users: UserRow[];
   currentUserId?: number;
   onEdit: (u: UserRow) => void;
-  onSetPin: (u: UserRow) => void;
   onResetPassword: (u: UserRow) => void;
   onChangeStatus: (u: UserRow) => void;
   onMobileSelect: (u: UserRow) => void;
@@ -19,7 +18,6 @@ export default function UsersList({
   users,
   currentUserId,
   onEdit,
-  onSetPin,
   onResetPassword,
   onChangeStatus,
   onMobileSelect,
@@ -45,7 +43,6 @@ export default function UsersList({
                 <td className="px-4 py-2.5 font-semibold text-charcoal">
                   <span className="inline-flex items-center gap-1.5">
                     {displayName(u)}
-                    {u.has_pin && <PinIndicator />}
                   </span>
                 </td>
                 <td className="px-4 py-2.5 text-neutral-600">{u.email}</td>
@@ -69,7 +66,6 @@ export default function UsersList({
                 <td className="px-4 py-2.5 text-right whitespace-nowrap">
                   <UserActionsMenu
                     onEdit={() => onEdit(u)}
-                    onSetPin={() => onSetPin(u)}
                     onResetPassword={() => onResetPassword(u)}
                     onChangeStatus={() => onChangeStatus(u)}
                     changeStatusDisabled={currentUserId === u.id}
@@ -96,7 +92,6 @@ export default function UsersList({
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-charcoal text-sm inline-flex items-center gap-1.5">
                   {displayName(u)}
-                  {u.has_pin && <PinIndicator />}
                 </p>
                 <p className="text-xs text-neutral-500 truncate">{u.email}</p>
               </div>

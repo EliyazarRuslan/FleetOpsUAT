@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { db } from '@/server/db';
 import { z } from 'zod';
+
+/** Pre-v2 allowlist for replacement assignment writes (was login-only). */
+const LEGACY_WRITE_ROLES = [
+  'super_admin', 'branch_manager', 'rental_officer', 'customer_service', 'cce', 'traffic_controller',
+] as const;
 
 const createSchema = z.object({
   sourceVehicleNumber: z.string().min(1).max(50),
@@ -33,8 +39,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleAction(request, 'vehicle-availability', 'assign-replacement', {
+      legacyRoles: [...LEGACY_WRITE_ROLES],
+    });
 
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });

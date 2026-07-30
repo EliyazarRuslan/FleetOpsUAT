@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import SaveBar from '@/components/ui/SaveBar';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import NeedsYouStrip from '@/components/command-center/NeedsYouStrip';
 import type { NeedsYouCategory } from '@/components/command-center/needsYou';
 import BacklogRail from '@/components/command-center/BacklogRail';
@@ -37,6 +38,7 @@ function CommandCenterPageInner() {
   const queryClient = useQueryClient();
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
   const searchParams = useSearchParams();
+  const { canCreate, canDo } = useModulePermissions('detailing');
   // TODO: refactor to useReducer (15 useState — large dashboard with mixed modal/view/filter/dnd concerns)
   const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
   const [sendTarget, setSendTarget] = useState<SendTarget | null>(null);
@@ -233,6 +235,7 @@ function CommandCenterPageInner() {
           setView={setViewPersist}
           onAddJob={() => { setCreateModalSlot(undefined); setCreateModalJobType(undefined); setShowCreateModal(true); }}
           onAddNonRecovery={() => { setCreateModalSlot(undefined); setCreateModalJobType('Non-Recovery'); setShowCreateModal(true); }}
+          canCreate={canCreate}
         />
 
         {summary && (
@@ -283,7 +286,11 @@ function CommandCenterPageInner() {
             )}
           </div>
 
-          <ExportButton items={[{ type: 'command-center', label: 'Command Center Jobs' }]} />
+          <ExportButton
+            items={[{ type: 'command-center', label: 'Command Center Jobs' }]}
+            disabled={!canDo('export')}
+            title={canDo('export') ? undefined : 'Not permitted for your role'}
+          />
 
           {isError && (
             <ErrorInlineAlert

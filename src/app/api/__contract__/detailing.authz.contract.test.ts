@@ -29,6 +29,9 @@ const m = vi.hoisted(() => {
     AuthError,
     makePool,
     getUserFromRequest: vi.fn(),
+    // One mock stands in for all three accessControl gates: they share the
+    // resolve/AuthError contract the harness's `role` gate drives.
+    requireModule: vi.fn(),
     canViewModule: vi.fn(),
     canCreateInModule: vi.fn(),
     canEditField: vi.fn(),
@@ -39,6 +42,11 @@ const m = vi.hoisted(() => {
 vi.mock('@/lib/auth', () => ({
   getUserFromRequest: m.getUserFromRequest,
   AuthError: m.AuthError,
+}));
+vi.mock('@/server/accessControl', () => ({
+  requireModuleView: m.requireModule,
+  requireModuleCreate: m.requireModule,
+  requireModuleAction: m.requireModule,
 }));
 vi.mock('@/lib/db', () => ({
   getReadPool: vi.fn(async () => m.makePool()),
@@ -75,6 +83,7 @@ import { GET as suggestGet } from '../detailing/vehicle-suggest/route';
 
 const handles = {
   getUserFromRequest: m.getUserFromRequest,
+  requireRole: m.requireModule,
   AuthError: m.AuthError,
   canViewModule: m.canViewModule,
   canCreateInModule: m.canCreateInModule,
@@ -87,7 +96,7 @@ const cases: RouteCase[] = [
   { method: 'PATCH', path: '/api/detailing', handler: detailingPatch, gate: 'permission', body: { id: 'JOB1', status: 'foo' } },
   { method: 'POST', path: '/api/detailing', handler: detailingPost, gate: 'permission', body: {} },
   { method: 'GET', path: '/api/detailing/actions', handler: actionsGet, gate: 'permission', query: { id: 'JOB1' } },
-  { method: 'POST', path: '/api/detailing/actions', handler: actionsPost, gate: 'permission', body: { jobId: 'JOB1', action: 'MARKED_FAILED', reason: 'contract test' } },
+  { method: 'POST', path: '/api/detailing/actions', handler: actionsPost, gate: 'role', body: { jobId: 'JOB1', action: 'MARKED_FAILED', reason: 'contract test' } },
   { method: 'GET', path: '/api/detailing/history', handler: historyGet, gate: 'permission', query: { id: 'JOB1' } },
   { method: 'GET', path: '/api/detailing/vehicle-suggest', handler: suggestGet, gate: 'permission', query: { q: 'sba' } },
 ];

@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPlatformPool, sql } from '@/lib/platformdb';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
+import { logActionAudit } from '@/server/audit';
+import type { Role } from '@/types/auth';
+
+const MUTATE_ROLES: Role[] = ['super_admin', 'branch_manager', 'finance'];
 
 export async function GET(req: NextRequest) {
   try {
-    const currentUser = await getUserFromRequest(req);
-    if (!currentUser) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
+    // Login-only pre-v2, so no legacyRoles: legacy mode is unchanged and v2
+    // mode requires Incentives view.
+    await requireModuleView(req, 'incentives');
 
     const pool = await getPlatformPool();
     const { searchParams } = new URL(req.url);
@@ -59,6 +63,9 @@ export async function GET(req: NextRequest) {
       pagination: { page, limit, total, pages: Math.ceil(total / limit) },
     });
   } catch (error: unknown) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Incentives GET error:', error);
     return NextResponse.json({ error: 'Failed to fetch incentives' }, { status: 500 });
   }
@@ -66,10 +73,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const currentUser = await getUserFromRequest(req);
-    if (!currentUser) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
+    const currentUser = await requireModuleCreate(req, 'incentives', { legacyRoles: MUTATE_ROLES });
 
     const pool = await getPlatformPool();
     const body = await req.json();
@@ -92,11 +96,19 @@ export async function POST(req: NextRequest) {
         VALUES (@user_id, @user_name, @incentive_type, @wo_num, @recovery_id, @amount, @description, @status, @period_month, @notes, @created_by, GETDATE(), GETDATE())
       `);
 
+    logActionAudit(currentUser, {
+      action: 'CREATE', module: 'incentives', recordTable: 'incentives', recordId: String(result.recordset[0].id),
+      summary: `Created incentive for ${body.user_name || 'user'} (${body.incentive_type || 'other'}) — SGD ${Number(body.amount).toFixed(2)}`,
+    }).catch((e) => console.error('[incentives POST] audit failed:', e));
+
     return NextResponse.json(
       { id: result.recordset[0].id, message: 'Incentive created' },
       { status: 201 }
     );
   } catch (error: unknown) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Incentives POST error:', error);
     return NextResponse.json({ error: 'Failed to create incentive' }, { status: 500 });
   }

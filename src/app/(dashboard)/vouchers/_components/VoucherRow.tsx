@@ -8,10 +8,14 @@ import type { Voucher } from './types';
 interface RowProps {
   voucher: Voucher;
   busy: boolean;
+  /** Action permission check — defaults to allow-all when not provided. */
+  canDo?: (action: string) => boolean;
   onSend: () => void;
   onRedeem: () => void;
   onVoid: () => void;
 }
+
+const NOT_PERMITTED_TITLE = 'Not permitted for your role';
 
 function relativeTime(iso: string): string {
   const then = new Date(iso).getTime();
@@ -35,7 +39,7 @@ function actionFlags(status: Voucher['status']) {
   };
 }
 
-export function VoucherRow({ voucher, busy, onSend, onRedeem, onVoid }: RowProps) {
+export function VoucherRow({ voucher, busy, canDo = () => true, onSend, onRedeem, onVoid }: RowProps) {
   const { canSend, canRedeem, canVoidNow } = actionFlags(voucher.status);
 
   return (
@@ -61,7 +65,7 @@ export function VoucherRow({ voucher, busy, onSend, onRedeem, onVoid }: RowProps
       <td className="px-4 py-3">
         <div className="flex flex-wrap gap-1.5">
           {canSend && (
-            <Button variant="ghost" size="compact" onClick={onSend} disabled={busy}>
+            <Button variant="ghost" size="compact" onClick={onSend} disabled={busy || !canDo('send')} title={canDo('send') ? undefined : NOT_PERMITTED_TITLE}>
               Send
             </Button>
           )}
@@ -70,7 +74,8 @@ export function VoucherRow({ voucher, busy, onSend, onRedeem, onVoid }: RowProps
               variant="ghost"
               size="compact"
               onClick={onRedeem}
-              disabled={busy}
+              disabled={busy || !canDo('redeem')}
+              title={canDo('redeem') ? undefined : NOT_PERMITTED_TITLE}
               className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
             >
               Redeem
@@ -81,7 +86,8 @@ export function VoucherRow({ voucher, busy, onSend, onRedeem, onVoid }: RowProps
               variant="ghost"
               size="compact"
               onClick={onVoid}
-              disabled={busy}
+              disabled={busy || !canDo('void')}
+              title={canDo('void') ? undefined : NOT_PERMITTED_TITLE}
               className="bg-red-50 text-red-700 hover:bg-red-100"
             >
               Void
@@ -93,7 +99,7 @@ export function VoucherRow({ voucher, busy, onSend, onRedeem, onVoid }: RowProps
   );
 }
 
-export function VoucherCard({ voucher, busy, onSend, onRedeem, onVoid }: RowProps) {
+export function VoucherCard({ voucher, busy, canDo = () => true, onSend, onRedeem, onVoid }: RowProps) {
   const { canSend, canRedeem, canVoidNow } = actionFlags(voucher.status);
 
   return (
@@ -124,7 +130,7 @@ export function VoucherCard({ voucher, busy, onSend, onRedeem, onVoid }: RowProp
       {(canSend || canRedeem || canVoidNow) && (
         <div className="mt-3 flex flex-wrap gap-2 border-t border-neutral-100 pt-3">
           {canSend && (
-            <Button variant="ghost" size="sm" onClick={onSend} disabled={busy} className="flex-1">
+            <Button variant="ghost" size="sm" onClick={onSend} disabled={busy || !canDo('send')} title={canDo('send') ? undefined : NOT_PERMITTED_TITLE} className="flex-1">
               Send
             </Button>
           )}
@@ -133,7 +139,8 @@ export function VoucherCard({ voucher, busy, onSend, onRedeem, onVoid }: RowProp
               variant="ghost"
               size="sm"
               onClick={onRedeem}
-              disabled={busy}
+              disabled={busy || !canDo('redeem')}
+              title={canDo('redeem') ? undefined : NOT_PERMITTED_TITLE}
               className="flex-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
             >
               Redeem
@@ -144,7 +151,8 @@ export function VoucherCard({ voucher, busy, onSend, onRedeem, onVoid }: RowProp
               variant="ghost"
               size="sm"
               onClick={onVoid}
-              disabled={busy}
+              disabled={busy || !canDo('void')}
+              title={canDo('void') ? undefined : NOT_PERMITTED_TITLE}
               className="flex-1 bg-red-50 text-red-700 hover:bg-red-100"
             >
               Void

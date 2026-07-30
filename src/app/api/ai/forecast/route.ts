@@ -1,5 +1,10 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getMaxPool } from '@/lib/maxdb';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
+import type { Role } from '@/types/auth';
+
+const READ_ROLES: Role[] = ['super_admin', 'branch_manager'];
 
 function exponentialSmoothing(data: number[], alpha: number = 0.3, periods: number = 6): { forecast: number[]; lower: number[]; upper: number[] } {
   if (data.length === 0) return { forecast: [], lower: [], upper: [] };
@@ -29,8 +34,10 @@ function exponentialSmoothing(data: number[], alpha: number = 0.3, periods: numb
   return { forecast, lower, upper };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    await requireModuleView(request, 'ai-insights', { legacyRoles: READ_ROLES });
+
     const pool = await getMaxPool();
 
     // Monthly WO counts (proxy for demand) - GBCR site
@@ -87,6 +94,10 @@ export async function GET() {
       },
     });
   } catch (error: unknown) {
+    // Ahead of the empty-payload fallback: an auth failure must surface as 401/403.
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Forecast API error:', error);
     return NextResponse.json({
       historical: { woMonths: [], woCounts: [], hireMonths: [], hireCounts: [] },

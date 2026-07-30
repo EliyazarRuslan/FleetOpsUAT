@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const CRUD_ROLES: Role[] = [
@@ -21,7 +23,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, CRUD_ROLES);
+    const user = await requireModuleAction(request, 'customer-charges', 'mark-paid', { legacyRoles: CRUD_ROLES });
     const { id } = await params;
 
     let paidAt: Date | null = null;
@@ -41,12 +43,13 @@ export async function POST(
     const pool = await getPool();
     const existing = await pool.request()
       .input('id', sql.NVarChar(100), id)
-      .query('SELECT status FROM fc_customer_charges WHERE id = @id');
+      .query('SELECT status, amount, customer_code FROM fc_customer_charges WHERE id = @id');
 
     if (existing.recordset.length === 0) {
       return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
     }
-    if (existing.recordset[0].status !== 'SENT') {
+    const existingRow = existing.recordset[0];
+    if (existingRow.status !== 'SENT') {
       return NextResponse.json(
         { success: false, error: `Only SENT charges can be marked PAID (current: ${existing.recordset[0].status})` },
         { status: 400 },
@@ -68,6 +71,12 @@ export async function POST(
         WHERE id = @id
       `);
     }
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'customer-charges', recordTable: 'fc_customer_charges', recordId: id,
+      fieldName: 'status', oldValue: existingRow.status, newValue: 'PAID',
+      summary: `Marked charge ${id} PAID for ${existingRow.customer_code} — SGD ${Number(existingRow.amount).toFixed(2)}`,
+    }).catch((e) => console.error('[customer-charges paid] audit failed:', e));
 
     return NextResponse.json({ success: true, data: { id, status: 'PAID' } });
   } catch (error) {

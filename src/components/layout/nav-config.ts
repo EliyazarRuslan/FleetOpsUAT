@@ -6,6 +6,13 @@ export interface NavItem {
   href: string;
   label: string;
   icon: string;
+  /**
+   * Legacy-mode visibility only. Access Control v2 ignores these lists entirely
+   * and derives visibility from fc_field_permissions via GET /api/me/nav — see
+   * useVisibleNav and docs/access-control-redesign.md. They are kept as the
+   * rollback path: deleting the seeded `__policy__` marker row returns the app
+   * to these lists. Don't add roles here to grant access under v2.
+   */
   roles?: Role[];
   group?: NavGroup;
 }

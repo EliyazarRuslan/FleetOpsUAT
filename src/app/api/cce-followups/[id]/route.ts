@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getPool, getReadPool, sql } from '@/lib/db';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
-import type { Role } from '@/types/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
+import { CCE_ROLES, isElevated, isOwnRecordsOnly } from '../access';
+import { logPatchAudit } from '@/server/audit';
 
-const CCE_ROLES: Role[] = ['cce', 'customer_service', 'super_admin', 'branch_manager'];
-const ELEVATED_ROLES: Role[] = ['super_admin', 'branch_manager'];
 const REASON_VALUES = ['RETURN_VEHICLE', 'CLAIM_BILL', 'VOUCHER_SEND', 'QUOTE_CHASE', 'GENERAL'] as const;
+
+const CF_AUDIT_FIELDS: Record<string, string> = {
+  dueAt: 'Due At', notes: 'Notes', reason: 'Reason',
+};
 
 const patchSchema = z.object({
   dueAt: z.iso.datetime().optional(),
@@ -22,11 +26,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    if (!CCE_ROLES.includes(user.role)) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
-    }
+    const user = await requireModuleView(request, 'cce-followups', { legacyRoles: CCE_ROLES });
 
     const { id } = await params;
     const pool = await getReadPool();
@@ -44,10 +44,7 @@ export async function GET(
     }
 
     const row = result.recordset[0];
-    if (
-      (user.role === 'cce' || user.role === 'customer_service') &&
-      row.cce_user_id !== user.userId
-    ) {
+    if (isOwnRecordsOnly(user) && row.cce_user_id !== user.userId) {
       return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
     }
 
@@ -66,11 +63,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    if (!CCE_ROLES.includes(user.role)) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
-    }
+    const user = await requireModuleView(request, 'cce-followups', { legacyRoles: CCE_ROLES });
 
     const body = await request.json().catch(() => null);
     const parsed = patchSchema.safeParse(body);
@@ -91,7 +84,7 @@ export async function PATCH(
 
     const current = lookup.recordset[0] as { id: string; cce_user_id: number; status: string };
     const isOwner = current.cce_user_id === user.userId;
-    if (!isOwner && !ELEVATED_ROLES.includes(user.role)) {
+    if (!isOwner && !isElevated(user)) {
       return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
     }
 
@@ -131,6 +124,13 @@ export async function PATCH(
         { status: 409 },
       );
     }
+
+    const auditFields: Record<string, string> = {};
+    if (parsed.data.dueAt !== undefined) auditFields.dueAt = parsed.data.dueAt;
+    if (parsed.data.notes !== undefined) auditFields.notes = parsed.data.notes ?? '';
+    if (parsed.data.reason !== undefined) auditFields.reason = parsed.data.reason;
+    logPatchAudit(user, 'cce-followups', 'fc_cce_followups', id, auditFields, CF_AUDIT_FIELDS)
+      .catch((e) => console.error('[cce-followups PATCH] audit failed:', e));
 
     return NextResponse.json({ success: true, data: result.recordset[0] });
   } catch (error) {

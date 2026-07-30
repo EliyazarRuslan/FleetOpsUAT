@@ -61,6 +61,13 @@ vi.mock('@/server/fieldPermissions', () => ({
   canEditField: m.canEditField,
   filterEditableFields: m.filterEditableFields,
 }));
+// Access Control v2 route helpers throw the same AuthError(401/403) that
+// requireRole did, so the `role` gate scenarios drive them unchanged.
+vi.mock('@/server/accessControl', () => ({
+  requireModuleView: (req: unknown) => m.requireRole(req, []),
+  requireModuleCreate: (req: unknown) => m.requireRole(req, []),
+  requireModuleAction: (req: unknown) => m.requireRole(req, []),
+}));
 vi.mock('@/server/audit', () => ({ logPatchAudit: vi.fn() }));
 vi.mock('@/server/db', () => ({ db: {} }));
 vi.mock('@/server/imports/nameNormalization', () => ({

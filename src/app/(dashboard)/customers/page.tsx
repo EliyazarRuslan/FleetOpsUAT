@@ -260,23 +260,21 @@ export default function CustomersPage() {
         </div>
 
         {isError ? (
-          <div className="p-4">
-            <EmptyState
-              tone="error"
-              title="Couldn't load customers"
-              description="The customers service returned an error. Check your connection and try again."
-              action={<Button variant="secondary" onClick={() => refetch()}>Retry</Button>}
-            />
-          </div>
+          <EmptyState
+            bare
+            tone="error"
+            title="Couldn't load customers"
+            description="The customers service returned an error. Check your connection and try again."
+            action={<Button variant="secondary" onClick={() => refetch()}>Retry</Button>}
+          />
         ) : isLoading && !data ? (
           <CustomersSkeleton />
         ) : customers.length === 0 ? (
-          <div className="p-4">
-            <EmptyState
-              title="No customers match your filters"
-              description={search ? 'Try clearing the search or using a shorter query.' : 'No customers are registered yet.'}
-            />
-          </div>
+          <EmptyState
+            bare
+            title="No customers match your filters"
+            description={search ? 'Try clearing the search or using a shorter query.' : 'No customers are registered yet.'}
+          />
         ) : (
           <>
           {/* ── Mobile card view ── */}

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import RunnerClaimsTab from '@/components/incentives/RunnerClaimsTab';
 import BreakdownClaimsTab from '@/components/incentives/BreakdownClaimsTab';
 import LedgerTab from '@/components/incentives/LedgerTab';
@@ -33,6 +34,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
  */
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function IncentivesPage() {
+  const { canDo } = useModulePermissions('incentives');
   const [activeTab, setActiveTab] = useState<Tab>('runner_claims');
 
   return (
@@ -49,7 +51,7 @@ export default function IncentivesPage() {
                 ? 'Accrued incentive ledger'
                 : 'Incentive payout summary'
         }
-        actions={<ExportButton items={[{ type: 'incentives', label: 'Incentives' }]} />}
+        actions={<ExportButton items={[{ type: 'incentives', label: 'Incentives' }]} disabled={!canDo('export')} title={canDo('export') ? undefined : 'Not permitted for your role'} />}
       />
 
       <div className="flex gap-1 border-b border-neutral-200">

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 
 const CCE_SIDE_ROLES = ['cce', 'customer_service', 'super_admin', 'branch_manager'] as const;
 
@@ -9,7 +11,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, [...CCE_SIDE_ROLES]);
+    const user = await requireModuleAction(request, 'call-intakes', 'close', { legacyRoles: [...CCE_SIDE_ROLES] });
     const { id } = await params;
 
     const pool = await getPool();
@@ -32,6 +34,12 @@ export async function POST(
         OUTPUT INSERTED.*
         WHERE id = @id
       `);
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'call-intakes', recordTable: 'fc_call_intakes', recordId: id,
+      fieldName: 'status', oldValue: existing.status, newValue: 'CLOSED',
+      summary: 'Closed call intake',
+    }).catch((e) => console.error('[call-intakes close] audit failed:', e));
 
     return NextResponse.json({ success: true, data: result.recordset[0] });
   } catch (error) {

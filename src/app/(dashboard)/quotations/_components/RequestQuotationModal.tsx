@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Modal from '@/components/ui/modal';
 import { toast } from '@/components/ui/Toast';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 
 interface WorkshopJob {
   id: string;
@@ -21,6 +22,7 @@ const reg = (j: WorkshopJob): string => j.vehicle?.vehicleNumber ?? j.vehicleNum
  * as a PENDING quotation in the approval queue.
  */
 export default function RequestQuotationModal({ onClose }: { onClose: () => void }) {
+  const { canDo } = useModulePermissions('quotations');
   const [search, setSearch] = useState('');
   const [minting, setMinting] = useState<string | null>(null);
   const [link, setLink] = useState<{ url: string; vehicle: string } | null>(null);
@@ -112,7 +114,8 @@ export default function RequestQuotationModal({ onClose }: { onClose: () => void
                   <button
                     type="button"
                     onClick={() => mint(j)}
-                    disabled={minting === j.id}
+                    disabled={minting === j.id || !canDo('portal-link')}
+                    title={canDo('portal-link') ? undefined : 'Not permitted for your role'}
                     className="interactive shrink-0 rounded-lg bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50"
                   >
                     {minting === j.id ? 'Creating…' : 'Get link'}

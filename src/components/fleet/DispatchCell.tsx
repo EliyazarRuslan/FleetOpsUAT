@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import DispatchModal from './DispatchModal';
 import RecoveryTypeModal from './RecoveryTypeModal';
 import VehicleReturnModal from './VehicleReturnModal';
@@ -47,6 +48,7 @@ function pickUrgentSlot(now: Date = new Date()): string {
 export default function DispatchCell({ vehicleNumber, vehicleModel, customerName, cceOwner, mode = 'fleet' }: Props) {
   const [active, setActive] = useState<ActiveModal>(null);
   const queryClient = useQueryClient();
+  const { canDo } = useModulePermissions('fleet-listing');
 
   const close = () => setActive(null);
 
@@ -198,6 +200,7 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
   });
 
   const pending = detailingMutation.isPending || breakdownMutation.isPending || rentalMutation.isPending || returnMutation.isPending;
+  const canReturn = canDo('vehicle-return');
 
   const initialRentalCustomer =
     customerName && customerName.toUpperCase() !== 'IDLE' ? customerName : '';
@@ -244,9 +247,9 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
                 stopBubble(e);
                 if (!pending) setActive('return');
               }}
-              disabled={pending}
-              className="interactive inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-              title="Mark vehicle returned → customer set to IDLE"
+              disabled={pending || !canReturn}
+              className="interactive inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              title={canReturn ? 'Mark vehicle returned → customer set to IDLE' : 'Not permitted for your role'}
             >
               <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
               Vehicle Return

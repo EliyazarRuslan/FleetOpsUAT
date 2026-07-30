@@ -3,6 +3,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { LineChart, Donut, BarList, StatTile, statusColor } from '@/components/charts';
 import ExportButton from '@/components/ui/ExportButton';
+import EmptyState from '@/components/ui/EmptyState';
+import Button from '@/components/ui/Button';
 import { formatCurrency } from '@/lib/utils';
 import { useDashboardFilters } from './FilterContext';
 import type { ApiResponse, ManagementPayload } from '@/server/dashboards/types';
@@ -145,20 +147,11 @@ export default function ManagementDashboard() {
   // ── Fully empty window — distinct from error, offers the obvious next move ──
   if (!hasAnyData) {
     return (
-      <div className="rounded-xl border border-neutral-200 bg-white p-10 text-center">
-        <p className="text-sm font-semibold text-charcoal">Nothing to report for this window</p>
-        <p className="mx-auto mt-1 max-w-sm text-xs text-neutral-500">
-          No jobs, cost, or billing activity matched the selected date range and branch. Widen the
-          range or clear the branch filter to see more.
-        </p>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="mt-4 inline-flex min-h-[40px] items-center rounded-xl border border-neutral-200 bg-white px-4 py-2 text-sm font-medium text-charcoal transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-        >
-          Refresh
-        </button>
-      </div>
+      <EmptyState
+        title="Nothing to report for this window"
+        description="No jobs, cost, or billing activity matched the selected date range and branch. Widen the range or clear the branch filter to see more."
+        action={<Button variant="command" onClick={() => refetch()}>Refresh</Button>}
+      />
     );
   }
 

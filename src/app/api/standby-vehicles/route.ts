@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
+import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
 
 /**
@@ -84,7 +85,7 @@ const addSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await requireRole(request, [...ROLES]);
+    const user = await requireModuleAction(request, 'vehicle-availability', 'standby', { legacyRoles: [...ROLES] });
 
     const parsed = addSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
@@ -126,7 +127,7 @@ const patchSchema = z.object({
 /** PATCH — regroup a standby entry (inline category select on the tab). */
 export async function PATCH(request: NextRequest) {
   try {
-    await requireRole(request, [...ROLES]);
+    await requireModuleAction(request, 'vehicle-availability', 'standby', { legacyRoles: [...ROLES] });
     const parsed = patchSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: 'Invalid body' }, { status: 400 });
@@ -152,7 +153,7 @@ export async function PATCH(request: NextRequest) {
 /** Clear the whole standby list (the tab's "Clear" button). */
 export async function DELETE(request: NextRequest) {
   try {
-    await requireRole(request, [...ROLES]);
+    await requireModuleAction(request, 'vehicle-availability', 'standby', { legacyRoles: [...ROLES] });
     const pool = await getPool();
     const result = await pool.request().query('DELETE FROM fc_standby_vehicles; SELECT @@ROWCOUNT AS n;');
     const n = (result.recordset as Array<{ n: number }> | undefined)?.[0]?.n ?? 0;

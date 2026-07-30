@@ -9,6 +9,7 @@ import Select from '@/components/ui/Select';
 import { toast } from '@/components/ui/Toast';
 import { formatCurrency } from '@/lib/utils';
 import { humanizeRole } from '@/app/(dashboard)/settings/_lib/types';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 
 /* ------------------------------------------------------------------ *
  * Types
@@ -87,6 +88,7 @@ function effectiveStamp(row: IncentiveLedgerRow): { label: string; value: string
  * ------------------------------------------------------------------ */
 
 export default function LedgerTab() {
+  const { canDo } = useModulePermissions('incentives');
   const queryClient = useQueryClient();
   const [status, setStatus] = useState('');
   const [periodMonth, setPeriodMonth] = useState('');
@@ -168,7 +170,8 @@ export default function LedgerTab() {
             size="compact"
             className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
             loading={isBusy(row.id, 'approve')}
-            disabled={anyPendingForRow}
+            disabled={anyPendingForRow || !canDo('ledger-approve')}
+            title={canDo('ledger-approve') ? undefined : 'Not permitted for your role'}
             onClick={() => runAction(row.id, 'approve')}
             aria-label={`Approve incentive #${row.id}`}
           >
@@ -179,7 +182,8 @@ export default function LedgerTab() {
             size="compact"
             className="bg-red-50 text-red-700 hover:bg-red-100"
             loading={isBusy(row.id, 'reject')}
-            disabled={anyPendingForRow}
+            disabled={anyPendingForRow || !canDo('ledger-reject')}
+            title={canDo('ledger-reject') ? undefined : 'Not permitted for your role'}
             onClick={() => runAction(row.id, 'reject')}
             aria-label={`Reject incentive #${row.id}`}
           >
@@ -195,7 +199,8 @@ export default function LedgerTab() {
           size="compact"
           className="bg-blue-50 text-blue-700 hover:bg-blue-100"
           loading={isBusy(row.id, 'paid')}
-          disabled={anyPendingForRow}
+          disabled={anyPendingForRow || !canDo('ledger-paid')}
+          title={canDo('ledger-paid') ? undefined : 'Not permitted for your role'}
           onClick={() => runAction(row.id, 'paid')}
           aria-label={`Mark incentive #${row.id} paid`}
         >

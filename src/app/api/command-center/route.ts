@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { db } from '@/server/db';
 import { computeServicingAlertLevel } from '@/server/servicing/alertLevel';
 import type {
@@ -247,13 +248,7 @@ async function loadData() {
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) {
-      return NextResponse.json(
-        { success: false, error: 'Not authenticated' },
-        { status: 401 },
-      );
-    }
+    await requireModuleView(request, 'detailing');
 
     // 30s in-process cache — payload is shared across all users. Avoids
     // re-running the parallel query band on every poll. Socket events

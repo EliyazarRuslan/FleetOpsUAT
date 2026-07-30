@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
 
 type Row = {
@@ -26,8 +27,7 @@ type Row = {
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    await requireModuleView(request, 'detailing');
 
     const url = new URL(request.url);
     const from = url.searchParams.get('from'); // YYYY-MM-DD
@@ -176,6 +176,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       pagination: { page, total, pages: Math.ceil(total / pageSize) },
     });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
     console.error('[detailing-completed] failed:', err);
     return NextResponse.json(
       { success: false, error: 'Failed to load completed jobs' },

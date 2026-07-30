@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
 
 export async function GET(
@@ -7,8 +8,8 @@ export async function GET(
   { params }: { params: Promise<{ code: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    // Open to every logged-in user pre-v2, so no legacyRoles.
+    await requireModuleView(request, 'customers');
 
     const { code } = await params;
     const pool = await getReadPool();
@@ -69,6 +70,9 @@ export async function GET(
 
     return NextResponse.json({ success: true, data });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }
 }

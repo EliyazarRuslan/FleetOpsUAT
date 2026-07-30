@@ -47,6 +47,13 @@ vi.mock('@/server/fieldPermissions', () => ({
   canViewModule: vi.fn(async () => true),
   canCreateInModule: vi.fn(async () => true),
 }));
+// Access Control v2 helpers gate the same way requireRole did (AuthError
+// 401/403), so the existing scenarios drive them through the same mock.
+vi.mock('@/server/accessControl', () => ({
+  requireModuleView: (req: unknown) => m.requireRole(req, []),
+  requireModuleCreate: (req: unknown) => m.requireRole(req, []),
+  requireModuleAction: (req: unknown) => m.requireRole(req, []),
+}));
 vi.mock('@/server/mutations/vehicleStatusChange', () => ({ changeVehicleStatus: m.changeVehicleStatus }));
 vi.mock('@/server/imports/nameNormalization', () => ({
   loadCceNormalizer: m.loadCceNormalizer,

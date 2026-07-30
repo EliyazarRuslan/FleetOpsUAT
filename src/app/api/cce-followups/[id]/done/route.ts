@@ -1,21 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPool, sql } from '@/lib/db';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
-import type { Role } from '@/types/auth';
-
-const CCE_ROLES: Role[] = ['cce', 'customer_service', 'super_admin', 'branch_manager'];
-const ELEVATED_ROLES: Role[] = ['super_admin', 'branch_manager'];
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
+import { CCE_ROLES, isElevated } from '../../access';
+import { logActionAudit } from '@/server/audit';
 
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
-    if (!CCE_ROLES.includes(user.role)) {
-      return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
-    }
+    const user = await requireModuleAction(request, 'cce-followups', 'done', { legacyRoles: CCE_ROLES });
 
     const { id } = await params;
     const pool = await getPool();
@@ -30,7 +25,7 @@ export async function POST(
 
     const current = lookup.recordset[0] as { id: string; cce_user_id: number; status: string };
     const isOwner = current.cce_user_id === user.userId;
-    if (!isOwner && !ELEVATED_ROLES.includes(user.role)) {
+    if (!isOwner && !isElevated(user)) {
       return NextResponse.json({ success: false, error: 'Insufficient permissions' }, { status: 403 });
     }
 
@@ -56,6 +51,12 @@ export async function POST(
         { status: 409 },
       );
     }
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'cce-followups', recordTable: 'fc_cce_followups', recordId: id,
+      fieldName: 'status', oldValue: current.status, newValue: 'DONE',
+      summary: 'Marked follow-up done',
+    }).catch((e) => console.error('[cce-followups done] audit failed:', e));
 
     return NextResponse.json({ success: true, data: result.recordset[0] });
   } catch (error) {

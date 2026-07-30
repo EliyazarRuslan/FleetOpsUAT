@@ -3,12 +3,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
-import { filterEditableFields } from '@/server/fieldPermissions';
+import { filterEditableFields, canViewModule } from '@/server/fieldPermissions';
 
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    if (!(await canViewModule(rolesOf(user), 'my-vep'))) {
+      return NextResponse.json({ success: false, error: 'No access to MY VEP' }, { status: 403 });
+    }
 
     const pool = await getReadPool();
     const result = await pool.request().query(`

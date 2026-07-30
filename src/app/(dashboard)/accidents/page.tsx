@@ -10,6 +10,7 @@ import SaveBar from '@/components/ui/SaveBar';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useEditableFields } from '@/hooks/useEditableFields';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
 import {
@@ -156,6 +157,7 @@ function AccidentsInner() {
 
   // Field-level edit grants — null while loading = don't grey (server enforces).
   const editableFields = useEditableFields('accidents');
+  const { canCreate, canDo } = useModulePermissions('accidents');
   const canEdit = useCallback(
     (field: string) => editableFields === null || editableFields.has(field),
     [editableFields],
@@ -225,9 +227,11 @@ function AccidentsInner() {
         title="Accident"
         description={statsLoading ? '—' : `${(stats?.total ?? 0).toLocaleString()} cases · ${tabLabel}`}
         actions={
-          <Button variant="primary" size="md" onClick={() => setCreateOpen(true)}>
-            + Log Accident
-          </Button>
+          canCreate ? (
+            <Button variant="primary" size="md" onClick={() => setCreateOpen(true)}>
+              + Log Accident
+            </Button>
+          ) : null
         }
       />
 
@@ -299,7 +303,7 @@ function AccidentsInner() {
           />
         )
       ) : (
-        <GroupedAccidentTable rows={rows} register={register} onSave={handleSave} onAction={handleAction} canEdit={canEdit} />
+        <GroupedAccidentTable rows={rows} register={register} onSave={handleSave} onAction={handleAction} canEdit={canEdit} canDo={canDo} />
       )}
 
       <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { getReadPool } from '@/lib/db';
 import { parseRolesCsv, type Role } from '@/types/auth';
 
@@ -22,7 +23,7 @@ interface UserRow {
 /** Active users who can be assigned as the open-rental sales exec (Customer Service role). */
 export async function GET(request: NextRequest) {
   try {
-    await requireRole(request, LIST_ROLES);
+    await requireModuleView(request, 'open-rentals', { legacyRoles: LIST_ROLES });
 
     const pool = await getReadPool();
     const result = await pool.request().query<UserRow>(`

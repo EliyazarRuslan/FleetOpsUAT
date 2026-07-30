@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { deleteFile } from '@/lib/file-storage';
+
+/** Pre-v2 allowlist (was login-only): the export TYPE_ROLES for this module. */
+const WRITE_ROLES = [
+  'super_admin', 'branch_manager', 'rental_officer', 'inspector', 'workshop_staff',
+] as const;
 
 /**
  * DELETE /api/lta-inspections/[id]/documents/[docId]
@@ -13,8 +19,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string; docId: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    await requireModuleAction(request, 'lta-inspections', 'delete-document', {
+      legacyRoles: [...WRITE_ROLES],
+    });
 
     const { id, docId } = await params;
 

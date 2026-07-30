@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPlatformPool, sql } from '@/lib/platformdb';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
+import { logActionAudit } from '@/server/audit';
+import type { Role } from '@/types/auth';
+
+const WRITE_ROLES: Role[] = ['super_admin', 'branch_manager', 'customer_service', 'finance', 'cce'];
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const currentUser = await getUserFromRequest(req);
-    if (!currentUser) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
+    await requireModuleView(req, 'quotations');
 
     const { id } = await params;
     const numId = parseInt(id, 10);
@@ -41,6 +43,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       items: items.recordset,
     });
   } catch (error: unknown) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Quotation GET error:', error);
     return NextResponse.json({ error: 'Failed to fetch quotation' }, { status: 500 });
   }
@@ -48,10 +53,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const currentUser = await getUserFromRequest(req);
-    if (!currentUser) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
+    // Rewrites line items and totals — gated on module create, not view.
+    const user = await requireModuleCreate(req, 'quotations', { legacyRoles: WRITE_ROLES });
 
     const { id } = await params;
     const numId = parseInt(id, 10);
@@ -157,12 +160,29 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       }
 
       await transaction.commit();
+
+      let amountSummary = '';
+      if (body.items && Array.isArray(body.items)) {
+        const items: Array<{ quantity: number; unit_price: number }> = body.items;
+        const subtotal = items.reduce((sum, item) => sum + item.quantity * item.unit_price, 0);
+        const taxAmount = Math.round(subtotal * 0.09 * 100) / 100;
+        const totalAmount = Math.round((subtotal + taxAmount) * 100) / 100;
+        amountSummary = ` — SGD ${totalAmount.toFixed(2)}`;
+      }
+      logActionAudit(user, {
+        action: 'UPDATE', module: 'quotations', recordTable: 'quotations', recordId: String(numId),
+        summary: `Updated quotation ${numId}${body.vehicle_regno ? ` (${body.vehicle_regno})` : ''}${amountSummary}`,
+      }).catch((e) => console.error('[quotations PUT] audit failed:', e));
+
       return NextResponse.json({ message: 'Quotation updated' });
     } catch (txError) {
       await transaction.rollback();
       throw txError;
     }
   } catch (error: unknown) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Quotation PUT error:', error);
     return NextResponse.json({ error: 'Failed to update quotation' }, { status: 500 });
   }

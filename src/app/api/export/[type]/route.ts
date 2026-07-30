@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Role } from '@/types/auth';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { db } from '@/server/db';
 import { getReadPool } from '@/lib/db';
 import { computeServicingAlertLevel } from '@/server/servicing/alertLevel';
@@ -786,6 +787,38 @@ const TYPE_ROLES: Record<ExportType, Role[]> = {
   'command-center': ['super_admin', 'branch_manager', 'cce', 'customer_service', 'traffic_controller'],
 };
 
+/** Access-control module owning each export, so the `export` action is
+ *  grantable per role alongside the module it draws its data from. */
+const TYPE_MODULES: Record<ExportType, string> = {
+  fleet: 'fleet-listing',
+  servicing: 'fleet-listing',
+  jobs: 'traffic',
+  workshop: 'workshop',
+  breakdowns: 'recoveries',
+  recovery: 'recoveries',
+  'traffic-productivity': 'dashboards-traffic',
+  incentives: 'incentives',
+  'customer-bills': 'customer-bills',
+  'customer-claims': 'customer-charges',
+  'customer-charges': 'customer-charges',
+  management: 'dashboards-management',
+  'open-rentals': 'open-rentals',
+  'close-rentals': 'close-rentals',
+  'job-completed': 'job-completed',
+  'self-collect': 'self-collect',
+  bookings: 'bookings',
+  'cce-followups': 'cce-followups',
+  vouchers: 'vouchers',
+  quotations: 'quotations',
+  replacements: 'vehicle-availability',
+  'lta-inspections': 'lta-inspections',
+  customers: 'customers',
+  'wash-jobs': 'wash-jobs',
+  'repair-completed': 'repair-completed',
+  inspections: 'inspections',
+  'command-center': 'detailing',
+};
+
 function sheetName(name: string): string {
   // Excel sheet names: max 31 chars, no special chars; keep it readable.
   return name.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31);
@@ -803,7 +836,9 @@ export async function GET(
       return NextResponse.json({ success: false, error: `Unknown export type: ${type}` }, { status: 400 });
     }
 
-    await requireRole(request, allowedRoles);
+    await requireModuleAction(request, TYPE_MODULES[exportType], 'export', {
+      legacyRoles: allowedRoles,
+    });
 
     const wb = XLSX.utils.book_new();
 

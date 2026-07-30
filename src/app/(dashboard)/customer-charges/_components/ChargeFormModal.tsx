@@ -8,6 +8,7 @@ import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
 import { toast } from '@/components/ui/Toast';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import {
   CATEGORY_OPTIONS,
   SOURCE_OPTIONS,
@@ -74,6 +75,7 @@ interface ChargeFormModalProps {
 export default function ChargeFormModal({ open, charge, onClose }: ChargeFormModalProps) {
   const isEdit = charge !== null;
   const queryClient = useQueryClient();
+  const { canEdit } = useModulePermissions('customer-charges');
   const [form, setForm] = useState<CreateForm>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
 
@@ -271,6 +273,8 @@ export default function ChargeFormModal({ open, charge, onClose }: ChargeFormMod
             step="0.01"
             value={form.amount}
             onChange={(e) => update('amount', e.target.value)}
+            disabled={!canEdit('amount')}
+            title={canEdit('amount') ? undefined : 'Not permitted for your role'}
           />
           <Input
             label="Tax Amount (SGD)"
@@ -280,6 +284,8 @@ export default function ChargeFormModal({ open, charge, onClose }: ChargeFormMod
             value={form.taxAmount}
             onChange={(e) => update('taxAmount', e.target.value)}
             placeholder="Optional"
+            disabled={!canEdit('taxAmount')}
+            title={canEdit('taxAmount') ? undefined : 'Not permitted for your role'}
           />
         </div>
 

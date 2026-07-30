@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleAction } from '@/server/accessControl';
+import { RECOVERY_WRITE_ROLES } from '../access';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { accrueIncentiveForJob } from '@/server/incentives';
+import { logRowDiffAudit } from '@/server/audit';
 import { z } from 'zod';
 
 const updateSchema = z.object({
@@ -30,13 +33,19 @@ const RECOVERY_TRANSITIONS: Record<string, string[]> = {
   CANCELLED: [],
 };
 
+const BD_AUDIT_FIELDS: Record<string, string> = {
+  status: 'Status', severity: 'Severity', workshopName: 'Workshop', towRequired: 'Tow Required',
+  recoveryTeam: 'Recovery Team', towVendor: 'Tow Vendor', onsiteVendor: 'Onsite Vendor',
+  recoveryStatus: 'Recovery Status', appointmentAt: 'Appointment', claimType: 'Claim Type',
+  assignedTo: 'Assigned To', assignedCce: 'Assigned CCE',
+};
+
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleView(request, 'recoveries', { legacyRoles: RECOVERY_WRITE_ROLES });
 
     const { id } = await params;
     const body = await request.json().catch(() => null);
@@ -45,6 +54,12 @@ export async function PATCH(
     const parsed = updateSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
+    }
+
+    // Resolving the case is the Close Case action (clears vehicle status,
+    // may open a workshop job, accrues the recovery incentive).
+    if (parsed.data.status === 'RESOLVED') {
+      await requireModuleAction(request, 'recoveries', 'close-case', { legacyRoles: RECOVERY_WRITE_ROLES });
     }
 
     const existing = await db.breakdownCase.findUnique({ where: { id } });
@@ -80,6 +95,9 @@ export async function PATCH(
     }
 
     const updated = await db.breakdownCase.update({ where: { id }, data: updates });
+
+    logRowDiffAudit(user, 'recoveries', 'BreakdownCase', id, parsed.data, existing, BD_AUDIT_FIELDS)
+      .catch((e) => console.error('[breakdowns PATCH] audit failed:', e));
 
     // Event logging per action type
     if (parsed.data.status === 'RESOLVED') {

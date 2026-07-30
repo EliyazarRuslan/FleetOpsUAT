@@ -324,6 +324,7 @@ export default function SlotTablePanel({
                                   legacyWorkshop={s(j.sendToWorkshop)}
                                   legacyScope={s(j.jobScope)}
                                   onSave={handleSave}
+                                  canEditScopes={canEdit('workshopScopes')}
                                   onSendJob={(pair, idx) => setSendTarget({ job: j, timeSlot: sm.key, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — '), pairIndex: idx, currentCcr: pair.ccr })}
                                   onReadyToReturn={() => handleSave(j.id, 'status', 'READY_RETURN')}
                                   assignBlockedReason={

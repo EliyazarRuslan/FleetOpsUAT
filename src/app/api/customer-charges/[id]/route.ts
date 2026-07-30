@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { logPatchAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const READ_ROLES: Role[] = [
@@ -25,7 +27,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, READ_ROLES);
+    await requireModuleView(request, 'customer-charges', { legacyRoles: READ_ROLES });
     const { id } = await params;
 
     const pool = await getReadPool();
@@ -61,12 +63,18 @@ const patchSchema = z.object({
   vehicleId: z.string().max(100).optional(),
 });
 
+const CC_AUDIT_FIELDS: Record<string, string> = {
+  amount: 'Amount', taxAmount: 'Tax Amount', category: 'Category',
+  description: 'Description', customerName: 'Customer Name', vehicleId: 'Vehicle ID',
+};
+
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, CRUD_ROLES);
+    // Record write (amount lives here) — gated on module create, not view.
+    const user = await requireModuleCreate(request, 'customer-charges', { legacyRoles: CRUD_ROLES });
     const { id } = await params;
 
     const body = await request.json().catch(() => null);
@@ -128,6 +136,12 @@ export async function PATCH(
     setClauses.push('updated_at = GETDATE()');
 
     await req.query(`UPDATE fc_customer_charges SET ${setClauses.join(', ')} WHERE id = @id`);
+
+    const patchFields = Object.fromEntries(
+      Object.entries(data).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]),
+    );
+    logPatchAudit(user, 'customer-charges', 'fc_customer_charges', id, patchFields, CC_AUDIT_FIELDS)
+      .catch((e) => console.error('[customer-charges PATCH] audit failed:', e));
 
     return NextResponse.json({ success: true });
   } catch (error) {

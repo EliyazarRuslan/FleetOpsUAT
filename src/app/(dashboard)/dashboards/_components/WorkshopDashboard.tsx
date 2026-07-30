@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Leaderboard, BarList } from '@/components/charts';
 import StatusBadge from '@/components/ui/StatusBadge';
+import EmptyState from '@/components/ui/EmptyState';
 import { useDashboardFilters } from './FilterContext';
 
 /* ----------------------------------------------------------------------------
@@ -179,10 +180,10 @@ export default function WorkshopDashboard() {
 
   if (isEmpty) {
     return (
-      <div className="card flex flex-col items-center gap-2 p-12 text-center">
-        <p className="text-sm font-semibold text-charcoal">No active workshop jobs</p>
-        <p className="text-xs text-neutral-500">Nothing is in the workshop right now.</p>
-      </div>
+      <EmptyState
+        title="No active workshop jobs"
+        description="Nothing is in the workshop right now."
+      />
     );
   }
 

@@ -10,6 +10,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/Toast';
 import { formatCurrency } from '@/lib/utils';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import type { CustomerBillDto } from '../page';
 
 /** GST rate matches server-side money.ts (computed inline for live preview). */
@@ -73,6 +74,7 @@ interface BillFormModalProps {
 
 export default function BillFormModal({ open, onClose }: BillFormModalProps) {
   const queryClient = useQueryClient();
+  const { canDo, canEdit } = useModulePermissions('customer-bills');
 
   const [customerCode, setCustomerCode] = useState('');
   const [customerName, setCustomerName] = useState('');
@@ -264,7 +266,14 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
           <div className="flex items-center justify-between gap-2 mb-3">
             <h3 className="label-section">Line items</h3>
             <div className="flex gap-2">
-              <Button type="button" variant="command" size="sm" onClick={() => setShowClaimPicker((v) => !v)}>
+              <Button
+                type="button"
+                variant="command"
+                size="sm"
+                onClick={() => setShowClaimPicker((v) => !v)}
+                disabled={!canDo('add-lines')}
+                title={canDo('add-lines') ? undefined : 'Not permitted for your role'}
+              >
                 {showClaimPicker ? 'Hide claims' : '+ From approved claims'}
               </Button>
               <Button type="button" variant="ghost" size="sm" onClick={addAdhoc}>
@@ -291,6 +300,7 @@ export default function BillFormModal({ open, onClose }: BillFormModalProps) {
                 line={line}
                 index={i}
                 canRemove={lines.length > 1}
+                canEdit={canEdit}
                 onChange={(patch) => updateLine(line._key, patch)}
                 onRemove={() => removeLine(line._key)}
               />
@@ -345,12 +355,15 @@ interface LineRowProps {
   line: DraftLine;
   index: number;
   canRemove: boolean;
+  /** Field edit permission check — defaults to allow-all when not provided. */
+  canEdit?: (field: string) => boolean;
   onChange: (patch: Partial<DraftLine>) => void;
   onRemove: () => void;
 }
 
-function LineRow({ line, index, canRemove, onChange, onRemove }: LineRowProps) {
+function LineRow({ line, index, canRemove, canEdit = () => true, onChange, onRemove }: LineRowProps) {
   const isClaim = line.sourceKind === 'CLAIM';
+  const notPermittedTitle = 'Not permitted for your role';
   const lineTotal = line.quantity * line.unitPrice;
 
   return (
@@ -377,6 +390,8 @@ function LineRow({ line, index, canRemove, onChange, onRemove }: LineRowProps) {
           step="0.01"
           value={line.quantity}
           onChange={(e) => onChange({ quantity: parseFloat(e.target.value) || 0 })}
+          disabled={!canEdit('lineQty')}
+          title={canEdit('lineQty') ? undefined : notPermittedTitle}
         />
       </div>
       <div className="col-span-5 sm:col-span-2">
@@ -389,6 +404,8 @@ function LineRow({ line, index, canRemove, onChange, onRemove }: LineRowProps) {
           value={line.unitPrice}
           onChange={(e) => onChange({ unitPrice: parseFloat(e.target.value) || 0 })}
           readOnly={isClaim}
+          disabled={!canEdit('lineUnitPrice')}
+          title={canEdit('lineUnitPrice') ? undefined : notPermittedTitle}
         />
       </div>
       <div className="col-span-2 sm:col-span-2 text-right">

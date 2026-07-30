@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { requireModuleCreate } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 import { z } from 'zod';
+
+/** Pre-v2 allowlist for booking writes (was login-only). */
+const BOOKING_ROLES = ['super_admin', 'branch_manager', 'cce', 'customer_service'] as const;
 
 export async function GET(request: NextRequest) {
   try {
@@ -34,8 +39,7 @@ const createSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleCreate(request, 'bookings', { legacyRoles: [...BOOKING_ROLES] });
 
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
@@ -52,7 +56,7 @@ export async function POST(request: NextRequest) {
     const totalAmount = dailyRate ? dailyRate * days : null;
 
     const pool = await getPool();
-    await pool.request()
+    const inserted = await pool.request()
       .input('assetnum', sql.VarChar(50), vehicleNumber)
       .input('customer_name', sql.VarChar(200), customerName)
       .input('customer_code', sql.VarChar(50), customerCode || `C${Date.now().toString().slice(-8)}`)
@@ -66,9 +70,17 @@ export async function POST(request: NextRequest) {
       .query(`
         INSERT INTO bookings (id, assetnum, customer_name, customer_code, start_date, end_date,
                               status, daily_rate, total_amount, notes, created_at, created_by)
+        OUTPUT INSERTED.id
         VALUES (NEWID(), @assetnum, @customer_name, @customer_code, @start_date, @end_date,
                 @status, @daily_rate, @total_amount, @notes, GETDATE(), @created_by)
       `);
+
+    const bookingId = inserted.recordset[0]?.id;
+
+    logActionAudit(user, {
+      action: 'CREATE', module: 'bookings', recordTable: 'bookings', recordId: String(bookingId),
+      summary: `Created booking for ${vehicleNumber} — ${customerName}`,
+    }).catch((e) => console.error('[bookings POST] audit failed:', e));
 
     return NextResponse.json({ success: true }, { status: 201 });
   } catch (error) {

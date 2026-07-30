@@ -133,10 +133,10 @@ export default function AssignmentsPage() {
                 aria-selected={active}
                 onClick={() => setTab(value)}
                 className={cn(
-                  'min-h-[36px] flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+                  'min-h-[40px] flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
                   active
-                    ? 'bg-[var(--color-primary-50,#FEF3E2)] text-[var(--color-primary-dark,#B37A0E)] shadow-sm'
+                    ? 'bg-[var(--color-primary-50)] text-[var(--color-primary-dark)] shadow-sm'
                     : 'text-neutral-500 hover:text-[var(--color-primary-dark)]',
                 )}
               >

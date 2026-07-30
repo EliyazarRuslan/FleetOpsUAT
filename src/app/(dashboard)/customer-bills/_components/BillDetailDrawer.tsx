@@ -8,6 +8,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/Toast';
 import { formatCurrency } from '@/lib/utils';
+import { useModulePermissions } from '@/hooks/useModulePermissions';
 import type { BillStatus, CustomerBillDto } from '../page';
 
 interface BillResponse {
@@ -66,6 +67,7 @@ function formatStamp(iso?: string): string | null {
 
 export default function BillDetailDrawer({ billId, onClose }: BillDetailDrawerProps) {
   const queryClient = useQueryClient();
+  const { canDo } = useModulePermissions('customer-bills');
   const isOpen = billId !== null;
 
   const { data, isPending, isError, error, refetch } = useQuery<BillResponse>({
@@ -182,6 +184,7 @@ export default function BillDetailDrawer({ billId, onClose }: BillDetailDrawerPr
           bill={bill}
           working={transition.isPending}
           addingClaims={addClaims.isPending}
+          canDo={canDo}
           onSubmit={() => transition.mutate({ path: 'submit', verb: 'submitted for approval' })}
           onMarkBilled={() => transition.mutate({ path: 'billed', verb: 'marked billed' })}
           onMarkPaid={() => transition.mutate({ path: 'paid', verb: 'marked paid' })}
@@ -200,13 +203,15 @@ interface BillBodyProps {
   bill: CustomerBillDto;
   working: boolean;
   addingClaims: boolean;
+  /** Action permission check — defaults to allow-all when not provided. */
+  canDo?: (action: string) => boolean;
   onSubmit: () => void;
   onMarkBilled: () => void;
   onMarkPaid: () => void;
   onAddClaims: (claimIds: string[]) => void;
 }
 
-function BillBody({ bill, working, addingClaims, onSubmit, onMarkBilled, onMarkPaid, onAddClaims }: BillBodyProps) {
+function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, onMarkPaid, onAddClaims }: BillBodyProps) {
   const sortedLines = useMemo(
     () => [...bill.lines].sort((a, b) => a.sortOrder - b.sortOrder),
     [bill.lines],
@@ -296,6 +301,7 @@ function BillBody({ bill, working, addingClaims, onSubmit, onMarkBilled, onMarkP
           bill={bill}
           working={working}
           addingClaims={addingClaims}
+          canDo={canDo}
           onSubmit={onSubmit}
           onMarkBilled={onMarkBilled}
           onMarkPaid={onMarkPaid}
@@ -310,13 +316,19 @@ function BillBody({ bill, working, addingClaims, onSubmit, onMarkBilled, onMarkP
 /* Status-driven action bar                                            */
 /* ------------------------------------------------------------------ */
 
-function BillActions({ bill, working, addingClaims, onSubmit, onMarkBilled, onMarkPaid, onAddClaims }: BillBodyProps) {
+function BillActions({ bill, working, addingClaims, canDo = () => true, onSubmit, onMarkBilled, onMarkPaid, onAddClaims }: BillBodyProps) {
+  const notPermittedTitle = 'Not permitted for your role';
   if (bill.status === 'DRAFT') {
     return (
       <div className="space-y-4 border-t border-neutral-100 pt-4">
-        <AddClaimsSection bill={bill} adding={addingClaims} onAddClaims={onAddClaims} />
+        <AddClaimsSection bill={bill} adding={addingClaims} canDo={canDo} onAddClaims={onAddClaims} />
         <div className="flex items-center justify-end">
-          <Button onClick={onSubmit} loading={working} disabled={bill.lines.length === 0}>
+          <Button
+            onClick={onSubmit}
+            loading={working}
+            disabled={bill.lines.length === 0 || !canDo('submit')}
+            title={canDo('submit') ? undefined : notPermittedTitle}
+          >
             Submit for approval
           </Button>
         </div>
@@ -335,7 +347,7 @@ function BillActions({ bill, working, addingClaims, onSubmit, onMarkBilled, onMa
   if (bill.status === 'APPROVED') {
     return (
       <div className="flex items-center justify-end gap-2 border-t border-neutral-100 pt-4">
-        <Button onClick={onMarkBilled} loading={working}>Mark Billed</Button>
+        <Button onClick={onMarkBilled} loading={working} disabled={!canDo('mark-billed')} title={canDo('mark-billed') ? undefined : notPermittedTitle}>Mark Billed</Button>
       </div>
     );
   }
@@ -343,7 +355,7 @@ function BillActions({ bill, working, addingClaims, onSubmit, onMarkBilled, onMa
   if (bill.status === 'BILLED') {
     return (
       <div className="flex items-center justify-end gap-2 border-t border-neutral-100 pt-4">
-        <Button onClick={onMarkPaid} loading={working}>Mark Paid</Button>
+        <Button onClick={onMarkPaid} loading={working} disabled={!canDo('mark-paid')} title={canDo('mark-paid') ? undefined : notPermittedTitle}>Mark Paid</Button>
       </div>
     );
   }
@@ -380,10 +392,13 @@ function BillActions({ bill, working, addingClaims, onSubmit, onMarkBilled, onMa
 interface AddClaimsSectionProps {
   bill: CustomerBillDto;
   adding: boolean;
+  /** Action permission check — defaults to allow-all when not provided. */
+  canDo?: (action: string) => boolean;
   onAddClaims: (claimIds: string[]) => void;
 }
 
-function AddClaimsSection({ bill, adding, onAddClaims }: AddClaimsSectionProps) {
+function AddClaimsSection({ bill, adding, canDo = () => true, onAddClaims }: AddClaimsSectionProps) {
+  const notPermittedTitle = 'Not permitted for your role';
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
@@ -444,7 +459,15 @@ function AddClaimsSection({ bill, adding, onAddClaims }: AddClaimsSectionProps) 
     return (
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-neutral-500">Pull in more approved claims, then submit for approval.</p>
-        <Button variant="command" size="sm" onClick={() => setOpen(true)}>+ Add approved claims</Button>
+        <Button
+          variant="command"
+          size="sm"
+          onClick={() => setOpen(true)}
+          disabled={!canDo('add-lines')}
+          title={canDo('add-lines') ? undefined : notPermittedTitle}
+        >
+          + Add approved claims
+        </Button>
       </div>
     );
   }
@@ -499,7 +522,13 @@ function AddClaimsSection({ bill, adding, onAddClaims }: AddClaimsSectionProps) 
           </ul>
           <div className="mt-3 flex items-center justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => { setOpen(false); setSelected(new Set()); }}>Cancel</Button>
-            <Button size="sm" onClick={confirm} loading={adding} disabled={selected.size === 0}>
+            <Button
+              size="sm"
+              onClick={confirm}
+              loading={adding}
+              disabled={selected.size === 0 || !canDo('add-lines')}
+              title={canDo('add-lines') ? undefined : notPermittedTitle}
+            >
               Add {selected.size > 0 ? `${selected.size} ` : ''}claim{selected.size === 1 ? '' : 's'}
             </Button>
           </div>

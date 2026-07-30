@@ -14,6 +14,22 @@ interface AuditEntry {
   summary?: string;
 }
 
+/** The authenticated user shape every gated route already has to hand. */
+type AuditActor = { userId: number; email: string; fullName?: string };
+
+/** Log one action, sourcing identity from the route's authenticated user. */
+export async function logActionAudit(
+  actor: AuditActor,
+  entry: Omit<AuditEntry, 'userId' | 'userEmail' | 'userName'>,
+): Promise<void> {
+  return logAudit({
+    ...entry,
+    userId: actor.userId,
+    userEmail: actor.email,
+    userName: actor.fullName || actor.email,
+  });
+}
+
 /** Log a single audit entry */
 export async function logAudit(entry: AuditEntry): Promise<void> {
   try {
@@ -39,6 +55,33 @@ export async function logAudit(entry: AuditEntry): Promise<void> {
   }
 }
 
+const auditValue = (v: unknown): string | null =>
+  v == null ? null : v instanceof Date ? v.toISOString() : String(v);
+
+/**
+ * Diff a validated patch payload against the row it is about to overwrite, so
+ * each changed field is logged with its old value. Use only when the route has
+ * already fetched the current row — never add a SELECT just for auditing.
+ */
+export async function logRowDiffAudit(
+  actor: AuditActor,
+  module: string,
+  recordTable: string,
+  recordId: string,
+  patch: Record<string, unknown>,
+  existing: Record<string, unknown>,
+  fieldMap: Record<string, string>,
+): Promise<void> {
+  const fields: Record<string, string> = {};
+  const oldValues: Record<string, string | null> = {};
+  for (const key of Object.keys(patch)) {
+    if (!fieldMap[key]) continue;
+    fields[key] = auditValue(patch[key]) ?? '';
+    oldValues[key] = auditValue(existing[key]);
+  }
+  return logPatchAudit(actor, module, recordTable, recordId, fields, fieldMap, oldValues);
+}
+
 /** Log multiple field changes from a PATCH */
 export async function logPatchAudit(
   user: { userId: number; email: string; fullName?: string },
@@ -47,10 +90,14 @@ export async function logPatchAudit(
   recordId: string,
   fields: Record<string, string>,
   fieldMap: Record<string, string>,
+  oldValues?: Record<string, string | null>,
 ): Promise<void> {
   const userName = user.fullName || user.email;
   const entries = Object.entries(fields).reduce<AuditEntry[]>((acc, [key, value]) => {
     if (!fieldMap[key]) return acc;
+    const oldValue = oldValues ? (oldValues[key] ?? null) : undefined;
+    // With old values supplied, a field that did not actually change is not a change.
+    if (oldValue !== undefined && String(oldValue ?? '') === String(value ?? '')) return acc;
     acc.push({
       userId: user.userId,
       userEmail: user.email,
@@ -60,6 +107,7 @@ export async function logPatchAudit(
       recordTable,
       recordId,
       fieldName: key,
+      oldValue: oldValue ?? undefined,
       newValue: value,
       summary: `Updated ${key} to "${String(value).substring(0, 50)}"`,
     });

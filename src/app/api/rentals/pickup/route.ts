@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { recordRentalEvent, type RentalEventType } from '@/server/rentalEvents';
+import { logActionAudit } from '@/server/audit';
 
 /**
  * POST /api/rentals/pickup  (web cookie auth)
@@ -27,8 +29,11 @@ const PICKUP = 'PICKUP' as RentalEventType;
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    // No 'pickup' action exists in the Open Rentals catalog entry (reported as
+    // drift) — gate on module visibility until one is added.
+    const user = await requireModuleView(request, 'open-rentals', {
+      legacyRoles: ['super_admin', 'branch_manager', 'cce', 'customer_service', 'sales_exec'],
+    });
 
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
@@ -73,6 +78,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       actorUserId: user.userId,
       notes: data.notes ?? 'Picked up from customer',
     }).catch(() => {});
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'open-rentals', recordTable: 'rental_events', recordId: String(eventId),
+      summary: `Picked up ${data.vehicleNumber}${data.customerCode ? ` from ${data.customerCode}` : ''}`,
+    }).catch((e) => console.error('[rentals pickup] audit failed:', e));
 
     return NextResponse.json({ success: true, data: { eventId } }, { status: 201 });
   } catch (error) {

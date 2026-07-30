@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getUserFromRequest, requireRole, AuthError } from '@/lib/auth';
+import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
 
 /**
@@ -81,7 +82,7 @@ const createSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    await requireRole(request, [...ROLES]);
+    await requireModuleAction(request, 'vehicle-availability', 'pool-categories', { legacyRoles: [...ROLES] });
     const parsed = createSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: parsed.error.issues[0].message }, { status: 400 });
@@ -122,7 +123,7 @@ export async function POST(request: NextRequest) {
  */
 export async function DELETE(request: NextRequest) {
   try {
-    await requireRole(request, [...ROLES]);
+    await requireModuleAction(request, 'vehicle-availability', 'pool-categories', { legacyRoles: [...ROLES] });
     const url = new URL(request.url);
     const name = url.searchParams.get('name')?.trim();
     const scope = parseScope(url.searchParams.get('scope'));

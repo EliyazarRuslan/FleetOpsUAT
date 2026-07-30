@@ -70,21 +70,21 @@ export default function RecoveryDetailPage() {
             type="button"
             onClick={handleBack}
             aria-label="Back"
-            className="shrink-0 rounded-lg p-1.5 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800"
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-dark)]"
           >
             <BackIcon />
           </button>
         }
         actions={
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => void refetch()}
             disabled={isFetching}
             aria-label="Refresh"
-            className="shrink-0 rounded-lg p-1.5 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-800 disabled:opacity-40"
           >
             <RefreshIcon spinning={isFetching} />
-          </button>
+          </Button>
         }
       />
 

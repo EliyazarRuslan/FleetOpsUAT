@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
 import { logPatchAudit } from '@/server/audit';
 
@@ -25,7 +26,9 @@ const TAB_LABEL: Record<string, string> = {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await requireRole(request, ['super_admin', 'branch_manager', 'rental_officer', 'customer_service']);
+    const user = await requireModuleAction(request, 'vehicle-availability', 'move', {
+      legacyRoles: ['super_admin', 'branch_manager', 'rental_officer', 'customer_service'],
+    });
 
     const parsed = bodySchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {

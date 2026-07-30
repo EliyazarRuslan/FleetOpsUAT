@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { rolesOf } from '@/types/auth';
-import { getUserFromRequest } from '@/lib/auth';
+import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { canViewModule, canEditField } from '@/server/fieldPermissions';
 
@@ -43,8 +44,7 @@ const createSchema = z.object({
 /** POST — record a reasoned action against a job. */
 export async function POST(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleAction(request, 'detailing', 'row-actions');
 
     const parsed = createSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
@@ -90,6 +90,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true }, { status: 201 });
   } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ success: false, error: err.message }, { status: err.status });
+    }
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
   }
 }

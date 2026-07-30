@@ -6,9 +6,10 @@ interface StarRatingProps {
   value: number;
   onChange: (value: number) => void;
   label: string;
+  disabled?: boolean;
 }
 
-export default function StarRating({ value, onChange, label }: StarRatingProps) {
+export default function StarRating({ value, onChange, label, disabled = false }: StarRatingProps) {
   return (
     <div className="flex flex-col gap-1">
       <span className="text-sm font-medium text-neutral-700">{label}</span>
@@ -18,7 +19,8 @@ export default function StarRating({ value, onChange, label }: StarRatingProps) 
             key={star}
             type="button"
             onClick={() => onChange(star)}
-            className="p-1 touch-manipulation"
+            disabled={disabled}
+            className="p-1 touch-manipulation disabled:cursor-not-allowed disabled:opacity-60"
             aria-label={`${star} star${star > 1 ? 's' : ''}`}
           >
             <svg

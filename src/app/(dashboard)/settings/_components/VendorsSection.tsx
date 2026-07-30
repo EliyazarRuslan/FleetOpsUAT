@@ -190,7 +190,7 @@ export default function VendorsSection() {
                 ) : vendors.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-8">
-                      <EmptyState title="No vendors" description={`No ${activeType.toLowerCase()} vendors yet. Add one to get started.`} />
+                      <EmptyState bare title="No vendors" description={`No ${activeType.toLowerCase()} vendors yet. Add one to get started.`} />
                     </td>
                   </tr>
                 ) : (

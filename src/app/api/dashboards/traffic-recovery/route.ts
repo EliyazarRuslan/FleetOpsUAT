@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
 import {
   dateRange,
@@ -328,13 +329,15 @@ export async function GET(
   request: NextRequest,
 ): Promise<NextResponse<ApiResponse<TrafficRecoveryPayload>>> {
   try {
-    await requireRole(request, [
-      'super_admin',
-      'branch_manager',
-      'traffic_controller',
-      'rental_officer',
-      'recovery_team',
-    ]);
+    await requireModuleView(request, 'dashboards-traffic', {
+      legacyRoles: [
+        'super_admin',
+        'branch_manager',
+        'traffic_controller',
+        'rental_officer',
+        'recovery_team',
+      ],
+    });
 
     const url = new URL(request.url);
     const period = parsePeriod(url.searchParams.get('period'));

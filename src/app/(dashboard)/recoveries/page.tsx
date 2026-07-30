@@ -2,8 +2,8 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, useId, useEffect } from 'react';
-import PromptDialog from '@/components/ui/PromptDialog';
 import PageHeader from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
 import ExportButton from '@/components/ui/ExportButton';
 import PhotoUpload from '@/components/ui/PhotoUpload';
 import Input from '@/components/ui/Input';
@@ -17,6 +17,7 @@ import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal
 import ScopeProgress from '@/components/command-center/ScopeProgress';
 import WorkshopScopeEditor from '@/app/(dashboard)/command-center/_components/WorkshopScopeEditor';
 import { workshopScopesKey } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { useEditableFields } from '@/hooks/useEditableFields';
 
 interface BreakdownCase {
   id: string;
@@ -101,6 +102,9 @@ function ReadField({ label, value }: { label: string; value: string | null }) {
  */
 function SourceJobPanel({ job, onScopesSaved }: { job: SourceJob; onScopesSaved: () => void }) {
   const [collapsed, setCollapsed] = useState(false);
+  // Scope edits PATCH /api/detailing, so the permission module is 'detailing'
+  // (not recoveries) — mirror the command-center gating.
+  const editableFields = useEditableFields('detailing');
   const bodyId = `source-job-${job.id}`;
   return (
     <div className="mt-3 rounded-lg border border-neutral-200 overflow-hidden">
@@ -151,6 +155,7 @@ function SourceJobPanel({ job, onScopesSaved }: { job: SourceJob; onScopesSaved:
               pairs={job.workshopScopes}
               legacyWorkshop=""
               legacyScope=""
+              canEditScopes={editableFields === null || editableFields.has('workshopScopes')}
               onSave={async (id, key, value) => {
                 try {
                   const res = await fetch('/api/detailing', {
@@ -213,13 +218,10 @@ function timeAgo(minutes: number): string {
 }
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- recoveries hub coordinates many sibling modals; sub-modals already extracted, page is orchestration layer
-// react-doctor-disable-next-line react-doctor/prefer-useReducer -- 15 useStates are independent modal prompts (each modal has its own open/data state); reducer would force union types per modal
+// react-doctor-disable-next-line react-doctor/prefer-useReducer -- the useStates are independent modal prompts (each modal has its own open/data state); reducer would force union types per modal
 export default function RecoveriesPage() {
-  // TODO: refactor to useReducer (15 useState — large page mixing modal prompts + case form fields)
+  // TODO: refactor to useReducer (16 useState — large page mixing modal prompts + case form fields)
   const [showReport, setShowReport] = useState(false);
-  const [teamPrompt, setTeamPrompt] = useState<{ caseId: string } | null>(null);
-  const [workshopPrompt, setWorkshopPrompt] = useState<{ caseId: string; currentValue: string } | null>(null);
-  const [picPrompt, setPicPrompt] = useState<{ caseId: string } | null>(null);
   const [runnerLink, setRunnerLink] = useState<{
     caseId: string;
     vehicleNumber: string | null;
@@ -402,20 +404,21 @@ export default function RecoveriesPage() {
         {isLoading ? (
           <div className="flex items-center justify-center py-20"><Spinner /></div>
         ) : openCases.length === 0 ? (
-          <div className="card flex flex-col items-center justify-center gap-3 px-6 py-10 text-center">
-            <div className="flex size-12 items-center justify-center rounded-full bg-emerald-100">
-              <svg className="size-6 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+          <EmptyState
+            tone="success"
+            icon={
+              <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-            </div>
-            <div>
-              <p className="text-base font-semibold text-charcoal">All clear</p>
-              <p className="mt-1 text-sm text-neutral-500">No active recovery cases. {resolvedCases.length > 0 && `${resolvedCases.length} resolved today.`}</p>
-            </div>
-            <Button variant="outline" onClick={() => setShowReport(true)}>
-              Report Breakdown
-            </Button>
-          </div>
+            }
+            title="All clear"
+            description={<>No active recovery cases. {resolvedCases.length > 0 && `${resolvedCases.length} resolved today.`}</>}
+            action={
+              <Button variant="outline" onClick={() => setShowReport(true)}>
+                Report Breakdown
+              </Button>
+            }
+          />
         ) : (
           openCases.map((c) => (
             <div key={c.id} className={`card p-5 ${c.urgency === 'URGENT' ? 'border-red-200 bg-red-50/20' : ''}`}>
@@ -604,36 +607,6 @@ export default function RecoveriesPage() {
         </details>
       )}
 
-      <PromptDialog
-        isOpen={!!teamPrompt}
-        title="Assign Recovery Team"
-        description="Enter the name or identifier of the recovery team dispatched to this case."
-        label="Recovery Team"
-        placeholder="e.g. Team A, Alpha-1"
-        onClose={() => setTeamPrompt(null)}
-        onSubmit={(value) => {
-          if (teamPrompt) {
-            updateMutation.mutate({ id: teamPrompt.caseId, payload: { recoveryTeam: value } });
-            setTeamPrompt(null);
-          }
-        }}
-      />
-
-      <PromptDialog
-        isOpen={!!picPrompt}
-        title="Assign PIC (Person In Charge)"
-        description="Enter the name of the coordinator/CCE to assign to this breakdown case."
-        label="PIC Name"
-        placeholder="e.g. Rick, Alice, Effendy"
-        onClose={() => setPicPrompt(null)}
-        onSubmit={(value) => {
-          if (picPrompt) {
-            updateMutation.mutate({ id: picPrompt.caseId, payload: { assignedCce: value } });
-            setPicPrompt(null);
-          }
-        }}
-      />
-
       {srtTarget && (
         <SrtFormModal
           breakdownCaseId={srtTarget.id}
@@ -676,26 +649,6 @@ export default function RecoveriesPage() {
           onClose={() => setDispatchTarget(null)}
         />
       )}
-
-      <PromptDialog
-        isOpen={!!workshopPrompt}
-        title="Send to Workshop"
-        description="Mark this case as resolved and route the vehicle to a workshop."
-        label="Workshop Name"
-        placeholder="e.g. DPS Pandan, Vicom"
-        initialValue={workshopPrompt?.currentValue}
-        submitLabel="Send"
-        onClose={() => setWorkshopPrompt(null)}
-        onSubmit={(value) => {
-          if (workshopPrompt) {
-            updateMutation.mutate({
-              id: workshopPrompt.caseId,
-              payload: { status: 'RESOLVED', workshopName: value, sendToWorkshop: true },
-            });
-            setWorkshopPrompt(null);
-          }
-        }}
-      />
     </div>
   );
 }

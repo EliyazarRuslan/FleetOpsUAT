@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
 
 /** Trim-or-null a raw DB value. */
@@ -19,8 +20,7 @@ const na = (v: unknown): string | null => {
  */
 export async function GET(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    await requireModuleView(request, 'detailing');
 
     const plate = (request.nextUrl.searchParams.get('plate') ?? '').trim().toUpperCase().slice(0, 20);
     if (!plate) return NextResponse.json({ success: false, error: 'plate required' }, { status: 400 });
@@ -81,6 +81,9 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     console.error('[detailing vehicle-lookup] failed:', error);
     return NextResponse.json({ success: false, error: 'Lookup failed' }, { status: 500 });
   }

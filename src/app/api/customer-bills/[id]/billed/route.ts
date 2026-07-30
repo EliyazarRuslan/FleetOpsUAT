@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction } from '@/server/accessControl';
+import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 import { getBillById, markBillBilled } from '@/server/customerBills';
 
@@ -33,7 +35,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const user = await requireRole(request, FINANCE_ROLES);
+    const user = await requireModuleAction(request, 'customer-bills', 'mark-billed', { legacyRoles: FINANCE_ROLES });
 
     const { id } = await params;
     const billId = parseInt(id, 10);
@@ -58,6 +60,11 @@ export async function POST(
     if (!bill) {
       return NextResponse.json({ success: false, error: 'Bill not found' }, { status: 404 });
     }
+
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'customer-bills', recordTable: 'fc_customer_bills', recordId: String(billId),
+      summary: `Marked bill ${bill.billRef} BILLED — SGD ${bill.totalAmount.toFixed(2)}`,
+    }).catch((e) => console.error('[customer-bills/:id/billed POST] audit failed:', e));
 
     // The bill is BILLED, but one or more claim promotions failed post-commit.
     // Surface them as a non-fatal warning so the caller can retry /promote per

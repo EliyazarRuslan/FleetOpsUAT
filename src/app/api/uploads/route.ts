@@ -8,6 +8,15 @@ import crypto from 'crypto';
 const STORAGE_ROOT = process.env.FILE_STORAGE_ROOT || './storage';
 const MAX_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+// Extension comes from the validated MIME type, never from the client filename —
+// `name.split('.').pop()` let a crafted name traverse out of the photos dir.
+const EXT_BY_MIME: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
+};
 
 export async function POST(request: NextRequest) {
   try {
@@ -38,7 +47,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Generate unique filename
-    const ext = file.name.split('.').pop() || 'jpg';
+    const ext = EXT_BY_MIME[file.type] ?? 'jpg';
     const hash = crypto.randomBytes(8).toString('hex');
     const filename = `${Date.now()}-${hash}.${ext}`;
     const subDir = `photos/${category}`;

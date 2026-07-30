@@ -1,17 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
-const { getUserFromRequestMock, getReadPoolMock, requestFactoryMock } = vi.hoisted(() => {
-  const getUserFromRequestMock = vi.fn();
+const { requireRoleMock, AuthErrorMock, getReadPoolMock, requestFactoryMock } = vi.hoisted(() => {
+  class AuthErrorMock extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
+  }
+  const requireRoleMock = vi.fn();
   const requestFactoryMock = vi.fn();
   const getReadPoolMock = vi.fn(async () => ({ request: requestFactoryMock }));
-  return { getUserFromRequestMock, getReadPoolMock, requestFactoryMock };
+  return { requireRoleMock, AuthErrorMock, getReadPoolMock, requestFactoryMock };
 });
 
-vi.mock('@/lib/auth', () => ({ getUserFromRequest: getUserFromRequestMock }));
+vi.mock('@/lib/auth', () => ({ requireRole: requireRoleMock, AuthError: AuthErrorMock }));
 vi.mock('@/lib/db', () => ({
   getReadPool: getReadPoolMock,
-  sql: { VarChar: () => 'VarChar', Int: 'Int', NVarChar: 'NVarChar' },
+  sql: { VarChar: () => 'VarChar', Int: 'Int', NVarChar: 'NVarChar', DateTime2: 'DateTime2' },
 }));
 
 import { GET } from './route';
@@ -47,16 +54,28 @@ function queueRequests(...reqs: Array<ReturnType<typeof makeFakeRequest>>) {
 }
 
 beforeEach(() => {
-  getUserFromRequestMock.mockReset();
+  requireRoleMock.mockReset();
   requestFactoryMock.mockReset();
-  getUserFromRequestMock.mockResolvedValue({ id: 1, email: 'u@x.com' });
+  requireRoleMock.mockResolvedValue({ userId: 1, email: 'u@x.com', role: 'super_admin' });
 });
 
 describe('GET /api/audit', () => {
   it('401 when unauthenticated', async () => {
-    getUserFromRequestMock.mockResolvedValueOnce(null);
+    requireRoleMock.mockRejectedValueOnce(new AuthErrorMock('Not authenticated', 401));
     const res = await GET(new NextRequest('http://localhost/api/audit'));
     expect(res.status).toBe(401);
+  });
+
+  it('403 when the caller is not super_admin', async () => {
+    requireRoleMock.mockRejectedValueOnce(new AuthErrorMock('Insufficient permissions', 403));
+    const res = await GET(new NextRequest('http://localhost/api/audit'));
+    expect(res.status).toBe(403);
+  });
+
+  it('gates on super_admin only', async () => {
+    queueRequests(makeFakeRequest(), makeFakeRequest());
+    await GET(new NextRequest('http://localhost/api/audit'));
+    expect(requireRoleMock).toHaveBeenCalledWith(expect.anything(), ['super_admin']);
   });
 
   it('no filters → no WHERE, no input bindings, default page 1 OFFSET 0', async () => {
@@ -137,5 +156,59 @@ describe('GET /api/audit', () => {
     expect(body.data).toEqual([{ id: 1 }, { id: 2 }]);
     expect(body.meta.total).toBe(7);
     expect(body.meta.totalPages).toBe(1);
+  });
+
+  it('action filter binds and reaches both queries', async () => {
+    const dataReq = makeFakeRequest();
+    const countReq = makeFakeRequest();
+    queueRequests(dataReq, countReq);
+
+    await GET(new NextRequest('http://localhost/api/audit?action=DELETE'));
+
+    expect(dataReq.inputs).toEqual([{ name: 'a0', value: 'DELETE' }]);
+    expect(dataReq.queries[0]).toMatch(/WHERE action = @a0/);
+    expect(countReq.queries[0]).toMatch(/WHERE action = @a0/);
+  });
+
+  it('rejects an action outside CREATE/UPDATE/DELETE', async () => {
+    const res = await GET(new NextRequest('http://localhost/api/audit?action=DROP'));
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects a non-numeric userId instead of binding NaN', async () => {
+    const res = await GET(new NextRequest('http://localhost/api/audit?userId=abc'));
+    expect(res.status).toBe(400);
+  });
+
+  it('user filter matches name or email', async () => {
+    const dataReq = makeFakeRequest();
+    queueRequests(dataReq, makeFakeRequest());
+    await GET(new NextRequest('http://localhost/api/audit?user=siti'));
+    expect(dataReq.inputs).toEqual([{ name: 'n0', value: '%siti%' }]);
+  });
+
+  it('widens a date-only range so the "to" day is included', async () => {
+    const dataReq = makeFakeRequest();
+    queueRequests(dataReq, makeFakeRequest());
+
+    await GET(new NextRequest('http://localhost/api/audit?from=2026-07-28&to=2026-07-28'));
+
+    const [from, to] = dataReq.inputs.map((i) => (i.value as Date).toISOString());
+    expect(from).toBe('2026-07-28T00:00:00.000Z');
+    // Exclusive upper bound → the whole of the 28th falls inside the range.
+    expect(to).toBe('2026-07-29T00:00:00.000Z');
+    expect(dataReq.queries[0]).toMatch(/created_at >= @f0 AND created_at < @t1/);
+  });
+
+  it('accepts a full ISO timestamp as a boundary', async () => {
+    const dataReq = makeFakeRequest();
+    queueRequests(dataReq, makeFakeRequest());
+    await GET(new NextRequest('http://localhost/api/audit?from=2026-07-28T09:30:00.000Z'));
+    expect((dataReq.inputs[0].value as Date).toISOString()).toBe('2026-07-28T09:30:00.000Z');
+  });
+
+  it('rejects an unparseable date boundary', async () => {
+    const res = await GET(new NextRequest('http://localhost/api/audit?from=last-tuesday'));
+    expect(res.status).toBe(400);
   });
 });

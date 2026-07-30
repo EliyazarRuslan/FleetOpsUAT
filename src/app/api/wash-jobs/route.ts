@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
 import { db } from '@/server/db';
+import { logActionAudit } from '@/server/audit';
+import type { Role } from '@/types/auth';
 import { z } from 'zod';
+
+// Pre-v2 allowlist: POST was login-only, this is the intended audience.
+const WASH_CREATE_ROLES: Role[] = [
+  'super_admin', 'branch_manager', 'rental_officer', 'wash_vendor',
+  'inspector', 'cce', 'customer_service',
+];
 
 const createSchema = z.object({
   vehicleNumber: z.string().min(1).max(50),
@@ -11,8 +20,7 @@ const createSchema = z.object({
 
 export async function GET(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    await requireModuleView(request, 'wash-jobs', { legacyRoles: WASH_CREATE_ROLES });
 
     // Wash jobs are stored as jobs with jobType = 'WASH'
     // branchCode holds washVendor, coordinatorName holds notes (legacy field reuse)
@@ -36,15 +44,17 @@ export async function GET(request: NextRequest) {
     }));
 
     return NextResponse.json({ success: true, data });
-  } catch {
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     return NextResponse.json({ success: false, error: 'Failed to load wash jobs' }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getUserFromRequest(request);
-    if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+    const user = await requireModuleCreate(request, 'wash-jobs', { legacyRoles: WASH_CREATE_ROLES });
 
     const body = await request.json().catch(() => null);
     if (!body) return NextResponse.json({ success: false, error: 'Invalid request' }, { status: 400 });
@@ -81,6 +91,11 @@ export async function POST(request: NextRequest) {
         eventSummary: `Wash scheduled at ${parsed.data.washVendor}`,
       },
     });
+
+    logActionAudit(user, {
+      action: 'CREATE', module: 'wash-jobs', recordTable: 'Job', recordId: job.id,
+      summary: `Wash scheduled for ${parsed.data.vehicleNumber} at ${parsed.data.washVendor}`,
+    }).catch((e) => console.error('[wash-jobs POST] audit failed:', e));
 
     return NextResponse.json({ success: true, data: job }, { status: 201 });
   } catch (error) {

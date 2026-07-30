@@ -1,162 +1,256 @@
 'use client';
 
+import { Suspense, useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import EmptyState from '@/components/ui/EmptyState';
 import SettingsSection from '@/components/settings/SettingsSection';
-import { ErrorBanner, TableRowSkeleton, MobileCardSkeleton } from './skeletons';
+import { ErrorBanner, MobileCardSkeleton, TableRowSkeleton } from './skeletons';
+import AuditFilterBar, {
+  type AuditFilterState,
+  type AuditModuleCount,
+} from './audit/AuditFilterBar';
+import AuditEventRow from './audit/AuditEventRow';
+import { dayKey, formatDayHeading } from './audit/auditLabels';
+import { groupAuditEvents, type AuditRow } from './audit/groupEvents';
 
-const ACTION_COLOR: Record<string, string> = {
-  CREATE: 'bg-emerald-100 text-emerald-700',
-  UPDATE: 'bg-amber-100 text-amber-700',
-  DELETE: 'bg-red-100 text-red-700',
-};
+const PAGE_SIZE = 50;
 
-const AUDIT_MODULES = ['detailing', 'fleet-listing', 'accidents', 'replacements', 'vep', 'obu', 'my-vep', 'vehicle-keys', 'car-track', 'avp', 'recalls', 'cce-assignment', 'fmp', 'lta'] as const;
+interface AuditResponse {
+  success: boolean;
+  data: AuditRow[];
+  meta: { total: number; page: number; totalPages: number };
+}
 
-/** Paginated audit log viewer with module + free-text filters. */
+/**
+ * Settings → Audit Log.
+ *
+ * Reads its filter state from the URL so a view can be pasted to someone else,
+ * which is why the body sits behind a Suspense boundary: `useSearchParams`
+ * requires one, and the Settings page that renders this has none of its own.
+ */
 export default function AuditLogSection() {
-  const [search, setSearch] = useState('');
-  const [moduleFilter, setModuleFilter] = useState('');
-  const [page, setPage] = useState(1);
+  return (
+    <Suspense fallback={<AuditLogShell><ListSkeleton /></AuditLogShell>}>
+      <AuditLogBody />
+    </Suspense>
+  );
+}
 
-  const params = new URLSearchParams({ page: String(page) });
-  if (search) params.set('q', search);
-  if (moduleFilter) params.set('module', moduleFilter);
+function AuditLogBody() {
+  // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
+  const searchParams = useSearchParams();
+  // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- router.replace needs `this` bound
+  const router = useRouter();
 
-  const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: Record<string, unknown>[]; meta: { total: number; page: number; totalPages: number } }>({
-    queryKey: ['audit-log', search, moduleFilter, page],
+  const filters: AuditFilterState = useMemo(
+    () => ({
+      module: searchParams.get('module') ?? '',
+      action: searchParams.get('action') ?? '',
+      user: searchParams.get('user') ?? '',
+      q: searchParams.get('q') ?? '',
+      from: searchParams.get('from') ?? '',
+      to: searchParams.get('to') ?? '',
+    }),
+    [searchParams],
+  );
+  const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1);
+
+  const commit = useCallback(
+    (patch: Partial<AuditFilterState & { page: number }>) => {
+      const next = new URLSearchParams(searchParams.toString());
+      // Keeps the pane identity in the URL alongside the filters.
+      next.set('section', 'audit-log');
+      for (const [key, value] of Object.entries(patch)) {
+        const str = String(value ?? '');
+        const isDefault = str === '' || (key === 'page' && str === '1');
+        if (isDefault) next.delete(key);
+        else next.set(key, str);
+      }
+      // Any filter change invalidates the current offset.
+      if (!('page' in patch)) next.delete('page');
+      router.replace(`?${next.toString()}`, { scroll: false });
+    },
+    [router, searchParams],
+  );
+
+  const clear = useCallback(() => {
+    router.replace('?section=audit-log', { scroll: false });
+  }, [router]);
+
+  const query = useMemo(() => {
+    const params = new URLSearchParams();
+    if (page > 1) params.set('page', String(page));
+    for (const [key, value] of Object.entries(filters)) {
+      if (value) params.set(key, value);
+    }
+    return params.toString();
+  }, [filters, page]);
+
+  const { data, isLoading, isError, error, refetch } = useQuery<AuditResponse>({
+    queryKey: ['audit-log', query],
     queryFn: async () => {
-      const res = await fetch(`/api/audit?${params}`);
-      if (!res.ok) throw new Error('Failed to load audit log');
+      const res = await fetch(`/api/audit?${query}`);
+      if (!res.ok) {
+        // The route reports rejected filters as { error }, which is worth
+        // surfacing verbatim — a bad date range should say so.
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error ?? `Failed to load audit log (${res.status})`);
+      }
       return res.json();
     },
   });
 
-  const logs = data?.data ?? [];
+  const { data: moduleData } = useQuery<{ success: boolean; data: AuditModuleCount[] }>({
+    queryKey: ['audit-modules'],
+    queryFn: async () => {
+      const res = await fetch('/api/audit/modules');
+      if (!res.ok) throw new Error('Failed to load audit modules');
+      return res.json();
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+
   const meta = data?.meta ?? { total: 0, page: 1, totalPages: 0 };
-  const errorMsg = isError ? (error instanceof Error ? error.message : 'Failed to load audit log') : null;
+  const events = useMemo(() => groupAuditEvents(data?.data ?? []), [data?.data]);
+  const errorMsg = isError
+    ? error instanceof Error ? error.message : 'Failed to load audit log'
+    : null;
+
+  const hasFilters = Object.values(filters).some(Boolean);
+  const showSkeleton = isLoading && !data;
 
   return (
-    <SettingsSection
-      eyebrow="Activity"
-      title="Audit Log"
-      description="Track every data change by user, module, and field. Useful for diagnosing edits and compliance reviews."
-      toolbar={
-        <>
-          <input
-            type="text"
-            aria-label="Search audit log"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="Search user, record, field..."
-            className="flex-1 min-w-0 h-9 sm:h-8 rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none"
-          />
-          <select
-            value={moduleFilter}
-            onChange={(e) => { setModuleFilter(e.target.value); setPage(1); }}
-            className="h-9 sm:h-8 w-full sm:w-auto min-w-0 rounded-lg border border-neutral-200 px-2 text-xs"
-          >
-            <option value="">All modules</option>
-            {AUDIT_MODULES.map(m => <option key={m} value={m}>{m}</option>)}
-          </select>
-          <span className="text-xs text-neutral-400 shrink-0">{isLoading && !data ? '— entries' : `${meta.total.toLocaleString()} entries`}</span>
-        </>
+    <AuditLogShell
+      total={data ? meta.total : undefined}
+      filterBar={
+        <AuditFilterBar
+          filters={filters}
+          modules={moduleData?.data ?? []}
+          onChange={commit}
+          onClear={clear}
+        />
       }
     >
-      {errorMsg && !isLoading && (
-        <ErrorBanner message={errorMsg} onRetry={() => refetch()} />
-      )}
+      {errorMsg && <ErrorBanner message={errorMsg} onRetry={() => refetch()} />}
 
-      {errorMsg ? null : isLoading && !data ? (
-        <div className="card overflow-hidden p-0">
-          <div className="hidden md:block" aria-busy="true" aria-label="Loading audit entries">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <TableRowSkeleton key={i} cols={6} />
-            ))}
-          </div>
-          <div className="md:hidden" aria-busy="true" aria-label="Loading audit entries">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <MobileCardSkeleton key={i} />
-            ))}
-          </div>
-        </div>
-      ) : logs.length === 0 ? (
+      {errorMsg ? null : showSkeleton ? (
+        <ListSkeleton />
+      ) : events.length === 0 ? (
         <EmptyState
-          title={search || moduleFilter ? 'No audit entries match your filters' : 'No audit entries yet'}
-          description={search || moduleFilter ? 'Try clearing the search or selecting a different module.' : 'Changes will appear here as users edit data.'}
+          title={hasFilters ? 'No activity matches these filters' : 'No activity recorded yet'}
+          description={
+            hasFilters
+              ? 'Widen the date range or clear a filter to see more.'
+              : 'Changes will appear here as users edit data.'
+          }
         />
       ) : (
-      <div className="card overflow-hidden p-0">
-        {/* Mobile stacked entry list */}
-        <div className="md:hidden divide-y divide-neutral-100">
-          {logs.map((log) => (
-            <div key={String(log.id)} className="px-4 py-3 space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-medium text-charcoal">{String(log.user_name)}</span>
-                <span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${ACTION_COLOR[String(log.action)] || 'bg-neutral-100'}`}>{String(log.action)}</span>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-neutral-500">
-                <span>{String(log.module)}</span>
-                {String(log.field_name) && String(log.field_name) !== '—' && (
-                  <>
-                    <span className="text-neutral-300">/</span>
-                    <span>{String(log.field_name)}</span>
-                  </>
+        <div className="card overflow-hidden p-0">
+          {events.map((event, i) => {
+            const previous = events[i - 1];
+            const newDay = !previous || dayKey(previous.at) !== dayKey(event.at);
+            return (
+              <div key={event.key}>
+                {newDay && (
+                  /* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- relative day heading from a server ISO string; element suppresses hydration warning */
+                  <h3
+                    suppressHydrationWarning
+                    className="label-th border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-2 sm:px-5"
+                  >
+                    {formatDayHeading(event.at)}
+                  </h3>
                 )}
+                <AuditEventRow event={event} />
               </div>
-              {String(log.new_value) && String(log.new_value) !== '—' && (
-                <p className="text-xs text-neutral-700 truncate" title={String(log.new_value)}>{String(log.new_value)}</p>
-              )}
-              {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
-              <p className="text-xs text-neutral-400" suppressHydrationWarning>{new Date(String(log.created_at)).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
-            </div>
-          ))}
+            );
+          })}
         </div>
-
-        {/* Desktop / Tablet table */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="bg-neutral-50/80">
-                <th className="px-3 py-2 text-left label-th whitespace-nowrap">Time</th>
-                <th className="px-3 py-2 text-left label-th whitespace-nowrap">User</th>
-                <th className="px-3 py-2 text-left label-th whitespace-nowrap">Action</th>
-                <th className="px-3 py-2 text-left label-th whitespace-nowrap">Module</th>
-                <th className="px-3 py-2 text-left label-th whitespace-nowrap">Record</th>
-                <th className="px-3 py-2 text-left label-th whitespace-nowrap">Field</th>
-                <th className="px-3 py-2 text-left label-th whitespace-nowrap">New Value</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
-              {logs.map((log) => (
-                <tr key={String(log.id)} className="hover:bg-neutral-50/50">
-                  {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
-                  <td className="px-3 py-2 text-neutral-500 whitespace-nowrap" suppressHydrationWarning>{new Date(String(log.created_at)).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
-                  <td className="px-3 py-2 font-medium text-charcoal whitespace-nowrap">{String(log.user_name)}</td>
-                  <td className="px-3 py-2"><span className={`rounded-md px-1.5 py-0.5 text-xs font-semibold ${ACTION_COLOR[String(log.action)] || 'bg-neutral-100'}`}>{String(log.action)}</span></td>
-                  <td className="px-3 py-2 text-neutral-600 whitespace-nowrap">{String(log.module)}</td>
-                  <td className="px-3 py-2 text-neutral-500 font-mono text-xs max-w-[120px] truncate" title={String(log.record_id)}>{String(log.record_id).substring(0, 16)}</td>
-                  <td className="px-3 py-2 text-neutral-600 whitespace-nowrap">{String(log.field_name || '—')}</td>
-                  <td className="px-3 py-2 text-neutral-700 max-w-[200px] truncate" title={String(log.new_value || '')}>{String(log.new_value || '—')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
       )}
 
       {meta.totalPages > 1 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-neutral-500">{((page - 1) * 50) + 1}–{Math.min(page * 50, meta.total)} of {meta.total}</p>
+          <p className="text-xs text-neutral-500">
+            {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, meta.total)} of {meta.total.toLocaleString()}
+          </p>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal">Prev</button>
+            <PageButton onClick={() => commit({ page: page - 1 })} disabled={page === 1}>
+              Prev
+            </PageButton>
             <span className="text-xs text-neutral-500">{page}/{meta.totalPages}</span>
-            <button type="button" onClick={() => setPage(p => Math.min(meta.totalPages, p + 1))} disabled={page >= meta.totalPages} className="rounded-lg border border-neutral-200 px-3 py-1 text-xs disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal">Next</button>
+            <PageButton
+              onClick={() => commit({ page: page + 1 })}
+              disabled={page >= meta.totalPages}
+            >
+              Next
+            </PageButton>
           </div>
         </div>
       )}
+    </AuditLogShell>
+  );
+}
+
+function AuditLogShell({
+  total,
+  filterBar,
+  children,
+}: {
+  total?: number;
+  filterBar?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <SettingsSection
+      eyebrow="Activity"
+      title="Audit Log"
+      description="Every data change, grouped by the edit that produced it. Expand an entry to see the field-level diff."
+      actions={
+        <span className="text-xs text-neutral-400">
+          {total === undefined ? '— entries' : `${total.toLocaleString()} entries`}
+        </span>
+      }
+    >
+      {filterBar}
+      {children}
     </SettingsSection>
+  );
+}
+
+function PageButton({
+  onClick,
+  disabled,
+  children,
+}: {
+  onClick: () => void;
+  disabled: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="interactive rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-1 text-xs text-charcoal hover:bg-[var(--color-muted-bg)] disabled:opacity-40"
+    >
+      {children}
+    </button>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <div className="card overflow-hidden p-0">
+      <div className="hidden md:block" aria-busy="true" aria-label="Loading activity">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <TableRowSkeleton key={i} cols={5} />
+        ))}
+      </div>
+      <div className="md:hidden" aria-busy="true" aria-label="Loading activity">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <MobileCardSkeleton key={i} />
+        ))}
+      </div>
+    </div>
   );
 }

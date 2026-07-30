@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPool, sql } from '@/lib/db';
-import { requireRole, AuthError } from '@/lib/auth';
+import { AuthError } from '@/lib/auth';
+import { requireModuleView } from '@/server/accessControl';
 import { saveFile } from '@/lib/file-storage';
 import { logAudit } from '@/lib/audit';
 
@@ -9,7 +10,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const currentUser = await requireRole(request, ['super_admin', 'branch_manager', 'rental_officer', 'inspector']);
+    const currentUser = await requireModuleView(request, 'inspections', { legacyRoles: ['super_admin', 'branch_manager', 'rental_officer', 'inspector'] });
 
     const { id } = await params;
     const inspectionId = parseInt(id, 10);

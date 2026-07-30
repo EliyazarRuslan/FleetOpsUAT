@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireRole, AuthError, hashPassword } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
+import { logActionAudit } from '@/server/audit';
 
 /**
  * POST /api/settings/users/[id]/reset-password
@@ -24,7 +25,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole(request, ['super_admin']);
+    const actor = await requireRole(request, ['super_admin']);
 
     const { id } = await params;
     const userId = parseInt(id, 10);
@@ -59,6 +60,13 @@ export async function POST(
     if (result.rowsAffected[0] === 0) {
       return NextResponse.json({ success: false, error: 'User not found' }, { status: 404 });
     }
+
+    // Record that a reset happened — never the password or its hash.
+    logActionAudit(actor, {
+      action: 'UPDATE', module: 'settings', recordTable: 'users', recordId: String(userId),
+      fieldName: 'password_hash',
+      summary: `Reset password for user ${userId}${parsed.data.requireChange ? ' (must change on next login)' : ''}`,
+    }).catch((e) => console.error('[settings/users reset-password] audit failed:', e));
 
     return NextResponse.json({ success: true });
   } catch (error) {

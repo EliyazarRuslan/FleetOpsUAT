@@ -21,7 +21,17 @@ interface AccidentRowDetailProps {
   onAction?: (id: string, action: AccidentAction) => Promise<void>;
   /** Field-level edit grants — omit / always-true when not gating. */
   canEdit?: (field: string) => boolean;
+  /** Action grants for the lifecycle buttons — omit / always-true when not gating. */
+  canDo?: (action: string) => boolean;
 }
+
+/** Lifecycle action → access-catalog action key on the `accidents` module. */
+const ACTION_PERMISSION: Record<AccidentAction, string> = {
+  REPAIR_DONE: 'mark-repair-done',
+  MARK_BILLED: 'mark-billed',
+  CLOSE_MX: 'close-mx',
+  REOPEN: 'reopen',
+};
 
 /** Contextual lifecycle buttons per state — the automation entry points. */
 function actionsFor(row: AccidentRow): Array<{ action: AccidentAction; label: string; variant: 'primary' | 'secondary' }> {
@@ -55,7 +65,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-export default function AccidentRowDetail({ row, onSave, onAction, canEdit = () => true }: AccidentRowDetailProps) {
+export default function AccidentRowDetail({ row, onSave, onAction, canEdit = () => true, canDo = () => true }: AccidentRowDetailProps) {
   const [busy, setBusy] = useState<AccidentAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   const section = row.section ?? 'Active Backlog';
@@ -102,17 +112,21 @@ export default function AccidentRowDetail({ row, onSave, onAction, canEdit = () 
       {/* Lifecycle actions + band move */}
       <div className="flex flex-wrap items-center gap-2">
         {onAction &&
-          actionsFor(row).map(({ action, label, variant }) => (
-            <Button
-              key={action}
-              variant={variant}
-              size="sm"
-              disabled={busy != null}
-              onClick={() => void runAction(action)}
-            >
-              {busy === action ? 'Working…' : label}
-            </Button>
-          ))}
+          actionsFor(row).map(({ action, label, variant }) => {
+            const permitted = canDo(ACTION_PERMISSION[action]);
+            return (
+              <Button
+                key={action}
+                variant={variant}
+                size="sm"
+                disabled={busy != null || !permitted}
+                title={permitted ? undefined : 'Not permitted for your role'}
+                onClick={() => void runAction(action)}
+              >
+                {busy === action ? 'Working…' : label}
+              </Button>
+            );
+          })}
         {onSave && (
           <label className="ml-auto flex items-center gap-2 text-xs text-neutral-500">
             Group

@@ -4,6 +4,7 @@ import { requireRole, AuthError } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
 import { ensureCustomRolesTable, isBuiltInRole } from '@/server/customRoles';
 import { clearFieldPermissionCache } from '@/server/fieldPermissions';
+import { logActionAudit } from '@/server/audit';
 
 /** PATCH — hide/restore a BUILT-IN role in the admin UI. Hiding is cosmetic:
  *  it removes the role from the matrix and role pickers, but users holding it
@@ -13,7 +14,7 @@ export async function PATCH(
   { params }: { params: Promise<{ key: string }> },
 ) {
   try {
-    await requireRole(request, ['super_admin']);
+    const user = await requireRole(request, ['super_admin']);
 
     const { key } = await params;
     if (!isBuiltInRole(key)) {
@@ -40,6 +41,12 @@ export async function PATCH(
         .query('DELETE FROM fc_hidden_roles WHERE role_key = @key');
     }
 
+    logActionAudit(user, {
+      action: 'UPDATE', module: 'settings', recordTable: 'fc_hidden_roles', recordId: key,
+      newValue: String(parsed.data.hidden),
+      summary: `${parsed.data.hidden ? 'Hid' : 'Restored'} role ${key}`,
+    }).catch((e) => console.error('[settings/roles PATCH] audit failed:', e));
+
     return NextResponse.json({ success: true });
   } catch (err) {
     if (err instanceof AuthError) {
@@ -57,7 +64,7 @@ export async function DELETE(
   { params }: { params: Promise<{ key: string }> },
 ) {
   try {
-    await requireRole(request, ['super_admin']);
+    const user = await requireRole(request, ['super_admin']);
 
     const { key } = await params;
     if (!/^[a-z][a-z0-9_]{1,29}$/.test(key)) {
@@ -101,6 +108,11 @@ export async function DELETE(
     await pool.request().input('key', sql.VarChar(30), key)
       .query('DELETE FROM fc_field_permissions WHERE role = @key');
     clearFieldPermissionCache();
+
+    logActionAudit(user, {
+      action: 'DELETE', module: 'settings', recordTable: 'fc_custom_roles', recordId: key,
+      summary: `Deleted role ${key}`,
+    }).catch((e) => console.error('[settings/roles DELETE] audit failed:', e));
 
     return NextResponse.json({ success: true });
   } catch (err) {
