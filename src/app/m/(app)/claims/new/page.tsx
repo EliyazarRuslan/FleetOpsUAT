@@ -157,7 +157,7 @@ export default function NewClaimPage() {
       type="button"
       onClick={() => router.back()}
       aria-label="Go back"
-      className="flex size-9 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-dark)]"
+      className="flex size-10 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-dark)]"
     >
       <svg
         className="size-5"
@@ -202,7 +202,7 @@ export default function NewClaimPage() {
                       'flex min-h-[56px] items-center justify-center rounded-lg border px-4 text-sm font-semibold transition-colors',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-1',
                       active
-                        ? 'border-[var(--color-primary)] bg-[var(--color-primary-50,#FEF3E2)] text-[var(--color-primary-dark,#B37A0E)]'
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-dark)]'
                         : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)]',
                     )}
                   >

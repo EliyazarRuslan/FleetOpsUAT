@@ -125,7 +125,7 @@ export default function RecoveriesPage() {
         <div
           role="group"
           aria-label="Filter recoveries by urgency"
-          className="flex gap-2 overflow-x-auto border-b border-[var(--color-warm-border)] px-4 py-2.5 [scrollbar-width:none]"
+          className="scrollbar-none flex gap-2 overflow-x-auto border-b border-[var(--color-warm-border)] px-4 py-2"
         >
           {FILTER_LABELS.map(({ value, label }) => (
             <FilterChip
@@ -210,7 +210,7 @@ function FilterChip({ label, count, selected, urgent, onClick }: FilterChipProps
       type="button"
       onClick={onClick}
       className={cn(
-        'flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+        'flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
         selected
           ? urgent
             ? 'border-red-300 bg-red-100 text-red-700'

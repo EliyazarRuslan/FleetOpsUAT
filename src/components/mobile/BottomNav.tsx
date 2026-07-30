@@ -159,7 +159,7 @@ export default function BottomNav() {
                         'flex min-h-[56px] items-center gap-3.5 px-5 text-sm font-medium transition-colors',
                         active
                           ? 'text-[var(--color-primary-dark)]'
-                          : 'text-neutral-700 hover:bg-[var(--color-warm-surface,#faf8f5)]',
+                          : 'text-neutral-700 hover:bg-[var(--color-muted-bg)]',
                       )}
                     >
                       {item.icon}

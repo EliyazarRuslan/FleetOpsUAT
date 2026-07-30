@@ -159,7 +159,7 @@ function TypeBadge({ type, openRental }: { type: 'BREAKDOWN' | 'DETAILING'; open
           ? 'bg-red-50 text-red-600'
           : openRental
             ? 'bg-sky-50 text-sky-700'
-            : 'bg-[var(--color-primary-50,#FEF3E2)] text-[var(--color-primary-dark,#B37A0E)]',
+            : 'bg-[var(--color-primary-50)] text-[var(--color-primary-dark)]',
       )}
     >
       {isBreakdown ? 'Breakdown' : openRental ? 'Open Rental' : 'Detailing'}

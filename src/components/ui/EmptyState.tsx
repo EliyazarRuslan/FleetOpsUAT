@@ -8,6 +8,8 @@ interface EmptyStateProps {
   title: string;
   description?: React.ReactNode;
   action?: React.ReactNode;
+  /** Drop the `.card` surface — for use inside a panel that already draws one. */
+  bare?: boolean;
   className?: string;
 }
 
@@ -24,9 +26,9 @@ const DEFAULT_ICON = (
 );
 
 /** Standard empty state — icon, title, description, optional action */
-export default function EmptyState({ icon, tone = 'neutral', title, description, action, className }: EmptyStateProps) {
+export default function EmptyState({ icon, tone = 'neutral', title, description, action, bare = false, className }: EmptyStateProps) {
   return (
-    <div className={cn('card flex flex-col items-center justify-center gap-3 px-6 py-10 text-center', className)}>
+    <div className={cn(!bare && 'card', 'flex flex-col items-center justify-center gap-3 px-6 py-10 text-center', className)}>
       <div className={cn('flex size-12 items-center justify-center rounded-full', TONE_ICON_BG[tone])}>
         {icon ?? DEFAULT_ICON}
       </div>

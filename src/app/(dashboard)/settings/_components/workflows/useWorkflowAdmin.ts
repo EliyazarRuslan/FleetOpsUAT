@@ -53,19 +53,11 @@ export interface WorkflowGroup {
   memberCount: number;
 }
 
-export interface WorkflowGroupMember {
-  id: number;
-  userId: number;
-  name: string;
-  email: string;
-}
-
 /** Query key factory — keeps cache keys consistent across hooks. */
 export const workflowKeys = {
   processes: ['workflow-admin', 'processes'] as const,
   steps: (processId: number) => ['workflow-admin', 'steps', processId] as const,
   groups: ['workflow-admin', 'groups'] as const,
-  groupMembers: (groupId: number) => ['workflow-admin', 'group-members', groupId] as const,
 };
 
 /** Unwrap an ApiResponse<T> from a fetch Response, throwing on failure. */
@@ -238,51 +230,3 @@ export function useWorkflowGroups() {
   });
 }
 
-export function useGroupMembers(groupId: number | null) {
-  return useQuery<WorkflowGroupMember[]>({
-    queryKey:
-      groupId != null
-        ? workflowKeys.groupMembers(groupId)
-        : ['workflow-admin', 'group-members', 'idle'],
-    queryFn: async () =>
-      unwrap<WorkflowGroupMember[]>(
-        await fetch(`/api/workflow/admin/groups/${groupId}/members`),
-      ),
-    enabled: groupId != null,
-    staleTime: 15_000,
-  });
-}
-
-export function useAddGroupMember(groupId: number) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (userId: number) =>
-      unwrap<WorkflowGroupMember>(
-        await fetch(`/api/workflow/admin/groups/${groupId}/members`, {
-          method: 'POST',
-          headers: JSON_HEADERS,
-          body: JSON.stringify({ userId }),
-        }),
-      ),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workflowKeys.groupMembers(groupId) });
-      queryClient.invalidateQueries({ queryKey: workflowKeys.groups });
-    },
-  });
-}
-
-export function useRemoveGroupMember(groupId: number) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (userId: number) =>
-      unwrap<{ userId: number }>(
-        await fetch(`/api/workflow/admin/groups/${groupId}/members?userId=${userId}`, {
-          method: 'DELETE',
-        }),
-      ),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workflowKeys.groupMembers(groupId) });
-      queryClient.invalidateQueries({ queryKey: workflowKeys.groups });
-    },
-  });
-}

@@ -11,9 +11,18 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
+import { cn } from '@/lib/utils';
 
 /** How long the green "Synced" flash stays visible (ms). */
 const SYNCED_FLASH_MS = 2500;
+
+/** Shared shell for both the amber (offline/queued) and green (synced) bars. */
+const BANNER_CLS =
+  'fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-2 px-4 py-1.5 text-center text-xs font-medium';
+
+/** Inline action inside the banner — sized to stay tappable in the thin bar. */
+const BANNER_ACTION_CLS =
+  'inline-flex min-h-[32px] items-center rounded-full px-2.5 text-[11px] font-semibold disabled:opacity-40';
 
 export default function OfflineBanner() {
   const { online, pending, flush, clear } = useOfflineQueue();
@@ -57,7 +66,7 @@ export default function OfflineBanner() {
       <div
         role="status"
         aria-live="polite"
-        className="fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-2 px-4 py-1.5 text-center text-xs font-medium"
+        className={BANNER_CLS}
         style={{ background: '#FDEBC2', color: '#92400E' }}
       >
         <span
@@ -72,7 +81,7 @@ export default function OfflineBanner() {
               type="button"
               onClick={onRetry}
               disabled={busy || !online}
-              className="rounded-full border border-current px-2 py-0.5 text-[11px] font-semibold disabled:opacity-40"
+              className={cn(BANNER_ACTION_CLS, 'border border-current')}
             >
               {busy ? '…' : 'Retry now'}
             </button>
@@ -80,7 +89,7 @@ export default function OfflineBanner() {
               type="button"
               onClick={onClear}
               disabled={busy}
-              className="rounded-full px-2 py-0.5 text-[11px] font-semibold underline disabled:opacity-40"
+              className={cn(BANNER_ACTION_CLS, 'underline')}
             >
               Clear
             </button>
@@ -95,7 +104,7 @@ export default function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-2 px-4 py-1.5 text-center text-xs font-medium"
+      className={BANNER_CLS}
       style={{ background: '#DCFCE7', color: '#15803D' }}
     >
       <span

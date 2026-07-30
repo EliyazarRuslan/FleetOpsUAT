@@ -41,7 +41,7 @@ export default function MyStatsBar() {
 
   return (
     <div className="flex gap-2 px-4 pt-3">
-      <Stat label="Active" value={fmt(active)} tone="text-[var(--color-primary-dark,#B37A0E)]" />
+      <Stat label="Active" value={fmt(active)} tone="text-[var(--color-primary-dark)]" />
       <Stat label="Completed" value={fmt(completed)} tone="text-emerald-600" />
       <Stat label="Queued" value={String(pending)} tone={pending > 0 ? 'text-amber-600' : 'text-neutral-500'} />
     </div>
