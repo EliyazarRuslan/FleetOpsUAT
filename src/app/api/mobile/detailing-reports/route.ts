@@ -138,13 +138,14 @@ async function insertMobileClaim(args: {
   );
   const perDetailRate = rates['per_detail'] ?? 0;
   const detailsTotal = (args.numDetails ?? 0) * perDetailRate;
-  // The major-job claim ALWAYS adds on top of the base trip allowance. The
-  // base is the manually-entered total when provided, otherwise details × rate.
-  const baseTrip =
+  // Business rule 2026-07-30: the mobile form derives Total Trip Allowance
+  // itself — checked major-job claims REPLACE the per-detail default — and
+  // sends it as the override, which is therefore already the FULL total.
+  // Only the legacy no-override path still composes details × rate + claims.
+  const tripTotal =
     args.tripAllowanceOverride != null
-      ? Number(args.tripAllowanceOverride)
-      : detailsTotal;
-  const tripTotal = Number((baseTrip + majorAmount).toFixed(2));
+      ? Number(Number(args.tripAllowanceOverride).toFixed(2))
+      : Number((detailsTotal + majorAmount).toFixed(2));
 
   await pool
     .request()
@@ -509,6 +510,33 @@ export async function POST(request: NextRequest) {
           majorJobClaim: data.majorJobClaim ?? null,
           tripAllowanceOverride: data.totalTripAllowance ?? null,
         });
+      }
+
+      // Vehicle expenses are per-visit: this visit's rows are now in the
+      // report + mirrored onto the job, so drop them from the saved draft.
+      // Otherwise the next visit on the same job (-02 after -01) prefills the
+      // previous visit's expenses. Best-effort — never fails the submit.
+      try {
+        const draftRow = await pool
+          .request()
+          .input('id', sql.NVarChar(100), data.detailingJobId)
+          .query<{ mobile_draft: string | null }>(
+            'SELECT mobile_draft FROM fc_detailing_jobs WHERE id = @id',
+          );
+        const rawDraft = draftRow.recordset[0]?.mobile_draft;
+        if (rawDraft) {
+          const draft = JSON.parse(rawDraft) as Record<string, unknown>;
+          if ('expensesJson' in draft) {
+            delete draft.expensesJson;
+            await pool
+              .request()
+              .input('id', sql.NVarChar(100), data.detailingJobId)
+              .input('draft', sql.NVarChar(sql.MAX), JSON.stringify(draft))
+              .query('UPDATE fc_detailing_jobs SET mobile_draft = @draft WHERE id = @id');
+          }
+        }
+      } catch (draftErr) {
+        console.error('[detailing-reports] draft expense reset failed:', draftErr);
       }
     }
 

@@ -37,20 +37,24 @@ export default function ClaimAllowanceSection({ form, set, locked }: ClaimAllowa
             </select>
           </div>
 
+          {/* Derived, never typed: $2 per detail by default; any checked
+              major-job claim REPLACES the default with the sum of the
+              checked tiers (business rule 2026-07-30). */}
           <Input
-            label="Total Trip Allowance"
+            label="Total Trip Allowance ($)"
             inputSize="lg"
             type="number"
             inputMode="numeric"
-            min="0"
             value={form.totalTripAllowance}
-            onChange={(e) => set('totalTripAllowance', e.target.value.replace(/[^0-9]/g, ''))}
-            readOnly={locked}
-            placeholder="e.g. 50"
+            readOnly
+            aria-label="Total trip allowance, calculated automatically"
+            title="Calculated automatically — checked major job claims replace the default"
+            hint="Auto-calculated"
           />
         </div>
 
-        {/* Major Job Claim checkboxes */}
+        {/* Major Job Claim checkboxes — checking any tier replaces the default
+            trip allowance with the sum of the checked tiers. */}
         <div>
           <p className="label-th mb-2">Additional Major Job Claim</p>
           <div className="flex gap-6">
