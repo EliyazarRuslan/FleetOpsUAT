@@ -10,6 +10,8 @@ export interface LeaderboardRow {
 export interface LeaderboardProps {
   rows: LeaderboardRow[];
   valueLabel?: string;
+  /** Formats the inline figure. Defaults to the raw number. */
+  valueFormat?: (value: number) => string;
 }
 
 // ── Leaderboard — ranked horizontal bars with proportional fill ───────────
@@ -17,7 +19,7 @@ export interface LeaderboardProps {
 // order supplied (caller controls ranking); the widest row anchors the scale.
 // Optional `sub` renders as a trailing caption and `tone` (any CSS color) tints
 // the fill, defaulting to the charcoal brand bar.
-export default function Leaderboard({ rows, valueLabel }: LeaderboardProps) {
+export default function Leaderboard({ rows, valueLabel, valueFormat }: LeaderboardProps) {
   if (rows.length === 0) {
     return <div className="px-4 py-8 text-center text-xs text-neutral-400">No data</div>;
   }
@@ -33,7 +35,7 @@ export default function Leaderboard({ rows, valueLabel }: LeaderboardProps) {
             <span className="w-28 shrink-0 truncate text-xs font-semibold text-charcoal" title={r.name}>{r.name}</span>
             <div className="relative h-5 flex-1 overflow-hidden rounded-md bg-neutral-100">
               <div className="h-full rounded-md" style={{ width: `${(value / maxValue) * 100}%`, background: r.tone ?? 'rgba(14, 14, 16, 0.8)' }} />
-              <span className="absolute inset-y-0 left-2 flex items-center text-[10px] font-bold text-white mix-blend-difference tabular-nums">{value}</span>
+              <span className="absolute inset-y-0 left-2 flex items-center text-[10px] font-bold text-white mix-blend-difference tabular-nums">{valueFormat ? valueFormat(value) : value}</span>
             </div>
             {r.sub && (
               <span className="w-24 shrink-0 truncate text-right text-[10px] font-medium text-neutral-500" title={r.sub}>{r.sub}</span>

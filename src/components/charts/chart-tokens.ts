@@ -42,11 +42,71 @@ export const CHART = {
 // alpha ramp where `rgba()` requires channel values inline.
 export const CHART_PRIMARY_RGB = '220, 174, 44';
 
+// ── Categorical series palette ────────────────────────────────
+// THE ORDER IS LOAD-BEARING. Slot 0 is the first series, slot 1 the second, and
+// so on. Never cycle it, never re-sort it, never assign by rank: color follows
+// the entity, so a series keeps its slot when a filter changes how many series
+// are on screen and the same entity wears the same hue across every chart in a
+// dashboard.
+//
+// Validated against the cream chart surface (#F5F0EB) with the dataviz
+// six-check validator — lightness band, chroma floor, adjacent-pair CVD
+// separation (worst ΔE 13.0 deutan), normal-vision floor (worst ΔE 24.5) and
+// ≥3:1 contrast all pass. Re-run the validator before changing any value.
+export const CAT_PALETTE = ['#B45309', '#1D4ED8', '#047857', '#7C3AED', '#0891B2', '#BE185D'] as const;
+
+// Past the sixth slot we fold into one neutral bucket rather than inventing a
+// seventh hue (see foldSeries in the reports viz helpers).
+export const CAT_OTHER = CHART.neutral;
+export const CAT_OTHER_LABEL = 'Other';
+
+/**
+ * Shared axis date formatter. Locale and timeZone are pinned so the server (UTC)
+ * and the client render identical labels (SGT).
+ */
+export function formatChartDate(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
+  } catch {
+    return iso;
+  }
+}
+
+/** Palette slot for a series index. Anything past the palette folds to neutral. */
+export function seriesColor(index: number): string {
+  return CAT_PALETTE[index] ?? CAT_OTHER;
+}
+
 export function statusColor(s: string): string {
-  if (s === 'COMPLETED' || s === 'AVAILABLE') return CHART.emerald;
-  if (s === 'PENDING_QC' || s === 'REPLACEMENT_OUT') return CHART.amber;
-  if (s === 'IN_PROGRESS') return CHART.sky;
-  if (s === 'CANCELLED' || s === 'WORKSHOP') return CHART.red;
-  if (s === 'PENDING_CLOSE') return CHART.orange;
+  if (s === 'COMPLETED' || s === 'AVAILABLE' || s === 'APPROVED' || s === 'CLOSED') return CHART.emerald;
+  if (s === 'PENDING_QC' || s === 'REPLACEMENT_OUT' || s === 'PENDING' || s === 'ONGOING') return CHART.amber;
+  if (s === 'IN_PROGRESS' || s === 'OPEN') return CHART.sky;
+  if (s === 'CANCELLED' || s === 'WORKSHOP' || s === 'FAILED' || s === 'REJECTED' || s === 'BREAKDOWN' || s === 'OVERDUE') return CHART.red;
+  if (s === 'PENDING_CLOSE' || s === 'ADDITIONAL_QUOTE') return CHART.orange;
   return CHART.neutral;
+}
+
+// Statuses statusColor() resolves to something other than the neutral fallback.
+// Used to decide whether a set of slice labels is status-ish (semantic mapping)
+// or an entity list (categorical palette).
+const SEMANTIC_STATUSES = new Set([
+  'COMPLETED', 'AVAILABLE', 'APPROVED', 'CLOSED',
+  'PENDING_QC', 'REPLACEMENT_OUT', 'PENDING', 'ONGOING',
+  'IN_PROGRESS', 'OPEN',
+  'CANCELLED', 'WORKSHOP', 'FAILED', 'REJECTED', 'BREAKDOWN', 'OVERDUE',
+  'PENDING_CLOSE', 'ADDITIONAL_QUOTE',
+]);
+
+/**
+ * True when these labels are a status set rather than a list of entities —
+ * status slices carry the reserved semantic colors, entities carry CAT_PALETTE.
+ * Requires every label to look like a status token (SCREAMING_SNAKE) and at
+ * least half of them to be ones statusColor actually maps, so a list of
+ * all-caps vehicle codes doesn't get painted as statuses.
+ */
+export function isStatusSet(labels: readonly string[]): boolean {
+  if (labels.length === 0) return false;
+  if (!labels.every((l) => /^[A-Z][A-Z0-9_]*$/.test(l))) return false;
+  const mapped = labels.filter((l) => SEMANTIC_STATUSES.has(l)).length;
+  return mapped * 2 >= labels.length;
 }

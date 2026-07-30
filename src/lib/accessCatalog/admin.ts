@@ -20,6 +20,11 @@ export const ADMIN_MODULES: AccessModule[] = [
     { key: 'export', label: 'Export' },
   ]},
   { module: 'utilization', label: 'Vehicle Utilization', group: 'admin', navHref: '/utilization', fields: [], actions: []},
+  // Reports has no editable surface — viewing the page and downloading a
+  // workbook are the only two rights.
+  { module: 'reports', label: 'Reports', group: 'admin', navHref: '/reports', fields: [], actions: [
+    { key: 'export', label: 'Download Reports' },
+  ]},
   { module: 'ai-insights', label: 'AI Insights', group: 'admin', navHref: '/ai', fields: [], actions: [
     { key: 'chat', label: 'AI Chat' },
   ]},

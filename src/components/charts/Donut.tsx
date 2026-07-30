@@ -7,14 +7,25 @@ export interface DonutProps {
   items: { label: string; count: number }[];
   colorFn?: (label: string) => string;
   centerLabel?: string;
+  /** Formats the legend and centre figures. Defaults to the raw count. */
+  valueFormat?: (value: number) => string;
+  /** Names the ring for assistive tech. */
+  label?: string;
 }
 
 // ── Donut — proportional ring with hover-isolated legend ──────────────────
 // Extracted verbatim from analytics/page.tsx, generalized: pluggable color
 // function (defaults to shared statusColor) and configurable center caption.
-export default function Donut({ items, colorFn = statusColor, centerLabel = 'TOTAL' }: DonutProps) {
+export default function Donut({
+  items,
+  colorFn = statusColor,
+  centerLabel = 'TOTAL',
+  valueFormat,
+  label = 'Jobs by status',
+}: DonutProps) {
   const [hover, setHover] = useState<number | null>(null);
   const total = items.reduce((s, i) => s + i.count, 0);
+  const readValue = (value: number) => (valueFormat ? valueFormat(value) : String(value));
   if (total === 0) return <div className="flex h-[180px] items-center justify-center text-xs text-neutral-400">No data</div>;
 
   const R = 70, r = 42, CX = 90, CY = 90;
@@ -43,7 +54,7 @@ export default function Donut({ items, colorFn = statusColor, centerLabel = 'TOT
 
   return (
     <div className="flex gap-5 items-center">
-      <svg viewBox="0 0 180 180" width={180} height={180} role="img" aria-label="Jobs by status">
+      <svg viewBox="0 0 180 180" width={180} height={180} role="img" aria-label={`${label}, total ${readValue(total)}`}>
         {arcs.map((a, i) => (
           <path key={a.label} d={a.d} fill={a.color} opacity={hover === null || hover === i ? 1 : 0.35}
             onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}
@@ -51,7 +62,7 @@ export default function Donut({ items, colorFn = statusColor, centerLabel = 'TOT
         ))}
         {/* Center label */}
         <text x={CX} y={CY - 4} fontSize={22} fontWeight={700} textAnchor="middle" fill={CHART.charcoal}>
-          {hover === null ? total : arcs[hover].count}
+          {hover === null ? readValue(total) : readValue(arcs[hover].count)}
         </text>
         <text x={CX} y={CY + 14} fontSize={CHART_TEXT_MIN} fontWeight={600} textAnchor="middle" fill={CHART.text} letterSpacing={1.4}>
           {hover === null ? centerLabel : `${arcs[hover].pct}%`}
@@ -66,7 +77,7 @@ export default function Donut({ items, colorFn = statusColor, centerLabel = 'TOT
               <span className="size-2.5 rounded-full shrink-0" style={{ background: a.color }} />
               <span className="truncate font-medium text-charcoal">{a.label.replace(/_/g, ' ')}</span>
             </span>
-            <span className="text-neutral-500 tabular-nums">{a.count} <span className="text-neutral-300">· {a.pct}%</span></span>
+            <span className="shrink-0 text-neutral-500 tabular-nums">{readValue(a.count)} <span className="text-neutral-300">· {a.pct}%</span></span>
           </li>
         ))}
       </ul>

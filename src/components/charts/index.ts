@@ -21,6 +21,9 @@ export type { AreaTrendProps, AreaTrendSeries, AreaTrendKey } from './AreaTrend'
 export { default as GroupedBar } from './GroupedBar';
 export type { GroupedBarProps, GroupedBarSeries } from './GroupedBar';
 
+export { default as ColumnChart } from './ColumnChart';
+export type { ColumnChartProps, ColumnDatum, ColumnSeries } from './ColumnChart';
+
 export { default as Leaderboard } from './Leaderboard';
 export type { LeaderboardProps, LeaderboardRow } from './Leaderboard';
 
@@ -28,4 +31,7 @@ export { default as StatTile } from './StatTile';
 export type { StatTileProps } from './StatTile';
 
 // Re-export shared tokens + helpers.
-export { CHART, CHART_LAYOUT, CHART_TEXT_MIN, CHART_PRIMARY_RGB, statusColor } from './chart-tokens';
+export {
+  CHART, CHART_LAYOUT, CHART_TEXT_MIN, CHART_PRIMARY_RGB, statusColor,
+  CAT_PALETTE, CAT_OTHER, CAT_OTHER_LABEL, seriesColor, isStatusSet, formatChartDate,
+} from './chart-tokens';
