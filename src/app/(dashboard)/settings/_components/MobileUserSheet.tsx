@@ -2,7 +2,7 @@ import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { type UserRow } from '../_lib/types';
-import { PinIndicator, RoleBadges } from './userDisplay';
+import { RoleBadges } from './userDisplay';
 import { displayName, userRoles, formatLastLogin } from './userDisplay.helpers';
 
 interface MobileUserSheetProps {
@@ -10,18 +10,16 @@ interface MobileUserSheetProps {
   onClose: () => void;
   currentUserId?: number;
   onEdit: (u: UserRow) => void;
-  onSetPin: (u: UserRow) => void;
   onResetPassword: (u: UserRow) => void;
   onChangeStatus: (u: UserRow) => void;
 }
 
-/** Mobile action sheet — quick access to edit / PIN / password / status. */
+/** Mobile action sheet — quick access to edit / password / status. */
 export default function MobileUserSheet({
   target,
   onClose,
   currentUserId,
   onEdit,
-  onSetPin,
   onResetPassword,
   onChangeStatus,
 }: MobileUserSheetProps) {
@@ -47,18 +45,12 @@ export default function MobileUserSheet({
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
               <RoleBadges roles={userRoles(target)} />
               <StatusBadge tone={target.status === 'active' ? 'success' : 'neutral'} size="sm" className="capitalize">{target.status}</StatusBadge>
-              {target.has_pin && (
-                <span className="inline-flex items-center gap-1 text-xs text-neutral-500">
-                  <PinIndicator /> PIN set
-                </span>
-              )}
             </div>
             {target.phone && <p className="text-xs text-neutral-500 pt-1">Contact: {target.phone}</p>}
           </div>
 
           <div className="space-y-2">
             <Button variant="primary" className="w-full" onClick={() => onEdit(target)}>Edit Details</Button>
-            <Button variant="outline" className="w-full" onClick={() => onSetPin(target)}>Set Check-in PIN</Button>
             <Button variant="outline" className="w-full" onClick={() => onResetPassword(target)}>Reset Password</Button>
             <button
               type="button"
