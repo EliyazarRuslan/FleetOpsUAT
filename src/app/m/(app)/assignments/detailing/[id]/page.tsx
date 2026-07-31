@@ -221,6 +221,10 @@ export default function DetailingFormPage() {
   const [scopeCompleted, setScopeCompleted] = useState(false);
   // Submit landed as a scope-only completion (job stays open for other CCRs).
   const [scopeSubmitted, setScopeSubmitted] = useState(false);
+  // The server refused a write because this job is finished for us (409).
+  // Covers what the card can't tell us — e.g. reopening a job whose report we
+  // already filed on an earlier visit to the page.
+  const [serverLocked, setServerLocked] = useState(false);
 
   // ── Per-visit photos ──────────────────────────────────────────────────────
   // Current visit = first outstanding pair assigned to me. Its photos are
@@ -243,13 +247,30 @@ export default function DetailingFormPage() {
   // Photos are mandatory per visit — picked now or already saved on the visit.
   const photoRequirementMet = photos.length > 0 || currentVisitSaved.length > 0;
 
+  // The single lock: this CCR/SRT is finished here, so the form is read-only.
+  // Two shapes, both reported by the assignment card — the whole job is
+  // COMPLETED, or every workshop visit assigned to THIS CCR is done while the
+  // job stays open for the others. Getting back in is a CCE-approved reopen,
+  // never a mobile edit. The server enforces the same rule (409) so an
+  // offline write queued mid-job can't land after completion.
+  //
+  // READY_RETURN is carved out of the scope half (not the COMPLETED half):
+  // on the collect-back leg the CCR still owes the report, so their earlier
+  // visits being done must not take Submit Job away — until they file it.
+  // Mirrors the server rule in deriveDetailingLock.
+  const jobLockedForMe =
+    isCompleted ||
+    scopeSubmitted ||
+    serverLocked ||
+    (scopeCompleted && !isReadyReturn);
+
   // Not started = Start Job is the pending action. Per-VISIT when the caller
   // has an outstanding workshop pair (each -01/-02 visit gets its own Start);
   // job-level attendedBy gate for legacy jobs without pairs. A READY_RETURN
   // job is exempt — the CCE flagged it past working state (Submit must stay
   // reachable even when no CCR ever pressed Start on it).
   const notStarted =
-    !isCompleted &&
+    !jobLockedForMe &&
     !isReadyReturn &&
     (visitStarted != null ? !visitStarted : !attendedBy);
   // Start is gated on the CCE's replacement Yes/No decision — the server
@@ -262,13 +283,13 @@ export default function DetailingFormPage() {
     replacementDecision !== 'NONE' &&
     form.replacementVehicle.trim() === '';
   // Fields lock until Start Job is pressed (photo attachments stay allowed);
-  // completed jobs stay read-only throughout.
-  const fieldsLocked = isCompleted || notStarted;
+  // a finished job stays read-only throughout.
+  const fieldsLocked = jobLockedForMe || notStarted;
 
   // Passive location sharing while the job is actively being worked
-  // (loaded, not completed, and Start pressed → attendedBy set).
+  // (loaded, not finished, and Start pressed → attendedBy set).
   const { active: locationActive, denied: locationDenied } = useLocationStream({
-    enabled: !prefillLoading && !isCompleted && Boolean(attendedBy),
+    enabled: !prefillLoading && !jobLockedForMe && Boolean(attendedBy),
     vehicle: form.vehicleNumber || null,
     jobId: assignmentId,
   });
@@ -704,7 +725,7 @@ export default function DetailingFormPage() {
   // Mid-job save: jobs that can't be completed today — persist the remarks
   // back to fc_detailing_jobs so the Command Center planner reflects them.
   async function handleSave() {
-    if (isCompleted || saving || submitting) return;
+    if (jobLockedForMe || saving || submitting) return;
     setSubmitError('');
     setSaving(true);
     try {
@@ -792,6 +813,9 @@ export default function DetailingFormPage() {
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 2500);
     } catch (err) {
+      // 409 = the job (or our part of it) finished while the form was open.
+      // Lock rather than invite a retry that can never succeed.
+      if (err instanceof MobileApiError && err.status === 409) setServerLocked(true);
       setSubmitError(
         err instanceof MobileApiError ? err.message : 'Save failed. Please try again.',
       );
@@ -802,7 +826,7 @@ export default function DetailingFormPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (isCompleted) return;
+    if (jobLockedForMe) return;
     if (submitting) return;
     if (!validate()) return;
     // Photos mandatory — picked now or already saved on the current visit.
@@ -929,6 +953,9 @@ export default function DetailingFormPage() {
 
       router.replace('/m/assignments');
     } catch (err) {
+      // 409 = already finished here (e.g. the report was filed on an earlier
+      // visit to this page). Lock instead of offering another attempt.
+      if (err instanceof MobileApiError && err.status === 409) setServerLocked(true);
       setSubmitError(
         err instanceof MobileApiError
           ? err.message
@@ -1037,7 +1064,10 @@ export default function DetailingFormPage() {
 
           {/* Replacement-vehicle custody actions — shown when a replacement is
               assigned, or while one is still out with the driver (so Returned
-              HQ stays reachable even after a rejection clears the plate). */}
+              HQ stays reachable even after a rejection clears the plate).
+              Deliberately gated on whole-job completion, NOT the form lock: a
+              CCR whose scope is done can still be holding the loan vehicle,
+              and the custody trail has to record the physical hand-off. */}
           {(replacementDecision !== 'NONE' || replacementCustody === 'OUT') &&
             (form.replacementVehicle.trim() !== '' || replacementCustody === 'OUT') && (
             <ReplacementActionsSection
@@ -1078,7 +1108,7 @@ export default function DetailingFormPage() {
             savedPhotoUrls={currentVisitSaved}
             photos={photos}
             onPhotosChange={setPhotos}
-            isCompleted={isCompleted}
+            locked={jobLockedForMe}
             submitting={submitting}
             saving={saving}
           />
@@ -1105,6 +1135,7 @@ export default function DetailingFormPage() {
         scopeCompleting={scopeCompleting}
         scopeCompleted={scopeCompleted}
         onScopeCompleted={handleScopeCompleted}
+        scopeLocked={jobLockedForMe && !isCompleted}
         isReadyReturn={isReadyReturn}
         anyPairOutstanding={anyPairOutstanding}
         notStarted={notStarted}

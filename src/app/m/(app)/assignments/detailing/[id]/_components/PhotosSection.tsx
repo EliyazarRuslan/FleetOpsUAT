@@ -18,7 +18,9 @@ interface PhotosSectionProps {
   savedPhotoUrls: string[];
   photos: PickedPhoto[];
   onPhotosChange: (photos: PickedPhoto[]) => void;
-  isCompleted: boolean;
+  /** This CCR is finished here (job completed, or their own visits all done)
+   *  — the picker goes away; already-captured photos stay viewable. */
+  locked: boolean;
   submitting: boolean;
   saving: boolean;
 }
@@ -28,16 +30,16 @@ export default function PhotosSection({
   savedPhotoUrls,
   photos,
   onPhotosChange,
-  isCompleted,
+  locked,
   submitting,
   saving,
 }: PhotosSectionProps) {
-  const requiredUnmet = !isCompleted && savedPhotoUrls.length === 0 && photos.length === 0;
+  const requiredUnmet = !locked && savedPhotoUrls.length === 0 && photos.length === 0;
   return (
     <CollapsibleSection
       title="Photos"
       badge={
-        !isCompleted ? (
+        !locked ? (
           <span
             className={`rounded-sm px-1 text-[10px] font-bold ${
               requiredUnmet ? 'text-red-600' : 'text-emerald-600'
@@ -68,7 +70,7 @@ export default function PhotosSection({
         </div>
       )}
 
-      {!isCompleted && (
+      {!locked && (
         <>
           <MobilePhotoPicker
             label="Detailing Photos"
@@ -83,7 +85,7 @@ export default function PhotosSection({
           )}
         </>
       )}
-      {isCompleted && savedPhotoUrls.length === 0 && previousVisits.length === 0 && (
+      {locked && savedPhotoUrls.length === 0 && previousVisits.length === 0 && (
         <p className="text-sm text-neutral-500">No photos attached.</p>
       )}
     </CollapsibleSection>

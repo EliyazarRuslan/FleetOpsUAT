@@ -11,7 +11,22 @@ interface ClaimAllowanceSectionProps {
   locked: boolean;
 }
 
+/** The three claim tiers, in display order. At most one may be selected. */
+const MAJOR_CLAIM_TIERS = [
+  { key: 'claim12' as const, label: '$12' },
+  { key: 'claim25' as const, label: '$25' },
+  { key: 'claim40' as const, label: '$40' },
+];
+
+type MajorClaimKey = (typeof MAJOR_CLAIM_TIERS)[number]['key'];
+
 export default function ClaimAllowanceSection({ form, set, locked }: ClaimAllowanceSectionProps) {
+  /** Select one tier (or none) — the others are always cleared, so the trip
+   *  allowance can never sum two tiers. */
+  const selectTier = (picked: MajorClaimKey | null): void => {
+    for (const { key } of MAJOR_CLAIM_TIERS) set(key, key === picked);
+  };
+
   return (
     <>
       <CollapsibleSection title="Claim / Allowance">
@@ -53,16 +68,13 @@ export default function ClaimAllowanceSection({ form, set, locked }: ClaimAllowa
           />
         </div>
 
-        {/* Major Job Claim checkboxes — checking any tier replaces the default
-            trip allowance with the sum of the checked tiers. */}
-        <div>
-          <p className="label-th mb-2">Additional Major Job Claim</p>
+        {/* Major Job Claim — ONE tier at most. Picking a tier replaces the
+            default trip allowance with that amount; picking another switches,
+            and tapping the selected one clears back to the per-detail default. */}
+        <fieldset disabled={locked} className="border-0 p-0 m-0">
+          <legend className="label-th mb-2">Additional Major Job Claim</legend>
           <div className="flex gap-6">
-            {[
-              { key: 'claim12' as const, label: '$12' },
-              { key: 'claim25' as const, label: '$25' },
-              { key: 'claim40' as const, label: '$40' },
-            ].map(({ key, label }) => (
+            {MAJOR_CLAIM_TIERS.map(({ key, label }) => (
               <label
                 key={key}
                 className={cn(
@@ -71,12 +83,16 @@ export default function ClaimAllowanceSection({ form, set, locked }: ClaimAllowa
                 )}
               >
                 <input
-                  type="checkbox"
+                  type="radio"
+                  name="majorJobClaim"
                   checked={form[key]}
-                  onChange={(e) => set(key, e.target.checked)}
+                  // Radios don't fire onChange when re-selecting the active
+                  // option, so the clear-by-tapping-again path lives in onClick.
+                  onClick={() => selectTier(form[key] ? null : key)}
+                  onChange={() => {}}
                   disabled={locked}
                   className={cn(
-                    'size-5 rounded border-neutral-300 text-[var(--color-primary)]',
+                    'size-5 border-neutral-300 text-[var(--color-primary)]',
                     'focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-1',
                   )}
                 />
@@ -84,7 +100,10 @@ export default function ClaimAllowanceSection({ form, set, locked }: ClaimAllowa
               </label>
             ))}
           </div>
-        </div>
+          <p className="mt-1.5 text-[11px] text-neutral-400">
+            Pick one tier. Tap it again to clear.
+          </p>
+        </fieldset>
       </div>
     </CollapsibleSection>
     </>

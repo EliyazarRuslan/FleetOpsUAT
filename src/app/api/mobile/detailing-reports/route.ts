@@ -6,6 +6,7 @@ import { getPool, sql } from '@/lib/db';
 import { appendVisitPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
 import { accrueIncentiveForJob } from '@/server/incentives';
+import { getDetailingLock } from '@/server/mobile/completionLock';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
@@ -286,6 +287,20 @@ export async function POST(request: NextRequest) {
           success: true,
           data: { id: existing.id, deduped: true, jobCompleted, scopeCompleted: !jobCompleted },
         });
+      }
+    }
+
+    // Not a replay (the dedupe above already returned) — so this is a fresh
+    // submit, and a finished job must not take one. Deliberately AFTER the
+    // dedupe check: a queued offline retry carrying an already-accepted
+    // clientReportId still gets its original success.
+    if (data.detailingJobId) {
+      const lock = await getDetailingLock(data.detailingJobId, mobileUser);
+      if (lock !== 'NOT_FOUND' && lock.locked) {
+        return NextResponse.json(
+          { success: false, error: lock.reason, code: 'JOB_COMPLETED' },
+          { status: 409 },
+        );
       }
     }
 

@@ -177,6 +177,26 @@ export async function POST(
       }
     }
 
+    // Not a replay (the dedupe above already returned) — so a report this user
+    // filed earlier on the same case means their job here is done and the form
+    // is closed to them. 409 rather than a silent duplicate; the offline
+    // replayer drops a 409'd item instead of retrying it forever.
+    const alreadyFiled = await db.breakdownReport.findFirst({
+      where: { breakdownCaseId: caseId, mobileUserId: user.id },
+      select: { id: true },
+    });
+    if (alreadyFiled) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'You have already submitted a report for this job. Ask the CCE to reopen it before making any changes.',
+          code: 'REPORT_ALREADY_SUBMITTED',
+        },
+        { status: 409 },
+      );
+    }
+
     const report = await db.breakdownReport.create({
       data: {
         breakdownCaseId: caseId,
