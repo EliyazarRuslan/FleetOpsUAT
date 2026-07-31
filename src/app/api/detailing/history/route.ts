@@ -24,8 +24,8 @@ const CREATED = 'JOB_CREATED';
  * GET /api/detailing/history?id=<jobId>
  * Full per-job history for the History modal: the job's creation, reasoned
  * actions (fc_detailing_job_actions), field/status updates (fc_audit_log) and
- * schedule moves (fc_detailing_job_moves), merged oldest-first so the modal
- * reads top→bottom with the newest entry at the bottom.
+ * schedule moves (fc_detailing_job_moves), merged newest-first so the modal
+ * opens on the latest activity and pages back through the job's life.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -115,18 +115,21 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Oldest first; the creation entry wins any tie so it always heads the list.
+    // Newest first — the modal opens on the latest activity. The creation
+    // entry loses any tie so it stays at the very end of the list.
     events.sort((a, b) => {
-      const delta = new Date(a.at).getTime() - new Date(b.at).getTime();
+      const delta = new Date(b.at).getTime() - new Date(a.at).getTime();
       if (delta !== 0) return delta;
-      if (a.kind === CREATED) return -1;
-      if (b.kind === CREATED) return 1;
+      if (a.kind === CREATED) return 1;
+      if (b.kind === CREATED) return -1;
       return 0;
     });
 
-    // Cap the payload from the top, keeping the creation entry and the newest
-    // activity — the two ends users actually read.
-    const data = events.length > 300 ? [events[0], ...events.slice(-299)] : events;
+    // Cap the payload, keeping the newest activity and the creation entry —
+    // the two ends users actually read.
+    const data = events.length > 300
+      ? [...events.slice(0, 299), events[events.length - 1]]
+      : events;
 
     return NextResponse.json({ success: true, data });
   } catch (err) {

@@ -52,7 +52,7 @@ beforeEach(() => {
 });
 
 describe('GET /api/detailing/history — chronological order', () => {
-  it('returns oldest first, newest last', async () => {
+  it('returns newest first, oldest last', async () => {
     m.getReadPool.mockResolvedValue(makePool({
       actions: [
         { action: 'MARKED_FAILED', reason: 'no access', detail: null, actor_name: 'Ann', created_at: '2026-07-20T10:00:00Z' },
@@ -68,11 +68,11 @@ describe('GET /api/detailing/history — chronological order', () => {
 
     const list = await events(await GET(req()));
     const times = list.map((e) => new Date(e.at).getTime());
-    expect(times).toEqual([...times].sort((a, b) => a - b));
-    expect(list.at(-1)?.kind).toBe('STATUS');
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    expect(list[0]?.kind).toBe('STATUS');
   });
 
-  it('heads the list with "Job created by <name>" from the JOB_CREATED row', async () => {
+  it('tails the list with "Job created by <name>" from the JOB_CREATED row', async () => {
     m.getReadPool.mockResolvedValue(makePool({
       actions: [
         { action: 'JOB_CREATED', reason: 'Job created', detail: '0930 · 2026-07-18', actor_name: 'Cara Lim', created_at: '2026-07-18T02:00:00Z' },
@@ -82,9 +82,9 @@ describe('GET /api/detailing/history — chronological order', () => {
     }));
 
     const list = await events(await GET(req()));
-    expect(list[0].label).toBe('Job created by Cara Lim');
+    expect(list.at(-1)?.label).toBe('Job created by Cara Lim');
     // The creation reason is a channel stamp, never surfaced as "Reason: …".
-    expect(list[0].detail).toBe('0930 · 2026-07-18');
+    expect(list.at(-1)?.detail).toBe('0930 · 2026-07-18');
     expect(list.filter((e) => e.kind === 'JOB_CREATED')).toHaveLength(1);
   });
 
@@ -97,7 +97,7 @@ describe('GET /api/detailing/history — chronological order', () => {
     }));
 
     const list = await events(await GET(req()));
-    expect(list[0]).toMatchObject({ kind: 'JOB_CREATED', label: 'Job created', actor: null });
+    expect(list.at(-1)).toMatchObject({ kind: 'JOB_CREATED', label: 'Job created', actor: null });
     expect(list).toHaveLength(2);
   });
 
@@ -106,7 +106,7 @@ describe('GET /api/detailing/history — chronological order', () => {
     expect(await events(await GET(req()))).toEqual([]);
   });
 
-  it('pins the creation entry ahead of same-second activity', async () => {
+  it('pins the creation entry behind same-second activity', async () => {
     m.getReadPool.mockResolvedValue(makePool({
       actions: [
         { action: 'JOB_CREATED', reason: 'Job created', detail: null, actor_name: 'Cara', created_at: '2026-07-18T02:00:00Z' },
@@ -118,7 +118,7 @@ describe('GET /api/detailing/history — chronological order', () => {
     }));
 
     const list = await events(await GET(req()));
-    expect(list[0].kind).toBe('JOB_CREATED');
+    expect(list.at(-1)?.kind).toBe('JOB_CREATED');
   });
 
   it('rejects a missing id', async () => {

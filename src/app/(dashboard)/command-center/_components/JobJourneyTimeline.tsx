@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 interface JourneyEvent {
@@ -18,6 +19,7 @@ const KIND_DOT: Record<string, string> = {
   ATTENDED: 'bg-emerald-500',
   READY_RETURN: 'bg-[var(--color-primary)]',
   COMPLETED: 'bg-emerald-600',
+  EDITED: 'bg-violet-500',
 };
 
 function fmtAt(iso: string | null): string {
@@ -29,12 +31,17 @@ function fmtAt(iso: string | null): string {
   }
 }
 
+/** Entries per page — the panel stays a fixed height instead of scrolling. */
+const PAGE_SIZE = 5;
+
 /**
  * Job Journey — vertical timeline of everything that happened to a job:
- * created → scheduled → carried forward (with dates) → attended → returned.
+ * returned ← attended ← edits ← carried forward ← created, newest first,
+ * paged so a long-running job doesn't turn the card into a scroll well.
  * Fetched lazily when the expanded card renders it.
  */
 export default function JobJourneyTimeline({ jobId }: { jobId: string }) {
+  const [page, setPage] = useState(0);
   const { data, isLoading } = useQuery<{ success: boolean; data?: { events: JourneyEvent[] } }>({
     queryKey: ['job-journey', jobId],
     queryFn: async () => {
@@ -50,21 +57,66 @@ export default function JobJourneyTimeline({ jobId }: { jobId: string }) {
   if (isLoading) return <p className="text-xs text-neutral-400">Loading journey…</p>;
   if (events.length === 0) return <p className="text-xs text-neutral-400">No history yet.</p>;
 
+  const pageCount = Math.ceil(events.length / PAGE_SIZE);
+  // A refetch can shrink the list under the current page — clamp rather than
+  // render an empty page.
+  const current = Math.min(page, pageCount - 1);
+  const start = current * PAGE_SIZE;
+  const visible = events.slice(start, start + PAGE_SIZE);
+
   return (
-    <ol className="relative ml-1.5 space-y-3 border-l border-neutral-200 pl-4">
-      {events.map((e) => (
-        <li key={`${e.kind}-${e.at ?? 'na'}-${e.label}`} className="relative">
-          <span
-            className={`absolute -left-[21px] top-1 size-2.5 rounded-full ring-2 ring-white ${KIND_DOT[e.kind] ?? 'bg-neutral-300'}`}
-            aria-hidden
-          />
-          <p className="text-xs font-semibold leading-snug text-charcoal">{e.label}</p>
+    <div>
+      <ol className="relative ml-1.5 space-y-3 border-l border-neutral-200 pl-4">
+        {visible.map((e) => (
+          <li key={`${e.kind}-${e.at ?? 'na'}-${e.label}`} className="relative">
+            <span
+              className={`absolute -left-[21px] top-1 size-2.5 rounded-full ring-2 ring-white ${KIND_DOT[e.kind] ?? 'bg-neutral-300'}`}
+              aria-hidden
+            />
+            <p className="text-xs font-semibold leading-snug text-charcoal">{e.label}</p>
+            <p className="text-[11px] text-neutral-400">
+              {fmtAt(e.at)}
+              {e.detail ? ` · ${e.detail}` : ''}
+            </p>
+          </li>
+        ))}
+      </ol>
+
+      {pageCount > 1 && (
+        <div className="mt-3 flex items-center justify-between gap-3 border-t border-neutral-100 pt-2">
           <p className="text-[11px] text-neutral-400">
-            {fmtAt(e.at)}
-            {e.detail ? ` · ${e.detail}` : ''}
+            {start + 1}–{start + visible.length} of {events.length} · newest first
           </p>
-        </li>
-      ))}
-    </ol>
+          <div className="flex items-center gap-1">
+            <PagerButton
+              label="Newer"
+              disabled={current === 0}
+              onClick={() => setPage(current - 1)}
+            />
+            <span className="px-1 text-[11px] font-semibold tabular-nums text-neutral-500">
+              {current + 1}/{pageCount}
+            </span>
+            <PagerButton
+              label="Older"
+              disabled={current >= pageCount - 1}
+              onClick={() => setPage(current + 1)}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PagerButton({ label, disabled, onClick }: { label: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="interactive rounded-md border border-neutral-200 px-2 py-1 text-[11px] font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-neutral-200 disabled:hover:text-neutral-600"
+    >
+      {label}
+    </button>
   );
 }
