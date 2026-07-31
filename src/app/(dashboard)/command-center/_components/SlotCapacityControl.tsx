@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import CapacityBar from '@/components/command-center/CapacityBar';
@@ -13,6 +14,9 @@ import {
 
 const MIN_CAPACITY = 1;
 const MAX_CAPACITY = 30;
+/** Popover box, in px — used to clamp it inside the viewport. */
+const POPOVER_W = 224;
+const VIEWPORT_MARGIN = 8;
 
 interface SlotCapacityControlProps {
   slotKey: string;
@@ -35,20 +39,50 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(max ?? MIN_CAPACITY);
   const [saving, setSaving] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
+  // The slot header clips its children, so the popover is portaled to <body>
+  // and positioned against the trigger's viewport rect instead of nesting.
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [mounted, setMounted] = useState(false);
+  const popRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR-safe portal gate, set once on mount
+  useEffect(() => { setMounted(true); }, []); // react-doctor-disable-line react-doctor/rendering-hydration-no-flicker react-doctor/no-initialize-state -- server renders no popover; the flag flips after hydration so createPortal only runs client-side
+
+  useLayoutEffect(() => {
+    if (!open || !triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    // Right-align under the trigger, then clamp inside the viewport so the
+    // Save button can never sit off-screen.
+    const left = Math.min(
+      Math.max(VIEWPORT_MARGIN, rect.right - POPOVER_W),
+      window.innerWidth - POPOVER_W - VIEWPORT_MARGIN,
+    );
+    setPos({ top: rect.bottom + 8, left });
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
     const onClick = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (popRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); }
     };
+    // A scroll or resize moves the trigger out from under the popover.
+    const close = () => setOpen(false);
     document.addEventListener('mousedown', onClick);
     document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('mousedown', onClick); document.removeEventListener('keydown', onKey); };
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('mousedown', onClick);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
   }, [open]);
 
   if (max == null || !canManage) return <CapacityBar count={count} max={max} />;
@@ -82,7 +116,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
   };
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div className="relative">
       <button
         ref={triggerRef}
         type="button"
@@ -99,14 +133,17 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
         </svg>
       </button>
 
-      {open && (
+      {open && mounted && pos && createPortal(
         // Native <dialog> rendered NON-modally (`open`, not showModal()) so it
-        // stays anchored under its trigger; Escape + outside-click +
-        // focus-return are handled above.
+        // keeps the trigger's context; portaled to <body> with a clamped fixed
+        // position because the slot header clips overflow. Escape +
+        // outside-click + focus-return are handled above.
         <dialog
+          ref={popRef}
           open
           aria-label={`${slotLabel} capacity`}
-          className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-[var(--color-warm-border)] bg-white p-3 text-left text-charcoal shadow-xl animate-fade-in"
+          style={{ position: 'fixed', top: pos.top, left: pos.left, width: POPOVER_W }}
+          className="z-[70] m-0 rounded-xl border border-[var(--color-warm-border)] bg-white p-3 text-left text-charcoal shadow-xl animate-fade-in"
         >
           <p className="text-[11px] font-bold uppercase tracking-label text-neutral-500">Jobs per {slotLabel}</p>
           <div className="mt-2 flex items-center justify-between gap-2">
@@ -153,7 +190,8 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
             </button>
           </div>
           <p className="mt-2 text-[11px] text-neutral-400">Allowed {MIN_CAPACITY}–{MAX_CAPACITY}. Applies to every day&apos;s board.</p>
-        </dialog>
+        </dialog>,
+        document.body,
       )}
     </div>
   );
