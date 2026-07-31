@@ -21,6 +21,8 @@ interface ReplacementEvent {
   reason: string | null;
   /** The previous cover this hop took over from (swap), if any. */
   replacedVehicle: string | null;
+  /** Breakdown case that caused this hop, when the assign came from one. */
+  breakdownCaseId: string | null;
   source: string | null;
   releasedStatus: string | null;
   assignedAt: string | null;
@@ -98,6 +100,7 @@ export async function GET(request: NextRequest) {
         e.covering_vehicle AS pool_vehicle,
         e.replaced_vehicle,
         e.reason,
+        e.breakdown_case_id,
         e.source,
         e.assigned_at,
         e.assigned_by,
@@ -132,6 +135,7 @@ export async function GET(request: NextRequest) {
       pool_vehicle: string | null;
       replaced_vehicle: string | null;
       reason: string | null;
+      breakdown_case_id: string | null;
       source: string | null;
       assigned_at: Date | string | null;
       assigned_by: string | null;
@@ -156,6 +160,7 @@ export async function GET(request: NextRequest) {
         poolStatus: r.pool_status,
         reason: r.reason,
         replacedVehicle: r.replaced_vehicle,
+        breakdownCaseId: r.breakdown_case_id,
         source: r.source,
         releasedStatus: r.released_status,
         assignedAt: toIso(r.assigned_at),

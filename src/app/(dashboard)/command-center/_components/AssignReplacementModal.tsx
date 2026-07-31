@@ -5,6 +5,12 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import Spinner from '@/components/ui/spinner';
+import {
+  REASON_NOTE_MAX,
+  REPLACEMENT_REASON_CODES,
+  REPLACEMENT_REASON_LABELS,
+  type ReplacementReasonCode,
+} from '@/lib/replacementReasons';
 
 interface PoolVehicle {
   id: string;
@@ -65,6 +71,11 @@ interface Props {
   /** Exact detailing job the assign was launched from — pins the Command
    *  Center sync to that job (a vehicle can hold several open jobs). */
   detailingJobId?: string | null;
+  /** Breakdown case this assign was launched from — stamped on the chain hop
+   *  and defaults the reason to Breakdown. */
+  breakdownCaseId?: string | null;
+  /** Reason the surrounding screen already knows; the CCE can still change it. */
+  defaultReason?: ReplacementReasonCode;
   onClose: () => void;
   /** Called with the assigned plate (plus model/location when known) after a
    *  successful assign (e.g. the SRT form / Create Job form fill their fields). */
@@ -95,17 +106,13 @@ function ModalHeader({ chain, sourceVehicleNumber }: { chain: ChainInfo | undefi
   );
 }
 
-/** Takeover banner + swap controls shown when the target already has an active cover. */
+/** Takeover banner + released-status control shown when the target already has an active cover. */
 function SwapBanner({
   chain,
-  swapReason,
-  onSwapReason,
   releasedStatus,
   onReleasedStatus,
 }: {
   chain: ChainInfo;
-  swapReason: string;
-  onSwapReason: (v: string) => void;
   releasedStatus: string;
   onReleasedStatus: (v: string) => void;
 }) {
@@ -119,35 +126,90 @@ function SwapBanner({
           <p className="text-xs font-semibold text-amber-800">
             {chain.activeCover} currently covers {chain.root} — assigning a new vehicle releases it automatically.
           </p>
-          <div className="mt-2 flex flex-wrap gap-3">
-            <label className="flex items-center gap-1.5 text-xs text-amber-800">
-              Reason
-              <select
-                value={swapReason}
-                onChange={(e) => onSwapReason(e.target.value)}
-                className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
-              >
-                <option value="BREAKDOWN">Breakdown</option>
-                <option value="ACCIDENT">Accident</option>
-                <option value="SWAP">Customer swap</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </label>
-            <label className="flex items-center gap-1.5 text-xs text-amber-800">
-              {chain.activeCover} goes to
-              <select
-                value={releasedStatus}
-                onChange={(e) => onReleasedStatus(e.target.value)}
-                className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
-              >
-                <option value="Workshop">Workshop</option>
-                <option value="Available">Available</option>
-                <option value="Pending QC">Pending QC</option>
-              </select>
-            </label>
-          </div>
+          <label className="mt-2 flex items-center gap-1.5 text-xs text-amber-800">
+            {chain.activeCover} goes to
+            <select
+              value={releasedStatus}
+              onChange={(e) => onReleasedStatus(e.target.value)}
+              className="h-7 rounded-md border border-amber-200 bg-white px-2 text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+            >
+              <option value="Workshop">Workshop</option>
+              <option value="Available">Available</option>
+              <option value="Pending QC">Pending QC</option>
+            </select>
+          </label>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Why this hop is happening. Captured on EVERY assignment, not just swaps —
+ * the reason is what makes a chain readable months later. Free text is only
+ * collected (and only stored) for Other.
+ */
+function ReasonPicker({
+  reasonCode,
+  onReasonCode,
+  reasonNote,
+  onReasonNote,
+  noteMissing,
+  breakdownCaseId,
+}: {
+  reasonCode: ReplacementReasonCode;
+  onReasonCode: (v: ReplacementReasonCode) => void;
+  reasonNote: string;
+  onReasonNote: (v: string) => void;
+  noteMissing: boolean;
+  breakdownCaseId?: string | null;
+}) {
+  return (
+    <div className="border-b border-neutral-200 bg-white px-5 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <label htmlFor="assign-reason-code" className="text-[11px] font-bold uppercase tracking-label text-neutral-500">
+          Reason for replacement
+        </label>
+        <select
+          id="assign-reason-code"
+          value={reasonCode}
+          onChange={(e) => onReasonCode(e.target.value as ReplacementReasonCode)}
+          className="h-7 rounded-md border border-neutral-200 bg-white px-2 text-xs font-semibold text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+        >
+          {REPLACEMENT_REASON_CODES.map((code) => (
+            <option key={code} value={code}>{REPLACEMENT_REASON_LABELS[code]}</option>
+          ))}
+        </select>
+        {breakdownCaseId && (
+          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
+            Linked to breakdown case
+          </span>
+        )}
+      </div>
+      {reasonCode === 'OTHER' && (
+        <div className="mt-2">
+          <label htmlFor="assign-reason-note" className="sr-only">Describe the reason</label>
+          <input
+            id="assign-reason-note"
+            type="text"
+            value={reasonNote}
+            maxLength={REASON_NOTE_MAX}
+            onChange={(e) => onReasonNote(e.target.value)}
+            placeholder="Say why — e.g. aircon fault on the cover"
+            aria-invalid={noteMissing}
+            className={`h-8 w-full rounded-lg border bg-white px-2.5 text-xs focus:outline-none focus-visible:ring-2 ${
+              noteMissing
+                ? 'border-[var(--color-danger)] focus-visible:ring-[var(--color-danger)]/40'
+                : 'border-neutral-200 focus-visible:ring-[var(--color-primary)]/40'
+            }`}
+          />
+          {noteMissing && (
+            <p className="mt-1 text-[11px] font-semibold text-[var(--color-danger)]">
+              Describe the reason before assigning.
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -201,12 +263,15 @@ function CandidateList({
   loading,
   error,
   assigning,
+  blockedReason,
   onAssign,
 }: {
   rows: Candidate[];
   loading: boolean;
   error: boolean;
   assigning: boolean;
+  /** Non-null when the form is incomplete — disables Assign and explains why. */
+  blockedReason: string | null;
   onAssign: (row: Candidate) => void;
 }) {
   if (loading) {
@@ -248,8 +313,9 @@ function CandidateList({
           <button
             type="button"
             onClick={() => onAssign(v)}
-            disabled={assigning}
-            className="interactive shrink-0 inline-flex items-center gap-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+            disabled={assigning || blockedReason != null}
+            title={blockedReason ?? undefined}
+            className="interactive shrink-0 inline-flex items-center gap-1 rounded-md bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
           >
             {assigning ? 'Assigning…' : 'Assign'}
           </button>
@@ -259,7 +325,14 @@ function CandidateList({
   );
 }
 
-export default function AssignReplacementModal({ sourceVehicleNumber, detailingJobId, onClose, onAssigned }: Props) {
+export default function AssignReplacementModal({
+  sourceVehicleNumber,
+  detailingJobId,
+  breakdownCaseId,
+  defaultReason,
+  onClose,
+  onAssigned,
+}: Props) {
   useLockBodyScroll();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -309,8 +382,22 @@ export default function AssignReplacementModal({ sourceVehicleNumber, detailingJ
   });
   const chain = coverData?.data;
   const isSwap = Boolean(chain?.activeCover);
-  const [swapReason, setSwapReason] = useState('BREAKDOWN');
+  // A breakdown-case assign is a breakdown by definition; otherwise the caller's
+  // hint wins, falling back to the commonest cause.
+  const [reasonCode, setReasonCode] = useState<ReplacementReasonCode>(
+    breakdownCaseId ? 'BREAKDOWN' : (defaultReason ?? 'BREAKDOWN'),
+  );
+  const [reasonNote, setReasonNote] = useState('');
   const [releasedStatus, setReleasedStatus] = useState('Workshop');
+  // Picking Other without saying why is the one thing the server rejects, so
+  // block it here rather than round-tripping a 400.
+  const noteMissing = reasonCode === 'OTHER' && reasonNote.trim().length === 0;
+
+  const reasonPayload = {
+    reasonCode,
+    ...(reasonCode === 'OTHER' ? { reasonNote: reasonNote.trim() } : {}),
+    ...(breakdownCaseId ? { breakdownCaseId } : {}),
+  };
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: ['replacements'] });
@@ -328,7 +415,8 @@ export default function AssignReplacementModal({ sourceVehicleNumber, detailingJ
           id: poolId,
           replacementFor: sourceVehicleNumber,
           ...(detailingJobId ? { detailingJobId } : {}),
-          ...(isSwap && { swapReason, releasedStatus }),
+          ...reasonPayload,
+          ...(isSwap && { releasedStatus }),
         }),
       });
       if (!res.ok) {
@@ -358,7 +446,8 @@ export default function AssignReplacementModal({ sourceVehicleNumber, detailingJ
           id: availabilityId,
           replacementFor: sourceVehicleNumber,
           ...(detailingJobId ? { detailingJobId } : {}),
-          ...(isSwap && { swapReason, releasedStatus }),
+          ...reasonPayload,
+          ...(isSwap && { releasedStatus }),
         }),
       });
       if (!res.ok) {
@@ -450,12 +539,19 @@ export default function AssignReplacementModal({ sourceVehicleNumber, detailingJ
         {isSwap && chain && (
           <SwapBanner
             chain={chain}
-            swapReason={swapReason}
-            onSwapReason={setSwapReason}
             releasedStatus={releasedStatus}
             onReleasedStatus={setReleasedStatus}
           />
         )}
+
+        <ReasonPicker
+          reasonCode={reasonCode}
+          onReasonCode={setReasonCode}
+          reasonNote={reasonNote}
+          onReasonNote={setReasonNote}
+          noteMissing={noteMissing}
+          breakdownCaseId={breakdownCaseId}
+        />
 
         <SourceTabBar tab={tab} onTab={setTab} poolCount={poolRows.length} availCount={availRows.length} />
 
@@ -479,6 +575,7 @@ export default function AssignReplacementModal({ sourceVehicleNumber, detailingJ
             loading={activeLoading}
             error={activeError}
             assigning={assigning}
+            blockedReason={noteMissing ? 'Describe the reason before assigning' : null}
             onAssign={handleAssign}
           />
         </div>

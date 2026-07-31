@@ -1,5 +1,10 @@
 import type { ConnectionPool } from 'mssql';
 import { sql } from '@/lib/db';
+import { parseReplacementReason } from '@/lib/replacementReasons';
+import { normalizeRootPlates, type ChainSummary } from '@/lib/replacementChain';
+import { coverDays } from './duration';
+
+export type { ChainHop, ChainSummary } from '@/lib/replacementChain';
 
 /**
  * Replacement chain helpers — one contract vehicle (root) is covered by a
@@ -14,6 +19,11 @@ import { sql } from '@/lib/db';
 
 const MAX_CHAIN_HOPS = 5;
 
+/** Upper bound on roots per getChainSummaries() call — one page of rows. */
+export const MAX_CHAIN_SUMMARY_ROOTS = 200;
+/** Defensive cap on hops rendered for one root; real chains are far shorter. */
+const MAX_SUMMARY_HOPS = 40;
+
 export interface ActiveCover {
   eventId: number;
   coveringVehicle: string;
@@ -24,6 +34,7 @@ export interface RecordAssignmentParams {
   coveringVehicle: string;
   /** The previous cover this hop takes over from (swap), if any. */
   replacedVehicle?: string | null;
+  /** Encoded by encodeReplacementReason() — a bare code, or `OTHER: <text>`. */
   reason?: string | null;
   source: 'POOL' | 'AVAILABILITY' | 'SRT_FORM';
   breakdownCaseId?: string | null;
@@ -70,6 +81,104 @@ export async function getActiveCover(pool: ConnectionPool, rootVehicle: string):
     `);
   const row = res.recordset[0];
   return row ? { eventId: row.id, coveringVehicle: row.covering_vehicle } : null;
+}
+
+const toIsoOrNull = (v: Date | string | null): string | null => {
+  if (!v) return null;
+  const d = v instanceof Date ? v : new Date(v);
+  return isNaN(d.getTime()) ? null : d.toISOString();
+};
+
+interface ChainEventRow {
+  id: number;
+  root_vehicle: string;
+  covering_vehicle: string;
+  replaced_vehicle: string | null;
+  reason: string | null;
+  source: string | null;
+  breakdown_case_id: string | null;
+  assigned_at: Date | string | null;
+  released_at: Date | string | null;
+}
+
+/**
+ * Batched chain history for a page of rows: ONE query for every root, so a
+ * table can show "3rd replacement" per row without an N+1.
+ *
+ * Keyed by UPPERCASE root plate. Roots with no recorded events are absent from
+ * the map — callers render no chip rather than an empty chain. Degenerate rows
+ * (a vehicle recorded as covering itself) are dropped.
+ */
+export async function getChainSummaries(
+  pool: ConnectionPool,
+  rootVehicles: readonly string[],
+): Promise<Map<string, ChainSummary>> {
+  const roots = normalizeRootPlates(rootVehicles).slice(0, MAX_CHAIN_SUMMARY_ROOTS);
+
+  const summaries = new Map<string, ChainSummary>();
+  if (roots.length === 0) return summaries;
+
+  const req = pool.request();
+  const placeholders = roots
+    .map((v, i) => {
+      req.input(`r${i}`, sql.NVarChar(20), v);
+      return `@r${i}`;
+    })
+    .join(',');
+
+  const res = await req.query(`
+    SELECT id, root_vehicle, covering_vehicle, replaced_vehicle, reason, source,
+           breakdown_case_id, assigned_at, released_at
+    FROM fc_replacement_events
+    WHERE root_vehicle IN (${placeholders})
+    ORDER BY root_vehicle, assigned_at ASC, id ASC
+  `);
+
+  // One clock for the whole batch, so two open hops on the same page can never
+  // disagree about how long "still on cover" has been.
+  const now = new Date();
+
+  for (const row of res.recordset as ChainEventRow[]) {
+    const root = String(row.root_vehicle ?? '').trim().toUpperCase();
+    const covering = String(row.covering_vehicle ?? '').trim().toUpperCase();
+    if (!root || !covering || covering === root) continue;
+
+    let summary = summaries.get(root);
+    if (!summary) {
+      summary = { rootVehicle: root, hopCount: 0, hops: [], totalDaysCovered: 0, currentCover: null };
+      summaries.set(root, summary);
+    }
+    if (summary.hops.length >= MAX_SUMMARY_HOPS) continue;
+
+    const assignedAt = toIsoOrNull(row.assigned_at);
+    const releasedAt = toIsoOrNull(row.released_at);
+    const isActive = row.released_at == null;
+    // Singapore calendar days — shared with Vehicle History so the same hop
+    // never reads as a different length in two places.
+    const days = coverDays(row.assigned_at, row.released_at, now);
+    const parsed = parseReplacementReason(row.reason);
+
+    summary.hops.push({
+      eventId: row.id,
+      coveringVehicle: covering,
+      replacedVehicle: row.replaced_vehicle ? String(row.replaced_vehicle).trim().toUpperCase() : null,
+      assignedAt,
+      releasedAt,
+      days,
+      isActive,
+      reason: row.reason,
+      reasonCode: parsed.code,
+      reasonNote: parsed.note,
+      reasonLabel: parsed.label,
+      source: row.source,
+      breakdownCaseId: row.breakdown_case_id,
+    });
+    summary.hopCount = summary.hops.length;
+    summary.totalDaysCovered += days ?? 0;
+    if (isActive) summary.currentCover = covering;
+  }
+
+  return summaries;
 }
 
 /** Close the active event row(s) for a covering vehicle (any root). */

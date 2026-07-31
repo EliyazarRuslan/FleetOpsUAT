@@ -1,12 +1,14 @@
 'use client';
 
 import StatusBadge from '@/components/ui/StatusBadge';
+import ChainChip from '@/components/replacements/ChainChip';
+import { useChainSummaries } from '@/hooks/useChainSummaries';
 import { availabilityStatusTone } from '@/lib/availabilityStatus';
 import { displayDate } from './helpers';
 import { CategorySelect, RemarksArea, StatusSelect, TextInput } from './InlineEditors';
 import { MoveMenu, StandbyVehButton } from './MoveAndStandby';
 import type { AvailabilityRow, AvailabilitySave } from './types';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 
 interface DetailField {
   label: string;
@@ -61,10 +63,23 @@ interface AvailabilityRowDetailProps {
 
 // Stable default so the memoized children below don't see a new [] each render.
 const NO_OPTIONS: string[] = [];
+const NO_ROOTS: string[] = [];
+
+/** `Replacement for SGA1A` → `SGA1A`; anything else → null. */
+function replacementInfoRoot(info: string | null): string | null {
+  const match = /^replacement for\s+(\S+)/i.exec(info?.trim() ?? '');
+  return match ? match[1].toUpperCase() : null;
+}
 const ALWAYS_EDITABLE = (): boolean => true;
 
 /** Expanded detail — renders plain divs (no table assumptions) so mobile can reuse it. */
 export default function AvailabilityRowDetail({ row, onSave, categoryOptions = NO_OPTIONS, canEdit = ALWAYS_EDITABLE }: AvailabilityRowDetailProps) {
+  // Only the expanded row asks, so this is a single lookup, not a per-row fan-out.
+  const chainRoot = replacementInfoRoot(row.replacementInfo);
+  const chainRoots = useMemo(() => (chainRoot ? [chainRoot] : NO_ROOTS), [chainRoot]);
+  const chains = useChainSummaries(chainRoots);
+  const chainSummary = chainRoot ? chains.get(chainRoot) : undefined;
+
   return (
     <div className="border-b-2 border-t border-neutral-200 bg-white px-6 py-5">
       <div className="mb-5 flex flex-wrap items-center gap-3 border-b border-neutral-100 pb-4">
@@ -144,7 +159,16 @@ export default function AvailabilityRowDetail({ row, onSave, categoryOptions = N
               { label: 'Roll Out Date', value: row.rollOutDate },
               { label: 'Rental Period (ST)', value: row.rentalPeriodSt },
               { label: 'Rental Period (LT)', value: row.rentalPeriodLt },
-              { label: 'Replacement Info', value: row.replacementInfo },
+              {
+                label: 'Replacement Info',
+                value: row.replacementInfo,
+                editor: chainSummary && (
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs text-neutral-700">{row.replacementInfo}</span>
+                    <ChainChip root={chainRoot ?? ''} summary={chainSummary} />
+                  </span>
+                ),
+              },
             ]}
           />
           {onSave ? (
