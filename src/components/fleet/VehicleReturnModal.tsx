@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
+import { todaySg } from '@/lib/sgTime';
 
 interface VehicleReturnModalProps {
   vehicleNumber: string;
@@ -24,7 +25,7 @@ export default function VehicleReturnModal({
   onConfirm,
   onClose,
 }: VehicleReturnModalProps) {
-  const [returnDate, setReturnDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [returnDate, setReturnDate] = useState(todaySg);
 
   return (
     <Dialog

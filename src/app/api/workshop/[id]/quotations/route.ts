@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { todaySg } from '@/lib/sgTime';
 import { randomBytes } from 'crypto';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView, requireModuleAction } from '@/server/accessControl';
@@ -37,11 +38,9 @@ function round2(value: number): number {
 
 /** Q-yyMMdd-XXXX (4 random hex chars) */
 function generateQuotationRef(): string {
-  const now = new Date();
-  const yy = String(now.getFullYear() % 100).padStart(2, '0');
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  return `Q-${yy}${mm}${dd}-${randomBytes(2).toString('hex').toUpperCase()}`;
+  // yyMMdd of the Singapore day — the ref must match the date ops files it under.
+  const yymmdd = todaySg().slice(2).replace(/-/g, '');
+  return `Q-${yymmdd}-${randomBytes(2).toString('hex').toUpperCase()}`;
 }
 
 /** GET /api/workshop/[id]/quotations — list quotations (with items), newest first. */

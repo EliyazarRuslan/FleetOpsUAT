@@ -3,6 +3,7 @@
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
+import { todaySg, fmtIsoDayLabel, sgMinutesOfDay } from '@/lib/sgTime';
 import DispatchModal from '@/components/fleet/DispatchModal';
 import { SLOT_META, JOB_TIME_OPTIONS } from '../_lib/constants';
 import { useCurrentUserName } from '../_lib/useCurrentUserName';
@@ -28,7 +29,7 @@ interface CreateJobModalProps {
 
 /** Nearest assignable detailing slot by wall clock — matches server cutoffs. */
 function pickUrgentSlot(now: Date = new Date()): string {
-  const mins = now.getHours() * 60 + now.getMinutes();
+  const mins = sgMinutesOfDay(now);
   if (mins < 11 * 60) return '0930';
   if (mins < 14 * 60) return '1130';
   if (mins < 15 * 60) return '1330';
@@ -161,14 +162,14 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
   }
 
   function handleUrgencyPick(urgency: 'URGENT' | 'NON_URGENT') {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todaySg();
     void createJob({
       timeSlot: urgency === 'URGENT' ? pickUrgentSlot() : 'WAITLIST',
       date: today,
     });
   }
 
-  const headerDate = new Date(((form.date || date) + 'T00:00:00')).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
+  const headerDate = fmtIsoDayLabel(form.date || date, { day: 'numeric', month: 'short', year: 'numeric' });
 
   return (
     <div

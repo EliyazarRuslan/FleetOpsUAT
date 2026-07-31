@@ -19,8 +19,9 @@ interface SubmitFooterProps {
   scopeCompleting: boolean;
   scopeCompleted: boolean;
   onScopeCompleted: () => void;
-  /** CCE flagged Ready To Return — Submit Job unlocks; Save + Completed Job
-   *  lock (the job is past working state, only the final report remains). */
+  /** CCE flagged Ready To Return — the footer switches to the collect-back set
+   *  (Collected · Complete Job · Return, then Submit Job) and drops Save: the
+   *  job is past working state. */
   isReadyReturn: boolean;
   /** ANY workshop pair still open — Submit Job stays locked until the CCE
    *  flags Ready To Return. */
@@ -39,6 +40,13 @@ interface SubmitFooterProps {
   collecting: boolean;
   collected: boolean;
   onCollected: () => void;
+  /** Return — the CCR handed the vehicle back. Only offered on the
+   *  Ready-To-Return leg, and only after Collected (the server enforces the
+   *  same order). Hidden for legacy jobs without workshop pairs. */
+  showReturn: boolean;
+  returning: boolean;
+  returned: boolean;
+  onReturn: () => void;
 }
 
 // react-doctor-disable-next-line react-doctor/no-many-boolean-props -- the flags mirror mutually exclusive server-driven job states (completed / not-started / ready-return) plus per-action busy bits; the footer is the single sticky action bar and a variant split would re-thread the same props through a coordinator
@@ -68,11 +76,16 @@ export default function SubmitFooter({
   collecting,
   collected,
   onCollected,
+  showReturn,
+  returning,
+  returned,
+  onReturn,
 }: SubmitFooterProps) {
-  const busy = saving || submitting || scopeCompleting || starting || collecting;
-  // Submit locked while any workshop pair is still open — unless the CCE
-  // flagged Ready To Return, which unlocks Submit and locks Save/Completed.
-  const submitLocked = anyPairOutstanding && !isReadyReturn;
+  const busy = saving || submitting || scopeCompleting || starting || collecting || returning;
+  // Submit stays locked while any workshop pair is still open. The Ready To
+  // Return branch below is the exception — it renders its own always-enabled
+  // Submit, because the collect-back leg IS the last outstanding pair.
+  const submitLocked = anyPairOutstanding;
   return (
     <div className="sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur">
       {submitError && (
@@ -133,6 +146,69 @@ export default function SubmitFooter({
             {starting ? 'Starting…' : 'Start Job'}
           </Button>
         </div>
+      ) : isReadyReturn ? (
+        // Ready To Return — the collect-back leg. The CCR collects the vehicle
+        // from the workshop, completes the visit, returns the vehicle, then
+        // files the report. Save is gone: the job is past working state.
+        <div className="flex flex-col gap-2">
+          <div className="flex gap-2">
+            {showCollected && (
+              <Button
+                type="button"
+                variant="secondary"
+                loading={collecting}
+                disabled={busy || collected}
+                title={collected ? 'Vehicle collected for this visit' : 'Mark the vehicle as collected'}
+                className="h-auto min-h-[44px] flex-1 whitespace-normal border-sky-200 bg-sky-50 px-2 py-2 text-xs leading-tight text-sky-700"
+                onClick={onCollected}
+              >
+                {collecting ? 'Marking…' : collected ? 'Collected ✓' : 'Collected'}
+              </Button>
+            )}
+            {showScopeCompleted && (
+              <Button
+                type="button"
+                variant="secondary"
+                loading={scopeCompleting}
+                disabled={busy || scopeCompleted}
+                className="h-auto min-h-[44px] flex-1 whitespace-normal border-[#BBF7D0] bg-[#F0FDF4] px-2 py-2 text-xs leading-tight text-[#15803D]"
+                onClick={onScopeCompleted}
+              >
+                {scopeCompleting ? 'Marking…' : scopeCompleted ? 'Completed ✓' : 'Completed Job'}
+              </Button>
+            )}
+            {showReturn && (
+              <Button
+                type="button"
+                variant="secondary"
+                loading={returning}
+                disabled={busy || returned || !collected}
+                title={
+                  returned
+                    ? 'Vehicle returned on this visit'
+                    : collected
+                      ? 'Mark the vehicle as returned to the customer'
+                      : 'Mark the vehicle collected before returning it'
+                }
+                // Violet mirrors the CCE ScopeProgress "Returned" step.
+                className="h-auto min-h-[44px] flex-1 whitespace-normal border-violet-200 bg-violet-50 px-2 py-2 text-xs leading-tight text-violet-700"
+                onClick={onReturn}
+              >
+                {returning ? 'Returning…' : returned ? 'Returned ✓' : 'Return'}
+              </Button>
+            )}
+          </div>
+          <Button
+            type="submit"
+            size="lg"
+            loading={submitting}
+            disabled={busy}
+            className="w-full"
+            onClick={onSubmit}
+          >
+            {submitting ? 'Submitting…' : 'Submit Job'}
+          </Button>
+        </div>
       ) : (
         <div className="flex gap-2">
           <Button
@@ -140,8 +216,7 @@ export default function SubmitFooter({
             size="lg"
             variant="secondary"
             loading={saving}
-            disabled={busy || isReadyReturn}
-            title={isReadyReturn ? 'Vehicle is Ready To Return — submit the job report' : undefined}
+            disabled={busy}
             className="flex-1"
             onClick={onSave}
           >
@@ -153,7 +228,7 @@ export default function SubmitFooter({
               size="lg"
               variant="secondary"
               loading={collecting}
-              disabled={busy || collected || isReadyReturn}
+              disabled={busy || collected}
               title={collected ? 'Vehicle collected for this visit' : 'Mark the vehicle as collected'}
               className="flex-1 border-sky-200 bg-sky-50 text-sky-700"
               onClick={onCollected}
@@ -167,8 +242,7 @@ export default function SubmitFooter({
               size="lg"
               variant="secondary"
               loading={scopeCompleting}
-              disabled={busy || scopeCompleted || isReadyReturn}
-              title={isReadyReturn ? 'Vehicle is Ready To Return — submit the job report' : undefined}
+              disabled={busy || scopeCompleted}
               className="flex-1 border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
               onClick={onScopeCompleted}
             >

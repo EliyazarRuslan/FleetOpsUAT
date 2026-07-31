@@ -130,6 +130,9 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
     const clean = next.flatMap((r) => {
       if (!r.workshop.trim() && !r.scope.trim()) return [];
       const out: WorkshopScopePair = { workshop: r.workshop, scope: r.scope };
+      // Visit number — pair identity, not state. Dropping it would let the
+      // server renumber the pair from its (re-orderable) array position.
+      if (r.seq) out.seq = r.seq;
       if (r.ccr?.trim()) out.ccr = r.ccr;
       if (r.ccrEmail?.trim()) out.ccrEmail = r.ccrEmail;
       if (r.unsuccessful) out.unsuccessful = true;
@@ -141,6 +144,8 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
       if (r.collectedAt) out.collectedAt = r.collectedAt;
       if (r.collectedBy) out.collectedBy = r.collectedBy;
       if (r.completedAt) out.completedAt = r.completedAt;
+      if (r.returnedAt) out.returnedAt = r.returnedAt;
+      if (r.returnedBy) out.returnedBy = r.returnedBy;
       if (r.photos?.length) out.photos = r.photos;
       if (r.photosAt && Object.keys(r.photosAt).length) out.photosAt = r.photosAt;
       return [out];
@@ -159,12 +164,15 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
       // Visit stamps + photos survive both tick and untick — commit() strips
       // empty keys, so carrying them here keeps the record intact.
       const stamps: Partial<WorkshopScopePair> = {
+        ...(r.seq ? { seq: r.seq } : {}),
         ...(r.startedAt ? { startedAt: r.startedAt } : {}),
         ...(r.startedBy ? { startedBy: r.startedBy } : {}),
         ...(r.dispatchedAt ? { dispatchedAt: r.dispatchedAt } : {}),
         ...(r.collectedAt ? { collectedAt: r.collectedAt } : {}),
         ...(r.collectedBy ? { collectedBy: r.collectedBy } : {}),
         ...(r.completedAt ? { completedAt: r.completedAt } : {}),
+        ...(r.returnedAt ? { returnedAt: r.returnedAt } : {}),
+        ...(r.returnedBy ? { returnedBy: r.returnedBy } : {}),
         ...(r.photos?.length ? { photos: r.photos } : {}),
         ...(r.photosAt && Object.keys(r.photosAt).length ? { photosAt: r.photosAt } : {}),
       };
@@ -206,6 +214,8 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
     const next = rows.map((r, idx) => {
       if (idx !== i) return r;
       const cleared: WorkshopScopePair = { workshop: r.workshop, scope: r.scope };
+      // The visit keeps its number across reassignment — only live state resets.
+      if (r.seq) cleared.seq = r.seq;
       if (r.unsuccessful) cleared.unsuccessful = true;
       if (r.completed) cleared.completed = true;
       if (r.failures?.length) cleared.failures = r.failures;

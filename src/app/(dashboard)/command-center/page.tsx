@@ -9,6 +9,7 @@ import SaveBar from '@/components/ui/SaveBar';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { todaySg, addDaysIso } from '@/lib/sgTime';
 import NeedsYouStrip from '@/components/command-center/NeedsYouStrip';
 import type { NeedsYouCategory } from '@/components/command-center/needsYou';
 import BacklogRail from '@/components/command-center/BacklogRail';
@@ -19,13 +20,16 @@ import SendToRunnerModal from '@/components/command-center/SendToRunnerModal';
 import RunnerRevokeModal from '@/components/command-center/RunnerRevokeModal';
 import ExportButton from '@/components/ui/ExportButton';
 
-import type { DetailingJob, DetailingResponse, SendTarget, WaitlistJob } from './_lib/types';
+import type { DetailingJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
+import { isPlannerView } from './_lib/types';
 import { TIMED_SLOT_META } from './_lib/constants';
+import { useSlotCapacities } from './_lib/useSlotCapacities';
 import { normalizeWorkshopScopes } from './_lib/workshopScopes';
 import PlannerHeader from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
 import SlotTablePanel from './_components/SlotTablePanel';
 import KanbanView from './_components/KanbanView';
+import CalendarView from './_components/CalendarView';
 import ReturnVehiclesSection from './_components/ReturnVehiclesSection';
 import GlobalSearchResults from './_components/GlobalSearchResults';
 import CreateJobModal from './_components/CreateJobModal';
@@ -39,24 +43,29 @@ function CommandCenterPageInner() {
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
   const searchParams = useSearchParams();
   const { canCreate, canDo } = useModulePermissions('detailing');
+  // Capacities as Traffic has them set; the SLOT_META numbers are the fallback
+  // until the first fetch lands.
+  const slotCapacities = useSlotCapacities();
+  const timedSlots = TIMED_SLOT_META.map((m) => ({ ...m, maxSlots: slotCapacities?.[m.key] ?? m.maxSlots }));
   // TODO: refactor to useReducer (15 useState — large dashboard with mixed modal/view/filter/dnd concerns)
   const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
   const [sendTarget, setSendTarget] = useState<SendTarget | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<{ job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [expandedKanbanJob, setExpandedKanbanJob] = useState<JobExpandData | null>(null);
-  const [view, setView] = useState<'table' | 'kanban'>(() => {
+  const [view, setView] = useState<PlannerView>(() => {
     if (typeof window === 'undefined') return 'table';
-    return (localStorage.getItem('cc-view') as 'table' | 'kanban') || 'table';
+    const stored = localStorage.getItem('cc-view');
+    return isPlannerView(stored) ? stored : 'table';
   });
-  const setViewPersist = (v: 'table' | 'kanban') => {
+  const setViewPersist = (v: PlannerView) => {
     setView(v);
     try { localStorage.setItem('cc-view', v); } catch {}
   };
   // Deep-link support: /command-center?date=YYYY-MM-DD (e.g. from SLA breach banner).
   const dateParam = searchParams.get('date');
   const validDateParam = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : null;
-  const [date, setDate] = useState(() => validDateParam ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => validDateParam ?? todaySg());
   // Same-route navigation (banner rendered on this page) updates the param
   // without remounting — adjust state during render to follow it.
   const [seenDateParam, setSeenDateParam] = useState(validDateParam);
@@ -119,11 +128,7 @@ function CommandCenterPageInner() {
   const breakdownCount = breakdownsData?.data?.length ?? 0;
 
   // Tomorrow's slot occupancy — used by PromoteModal for capacity display.
-  const tomorrowIso = (() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
-  })();
+  const tomorrowIso = addDaysIso(todaySg(), 1);
   const { data: tomorrowDetail } = useQuery<DetailingResponse>({
     queryKey: ['detailing', tomorrowIso, '', ''],
     queryFn: async () => {
@@ -329,10 +334,20 @@ function CommandCenterPageInner() {
               setDate(jobDate);
               setExpandedId(id);
               setSearch('');
+              // The expanded row only exists on the table — land the CCE there.
+              if (view !== 'table') setViewPersist('table');
             }}
           />
         )}
       </div>
+
+      {/* ── CALENDAR VIEW — month at a glance; picking a day opens its board ── */}
+      {view === 'calendar' && (
+        <CalendarView
+          selectedDate={date}
+          onPickDate={(iso) => { setDate(iso); setViewPersist('table'); }}
+        />
+      )}
 
       {/* ── KANBAN VIEW ── */}
       {view === 'kanban' && detail && (
@@ -360,7 +375,7 @@ function CommandCenterPageInner() {
       )}
 
       {/* ── TABLE / LIST VIEW ── */}
-      {view === 'table' && TIMED_SLOT_META.map((sm, idx) => (
+      {view === 'table' && timedSlots.map((sm, idx) => (
         <SlotTablePanel
           key={sm.key}
           slot={sm}
@@ -475,7 +490,7 @@ function CommandCenterPageInner() {
         ]) {
           if (!source) continue;
           const remaining: Record<string, number> = {};
-          for (const m of TIMED_SLOT_META) {
+          for (const m of timedSlots) {
             const used = source[m.key]?.length ?? 0;
             remaining[m.key] = (m.maxSlots ?? 0) - used;
           }
@@ -486,7 +501,7 @@ function CommandCenterPageInner() {
             vehicleNumber={promoteJob.vehicleNumber}
             currentDate={(promoteJob.jobDate ?? '').slice(0, 10)}
             capacityByDate={capacityByDate}
-            slotMeta={TIMED_SLOT_META.reduce<{ key: string; label: string; maxSlots: number }[]>((acc, m) => {
+            slotMeta={timedSlots.reduce<{ key: string; label: string; maxSlots: number }[]>((acc, m) => {
               if (m.maxSlots != null) acc.push({ key: m.key, label: m.label, maxSlots: m.maxSlots! });
               return acc;
             }, [])}
@@ -553,6 +568,10 @@ function CommandCenterPageInner() {
               pairs[pairIndex] = {
                 workshop: base.workshop,
                 scope: base.scope,
+                // Visit number stays with the pair — it moves to the front of
+                // the array below, and mobile numbers `{jobRef}-NN` from this,
+                // not from the position.
+                ...(base.seq ? { seq: base.seq } : {}),
                 ccr: runnerName,
                 ...(runnerEmail ? { ccrEmail: runnerEmail } : {}),
                 ...(base.failures?.length ? { failures: base.failures } : {}),

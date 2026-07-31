@@ -20,6 +20,7 @@
  */
 import { randomBytes } from 'crypto';
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { todaySg } from '@/lib/sgTime';
 import { insertCharge } from '@/server/customerCharges';
 
 /** Standard envelope for callers that want a typed result wrapper. */
@@ -158,9 +159,9 @@ function newClaimId(): string {
   return `cl${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
 }
 
-/** `YYYYMMDD` stamp for the current day. */
+/** `YYYYMMDD` stamp for the current Singapore day. */
 function todayStamp(): string {
-  return new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  return todaySg().replace(/-/g, '');
 }
 
 /** Detect a SQL Server unique-constraint violation (2627 / 2601). */

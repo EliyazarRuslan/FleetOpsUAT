@@ -99,8 +99,8 @@ export interface DetailingCard {
   /** Scopes of the workshop pairs assigned to THIS CCR — card shows only
    *  these when present (a job's pairs can go to different CCRs). */
   assignedScope?: string | null;
-  /** 1-based row position of this CCR's current pair in the planner's
-   *  Workshop & Job Scope list (-01…-10) — mobile mirrors the web row number. */
+  /** Stable visit number of this CCR's current pair (-01…-10) — continues
+   *  across the job's lifetime, so a later visit never renumbers to -01. */
   assignedPairSeq?: number | null;
   /** Per-CCR job number, e.g. CRSVC00037-01 ({jobRef|detailNo}-pairSeq). */
   assignedDetailNo?: string | null;
@@ -121,6 +121,10 @@ export interface DetailingCard {
   visitStarted?: boolean | null;
   /** Whether the caller's CURRENT visit has had Collected pressed. */
   visitCollected?: boolean | null;
+  /** Whether the caller's CURRENT visit has had Return pressed — the vehicle
+   *  is back with the customer/HQ. Only reachable once the job is Ready To
+   *  Return. Null when the caller has no outstanding pair. */
+  visitReturned?: boolean | null;
 }
 
 /** One workshop & job scope pair, trimmed for the mobile form display. */
@@ -136,6 +140,8 @@ export interface MobileWorkshopPair {
   started: boolean;
   /** Vehicle collected on this visit. */
   collected: boolean;
+  /** Vehicle handed back (returned) on this visit. */
+  returned: boolean;
   /** Photos captured on this visit (/uploads/ paths). */
   photos: string[];
 }

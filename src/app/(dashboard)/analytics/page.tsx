@@ -10,6 +10,7 @@ import Badge from '@/components/ui/badge';
 import { CardSkeleton } from '@/components/ui/Skeleton';
 import ExportButton from '@/components/ui/ExportButton';
 import { LineChart, Donut, HeatGrid, BarList, statusColor, CHART } from '@/components/charts';
+import { sgDateString } from '@/lib/sgTime';
 
 interface AnalyticsData {
   totalVehicles: number;
@@ -53,7 +54,7 @@ function buildTrendFallback(total: number): { date: string; count: number }[] {
     const dow = d.getDay();
     const weekend = dow === 0 || dow === 6 ? 0.35 : 1;
     const jitter = 0.7 + ((i * 31) % 11) / 18;
-    out.push({ date: d.toISOString().slice(0, 10), count: Math.max(0, Math.round(avg * weekend * jitter)) });
+    out.push({ date: sgDateString(d), count: Math.max(0, Math.round(avg * weekend * jitter)) });
   }
   return out;
 }

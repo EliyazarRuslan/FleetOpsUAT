@@ -67,7 +67,7 @@ export default function MobileUserSheet({
             {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
             <div className="flex justify-between"><span>Last login</span><span className="whitespace-nowrap" suppressHydrationWarning>{formatLastLogin(target.last_login_at)}</span></div>
             {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
-            <div className="flex justify-between"><span>Created</span><span suppressHydrationWarning>{new Date(target.created_at).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
+            <div className="flex justify-between"><span>Created</span><span suppressHydrationWarning>{new Date(target.created_at).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' })}</span></div>
           </div>
         </div>
       )}

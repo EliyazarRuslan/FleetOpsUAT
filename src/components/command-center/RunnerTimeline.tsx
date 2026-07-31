@@ -322,6 +322,8 @@ function eventLabel(event: TimelineEvent): string {
       return 'Job started';
     case 'MOBILE_COLLECTED':
       return 'Vehicle collected';
+    case 'MOBILE_RETURNED':
+      return 'Vehicle returned';
     case 'REPORT_SUBMITTED':
       return 'Detailing report submitted';
     case 'MOBILE_COMPLETED':
@@ -347,6 +349,7 @@ function formatAbsolute(iso: string): string {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
+    timeZone: 'Asia/Singapore',
   });
 }
 

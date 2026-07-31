@@ -98,6 +98,9 @@ const LEGACY_NAV_ROLES: Record<string, string[] | null> = {
  * - `self-collect` never had a sidebar entry at all; its access came from
  *   SELF_COLLECT_ROLES on jobs/[id]/self-collect/{ready,picked}. Without this
  *   the module would land super_admin-only after the flip.
+ * - `reports` was added after the LEGACY_NAV_ROLES snapshot was frozen, so the
+ *   nav pass can't see it. Its list mirrors the roles the new sidebar item
+ *   ships with.
  */
 const MODULE_VIEW_OVERRIDES: Record<string, string[]> = {
   'dashboards-management': ['super_admin', 'branch_manager', 'finance'],
@@ -105,6 +108,7 @@ const MODULE_VIEW_OVERRIDES: Record<string, string[]> = {
   'dashboards-traffic': ['super_admin', 'branch_manager', 'traffic_controller', 'rental_officer', 'recovery_team'],
   'dashboards-workshop': ['super_admin', 'branch_manager', 'workshop_staff', 'rental_officer', 'inspector'],
   'self-collect': ['super_admin', 'branch_manager', 'cce', 'customer_service'],
+  reports: ['super_admin', 'branch_manager', 'finance'],
 };
 
 /**
@@ -239,10 +243,13 @@ const FLEET_TAB_MODULES = [
 /** Managers see the reporting surfaces and the command centre, read-only. */
 const MANAGER_VIEW_MODULES = [
   'dashboards-management', 'dashboards-traffic', 'dashboards-workshop',
-  'dashboards-admin', 'analytics', 'utilization', 'detailing',
+  'dashboards-admin', 'analytics', 'utilization', 'detailing', 'reports',
 ];
 
-const CCE_FULL_MODULES = ['detailing', ...FLEET_TAB_MODULES];
+// 'vehicle-history' is not a /fleet tab (it has its own nav route), so it sits
+// here rather than in FLEET_TAB_MODULES — it still reaches cce, asset and
+// traffic_controller through ASSET_FULL_MODULES below.
+const CCE_FULL_MODULES = ['detailing', 'vehicle-history', ...FLEET_TAB_MODULES];
 const ASSET_FULL_MODULES = [...CCE_FULL_MODULES, 'vehicle-availability'];
 
 interface Preset {
@@ -251,12 +258,15 @@ interface Preset {
   viewOnly?: string[];
   /** view + create + every field + every action (incl. sensitive). */
   full?: string[];
+  /** Individual `module::action` grants on top of viewOnly — for a read-only
+   *  role that still needs one button (e.g. downloading a report). */
+  actions?: string[];
   /** explicit '__module__' = 0 on every catalog module. */
   denyAll?: boolean;
 }
 
 const PRESETS: Preset[] = [
-  { role: 'manager', viewOnly: MANAGER_VIEW_MODULES },
+  { role: 'manager', viewOnly: MANAGER_VIEW_MODULES, actions: ['reports::export'] },
   { role: 'cce', full: CCE_FULL_MODULES },
   { role: 'asset', full: ASSET_FULL_MODULES },
   { role: 'traffic_controller', full: ASSET_FULL_MODULES },
@@ -348,6 +358,15 @@ function buildPresets(): void {
       put(preset.role, mod, MODULE_READ_FIELD);
     }
     for (const mod of preset.full ?? []) grantFull(preset.role, mod);
+    for (const entry of preset.actions ?? []) {
+      const [module, actionKey] = entry.split('::');
+      const cat = ACCESS_MODULES.find((m) => m.module === module);
+      if (!cat) throw new Error(`Preset '${preset.role}' references unknown module '${module}'`);
+      if (!cat.actions.some((a) => a.key === actionKey)) {
+        throw new Error(`Preset '${preset.role}' references unknown action '${entry}'`);
+      }
+      put(preset.role, module, actionFieldName(actionKey));
+    }
     if (preset.denyAll) {
       for (const mod of ACCESS_MODULES) put(preset.role, mod.module, MODULE_READ_FIELD, false);
     }

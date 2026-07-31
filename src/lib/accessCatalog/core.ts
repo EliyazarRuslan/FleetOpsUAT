@@ -24,8 +24,10 @@ export const CORE_MODULES: AccessModule[] = [
     { key: 'dispatch', label: 'Dispatch to Mobile' },
     { key: 'runner-reassign', label: 'Reassign CCR/SRT' },
     { key: 'row-actions', label: 'Row Actions (scope/CCR/failed)' },
+    { key: 'upload-attachment', label: 'Upload Attachments' },
     { key: 'failed-accident', label: 'Failed → Accident', sensitive: true },
     { key: 'approve-reopen', label: 'Approve Reopen', sensitive: true },
+    { key: 'manage-slots', label: 'Manage Slot Capacity', sensitive: true },
     { key: 'export', label: 'Export' },
   ]},
   // Union of src/app/api/fleet/route.ts EDITABLE_FIELDS (incl. Keys card).
@@ -163,6 +165,11 @@ export const CORE_MODULES: AccessModule[] = [
     { key: 'export', label: 'Export' },
   ]},
   { module: 'customers', label: 'Customers', group: 'core', navHref: '/customers', fields: [], actions: [
+    { key: 'export', label: 'Export' },
+  ]},
+  // Read-only federated timeline (src/server/vehicleHistory) — it owns no
+  // rows of its own, so it has no editable fields and never will.
+  { module: 'vehicle-history', label: 'Vehicle History', group: 'core', navHref: '/vehicle-history', fields: [], actions: [
     { key: 'export', label: 'Export' },
   ]},
 ];

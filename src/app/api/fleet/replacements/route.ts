@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { todaySg } from '@/lib/sgTime';
 import { logPatchAudit } from '@/server/audit';
 import { rolesOf } from '@/types/auth';
 import { filterEditableFields, canViewModule } from '@/server/fieldPermissions';
@@ -540,7 +541,7 @@ export async function PATCH(request: NextRequest) {
             await pool.request()
               .input('veh', sql.NVarChar(20), self.vehicle)
               .input('info', sql.NVarChar(255), `Replacement for ${assignedFor}`)
-              .input('out', sql.NVarChar(20), new Date().toISOString().slice(0, 10))
+              .input('out', sql.NVarChar(20), todaySg())
               .query(`
                 UPDATE fc_vehicle_availability
                 SET status = 'Replacement', replacement_info = @info, date_out = @out, updated_at = SYSUTCDATETIME()

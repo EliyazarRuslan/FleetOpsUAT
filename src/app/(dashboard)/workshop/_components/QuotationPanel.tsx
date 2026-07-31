@@ -60,7 +60,7 @@ const GST_RATE = 0.09;
 const fmtMoney = (n: number) =>
   `$${n.toLocaleString('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+  new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
 
 /** Throw a typed error carrying the HTTP status so callers can detect 403. */
 class ApiError extends Error {

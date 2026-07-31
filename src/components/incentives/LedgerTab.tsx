@@ -73,7 +73,7 @@ function formatStamp(value?: string | null): string {
   if (!value) return '—';
   const d = new Date(value);
   if (isNaN(d.getTime())) return value;
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
 }
 
 /** Most-recent meaningful timestamp to show in the "Updated" column. */

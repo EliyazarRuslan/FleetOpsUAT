@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { todaySg, sgMinutesOfDay } from '@/lib/sgTime';
 import DispatchModal from './DispatchModal';
 import RecoveryTypeModal from './RecoveryTypeModal';
 import VehicleReturnModal from './VehicleReturnModal';
@@ -34,7 +35,7 @@ function stopBubble(e: React.MouseEvent | React.KeyboardEvent): void {
  * WAITLIST when slot is full, so client only needs the most-appropriate window.
  */
 function pickUrgentSlot(now: Date = new Date()): string {
-  const mins = now.getHours() * 60 + now.getMinutes();
+  const mins = sgMinutesOfDay(now);
   // Cutoff rules (match server):
   //   0930 assignable until 11:00
   //   1130 assignable until 14:00
@@ -55,7 +56,7 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
   // Non-recovery → POST /api/detailing
   const detailingMutation = useMutation({
     mutationFn: async (urgency: 'URGENT' | 'NON_URGENT') => {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todaySg();
       const timeSlot = urgency === 'URGENT' ? pickUrgentSlot() : 'WAITLIST';
       const res = await fetch('/api/detailing', {
         method: 'POST',
@@ -100,7 +101,7 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
   // Takes the customer the idle vehicle is being assigned to.
   const rentalMutation = useMutation({
     mutationFn: async (customer: string) => {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todaySg();
       const res = await fetch('/api/detailing', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

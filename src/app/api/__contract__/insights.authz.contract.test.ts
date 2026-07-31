@@ -85,10 +85,18 @@ vi.mock('@/server/utilization', () => ({ buildUtilizationReport: vi.fn(async () 
 vi.mock('@/lib/fleet-stats', () => ({ fetchGbcrFleetSummary: vi.fn(async () => ({})) }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn(async () => ({ allowed: true, resetIn: 0 })) }));
 vi.mock('@/server/chatTools', () => ({ CHAT_TOOLS: [], runChatTool: vi.fn(async () => ({})) }));
+// The authenticated pass-case would otherwise reach the real Anthropic client
+// (and time out when ANTHROPIC_API_KEY is present in the local env).
+vi.mock('@anthropic-ai/sdk', () => ({
+  default: class AnthropicMock {
+    messages = { create: vi.fn(async () => ({ content: [], stop_reason: 'end_turn' })) };
+  },
+}));
 vi.mock('xlsx', () => ({
   utils: {
     book_new: vi.fn(() => ({})),
     json_to_sheet: vi.fn(() => ({})),
+    aoa_to_sheet: vi.fn(() => ({})),
     book_append_sheet: vi.fn(),
   },
   write: vi.fn(() => Buffer.from('')),
@@ -109,6 +117,9 @@ import { GET as auditGet } from '../audit/route';
 import { GET as customersGet } from '../customers/route';
 import { GET as agreementsGet } from '../customers/[code]/agreements/route';
 import { GET as exportGet } from '../export/[type]/route';
+import { GET as reportsGet } from '../reports/route';
+import { GET as reportDownloadGet } from '../reports/[key]/download/route';
+import { GET as reportDataGet } from '../reports/[key]/data/route';
 
 const handles = {
   getUserFromRequest: m.getUserFromRequest,
@@ -144,6 +155,30 @@ const cases: RouteCase[] = [
   { method: 'GET', path: '/api/export/incentives', handler: exportGet as unknown as RouteHandler, gate: 'role', params: { type: 'incentives' } },
   { method: 'GET', path: '/api/export/vouchers', handler: exportGet as unknown as RouteHandler, gate: 'role', params: { type: 'vouchers' } },
   { method: 'GET', path: '/api/export/command-center', handler: exportGet as unknown as RouteHandler, gate: 'role', params: { type: 'command-center' } },
+
+  // Reports — registry read and one workbook download per group.
+  { method: 'GET', path: '/api/reports', handler: reportsGet, gate: 'role' },
+  {
+    method: 'GET', path: '/api/reports/total-jobs-created/download',
+    handler: reportDownloadGet as unknown as RouteHandler, gate: 'role',
+    params: { key: 'total-jobs-created' }, query: { from: '2026-07-01', to: '2026-07-31' },
+  },
+  {
+    method: 'GET', path: '/api/reports/failure-reasons/download',
+    handler: reportDownloadGet as unknown as RouteHandler, gate: 'role',
+    params: { key: 'failure-reasons' }, query: { from: '2026-07-01', to: '2026-07-31' },
+  },
+  // Dashboard payload — same registry build as the download, one gate per group.
+  {
+    method: 'GET', path: '/api/reports/total-jobs-created/data',
+    handler: reportDataGet as unknown as RouteHandler, gate: 'role',
+    params: { key: 'total-jobs-created' }, query: { from: '2026-07-01', to: '2026-07-31' },
+  },
+  {
+    method: 'GET', path: '/api/reports/failure-reasons/data',
+    handler: reportDataGet as unknown as RouteHandler, gate: 'role',
+    params: { key: 'failure-reasons' }, query: { from: '2026-07-01', to: '2026-07-31' },
+  },
 ];
 
 runAuthContract('authz contract — dashboards, analytics, AI and exports', handles, cases);

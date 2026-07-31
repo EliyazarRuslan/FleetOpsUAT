@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { todaySg } from '@/lib/sgTime';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
 import { AuthError } from '@/lib/auth';
@@ -41,8 +42,7 @@ const EXCHANGE_IN = 'EXCHANGE_IN' as RentalEventType;
 const EXCHANGE_OUT = 'EXCHANGE_OUT' as RentalEventType;
 
 function newExchangeRef(): string {
-  const d = new Date();
-  const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  const ymd = todaySg().replace(/-/g, '');
   return `EXC-${ymd}-${randomBytes(3).toString('hex').toUpperCase()}`;
 }
 

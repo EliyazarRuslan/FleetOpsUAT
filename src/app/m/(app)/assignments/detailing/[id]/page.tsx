@@ -7,6 +7,7 @@ import Spinner from '@/components/ui/spinner';
 import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload';
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
 import { enqueue } from '@/lib/offline/queue';
+import { todaySg } from '@/lib/sgTime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import type { AssignmentCard, DetailingCard, MobileWorkshopPair } from '@/lib/mobile/types';
 import { JOB_TYPE_OPTIONS } from './_components/constants';
@@ -26,10 +27,6 @@ import PhotosSection from './_components/PhotosSection';
 import SubmitFooter from './_components/SubmitFooter';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 /**
  * Hydrate job types from the persisted value. Existing rows store a single
@@ -143,7 +140,7 @@ const EMPTY_FORM: FormState = {
   company: '',
   userName: '',
   contactNumber: '',
-  detailDate: todayIso(),
+  detailDate: todaySg(),
   startTime: '',
   timeSlot: '',
   addressOfDetail: '',
@@ -214,6 +211,9 @@ export default function DetailingFormPage() {
   // Per-visit Collected state — CCR physically collected the vehicle.
   const [visitCollected, setVisitCollected] = useState<boolean | null>(null);
   const [collecting, setCollecting] = useState(false);
+  // Per-visit Return state — CCR handed the vehicle back (Ready-To-Return leg).
+  const [visitReturned, setVisitReturned] = useState<boolean | null>(null);
+  const [returning, setReturning] = useState(false);
 
   // "Completed Job" — per-CCR scope completion (job stays open for others).
   const [hasAssignedScope, setHasAssignedScope] = useState(false);
@@ -330,7 +330,7 @@ export default function DetailingFormPage() {
         fuelType: card.fuelType ?? '',
         company: card.company ?? '',
         remarks: card.remarks ?? '',
-        detailDate: card.detailDate ? card.detailDate.slice(0, 10) : todayIso(),
+        detailDate: card.detailDate ? card.detailDate.slice(0, 10) : todaySg(),
         // A saved mid-job draft restores the exact form state — it wins over
         // the job-card values for every field it carries. (OBU + fuel type
         // are fleet-sourced read-only fields — excluded from hydrateDraft so
@@ -358,6 +358,7 @@ export default function DetailingFormPage() {
       setReplacementDecision(card.replacementDecision ?? null);
       setVisitStarted(card.visitStarted ?? null);
       setVisitCollected(card.visitCollected ?? null);
+      setVisitReturned(card.visitReturned ?? null);
     } catch (err) {
       setPrefillError(
         err instanceof MobileApiError
@@ -597,6 +598,33 @@ export default function DetailingFormPage() {
     }
   }
 
+  // Return: the CCR handed the vehicle back on this visit (Ready-To-Return
+  // leg) — stamps the pair + logs a MOBILE_RETURNED event for the CCE
+  // timeline. The server rejects a return before the visit was collected.
+  async function handleReturn() {
+    if (returning || visitReturned) return;
+    setSubmitError('');
+    setReturning(true);
+    try {
+      await mobileApi.post(`/api/mobile/assignments/${assignmentId}/return`, {});
+      setVisitReturned(true);
+      // Mirror onto the local pair state so the scope rows stay consistent.
+      setWorkshopPairs((prev) => {
+        const idx = prev.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
+        if (idx < 0) return prev;
+        return prev.map((p, i) => (i === idx ? { ...p, returned: true } : p));
+      });
+    } catch (err) {
+      setSubmitError(
+        err instanceof MobileApiError
+          ? err.message
+          : 'Failed to mark the vehicle returned. Please try again.',
+      );
+    } finally {
+      setReturning(false);
+    }
+  }
+
   // Reopen: request approval to reopen a completed job — flips the footer to
   // the amber PENDING APPROVAL state once the request is accepted.
   async function handleReopen() {
@@ -657,6 +685,7 @@ export default function DetailingFormPage() {
         const nextOut = updated.find((p) => p.mine && !p.completed && !p.unsuccessful);
         setVisitStarted(nextOut ? nextOut.started : null);
         setVisitCollected(nextOut ? nextOut.collected : null);
+        setVisitReturned(nextOut ? nextOut.returned : null);
         setScopeCompleted(!nextOut);
       } else {
         setScopeCompleted(true);
@@ -1085,6 +1114,12 @@ export default function DetailingFormPage() {
         collecting={collecting}
         collected={visitCollected === true}
         onCollected={handleCollected}
+        // Return belongs to the Ready-To-Return leg only, and needs a visit of
+        // the caller's to stamp (null = no outstanding pair on this job).
+        showReturn={isReadyReturn && visitReturned != null}
+        returning={returning}
+        returned={visitReturned === true}
+        onReturn={handleReturn}
         startBlockedReason={
           replDecisionPending
             ? 'Waiting for the CCE to decide Replacement Yes/No'

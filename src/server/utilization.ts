@@ -1,5 +1,6 @@
 import { getMaxPool } from '@/lib/maxdb';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { todaySg } from '@/lib/sgTime';
 import { gbcrHiredAssetsCte } from '@/lib/fleet-stats';
 import { eligibleFleetAssetWhereWithAlias } from '@/lib/fleet-filters';
 
@@ -307,7 +308,7 @@ export async function writeUtilizationSnapshot(): Promise<{ rows: number }> {
     return { rows: 0 };
   }
   const pool = await getPool();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todaySg();
 
   const perProductTotals = new Map<string, UtilizationGroup>();
   for (const g of report.groups) {

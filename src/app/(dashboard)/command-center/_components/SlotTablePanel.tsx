@@ -2,7 +2,6 @@
 
 import { Fragment, useState } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
-import CapacityBar from '@/components/command-center/CapacityBar';
 import EditCell from '@/components/command-center/EditCell';
 import { useEditableFields } from '@/hooks/useEditableFields';
 import EditArea from '@/components/command-center/EditArea';
@@ -22,6 +21,9 @@ import {
   s,
 } from '../_lib/constants';
 import { normalizeWorkshopScopes, photoCaptionMap, workshopScopesKey } from '../_lib/workshopScopes';
+import { nextSort, sortJobs, type SortColumn, type SortState } from '../_lib/sortJobs';
+import SortableTh from './SortableTh';
+import SlotCapacityControl from './SlotCapacityControl';
 import TimeCell from '@/components/command-center/TimeCell';
 import WorkshopScopeEditor from './WorkshopScopeEditor';
 import JobDetailExpanded from './JobDetailExpanded';
@@ -105,18 +107,25 @@ export default function SlotTablePanel({
     jobId: string;
     vehicleNumber: string | null;
   } | null>(null);
+  // Per-panel column sort; null = the board's own slot_order.
+  const [sort, setSort] = useState<SortState | null>(null);
+  const onSort = (column: SortColumn) => setSort((current) => nextSort(current, column));
+  const rows = sortJobs(jobs, sort);
 
   return (
     <div id={`slot-section-${sm.key}`} className="scroll-mt-20">
-      {/* Section header — dark bg, white text, collapsible */}
-      <button
-        type="button"
-        onClick={onToggleCollapse}
-        aria-expanded={!collapsed}
-        aria-controls={`slot-panel-${sm.key}`}
+      {/* Section header — dark bg, white text, collapsible. The capacity
+          control sits beside the collapse button, not inside it. */}
+      <div
         className={`flex w-full items-center justify-between gap-3 rounded-t-md bg-[var(--color-band-bg)] px-4 py-2.5 text-[var(--color-band-fg)] border border-neutral-200 border-b-[3px] border-b-[var(--color-gb-gold)] ${collapsed ? 'rounded-b-md' : ''}`}
       >
-        <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-expanded={!collapsed}
+          aria-controls={`slot-panel-${sm.key}`}
+          className="interactive flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-gb-gold)]/60"
+        >
           <svg className={`size-4 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
           </svg>
@@ -124,9 +133,9 @@ export default function SlotTablePanel({
             {String(slotIndex + 1).padStart(2, '0')}
           </span>
           <h2 className="font-display text-sm font-semibold tracking-tight">{sm.label}</h2>
-        </div>
-        <CapacityBar count={jobs.length} max={sm.maxSlots} />
-      </button>
+        </button>
+        <SlotCapacityControl slotKey={sm.key} slotLabel={sm.label} count={jobs.length} max={sm.maxSlots} />
+      </div>
 
       {!collapsed && (
         <div id={`slot-panel-${sm.key}`}>
@@ -167,7 +176,7 @@ export default function SlotTablePanel({
                     Add Job
                   </button>
                 </div>
-                {jobs.map((j) => {
+                {rows.map((j) => {
                   const isExpanded = expandedId === j.id;
                   const isMatch = !needsYouFilter || jobMatchesNeedsYou(j, sm.key, needsYouFilter);
                   const freshCls = glowClass(getFresh('detailing', j.id));
@@ -392,16 +401,16 @@ export default function SlotTablePanel({
               <table className="hidden md:table w-full text-xs">
                 <thead>
                   <tr className="bg-neutral-50/80">
-                    <th className="label-th w-28 p-3 text-left">CCE</th>
-                    <th className="label-th w-32 p-3 text-left">Vehicle</th>
-                    <th className="label-th p-3 text-left">Company</th>
-                    <th className="label-th hidden p-3 text-left lg:table-cell">Job Scope</th>
-                    <th className="label-th hidden p-3 text-left lg:table-cell">Workshop</th>
-                    <th className="label-th hidden p-3 text-left lg:table-cell">CCR/SRT</th>
-                    <th className="label-th hidden p-3 text-left xl:table-cell">Address</th>
-                    <th className="label-th hidden w-20 p-3 text-left lg:table-cell">Job Time</th>
-                    <th className="label-th hidden w-40 p-3 text-left lg:table-cell">Repl. Vehicle</th>
-                    <th className="label-th w-24 p-3 text-left">Status</th>
+                    <SortableTh column="jobPic" label="CCE" sort={sort} onSort={onSort} className="w-28" />
+                    <SortableTh column="vehicleNumber" label="Vehicle" sort={sort} onSort={onSort} className="w-32" />
+                    <SortableTh column="company" label="Company" sort={sort} onSort={onSort} />
+                    <SortableTh column="jobScope" label="Job Scope" sort={sort} onSort={onSort} className="hidden lg:table-cell" />
+                    <SortableTh column="workshop" label="Workshop" sort={sort} onSort={onSort} className="hidden lg:table-cell" />
+                    <SortableTh column="ccr" label="CCR/SRT" sort={sort} onSort={onSort} className="hidden lg:table-cell" />
+                    <SortableTh column="address" label="Address" sort={sort} onSort={onSort} className="hidden xl:table-cell" />
+                    <SortableTh column="jobTime" label="Job Time" sort={sort} onSort={onSort} className="hidden w-20 lg:table-cell" />
+                    <SortableTh column="replacementVehicle" label="Repl. Vehicle" sort={sort} onSort={onSort} className="hidden w-40 lg:table-cell" />
+                    <SortableTh column="status" label="Status" sort={sort} onSort={onSort} className="w-24" />
                     <th className="label-th w-8 p-3 text-right">
                       <button type="button" onClick={() => setAddingSlot(addingSlot === sm.key ? null : sm.key)} className="rounded bg-charcoal px-1.5 py-0.5 text-xs font-bold text-white hover:bg-neutral-700" title="Add job" aria-label={`Add job to ${sm.label}`}>+</button>
                     </th>
@@ -418,7 +427,7 @@ export default function SlotTablePanel({
                       onCreated={invalidateDetailing}
                     />
                   )}
-                  {jobs.map((j) => {
+                  {rows.map((j) => {
                     const isExpanded = expandedId === j.id;
                     const isMatch = !needsYouFilter || jobMatchesNeedsYou(j, sm.key, needsYouFilter);
                     const freshCls = glowClass(getFresh('detailing', j.id));

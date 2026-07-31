@@ -30,12 +30,12 @@ interface Booking {
 // kept out of JSX so react-doctor's hydration-mismatch heuristic stays quiet.
 function fmtShort(iso: string): string {
   // react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; consumers wrap output with suppressHydrationWarning
-  return new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' });
+  return new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
 }
 
 function fmtFull(iso: string): string {
   // react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; consumers wrap output with suppressHydrationWarning
-  return new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
 }
 
 

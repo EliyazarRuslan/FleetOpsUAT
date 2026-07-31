@@ -21,6 +21,7 @@
  * DTO mapping, ref minting, and the workflow `startInstance` hook contract.
  */
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { todaySg } from '@/lib/sgTime';
 import { computeGst, computeTotals, sumLineTotals } from '@/server/money';
 import { getClaimById, promoteClaimToCharge } from '@/server/customerClaims';
 import { insertCharge, type ChargeExecutor } from '@/server/customerCharges';
@@ -172,9 +173,9 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-/** `YYYYMMDD` stamp for the current day. */
+/** `YYYYMMDD` stamp for the current Singapore day. */
 function todayStamp(): string {
-  return new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  return todaySg().replace(/-/g, '');
 }
 
 /** Detect a SQL Server unique-constraint violation (2627 / 2601). */

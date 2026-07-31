@@ -1,6 +1,7 @@
 'use client';
 
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
+import { todaySg, addDaysIso, fmtIsoDayLabel, sgMinutesOfDay } from '@/lib/sgTime';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -29,6 +30,9 @@ const SLOT_CUTOFFS_MIN: Record<string, number> = {
   '1330': 15 * 60,
 };
 
+/** "31 Jul" for a yyyy-MM-dd date, in Singapore time. */
+const chipLabel = (iso: string) => fmtIsoDayLabel(iso, { day: 'numeric', month: 'short' });
+
 /**
  * Promote modal for Wait List — pick a destination date and slot.
  * `capacityByDate['YYYY-MM-DD']['0930']` holds remaining seats. Slots with zero
@@ -42,15 +46,12 @@ export default function PromoteModal({
   onConfirm,
 }: Props) {
   useLockBodyScroll();
-  const today = new Date();
-  const todayIso = today.toISOString().slice(0, 10);
-  const tomorrowDate = new Date(today);
-  tomorrowDate.setDate(today.getDate() + 1);
-  const tomorrowIso = tomorrowDate.toISOString().slice(0, 10);
+  const todayIso = todaySg();
+  const tomorrowIso = addDaysIso(todayIso, 1);
 
   const dateChoices: { value: string; label: string }[] = [
-    { value: todayIso, label: `Today · ${today.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })}` },
-    { value: tomorrowIso, label: `Tomorrow · ${tomorrowDate.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })}` },
+    { value: todayIso, label: `Today · ${chipLabel(todayIso)}` },
+    { value: tomorrowIso, label: `Tomorrow · ${chipLabel(tomorrowIso)}` },
   ];
 
   const [date, setDate] = useState(todayIso);
@@ -78,7 +79,7 @@ export default function PromoteModal({
   const remainingBySlot = capacityByDate[date] ?? {};
 
   const isToday = date === todayIso;
-  const currentMins = today.getHours() * 60 + today.getMinutes();
+  const currentMins = sgMinutesOfDay();
 
   if (!mounted) return null;
 

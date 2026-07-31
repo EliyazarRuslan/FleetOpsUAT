@@ -48,7 +48,7 @@ function sortByWorkflow(byStatus: StatusCount[]): StatusCount[] {
 }
 
 const formatReadyDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' });
+  new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
 
 const isOverdue = (iso: string) => new Date(iso).getTime() < Date.now();
 

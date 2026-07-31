@@ -39,8 +39,8 @@ export async function GET(
     });
 
     const now = new Date();
-    const dateStr = now.toLocaleDateString('en-SG', { day: 'numeric', month: 'long', year: 'numeric' });
-    const timeStr = now.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const dateStr = now.toLocaleDateString('en-SG', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Singapore' });
+    const timeStr = now.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Singapore' });
     const refNo = `VCH-${id.slice(-8).toUpperCase()}`;
 
     const html = `<!DOCTYPE html>
@@ -101,7 +101,7 @@ export async function GET(
     ${breakdown.towVendor ? `<tr><td>Tow Vendor</td><td>${breakdown.towVendor}</td></tr>` : ''}
     ${breakdown.workshopName ? `<tr><td>Workshop</td><td>${breakdown.workshopName}</td></tr>` : ''}
     <tr><td>Reported By</td><td>${breakdown.reportedByUser?.fullName ?? '—'}</td></tr>
-    <tr><td>Reported At</td><td>${breakdown.reportedAt.toLocaleString('en-SG')}</td></tr>
+    <tr><td>Reported At</td><td>${breakdown.reportedAt.toLocaleString('en-SG', { timeZone: 'Asia/Singapore' })}</td></tr>
     ${breakdown.claimType ? `<tr><td>Claim Type</td><td>${breakdown.claimType.replace('_', ' ')}</td></tr>` : ''}
   </table>
 

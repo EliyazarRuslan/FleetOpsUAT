@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { fmtIsoDate } from '@/lib/sgTime';
 import { SLOT_META, STATUS_LABEL, STATUS_TONE } from '../_lib/constants';
 
 interface SearchHit {
@@ -25,11 +26,9 @@ interface Props {
   onGo: (id: string, jobDate: string) => void;
 }
 
-function fmtDate(iso: string): string {
-  const d = new Date(iso + 'T00:00:00');
-  if (isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('en-SG', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
-}
+// jobDate is a plain 'yyyy-MM-dd' date, not an instant — fmtIsoDate renders it
+// UTC-pinned so it can never drift a day off (see src/lib/sgTime.ts).
+const fmtDate = fmtIsoDate;
 
 /**
  * Cross-day search results — the planner GET is date-scoped, so this band

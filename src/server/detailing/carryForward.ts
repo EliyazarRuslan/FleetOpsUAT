@@ -1,5 +1,6 @@
 import type { ConnectionPool } from 'mssql';
 import { getPool, sql } from '@/lib/db';
+import { todaySg, addDaysIso } from '@/lib/sgTime';
 
 /**
  * Nightly carry-forward: jobs still untouched at end of day roll to the next
@@ -30,15 +31,9 @@ export function hasAssignedCcr(workshopScopesJson: string | null | undefined): b
 }
 
 /** Today's date in SGT as YYYY-MM-DD. */
-export function sgtToday(now: Date = new Date()): string {
-  return now.toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' });
-}
+export const sgtToday = todaySg;
 
-function addDays(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
+const addDays = addDaysIso;
 
 function isSunday(iso: string): boolean {
   return new Date(`${iso}T00:00:00Z`).getUTCDay() === 0;

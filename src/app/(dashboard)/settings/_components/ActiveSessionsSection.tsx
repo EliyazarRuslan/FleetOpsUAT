@@ -33,7 +33,7 @@ function relativeFromNow(iso: string | null): string {
 }
 
 const DATE_OPTS: Intl.DateTimeFormatOptions = {
-  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore',
 };
 
 /** Live-updating list of users currently logged in and active. */

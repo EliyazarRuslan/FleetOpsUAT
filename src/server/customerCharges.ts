@@ -21,6 +21,7 @@
  */
 import { randomBytes } from 'crypto';
 import { getPool, sql } from '@/lib/db';
+import { todaySg } from '@/lib/sgTime';
 
 /**
  * Allowed `source_type` values for a customer charge. Mirrors the set in
@@ -74,9 +75,9 @@ export function newChargeId(): string {
   return `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
 }
 
-/** `YYYYMMDD` stamp for the current day (mirrors the route's `todayStamp`). */
+/** `YYYYMMDD` stamp for the current Singapore day (mirrors the route's `todayStamp`). */
 function todayStamp(): string {
-  return new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  return todaySg().replace(/-/g, '');
 }
 
 /**

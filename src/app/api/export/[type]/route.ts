@@ -4,6 +4,7 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleAction } from '@/server/accessControl';
 import { db } from '@/server/db';
 import { getReadPool } from '@/lib/db';
+import { sgDateString, sgTimestampMinute, todaySg } from '@/lib/sgTime';
 import { computeServicingAlertLevel } from '@/server/servicing/alertLevel';
 import * as XLSX from 'xlsx';
 
@@ -55,7 +56,7 @@ async function exportFleet() {
     'Workshop Pref': v.override?.workshopPreference ?? v.workshopPreference ?? '',
     'Status': v.statuses[0]?.code ?? 'No Status',
     'Workshop': v.statuses[0]?.workshopName ?? '',
-    'Date Out': v.statuses[0]?.dateOut?.toISOString().slice(0, 10) ?? '',
+    'Date Out': v.statuses[0]?.dateOut ? sgDateString(v.statuses[0].dateOut) : '',
     'Fleet Source': v.fleetSource,
     'Notes': v.override?.notes ?? '',
   }));
@@ -80,8 +81,8 @@ async function exportJobs() {
     'Replacement': j.replacementVehicle?.vehicleNumber ?? '',
     'PIC': j.coordinatorName ?? '',
     'Branch': j.branchCode ?? '',
-    'Scheduled': j.scheduledStartAt?.toISOString().slice(0, 16) ?? '',
-    'Created': j.createdAt.toISOString().slice(0, 16),
+    'Scheduled': sgTimestampMinute(j.scheduledStartAt),
+    'Created': sgTimestampMinute(j.createdAt),
   }));
 }
 
@@ -106,9 +107,9 @@ async function exportWorkshop() {
     'Mileage Out': j.mileageOut ?? '',
     'Quote ($)': j.quotationAmount ?? '',
     'Quote Status': j.quotationStatus ?? '',
-    'Est. Ready': j.estimatedReadyAt?.toISOString().slice(0, 10) ?? '',
-    'Checked In': j.checkedInAt.toISOString().slice(0, 10),
-    'Completed': j.completedAt?.toISOString().slice(0, 10) ?? '',
+    'Est. Ready': j.estimatedReadyAt ? sgDateString(j.estimatedReadyAt) : '',
+    'Checked In': sgDateString(j.checkedInAt),
+    'Completed': j.completedAt ? sgDateString(j.completedAt) : '',
     'Notes': j.notes ?? '',
   }));
 }
@@ -130,9 +131,9 @@ async function exportServicing() {
       'CCE': r.vehicle.cceOwner ?? '',
       'Interval (Mo)': r.intervalMonths ?? '',
       'Interval (KM)': r.intervalKm ?? '',
-      'Last Service': r.lastServiceDate?.toISOString().slice(0, 10) ?? '',
+      'Last Service': r.lastServiceDate ? sgDateString(r.lastServiceDate) : '',
       'Last KM': r.lastServiceKm ?? '',
-      'Next Service': r.nextServiceDate!.toISOString().slice(0, 10),
+      'Next Service': sgDateString(r.nextServiceDate!),
       'Next KM': r.nextServiceKm ?? '',
       'Days Until Due': alert.daysUntilDue,
       'Alert Level': alert.label,
@@ -164,8 +165,8 @@ async function exportBreakdowns() {
     'Recovery Status': c.recoveryStatus ?? '',
     'Claim Type': c.claimType ?? '',
     'Customer': c.customerName ?? '',
-    'Reported': c.reportedAt.toISOString().slice(0, 16),
-    'Resolved': c.resolvedAt?.toISOString().slice(0, 16) ?? '',
+    'Reported': sgTimestampMinute(c.reportedAt),
+    'Resolved': sgTimestampMinute(c.resolvedAt),
   }));
 }
 
@@ -173,7 +174,9 @@ function toIso(value: unknown, len: 10 | 16 = 10): string {
   if (!value) return '';
   const d = value instanceof Date ? value : new Date(value as string);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toISOString().slice(0, len);
+  // Export sheets are read by Singapore ops, so every stamp is an SGT
+  // wall-clock reading of the instant, not a UTC one.
+  return len === 10 ? sgDateString(d) : sgTimestampMinute(d);
 }
 
 async function exportIncentives() {
@@ -213,11 +216,11 @@ async function exportCustomerBills() {
     'Subtotal': Number(b.subtotal),
     'Tax': Number(b.taxAmount),
     'Total': Number(b.totalAmount),
-    'Submitted': b.submittedAt?.toISOString().slice(0, 16) ?? '',
-    'Approved': b.approvedAt?.toISOString().slice(0, 16) ?? '',
-    'Billed': b.billedAt?.toISOString().slice(0, 16) ?? '',
-    'Paid': b.paidAt?.toISOString().slice(0, 16) ?? '',
-    'Created': b.createdAt.toISOString().slice(0, 16),
+    'Submitted': sgTimestampMinute(b.submittedAt),
+    'Approved': sgTimestampMinute(b.approvedAt),
+    'Billed': sgTimestampMinute(b.billedAt),
+    'Paid': sgTimestampMinute(b.paidAt),
+    'Created': sgTimestampMinute(b.createdAt),
   }));
 }
 
@@ -236,8 +239,8 @@ async function exportCustomerClaims() {
     'Status': c.status,
     'Source': c.source,
     'Vehicle': c.vehicleId ?? '',
-    'Reviewed': c.reviewedAt?.toISOString().slice(0, 16) ?? '',
-    'Created': c.createdAt.toISOString().slice(0, 16),
+    'Reviewed': sgTimestampMinute(c.reviewedAt),
+    'Created': sgTimestampMinute(c.createdAt),
   }));
 }
 
@@ -261,8 +264,8 @@ async function exportRecovery() {
       'Tow Vendor': c.towVendor ?? '',
       'Recovery Status': c.recoveryStatus ?? '',
       'Severity': c.severity,
-      'Reported': c.reportedAt.toISOString().slice(0, 16),
-      'Resolved': c.resolvedAt?.toISOString().slice(0, 16) ?? '',
+      'Reported': sgTimestampMinute(c.reportedAt),
+      'Resolved': sgTimestampMinute(c.resolvedAt),
       'Hrs to Recover': hrsToRecover,
     };
   });
@@ -384,8 +387,8 @@ async function exportOpenRentals() {
     'Sales Exec': j.assignedSalesExec?.fullName ?? '',
     // Job has no dedicated "assigned at" timestamp; createdAt is when the
     // handoff job was raised (i.e. assigned to the open-rental desk).
-    'Assigned At': j.createdAt.toISOString().slice(0, 16),
-    'Accepted At': j.openRentalAcceptedAt?.toISOString().slice(0, 16) ?? '',
+    'Assigned At': sgTimestampMinute(j.createdAt),
+    'Accepted At': sgTimestampMinute(j.openRentalAcceptedAt),
   }));
 }
 
@@ -404,8 +407,8 @@ async function exportCloseRentals() {
     'Vehicle': j.sourceVehicle?.vehicleNumber ?? '',
     'Model': j.sourceVehicle?.model ?? '',
     'Status': j.status,
-    'Scheduled End': j.scheduledEndAt?.toISOString().slice(0, 16) ?? '',
-    'Created': j.createdAt.toISOString().slice(0, 16),
+    'Scheduled End': sgTimestampMinute(j.scheduledEndAt),
+    'Created': sgTimestampMinute(j.createdAt),
   }));
 }
 
@@ -423,9 +426,9 @@ async function exportVouchers() {
     'Customer': v.customerName ?? '',
     'Vehicle': v.vehicle?.vehicleNumber ?? '',
     'Amount': v.amount != null ? Number(v.amount) : '',
-    'Issued At': v.issuedAt.toISOString().slice(0, 16),
-    'Sent At': v.sentAt?.toISOString().slice(0, 16) ?? '',
-    'Redeemed At': v.redeemedAt?.toISOString().slice(0, 16) ?? '',
+    'Issued At': sgTimestampMinute(v.issuedAt),
+    'Sent At': sgTimestampMinute(v.sentAt),
+    'Redeemed At': sgTimestampMinute(v.redeemedAt),
   }));
 }
 
@@ -443,8 +446,8 @@ async function exportCustomerCharges() {
     'Amount': Number(c.amount),
     'Tax': c.taxAmount != null ? Number(c.taxAmount) : '',
     'Status': c.status,
-    'Paid At': c.paidAt?.toISOString().slice(0, 16) ?? '',
-    'Created': c.createdAt.toISOString().slice(0, 16),
+    'Paid At': sgTimestampMinute(c.paidAt),
+    'Created': sgTimestampMinute(c.createdAt),
   }));
 }
 
@@ -515,7 +518,7 @@ async function exportLtaInspections() {
     'Model': r.vehicle?.model ?? '',
     'Status': r.status ?? '',
     'Days Left': r.daysLeft ?? '',
-    'Due Date': r.inspectionDueDate?.toISOString().slice(0, 10) ?? '',
+    'Due Date': r.inspectionDueDate ? sgDateString(r.inspectionDueDate) : '',
     'Remarks': r.remarks ?? '',
   }));
 }
@@ -573,8 +576,8 @@ async function exportSelfCollect() {
     'Title': j.title,
     'Vehicle': j.sourceVehicle?.vehicleNumber ?? '',
     'Status': j.status,
-    'Scheduled Start': j.scheduledStartAt?.toISOString().slice(0, 16) ?? '',
-    'Ready At': j.selfCollectReadyAt?.toISOString().slice(0, 16) ?? '',
+    'Scheduled Start': sgTimestampMinute(j.scheduledStartAt),
+    'Ready At': sgTimestampMinute(j.selfCollectReadyAt),
     'Priority': j.priority,
   }));
 }
@@ -595,7 +598,7 @@ async function exportWashJobs() {
     'Status': j.status,
     'Wash Vendor': j.branchCode ?? '',
     'Notes': j.coordinatorName ?? '',
-    'Created': j.createdAt.toISOString().slice(0, 16),
+    'Created': sgTimestampMinute(j.createdAt),
   }));
 }
 
@@ -670,7 +673,7 @@ async function exportCceFollowups() {
       'Follow Up To': f.cceUser?.fullName ?? '',
       'Scope': scope,
       'Assigned To': f.cceUser?.fullName ?? '',
-      'Created': f.createdAt.toISOString().slice(0, 16),
+      'Created': sgTimestampMinute(f.createdAt),
     };
   });
 }
@@ -859,7 +862,7 @@ export async function GET(
     }
 
     const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
-    const filename = `fleetops_${type}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const filename = `fleetops_${type}_${todaySg()}.xlsx`;
 
     return new NextResponse(buffer, {
       headers: {

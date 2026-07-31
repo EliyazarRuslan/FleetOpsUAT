@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { todaySg, sgMinutesOfDay } from '@/lib/sgTime';
 import { logPatchAudit } from '@/server/audit';
 import { filterEditableFields, canEditField, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
 import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
@@ -10,8 +11,9 @@ import { pushDetailingAdded } from '@/server/events';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
 import { recordJobMove } from '@/server/detailing/carryForward';
-
-const SLOT_LIMITS: Record<string, number> = { '0930': 9, '1130': 9, '1330': 7 };
+import { withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
+import { getEffectiveSlotLimits } from '@/server/detailing/slotCapacity';
 
 export async function GET(request: NextRequest) {
   try {
@@ -22,7 +24,7 @@ export async function GET(request: NextRequest) {
     }
 
     const url = new URL(request.url);
-    const date = url.searchParams.get('date') || new Date().toISOString().split('T')[0];
+    const date = url.searchParams.get('date') || todaySg();
     const pic = url.searchParams.get('pic') || '';
     const search = url.searchParams.get('q') || '';
 
@@ -226,6 +228,10 @@ interface WorkshopFailureJson {
 interface WorkshopScopePairJson {
   workshop: string;
   scope: string;
+  /** Stable visit number (the NN in the mobile `{jobRef}-NN` job number).
+   *  Stamped here for every pair so it survives the assign write-back, which
+   *  moves the dispatched pair to the front of the array. */
+  seq?: number;
   ccr?: string;
   ccrEmail?: string;
   unsuccessful?: boolean;
@@ -241,6 +247,10 @@ interface WorkshopScopePairJson {
   collectedAt?: string;
   collectedBy?: string;
   completedAt?: string;
+  /** Vehicle handed back on this visit (mobile Return) — preserved through
+   *  planner edits; written by /api/mobile/assignments/[id]/return. */
+  returnedAt?: string;
+  returnedBy?: string;
   /** Photos captured on this visit (/uploads/ paths only — stored XSS guard). */
   photos?: string[];
   /** Per-photo capture timestamp (ISO), keyed by URL. */
@@ -304,6 +314,12 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
     const collectedAt = isoOrEmpty(rec.collectedAt);
     const collectedBy = String(rec.collectedBy ?? '').trim().slice(0, 100);
     const completedAt = isoOrEmpty(rec.completedAt);
+    const returnedAt = isoOrEmpty(rec.returnedAt);
+    const returnedBy = String(rec.returnedBy ?? '').trim().slice(0, 100);
+    // Visit number carried by the client (or a previous stamp). Kept as-is when
+    // sane; withPairSeqs fills the blanks below.
+    const seqRaw = Number(rec.seq);
+    const seq = Number.isInteger(seqRaw) && seqRaw > 0 && seqRaw <= 99 ? seqRaw : undefined;
     // Visit photos: app-relative upload paths only (rendered as <img src> in
     // the dashboard — arbitrary URLs would be stored XSS).
     const photos = Array.isArray(rec.photos)
@@ -329,6 +345,7 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
       pairs.push({
         workshop,
         scope,
+        ...(seq ? { seq } : {}),
         ...(ccr ? { ccr } : {}),
         ...(ccrEmail ? { ccrEmail } : {}),
         ...(unsuccessful ? { unsuccessful: true } : {}),
@@ -340,12 +357,18 @@ function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
         ...(collectedAt ? { collectedAt } : {}),
         ...(collectedBy ? { collectedBy } : {}),
         ...(completedAt ? { completedAt } : {}),
+        ...(returnedAt ? { returnedAt } : {}),
+        ...(returnedBy ? { returnedBy } : {}),
         ...(photos.length ? { photos } : {}),
         ...(Object.keys(photosAt).length ? { photosAt } : {}),
       });
     }
   }
-  return pairs;
+  // Stamp a stable visit number on every pair before it is persisted. Mobile
+  // renders `{jobRef}-NN` from it; without the stamp the number tracked array
+  // position, so the Ready-To-Return leg reset to -01 once it was dispatched
+  // (the assign write-back moves the dispatched pair to the front).
+  return withPairSeqs(pairs);
 }
 
 export async function PATCH(request: NextRequest) {
@@ -610,11 +633,10 @@ const SLOT_CUTOFFS_MIN: Record<string, number> = {
 function isPastCutoff(slot: string, jobDate: string): boolean {
   const cutoff = SLOT_CUTOFFS_MIN[slot];
   if (cutoff == null) return false;
-  const today = new Date().toISOString().slice(0, 10);
-  if (jobDate !== today) return false;
-  const now = new Date();
-  const mins = now.getHours() * 60 + now.getMinutes();
-  return mins >= cutoff;
+  // Both the day and the wall clock are Singapore's — the cutoff times above
+  // are the workshop's local hours, not the server's.
+  if (jobDate !== todaySg()) return false;
+  return sgMinutesOfDay() >= cutoff;
 }
 
 // POST — create new detailing job
@@ -692,7 +714,7 @@ export async function POST(request: NextRequest) {
     if (isPastCutoff(timeSlot, date)) {
       effectiveSlot = 'WAITLIST';
     }
-    const limit = SLOT_LIMITS[effectiveSlot];
+    const limit = (await getEffectiveSlotLimits())[effectiveSlot];
     if (limit) {
       const countResult = await pool.request()
         .input('d', sql.VarChar(10), date)
@@ -737,6 +759,21 @@ export async function POST(request: NextRequest) {
     }
 
     await req.query(`INSERT INTO fc_detailing_jobs (${columns.join(', ')}) VALUES (${values.join(', ')})`);
+
+    // First History entry — who created the job, from the system login.
+    // Best-effort: a missing history row must never fail the create.
+    try {
+      await recordJobAction({
+        jobId: id,
+        action: 'JOB_CREATED',
+        reason: 'Job created',
+        detail: `${effectiveSlot} · ${date}`,
+        actorEmail: user.email,
+        actorName: await resolveActorName(user.userId, user.email),
+      });
+    } catch (histErr) {
+      console.error('[detailing POST] job-created history row failed:', histErr);
+    }
 
     // Sync to Workshop if sendToWorkshop was provided
     if (fields.sendToWorkshop) {

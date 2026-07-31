@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
+import { sgDateString, todaySg } from '@/lib/sgTime';
 
 /**
  * BacklogRail — right-rail sidebar that pulls RETURNS, WAITLIST and
@@ -42,10 +43,12 @@ function daysWaiting(iso: string | null | undefined): number | null {
   if (!iso) return null;
   const start = new Date(iso);
   if (isNaN(start.getTime())) return null;
-  const today = new Date();
-  // Compare at day granularity so a job entered yesterday shows "1d" reliably.
-  const startMid = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
-  const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  // Compare at day granularity, in SGT (this is a Singapore operation — the
+  // server's local day would be off by one for the ~8 SGT morning hours it
+  // still reads as the previous UTC day) so a job entered yesterday shows
+  // "1d" reliably.
+  const startMid = new Date(`${sgDateString(start)}T00:00:00Z`).getTime();
+  const todayMid = new Date(`${todaySg()}T00:00:00Z`).getTime();
   return Math.max(0, Math.round((todayMid - startMid) / 86_400_000));
 }
 

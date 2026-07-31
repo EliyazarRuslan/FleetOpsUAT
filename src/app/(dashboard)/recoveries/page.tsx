@@ -600,7 +600,7 @@ export default function RecoveriesPage() {
                 <StatusBadge status={c.severity} size="sm" />
                 <StatusBadge status="RESOLVED" size="sm" />
                 {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
-                <span className="text-xs text-neutral-400" suppressHydrationWarning>{c.resolvedAt ? new Date(c.resolvedAt).toLocaleDateString('en-SG') : ''}</span>
+                <span className="text-xs text-neutral-400" suppressHydrationWarning>{c.resolvedAt ? new Date(c.resolvedAt).toLocaleDateString('en-SG', { timeZone: 'Asia/Singapore' }) : ''}</span>
               </div>
             ))}
           </div>

@@ -7,7 +7,14 @@ import {
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 
-type ScopeStatus = 'PENDING' | 'DISPATCHED' | 'STARTED' | 'COLLECTED' | 'COMPLETED' | 'FAILED';
+type ScopeStatus =
+  | 'PENDING'
+  | 'DISPATCHED'
+  | 'STARTED'
+  | 'COLLECTED'
+  | 'RETURNED'
+  | 'COMPLETED'
+  | 'FAILED';
 
 interface ScopeProgressProps {
   jobId: string;
@@ -47,6 +54,8 @@ export default function ScopeProgress({ jobId, workshopScopes }: ScopeProgressPr
 function scopeStatus(p: WorkshopScopePair): ScopeStatus {
   if (p.unsuccessful) return 'FAILED';
   if (p.completed) return 'COMPLETED';
+  // Returned outranks Collected — the vehicle has left the CCR's hands again.
+  if (p.returnedAt) return 'RETURNED';
   if (p.collectedAt) return 'COLLECTED';
   if (p.startedAt) return 'STARTED';
   if (p.ccr?.trim()) return 'DISPATCHED';
@@ -58,6 +67,7 @@ const STATUS_TONE: Record<ScopeStatus, string> = {
   DISPATCHED: 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark,#B37A0E)]',
   STARTED: 'bg-sky-100 text-sky-700',
   COLLECTED: 'bg-indigo-100 text-indigo-700',
+  RETURNED: 'bg-violet-100 text-violet-700',
   COMPLETED: 'bg-emerald-100 text-emerald-700',
   FAILED: 'bg-amber-100 text-amber-800',
 };
@@ -67,6 +77,7 @@ const DOT_TONE: Record<ScopeStatus, string> = {
   DISPATCHED: 'bg-[var(--color-primary)] animate-pulse',
   STARTED: 'bg-sky-500 animate-pulse',
   COLLECTED: 'bg-indigo-500 animate-pulse',
+  RETURNED: 'bg-violet-500 animate-pulse',
   COMPLETED: 'bg-emerald-500',
   FAILED: 'bg-amber-500',
 };
@@ -77,6 +88,7 @@ function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
   if (pair.dispatchedAt) milestones.push({ label: 'Dispatched', at: pair.dispatchedAt });
   if (pair.startedAt) milestones.push({ label: 'Started', at: pair.startedAt });
   if (pair.collectedAt) milestones.push({ label: 'Collected', at: pair.collectedAt });
+  if (pair.returnedAt) milestones.push({ label: 'Returned', at: pair.returnedAt });
   if (pair.completedAt) milestones.push({ label: 'Completed', at: pair.completedAt });
   const lastFailure = pair.failures?.[pair.failures.length - 1];
   if (status === 'FAILED' && lastFailure) {
@@ -165,5 +177,6 @@ function formatStamp(iso: string): string {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
+    timeZone: 'Asia/Singapore',
   });
 }

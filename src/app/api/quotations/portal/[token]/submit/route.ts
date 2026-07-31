@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { todaySg } from '@/lib/sgTime';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { getPool, sql } from '@/lib/db';
@@ -32,11 +33,9 @@ const itemsSchema = z
   .max(50);
 
 function generateQuotationRef(): string {
-  const now = new Date();
-  const yy = String(now.getFullYear() % 100).padStart(2, '0');
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  return `Q-${yy}${mm}${dd}-${randomBytes(2).toString('hex').toUpperCase()}`;
+  // yyMMdd of the Singapore day — the ref must match the date ops files it under.
+  const yymmdd = todaySg().slice(2).replace(/-/g, '');
+  return `Q-${yymmdd}-${randomBytes(2).toString('hex').toUpperCase()}`;
 }
 
 /**

@@ -106,11 +106,11 @@ export async function PATCH(request: NextRequest) {
       const setClauses: string[] = [];
       const cascadeReq = pool.request().input('vn', sql.VarChar(50), updated.vehicle_number);
       if (updated.inspection_open_date) {
-        cascadeReq.input('open', sql.NVarChar, new Date(updated.inspection_open_date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' }));
+        cascadeReq.input('open', sql.NVarChar, new Date(updated.inspection_open_date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' }));
         setClauses.push('lta_open_date = @open');
       }
       if (updated.inspection_due_date) {
-        cascadeReq.input('due', sql.NVarChar, new Date(updated.inspection_due_date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' }));
+        cascadeReq.input('due', sql.NVarChar, new Date(updated.inspection_due_date).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' }));
         setClauses.push('lta_due_date = @due');
       }
       if (updated.days_left != null) {

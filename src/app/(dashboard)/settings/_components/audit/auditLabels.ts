@@ -1,4 +1,5 @@
 import { ACCESS_MODULES } from '@/lib/accessCatalog';
+import { sgDateString } from '@/lib/sgTime';
 
 /**
  * Human labels for audit rows, resolved through the access catalog so the log
@@ -61,7 +62,7 @@ export function actionTone(action: string): AuditActionTone {
 export function formatTime(iso: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return '—';
-  return at.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return at.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Singapore' });
 }
 
 /**
@@ -74,19 +75,22 @@ export function formatDayHeading(iso: string, now: Date = new Date()): string {
   const days = daysBetween(at, now);
   if (days === 0) return 'Today';
   if (days === 1) return 'Yesterday';
-  return at.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+  return at.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
 }
 
-/** Calendar-day key used to break the event list into day sections. */
+/**
+ * Calendar-day key used to break the event list into day sections.
+ * Singapore days, so a section never disagrees with the SGT times inside it.
+ */
 export function dayKey(iso: string): string {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return 'invalid';
-  return `${at.getFullYear()}-${at.getMonth() + 1}-${at.getDate()}`;
+  return sgDateString(at);
 }
 
 function daysBetween(a: Date, b: Date): number {
-  const startA = new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime();
-  const startB = new Date(b.getFullYear(), b.getMonth(), b.getDate()).getTime();
+  const startA = Date.parse(`${sgDateString(a)}T00:00:00Z`);
+  const startB = Date.parse(`${sgDateString(b)}T00:00:00Z`);
   return Math.round((startB - startA) / 86_400_000);
 }
 
