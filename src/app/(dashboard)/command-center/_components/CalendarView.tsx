@@ -1,0 +1,217 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import EmptyState from '@/components/ui/EmptyState';
+import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import { Skeleton } from '@/components/ui/Skeleton';
+import { addDaysIso, fmtIsoDayLabel, monthSg, todaySg } from '@/lib/sgTime';
+import { TIMED_SLOT_META } from '../_lib/constants';
+import {
+  addMonths,
+  buildMonthGrid,
+  fmtMonthLabel,
+  monthOf,
+  monthStart,
+  summarizeMonth,
+  WEEKDAY_LABELS,
+  type CalendarDay,
+} from '../_lib/calendar';
+import CalendarDayCell from './CalendarDayCell';
+
+interface CalendarResponse {
+  success: boolean;
+  data: { month: string; days: CalendarDay[]; capacities: Record<string, number> };
+}
+
+interface CalendarViewProps {
+  /** The planner's current date — highlighted, and the month the grid opens on. */
+  selectedDate: string;
+  /** Picking a day sets the planner date and hands the CCE back to the table. */
+  onPickDate: (iso: string) => void;
+}
+
+/** Arrow keys move a week or a day; the grid holds a single roving tab stop. */
+const ARROW_DELTA: Record<string, number> = {
+  ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7,
+};
+
+/**
+ * Month-at-a-glance view of the planner: which days carry jobs, and how full
+ * each day's timed lanes are against their effective capacity.
+ */
+export default function CalendarView({ selectedDate, onPickDate }: CalendarViewProps) {
+  const todayIso = todaySg();
+  const [month, setMonth] = useState(() => monthOf(selectedDate));
+  const cells = buildMonthGrid(month);
+
+  // One tab stop for the whole grid; arrows move it. Starts on the planner's
+  // date when that day is on this grid, else on the first of the month.
+  const defaultRover = cells.some((c) => c.iso === selectedDate) ? selectedDate : monthStart(month);
+  const [rover, setRover] = useState(defaultRover);
+  const [seenMonth, setSeenMonth] = useState(month);
+  if (seenMonth !== month) {
+    setSeenMonth(month);
+    setRover(defaultRover);
+  }
+
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  const { data, isLoading, isError, isFetching, refetch } = useQuery<CalendarResponse>({
+    queryKey: ['detailing-calendar', month],
+    queryFn: async () => {
+      const res = await fetch(`/api/detailing/calendar?month=${month}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    },
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+
+  const days = data?.data.days ?? [];
+  const capacities = data?.data.capacities ?? {};
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  const summary = summarizeMonth(days, capacities);
+
+  function moveRover(event: React.KeyboardEvent<HTMLDivElement>) {
+    const delta = ARROW_DELTA[event.key];
+    let next: string | undefined;
+    if (delta) next = addDaysIso(rover, delta);
+    else if (event.key === 'Home') next = cells[0].iso;
+    else if (event.key === 'End') next = cells[cells.length - 1].iso;
+    else return;
+    // Stay inside the rendered grid — paging months on an arrow key would move
+    // focus somewhere the user can't see.
+    if (!cells.some((c) => c.iso === next)) return;
+    event.preventDefault();
+    setRover(next);
+    gridRef.current?.querySelector<HTMLButtonElement>(`[data-iso="${next}"]`)?.focus();
+  }
+
+  return (
+    <section className="card space-y-3 p-3 sm:p-4" aria-label="Planner calendar">
+      {/* Month nav + quiet month summary */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--color-warm-border)] pb-3">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setMonth(addMonths(month, -1))}
+            aria-label="Previous month"
+            className="interactive inline-flex size-9 items-center justify-center rounded-lg bg-neutral-100 hover:bg-neutral-200"
+          >
+            <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
+          </button>
+          <h2 className="font-display min-w-[9.5rem] text-center text-base font-semibold tracking-tight text-charcoal">
+            {fmtMonthLabel(month)}
+          </h2>
+          <button
+            type="button"
+            onClick={() => setMonth(addMonths(month, 1))}
+            aria-label="Next month"
+            className="interactive inline-flex size-9 items-center justify-center rounded-lg bg-neutral-100 hover:bg-neutral-200"
+          >
+            <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setMonth(monthSg())}
+          title="Jump to this month"
+          className="interactive rounded-lg bg-neutral-50 px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-neutral-100 hover:text-charcoal"
+        >
+          Today
+        </button>
+
+        <dl className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-neutral-500">
+          <div className="flex items-center gap-1.5">
+            <dt className="uppercase tracking-label">Jobs</dt>
+            <dd className="font-semibold text-charcoal text-tabular">{summary.totalJobs}</dd>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <dt className="uppercase tracking-label">Busiest</dt>
+            <dd className="font-semibold text-charcoal text-tabular">
+              {summary.busiestDate
+                ? `${fmtIsoDayLabel(summary.busiestDate, { day: 'numeric', month: 'short' })} · ${summary.busiestTotal}`
+                : '—'}
+            </dd>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <dt className="uppercase tracking-label" title="Days where every timed lane is at or over capacity">Days full</dt>
+            <dd className="font-semibold text-charcoal text-tabular">{summary.daysAtCapacity}</dd>
+          </div>
+        </dl>
+      </div>
+
+      {isError && (
+        <ErrorInlineAlert
+          tone="danger"
+          message="Couldn’t load the month."
+          action={
+            <button
+              type="button"
+              onClick={() => refetch()}
+              disabled={isFetching}
+              className="font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-60"
+            >
+              {isFetching ? 'Retrying…' : 'Retry'}
+            </button>
+          }
+        />
+      )}
+
+      {!isLoading && !isError && days.length === 0 && (
+        <EmptyState
+          bare
+          className="py-6"
+          title={`No jobs in ${fmtMonthLabel(month)}`}
+          description="Pick a day below to open its board, or page to another month."
+        />
+      )}
+
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-hidden>
+        {WEEKDAY_LABELS.map((label) => (
+          <span key={label} className="label-th px-1 pb-1 text-center text-[10px]">
+            {label.slice(0, 1)}
+            <span className="hidden sm:inline">{label.slice(1)}</span>
+          </span>
+        ))}
+      </div>
+
+      {isLoading ? (
+        <output className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-busy="true" aria-label="Loading month">
+          {cells.map((cell) => (
+            <Skeleton key={cell.iso} className="min-h-[52px] rounded-lg sm:min-h-[88px]" />
+          ))}
+        </output>
+      ) : (
+        // The handler lives on the container, not the cells: it only redirects
+        // focus between the buttons that already handle their own Enter/Space.
+        <div
+          ref={gridRef}
+          onKeyDown={moveRover}
+          className="grid grid-cols-7 gap-1 sm:gap-1.5"
+        >
+          {cells.map((cell) => (
+            <CalendarDayCell
+              key={cell.iso}
+              cell={cell}
+              day={byDate.get(cell.iso)}
+              capacities={capacities}
+              isToday={cell.iso === todayIso}
+              isSelected={cell.iso === selectedDate}
+              isRover={cell.iso === rover}
+              onPick={onPickDate}
+            />
+          ))}
+        </div>
+      )}
+
+      <p className="text-[11px] text-neutral-500">
+        Bars are {TIMED_SLOT_META.map((sm) => sm.label.slice(0, 4)).join(' · ')} fill against each
+        lane’s capacity — gold while there is room, amber at capacity, red over it. Pick a day to
+        open its board.
+      </p>
+    </section>
+  );
+}
