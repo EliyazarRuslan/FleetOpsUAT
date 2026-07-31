@@ -27,6 +27,7 @@ export const CORE_MODULES: AccessModule[] = [
     { key: 'upload-attachment', label: 'Upload Attachments' },
     { key: 'failed-accident', label: 'Failed → Accident', sensitive: true },
     { key: 'approve-reopen', label: 'Approve Reopen', sensitive: true },
+    { key: 'reopen-cancelled', label: 'Reopen Cancelled Job', sensitive: true },
     { key: 'manage-slots', label: 'Manage Slot Capacity', sensitive: true },
     { key: 'export', label: 'Export' },
   ]},

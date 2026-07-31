@@ -9,7 +9,8 @@ export type JobActionKind =
   | 'SCOPE_REMOVED'
   | 'CCR_REASSIGNED'
   | 'MARKED_FAILED'
-  | 'JOB_CREATED';
+  | 'JOB_CREATED'
+  | 'JOB_REOPENED';
 
 export interface JobActionEntry {
   jobId: string;

@@ -18,9 +18,10 @@ import PromoteModal from '@/components/command-center/PromoteModal';
 import JobExpandModal, { type JobExpandData } from '@/components/command-center/JobExpandModal';
 import SendToRunnerModal from '@/components/command-center/SendToRunnerModal';
 import RunnerRevokeModal from '@/components/command-center/RunnerRevokeModal';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ExportButton from '@/components/ui/ExportButton';
 
-import type { DetailingJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
+import type { CancelledJob, DetailingJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
 import { isPlannerView } from './_lib/types';
 import { TIMED_SLOT_META } from './_lib/constants';
 import { useSlotCapacities } from './_lib/useSlotCapacities';
@@ -36,7 +37,7 @@ import CreateJobModal from './_components/CreateJobModal';
 import BreakdownJobsSection from './_components/BreakdownJobsSection';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- dashboard orchestrator coordinating kanban/table/breakdown sections; sub-components already extracted, parent holds modal targets
-// react-doctor-disable-next-line react-doctor/prefer-useReducer -- 15 useStates are independent modal target slots (promote, send, revoke, etc.); each modal owns its own data shape
+// react-doctor-disable-next-line react-doctor/prefer-useReducer -- 17 useStates are independent modal target slots (promote, send, revoke, reopen, etc.); each modal owns its own data shape
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 function CommandCenterPageInner() {
   const queryClient = useQueryClient();
@@ -47,7 +48,7 @@ function CommandCenterPageInner() {
   // until the first fetch lands.
   const slotCapacities = useSlotCapacities();
   const timedSlots = TIMED_SLOT_META.map((m) => ({ ...m, maxSlots: slotCapacities?.[m.key] ?? m.maxSlots }));
-  // TODO: refactor to useReducer (15 useState — large dashboard with mixed modal/view/filter/dnd concerns)
+  // TODO: refactor to useReducer (17 useState — large dashboard with mixed modal/view/filter/dnd concerns)
   const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
   const [sendTarget, setSendTarget] = useState<SendTarget | null>(null);
   const [confirmRevoke, setConfirmRevoke] = useState<{ job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null>(null);
@@ -82,6 +83,10 @@ function CommandCenterPageInner() {
   const [createModalSlot, setCreateModalSlot] = useState<string | undefined>(undefined);
   const [createModalJobType, setCreateModalJobType] = useState<string | undefined>(undefined);
   const [needsYouFilter, setNeedsYouFilter] = useState<NeedsYouCategory | null>(null);
+  // Cancelled-lane reopen: the row that is pending confirmation, and the one
+  // whose request is in flight.
+  const [reopenTarget, setReopenTarget] = useState<CancelledJob | null>(null);
+  const [reopeningId, setReopeningId] = useState<string | null>(null);
 
   const queryParams = new URLSearchParams({
     date,
@@ -219,6 +224,38 @@ function CommandCenterPageInner() {
     jumpToSection('backlog-wait-list', () => setBacklogOpenSignal((n) => n + 1));
   const jumpToOpenRental = () =>
     jumpToSection('backlog-open-rental', () => setBacklogOpenSignal((n) => n + 1));
+
+  // Reopen a cancelled job → status back to PENDING on the Wait List, dated
+  // today so its aging badge restarts. Confirmed first: it puts a job the CCE
+  // team had written off back into the live queue.
+  const reopenCancelled = async () => {
+    if (!reopenTarget) return;
+    const { id, vehicleNumber } = reopenTarget;
+    setReopeningId(id);
+    try {
+      const res = await fetch(`/api/detailing/${encodeURIComponent(id)}/reopen-cancelled`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error((errJson as { error?: string }).error || 'Reopen failed');
+      }
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Reopen failed');
+      toast.success(`${vehicleNumber || 'Job'} reopened — now on the Wait List`);
+      setReopenTarget(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['detailing'] }),
+        queryClient.invalidateQueries({ queryKey: ['detailing-waitlist'] }),
+      ]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Reopen failed');
+    } finally {
+      setReopeningId(null);
+    }
+  };
   // Total Jobs → top of the job list (first slot panel), all slots open.
   const jumpToTotal = () =>
     jumpToSection(`slot-section-${TIMED_SLOT_META[0].key}`, () => setCollapsed({}));
@@ -424,6 +461,13 @@ function CommandCenterPageInner() {
       {view === 'table' && detail && (
         <BacklogRail
           returns={detail.slots.RETURNS ?? []}
+          cancelled={detail.cancelled ?? []}
+          canReopen={canDo('reopen-cancelled')}
+          reopeningId={reopeningId}
+          onReopen={(id) => {
+            const job = (detail.cancelled ?? []).find((c) => c.id === id);
+            if (job) setReopenTarget(job);
+          }}
           waitlist={(waitlistData?.data ?? []).map((w) => ({
             id: w.id,
             vehicleNumber: w.vehicleNumber,
@@ -481,6 +525,17 @@ function CommandCenterPageInner() {
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={reopenTarget !== null}
+        onClose={() => setReopenTarget(null)}
+        onConfirm={reopenCancelled}
+        loading={reopeningId !== null}
+        variant="info"
+        title={`Reopen ${reopenTarget?.vehicleNumber || 'this job'}?`}
+        description="The job returns to the Wait List as Pending, dated today, and its waiting time restarts. Promote it from there to put it back on a slot."
+        confirmLabel="Reopen to Wait List"
+      />
 
       {promoteJob && (() => {
         const capacityByDate: Record<string, Record<string, number>> = {};

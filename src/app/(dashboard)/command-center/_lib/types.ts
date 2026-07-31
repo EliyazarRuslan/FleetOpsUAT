@@ -99,6 +99,24 @@ export interface GhostJob {
   jobPic: string | null;
 }
 
+/** A cancelled job, held in the rail's Cancelled lane so it stays reopenable.
+ *  Kept out of `slots` on purpose — cancelled jobs must not reappear in a slot
+ *  panel or on the board. */
+export interface CancelledJob {
+  id: string;
+  vehicleNumber: string | null;
+  company: string | null;
+  jobScope: string | null;
+  /** The job's own remarks — the closest thing to a cancellation note; the
+   *  Cancel button records no reason of its own. */
+  remarks: string | null;
+  jobDate: string | null;
+  timeSlot: string | null;
+  /** From the audit trail's status→CANCELLED entry; null on pre-audit rows. */
+  cancelledBy: string | null;
+  cancelledAt: string | null;
+}
+
 export interface DetailingResponse {
   success: boolean;
   data: {
@@ -108,6 +126,7 @@ export interface DetailingResponse {
     pics: string[];
     returned?: ReturnedJob[];
     ghosts?: GhostJob[];
+    cancelled?: CancelledJob[];
   };
 }
 

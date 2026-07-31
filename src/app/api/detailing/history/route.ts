@@ -16,6 +16,7 @@ const ACTION_LABEL: Record<string, string> = {
   SCOPE_REMOVED: 'Job scope cancelled',
   CCR_REASSIGNED: 'CCR reassigned',
   MARKED_FAILED: 'Marked FAILED',
+  JOB_REOPENED: 'Reopened from Cancelled — back to Wait List',
 };
 
 const CREATED = 'JOB_CREATED';

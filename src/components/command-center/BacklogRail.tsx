@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
-import { sgDateString, todaySg } from '@/lib/sgTime';
+import { sgDateString, todaySg, fmtSgDateTime } from '@/lib/sgTime';
 
 /**
  * BacklogRail — right-rail sidebar that pulls RETURNS, WAITLIST and
@@ -11,6 +11,10 @@ import { sgDateString, todaySg } from '@/lib/sgTime';
  * Wait List specifically grew unbounded (122+ items) so it carries extra
  * triage controls: search, age-bucket filters, sort, and a pinned
  * "Critical (7+ days)" group.
+ *
+ * Cancelled sits last: an inert archive of jobs taken off the board, kept
+ * here only so a CCE can reopen one back onto the Wait List. It is styled
+ * muted rather than red — nothing in it is urgent.
  */
 
 interface BacklogJob {
@@ -25,6 +29,18 @@ interface BacklogJob {
   waitingSince?: string | null;
   /** Customer rejected the assigned replacement — job needs re-planning. */
   replRejected?: boolean;
+}
+
+/** A job taken off the board. Reopenable, but carries no live schedule. */
+interface CancelledBacklogJob {
+  id: string;
+  vehicleNumber: string | null;
+  company: string | null;
+  jobScope: string | null;
+  /** The job's own remarks — the Cancel action stores no reason of its own. */
+  remarks: string | null;
+  cancelledBy: string | null;
+  cancelledAt: string | null;
 }
 
 type AgeBucket = 'fresh' | 'aging' | 'stale' | 'critical';
@@ -64,23 +80,35 @@ function bucketFor(days: number | null): AgeBucket | null {
 export default function BacklogRail({
   returns,
   waitlist,
+  cancelled = [],
   onJobClick,
   onPromote,
   onCancel,
+  onReopen,
+  canReopen = true,
+  reopeningId = null,
   openSignal = 0,
 }: {
   returns: BacklogJob[];
   waitlist: BacklogJob[];
+  /** Cancelled jobs for the board's date window — reopenable, never scheduled. */
+  cancelled?: CancelledBacklogJob[];
   onJobClick?: (jobId: string) => void;
   onPromote?: (jobId: string) => void;
   onCancel?: (jobId: string) => void;
+  /** Ask the planner to reopen a cancelled job (it owns the confirm + PATCH). */
+  onReopen?: (jobId: string) => void;
+  /** False greys the Reopen buttons; the server enforces regardless. */
+  canReopen?: boolean;
+  /** Job currently being reopened — its button shows the in-flight state. */
+  reopeningId?: string | null;
   /** Bump to force both sections open (KPI card click on the planner). */
   openSignal?: number;
 }) {
   return (
     <aside
       className="space-y-3"
-      aria-label="Backlog — Wait List, Rental"
+      aria-label="Backlog — Wait List, Rental, Cancelled"
     >
       {/* Wait List — large, needs triage controls */}
       <WaitListSection
@@ -117,7 +145,168 @@ export default function BacklogRail({
         )}
         onJobClick={onJobClick}
       />
+
+      {/* Cancelled — inert archive; each row can be pulled back to the Wait List */}
+      <CancelledSection
+        jobs={cancelled}
+        onJobClick={onJobClick}
+        onReopen={onReopen}
+        canReopen={canReopen}
+        reopeningId={reopeningId}
+        openSignal={openSignal}
+      />
     </aside>
+  );
+}
+
+// ── Cancelled section ──────────────────────────────────────
+function CancelledSection({
+  jobs,
+  onJobClick,
+  onReopen,
+  canReopen,
+  reopeningId,
+  openSignal = 0,
+}: {
+  jobs: CancelledBacklogJob[];
+  onJobClick?: (jobId: string) => void;
+  onReopen?: (jobId: string) => void;
+  canReopen: boolean;
+  reopeningId: string | null;
+  openSignal?: number;
+}) {
+  // Cancelled is an archive, not a queue — start collapsed so it never
+  // competes with the live lanes above it.
+  const [collapsed, setCollapsed] = useState(true);
+  // Force-open on KPI card click (adjust-state-during-render + seen-guard).
+  const [seenOpenSignal, setSeenOpenSignal] = useState(openSignal);
+  if (openSignal !== seenOpenSignal) {
+    setSeenOpenSignal(openSignal);
+    if (collapsed) setCollapsed(false);
+  }
+  const panelId = 'backlog-panel-cancelled';
+
+  return (
+    <section id="backlog-cancelled" className="scroll-mt-20">
+      {/* Neutral bottom rule instead of the gold accent the live lanes carry —
+          cancelled work is inert, and a red treatment would read as urgent. */}
+      <button
+        type="button"
+        onClick={() => setCollapsed((c) => !c)}
+        aria-expanded={!collapsed}
+        aria-controls={panelId}
+        className={`interactive flex w-full items-center justify-between gap-3 rounded-t-md border-b-[3px] border-neutral-300 px-4 py-2.5 text-left bg-[var(--color-band-bg)] text-[var(--color-band-fg)] ${collapsed ? 'rounded-b-md' : ''}`}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <svg className={`size-4 shrink-0 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+          </svg>
+          <div className="min-w-0">
+            <h3 className="font-display text-sm font-semibold tracking-tight leading-tight opacity-80">Cancelled</h3>
+            <p className="text-xs leading-tight opacity-60">Reopen sends the job back to the Wait List</p>
+          </div>
+        </div>
+        <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-xs font-bold tabular-nums">
+          {jobs.length}
+        </span>
+      </button>
+
+      {collapsed ? null : jobs.length === 0 ? (
+        <div id={panelId} className="flex min-h-[72px] items-center justify-center rounded-b-xl border border-t-0 border-neutral-200 bg-white px-3">
+          <p className="text-center text-xs italic text-neutral-400">No cancelled jobs in this window</p>
+        </div>
+      ) : (
+        <ul id={panelId} className="divide-y divide-neutral-100 rounded-b-xl border border-t-0 border-neutral-200 bg-neutral-50/40">
+          {jobs.map((j) => (
+            <CancelledJobRow
+              key={j.id}
+              job={j}
+              onJobClick={onJobClick}
+              onReopen={onReopen}
+              canReopen={canReopen}
+              reopening={reopeningId === j.id}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function CancelledJobRow({
+  job,
+  onJobClick,
+  onReopen,
+  canReopen,
+  reopening,
+}: {
+  job: CancelledBacklogJob;
+  onJobClick?: (jobId: string) => void;
+  onReopen?: (jobId: string) => void;
+  canReopen: boolean;
+  reopening: boolean;
+}) {
+  const when = fmtSgDateTime(job.cancelledAt);
+  const byLine = [job.cancelledBy ? `Cancelled by ${job.cancelledBy}` : 'Cancelled', when]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <li>
+      <div className="flex items-start gap-2 px-3 py-2">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => onJobClick?.(job.id)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onJobClick?.(job.id);
+            }
+          }}
+          aria-label={`${job.vehicleNumber || 'Unknown vehicle'}${job.company ? ` — ${job.company}` : ''}, cancelled`}
+          className="interactive min-w-0 flex-1 cursor-pointer text-left transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+        >
+          <p className="truncate text-sm font-semibold text-neutral-600">
+            {job.vehicleNumber || '—'}
+          </p>
+          <p className="truncate text-xs text-neutral-500">{job.company || '—'}</p>
+          {job.jobScope && (
+            <p className="mt-0.5 truncate text-xs text-neutral-400">{job.jobScope}</p>
+          )}
+          {byLine && (
+            <p className="mt-0.5 truncate text-[11px] text-neutral-400" title={byLine}>
+              {byLine}
+            </p>
+          )}
+          {/* No cancellation reason is captured today — the job's own remarks
+              are the only note a CCE may have left behind. */}
+          {job.remarks && (
+            <p className="mt-0.5 truncate text-[11px] italic text-neutral-400" title={job.remarks}>
+              Remarks: {job.remarks}
+            </p>
+          )}
+        </div>
+        <div className="shrink-0">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onReopen?.(job.id);
+            }}
+            disabled={!canReopen || reopening}
+            className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--color-primary)] bg-white px-2 py-1 text-xs font-semibold text-[var(--color-primary-dark)] transition-colors hover:bg-[var(--color-primary)]/10 disabled:cursor-not-allowed disabled:border-neutral-200 disabled:text-neutral-400 disabled:hover:bg-white"
+            title={canReopen ? 'Reopen this job — it returns to the Wait List' : 'Not permitted for your role'}
+            aria-label={`Reopen cancelled job ${job.vehicleNumber || ''} to the Wait List`}
+          >
+            <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992V4.356m-.001 4.992-3.181-3.183a8.25 8.25 0 0 0-13.803 3.7M2.985 14.652h4.992v4.992m-4.993-4.992 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7" />
+            </svg>
+            {reopening ? 'Reopening…' : 'Reopen'}
+          </button>
+        </div>
+      </div>
+    </li>
   );
 }
 

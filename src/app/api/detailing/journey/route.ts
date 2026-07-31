@@ -105,7 +105,9 @@ export async function GET(request: NextRequest) {
               ? `Promoted to ${m.to_date} · ${m.to_slot}`
               : reason === 'REPL_REJECTED'
                 ? 'Replacement rejected by customer — moved to Wait List'
-                : `Rescheduled ${m.from_date} · ${m.from_slot ?? '—'} → ${m.to_date} · ${m.to_slot ?? '—'}`,
+                : reason === 'REOPENED'
+                  ? `Reopened from Cancelled — back to Wait List (${m.to_date})`
+                  : `Rescheduled ${m.from_date} · ${m.from_slot ?? '—'} → ${m.to_date} · ${m.to_slot ?? '—'}`,
         detail: m.moved_by ? `by ${m.moved_by}` : undefined,
       });
     }

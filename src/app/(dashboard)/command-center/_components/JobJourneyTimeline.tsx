@@ -16,6 +16,7 @@ const KIND_DOT: Record<string, string> = {
   REPL_REJECTED: 'bg-amber-600',
   MANUAL: 'bg-sky-500',
   PROMOTE: 'bg-sky-500',
+  REOPENED: 'bg-sky-600',
   ATTENDED: 'bg-emerald-500',
   READY_RETURN: 'bg-[var(--color-primary)]',
   COMPLETED: 'bg-emerald-600',
