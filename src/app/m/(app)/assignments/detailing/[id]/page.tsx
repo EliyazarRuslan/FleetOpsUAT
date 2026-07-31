@@ -7,6 +7,7 @@ import Spinner from '@/components/ui/spinner';
 import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload';
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
 import { enqueue } from '@/lib/offline/queue';
+import { todaySg } from '@/lib/sgTime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import type { AssignmentCard, DetailingCard, MobileWorkshopPair } from '@/lib/mobile/types';
 import { JOB_TYPE_OPTIONS } from './_components/constants';
@@ -26,10 +27,6 @@ import PhotosSection from './_components/PhotosSection';
 import SubmitFooter from './_components/SubmitFooter';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 /**
  * Hydrate job types from the persisted value. Existing rows store a single
@@ -143,7 +140,7 @@ const EMPTY_FORM: FormState = {
   company: '',
   userName: '',
   contactNumber: '',
-  detailDate: todayIso(),
+  detailDate: todaySg(),
   startTime: '',
   timeSlot: '',
   addressOfDetail: '',
@@ -333,7 +330,7 @@ export default function DetailingFormPage() {
         fuelType: card.fuelType ?? '',
         company: card.company ?? '',
         remarks: card.remarks ?? '',
-        detailDate: card.detailDate ? card.detailDate.slice(0, 10) : todayIso(),
+        detailDate: card.detailDate ? card.detailDate.slice(0, 10) : todaySg(),
         // A saved mid-job draft restores the exact form state — it wins over
         // the job-card values for every field it carries. (OBU + fuel type
         // are fleet-sourced read-only fields — excluded from hydrateDraft so

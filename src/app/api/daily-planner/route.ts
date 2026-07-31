@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { resolveSgDateParam, sgDayRange, fmtIsoDayLabel, sgMinutesOfDay } from '@/lib/sgTime';
 import { getUserFromRequest } from '@/lib/auth';
 import { db } from '@/server/db';
 
 function minuteOfDay(d: Date): number {
-  return d.getHours() * 60 + d.getMinutes();
+  return sgMinutesOfDay(d);
 }
 
 /** Structural row shape shared by the planner formatters (matches the Prisma include). */
@@ -64,9 +65,10 @@ export async function GET(request: NextRequest) {
     const picFilter = url.searchParams.get('pic');
     const search = url.searchParams.get('q')?.trim();
 
-    const targetDate = dateStr ? new Date(dateStr) : new Date();
-    const dayStart = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
-    const dayEnd = new Date(dayStart.getTime() + 86_400_000);
+    // The day window is Singapore's calendar day, not the server's — a
+    // UTC-hosted process would otherwise bucket 00:00–08:00 SGT into yesterday.
+    const dateIso = resolveSgDateParam(dateStr);
+    const { start: dayStart, end: dayEnd } = sgDayRange(dateIso);
 
     // Fetch all jobs for the day
     const allJobs = await db.job.findMany({
@@ -202,10 +204,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: {
-        date: dayStart.toISOString().slice(0, 10),
-        dateLabel: dayStart.toLocaleDateString('en-SG', {
-          weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-        }),
+        date: dateIso,
+        dateLabel: fmtIsoDayLabel(dateIso),
         totalJobs: allJobs.length,
         sections,
         breakdowns: openBreakdowns.map((b) => ({

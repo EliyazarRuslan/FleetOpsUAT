@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { resolveSgDateParam, sgDayRange, fmtIsoDayLabel } from '@/lib/sgTime';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { TRAFFIC_VIEW_ROLES } from './access';
@@ -11,9 +12,10 @@ export async function GET(request: NextRequest) {
     const url = new URL(request.url);
     const dateStr = url.searchParams.get('date');
 
-    const targetDate = dateStr ? new Date(dateStr) : new Date();
-    const dayStart = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
-    const dayEnd = new Date(dayStart.getTime() + 86_400_000);
+    // The day window is Singapore's calendar day, not the server's — a
+    // UTC-hosted process would otherwise bucket 00:00–08:00 SGT into yesterday.
+    const dateIso = resolveSgDateParam(dateStr);
+    const { start: dayStart, end: dayEnd } = sgDayRange(dateIso);
 
     // Get today's jobs grouped by coordinator
     const jobs = await db.job.findMany({
@@ -78,8 +80,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: {
-        date: dayStart.toISOString().slice(0, 10),
-        dateLabel: dayStart.toLocaleDateString('en-SG', { weekday: 'long', day: 'numeric', month: 'long' }),
+        date: dateIso,
+        dateLabel: fmtIsoDayLabel(dateIso, { weekday: 'long', day: 'numeric', month: 'long' }),
         drivers,
         unassigned: unassigned.map((j) => ({
           id: j.id,

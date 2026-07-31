@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { todaySg } from '@/lib/sgTime';
 import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
@@ -30,7 +31,7 @@ function newId(): string {
 }
 
 function todayStamp(): string {
-  return new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  return todaySg().replace(/-/g, '');
 }
 
 function isUniqueViolation(err: unknown): boolean {

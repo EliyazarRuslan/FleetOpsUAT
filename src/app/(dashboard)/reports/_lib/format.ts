@@ -1,9 +1,8 @@
+import { monthSg, fmtIsoDate } from '@/lib/sgTime';
+
 /** en-SG display date for an ISO yyyy-mm-dd string. */
 export function fmtDate(iso: string): string {
-  if (!iso) return '';
-  const parsed = new Date(`${iso}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return iso;
-  return parsed.toLocaleDateString('en-SG', { day: '2-digit', month: 'short', year: 'numeric' });
+  return fmtIsoDate(iso);
 }
 
 /** "01 Jul 2026 – 31 Jul 2026", or a single date when from === to. */
@@ -12,12 +11,11 @@ export function fmtRangeLabel(from: string, to: string): string {
   return from === to ? fmtDate(from) : `${fmtDate(from)} – ${fmtDate(to)}`;
 }
 
-/** First and last day of the current month, as ISO strings. */
+/** First and last day of the current Singapore month, as ISO strings. */
 export function currentMonth(): { from: string; to: string } {
-  const now = new Date();
-  const iso = (date: Date) => date.toLocaleDateString('en-CA');
-  return {
-    from: iso(new Date(now.getFullYear(), now.getMonth(), 1)),
-    to: iso(new Date(now.getFullYear(), now.getMonth() + 1, 0)),
-  };
+  const month = monthSg();
+  const [year, m] = month.split('-').map(Number);
+  // Day 0 of the next month is the last day of this one.
+  const lastDay = new Date(Date.UTC(year, m, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${String(lastDay).padStart(2, '0')}` };
 }

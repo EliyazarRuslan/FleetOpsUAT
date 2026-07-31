@@ -6,6 +6,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
+import { monthSg } from '@/lib/sgTime';
 import StatCard from '@/components/ui/StatCard';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
@@ -90,8 +91,8 @@ export default function CustomerChargesPage() {
 
   // Stat cards — DRAFT / SENT / PAID this month / WAIVED+DISPUTED this month.
   const stats = useMemo(() => {
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const month = monthSg();
+    const inThisMonth = (d: Date) => monthSg(d) === month;
     let draft = 0;
     let sent = 0;
     let paidThisMonth = 0;
@@ -101,10 +102,10 @@ export default function CustomerChargesPage() {
       else if (c.status === 'SENT') sent += 1;
       else if (c.status === 'PAID') {
         const ref = c.paid_at ? new Date(c.paid_at) : new Date(c.updated_at);
-        if (ref >= monthStart) paidThisMonth += 1;
+        if (inThisMonth(ref)) paidThisMonth += 1;
       } else if (c.status === 'WAIVED' || c.status === 'DISPUTED') {
         const ref = new Date(c.updated_at);
-        if (ref >= monthStart) exceptionsThisMonth += 1;
+        if (inThisMonth(ref)) exceptionsThisMonth += 1;
       }
     }
     return { draft, sent, paidThisMonth, exceptionsThisMonth };

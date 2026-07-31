@@ -72,8 +72,9 @@ export default function IssueVoucherModal({ open, onClose, onCreated }: IssueVou
         if (Number.isFinite(num) && num >= 0) payload.amount = num;
       }
       if (validUntil.trim()) {
-        // Convert YYYY-MM-DD to ISO end-of-day
-        payload.validUntil = new Date(`${validUntil}T23:59:59`).toISOString();
+        // End of the Singapore day the operator picked — the offset is stated
+        // so the expiry does not shift with the device's zone.
+        payload.validUntil = new Date(`${validUntil}T23:59:59+08:00`).toISOString();
       }
       if (notes.trim()) payload.notes = notes.trim();
 

@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useState, FormEvent } from 'react';
 import Button from '@/components/ui/Button';
+import { todaySg } from '@/lib/sgTime';
 
 export interface BreakdownPrefill {
   id: number;
@@ -466,7 +467,7 @@ function SubmittedBreakdownCard({
             suppressHydrationWarning
           >
             {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; parent already suppresses hydration warning */}
-            Submitted {new Date(existing.submittedAt).toLocaleString('en-GB')}
+            Submitted {new Date(existing.submittedAt).toLocaleString('en-GB', { timeZone: 'Asia/Singapore' })}
           </p>
         )}
         <p className="mt-2 text-[11px] text-neutral-400">
@@ -692,11 +693,7 @@ function Toggle({
 /* ---------- Utils ---------- */
 
 function todayIsoDate(): string {
-  const d = new Date();
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
+  return todaySg();
 }
 
 function formatDateTime(iso: string | null): string {

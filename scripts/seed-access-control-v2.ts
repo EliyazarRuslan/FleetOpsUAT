@@ -246,7 +246,10 @@ const MANAGER_VIEW_MODULES = [
   'dashboards-admin', 'analytics', 'utilization', 'detailing', 'reports',
 ];
 
-const CCE_FULL_MODULES = ['detailing', ...FLEET_TAB_MODULES];
+// 'vehicle-history' is not a /fleet tab (it has its own nav route), so it sits
+// here rather than in FLEET_TAB_MODULES — it still reaches cce, asset and
+// traffic_controller through ASSET_FULL_MODULES below.
+const CCE_FULL_MODULES = ['detailing', 'vehicle-history', ...FLEET_TAB_MODULES];
 const ASSET_FULL_MODULES = [...CCE_FULL_MODULES, 'vehicle-availability'];
 
 interface Preset {

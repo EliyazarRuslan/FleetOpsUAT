@@ -19,6 +19,7 @@ export function formatRelative(iso: string | null | undefined): string {
   return new Date(iso).toLocaleDateString('en-SG', {
     day: '2-digit',
     month: 'short',
+    timeZone: 'Asia/Singapore',
   });
 }
 
@@ -33,6 +34,7 @@ export function formatDateTime(iso: string | null | undefined): string {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'Asia/Singapore',
   });
 }
 

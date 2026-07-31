@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useJobUpdate } from '@/hooks/useJobMutation';
+import { todaySg } from '@/lib/sgTime';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import StatusMenu from '@/components/ui/StatusMenu';
@@ -61,7 +62,7 @@ const STATUS_TONES: Record<string, StatusTone> = {
 };
 
 export default function TrafficPage() {
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todaySg);
   const updateJob = useJobUpdate();
 
   const { data, isPending, isError, error, refetch } = useQuery<{ success: boolean; data: TrafficData }>({

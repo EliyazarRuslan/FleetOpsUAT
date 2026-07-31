@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { resolveSgDateParam, sgDayRange, fmtIsoDayLabel, sgMinutesOfDay } from '@/lib/sgTime';
 import { getUserFromRequest } from '@/lib/auth';
 import { db } from '@/server/db';
 
@@ -19,9 +20,10 @@ export async function GET(request: NextRequest) {
     const url = new URL(request.url);
     const dateStr = url.searchParams.get('date');
 
-    const targetDate = dateStr ? new Date(dateStr) : new Date();
-    const dayStart = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
-    const dayEnd = new Date(dayStart.getTime() + 86_400_000);
+    // The day window is Singapore's calendar day, not the server's — a
+    // UTC-hosted process would otherwise bucket 00:00–08:00 SGT into yesterday.
+    const dateIso = resolveSgDateParam(dateStr);
+    const { start: dayStart, end: dayEnd } = sgDayRange(dateIso);
 
     // Get all jobs for the day
     const jobs = await db.job.findMany({
@@ -43,9 +45,8 @@ export async function GET(request: NextRequest) {
       const windowJobs = jobs.filter((j) => {
         if (window.id === 'unslotted') return !j.scheduledStartAt;
         if (!j.scheduledStartAt) return false;
-        const h = j.scheduledStartAt.getHours();
-        const m = j.scheduledStartAt.getMinutes();
-        const minutes = h * 60 + m;
+        // Windows are Singapore working hours, so the reading must be too.
+        const minutes = sgMinutesOfDay(j.scheduledStartAt);
         const winStart = window.startHour * 60 + window.startMin;
         const winEnd = window.endHour * 60 + window.endMin;
         return minutes >= winStart && minutes < winEnd;
@@ -86,8 +87,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: {
-        date: dayStart.toISOString().slice(0, 10),
-        dateLabel: dayStart.toLocaleDateString('en-SG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+        date: dateIso,
+        dateLabel: fmtIsoDayLabel(dateIso),
         slots,
         summary: {
           totalJobs: jobs.length,

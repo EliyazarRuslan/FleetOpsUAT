@@ -149,13 +149,16 @@ const SHORT_MONTHS = [
  *   month → 'Jun'      (short month; '25 short year would be added by caller if needed)
  */
 export function formatBucketLabel(date: Date, period: DashboardPeriod): string {
+  // `date` is a bucket start from `CAST(... AS DATE)`, which the driver hands
+  // back as UTC midnight — so the calendar day is read in UTC. Reading local
+  // components would shift the label a day on any non-UTC host.
   switch (period) {
     case 'day':
-      return `${date.getDate()} ${SHORT_MONTHS[date.getMonth()]}`;
+      return `${date.getUTCDate()} ${SHORT_MONTHS[date.getUTCMonth()]}`;
     case 'week':
       return `W${isoWeekNumber(date)}`;
     case 'month':
-      return SHORT_MONTHS[date.getMonth()];
+      return SHORT_MONTHS[date.getUTCMonth()];
     default: {
       const exhaustive: never = period;
       throw new Error(`Unsupported dashboard period: ${String(exhaustive)}`);
@@ -165,9 +168,10 @@ export function formatBucketLabel(date: Date, period: DashboardPeriod): string {
 
 /** ISO-8601 week number (1..53) for a given date. */
 function isoWeekNumber(date: Date): number {
-  // Work in UTC to avoid DST/timezone drift.
+  // Work in UTC to avoid DST/timezone drift — including on the way in, since
+  // the bucket start is already a UTC-midnight calendar date.
   const target = new Date(
-    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()),
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
   );
   // ISO weekday: Monday=1 .. Sunday=7.
   const dayNum = target.getUTCDay() === 0 ? 7 : target.getUTCDay();

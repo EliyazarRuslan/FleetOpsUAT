@@ -6,6 +6,7 @@ import Modal from '@/components/ui/modal';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
+import { todaySg } from '@/lib/sgTime';
 import Textarea from '@/components/ui/textarea';
 import { toast } from '@/components/ui/Toast';
 import { OUTCOME_OPTIONS, type TestDriveOutcome } from './types';
@@ -23,7 +24,7 @@ function emptyForm(defaultVehicle: string): TestDriveForm {
   return {
     vehicleNumber: defaultVehicle,
     driverName: '',
-    date: new Date().toISOString().slice(0, 10),
+    date: todaySg(),
     purpose: '',
     outcome: 'PASS',
     notes: '',

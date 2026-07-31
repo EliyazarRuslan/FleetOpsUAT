@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { todaySg, sgDayRange } from '@/lib/sgTime';
 import { z } from 'zod';
 import crypto from 'node:crypto';
 import { getPool, getReadPool, sql } from '@/lib/db';
@@ -21,17 +22,11 @@ function cuid(): string {
 }
 
 function startOfTodayIso(): string {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.toISOString();
+  return sgDayRange(todaySg()).start.toISOString();
 }
 
 function todayYmd(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${y}${m}${dd}`;
+  return todaySg().replace(/-/g, '');
 }
 
 const createSchema = z.object({

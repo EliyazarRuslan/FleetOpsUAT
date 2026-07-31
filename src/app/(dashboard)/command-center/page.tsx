@@ -9,6 +9,7 @@ import SaveBar from '@/components/ui/SaveBar';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import { todaySg, addDaysIso } from '@/lib/sgTime';
 import NeedsYouStrip from '@/components/command-center/NeedsYouStrip';
 import type { NeedsYouCategory } from '@/components/command-center/needsYou';
 import BacklogRail from '@/components/command-center/BacklogRail';
@@ -19,7 +20,8 @@ import SendToRunnerModal from '@/components/command-center/SendToRunnerModal';
 import RunnerRevokeModal from '@/components/command-center/RunnerRevokeModal';
 import ExportButton from '@/components/ui/ExportButton';
 
-import type { DetailingJob, DetailingResponse, SendTarget, WaitlistJob } from './_lib/types';
+import type { DetailingJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
+import { isPlannerView } from './_lib/types';
 import { TIMED_SLOT_META } from './_lib/constants';
 import { useSlotCapacities } from './_lib/useSlotCapacities';
 import { normalizeWorkshopScopes } from './_lib/workshopScopes';
@@ -27,6 +29,7 @@ import PlannerHeader from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
 import SlotTablePanel from './_components/SlotTablePanel';
 import KanbanView from './_components/KanbanView';
+import CalendarView from './_components/CalendarView';
 import ReturnVehiclesSection from './_components/ReturnVehiclesSection';
 import GlobalSearchResults from './_components/GlobalSearchResults';
 import CreateJobModal from './_components/CreateJobModal';
@@ -50,18 +53,19 @@ function CommandCenterPageInner() {
   const [confirmRevoke, setConfirmRevoke] = useState<{ job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [expandedKanbanJob, setExpandedKanbanJob] = useState<JobExpandData | null>(null);
-  const [view, setView] = useState<'table' | 'kanban'>(() => {
+  const [view, setView] = useState<PlannerView>(() => {
     if (typeof window === 'undefined') return 'table';
-    return (localStorage.getItem('cc-view') as 'table' | 'kanban') || 'table';
+    const stored = localStorage.getItem('cc-view');
+    return isPlannerView(stored) ? stored : 'table';
   });
-  const setViewPersist = (v: 'table' | 'kanban') => {
+  const setViewPersist = (v: PlannerView) => {
     setView(v);
     try { localStorage.setItem('cc-view', v); } catch {}
   };
   // Deep-link support: /command-center?date=YYYY-MM-DD (e.g. from SLA breach banner).
   const dateParam = searchParams.get('date');
   const validDateParam = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : null;
-  const [date, setDate] = useState(() => validDateParam ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => validDateParam ?? todaySg());
   // Same-route navigation (banner rendered on this page) updates the param
   // without remounting — adjust state during render to follow it.
   const [seenDateParam, setSeenDateParam] = useState(validDateParam);
@@ -124,11 +128,7 @@ function CommandCenterPageInner() {
   const breakdownCount = breakdownsData?.data?.length ?? 0;
 
   // Tomorrow's slot occupancy — used by PromoteModal for capacity display.
-  const tomorrowIso = (() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
-  })();
+  const tomorrowIso = addDaysIso(todaySg(), 1);
   const { data: tomorrowDetail } = useQuery<DetailingResponse>({
     queryKey: ['detailing', tomorrowIso, '', ''],
     queryFn: async () => {
@@ -334,10 +334,20 @@ function CommandCenterPageInner() {
               setDate(jobDate);
               setExpandedId(id);
               setSearch('');
+              // The expanded row only exists on the table — land the CCE there.
+              if (view !== 'table') setViewPersist('table');
             }}
           />
         )}
       </div>
+
+      {/* ── CALENDAR VIEW — month at a glance; picking a day opens its board ── */}
+      {view === 'calendar' && (
+        <CalendarView
+          selectedDate={date}
+          onPickDate={(iso) => { setDate(iso); setViewPersist('table'); }}
+        />
+      )}
 
       {/* ── KANBAN VIEW ── */}
       {view === 'kanban' && detail && (

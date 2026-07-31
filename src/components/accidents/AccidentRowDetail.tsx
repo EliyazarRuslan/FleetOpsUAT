@@ -11,6 +11,7 @@ import {
   type AccidentAction,
 } from '@/lib/accidentCases';
 import { displayDate } from '@/components/vehicle-availability/helpers';
+import { fmtSgDate } from '@/lib/sgTime';
 import { EditArea, EditCell, EditDate } from './AccidentInlineEditors';
 import type { AccidentRow, AccidentSave } from './types';
 
@@ -159,9 +160,12 @@ export default function AccidentRowDetail({ row, onSave, onAction, canEdit = () 
             {meta.label}
           </StatusBadge>
         )}
-        {row.repairDoneAt && <span>Repair done {isoDate(row.repairDoneAt)}</span>}
-        {row.billedAt && <span>· Billed {isoDate(row.billedAt)}</span>}
-        {row.mxClosedAt && <span>· MX closed {isoDate(row.mxClosedAt)}</span>}
+        {/* repairDoneAt/billedAt/mxClosedAt are DATETIME2 instants (not the
+            date-only nvarchar columns `isoDate` below is for) — render them
+            via their Singapore calendar date, not a raw UTC-string slice. */}
+        {row.repairDoneAt && <span>Repair done {fmtSgDate(row.repairDoneAt)}</span>}
+        {row.billedAt && <span>· Billed {fmtSgDate(row.billedAt)}</span>}
+        {row.mxClosedAt && <span>· MX closed {fmtSgDate(row.mxClosedAt)}</span>}
       </div>
 
       <div className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">

@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { runAuthContract, type RouteCase } from '@/test/authContract';
+import { runAuthContract, type RouteCase, type RouteHandler } from '@/test/authContract';
 
 /**
  * Authorization contract for the Detailing (Command Center) API surface.
@@ -72,7 +72,11 @@ vi.mock('@/server/events', () => ({
   pushBreakdownNew: vi.fn(),
   pushRunnerUpdate: vi.fn(),
 }));
-vi.mock('@/server/detailingPhotos', () => ({ parsePhotoUrls: vi.fn(() => []) }));
+vi.mock('@/server/detailingPhotos', () => ({
+  parsePhotoUrls: vi.fn(() => []),
+  mergeDetailingJobPhotoUrls: vi.fn(async () => true),
+}));
+vi.mock('@/lib/file-storage', () => ({ saveFile: vi.fn(async () => undefined) }));
 vi.mock('@/server/geocode', () => ({ recordGeocodedPing: vi.fn() }));
 vi.mock('@/server/detailing/carryForward', () => ({ recordJobMove: vi.fn() }));
 
@@ -81,6 +85,11 @@ import { GET as actionsGet, POST as actionsPost } from '../detailing/actions/rou
 import { GET as historyGet } from '../detailing/history/route';
 import { GET as suggestGet } from '../detailing/vehicle-suggest/route';
 import { GET as slotsGet, PATCH as slotsPatch } from '../detailing/slots/route';
+import { GET as calendarGet } from '../detailing/calendar/route';
+import {
+  GET as attachmentsGet,
+  POST as attachmentsPost,
+} from '../detailing/[id]/attachments/route';
 
 const handles = {
   getUserFromRequest: m.getUserFromRequest,
@@ -102,6 +111,11 @@ const cases: RouteCase[] = [
   { method: 'GET', path: '/api/detailing/vehicle-suggest', handler: suggestGet, gate: 'permission', query: { q: 'sba' } },
   { method: 'GET', path: '/api/detailing/slots', handler: slotsGet, gate: 'permission' },
   { method: 'PATCH', path: '/api/detailing/slots', handler: slotsPatch, gate: 'role', body: { slot: '0930', capacity: 9 } },
+  { method: 'GET', path: '/api/detailing/calendar', handler: calendarGet, gate: 'role', query: { month: '2026-07' } },
+  // Multipart routes carry no JSON body — the gate fires before the form is
+  // read, so the authorized caller falls through to the job-not-found 404.
+  { method: 'GET', path: '/api/detailing/[id]/attachments', handler: attachmentsGet as unknown as RouteHandler, gate: 'role', params: { id: 'JOB1' } },
+  { method: 'POST', path: '/api/detailing/[id]/attachments', handler: attachmentsPost as unknown as RouteHandler, gate: 'role', params: { id: 'JOB1' } },
 ];
 
 runAuthContract('authz contract — detailing', handles, cases);

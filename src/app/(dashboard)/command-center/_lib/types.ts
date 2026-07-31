@@ -1,5 +1,15 @@
 // Types extracted from the command-center page for reuse across panels.
 
+/** The planner surfaces the header toggle switches between. Persisted to
+ *  localStorage['cc-view']; an unknown stored value falls back to 'table'. */
+export type PlannerView = 'table' | 'kanban' | 'calendar';
+
+export const PLANNER_VIEWS: readonly PlannerView[] = ['table', 'kanban', 'calendar'];
+
+export function isPlannerView(value: unknown): value is PlannerView {
+  return typeof value === 'string' && (PLANNER_VIEWS as readonly string[]).includes(value);
+}
+
 export interface DetailingJob {
   id: string;
   sn: number;

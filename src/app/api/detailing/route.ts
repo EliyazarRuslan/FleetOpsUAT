@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool, getPool, sql } from '@/lib/db';
+import { todaySg, sgMinutesOfDay } from '@/lib/sgTime';
 import { logPatchAudit } from '@/server/audit';
 import { filterEditableFields, canEditField, canViewModule, canCreateInModule } from '@/server/fieldPermissions';
 import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
     }
 
     const url = new URL(request.url);
-    const date = url.searchParams.get('date') || new Date().toISOString().split('T')[0];
+    const date = url.searchParams.get('date') || todaySg();
     const pic = url.searchParams.get('pic') || '';
     const search = url.searchParams.get('q') || '';
 
@@ -591,11 +592,10 @@ const SLOT_CUTOFFS_MIN: Record<string, number> = {
 function isPastCutoff(slot: string, jobDate: string): boolean {
   const cutoff = SLOT_CUTOFFS_MIN[slot];
   if (cutoff == null) return false;
-  const today = new Date().toISOString().slice(0, 10);
-  if (jobDate !== today) return false;
-  const now = new Date();
-  const mins = now.getHours() * 60 + now.getMinutes();
-  return mins >= cutoff;
+  // Both the day and the wall clock are Singapore's — the cutoff times above
+  // are the workshop's local hours, not the server's.
+  if (jobDate !== todaySg()) return false;
+  return sgMinutesOfDay() >= cutoff;
 }
 
 // POST — create new detailing job

@@ -45,7 +45,7 @@ function formatDate(v: string | null): string {
   if (!v) return '—';
   const d = new Date(v);
   if (isNaN(d.getTime())) return v;
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' });
 }
 
 function formatDateTime(v: string | null): string {
@@ -57,6 +57,7 @@ function formatDateTime(v: string | null): string {
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'Asia/Singapore',
   });
 }
 

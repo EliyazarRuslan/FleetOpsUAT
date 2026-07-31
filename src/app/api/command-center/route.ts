@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { todaySg, sgDayRange } from '@/lib/sgTime';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { db } from '@/server/db';
@@ -32,8 +33,9 @@ const CACHE_MS = 30_000;
 
 async function loadData() {
     const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const todayEnd = new Date(todayStart.getTime() + 86_400_000);
+    // "Today" is the Singapore calendar day; on a UTC host the server's own
+    // midnight is 08:00 SGT and would drop the morning's jobs.
+    const { start: todayStart, end: todayEnd } = sgDayRange(todaySg(now));
 
     // Run all queries in parallel.
     // NOTE: jobCounts and openBreakdowns are derived from todaysJobs.length

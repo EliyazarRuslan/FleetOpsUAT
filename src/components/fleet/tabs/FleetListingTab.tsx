@@ -11,6 +11,7 @@ import DispatchCell from '@/components/fleet/DispatchCell';
 import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 import { toISODate } from '@/lib/dateField';
+import { fmtIsoDate } from '@/lib/sgTime';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useEditableFields } from '@/hooks/useEditableFields';
@@ -165,16 +166,12 @@ function s(v: unknown): string { return String(v ?? ''); }
 // Format "2026-03-25" → "25 Mar 2026" for display.
 function toDisplayDate(iso: string): string {
   if (!iso) return '';
-  const d = new Date(iso + 'T00:00:00');
-  return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+  return fmtIsoDate(iso);
 }
 
 // Coerce any stored date value to `yyyy-mm-dd` for `<input type="date">`.
 function toDateInput(iso: unknown): string {
-  if (!iso) return '';
-  const d = new Date(String(iso));
-  if (isNaN(d.getTime())) return '';
-  return d.toISOString().split('T')[0];
+  return toISODate(iso);
 }
 
 const FLEET_LISTING_PAGE_SIZE = 200;

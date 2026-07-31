@@ -63,15 +63,22 @@ describe('actionTone', () => {
 });
 
 describe('formatDayHeading', () => {
-  const now = new Date(2026, 6, 29, 14, 0, 0); // 29 Jul 2026, local
+  // Instants are pinned to Singapore time rather than built from local
+  // components, so the day boundaries under test hold on any CI timezone.
+  const now = new Date('2026-07-29T14:00:00+08:00');
 
   it('names the current and previous calendar day', () => {
-    expect(formatDayHeading(new Date(2026, 6, 29, 9, 0, 0).toISOString(), now)).toBe('Today');
-    expect(formatDayHeading(new Date(2026, 6, 28, 23, 0, 0).toISOString(), now)).toBe('Yesterday');
+    expect(formatDayHeading('2026-07-29T09:00:00+08:00', now)).toBe('Today');
+    expect(formatDayHeading('2026-07-28T23:00:00+08:00', now)).toBe('Yesterday');
   });
 
   it('dates anything older', () => {
-    expect(formatDayHeading(new Date(2026, 6, 27, 9, 0, 0).toISOString(), now)).toMatch(/27 Jul 2026/);
+    expect(formatDayHeading('2026-07-27T09:00:00+08:00', now)).toMatch(/27 Jul 2026/);
+  });
+
+  it('buckets an early-morning SGT event into the Singapore day, not the UTC one', () => {
+    // 00:30 SGT on the 29th is still 28 Jul in UTC.
+    expect(formatDayHeading('2026-07-29T00:30:00+08:00', now)).toBe('Today');
   });
 
   it('does not throw on a bad timestamp', () => {
@@ -80,16 +87,17 @@ describe('formatDayHeading', () => {
 });
 
 describe('dayKey', () => {
-  it('groups two times on the same calendar day', () => {
-    const a = new Date(2026, 6, 29, 1, 0, 0).toISOString();
-    const b = new Date(2026, 6, 29, 23, 0, 0).toISOString();
-    expect(dayKey(a)).toBe(dayKey(b));
+  it('groups two times on the same Singapore calendar day', () => {
+    // 01:00 SGT falls on the previous UTC day — both must still bucket to the 29th.
+    expect(dayKey('2026-07-29T01:00:00+08:00')).toBe(dayKey('2026-07-29T23:00:00+08:00'));
   });
 
   it('separates adjacent days', () => {
-    const a = new Date(2026, 6, 29, 23, 0, 0).toISOString();
-    const b = new Date(2026, 6, 30, 1, 0, 0).toISOString();
-    expect(dayKey(a)).not.toBe(dayKey(b));
+    expect(dayKey('2026-07-29T23:00:00+08:00')).not.toBe(dayKey('2026-07-30T01:00:00+08:00'));
+  });
+
+  it('keys by the Singapore date', () => {
+    expect(dayKey('2026-07-29T01:00:00+08:00')).toBe('2026-07-29');
   });
 });
 

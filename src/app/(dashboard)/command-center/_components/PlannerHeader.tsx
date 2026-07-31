@@ -1,13 +1,16 @@
 'use client';
 
+import { todaySg, addDaysIso } from '@/lib/sgTime';
+import type { PlannerView } from '../_lib/types';
+
 interface PlannerHeaderProps {
   date: string;
   setDate: (d: string) => void;
   pics: string[];
   picFilter: string;
   setPicFilter: (s: string) => void;
-  view: 'table' | 'kanban';
-  setView: (v: 'table' | 'kanban') => void;
+  view: PlannerView;
+  setView: (v: PlannerView) => void;
   onAddJob: () => void;
   /** Add Job preset with the Non-Recovery job type. */
   onAddNonRecovery: () => void;
@@ -15,14 +18,22 @@ interface PlannerHeaderProps {
   canCreate?: boolean;
 }
 
+/** The three planner surfaces, in toggle order. Icons stay in the header's
+ *  1.8-stroke outline language. */
+const VIEW_TABS: { key: PlannerView; label: string; title: string; icon: string }[] = [
+  { key: 'table', label: 'Table', title: 'Table view', icon: 'M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5' },
+  { key: 'kanban', label: 'Board', title: 'Board view', icon: 'M4 4h5v16H4zM10 4h5v10h-5zM16 4h4v7h-4z' },
+  { key: 'calendar', label: 'Calendar', title: 'Calendar view — jobs per day across the month', icon: 'M6.75 3v2.25M17.25 3v2.25M3.75 8.25h16.5M4.5 5.25h15a.75.75 0 01.75.75v13.5a.75.75 0 01-.75.75h-15a.75.75 0 01-.75-.75V6a.75.75 0 01.75-.75z' },
+];
+
 /** Goldbell Classic top bar: title, date nav, view toggle, Add Job, PIC filter. */
 export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFilter, view, setView, onAddJob, onAddNonRecovery, canCreate = true }: PlannerHeaderProps) {
-  function prevDay() { const d = new Date(date); d.setDate(d.getDate() - 1); setDate(d.toISOString().slice(0, 10)); }
-  function nextDay() { const d = new Date(date); d.setDate(d.getDate() + 1); setDate(d.toISOString().slice(0, 10)); }
+  function prevDay() { setDate(addDaysIso(date, -1)); }
+  function nextDay() { setDate(addDaysIso(date, 1)); }
 
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const yesterdayIso = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); })();
-  const tomorrowIso = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); })();
+  const todayIso = todaySg();
+  const yesterdayIso = addDaysIso(todayIso, -1);
+  const tomorrowIso = addDaysIso(todayIso, 1);
 
   return (
     <div className="overflow-hidden rounded-md border border-neutral-200 border-b-[3px] border-b-[var(--color-gb-gold)] bg-[var(--color-band-bg)] px-4 sm:px-5 py-2.5 text-[var(--color-band-fg)] space-y-2">
@@ -57,36 +68,24 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
 
         {/* View toggle */}
         <div className="hidden sm:inline-flex rounded-lg bg-neutral-100 p-0.5" role="tablist" aria-label="View">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === 'table'}
-            onClick={() => setView('table')}
-            className={`interactive inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${
-              view === 'table' ? 'bg-white text-charcoal' : 'text-neutral-500 hover:text-charcoal'
-            }`}
-            title="Table view"
-          >
-            <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-            </svg>
-            Table
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === 'kanban'}
-            onClick={() => setView('kanban')}
-            className={`interactive inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${
-              view === 'kanban' ? 'bg-white text-charcoal' : 'text-neutral-500 hover:text-charcoal'
-            }`}
-            title="Board view"
-          >
-            <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4 4h5v16H4zM10 4h5v10h-5zM16 4h4v7h-4z" />
-            </svg>
-            Board
-          </button>
+          {VIEW_TABS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={view === tab.key}
+              onClick={() => setView(tab.key)}
+              className={`interactive inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${
+                view === tab.key ? 'bg-white text-charcoal' : 'text-neutral-500 hover:text-charcoal'
+              }`}
+              title={tab.title}
+            >
+              <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d={tab.icon} />
+              </svg>
+              {tab.label}
+            </button>
+          ))}
         </div>
         </div>
 

@@ -21,7 +21,7 @@ const HUMAN_STATUS: Record<string, string> = {
 function buildCustomerMessage(job: CustomerUpdateJob): string {
   const statusLabel = HUMAN_STATUS[job.status] ?? job.status.replace(/_/g, ' ');
   const estReady = job.estimatedReadyAt
-    ? new Date(job.estimatedReadyAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' })
+    ? new Date(job.estimatedReadyAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Singapore' })
     : 'TBA';
   const lines = [
     '*Goldbell Workshop Update*',

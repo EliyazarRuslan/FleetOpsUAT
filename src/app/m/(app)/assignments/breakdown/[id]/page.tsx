@@ -15,6 +15,7 @@ import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
 import { enqueue } from '@/lib/offline/queue';
+import { todaySg, fmtSgTime } from '@/lib/sgTime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import type { AssignmentCard, BreakdownCard } from '@/lib/mobile/types';
 import { cn } from '@/lib/utils';
@@ -329,8 +330,10 @@ export default function BreakdownFormPage({
  */
 function buildReportedAt(date: string, time: string): string {
   const now = new Date();
-  const day = date || now.toISOString().slice(0, 10);
-  const clock = time || now.toISOString().slice(11, 16);
-  const composed = new Date(`${day}T${clock}:00`);
+  const day = date || todaySg(now);
+  const clock = time || fmtSgTime(now);
+  // The runner enters Singapore wall-clock time, so the offset is stated
+  // rather than left to whatever zone the device happens to be in.
+  const composed = new Date(`${day}T${clock}:00+08:00`);
   return Number.isNaN(composed.getTime()) ? now.toISOString() : composed.toISOString();
 }

@@ -140,7 +140,7 @@ export default function WashJobsPage() {
                       <td className="px-4 py-3 text-neutral-600">{j.washVendor ?? '—'}</td>
                       <td className="px-4 py-3 text-xs text-neutral-500 max-w-[200px] truncate">{j.notes ?? '—'}</td>
                       {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
-                      <td className="px-4 py-3 text-xs text-neutral-500" suppressHydrationWarning>{new Date(j.createdAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</td>
+                      <td className="px-4 py-3 text-xs text-neutral-500" suppressHydrationWarning>{new Date(j.createdAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })}</td>
                       <td className="px-4 py-3"><StatusBadge status={j.status} size="sm" /></td>
                       <td className="px-4 py-3">
                         {j.status === 'PENDING' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="bg-sky-100 text-sky-700 border-sky-200 hover:bg-sky-200">Start</Button>}
@@ -165,7 +165,7 @@ export default function WashJobsPage() {
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
                     {j.washVendor && <span>{j.washVendor}</span>}
                     {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
-                    <span suppressHydrationWarning>{new Date(j.createdAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' })}</span>
+                    <span suppressHydrationWarning>{new Date(j.createdAt).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' })}</span>
                   </div>
                   {j.status === 'PENDING' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'IN_PROGRESS' } })} className="bg-sky-100 text-sky-700 border-sky-200 hover:bg-sky-200">Start</Button>}
                   {j.status === 'IN_PROGRESS' && <Button size="compact" variant="outline" onClick={() => updateJob.mutate({ jobId: j.id, payload: { status: 'COMPLETED' } })} className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-200">Complete</Button>}

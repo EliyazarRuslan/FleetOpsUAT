@@ -2,6 +2,7 @@
 
 import { Fragment, useState } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { todaySg, sgDateString } from '@/lib/sgTime';
 import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
 import type { DetailingJob, ReturnedJob, SendTarget } from '../_lib/types';
 import { SLOT_META } from '../_lib/constants';
@@ -38,9 +39,10 @@ function rtrDayNumber(iso: string | null): number | null {
   if (!iso) return null;
   const start = new Date(iso);
   if (isNaN(start.getTime())) return null;
-  const today = new Date();
-  const startMid = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
-  const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  // Day granularity in SGT, matching the Wait List aging badge — the local
+  // day would be off by one through the SGT morning on a UTC-rendered host.
+  const startMid = new Date(`${sgDateString(start)}T00:00:00Z`).getTime();
+  const todayMid = new Date(`${todaySg()}T00:00:00Z`).getTime();
   return Math.max(0, Math.round((todayMid - startMid) / 86_400_000)) + 1;
 }
 

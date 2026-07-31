@@ -4,6 +4,7 @@
 // number reads.
 
 import { CAT_OTHER_LABEL } from '@/components/charts/chart-tokens';
+import { sgDateString } from '@/lib/sgTime';
 import type { VizFormat } from './vizTypes';
 
 const INT = new Intl.NumberFormat('en-SG', { maximumFractionDigits: 0 });
@@ -143,6 +144,6 @@ export function cellText(value: unknown): string {
   if (typeof value === 'string') return value;
   if (typeof value === 'number') return Number.isFinite(value) ? CELL_NUMBER.format(value) : '';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (value instanceof Date) return sgDateString(value);
   return String(value);
 }

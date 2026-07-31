@@ -509,7 +509,7 @@ function SubmittedClaimCard({
             suppressHydrationWarning
           >
             {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; parent already suppresses hydration warning */}
-            Submitted {new Date(existing.submittedAt).toLocaleString('en-GB')}
+            Submitted {new Date(existing.submittedAt).toLocaleString('en-GB', { timeZone: 'Asia/Singapore' })}
           </p>
         )}
         <p className="mt-2 text-[11px] text-neutral-400">Submission is final; no edits.</p>
@@ -520,7 +520,7 @@ function SubmittedClaimCard({
           suppressHydrationWarning
         >
           {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; parent already suppresses hydration warning */}
-          Link expires {new Date(expiresAt).toLocaleString('en-GB')}
+          Link expires {new Date(expiresAt).toLocaleString('en-GB', { timeZone: 'Asia/Singapore' })}
         </p>
       )}
     </div>

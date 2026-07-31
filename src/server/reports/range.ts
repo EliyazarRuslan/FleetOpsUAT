@@ -4,21 +4,14 @@
 // "current month" maths is anchored to Asia/Singapore rather than the
 // server's clock.
 import type { ReportRange } from './types';
+import { SG_TIME_ZONE, isIsoDateString, todaySg } from '@/lib/sgTime';
 
-const SG = 'Asia/Singapore';
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const SG = SG_TIME_ZONE;
 
-export function isIsoDate(value: string): boolean {
-  if (!ISO_DATE.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-}
+export const isIsoDate = isIsoDateString;
 
 /** Today's Singapore calendar date as yyyy-mm-dd. */
-export function todayIso(now: Date = new Date()): string {
-  // en-CA renders as yyyy-mm-dd, which is exactly the ISO form we want.
-  return now.toLocaleDateString('en-CA', { timeZone: SG });
-}
+export const todayIso = todaySg;
 
 /** First → last day of the Singapore month containing `now`. */
 export function currentMonthRange(now: Date = new Date()): ReportRange {

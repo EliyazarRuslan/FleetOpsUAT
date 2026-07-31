@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AuthError } from '@/lib/auth';
 import { requireModuleAction } from '@/server/accessControl';
 import { getPool, sql } from '@/lib/db';
+import { todaySg } from '@/lib/sgTime';
 import { logPatchAudit } from '@/server/audit';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
@@ -90,7 +91,7 @@ export async function POST(request: NextRequest) {
       .query('SELECT customer_name FROM fc_fleet_listing WHERE vehicle_no = @veh');
     const customer: string | null = custResult.recordset[0]?.customer_name ?? null;
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todaySg();
     const replacementInfo = `Replacement for ${replacementFor}`;
 
     await pool.request()

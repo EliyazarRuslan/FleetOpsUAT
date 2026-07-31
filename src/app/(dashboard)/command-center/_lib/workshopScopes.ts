@@ -180,13 +180,18 @@ export function withPairSeqs<T extends { seq?: number }>(
   });
 }
 
-/** Per-photo caption info for the Attachment grid — which visit (scope) a
- *  photo belongs to and when it was captured. `at` falls back to the pair's
- *  completion/start/dispatch stamp for photos attached before per-photo
- *  timestamps existed. */
+/** Per-photo caption info for the Attachment grid. Mobile photos caption by
+ *  visit: which pair (scope) they belong to and when they were captured — `at`
+ *  falls back to the pair's completion/start/dispatch stamp for photos
+ *  attached before per-photo timestamps existed. Web uploads have no visit, so
+ *  they caption by uploader instead (`by` + upload time in `at`). */
 export interface PhotoCaption {
   scope: string | null;
   at: string | null;
+  /** Uploader's name — set for web uploads, absent for mobile captures. */
+  by?: string | null;
+  /** Stored MIME type, when known — drives the document tile for PDFs. */
+  mimeType?: string | null;
 }
 
 /** Build a url → caption map from the job's workshop pairs. */

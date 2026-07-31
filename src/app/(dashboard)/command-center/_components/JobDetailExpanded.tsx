@@ -4,12 +4,11 @@ import { useState } from 'react';
 import EditCell from '@/components/command-center/EditCell';
 import EditArea from '@/components/command-center/EditArea';
 import ScopeProgress from '@/components/command-center/ScopeProgress';
-import AttachmentGrid from '@/components/command-center/AttachmentGrid';
 import TimeCell from '@/components/command-center/TimeCell';
 
 import type { DetailingJob, SendTarget } from '../_lib/types';
 import { SLOT_META, STATUS_OPTIONS, STATUS_BADGE, s } from '../_lib/constants';
-import { normalizeWorkshopScopes, photoCaptionMap, workshopScopesKey } from '../_lib/workshopScopes';
+import { normalizeWorkshopScopes, workshopScopesKey } from '../_lib/workshopScopes';
 import { useEditableFields } from '@/hooks/useEditableFields';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 
@@ -28,6 +27,7 @@ function fmtFailedAt(iso: string | undefined): string {
   });
 }
 import WorkshopScopeEditor from './WorkshopScopeEditor';
+import JobAttachments from './JobAttachments';
 import JobJourneyTimeline from './JobJourneyTimeline';
 import JobHistoryModal from './JobHistoryModal';
 import ReplacementHistoryModal from '@/components/replacements/ReplacementHistoryModal';
@@ -385,7 +385,9 @@ export default function JobDetailExpanded({
               <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
                 {(j.photoUrls ?? []).length > 0 ? `Attachment · ${(j.photoUrls ?? []).length}` : 'Attachment'}
               </span>
-              <div className="mt-0.5"><AttachmentGrid urls={j.photoUrls ?? []} captions={photoCaptionMap(j.workshopScopes)} /></div>
+              <div className="mt-0.5">
+                <JobAttachments jobId={j.id} urls={j.photoUrls ?? []} workshopScopes={j.workshopScopes} />
+              </div>
             </div>
           </div>
         </div>

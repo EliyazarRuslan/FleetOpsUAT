@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPlatformPool, sql } from '@/lib/platformdb';
+import { todaySg } from '@/lib/sgTime';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView, requireModuleCreate } from '@/server/accessControl';
 import { logActionAudit } from '@/server/audit';
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
 
     const [pool, body] = await Promise.all([getPlatformPool(), req.json()]);
 
-    const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const today = todaySg().replace(/-/g, '');
     const seqResult = await pool.request()
       .input('prefix', sql.VarChar, `QT-${today}-`)
       .query(`

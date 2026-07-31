@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto';
+import { todaySg } from '@/lib/sgTime';
 import { getPool, sql } from '@/lib/db';
 
 /**
@@ -29,12 +30,9 @@ export interface IssueVoucherResult {
 
 /** 'V-' + yyMMdd + 6 hex chars. */
 function generateVoucherRef(): string {
-  const now = new Date();
-  const yy = String(now.getFullYear()).slice(-2);
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
+  const yymmdd = todaySg().slice(2).replace(/-/g, '');
   const hex = randomBytes(3).toString('hex'); // 6 hex chars
-  return `V-${yy}${mm}${dd}${hex}`;
+  return `V-${yymmdd}${hex}`;
 }
 
 /** Max insert attempts before giving up on a unique voucher_ref. */
