@@ -49,9 +49,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const dCond: string[] = [
       "j.status = 'COMPLETED'",
       "(j.time_slot IS NULL OR j.time_slot <> 'RETURNS')",
-      // Jobs completed via Ready To Return stay in the planner's RTR section
-      // (60-day window) instead of moving here.
-      'j.ready_return_at IS NULL',
+      // Jobs completed via Ready To Return belong here too. They also show in
+      // the planner's RTR section, but only for 60 days from the stamp and
+      // only on that board — this page is the archive across all dates, and
+      // excluding them used to strand older ones on no page at all. (The
+      // job-completed export never excluded them either.)
     ];
     const rCond: string[] = ["b.status = 'RESOLVED'"];   // closed recovery cases
 

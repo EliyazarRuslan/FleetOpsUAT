@@ -17,6 +17,7 @@ import { AuthError } from '@/lib/auth';
 import { requireModuleAction } from '@/server/accessControl';
 import { db } from '@/server/db';
 import { getPool, getReadPool, sql } from '@/lib/db';
+import { needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
 
 const dispatchSchema = z.object({
   mobileUserId: z.string().min(1).max(100),
@@ -52,18 +53,30 @@ export async function POST(
     const check = await pool
       .request()
       .input('id', sql.NVarChar(100), id)
-      .query('SELECT id, status FROM fc_detailing_jobs WHERE id = @id');
+      .query(
+        `SELECT id, status, replacement_decision, replacement_vehicle
+         FROM fc_detailing_jobs WHERE id = @id`,
+      );
     if (check.recordset.length === 0) {
       return NextResponse.json(
         { success: false, error: 'Detailing job not found' },
         { status: 404 },
       );
     }
-    const jobStatus = check.recordset[0].status as string | null;
+    const jobRow = check.recordset[0];
+    const jobStatus = jobRow.status as string | null;
     if (jobStatus === 'COMPLETED') {
       return NextResponse.json(
         { success: false, error: 'Cannot dispatch a COMPLETED job' },
         { status: 400 },
+      );
+    }
+    // Dispatching puts a field officer on the job — same gate as the CCR
+    // assign control: a replacement-needed job waits for its plate first.
+    if (needsReplacementBeforeCcr(jobRow.replacement_decision, jobRow.replacement_vehicle)) {
+      return NextResponse.json(
+        { success: false, error: REPLACEMENT_REQUIRED_ERROR },
+        { status: 409 },
       );
     }
 

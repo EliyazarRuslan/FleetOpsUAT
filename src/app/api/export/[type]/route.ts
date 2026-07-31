@@ -618,7 +618,7 @@ async function exportJobCompleted() {
   return result.recordset.map((r: Record<string, unknown>) => ({
     'Job Date': r.job_date ? String(r.job_date) : '',
     'Vehicle': r.vehicle_number ? String(r.vehicle_number) : '',
-    'Company/PIC': [r.company, r.job_pic].filter(Boolean).map(String).join(' / '),
+    'Company / Job PIC': [r.company, r.job_pic].filter(Boolean).map(String).join(' / '),
     'Job Scope': r.job_scope ? String(r.job_scope) : '',
     'Completed At': toIso(r.updated_at, 16),
     'Completed By': r.completed_by ? String(r.completed_by) : '',
@@ -719,7 +719,7 @@ async function exportCommandCenter() {
     'Vehicle': r.vehicle_number ? String(r.vehicle_number) : '',
     'Time Slot': r.time_slot ? String(r.time_slot) : '',
     'Status': r.status ? String(r.status) : '',
-    'PIC': r.job_pic ? String(r.job_pic) : '',
+    'Job PIC': r.job_pic ? String(r.job_pic) : '',
     'Pick Up By': r.pick_up_by ? String(r.pick_up_by) : '',
     'Job Scope': r.job_scope ? String(r.job_scope) : '',
   }));

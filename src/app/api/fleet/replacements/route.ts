@@ -18,6 +18,8 @@ import {
   recordAssignment,
   releaseCoverEvents,
 } from '@/server/replacements/chain';
+import { assignReasonSchema, encodeReplacementReason } from '@/lib/replacementReasons';
+import { findRentalLaneJobsByCover, recordRentalStateFlip } from '@/server/detailing/rentalState';
 
 /**
  * Maps a Replacement Pool status (the values surfaced by the replacements page
@@ -74,7 +76,7 @@ export async function GET(request: NextRequest) {
     if (status) { req.input(`s${pi}`, sql.NVarChar, status); conditions.push(`rp.status = @s${pi}`); pi++; }
     if (search) {
       req.input(`q${pi}`, sql.NVarChar, `%${search}%`);
-      conditions.push(`(rp.vehicle LIKE @q${pi} OR rp.make_model LIKE @q${pi} OR rp.allocation LIKE @q${pi} OR rp.customer LIKE @q${pi} OR fl.customer_name LIKE @q${pi} OR rp.remarks LIKE @q${pi})`);
+      conditions.push(`(rp.vehicle LIKE @q${pi} OR rp.replacement_for LIKE @q${pi} OR rp.make_model LIKE @q${pi} OR rp.allocation LIKE @q${pi} OR rp.customer LIKE @q${pi} OR fl.customer_name LIKE @q${pi} OR rp.remarks LIKE @q${pi})`);
     }
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -249,11 +251,41 @@ export async function PATCH(request: NextRequest) {
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
     const body = await request.json();
-    // swapReason / releasedStatus steer the replacement chain, detailingJobId
-    // pins the Command Center sync to the exact job the CCE assigned from —
-    // none are fc_replacement_pool columns, so pull them out before the filter.
-    const { id, swapReason, releasedStatus, detailingJobId: rawDetailingJobId, ...rawFields } = body;
+    // The chain controls (reason, released status, breakdown case) and
+    // detailingJobId — which pins the Command Center sync to the exact job the
+    // CCE assigned from — are not fc_replacement_pool columns, so pull them out
+    // before the field filter.
+    const {
+      id,
+      reasonCode: rawReasonCode,
+      reasonNote: rawReasonNote,
+      breakdownCaseId: rawBreakdownCaseId,
+      swapReason,
+      releasedStatus,
+      detailingJobId: rawDetailingJobId,
+      ...rawFields
+    } = body;
     if (!id) return NextResponse.json({ success: false, error: 'id required' }, { status: 400 });
+
+    // Validate the reason vocabulary at the boundary — never trust the client.
+    const parsedReason = assignReasonSchema.safeParse({
+      ...(typeof rawReasonCode === 'string' ? { reasonCode: rawReasonCode } : {}),
+      ...(typeof rawReasonNote === 'string' ? { reasonNote: rawReasonNote } : {}),
+    });
+    if (!parsedReason.success) {
+      return NextResponse.json(
+        { success: false, error: parsedReason.error.issues[0].message },
+        { status: 400 },
+      );
+    }
+    // Structured reason wins; the legacy free-text field is still honoured.
+    const chainReason =
+      encodeReplacementReason(parsedReason.data.reasonCode, parsedReason.data.reasonNote) ??
+      (typeof swapReason === 'string' && swapReason.trim() ? swapReason.trim() : null);
+    const breakdownCaseId =
+      typeof rawBreakdownCaseId === 'string' && rawBreakdownCaseId.trim()
+        ? rawBreakdownCaseId.trim().slice(0, 100)
+        : null;
 
     // Field-level RBAC (Settings → Read & Write Access, module
     // vehicle-availability) — deny-by-default like detailing/fleet.
@@ -355,8 +387,9 @@ export async function PATCH(request: NextRequest) {
           rootVehicle: chainHop.root,
           coveringVehicle: selfVehicle,
           replacedVehicle: chainHop.replaced,
-          reason: typeof swapReason === 'string' && swapReason.trim() ? swapReason.trim() : null,
+          reason: chainReason,
           source: 'POOL',
+          breakdownCaseId,
           assignedBy: actorName,
         });
         // One active cover per root: sweep any other pool row still pointing
@@ -508,8 +541,21 @@ export async function PATCH(request: NextRequest) {
           if (result.rowsAffected[0] === 0) {
             console.log(`[replacement sync] No detailing job found for ${replacementFor}`);
           }
+          // Open Rental → Close Rental for any rental-lane job that now
+          // carries this plate. History line only — the state is derived
+          // from the plate itself (@/lib/rentalState).
+          await recordRentalStateFlip({
+            jobIds: await findRentalLaneJobsByCover(pool, String(selfVehicle)),
+            to: 'CLOSE_RENTAL',
+            plate: String(selfVehicle),
+            actorUserId: user.userId,
+            actorEmail: user.email,
+          });
         } else if (selfVehicle && !replacementFor) {
-          // Cleared — find any detailing job that has this pool vehicle as replacement and clear it
+          // Cleared — find any detailing job that has this pool vehicle as
+          // replacement and clear it. Capture the rental-lane jobs first;
+          // once the plate is gone they cannot be matched.
+          const rentalLaneJobIds = await findRentalLaneJobsByCover(pool, String(selfVehicle));
           await pool.request()
             .input('rv', sql.NVarChar(50), selfVehicle)
             .query(`
@@ -520,6 +566,14 @@ export async function PATCH(request: NextRequest) {
                   updated_at = GETDATE()
               WHERE replacement_vehicle = @rv
             `);
+          // Close Rental → Open Rental.
+          await recordRentalStateFlip({
+            jobIds: rentalLaneJobIds,
+            to: 'OPEN_RENTAL',
+            plate: String(selfVehicle),
+            actorUserId: user.userId,
+            actorEmail: user.email,
+          });
         }
       } catch (syncErr) {
         console.error('[replacement sync] Failed:', syncErr);

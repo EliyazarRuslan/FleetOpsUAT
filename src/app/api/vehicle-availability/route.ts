@@ -16,7 +16,9 @@ import { requireModuleCreate } from '@/server/accessControl';
  *
  * Query params:
  *   tab      — required: available | loust | long-term (maps to source_tab)
- *   q        — optional plate/model/customer/company search
+ *   q        — optional plate/replacement-info/model/customer/company search
+ *              (replacement_info holds "Replacement for <plate>", so the same
+ *              term finds a row by the vehicle it is covering)
  *   status   — optional exact status filter
  *   category — optional exact category filter
  *
@@ -89,7 +91,7 @@ export async function GET(request: NextRequest) {
     if (q) {
       req.input(`q${pi}`, sql.NVarChar, `%${q}%`);
       conditions.push(
-        `(va.vehicle_no LIKE @q${pi} OR va.make_model LIKE @q${pi} OR va.customer LIKE @q${pi} OR va.company LIKE @q${pi})`,
+        `(va.vehicle_no LIKE @q${pi} OR va.replacement_info LIKE @q${pi} OR va.make_model LIKE @q${pi} OR va.customer LIKE @q${pi} OR va.company LIKE @q${pi})`,
       );
       pi++;
     }

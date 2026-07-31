@@ -53,7 +53,7 @@ vi.mock('@/server/accessControl', () => ({
   requireModuleAction: (req: unknown) => m.requireRole(req, []),
 }));
 
-import { POST } from './route';
+import { GET, POST } from './route';
 
 function makePool(rowsList: unknown[][] = []) {
   let i = 0;
@@ -65,6 +65,31 @@ function makePool(rowsList: unknown[][] = []) {
       };
       return c;
     }),
+  };
+}
+
+/** Read pool that records every bound input and the SQL text it was handed. */
+function makeRecordingReadPool() {
+  const queries: string[] = [];
+  const inputs: Array<[string, unknown]> = [];
+  return {
+    queries,
+    inputs,
+    pool: {
+      request: vi.fn(() => {
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn((name: string, _type: unknown, value?: unknown) => {
+            inputs.push([name, value]);
+            return c;
+          }),
+          query: vi.fn(async (text: string) => {
+            queries.push(text);
+            return { recordset: [] };
+          }),
+        };
+        return c;
+      }),
+    },
   };
 }
 
@@ -121,5 +146,54 @@ describe('POST /api/vehicle-availability', () => {
     expect(res.status).toBe(201);
     const body = await res.json();
     expect(body).toEqual({ success: true, data: { id: 42 } });
+  });
+});
+
+describe('GET /api/vehicle-availability — search predicate', () => {
+  function getReq(query: string) {
+    return new NextRequest(`http://localhost/api/vehicle-availability${query}`);
+  }
+
+  beforeEach(() => {
+    m.getUserFromRequest.mockResolvedValue({ userId: 1, email: 'ops@x.com', role: 'customer_service' });
+  });
+
+  // replacement_info holds "Replacement for <plate>", so a plate typed into the
+  // single search box finds the register row covering that vehicle.
+  it.each(['close-rental', 'available', 'loust', 'long-term'])(
+    'matches the term against replacement_info on the %s tab',
+    async (tab) => {
+      const rec = makeRecordingReadPool();
+      m.getReadPool.mockResolvedValue(rec.pool);
+
+      const res = await GET(getReq(`?tab=${tab}&q=SBA1234X`));
+      expect(res.status).toBe(200);
+
+      const listQuery = rec.queries[0];
+      expect(listQuery).toContain('va.vehicle_no LIKE @q0');
+      expect(listQuery).toContain('va.replacement_info LIKE @q0');
+      expect(listQuery).toContain('va.make_model LIKE @q0');
+      expect(listQuery).toContain('va.customer LIKE @q0');
+      expect(listQuery).toContain('va.company LIKE @q0');
+    },
+  );
+
+  it('binds the term as a parameter rather than interpolating it into the SQL', async () => {
+    const rec = makeRecordingReadPool();
+    m.getReadPool.mockResolvedValue(rec.pool);
+
+    await GET(getReq(`?tab=available&q=${encodeURIComponent("x' OR 1=1--")}`));
+
+    expect(rec.queries[0]).not.toContain('1=1');
+    expect(rec.inputs).toContainEqual(['q0', "%x' OR 1=1--%"]);
+  });
+
+  it('omits the search predicate entirely when q is absent', async () => {
+    const rec = makeRecordingReadPool();
+    m.getReadPool.mockResolvedValue(rec.pool);
+
+    await GET(getReq('?tab=available'));
+
+    expect(rec.queries[0]).not.toContain('LIKE');
   });
 });

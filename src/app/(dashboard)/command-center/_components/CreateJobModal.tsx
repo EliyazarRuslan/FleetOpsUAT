@@ -60,9 +60,10 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
   const [scopePairs, setScopePairs] = useState<{ workshop: string; scope: string }[]>([{ workshop: '', scope: '' }]);
   const backdropRef = useRef<HTMLDivElement>(null);
 
-  // CCE (job PIC): the vehicle's Fleet CCE wins (filled by the plate lookup
-  // into form.jobPic); the logged-in user is the fallback for plates without
-  // a fleet record.
+  // Job PIC — who owns this job. The vehicle's Fleet CCE wins (filled by the
+  // plate lookup into form.jobPic); the logged-in user is the fallback for
+  // plates without a fleet record. Editable afterwards from the job's
+  // expanded panel on the board.
   const jobPic = form.jobPic?.trim() || currentUserName;
 
   const set = (key: string, val: string) => setForm((f) => ({ ...f, [key]: val }));
@@ -280,6 +281,18 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
                     </div>
                   </div>
                 </div>
+                <div className="sm:col-span-2">
+                  <label className={labelCls} htmlFor="cj-vehReplRemarks">Veh Repl Remarks</label>
+                  <textarea
+                    id="cj-vehReplRemarks"
+                    value={form.vehReplRemarks || ''}
+                    onChange={(e) => set('vehReplRemarks', e.target.value)}
+                    rows={2}
+                    maxLength={500}
+                    placeholder="Notes about the replacement vehicle"
+                    className={textareaCls}
+                  />
+                </div>
                 <div>
                   <label className={labelCls} htmlFor="cj-replacementVehicleModel">Replacement Model</label>
                   <input id="cj-replacementVehicleModel" value={form.replacementVehicleModel || ''} onChange={(e) => set('replacementVehicleModel', e.target.value)} className={inputCls} />
@@ -452,7 +465,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
               <h3 id="sec-assignment" className="crm-heading mt-1">Assignment</h3>
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <div>
-                  <label className={labelCls} htmlFor="cj-jobPic">CCE</label>
+                  <label className={labelCls} htmlFor="cj-jobPic">Job PIC</label>
                   <input
                     id="cj-jobPic"
                     value={jobPic}

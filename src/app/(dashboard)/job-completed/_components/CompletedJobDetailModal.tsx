@@ -230,7 +230,7 @@ export default function CompletedJobDetailModal({ jobId, onClose }: Props) {
                 <Field label="Company">{job.company ?? '—'}</Field>
                 <Field label="Customer Name">{job.username ?? '—'}</Field>
                 <Field label="Customer Contact">{job.contactNumber ?? '—'}</Field>
-                <Field label="PIC">{job.jobPic ?? '—'}</Field>
+                <Field label="Job PIC">{job.jobPic ?? '—'}</Field>
                 <Wide>
                   <Field label="Address">{job.address ?? '—'}</Field>
                 </Wide>

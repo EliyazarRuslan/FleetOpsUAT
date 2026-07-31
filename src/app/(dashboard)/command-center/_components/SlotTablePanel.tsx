@@ -21,6 +21,7 @@ import {
   s,
 } from '../_lib/constants';
 import { normalizeWorkshopScopes, photoCaptionMap, workshopScopesKey } from '../_lib/workshopScopes';
+import { ccrAssignBlockReason } from '@/lib/replacementGate';
 import { nextSort, sortJobs, type SortColumn, type SortState } from '../_lib/sortJobs';
 import SortableTh from './SortableTh';
 import SlotCapacityControl from './SlotCapacityControl';
@@ -31,6 +32,8 @@ import PicCell from './PicCell';
 import FieldRow from './FieldRow';
 import NewJobForm from './NewJobForm';
 import AssignReplacementModal from './AssignReplacementModal';
+import ChainChip from '@/components/replacements/ChainChip';
+import { useChainSummaries } from '@/hooks/useChainSummaries';
 import EditJobModal from './EditJobModal';
 import RemoveReplacementButton from './RemoveReplacementButton';
 import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
@@ -111,6 +114,9 @@ export default function SlotTablePanel({
   const [sort, setSort] = useState<SortState | null>(null);
   const onSort = (column: SortColumn) => setSort((current) => nextSort(current, column));
   const rows = sortJobs(jobs, sort);
+  // Cover history for every job's contract vehicle — one batched read per
+  // panel, so the REPL. VEHICLE cell can flag "3rd replacement" without an N+1.
+  const chains = useChainSummaries(jobs.map((j) => s(j.vehicleNumber)));
 
   return (
     <div id={`slot-section-${sm.key}`} className="scroll-mt-20">
@@ -204,7 +210,7 @@ export default function SlotTablePanel({
                             </div>
                             <p className="text-xs text-neutral-500 mt-0.5 truncate">
                               {s(j.company) || '—'}
-                              {s(j.jobPic) && <span className="text-neutral-400"> · PIC {s(j.jobPic)}</span>}
+                              {s(j.jobPic) && <span className="text-neutral-400"> · Job PIC {s(j.jobPic)}</span>}
                             </p>
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">
@@ -244,8 +250,9 @@ export default function SlotTablePanel({
                             </FieldRow>
                             <FieldRow label="Replacement">
                               {s(j.replacementVehicle) ? (
-                                <span className="inline-flex items-center gap-1.5">
+                                <span className="inline-flex flex-wrap items-center gap-1.5">
                                   <span className="text-xs font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                                  <ChainChip root={s(j.vehicleNumber)} summary={chains.get(s(j.vehicleNumber).toUpperCase())} />
                                   <RemoveReplacementButton
                                     replacementVehicle={s(j.replacementVehicle)}
                                     sourceVehicleNumber={s(j.vehicleNumber)}
@@ -336,16 +343,13 @@ export default function SlotTablePanel({
                                   canEditScopes={canEdit('workshopScopes')}
                                   onSendJob={(pair, idx) => setSendTarget({ job: j, timeSlot: sm.key, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — '), pairIndex: idx, currentCcr: pair.ccr })}
                                   onReadyToReturn={() => handleSave(j.id, 'status', 'READY_RETURN')}
-                                  assignBlockedReason={
-                                    j.replacementDecision === 'NEEDED' ||
-                                    j.replacementDecision === 'NONE' ||
-                                    s(j.replacementVehicle) !== ''
-                                      ? null
-                                      : 'Decide Replacement Yes/No first — CCR assignment unlocks after the decision'
-                                  }
+                                  assignBlockedReason={ccrAssignBlockReason(j.replacementDecision, j.replacementVehicle)}
                                 />
                               </FieldRow>
                             </div>
+                            <FieldRow label="Job PIC">
+                              <EditCell value={s(j.jobPic)} jobId={j.id} field="jobPic" disabled={!canEdit('jobPic')} onSave={handleSave} />
+                            </FieldRow>
                             <FieldRow label="Vehicle Model">
                               <EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" disabled={!canEdit('vehicleModel')} onSave={handleSave} />
                             </FieldRow>
@@ -380,6 +384,11 @@ export default function SlotTablePanel({
                               </FieldRow>
                             </div>
                             <div className="col-span-2">
+                              <FieldRow label="Veh Repl Remarks">
+                                <EditArea value={s(j.vehReplRemarks)} jobId={j.id} field="vehReplRemarks" disabled={!canEdit('vehReplRemarks')} onSave={handleSave} />
+                              </FieldRow>
+                            </div>
+                            <div className="col-span-2">
                               <FieldRow label={(j.photoUrls ?? []).length > 0 ? `Attachment · ${(j.photoUrls ?? []).length}` : 'Attachment'}>
                                 <AttachmentGrid urls={j.photoUrls ?? []} captions={photoCaptionMap(j.workshopScopes)} />
                               </FieldRow>
@@ -401,7 +410,7 @@ export default function SlotTablePanel({
               <table className="hidden md:table w-full text-xs">
                 <thead>
                   <tr className="bg-neutral-50/80">
-                    <SortableTh column="jobPic" label="CCE" sort={sort} onSort={onSort} className="w-28" />
+                    <SortableTh column="jobPic" label="Job PIC" sort={sort} onSort={onSort} className="w-28" />
                     <SortableTh column="vehicleNumber" label="Vehicle" sort={sort} onSort={onSort} className="w-32" />
                     <SortableTh column="company" label="Company" sort={sort} onSort={onSort} />
                     <SortableTh column="jobScope" label="Job Scope" sort={sort} onSort={onSort} className="hidden lg:table-cell" />
@@ -410,6 +419,8 @@ export default function SlotTablePanel({
                     <SortableTh column="address" label="Address" sort={sort} onSort={onSort} className="hidden xl:table-cell" />
                     <SortableTh column="jobTime" label="Job Time" sort={sort} onSort={onSort} className="hidden w-20 lg:table-cell" />
                     <SortableTh column="replacementVehicle" label="Repl. Vehicle" sort={sort} onSort={onSort} className="hidden w-40 lg:table-cell" />
+                    <SortableTh column="remarks" label="Remarks" sort={sort} onSort={onSort} className="hidden xl:table-cell" />
+                    <SortableTh column="vehReplRemarks" label="Veh Repl Remarks" sort={sort} onSort={onSort} className="hidden xl:table-cell" />
                     <SortableTh column="status" label="Status" sort={sort} onSort={onSort} className="w-24" />
                     <th className="label-th w-8 p-3 text-right">
                       <button type="button" onClick={() => setAddingSlot(addingSlot === sm.key ? null : sm.key)} className="rounded bg-charcoal px-1.5 py-0.5 text-xs font-bold text-white hover:bg-neutral-700" title="Add job" aria-label={`Add job to ${sm.label}`}>+</button>
@@ -467,8 +478,8 @@ export default function SlotTablePanel({
                               </span>
                             </span>
                           </td>
-                          <td className="max-w-[180px] px-3 py-2.5 text-neutral-600" title={s(j.company)} onClick={(e) => e.stopPropagation()}>
-                            <EditCell value={s(j.company)} jobId={j.id} field="company" disabled={!canEdit('company')} onSave={handleSave} />
+                          <td className="max-w-[180px] px-3 py-2.5 text-neutral-600" title={s(j.company)}>
+                            <span className="block truncate">{s(j.company) || <span className="text-neutral-300">—</span>}</span>
                             {s(j.username) && (
                               <span className="mt-0.5 block max-w-[170px] truncate text-xs text-neutral-400" title={s(j.username)}>
                                 {s(j.username)}
@@ -533,17 +544,20 @@ export default function SlotTablePanel({
                               );
                             })()}
                           </td>
-                          <td className="hidden max-w-[160px] px-3 py-2.5 text-neutral-600 xl:table-cell" title={s(j.address)} onClick={(e) => e.stopPropagation()}>
-                            <EditCell value={s(j.address)} jobId={j.id} field="address" disabled={!canEdit('address')} onSave={handleSave} />
+                          <td className="hidden max-w-[160px] px-3 py-2.5 text-neutral-600 xl:table-cell" title={s(j.address)}>
+                            <span className="block truncate">{s(j.address) || <span className="text-neutral-300">—</span>}</span>
                           </td>
-                          <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell" onClick={(e) => e.stopPropagation()}>
-                            <TimeCell value={s(j.jobTime)} jobId={j.id} field="jobTime" disabled={!canEdit('jobTime')} onSave={handleSave} />
+                          <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell">
+                            {s(j.jobTime) || <span className="text-neutral-300">—</span>}
                           </td>
                           {/* Compact: model/location truncate hard so Workshop + Job Scope keep their width */}
                           <td className="hidden max-w-[160px] px-3 py-2.5 lg:table-cell" onClick={(e) => e.stopPropagation()}>
                             {s(j.replacementVehicle) ? (
                               <div className="min-w-0 leading-tight">
-                                <span className="block whitespace-nowrap font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                                <span className="flex flex-wrap items-center gap-1">
+                                  <span className="whitespace-nowrap font-semibold text-charcoal">{s(j.replacementVehicle)}</span>
+                                  <ChainChip root={s(j.vehicleNumber)} summary={chains.get(s(j.vehicleNumber).toUpperCase())} />
+                                </span>
                                 {s(j.replacementVehicleModel) && (
                                   <span className="block max-w-[140px] truncate text-xs text-neutral-400" title={s(j.replacementVehicleModel)}>
                                     {s(j.replacementVehicleModel)}
@@ -622,6 +636,16 @@ export default function SlotTablePanel({
                               </span>
                             )}
                           </td>
+                          <td className="hidden max-w-[180px] px-3 py-2.5 text-neutral-600 xl:table-cell" title={s(j.remarks)}>
+                            <span className="block whitespace-pre-wrap break-words line-clamp-2">
+                              {s(j.remarks) || <span className="text-neutral-300">—</span>}
+                            </span>
+                          </td>
+                          <td className="hidden max-w-[180px] px-3 py-2.5 text-neutral-600 xl:table-cell" title={s(j.vehReplRemarks)}>
+                            <span className="block whitespace-pre-wrap break-words line-clamp-2">
+                              {s(j.vehReplRemarks) || <span className="text-neutral-300">—</span>}
+                            </span>
+                          </td>
                           <td className="px-3 py-2.5">
                             <StatusBadge tone={STATUS_TONE[j.status] ?? 'neutral'} size="sm">
                               {STATUS_LABEL[j.status] ?? j.status.replace(/_/g, ' ')}
@@ -645,7 +669,7 @@ export default function SlotTablePanel({
                         {/* ── Expanded detail row ── */}
                         {isExpanded && (
                           <tr>
-                            <td colSpan={11} className="p-0" onClick={(e) => e.stopPropagation()}>
+                            <td colSpan={13} className="p-0" onClick={(e) => e.stopPropagation()}>
                               <JobDetailExpanded
                                 job={j}
                                 date={date}
@@ -683,6 +707,8 @@ export default function SlotTablePanel({
                       <td className="hidden px-3 py-2 xl:table-cell">—</td>
                       <td className="hidden px-3 py-2 lg:table-cell">—</td>
                       <td className="hidden px-3 py-2 lg:table-cell">—</td>
+                      <td className="hidden px-3 py-2 xl:table-cell">—</td>
+                      <td className="hidden px-3 py-2 xl:table-cell">—</td>
                       <td colSpan={2} className="px-3 py-2">
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-label text-amber-700">
                           Carried forward → {g.movedToDate ?? '—'}
@@ -701,6 +727,7 @@ export default function SlotTablePanel({
         <AssignReplacementModal
           sourceVehicleNumber={assignTarget.vehicle}
           detailingJobId={assignTarget.jobId}
+          defaultReason="SERVICING"
           onClose={() => setAssignTarget(null)}
         />
       )}

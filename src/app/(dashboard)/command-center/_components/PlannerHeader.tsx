@@ -26,7 +26,7 @@ const VIEW_TABS: { key: PlannerView; label: string; title: string; icon: string 
   { key: 'calendar', label: 'Calendar', title: 'Calendar view — jobs per day across the month', icon: 'M6.75 3v2.25M17.25 3v2.25M3.75 8.25h16.5M4.5 5.25h15a.75.75 0 01.75.75v13.5a.75.75 0 01-.75.75h-15a.75.75 0 01-.75-.75V6a.75.75 0 01.75-.75z' },
 ];
 
-/** Goldbell Classic top bar: title, date nav, view toggle, Add Job, PIC filter. */
+/** Goldbell Classic top bar: title, date nav, view toggle, Add Job, Job PIC filter. */
 export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFilter, view, setView, onAddJob, onAddNonRecovery, canCreate = true }: PlannerHeaderProps) {
   function prevDay() { setDate(addDaysIso(date, -1)); }
   function nextDay() { setDate(addDaysIso(date, 1)); }
@@ -141,8 +141,8 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
         )}
 
         {pics.length > 0 && (
-          <select aria-label="Filter by PIC" value={picFilter} onChange={(e) => setPicFilter(e.target.value)} className="h-8 rounded-lg bg-neutral-100 px-2 text-xs text-charcoal border-none focus:outline-none focus:ring-2 focus:ring-charcoal/30 ">
-            <option value="">All CCEs</option>
+          <select aria-label="Filter by Job PIC" value={picFilter} onChange={(e) => setPicFilter(e.target.value)} className="h-8 rounded-lg bg-neutral-100 px-2 text-xs text-charcoal border-none focus:outline-none focus:ring-2 focus:ring-charcoal/30 ">
+            <option value="">All Job PICs</option>
             {pics.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         )}

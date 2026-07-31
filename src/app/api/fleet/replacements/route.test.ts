@@ -60,7 +60,7 @@ vi.mock('@/server/replacements/chain', () => ({
   releaseCoverEvents: vi.fn(),
 }));
 
-import { POST } from './route';
+import { GET, POST } from './route';
 
 function makePool(rowsList: unknown[][] = []) {
   let i = 0;
@@ -72,6 +72,31 @@ function makePool(rowsList: unknown[][] = []) {
       };
       return c;
     }),
+  };
+}
+
+/** Read pool that records every bound input and the SQL text it was handed. */
+function makeRecordingReadPool() {
+  const queries: string[] = [];
+  const inputs: Array<[string, unknown]> = [];
+  return {
+    queries,
+    inputs,
+    pool: {
+      request: vi.fn(() => {
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn((name: string, _type: unknown, value?: unknown) => {
+            inputs.push([name, value]);
+            return c;
+          }),
+          query: vi.fn(async (text: string) => {
+            queries.push(text);
+            return { recordset: [] };
+          }),
+        };
+        return c;
+      }),
+    },
   };
 }
 
@@ -124,5 +149,50 @@ describe('POST /api/fleet/replacements', () => {
     const body = await res.json();
     expect(body.success).toBe(true);
     expect(body.data.id).toMatch(/^rp_[0-9a-f]{24}$/);
+  });
+});
+
+describe('GET /api/fleet/replacements — search predicate', () => {
+  function getReq(query: string) {
+    return new NextRequest(`http://localhost/api/fleet/replacements${query}`);
+  }
+
+  beforeEach(() => {
+    m.getUserFromRequest.mockResolvedValue({ userId: 1, email: 'ops@x.com', role: 'rental_officer' });
+  });
+
+  it('matches the term against replacement_for as well as the pool vehicle', async () => {
+    const rec = makeRecordingReadPool();
+    m.getReadPool.mockResolvedValue(rec.pool);
+
+    const res = await GET(getReq('?q=SBA1234X'));
+    expect(res.status).toBe(200);
+
+    const listQuery = rec.queries[0];
+    expect(listQuery).toContain('rp.vehicle LIKE @q0');
+    expect(listQuery).toContain('rp.replacement_for LIKE @q0');
+    // The existing fields keep matching — this widens the predicate, not replaces it.
+    expect(listQuery).toContain('rp.make_model LIKE @q0');
+    expect(listQuery).toContain('rp.customer LIKE @q0');
+    expect(listQuery).toContain('rp.remarks LIKE @q0');
+  });
+
+  it('binds the term as a parameter rather than interpolating it into the SQL', async () => {
+    const rec = makeRecordingReadPool();
+    m.getReadPool.mockResolvedValue(rec.pool);
+
+    await GET(getReq(`?q=${encodeURIComponent("x' OR 1=1--")}`));
+
+    expect(rec.queries[0]).not.toContain('1=1');
+    expect(rec.inputs).toContainEqual(['q0', "%x' OR 1=1--%"]);
+  });
+
+  it('omits the search predicate entirely when q is absent', async () => {
+    const rec = makeRecordingReadPool();
+    m.getReadPool.mockResolvedValue(rec.pool);
+
+    await GET(getReq(''));
+
+    expect(rec.queries[0]).not.toContain('LIKE');
   });
 });

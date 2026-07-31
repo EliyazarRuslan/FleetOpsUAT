@@ -21,6 +21,8 @@ export type SortColumn =
   | 'address'
   | 'jobTime'
   | 'replacementVehicle'
+  | 'remarks'
+  | 'vehReplRemarks'
   | 'status';
 
 /** Lifecycle order for the Status column — alphabetical would read as noise. */
@@ -48,6 +50,8 @@ const VALUE_OF: Record<SortColumn, (job: DetailingJob) => string> = {
   address: (j) => j.address ?? '',
   jobTime: (j) => j.jobTime ?? '',
   replacementVehicle: (j) => j.replacementVehicle ?? '',
+  remarks: (j) => j.remarks ?? '',
+  vehReplRemarks: (j) => j.vehReplRemarks ?? '',
   status: (j) => String(STATUS_RANK[j.status] ?? 9),
 };
 

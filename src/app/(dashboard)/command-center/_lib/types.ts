@@ -42,6 +42,8 @@ export interface DetailingJob {
   pickUpBy: string | null;
   retBy: string | null;
   remarks: string | null;
+  /** Notes about the REPLACEMENT vehicle — separate from the job's `remarks`. */
+  vehReplRemarks?: string | null;
   rplVehLocation: string | null;
   userEmail: string | null;
   detailId: string | null;

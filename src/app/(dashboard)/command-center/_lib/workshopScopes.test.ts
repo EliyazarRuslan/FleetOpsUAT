@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  isReturnVehicleScope,
   normalizeWorkshopScopes,
+  visitDotState,
   withPairSeqs,
   type WorkshopScopePair,
 } from './workshopScopes';
@@ -81,5 +83,39 @@ describe('normalizeWorkshopScopes', () => {
     expect(pairs[1].seq).toBeUndefined();
     // Numeric strings still resolve — the JSON column round-trips loosely.
     expect(pairs[2].seq).toBe(2);
+  });
+});
+
+describe('isReturnVehicleScope', () => {
+  it('matches the collect-back leg trimmed and case-insensitively', () => {
+    expect(isReturnVehicleScope('Returning of Vehicle')).toBe(true);
+    expect(isReturnVehicleScope('  returning of vehicle  ')).toBe(true);
+    expect(isReturnVehicleScope('RETURNING OF VEHICLE')).toBe(true);
+  });
+
+  it('rejects any other scope', () => {
+    expect(isReturnVehicleScope('Polish')).toBe(false);
+    expect(isReturnVehicleScope('Return of Vehicle')).toBe(false);
+    expect(isReturnVehicleScope('')).toBe(false);
+    expect(isReturnVehicleScope(null)).toBe(false);
+    expect(isReturnVehicleScope(undefined)).toBe(false);
+  });
+});
+
+describe('visitDotState', () => {
+  it('reads both dots off the pair stamps', () => {
+    expect(visitDotState(pair())).toEqual({ started: false, completed: false });
+    expect(visitDotState(pair({ startedAt: '2026-07-29T01:00:00.000Z' })))
+      .toEqual({ started: true, completed: false });
+    expect(visitDotState(pair({ startedAt: '2026-07-29T01:00:00.000Z', completed: true })))
+      .toEqual({ started: true, completed: true });
+  });
+
+  it('treats a blank startedAt as not started', () => {
+    expect(visitDotState(pair({ startedAt: '   ' })).started).toBe(false);
+  });
+
+  it('can show completed without a start stamp (mobile completed offline)', () => {
+    expect(visitDotState(pair({ completed: true }))).toEqual({ started: false, completed: true });
   });
 });

@@ -10,7 +10,9 @@ export type JobActionKind =
   | 'CCR_REASSIGNED'
   | 'MARKED_FAILED'
   | 'JOB_CREATED'
-  | 'JOB_REOPENED';
+  | 'JOB_REOPENED'
+  /** Open Rental ⇄ Close Rental, driven by the replacement vehicle. */
+  | 'RENTAL_STATE_CHANGED';
 
 export interface JobActionEntry {
   jobId: string;
