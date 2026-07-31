@@ -1,0 +1,153 @@
+'use client';
+
+import { useEffect, useId, useRef, useState } from 'react';
+import { cn } from '@/lib/utils';
+import { RANGE_PRESETS, isCustomRangeInvalid, type RangePresetId, type RangeSelection } from '../_lib/range';
+
+interface RangeChipsProps {
+  value: RangeSelection;
+  onChange: (next: RangeSelection) => void;
+}
+
+const CHIP_BASE =
+  'interactive shrink-0 rounded-lg border px-3 py-1.5 text-xs font-semibold uppercase tracking-[var(--tracking-label)]';
+
+/** Preset windows plus a custom from/to popover, both feeding the `since` bound. */
+export default function RangeChips({ value, onChange }: RangeChipsProps) {
+  const fieldId = useId();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState({ from: value.from, to: value.to });
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const custom = value.preset === 'custom';
+  const draftSelection: RangeSelection = { preset: 'custom', from: draft.from, to: draft.to };
+  const draftInvalid = isCustomRangeInvalid(draftSelection);
+
+  function pickPreset(preset: RangePresetId) {
+    onChange({ preset, from: '', to: '' });
+  }
+
+  function applyCustom() {
+    if (draftInvalid || (!draft.from && !draft.to)) return;
+    onChange(draftSelection);
+    setOpen(false);
+  }
+
+  return (
+    <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1">
+      <span className="label-th shrink-0">Range</span>
+
+      {RANGE_PRESETS.map((preset) => {
+        const active = value.preset === preset.id;
+        return (
+          <button
+            key={preset.id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => pickPreset(preset.id)}
+            className={cn(
+              CHIP_BASE,
+              active
+                ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-charcoal'
+                : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:bg-[var(--color-muted-bg)]',
+            )}
+          >
+            {preset.label}
+          </button>
+        );
+      })}
+
+      <div ref={popoverRef} className="relative shrink-0">
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-expanded={open}
+          onClick={() => {
+            setDraft({ from: value.from, to: value.to });
+            setOpen((previous) => !previous);
+          }}
+          className={cn(
+            CHIP_BASE,
+            custom
+              ? 'border-[var(--color-primary)] bg-[var(--color-primary-100)] text-charcoal'
+              : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:bg-[var(--color-muted-bg)]',
+          )}
+        >
+          {custom ? `${value.from || '…'} → ${value.to || 'now'}` : 'Custom'}
+        </button>
+
+        {/* An inline popover, not a modal — it doesn't trap focus or block the
+            page, so it takes group semantics rather than dialog ones. */}
+        {open && (
+          <div
+            role="group"
+            aria-label="Custom date range"
+            className="absolute right-0 top-full z-30 mt-2 w-64 rounded-xl border border-[var(--color-warm-border)] bg-white p-4 shadow-lg"
+          >
+            <div className="space-y-3">
+              <div>
+                <label htmlFor={`${fieldId}-from`} className="label-th block">
+                  From
+                </label>
+                <input
+                  id={`${fieldId}-from`}
+                  type="date"
+                  value={draft.from}
+                  onChange={(event) => setDraft((previous) => ({ ...previous, from: event.target.value }))}
+                  className="mt-1 h-9 w-full rounded-lg border border-[var(--color-warm-border)] px-2 text-sm text-charcoal"
+                />
+              </div>
+              <div>
+                <label htmlFor={`${fieldId}-to`} className="label-th block">
+                  To
+                </label>
+                <input
+                  id={`${fieldId}-to`}
+                  type="date"
+                  value={draft.to}
+                  onChange={(event) => setDraft((previous) => ({ ...previous, to: event.target.value }))}
+                  className="mt-1 h-9 w-full rounded-lg border border-[var(--color-warm-border)] px-2 text-sm text-charcoal"
+                />
+              </div>
+
+              {draftInvalid && (
+                <p role="alert" className="text-xs text-[var(--color-danger)]">
+                  The start date is after the end date.
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={applyCustom}
+                disabled={draftInvalid || (!draft.from && !draft.to)}
+                className="interactive h-9 w-full rounded-lg bg-[var(--color-primary)] text-sm font-semibold text-charcoal hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Apply range
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
