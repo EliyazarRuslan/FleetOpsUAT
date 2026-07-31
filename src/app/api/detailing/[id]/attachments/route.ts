@@ -1,0 +1,234 @@
+/**
+ * Detailing job attachments — the web (CCE) side of the photo trail mobile
+ * already writes.
+ *
+ *   GET  /api/detailing/[id]/attachments — uploader + timestamp for the job's
+ *        web-uploaded files, so the Attachment grid can caption them the way
+ *        mobile photos are captioned from their workshop pair.
+ *   POST /api/detailing/[id]/attachments — multipart upload (images + PDF).
+ *
+ * Files land in the same store /api/uploads writes to and are served back
+ * through /api/uploads/[id]; the job link is the `/api/uploads/<id>` URL
+ * appended to fc_detailing_jobs.photo_urls, which is exactly what the mobile
+ * report mirror writes. Nothing here trusts a client-supplied path: the route
+ * mints every URL it stores.
+ */
+
+import { NextRequest, NextResponse } from 'next/server';
+import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
+import { AuthError } from '@/lib/auth';
+import { requireModuleAction, requireModuleView } from '@/server/accessControl';
+import { getReadPool, sql } from '@/lib/db';
+import { saveFile } from '@/lib/file-storage';
+import { db } from '@/server/db';
+import { logActionAudit } from '@/server/audit';
+import { mergeDetailingJobPhotoUrls, parsePhotoUrls } from '@/server/detailingPhotos';
+import {
+  ATTACHMENT_EXT_BY_MIME,
+  MAX_ATTACHMENTS_PER_REQUEST,
+  MAX_ATTACHMENT_BYTES,
+  isStorableAttachmentUrl,
+  photoIdFromUploadUrl,
+} from '@/lib/detailingAttachments';
+
+/** Pre-v2 allowlist: the desks that work a detailing job day to day. */
+const UPLOAD_ROLES = [
+  'super_admin', 'branch_manager', 'cce', 'customer_service', 'traffic_controller',
+] as const;
+
+/** Photo.category for web-side detailing uploads — distinguishes them from
+ *  the vehicle/breakdown/workshop buckets /api/uploads writes. */
+const PHOTO_CATEGORY = 'detailing';
+
+/** Validated at the boundary from each File's descriptor — a multipart part
+ *  can't be zod-parsed directly, but its name/type/size can. */
+const attachmentSchema = z.object({
+  name: z.string().max(400),
+  type: z
+    .string()
+    .refine((t) => t in ATTACHMENT_EXT_BY_MIME, 'File type not allowed. Use JPEG, PNG, WebP, HEIC or PDF.'),
+  size: z
+    .number()
+    .int()
+    .positive('Empty file')
+    .max(MAX_ATTACHMENT_BYTES, 'File too large. Maximum 10MB.'),
+});
+
+async function jobExists(id: string): Promise<boolean> {
+  const pool = await getReadPool();
+  const result = await pool
+    .request()
+    .input('id', sql.NVarChar(100), id)
+    .query('SELECT TOP (1) id FROM fc_detailing_jobs WHERE id = @id');
+  return result.recordset.length > 0;
+}
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    await requireModuleView(request, 'detailing');
+
+    const { id } = await params;
+    const pool = await getReadPool();
+    const row = await pool
+      .request()
+      .input('id', sql.NVarChar(100), id)
+      .query<{ photo_urls: string | null }>(
+        'SELECT photo_urls FROM fc_detailing_jobs WHERE id = @id',
+      );
+    if (row.recordset.length === 0) {
+      return NextResponse.json({ success: false, error: 'Detailing job not found' }, { status: 404 });
+    }
+
+    // Only `/api/uploads/<id>` URLs have a Photo row behind them; mobile's
+    // static `/uploads/...` paths carry their metadata in workshop_scopes.
+    const photoIds = parsePhotoUrls(row.recordset[0].photo_urls)
+      .map(photoIdFromUploadUrl)
+      .filter((v): v is string => v !== null);
+    if (photoIds.length === 0) {
+      return NextResponse.json({ success: true, data: [] });
+    }
+
+    const photos = await db.photo.findMany({
+      where: { id: { in: photoIds } },
+      select: {
+        id: true,
+        mimeType: true,
+        createdAt: true,
+        uploadedBy: { select: { fullName: true, email: true } },
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: photos.map((p) => ({
+        url: `/api/uploads/${p.id}`,
+        mimeType: p.mimeType,
+        uploadedBy: p.uploadedBy?.fullName || p.uploadedBy?.email || null,
+        uploadedAt: p.createdAt.toISOString(),
+      })),
+    });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    console.error('[detailing-attachments GET]', error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to load attachments' },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const user = await requireModuleAction(request, 'detailing', 'upload-attachment', {
+      legacyRoles: [...UPLOAD_ROLES],
+    });
+
+    const { id } = await params;
+    if (!(await jobExists(id))) {
+      return NextResponse.json({ success: false, error: 'Detailing job not found' }, { status: 404 });
+    }
+
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Expected multipart/form-data' },
+        { status: 400 },
+      );
+    }
+
+    // `files` is the documented field; `file` accepted so a single-file caller
+    // doesn't have to know the plural.
+    const files = [...formData.getAll('files'), ...formData.getAll('file')].filter(
+      (v): v is File => typeof v !== 'string' && v !== null,
+    );
+    if (files.length === 0) {
+      return NextResponse.json({ success: false, error: 'No file provided' }, { status: 400 });
+    }
+    if (files.length > MAX_ATTACHMENTS_PER_REQUEST) {
+      return NextResponse.json(
+        { success: false, error: `Too many files. Maximum ${MAX_ATTACHMENTS_PER_REQUEST} per upload.` },
+        { status: 400 },
+      );
+    }
+
+    for (const file of files) {
+      const parsed = attachmentSchema.safeParse({
+        name: file.name,
+        type: (file.type || '').toLowerCase(),
+        size: file.size,
+      });
+      if (!parsed.success) {
+        return NextResponse.json(
+          { success: false, error: parsed.error.issues[0].message },
+          { status: 400 },
+        );
+      }
+    }
+
+    const urls: string[] = [];
+    for (const file of files) {
+      const mimeType = (file.type || '').toLowerCase();
+      const ext = ATTACHMENT_EXT_BY_MIME[mimeType];
+      const buffer = Buffer.from(await file.arrayBuffer());
+      // No untrusted segment in the path: the filename is minted here and the
+      // job id never reaches the filesystem.
+      const filename = `photos/${PHOTO_CATEGORY}/${Date.now()}-${randomBytes(8).toString('hex')}.${ext}`;
+      await saveFile(filename, buffer);
+
+      const photo = await db.photo.create({
+        data: {
+          category: PHOTO_CATEGORY,
+          filename,
+          mimeType,
+          sizeBytes: file.size,
+          // Back-reference: Photo has no detailing FK, so the job id lives in
+          // the caption the way /api/uploads uses it for free-text context.
+          caption: `Detailing job ${id}`.slice(0, 500),
+          uploadedByUserId: user.userId,
+        },
+      });
+
+      const url = `/api/uploads/${photo.id}`;
+      // Defensive: the column is rendered as src/href, so nothing that fails
+      // the upload-path guard may be persisted, minted here or not.
+      if (!isStorableAttachmentUrl(url)) {
+        return NextResponse.json({ success: false, error: 'Upload failed' }, { status: 500 });
+      }
+      urls.push(url);
+    }
+
+    const merged = await mergeDetailingJobPhotoUrls(id, urls);
+    if (!merged) {
+      return NextResponse.json({ success: false, error: 'Detailing job not found' }, { status: 404 });
+    }
+
+    await logActionAudit(user, {
+      action: 'UPDATE',
+      module: 'detailing',
+      recordTable: 'fc_detailing_jobs',
+      recordId: id,
+      fieldName: 'photo_urls',
+      newValue: urls.join(', ').slice(0, 2000),
+      summary: `Uploaded ${urls.length} attachment${urls.length === 1 ? '' : 's'}`,
+    });
+
+    return NextResponse.json({ success: true, data: { added: urls.length, urls } }, { status: 201 });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    console.error('[detailing-attachments POST]', error);
+    return NextResponse.json({ success: false, error: 'Upload failed' }, { status: 500 });
+  }
+}
