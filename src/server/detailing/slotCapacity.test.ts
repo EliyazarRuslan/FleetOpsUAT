@@ -47,6 +47,10 @@ describe('isCapacitySlot', () => {
     expect(isCapacitySlot('RETURNS')).toBe(false);
     expect(isCapacitySlot('nope')).toBe(false);
   });
+
+  it('rejects the untimed rail lanes, so Traffic cannot give them a capacity', () => {
+    expect(isCapacitySlot('TEST_DRIVE')).toBe(false);
+  });
 });
 
 describe('getEffectiveSlotLimits', () => {
@@ -82,6 +86,16 @@ describe('getEffectiveSlotLimits', () => {
     expect(queries.filter((q) => q.includes('INSERT INTO fc_slot_capacity'))).toHaveLength(
       Object.keys(DEFAULTS).length,
     );
+  });
+
+  it('never yields a limit for an untimed lane', async () => {
+    m.getPool.mockResolvedValue(makePool());
+    m.getReadPool.mockResolvedValue(makePool([{ slot_key: '0930', capacity: 12 }]));
+
+    const limits = await getEffectiveSlotLimits();
+    for (const lane of ['RETURNS', 'TEST_DRIVE', 'WAITLIST', 'BREAKDOWN']) {
+      expect(limits[lane]).toBeUndefined();
+    }
   });
 
   it('falls back to the defaults when the table is unreadable', async () => {

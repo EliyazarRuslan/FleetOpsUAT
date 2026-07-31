@@ -6,7 +6,15 @@ import KanbanBoard from '@/components/command-center/KanbanBoard';
 import type { JobExpandData } from '@/components/command-center/JobExpandModal';
 
 import type { DetailingJob, ReturnedJob, WaitlistJob } from '../_lib/types';
-import { TIMED_SLOT_META } from '../_lib/constants';
+import { SLOT_META, TIMED_SLOT_META } from '../_lib/constants';
+
+/** The uncapped, cross-day lanes that get their own Kanban column, in rail
+ *  order. Sourced from SLOT_META so labels can't drift from the table view. */
+const UNTIMED_LANE_KEYS = ['RETURNS', 'TEST_DRIVE'];
+const UNTIMED_LANE_META = UNTIMED_LANE_KEYS.flatMap((key) => {
+  const meta = SLOT_META.find((m) => m.key === key);
+  return meta ? [meta] : [];
+});
 
 interface BreakdownLite {
   id: string;
@@ -99,13 +107,15 @@ export default function KanbanView({
             replacementVehicle: w.replacementVehicle,
           })),
         },
-        {
-          key: 'RETURNS',
-          label: 'Open Rental',
+        // Open / Close Rental and Test Drive are the uncapped cross-day lanes —
+        // same neutral treatment, no maxSlots, drops allowed.
+        ...UNTIMED_LANE_META.map((lane) => ({
+          key: lane.key,
+          label: lane.label,
           tone: 'neutral' as const,
-          dropKey: 'RETURNS',
+          dropKey: lane.key,
           draggable: true,
-          jobs: (detail.slots.RETURNS ?? []).map((j) => ({
+          jobs: (detail.slots[lane.key] ?? []).map((j) => ({
             id: j.id,
             vehicleNumber: j.vehicleNumber,
             company: j.company,
@@ -114,7 +124,7 @@ export default function KanbanView({
             status: j.status,
             replacementVehicle: j.replacementVehicle,
           })),
-        },
+        })),
         {
           key: 'BREAKDOWN',
           label: 'Breakdown',
@@ -131,16 +141,16 @@ export default function KanbanView({
         },
       ]}
       onCardClick={(id) => {
-        const timedJob = TIMED_SLOT_META
-          .flatMap((sm) => detail.slots[sm.key] ?? [])
-          .find((j) => j.id === id);
-        const returnsJob = (detail.slots.RETURNS ?? []).find((j) => j.id === id);
+        // Every column backed by `slots` — timed lanes plus the uncapped ones.
+        // Carry each job's lane label along so the lookup stays one pass.
+        const slotHit = [...TIMED_SLOT_META, ...UNTIMED_LANE_META]
+          .flatMap((sm) => (detail.slots[sm.key] ?? []).map((job) => ({ job, label: sm.label })))
+          .find((entry) => entry.job.id === id);
         const readyReturnJob = (detail.returned ?? []).find((j) => j.id === id);
         const wl = waitlist.find((w) => w.id === id);
-        const source = timedJob ?? returnsJob ?? readyReturnJob;
+        const source = slotHit?.job ?? readyReturnJob;
         if (source) {
-          const slotLabel = TIMED_SLOT_META.find((m) => source && (detail.slots[m.key] ?? []).includes(source))?.label
-            ?? (returnsJob ? 'Open Rental' : readyReturnJob ? 'Ready To Return' : null);
+          const slotLabel = slotHit?.label ?? (readyReturnJob ? 'Ready To Return' : null);
           setExpandedKanbanJob({
             id: source.id,
             vehicleNumber: source.vehicleNumber,
@@ -197,10 +207,10 @@ export default function KanbanView({
           if (sourceKey === 'READY_RETURN' && targetKey !== 'READY_RETURN') {
             body.status = 'PENDING';
           }
-          // Timed slots + Returns are scoped to the board being viewed — pin
-          // jobDate to THAT date so a card dropped on tomorrow's board lands
-          // on tomorrow, not today (previous behavior hardcoded today).
-          if (targetKey === '0930' || targetKey === '1130' || targetKey === '1330' || targetKey === 'RETURNS') {
+          // Timed slots + the uncapped lanes are scoped to the board being
+          // viewed — pin jobDate to THAT date so a card dropped on tomorrow's
+          // board lands on tomorrow, not today.
+          if (TIMED_SLOT_META.some((m) => m.key === targetKey) || UNTIMED_LANE_KEYS.includes(targetKey)) {
             body.jobDate = date;
           }
           const res = await fetch('/api/detailing', {
@@ -214,7 +224,10 @@ export default function KanbanView({
           }
           const json = await res.json();
           if (!res.ok || !json.success) throw new Error(json.error || 'Move failed');
-          toast.success(`Moved to ${targetKey === 'WAITLIST' ? 'Wait List' : targetKey === 'RETURNS' ? 'Open Rental' : targetKey === 'READY_RETURN' ? 'Ready To Return' : targetKey}`);
+          const moveLabel = targetKey === 'READY_RETURN'
+            ? 'Ready To Return'
+            : SLOT_META.find((m) => m.key === targetKey)?.label ?? targetKey;
+          toast.success(`Moved to ${moveLabel}`);
           queryClient.invalidateQueries({ queryKey: ['detailing'] });
           queryClient.invalidateQueries({ queryKey: ['detailing-waitlist'] });
         } catch (err) {
