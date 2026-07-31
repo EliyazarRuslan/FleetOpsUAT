@@ -149,6 +149,47 @@ export async function GET(request: NextRequest) {
       readyReturnAt: r.ready_return_at ?? null,
     }));
 
+    // Cancelled backlog — the planner's right rail keeps cancelled jobs
+    // reachable so a CCE can reopen one back onto the Wait List. Deliberately
+    // a SEPARATE bucket, never merged into `slots`: the board, the slot
+    // panels and slot capacity all treat CANCELLED as gone.
+    // Window: the board date and the 30 days before it. Cancelling does not
+    // move job_date, so a job cancelled yesterday would otherwise vanish from
+    // today's rail the moment the board rolls over.
+    // No cancellation REASON is captured anywhere today (the Cancel button
+    // PATCHes status only) — who/when comes from the audit trail, and the
+    // job's own remarks are the closest thing to a note.
+    const cancelledResult = await pool.request()
+      .input('date', sql.VarChar(10), date)
+      .query(`
+        SELECT TOP 100 j.id, j.vehicle_number, j.company, j.job_scope, j.remarks,
+               CONVERT(varchar(10), j.job_date, 23) AS job_date, j.time_slot, j.updated_at,
+               ca.user_name AS cancelled_by, ca.created_at AS cancelled_at
+        FROM fc_detailing_jobs j
+        OUTER APPLY (
+          SELECT TOP 1 a.user_name, a.created_at
+          FROM fc_audit_log a
+          WHERE a.record_table = 'fc_detailing_jobs' AND a.record_id = j.id
+            AND a.field_name = 'status' AND a.new_value = 'CANCELLED'
+          ORDER BY a.created_at DESC
+        ) ca
+        WHERE j.status = 'CANCELLED'
+          AND j.job_date <= @date
+          AND j.job_date >= DATEADD(day, -30, CAST(@date AS date))
+        ORDER BY COALESCE(ca.created_at, j.updated_at) DESC
+      `);
+    const cancelled = cancelledResult.recordset.map((r: Record<string, unknown>) => ({
+      id: r.id,
+      vehicleNumber: r.vehicle_number,
+      company: r.company,
+      jobScope: r.job_scope,
+      remarks: r.remarks ?? null,
+      jobDate: r.job_date,
+      timeSlot: r.time_slot ?? null,
+      cancelledBy: r.cancelled_by ?? null,
+      cancelledAt: r.cancelled_at ?? r.updated_at ?? null,
+    }));
+
     // Get day summary
     const summaryResult = await pool.request()
       .input('date', sql.VarChar(10), date)
@@ -169,7 +210,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: { date, slots, summary, pics, returned, ghosts },
+      data: { date, slots, summary, pics, returned, ghosts, cancelled },
     });
   } catch (err) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : 'Failed' }, { status: 500 });
