@@ -21,6 +21,7 @@ const KIND_DOT: Record<string, string> = {
   READY_RETURN: 'bg-[var(--color-primary)]',
   COMPLETED: 'bg-emerald-600',
   EDITED: 'bg-violet-500',
+  RENTAL_STATE_CHANGED: 'bg-sky-400',
 };
 
 function fmtAt(iso: string | null): string {

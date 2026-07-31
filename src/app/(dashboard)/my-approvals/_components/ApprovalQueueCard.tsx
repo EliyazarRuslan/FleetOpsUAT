@@ -25,6 +25,14 @@ export interface PendingItem {
   /** SLA fields (SLA-03) — used to render the overdue/due-soon indicator. */
   dueAt: string | null;
   slaMinutes: number | null;
+  /** Resolved from the target object by the API (vehicle · job number), so the
+   *  card reads as work rather than as a cuid. Absent for object types with no
+   *  resolver, or when the row has since been deleted. */
+  title?: string;
+  subtitle?: string;
+  /** Who asked for the change, when the object records it separately from the
+   *  workflow initiator (e.g. a mobile CCR reopen request). */
+  requestedBy?: string;
 }
 
 /** Fraction of the SLA window (counting back from dueAt) considered "due soon". */
@@ -198,13 +206,20 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
               {formatAge(item.createdAt)}
             </span>
           </div>
-          <p className="mt-1.5 truncate text-sm font-semibold text-charcoal">
-            #{item.objectId}
+          {/* Vehicle + job number when the object could be resolved; the raw
+              id is the fallback, and stays available as the tooltip. */}
+          <p className="mt-1.5 truncate text-sm font-semibold text-charcoal" title={item.objectId}>
+            {item.title ?? `#${item.objectId}`}
           </p>
+          {item.subtitle && (
+            <p className="mt-0.5 truncate text-xs text-neutral-500">{item.subtitle}</p>
+          )}
           <p className="mt-0.5 text-xs text-neutral-500">
-            Raised by{' '}
+            {/* A mobile CCR request is raised by the system on their behalf, so
+                the object's own requester wins when it records one. */}
+            Requested by{' '}
             <span className="font-medium text-neutral-700">
-              {item.initiatorName ?? `User ${item.initiatedBy}`}
+              {item.requestedBy ?? item.initiatorName ?? `User ${item.initiatedBy}`}
             </span>
           </p>
         </div>
@@ -310,7 +325,7 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
       >
         <form id={`${reasonId}-form`} onSubmit={handleRejectSubmit} className="px-6 py-4">
           <p className="mb-3 text-sm text-neutral-600">
-            Rejecting <span className="font-medium text-charcoal">#{item.objectId}</span>. This
+            Rejecting <span className="font-medium text-charcoal">{item.title ?? `#${item.objectId}`}</span>. This
             will be returned to{' '}
             <span className="font-medium text-charcoal">
               {item.initiatorName ?? `User ${item.initiatedBy}`}
