@@ -9,6 +9,7 @@ import { breakdownSource } from './breakdown';
 import { workshopSource } from './workshop';
 import { accidentSource } from './accident';
 import { rentalSource } from './rental';
+import { replacementChainSource } from './replacementChain';
 import { washSource } from './wash';
 import { inspectionSource } from './inspection';
 import { ltaSource } from './lta';
@@ -20,6 +21,7 @@ export const SOURCES: Record<VehicleEventType, VehicleHistorySource> = {
   workshop: workshopSource,
   accident: accidentSource,
   rental: rentalSource,
+  replacement: replacementChainSource,
   wash: washSource,
   inspection: inspectionSource,
   lta: ltaSource,

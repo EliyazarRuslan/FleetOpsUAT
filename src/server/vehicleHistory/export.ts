@@ -15,6 +15,7 @@ const TYPE_LABELS: Record<VehicleEventType, string> = {
   workshop: 'Workshop',
   accident: 'Accidents',
   rental: 'Rentals',
+  replacement: 'Replacement Chain',
   wash: 'Washes',
   inspection: 'Inspections',
   lta: 'LTA',
