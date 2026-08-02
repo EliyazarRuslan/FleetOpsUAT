@@ -30,7 +30,10 @@ export default function MobilePhotoPicker({
 
   // Object URLs this component created. `remove` revokes on explicit removal;
   // this set catches the rest so unmount can free any still-live previews.
-  const createdUrlsRef = useRef<Set<string>>(new Set());
+  // Lazy init — a plain useRef(new Set()) would rebuild and discard the Set
+  // on every render.
+  const createdUrlsRef = useRef<Set<string>>(null!);
+  if (createdUrlsRef.current === null) createdUrlsRef.current = new Set();
   useEffect(
     () => () => {
       for (const url of createdUrlsRef.current) URL.revokeObjectURL(url);
