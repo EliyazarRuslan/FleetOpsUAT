@@ -74,7 +74,10 @@ export function useAccessGrants(): AccessGrants {
   });
 
   // Queued entries keyed `role::module`, plus the pending flush timer.
-  const pending = useRef(new Map<string, Map<string, boolean>>());
+  // Lazy init — a plain useRef(new Map()) would rebuild and discard the Map
+  // on every render.
+  const pending = useRef<Map<string, Map<string, boolean>>>(null!);
+  if (pending.current === null) pending.current = new Map();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flush = useCallback(async () => {

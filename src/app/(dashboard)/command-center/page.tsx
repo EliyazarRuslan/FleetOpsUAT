@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, Suspense } from 'react';
+import { useState, useSyncExternalStore, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from '@/components/ui/Toast';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
@@ -43,6 +43,34 @@ import BreakdownJobsSection from './_components/BreakdownJobsSection';
  *  expand into the same detail panel a slot row does. */
 const UNTIMED_RAIL_SLOTS = ['RETURNS', 'TEST_DRIVE'] as const;
 
+// localStorage-backed view preference as an external store: the server
+// snapshot is always 'table', so server HTML and the hydration render match;
+// the stored view kicks in right after hydration.
+const CC_VIEW_KEY = 'cc-view';
+let viewListeners: Array<() => void> = [];
+function subscribeView(cb: () => void) {
+  viewListeners = [...viewListeners, cb];
+  window.addEventListener('storage', cb);
+  return () => {
+    viewListeners = viewListeners.filter((l) => l !== cb);
+    window.removeEventListener('storage', cb);
+  };
+}
+function notifyViewListeners() {
+  for (const l of viewListeners) l();
+}
+function getViewSnapshot(): PlannerView {
+  const stored = localStorage.getItem(CC_VIEW_KEY);
+  return isPlannerView(stored) ? stored : 'table';
+}
+function getServerViewSnapshot(): PlannerView {
+  return 'table';
+}
+function setViewPersist(v: PlannerView) {
+  try { localStorage.setItem(CC_VIEW_KEY, v); } catch {}
+  notifyViewListeners();
+}
+
 // react-doctor-disable-next-line react-doctor/no-giant-component -- dashboard orchestrator coordinating kanban/table/breakdown sections; sub-components already extracted, parent holds modal targets
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- 17 useStates are independent modal target slots (promote, send, revoke, reopen, etc.); each modal owns its own data shape
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
@@ -61,15 +89,10 @@ function CommandCenterPageInner() {
   const [confirmRevoke, setConfirmRevoke] = useState<{ job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [expandedKanbanJob, setExpandedKanbanJob] = useState<JobExpandData | null>(null);
-  const [view, setView] = useState<PlannerView>(() => {
-    if (typeof window === 'undefined') return 'table';
-    const stored = localStorage.getItem('cc-view');
-    return isPlannerView(stored) ? stored : 'table';
-  });
-  const setViewPersist = (v: PlannerView) => {
-    setView(v);
-    try { localStorage.setItem('cc-view', v); } catch {}
-  };
+  // Saved view lives in localStorage, read via useSyncExternalStore so the
+  // server (and first client render) always shows 'table' — no hydration
+  // mismatch — then flips to the stored view once hydrated.
+  const view = useSyncExternalStore(subscribeView, getViewSnapshot, getServerViewSnapshot);
   // Deep-link support: /command-center?date=YYYY-MM-DD (e.g. from SLA breach banner).
   const dateParam = searchParams.get('date');
   const validDateParam = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : null;
