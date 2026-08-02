@@ -14,6 +14,12 @@ import {
   releaseOtherCovers,
   recordAssignment,
 } from '@/server/replacements/chain';
+import {
+  encodeReplacementReason,
+  replacementReasonCodeSchema,
+  replacementReasonNoteSchema,
+} from '@/lib/replacementReasons';
+import { findRentalLaneJobsByCover, recordRentalStateFlip } from '@/server/detailing/rentalState';
 
 /**
  * POST /api/vehicle-availability/assign-replacement
@@ -34,16 +40,26 @@ import {
  *      mobile Drive Out).
  */
 
-const bodySchema = z.object({
-  id: z.number().int().positive(),
-  replacementFor: z.string().trim().min(1).max(20),
-  /** Exact fc_detailing_jobs id the CCE assigned from — pins the Command
-   *  Center sync to that job instead of the most-recent-by-date guess. */
-  detailingJobId: z.string().trim().min(1).max(100).optional(),
-  /** Chain controls: why this hop happened + status for a released previous cover. */
-  swapReason: z.string().trim().max(200).optional(),
-  releasedStatus: z.string().trim().max(50).optional(),
-});
+const bodySchema = z
+  .object({
+    id: z.number().int().positive(),
+    replacementFor: z.string().trim().min(1).max(20),
+    /** Exact fc_detailing_jobs id the CCE assigned from — pins the Command
+     *  Center sync to that job instead of the most-recent-by-date guess. */
+    detailingJobId: z.string().trim().min(1).max(100).optional(),
+    /** Why this hop happened, and the breakdown case that caused it. */
+    reasonCode: replacementReasonCodeSchema.optional(),
+    reasonNote: replacementReasonNoteSchema.optional(),
+    breakdownCaseId: z.string().trim().min(1).max(100).optional(),
+    /** Deprecated free-text reason — honoured only when reasonCode is absent. */
+    swapReason: z.string().trim().max(200).optional(),
+    /** Status the released previous cover moves to. */
+    releasedStatus: z.string().trim().max(50).optional(),
+  })
+  .refine((v) => v.reasonCode !== 'OTHER' || Boolean(v.reasonNote), {
+    message: 'Describe the reason when choosing Other',
+    path: ['reasonNote'],
+  });
 
 export async function POST(request: NextRequest) {
   try {
@@ -55,7 +71,10 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ success: false, error: 'Invalid body' }, { status: 400 });
     }
-    const { id, detailingJobId, swapReason, releasedStatus } = parsed.data;
+    const { id, detailingJobId, reasonCode, reasonNote, breakdownCaseId, swapReason, releasedStatus } = parsed.data;
+    // Structured reason wins; the free-text field stays honoured for callers
+    // that predate the vocabulary.
+    const chainReason = encodeReplacementReason(reasonCode, reasonNote) ?? swapReason?.trim() ?? null;
     const requestedFor = parsed.data.replacementFor.toUpperCase();
 
     const pool = await getPool();
@@ -134,8 +153,9 @@ export async function POST(request: NextRequest) {
         rootVehicle: replacementFor,
         coveringVehicle: vehicleNo,
         replacedVehicle: replaced,
-        reason: swapReason?.trim() || null,
+        reason: chainReason,
         source: 'AVAILABILITY',
+        breakdownCaseId: breakdownCaseId ?? null,
         assignedBy: user.email,
       });
       // One active cover per root — sweep stragglers that bypassed the events table.
@@ -170,6 +190,16 @@ export async function POST(request: NextRequest) {
       if (result.rowsAffected[0] === 0) {
         console.log(`[availability assign] No detailing job found for ${replacementFor}`);
       }
+      // Open Rental → Close Rental. The state is derived from the plate we
+      // just wrote (@/lib/rentalState), so this only records the history line
+      // — and only for jobs sitting in the rental lane.
+      await recordRentalStateFlip({
+        jobIds: await findRentalLaneJobsByCover(pool, vehicleNo),
+        to: 'CLOSE_RENTAL',
+        plate: vehicleNo,
+        actorUserId: user.userId,
+        actorEmail: user.email,
+      });
     } catch (syncErr) {
       console.error('[availability assign] detailing sync failed:', syncErr);
     }

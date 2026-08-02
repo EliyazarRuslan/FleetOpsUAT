@@ -7,6 +7,7 @@ import { logPatchAudit } from '@/server/audit';
 import { db } from '@/server/db';
 import { changeVehicleStatus } from '@/server/mutations/vehicleStatusChange';
 import { releasePreviousCover } from '@/server/replacements/chain';
+import { findRentalLaneJobsByCover, recordRentalStateFlip } from '@/server/detailing/rentalState';
 
 /**
  * POST /api/fleet/replacements/unassign
@@ -75,6 +76,10 @@ export async function POST(request: NextRequest) {
       releasedStatus,
     });
 
+    // Rental lane jobs this cover is on, captured BEFORE the clear below —
+    // afterwards there is no plate left to match them by.
+    const rentalLaneJobIds = await findRentalLaneJobsByCover(pool, vehicle);
+
     // Command Center: clear the replacement fields and reset the decision so
     // the job shows Assign / Not Needed again.
     await pool.request()
@@ -88,6 +93,18 @@ export async function POST(request: NextRequest) {
             updated_at = GETDATE()
         WHERE UPPER(replacement_vehicle) = @veh
       `);
+
+    // Close Rental → Open Rental. Deliberately independent of the
+    // replacement_decision reset above: clearing the plate leaves the job
+    // UNDECIDED rather than re-blocked, and the rental state is not the
+    // decision field. History line only — the state itself is derived.
+    await recordRentalStateFlip({
+      jobIds: rentalLaneJobIds,
+      to: 'OPEN_RENTAL',
+      plate: vehicle,
+      actorUserId: user.userId,
+      actorEmail: user.email,
+    });
 
     // Audit log — best-effort, non-blocking.
     logPatchAudit(

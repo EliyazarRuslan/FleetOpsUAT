@@ -44,7 +44,7 @@ export default function AvailabilityFilters({
     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
       <div className="min-w-0 flex-1 sm:min-w-[200px]">
         <Input
-          placeholder={isLongTerm ? 'Search plate, model, company…' : 'Search plate, model, customer…'}
+          placeholder={isLongTerm ? 'Search plate, replacement for, model, company…' : 'Search plate, replacement for, model, customer…'}
           value={q}
           onChange={(e) => onQChange(e.target.value)}
           aria-label="Search vehicles"

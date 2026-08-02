@@ -73,7 +73,7 @@ export default function NewJobForm({ date, timeSlot, currentCount, maxSlots, onC
             <input id="new-job-scope" value={jobScope} onChange={(e) => setJobScope(e.target.value)} className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none" />
           </div>
           <div className="min-w-0 flex-1 basis-32">
-            <label htmlFor="new-job-pic" className="label-th block mb-1">PIC</label>
+            <label htmlFor="new-job-pic" className="label-th block mb-1">Job PIC</label>
             <input id="new-job-pic" value={jobPic} readOnly className="h-9 sm:h-7 w-full min-w-0 rounded-lg border border-neutral-200 bg-neutral-50 px-2 text-xs text-neutral-600 focus:outline-none" />
           </div>
           <div className="shrink-0">

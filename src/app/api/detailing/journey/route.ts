@@ -36,11 +36,15 @@ export async function GET(request: NextRequest) {
                reason, moved_by, created_at
         FROM fc_detailing_job_moves WHERE job_id = @id ORDER BY created_at
       `),
-      // Creator stamp — table is created lazily, so guard its existence.
+      // Creator stamp + rental-state flips — table is created lazily, so
+      // guard its existence. Both come from one read; the creator is the
+      // earliest JOB_CREATED row, the flips are their own timeline entries.
       pool.request().input('id', sql.VarChar(100), id).query(`
         IF OBJECT_ID('fc_detailing_job_actions', 'U') IS NOT NULL
-          SELECT TOP 1 actor_name, actor_email FROM fc_detailing_job_actions
-          WHERE job_id = @id AND action = 'JOB_CREATED' ORDER BY created_at
+          SELECT action, reason, detail, actor_name, actor_email, created_at
+          FROM fc_detailing_job_actions
+          WHERE job_id = @id AND action IN ('JOB_CREATED', 'RENTAL_STATE_CHANGED')
+          ORDER BY created_at
       `),
       // Field edits by anyone (incl. a different CCE than the creator) — the
       // audit trail records every PATCHed field with the editor's name.
@@ -58,7 +62,17 @@ export async function GET(request: NextRequest) {
     type Event = { at: string | null; kind: string; label: string; detail?: string };
     const events: Event[] = [];
 
-    const creator = createdResult.recordset[0] as { actor_name?: string; actor_email?: string } | undefined;
+    type ActionRow = {
+      action?: string;
+      reason?: string;
+      detail?: string;
+      actor_name?: string;
+      actor_email?: string;
+      created_at?: string;
+    };
+    const actionRows = (createdResult.recordset ?? []) as ActionRow[];
+
+    const creator = actionRows.find((r) => r.action === 'JOB_CREATED');
     const creatorName = creator?.actor_name || creator?.actor_email || null;
     events.push({
       at: job.created_at ? new Date(job.created_at).toISOString() : null,
@@ -66,6 +80,18 @@ export async function GET(request: NextRequest) {
       label: creatorName ? `Job created by ${creatorName}` : 'Job created',
       detail: job.job_creation_date ? `Sheet date ${job.job_creation_date}` : undefined,
     });
+
+    // Open Rental ⇄ Close Rental, driven by the job's replacement vehicle.
+    for (const r of actionRows) {
+      if (r.action !== 'RENTAL_STATE_CHANGED') continue;
+      const actor = r.actor_name || r.actor_email || null;
+      events.push({
+        at: r.created_at ? new Date(r.created_at).toISOString() : null,
+        kind: 'RENTAL_STATE_CHANGED',
+        label: r.detail ? `Rental state ${r.detail}` : 'Rental state changed',
+        detail: [r.reason, actor ? `by ${actor}` : null].filter(Boolean).join(' — ') || undefined,
+      });
+    }
 
     // Collapse per-field audit rows into edit events: one entry per editor
     // per 60s window, listing the fields they changed.

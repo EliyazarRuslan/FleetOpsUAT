@@ -6,7 +6,12 @@ import { todaySg, sgDateString } from '@/lib/sgTime';
 import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
 import type { DetailingJob, ReturnedJob, SendTarget } from '../_lib/types';
 import { SLOT_META } from '../_lib/constants';
-import { normalizeWorkshopScopes } from '../_lib/workshopScopes';
+import {
+  isReturnVehicleScope,
+  normalizeWorkshopScopes,
+  visitDotState,
+  type WorkshopScopePair,
+} from '../_lib/workshopScopes';
 import JobDetailExpanded from './JobDetailExpanded';
 
 interface Props {
@@ -44,6 +49,34 @@ function rtrDayNumber(iso: string | null): number | null {
   const startMid = new Date(`${sgDateString(start)}T00:00:00Z`).getTime();
   const todayMid = new Date(`${todaySg()}T00:00:00Z`).getTime();
   return Math.max(0, Math.round((todayMid - startMid) / 86_400_000)) + 1;
+}
+
+/**
+ * Two-dot readout for the "Returning of Vehicle" visit: started, then
+ * completed. Same dot vocabulary as ScopeProgress — gold for live progress,
+ * emerald for done, neutral for not-yet. Each dot carries its own title so
+ * the state is never colour-only.
+ */
+function VisitDots({ pair }: { pair: WorkshopScopePair }) {
+  const { started, completed } = visitDotState(pair);
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      <Dot on={started} onLabel="Started" offLabel="Not started" onTone="bg-[var(--color-primary)]" />
+      <Dot on={completed} onLabel="Completed" offLabel="Not completed" onTone="bg-emerald-500" />
+    </span>
+  );
+}
+
+function Dot({ on, onLabel, offLabel, onTone }: { on: boolean; onLabel: string; offLabel: string; onTone: string }) {
+  const label = on ? onLabel : offLabel;
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className={`size-1.5 shrink-0 rounded-full ${on ? onTone : 'bg-neutral-300'}`}
+    />
+  );
 }
 
 /**
@@ -175,9 +208,11 @@ export default function ReturnVehiclesSection({
                           {pairs.length === 0 ? <span className="text-neutral-300">—</span> : (
                             <div className="space-y-0.5">
                               {pairs.map((p, pi) => (
-                                <div key={pi} className="truncate leading-tight" title={p.ccr?.trim() || undefined}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array */}
+                                <div key={pi} className="flex items-center gap-1.5 truncate leading-tight" title={p.ccr?.trim() || undefined}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array */}
+                                  {/* Collect-back leg only: how far the CCR has got on the return visit. */}
+                                  {isReturnVehicleScope(p.scope) && <VisitDots pair={p} />}
                                   {p.ccr?.trim() ? (
-                                    <span className="text-[10px] font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
+                                    <span className="truncate text-[10px] font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
                                   ) : (
                                     <span className="text-neutral-300">—</span>
                                   )}

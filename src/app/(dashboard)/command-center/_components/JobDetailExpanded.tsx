@@ -9,6 +9,8 @@ import TimeCell from '@/components/command-center/TimeCell';
 import type { DetailingJob, SendTarget } from '../_lib/types';
 import { SLOT_META, STATUS_OPTIONS, STATUS_BADGE, s } from '../_lib/constants';
 import { normalizeWorkshopScopes, workshopScopesKey } from '../_lib/workshopScopes';
+import { ccrAssignBlockReason } from '@/lib/replacementGate';
+import { RENTAL_STATE_LABEL, rentalStateOf } from '@/lib/rentalState';
 import { useEditableFields } from '@/hooks/useEditableFields';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 
@@ -74,7 +76,10 @@ export default function JobDetailExpanded({
   const editableFields = useEditableFields('detailing');
   const canEdit = (field: string) => editableFields === null || editableFields.has(field);
   const { canDo } = useModulePermissions('detailing');
-  const canDispatch = canDo('dispatch');
+  // A replacement-needed job holds every CCR handoff — the assign control, the
+  // scope editor's CCR buttons, and Dispatch — until the plate is on the job.
+  const assignBlocked = ccrAssignBlockReason(j.replacementDecision, j.replacementVehicle);
+  const canDispatch = canDo('dispatch') && !assignBlocked;
   // Reschedule draft — date/slot picks stage locally and only move the job
   // when the CCE presses Reschedule (an onChange move was too easy to fire
   // by accident). Seeded from props; the row remounts per expansion.
@@ -110,6 +115,26 @@ export default function JobDetailExpanded({
         <span className="text-xs text-neutral-500">{s(j.vehicleModel)}</span>
         <span className="text-xs text-neutral-400">|</span>
         <span className="text-xs text-neutral-500">{s(j.company)}</span>
+        {/* Rental state — only for the merged Open / Close Rental lane. Derived
+            from the replacement vehicle, so it follows assign/unassign with no
+            second field to keep in step (@/lib/rentalState). */}
+        {(() => {
+          const rental = rentalStateOf({ timeSlot: slotKey, replacementVehicle: j.replacementVehicle });
+          if (!rental) return null;
+          const closed = rental === 'CLOSE_RENTAL';
+          return (
+            <span
+              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-label ${
+                closed ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800'
+              }`}
+              title={closed
+                ? `Close Rental — replacement ${s(j.replacementVehicle)} is on this job`
+                : 'Open Rental — assigning a replacement closes the rental'}
+            >
+              {RENTAL_STATE_LABEL[rental]}
+            </span>
+          );
+        })()}
         {/* CCR/SRT + lifecycle actions — moved up from the progress section
             header so they read as job-level actions. */}
         <div className="flex items-center gap-1.5 pl-2">
@@ -118,7 +143,7 @@ export default function JobDetailExpanded({
             onClick={() => onDispatch({ jobId: j.id, vehicleNumber: j.vehicleNumber })}
             disabled={!canDispatch}
             className="interactive inline-flex h-6 items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
-            title={canDispatch ? "Dispatch this job to a field officer's mobile app" : 'Not permitted for your role'}
+            title={canDispatch ? "Dispatch this job to a field officer's mobile app" : (assignBlocked ?? 'Not permitted for your role')}
             aria-label={`Dispatch ${s(j.vehicleNumber) || 'job'} (${slotLabel}) to mobile app`}
           >
             Dispatch
@@ -235,8 +260,15 @@ export default function JobDetailExpanded({
             </button>
           </div>
           <div className="px-4 py-3 grid grid-cols-2 gap-3">
+            {/* Job PIC — the person who created the job. Seeded from the
+                creator (or the vehicle's Fleet CCE) and editable here: the
+                slot row shows it read-only, so this is its only edit surface. */}
+            <FieldRow label="Job PIC"><EditCell value={s(j.jobPic)} jobId={j.id} field="jobPic" variant="box" disabled={!canEdit('jobPic')} onSave={handleSave} /></FieldRow>
             <FieldRow label="Job Type"><EditCell value={s(j.jobType)} jobId={j.id} field="jobType" variant="box" disabled={!canEdit('jobType')} onSave={handleSave} /></FieldRow>
             <FieldRow label="Pitstop Order ID"><EditCell value={s(j.pitstopOrderId)} jobId={j.id} field="pitstopOrderId" variant="box" disabled={!canEdit('pitstopOrderId')} onSave={handleSave} /></FieldRow>
+            {/* Company lives here rather than on the row — slot rows are
+                read-only, so the expanded panel is the only inline surface. */}
+            <FieldRow label="Company"><EditCell value={s(j.company)} jobId={j.id} field="company" variant="box" disabled={!canEdit('company')} onSave={handleSave} /></FieldRow>
             <FieldRow label="Customer Name"><EditCell value={s(j.username)} jobId={j.id} field="username" variant="box" disabled={!canEdit('username')} onSave={handleSave} /></FieldRow>
             <FieldRow label="Customer Contact"><EditCell value={s(j.contactNumber)} jobId={j.id} field="contactNumber" variant="box" disabled={!canEdit('contactNumber')} onSave={handleSave} /></FieldRow>
             <FieldRow label="Vehicle Model"><EditCell value={s(j.vehicleModel)} jobId={j.id} field="vehicleModel" variant="box" disabled={!canEdit('vehicleModel')} onSave={handleSave} /></FieldRow>
@@ -262,13 +294,7 @@ export default function JobDetailExpanded({
                   canEditScopes={canEdit('workshopScopes')}
                   onSendJob={(pair, idx) => setSendTarget({ job: j, timeSlot: slotKey, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — '), pairIndex: idx, currentCcr: pair.ccr })}
                   onReadyToReturn={() => handleSave(j.id, 'status', 'READY_RETURN')}
-                  assignBlockedReason={
-                    j.replacementDecision === 'NEEDED' ||
-                    j.replacementDecision === 'NONE' ||
-                    s(j.replacementVehicle) !== ''
-                      ? null
-                      : 'Decide Replacement Yes/No first — CCR assignment unlocks after the decision'
-                  }
+                  assignBlockedReason={assignBlocked}
                 />
               </div>
             </div>
@@ -380,6 +406,10 @@ export default function JobDetailExpanded({
             <div className="col-span-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Remarks</span>
               <div className="mt-0.5"><EditArea value={s(j.remarks)} jobId={j.id} field="remarks" variant="box" disabled={!canEdit('remarks')} onSave={handleSave} /></div>
+            </div>
+            <div className="col-span-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Veh Repl Remarks</span>
+              <div className="mt-0.5"><EditArea value={s(j.vehReplRemarks)} jobId={j.id} field="vehReplRemarks" variant="box" disabled={!canEdit('vehReplRemarks')} onSave={handleSave} /></div>
             </div>
             <div className="col-span-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">

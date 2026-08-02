@@ -1,11 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import ResponsiveTable, { type ResponsiveColumn } from '@/components/ui/ResponsiveTable';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Input from '@/components/ui/Input';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { toast } from '@/components/ui/Toast';
 import { formatCurrency } from '@/lib/utils';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import CompletedJobDetailModal from './_components/CompletedJobDetailModal';
@@ -37,7 +40,8 @@ const SLOT_LABEL: Record<string, string> = {
   '0930': '0930 – 1000',
   '1130': '1130 – 1200',
   '1330': '1330 – 1400',
-  RETURNS: 'Returns',
+  RETURNS: 'Open / Close Rental',
+  TEST_DRIVE: 'Test Drive',
   WAITLIST: 'Wait List',
 };
 
@@ -96,8 +100,16 @@ export default function JobCompletedPage() {
   const [to, setTo] = useState('');
   const [detailId, setDetailId] = useState<string | null>(null);
   const [reopenTarget, setReopenTarget] = useState<ReopenTarget | null>(null);
+  // Direct CCE reopen (distinct from approving a CCR/SRT request above).
+  const [reopenJobTarget, setReopenJobTarget] = useState<CompletedJob | null>(null);
+  const [reopening, setReopening] = useState(false);
+  const queryClient = useQueryClient();
   // Reopen approval is a `detailing` action; the export belongs to this page's module.
   const canApproveReopen = useModulePermissions('detailing').canDo('approve-reopen');
+  // A direct reopen is a plain status write on the job — the planner's Reopen
+  // button does the same PATCH, and the server gates it on the `status` field
+  // permission, not on an action key. Mirror that exactly.
+  const canReopen = useModulePermissions('detailing').canEdit('status');
   const canExport = useModulePermissions('job-completed').canDo('export');
 
   const load = useCallback(async (signal?: AbortSignal): Promise<void> => {
@@ -129,6 +141,38 @@ export default function JobCompletedPage() {
       c.abort();
     };
   }, [load]);
+
+  // Reopen — the job goes back to READY_RETURN, so it lands in the planner's
+  // Ready To Return Vehicles section (that bucket keys off status +
+  // ready_return_at, which PATCH re-stamps on the transition, restarting the
+  // Day N clock and the 60-day window). job_date/time_slot are left alone.
+  // The audit trail comes from the same logPatchAudit the planner write uses.
+  const reopenJob = async (): Promise<void> => {
+    if (!reopenJobTarget) return;
+    const { id, vehicleNumber } = reopenJobTarget;
+    setReopening(true);
+    try {
+      const res = await fetch('/api/detailing', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, status: 'READY_RETURN' }),
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error((errJson as { error?: string }).error || 'Reopen failed');
+      }
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || 'Reopen failed');
+      toast.success(`${vehicleNumber || 'Job'} reopened — back in Ready To Return`);
+      setReopenJobTarget(null);
+      void queryClient.invalidateQueries({ queryKey: ['detailing'] });
+      await load();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Reopen failed');
+    } finally {
+      setReopening(false);
+    }
+  };
 
   const columns: ResponsiveColumn<CompletedJob>[] = [
     {
@@ -163,7 +207,7 @@ export default function JobCompletedPage() {
       cell: (r) => (
         <div className="text-xs">
           <div className="text-neutral-700">{r.company ?? '—'}</div>
-          <div className="text-neutral-500">PIC: {r.jobPic ?? '—'}</div>
+          <div className="text-neutral-500">Job PIC: {r.jobPic ?? '—'}</div>
         </div>
       ),
       hideOnMd: true,
@@ -210,6 +254,32 @@ export default function JobCompletedPage() {
           )}
         </div>
       ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      widthClass: 'w-24',
+      alignClass: 'text-right',
+      // Recovery rows close through breakdown_cases, which has no equivalent
+      // reopen — only detailing jobs get the button.
+      cell: (r) =>
+        r.source === 'RECOVERY' ? (
+          <span className="text-neutral-300">—</span>
+        ) : (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setReopenJobTarget(r);
+            }}
+            disabled={!canReopen}
+            title={canReopen ? 'Reopen — job goes back to the planner’s Ready To Return section' : 'Not permitted for your role'}
+            aria-label={`Reopen job ${r.vehicleNumber ?? ''}`}
+            className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
+          >
+            Reopen
+          </button>
+        ),
     },
   ];
 
@@ -271,6 +341,21 @@ export default function JobCompletedPage() {
           setReopenTarget(null);
           void load();
         }}
+      />
+
+      <ConfirmDialog
+        open={reopenJobTarget !== null}
+        onClose={() => setReopenJobTarget(null)}
+        onConfirm={() => void reopenJob()}
+        loading={reopening}
+        variant="info"
+        title={`Reopen ${reopenJobTarget?.vehicleNumber || 'this job'}?`}
+        description={
+          reopenJobTarget
+            ? `The job returns to Ready To Return Vehicles on the Command Center planner and leaves this list.`
+            : undefined
+        }
+        confirmLabel="Reopen to Ready To Return"
       />
     </div>
   );

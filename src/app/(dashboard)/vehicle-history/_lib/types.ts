@@ -12,6 +12,7 @@ export type VehicleEventType =
   | 'workshop'
   | 'accident'
   | 'rental'
+  | 'replacement'
   | 'wash'
   | 'inspection'
   | 'lta'

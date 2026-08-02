@@ -3,13 +3,15 @@
 // One vehicle number in, everything that ever happened to it out. Nothing is
 // stored: every source federates an on-demand query against the table that
 // already owns that part of the vehicle's life (detailing jobs, recoveries,
-// workshop visits, accidents, rentals, washes, inspections, LTA docs, edits).
+// workshop visits, accidents, rentals, replacement-chain hops, washes,
+// inspections, LTA docs, edits).
 //
 // The client codes against `VehicleTimelineEvent` verbatim — treat every field
 // here as public API.
 
 export const VEHICLE_EVENT_TYPES = [
-  'job', 'breakdown', 'workshop', 'accident', 'rental', 'wash', 'inspection', 'lta', 'edit',
+  'job', 'breakdown', 'workshop', 'accident', 'rental', 'replacement', 'wash', 'inspection',
+  'lta', 'edit',
 ] as const;
 
 export type VehicleEventType = (typeof VEHICLE_EVENT_TYPES)[number];

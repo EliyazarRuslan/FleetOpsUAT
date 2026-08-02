@@ -27,6 +27,8 @@ const EXPECTED_MANAGEMENT = [
   'jobs-with-replacement',
   'replacement-percentage',
   'replacement-usage-by-company',
+  'replacement-chains-by-vehicle',
+  'replacement-hops',
   'total-incentives-paid',
   'incentives-by-driver',
   'avg-incentive-per-completed-job',

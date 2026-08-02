@@ -7,14 +7,17 @@ import Input from '@/components/ui/Input';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import { formatDate } from '@/lib/utils';
+import { parseReplacementReason } from '@/lib/replacementReasons';
 
 interface ReplacementEvent {
   poolId: string;
   poolVehicle: string | null;
   makeModel: string | null;
   poolStatus: string | null;
+  /** Raw stored value — parsed for display via parseReplacementReason(). */
   reason: string | null;
   replacedVehicle: string | null;
+  breakdownCaseId: string | null;
   source: string | null;
   releasedStatus: string | null;
   assignedAt: string | null;
@@ -94,7 +97,10 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
 
       {/* Timeline */}
       <ol className="relative divide-y divide-neutral-100">
-        {chain.replacements.map((ev, idx) => (
+        {chain.replacements.map((ev, idx) => {
+          // Rows predating the reason vocabulary render '—' rather than blank.
+          const reason = parseReplacementReason(ev.reason);
+          return (
           <li key={`${ev.poolId}-${ev.assignedAt ?? idx}`} className="px-4 py-3 relative">
             <div className="flex items-start gap-3">
               {/* Step dot */}
@@ -136,7 +142,7 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                 {ev.replacedVehicle && (
                   <p className="mt-1 text-xs text-amber-700">
                     Took over from <span className="font-semibold">{ev.replacedVehicle}</span>
-                    {ev.reason ? ` · ${ev.reason.toLowerCase()}` : ''}
+                    {reason.code || reason.note ? ` · ${reason.label}` : ''}
                   </p>
                 )}
 
@@ -176,10 +182,16 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                       )}
                     </dd>
                   </div>
-                  {ev.reason && (
+                  <div className="flex gap-1.5 min-w-0">
+                    <dt className="text-neutral-400 shrink-0">Reason:</dt>
+                    <dd className={`truncate ${reason.label === '—' ? 'text-neutral-400' : 'text-neutral-700'}`} title={reason.label}>
+                      {reason.label}
+                    </dd>
+                  </div>
+                  {ev.breakdownCaseId && (
                     <div className="flex gap-1.5 min-w-0">
-                      <dt className="text-neutral-400 shrink-0">Reason:</dt>
-                      <dd className="text-neutral-700 truncate">{ev.reason}</dd>
+                      <dt className="text-neutral-400 shrink-0">Case:</dt>
+                      <dd className="text-neutral-700 truncate" title={ev.breakdownCaseId}>{ev.breakdownCaseId}</dd>
                     </div>
                   )}
                   {ev.poolStatus && (
@@ -192,7 +204,8 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
               </div>
             </div>
           </li>
-        ))}
+          );
+        })}
       </ol>
     </div>
   );

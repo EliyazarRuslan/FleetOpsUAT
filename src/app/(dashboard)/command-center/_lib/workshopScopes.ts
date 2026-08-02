@@ -144,6 +144,29 @@ export function normalizeWorkshopScopes(
   return [];
 }
 
+/** The collect-back leg appended when a job is flagged Ready to Return. */
+export const RETURN_VEHICLE_SCOPE = 'Returning of Vehicle';
+
+/** Is this pair the collect-back leg? Scopes are hand-typed, so match
+ *  trimmed and case-insensitively. */
+export function isReturnVehicleScope(scope: string | null | undefined): boolean {
+  return (scope ?? '').trim().toLowerCase() === RETURN_VEHICLE_SCOPE.toLowerCase();
+}
+
+/** Two-dot progress readout for one visit: has the CCR started it, and have
+ *  they marked it done. Drives the Ready To Return row indicators. */
+export interface VisitDotState {
+  started: boolean;
+  completed: boolean;
+}
+
+export function visitDotState(pair: WorkshopScopePair): VisitDotState {
+  return {
+    started: Boolean(pair.startedAt?.trim()),
+    completed: pair.completed === true,
+  };
+}
+
 /** Highest visit number ever used on the job — the seed for the next pair.
  *  Counts persisted `seq` values only; pairs without one are positional
  *  legacy rows that {@link withPairSeqs} numbers from their index. */

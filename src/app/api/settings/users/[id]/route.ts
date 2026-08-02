@@ -5,6 +5,7 @@ import { db } from '@/server/db';
 import { z } from 'zod';
 import { getValidRoleKeys } from '@/server/customRoles';
 import { logPatchAudit } from '@/server/audit';
+import { clearDisplayNameCache } from '@/server/detailing/displayNames';
 
 // Roles that also need a mobile app (mobile_users) account
 const FIELD_ROLES: readonly string[] = ['ccr', 'srt', 'driver', 'recovery_team', 'inspector'];
@@ -161,6 +162,10 @@ export async function PATCH(
     }
 
     await req.query(`UPDATE users SET ${sets.join(', ')} WHERE id = @id`);
+
+    // The planner resolves assigned CCR/SRT names through this cache, so a
+    // rename must land on the board now rather than after the 60s TTL.
+    clearDisplayNameCache();
 
     // Compliance trail. PATCH never carries a password, so nothing sensitive
     // can reach the log; old values come from the preUpdate row above.

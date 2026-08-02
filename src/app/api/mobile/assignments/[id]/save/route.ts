@@ -4,6 +4,7 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
 import { appendVisitPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
+import { getDetailingLock } from '@/server/mobile/completionLock';
 
 /**
  * POST /api/mobile/assignments/[id]/save
@@ -93,6 +94,24 @@ export async function POST(
       return NextResponse.json(
         { success: false, error: parsed.error.issues[0].message },
         { status: 400 },
+      );
+    }
+
+    // The job (or this CCR's part of it) may have completed since the form was
+    // opened — an offline save queued mid-job can land long after. Reject with
+    // 409, which the offline replayer treats as "the server is done with this"
+    // and drops rather than retrying forever.
+    const lock = await getDetailingLock(id, mobileUser);
+    if (lock === 'NOT_FOUND') {
+      return NextResponse.json(
+        { success: false, error: 'Job not found' },
+        { status: 404 },
+      );
+    }
+    if (lock.locked) {
+      return NextResponse.json(
+        { success: false, error: lock.reason, code: 'JOB_COMPLETED' },
+        { status: 409 },
       );
     }
 

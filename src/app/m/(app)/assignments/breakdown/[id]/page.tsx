@@ -95,6 +95,16 @@ export default function BreakdownFormPage({
     return match && match.type === 'BREAKDOWN' ? match : null;
   }, [assignments, id]);
 
+  // Once the report is filed the job is done and the form closes to this
+  // runner. Two ways we learn that:
+  //  - the queue loaded and this job is no longer on it (submitting the report
+  //    completes the dispatch, which drops the card) — positive knowledge, so
+  //    an offline load with no queue data at all leaves the form open; and
+  //  - the server rejected a submit with 409 because a report already exists
+  //    (the case an offline replay hits).
+  const [serverLocked, setServerLocked] = useState(false);
+  const locked = serverLocked || (assignments != null && !breakdownCard);
+
   // Passive location sharing while the breakdown form is open (no Start
   // button here — stream for the page's lifetime; silently no-ops if denied).
   useLocationStream({
@@ -204,11 +214,15 @@ export default function BreakdownFormPage({
       router.replace('/m/assignments');
     },
     onError: (err) => {
+      // 409 = the server already holds a report for this job from this runner.
+      // Lock the form rather than inviting another attempt.
+      if (err instanceof MobileApiError && err.status === 409) setServerLocked(true);
       setSubmitError(err.message || 'Failed to submit report. Please try again.');
     },
   });
 
   const handleSubmit = useCallback(() => {
+    if (locked) return;
     if (mutation.isPending) return;
     setSubmitError(null);
     const found = validateBreakdown(state);
@@ -219,9 +233,11 @@ export default function BreakdownFormPage({
     }
     setErrors({});
     mutation.mutate();
-  }, [mutation, state]);
+  }, [locked, mutation, state]);
 
   const submitting = mutation.isPending;
+  // Every control on the form reads this — busy OR closed both mean hands off.
+  const inputsDisabled = submitting || locked;
 
   const backButton = (
     <button
@@ -239,7 +255,9 @@ export default function BreakdownFormPage({
 
   // ── Check-in gate ───────────────────────────────────────────────────────
   // Once the prefill query resolves, require a runner check-in before the form.
-  if (!loadingAssignment && !checkedIn) {
+  // A finished job skips the gate — there is nothing left to check in to; the
+  // form renders read-only so the runner can still read what they filed.
+  if (!loadingAssignment && !checkedIn && !locked) {
     return (
       <div className="flex flex-1 flex-col bg-[var(--color-cream)]">
         <MobileHeader
@@ -272,29 +290,41 @@ export default function BreakdownFormPage({
           </div>
         ) : null}
 
+        {locked && (
+          <p
+            role="status"
+            className="rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2.5 text-sm font-medium text-[#15803D]"
+          >
+            This job is completed — the form is read-only. Ask the CCE to reopen it if
+            anything needs to change.
+          </p>
+        )}
+
         <section className="card flex flex-col gap-3 p-4">
           <h2 className="label-section text-neutral-600">Breakdown / Accident</h2>
-          <BreakdownSection state={state} errors={errors} onChange={handleChange} disabled={submitting} />
+          <BreakdownSection state={state} errors={errors} onChange={handleChange} disabled={inputsDisabled} />
         </section>
 
         <section className="card flex flex-col gap-3 p-4">
           <h2 className="label-section text-neutral-600">Workshop Information</h2>
-          <WorkshopSection state={state} onChange={handleChange} disabled={submitting} />
+          <WorkshopSection state={state} onChange={handleChange} disabled={inputsDisabled} />
         </section>
 
         <section className="card flex flex-col gap-3 p-4">
           <h2 className="label-section text-neutral-600">Service Info</h2>
-          <ServiceInfoSection state={state} onChange={handleChange} disabled={submitting} />
+          <ServiceInfoSection state={state} onChange={handleChange} disabled={inputsDisabled} />
         </section>
 
-        <section className="card flex flex-col gap-3 p-4">
-          <MobilePhotoPicker
-            label="Photos"
-            value={photos}
-            onChange={setPhotos}
-            disabled={submitting}
-          />
-        </section>
+        {!locked && (
+          <section className="card flex flex-col gap-3 p-4">
+            <MobilePhotoPicker
+              label="Photos"
+              value={photos}
+              onChange={setPhotos}
+              disabled={submitting}
+            />
+          </section>
+        )}
 
         {submitError && (
           <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
@@ -309,16 +339,22 @@ export default function BreakdownFormPage({
           'sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur',
         )}
       >
-        <Button
-          variant="primary"
-          size="lg"
-          className="w-full"
-          loading={submitting}
-          disabled={submitting}
-          onClick={handleSubmit}
-        >
-          Submit Report
-        </Button>
+        {locked ? (
+          <output className="flex min-h-[48px] w-full items-center justify-center rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3 text-sm font-medium text-[#15803D]">
+            Report submitted
+          </output>
+        ) : (
+          <Button
+            variant="primary"
+            size="lg"
+            className="w-full"
+            loading={submitting}
+            disabled={submitting}
+            onClick={handleSubmit}
+          >
+            Submit Report
+          </Button>
+        )}
       </div>
     </div>
   );

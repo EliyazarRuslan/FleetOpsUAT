@@ -6,6 +6,7 @@ import { getUserFromRequest } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
 import { getDb } from '@/server/db';
 import { isOpenRentalDetailingJob } from '@/lib/openRental';
+import { needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
 import type { Role } from '@/types/auth';
 
 const ALLOWED_ROLES: Role[] = [
@@ -83,8 +84,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       const jobResult = await pool
         .request()
         .input('id', sql.VarChar(100), jobId)
-        .query<{ id: string; job_type: string | null; job_scope: string | null; time_slot: string | null }>(
-          'SELECT TOP 1 id, job_type, job_scope, time_slot FROM fc_detailing_jobs WHERE id = @id',
+        .query<{
+          id: string;
+          job_type: string | null;
+          job_scope: string | null;
+          time_slot: string | null;
+          replacement_decision: string | null;
+          replacement_vehicle: string | null;
+        }>(
+          `SELECT TOP 1 id, job_type, job_scope, time_slot, replacement_decision, replacement_vehicle
+           FROM fc_detailing_jobs WHERE id = @id`,
         );
       if (jobResult.recordset.length === 0) {
         return NextResponse.json(
@@ -93,6 +102,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         );
       }
       const jobRow = jobResult.recordset[0];
+      // Minting a link IS assigning the CCR/SRT — a job still waiting on its
+      // replacement vehicle cannot hand off yet.
+      if (needsReplacementBeforeCcr(jobRow.replacement_decision, jobRow.replacement_vehicle)) {
+        return NextResponse.json(
+          { success: false, error: REPLACEMENT_REQUIRED_ERROR },
+          { status: 409 },
+        );
+      }
       isOpenRental = isOpenRentalDetailingJob({
         purposeOfDetail: jobRow.job_type,
         jobScope: jobRow.job_scope,

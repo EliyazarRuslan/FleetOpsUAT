@@ -1,13 +1,21 @@
 // Constants extracted from the command-center page.
 
+/** Every lane a job can sit in. Lanes without `maxSlots` are untimed and
+ *  uncapped — they never appear in SLOT_LIMITS, so the board guard, the
+ *  calendar fill bars and the utilisation report all skip them. */
 export const SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
   { key: '0930', label: '0930 - 1000', maxSlots: 9 },
   { key: '1130', label: '1130 - 1200', maxSlots: 9 },
   { key: '1330', label: '1330 - 1400', maxSlots: 7 },
-  { key: 'RETURNS', label: 'Open Rental' },
+  { key: 'RETURNS', label: 'Open / Close Rental' },
+  { key: 'TEST_DRIVE', label: 'Test Drive' },
   { key: 'WAITLIST', label: 'Wait List' },
   { key: 'BREAKDOWN', label: 'Breakdown' },
 ];
+
+/** Untimed rail lane added alongside the merged rental lane. Kept as a named
+ *  list so the rail, the Kanban columns and the Promote targets stay in step. */
+export const EXTRA_BACKLOG_SLOT_META = SLOT_META.filter((m) => m.key === 'TEST_DRIVE');
 
 export const TIMED_SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
   { key: '0930', label: '0930 - 1000', maxSlots: 9 },

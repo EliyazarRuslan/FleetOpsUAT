@@ -137,7 +137,7 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
         {/* Body grid */}
         <div className="grid grid-cols-2 gap-x-6 gap-y-4 px-6 py-5 sm:grid-cols-3">
           <Field label="Company" value={job.company} />
-          <Field label="PIC" value={job.jobPic} />
+          <Field label="Job PIC" value={job.jobPic} />
           <Field label="Customer Contact" value={job.contactNumber} mono />
           <Field label="Customer Name" value={job.username} />
           <Field label="Pick-up by" value={job.pickUpBy} />

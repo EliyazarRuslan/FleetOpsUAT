@@ -23,7 +23,7 @@ import ExportButton from '@/components/ui/ExportButton';
 
 import type { CancelledJob, DetailingJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
 import { isPlannerView } from './_lib/types';
-import { TIMED_SLOT_META } from './_lib/constants';
+import { EXTRA_BACKLOG_SLOT_META, SLOT_META, TIMED_SLOT_META } from './_lib/constants';
 import { useSlotCapacities } from './_lib/useSlotCapacities';
 import { normalizeWorkshopScopes } from './_lib/workshopScopes';
 import PlannerHeader from './_components/PlannerHeader';
@@ -32,9 +32,16 @@ import SlotTablePanel from './_components/SlotTablePanel';
 import KanbanView from './_components/KanbanView';
 import CalendarView from './_components/CalendarView';
 import ReturnVehiclesSection from './_components/ReturnVehiclesSection';
+import JobDetailExpanded from './_components/JobDetailExpanded';
+import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
 import GlobalSearchResults from './_components/GlobalSearchResults';
 import CreateJobModal from './_components/CreateJobModal';
 import BreakdownJobsSection from './_components/BreakdownJobsSection';
+
+/** The uncapped, cross-day rail lanes — the merged Open / Close Rental lane
+ *  and Test Drive. Jobs here can be promoted onto a timed slot, and their rows
+ *  expand into the same detail panel a slot row does. */
+const UNTIMED_RAIL_SLOTS = ['RETURNS', 'TEST_DRIVE'] as const;
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- dashboard orchestrator coordinating kanban/table/breakdown sections; sub-components already extracted, parent holds modal targets
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- 17 useStates are independent modal target slots (promote, send, revoke, reopen, etc.); each modal owns its own data shape
@@ -87,6 +94,13 @@ function CommandCenterPageInner() {
   // whose request is in flight.
   const [reopenTarget, setReopenTarget] = useState<CancelledJob | null>(null);
   const [reopeningId, setReopeningId] = useState<string | null>(null);
+  // Dispatch modal for a job expanded from the backlog rail. The slot panels
+  // and the Ready To Return section each own their own; the rail's panel is
+  // rendered from here, so its modal lives here too.
+  const [railDispatchTarget, setRailDispatchTarget] = useState<{
+    jobId: string;
+    vehicleNumber: string | null;
+  } | null>(null);
 
   const queryParams = new URLSearchParams({
     date,
@@ -315,10 +329,10 @@ function CommandCenterPageInner() {
           <div className="relative flex-1 min-w-[200px]">
             <input
               type="text"
-              aria-label="Search jobs by vehicle, company, scope, or driver"
+              aria-label="Search jobs by vehicle, company, scope, driver, or detail ID"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search vehicle, company, scope, driver..."
+              placeholder="Search vehicle, company, scope, driver, detail ID..."
               className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 pr-9 text-xs focus:border-charcoal focus:outline-none"
             />
             {isLoading && (
@@ -461,7 +475,32 @@ function CommandCenterPageInner() {
       {view === 'table' && detail && (
         <BacklogRail
           returns={detail.slots.RETURNS ?? []}
+          testDrive={detail.slots.TEST_DRIVE ?? []}
           cancelled={detail.cancelled ?? []}
+          expandedId={expandedId}
+          // Rail rows open the SAME panel as a slot row. The renderer lives
+          // here because this page owns DetailingJob and the send/revoke/
+          // dispatch modal state the panel drives.
+          renderExpanded={(jobId) => {
+            // DetailingJob carries no timeSlot, so the lane is whichever
+            // array the row came out of.
+            const hit = UNTIMED_RAIL_SLOTS.flatMap((key) =>
+              (detail.slots[key] ?? []).map((job) => ({ job, key })),
+            ).find((entry) => entry.job.id === jobId);
+            if (!hit) return null;
+            return (
+              <JobDetailExpanded
+                job={hit.job}
+                date={date}
+                slotKey={hit.key}
+                slotLabel={SLOT_META.find((m) => m.key === hit.key)?.label ?? hit.key}
+                handleSave={handleSave}
+                setSendTarget={setSendTarget}
+                setConfirmRevoke={setConfirmRevoke}
+                onDispatch={setRailDispatchTarget}
+              />
+            );
+          }}
           canReopen={canDo('reopen-cancelled')}
           reopeningId={reopeningId}
           onReopen={(id) => {
@@ -479,7 +518,8 @@ function CommandCenterPageInner() {
             waitingSince: w.jobDate,
             replRejected: w.replRejected,
           }))}
-          onJobClick={(id) => setExpandedId(id)}
+          // Toggle, matching a slot row: a second click closes the panel.
+          onJobClick={(id) => setExpandedId(expandedId === id ? null : id)}
           openSignal={backlogOpenSignal}
           onCancel={async (id) => {
             const job = (waitlistData?.data ?? []).find((w) => w.id === id);
@@ -501,28 +541,41 @@ function CommandCenterPageInner() {
             }
           }}
           onPromote={(id) => {
-            // Lookup in Wait List first, then in Rental (RETURNS slot).
+            // Lookup in Wait List first, then across the untimed rail lanes.
             const waitlistJob = (waitlistData?.data ?? []).find((w) => w.id === id);
             if (waitlistJob) {
               setPromoteJob(waitlistJob);
               return;
             }
-            const rentalJob = (detail.slots.RETURNS ?? []).find((j) => j.id === id);
-            if (rentalJob) {
+            const laneJob = UNTIMED_RAIL_SLOTS.flatMap((key) => detail.slots[key] ?? []).find(
+              (j) => j.id === id,
+            );
+            if (laneJob) {
               setPromoteJob({
-                id: rentalJob.id,
+                id: laneJob.id,
                 jobDate: date,
-                jobPic: rentalJob.jobPic,
-                vehicleNumber: rentalJob.vehicleNumber,
-                vehicleModel: rentalJob.vehicleModel,
-                replacementVehicle: rentalJob.replacementVehicle,
-                company: rentalJob.company,
-                jobScope: rentalJob.jobScope,
-                status: rentalJob.status,
-                taskStatus: rentalJob.taskStatus ?? '',
+                jobPic: laneJob.jobPic,
+                vehicleNumber: laneJob.vehicleNumber,
+                vehicleModel: laneJob.vehicleModel,
+                replacementVehicle: laneJob.replacementVehicle,
+                company: laneJob.company,
+                jobScope: laneJob.jobScope,
+                status: laneJob.status,
+                taskStatus: laneJob.taskStatus ?? '',
               });
             }
           }}
+        />
+      )}
+
+      {railDispatchTarget && (
+        <DispatchToMobileModal
+          caseId={railDispatchTarget.jobId}
+          dispatchPath={`/api/detailing/${railDispatchTarget.jobId}/dispatch`}
+          vehicleNumber={railDispatchTarget.vehicleNumber}
+          title="Dispatch Detailing Job"
+          invalidateKeys={[['command-center'], ['detailing']]}
+          onClose={() => setRailDispatchTarget(null)}
         />
       )}
 
@@ -556,10 +609,15 @@ function CommandCenterPageInner() {
             vehicleNumber={promoteJob.vehicleNumber}
             currentDate={(promoteJob.jobDate ?? '').slice(0, 10)}
             capacityByDate={capacityByDate}
-            slotMeta={timedSlots.reduce<{ key: string; label: string; maxSlots: number }[]>((acc, m) => {
-              if (m.maxSlots != null) acc.push({ key: m.key, label: m.label, maxSlots: m.maxSlots! });
-              return acc;
-            }, [])}
+            // Capped timed slots first, then the uncapped rail lanes — those
+            // carry no maxSlots, so the modal renders them as always-available
+            // rather than computing a remaining count they don't have.
+            slotMeta={[
+              ...timedSlots.flatMap((m) =>
+                m.maxSlots == null ? [] : [{ key: m.key, label: m.label, maxSlots: m.maxSlots }],
+              ),
+              ...EXTRA_BACKLOG_SLOT_META.map((m) => ({ key: m.key, label: m.label })),
+            ]}
             onClose={() => setPromoteJob(null)}
             onConfirm={async (targetDate, targetSlot) => {
               try {
@@ -578,7 +636,7 @@ function CommandCenterPageInner() {
                 }
                 const json = await res.json();
                 if (!res.ok || !json.success) throw new Error(json.error || 'Promote failed');
-                const label = TIMED_SLOT_META.find((m) => m.key === targetSlot)?.label ?? targetSlot;
+                const label = SLOT_META.find((m) => m.key === targetSlot)?.label ?? targetSlot;
                 toast.success(`Promoted to ${label} · ${targetDate}`);
                 queryClient.invalidateQueries({ queryKey: ['detailing'] });
                 queryClient.invalidateQueries({ queryKey: ['detailing-waitlist'] });

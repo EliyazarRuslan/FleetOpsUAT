@@ -1,4 +1,5 @@
 import { rolesOf } from '@/types/auth';
+import { z } from 'zod';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import { getUserFromRequest } from '@/lib/auth';
@@ -14,6 +15,18 @@ import { recordJobMove } from '@/server/detailing/carryForward';
 import { withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
 import { getEffectiveSlotLimits } from '@/server/detailing/slotCapacity';
+import { getDisplayNamesByEmail, resolveName, type NameByEmail } from '@/server/detailing/displayNames';
+import { addsCcrAssignment, needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
+
+/** Untimed rail lanes that stay visible on every board from their job_date
+ *  onward (see the GET condition below). WAITLIST is absent on purpose — it is
+ *  served date-less by /api/detailing/waitlist, not through `slots`.
+ *  RETURNS carries BOTH open and close rentals — the state is derived from the
+ *  job's replacement vehicle (@/lib/rentalState), not from a separate lane. */
+const CROSS_DAY_SLOTS = ['RETURNS', 'TEST_DRIVE'] as const;
+
+/** Inlined into SQL — a constant literal list, never user input. */
+const CROSS_DAY_SLOT_LIST = CROSS_DAY_SLOTS.map((s) => `'${s}'`).join(', ');
 
 export async function GET(request: NextRequest) {
   try {
@@ -36,16 +49,18 @@ export async function GET(request: NextRequest) {
     // "Job Completed" module), READY_RETURN (they sit in the planner's
     // Ready To Return Vehicles section instead of a slot panel) and
     // CANCELLED (removed from the board; slot capacity freed).
-    // Open Rental (RETURNS) follows the Wait List's cross-day logic: an open
-    // job keeps appearing on every board from its job_date onward until it
-    // completes/cancels or moves to a timed slot.
+    // The untimed rail lanes (RETURNS / TEST_DRIVE) follow the
+    // Wait List's cross-day logic: an open job keeps appearing on every board
+    // from its job_date onward until it completes/cancels or moves to a timed
+    // slot. They carry no appointment time, so pinning them to a single board
+    // would hide work that is still outstanding.
     const conditions = [
-      "(job_date = @date OR (time_slot = 'RETURNS' AND job_date <= @date))",
+      `(job_date = @date OR (time_slot IN (${CROSS_DAY_SLOT_LIST}) AND job_date <= @date))`,
       "(status IS NULL OR status NOT IN ('COMPLETED', 'READY_RETURN', 'CANCELLED'))",
     ];
     let pi = 0;
     if (pic) { req.input(`pic${pi}`, sql.VarChar(100), `%${pic}%`); conditions.push(`job_pic LIKE @pic${pi}`); pi++; }
-    if (search) { req.input(`q${pi}`, sql.VarChar(100), `%${search}%`); conditions.push(`(vehicle_number LIKE @q${pi} OR company LIKE @q${pi} OR job_scope LIKE @q${pi} OR username LIKE @q${pi})`); }
+    if (search) { req.input(`q${pi}`, sql.VarChar(100), `%${search}%`); conditions.push(`(vehicle_number LIKE @q${pi} OR company LIKE @q${pi} OR job_scope LIKE @q${pi} OR username LIKE @q${pi} OR detail_id LIKE @q${pi})`); }
 
     const result = await req.query(`
       SELECT j.*,
@@ -71,16 +86,26 @@ export async function GET(request: NextRequest) {
       FROM fc_detailing_jobs j
       WHERE ${conditions.join(' AND ')}
       ORDER BY
-        CASE j.time_slot WHEN '0930' THEN 1 WHEN '1130' THEN 2 WHEN '1330' THEN 3 WHEN 'RETURNS' THEN 4 WHEN 'WAITLIST' THEN 5 ELSE 6 END,
+        CASE j.time_slot
+          WHEN '0930' THEN 1 WHEN '1130' THEN 2 WHEN '1330' THEN 3
+          WHEN 'RETURNS' THEN 4 WHEN 'TEST_DRIVE' THEN 5 WHEN 'WAITLIST' THEN 6 ELSE 7
+        END,
         j.slot_order
     `);
 
+    // Current display names, so a rename in Settings shows on the board
+    // instead of the snapshot stored on each pair at dispatch time.
+    const names = await getDisplayNamesByEmail();
+
     // Group by time_slot
-    const slots: Record<string, Record<string, unknown>[]> = { '0930': [], '1130': [], '1330': [], 'RETURNS': [], 'WAITLIST': [] };
+    const slots: Record<string, Record<string, unknown>[]> = {
+      '0930': [], '1130': [], '1330': [],
+      RETURNS: [], TEST_DRIVE: [], WAITLIST: [],
+    };
     for (const r of result.recordset) {
       const slot = r.time_slot || '0930';
       if (!slots[slot]) slots[slot] = [];
-      slots[slot].push(mapJobRow(r));
+      slots[slot].push(mapJobRow(r, names));
     }
 
     // Ghost rows — jobs that were scheduled on THIS date but got carried
@@ -107,8 +132,11 @@ export async function GET(request: NextRequest) {
       jobPic: r.job_pic,
     }));
 
-    // Return Vehicles — jobs completed for this date (hidden from the slot
-    // panels above; surfaced in their own section so returns stay visible).
+    // Ready To Return — vehicles flagged ready, plus the ones returned TODAY
+    // (hidden from the slot panels above; surfaced in their own section).
+    // Same-day COMPLETED rows stay so the CCE can review the day's returns and
+    // reopen from the row; they clear the next day. /job-completed is the
+    // searchable archive across all dates.
     // Full row shape (same mapper as the slot panels) so the section's rows
     // expand into the same job-detail panel.
     const returnedResult = await pool.request()
@@ -128,21 +156,26 @@ export async function GET(request: NextRequest) {
           ) AS latest_job_ref
         FROM fc_detailing_jobs j
         WHERE (
-            -- RTR-stamped jobs (READY_RETURN, and COMPLETED ones that went
-            -- through RTR) stay in the section for 60 days from the stamp,
-            -- then drop off.
+            -- Still awaiting return: stays in the section for 60 days from the
+            -- RTR stamp, then drops off.
             j.ready_return_at IS NOT NULL
-            AND j.status IN ('READY_RETURN', 'COMPLETED')
+            AND j.status = 'READY_RETURN'
             AND CAST(j.ready_return_at AS date) <= @date
             AND j.ready_return_at >= DATEADD(day, -60, CAST(@date AS datetime2))
           )
+           -- Returned today: a COMPLETED job shows on the board for the day it
+           -- was completed and clears the next day, so the section reads as
+           -- today's returns rather than an ever-growing archive. There is no
+           -- completed_at column, so updated_at is the completion time — the
+           -- same value the section's TIME column already displays.
+           -- /job-completed keeps every completed job, searchable by date.
+           OR (j.status = 'COMPLETED' AND CAST(j.updated_at AS date) = @date)
            -- Legacy rows from before the ready_return_at column: old behavior.
            OR (j.ready_return_at IS NULL AND j.status = 'READY_RETURN' AND j.job_date <= @date)
-           OR (j.ready_return_at IS NULL AND j.status = 'COMPLETED' AND j.job_date = @date)
         ORDER BY j.updated_at DESC
       `);
     const returned = returnedResult.recordset.map((r: Record<string, unknown>) => ({
-      ...mapJobRow(r),
+      ...mapJobRow(r, names),
       timeSlot: r.time_slot,
       completedBy: r.completed_by ?? r.attended_by ?? null,
       completedAt: r.updated_at,
@@ -225,15 +258,33 @@ const EDITABLE_FIELDS: Record<string, string> = {
   replacementVehicleModel: 'replacement_vehicle_model', backToBack: 'back_to_back',
   company: 'company', address: 'address', jobTime: 'job_time', jobScope: 'job_scope',
   sendToWorkshop: 'send_to_workshop', pickUpBy: 'pick_up_by', retBy: 'ret_by',
-  remarks: 'remarks', rplVehLocation: 'rpl_veh_location', userEmail: 'user_email',
+  remarks: 'remarks', vehReplRemarks: 'veh_repl_remarks',
+  rplVehLocation: 'rpl_veh_location', userEmail: 'user_email',
   detailId: 'detail_id', jobTiming: 'job_timing', status: 'status',
   jobDate: 'job_date', timeSlot: 'time_slot', taskStatus: 'task_status',
   workshopScopes: 'workshop_scopes',
 };
 
+/** Free text, but bounded to the column width (NVARCHAR(500)) so an
+ *  over-long paste fails at the boundary instead of truncating in SQL. */
+const VEH_REPL_REMARKS = z.string().max(500, 'Veh Repl Remarks must be 500 characters or fewer');
+
+/** Validate `vehReplRemarks` in place; returns an error message or null. */
+function checkVehReplRemarks(fields: Record<string, unknown>): string | null {
+  if (!('vehReplRemarks' in fields) || fields.vehReplRemarks == null) return null;
+  const parsed = VEH_REPL_REMARKS.safeParse(String(fields.vehReplRemarks));
+  if (!parsed.success) return parsed.error.issues[0].message;
+  fields.vehReplRemarks = parsed.data;
+  return null;
+}
+
 /** Map one fc_detailing_jobs row (+ runner/carry subquery columns) to the
  *  DetailingJob API shape. Shared by the slot panels and the returned list. */
-function mapJobRow(r: Record<string, unknown>): Record<string, unknown> {
+function mapJobRow(
+  r: Record<string, unknown>,
+  names?: NameByEmail,
+): Record<string, unknown> {
+  const pairs = parseWorkshopScopes(r.workshop_scopes) ?? [];
   return {
     id: r.id, sn: r.sn, jobType: r.job_type, pitstopOrderId: r.pitstop_order_id,
     jobPic: r.job_pic, username: r.username, contactNumber: r.contact_number,
@@ -242,8 +293,14 @@ function mapJobRow(r: Record<string, unknown>): Record<string, unknown> {
     replacementDecision: r.replacement_decision ?? null,
     backToBack: r.back_to_back, company: r.company, address: r.address,
     jobTime: r.job_time, jobScope: r.job_scope, sendToWorkshop: r.send_to_workshop,
-    workshopScopes: parseWorkshopScopes(r.workshop_scopes) ?? [],
+    // The pair's `ccr` is a name snapshot taken at dispatch; `ccrEmail` is the
+    // stable key. Show the CURRENT name so renaming someone in Settings is
+    // reflected on the board instead of leaving the old spelling behind.
+    workshopScopes: names
+      ? pairs.map((p) => (p.ccrEmail ? { ...p, ccr: resolveName(names, p.ccrEmail, p.ccr) } : p))
+      : pairs,
     pickUpBy: r.pick_up_by, retBy: r.ret_by, remarks: r.remarks,
+    vehReplRemarks: r.veh_repl_remarks ?? null,
     photoUrls: parsePhotoUrls(r.photo_urls),
     attendedBy: r.attended_by ?? null,
     rplVehLocation: r.rpl_veh_location, userEmail: r.user_email,
@@ -494,6 +551,9 @@ export async function PATCH(request: NextRequest) {
       fields.replacementVehicle = rv;
     }
 
+    const vehReplErr = checkVehReplRemarks(fields);
+    if (vehReplErr) return NextResponse.json({ success: false, error: vehReplErr }, { status: 400 });
+
     // Workshop + Job Scope pairs: validate JSON and mirror into the legacy
     // single-value columns (first workshop; scopes joined) so the table
     // summary column, exports, and older consumers keep working.
@@ -502,6 +562,29 @@ export async function PATCH(request: NextRequest) {
       if (pairs === null) {
         return NextResponse.json({ success: false, error: 'Invalid workshop/job-scope entries' }, { status: 400 });
       }
+      // A job whose replacement decision is YES holds every CCR handoff until
+      // the replacement plate is actually on it. Only a FIRST assignment on a
+      // visit is gated — plain scope edits on an already-dispatched pair pass.
+      const gateRes = await pool.request()
+        .input('gid', sql.VarChar(100), id)
+        .query(`
+          SELECT workshop_scopes, replacement_decision, replacement_vehicle
+          FROM fc_detailing_jobs WHERE id = @gid
+        `);
+      const gateRow = gateRes.recordset[0];
+      if (gateRow && addsCcrAssignment(parseWorkshopScopes(gateRow.workshop_scopes) ?? [], pairs)) {
+        // This PATCH may be setting the plate in the same call — honour it.
+        const plate = 'replacementVehicle' in fields
+          ? String(fields.replacementVehicle ?? '')
+          : String(gateRow.replacement_vehicle ?? '');
+        const decision = hasReplacementDecision && decisionAllowed
+          ? String(replacementDecisionVal ?? '')
+          : String(gateRow.replacement_decision ?? '');
+        if (needsReplacementBeforeCcr(decision, plate)) {
+          return NextResponse.json({ success: false, error: REPLACEMENT_REQUIRED_ERROR }, { status: 409 });
+        }
+      }
+
       fields.workshopScopes = pairs.length ? JSON.stringify(pairs) : '';
       if (!('sendToWorkshop' in fields)) {
         fields.sendToWorkshop = pairs.flatMap((p) => (p.workshop ? [p.workshop] : [])).join(' · ');
@@ -703,6 +786,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Invalid replacement decision' }, { status: 400 });
     }
 
+    const vehReplErr = checkVehReplRemarks(fields);
+    if (vehReplErr) return NextResponse.json({ success: false, error: vehReplErr }, { status: 400 });
+
     // Workshop + Job Scope pairs: validate JSON and mirror into the legacy
     // single-value columns — same contract as PATCH.
     if ('workshopScopes' in fields) {
@@ -776,6 +862,12 @@ export async function POST(request: NextRequest) {
 
     const id = `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
 
+    // Job PIC = whoever created the job. The web forms send their own value
+    // (the vehicle's Fleet CCE, else the logged-in user), but every other
+    // caller used to leave job_pic NULL — resolve the creator here so the
+    // column is never blank on a job this system created.
+    const actorName = await resolveActorName(user.userId, user.email);
+
     const columns = ['id', 'job_date', 'time_slot', 'slot_order'];
     const values = [`@id`, `@date`, `@slot`, String(nextOrder)];
     const req = pool.request();
@@ -791,6 +883,12 @@ export async function POST(request: NextRequest) {
       columns.push(col);
       values.push(`@${p}`);
       req.input(p, sql.NVarChar, String(value));
+    }
+
+    if (!columns.includes('job_pic') && actorName) {
+      columns.push('job_pic');
+      values.push('@jobPicDefault');
+      req.input('jobPicDefault', sql.NVarChar, actorName.slice(0, 100));
     }
 
     if (replacementDecision === 'NONE' || replacementDecision === 'NEEDED') {
@@ -810,7 +908,7 @@ export async function POST(request: NextRequest) {
         reason: 'Job created',
         detail: `${effectiveSlot} · ${date}`,
         actorEmail: user.email,
-        actorName: await resolveActorName(user.userId, user.email),
+        actorName,
       });
     } catch (histErr) {
       console.error('[detailing POST] job-created history row failed:', histErr);

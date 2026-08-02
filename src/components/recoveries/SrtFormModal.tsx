@@ -238,6 +238,7 @@ export default function SrtFormModal({
       {pickerOpen && (
         <AssignReplacementModal
           sourceVehicleNumber={state.vehicleNumber || vehicleNumber}
+          breakdownCaseId={breakdownCaseId}
           onClose={() => setPickerOpen(false)}
           onAssigned={(v) => handleChange('replacementVehicle', v)}
         />

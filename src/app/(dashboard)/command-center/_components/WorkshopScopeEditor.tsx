@@ -2,7 +2,12 @@
 
 import { useState } from 'react';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
-import { normalizeWorkshopScopes, type WorkshopScopePair } from '../_lib/workshopScopes';
+import {
+  isReturnVehicleScope,
+  normalizeWorkshopScopes,
+  RETURN_VEHICLE_SCOPE,
+  type WorkshopScopePair,
+} from '../_lib/workshopScopes';
 import { useJobTypes } from '../_lib/useJobTypes';
 import { useWorkshops } from '../_lib/useWorkshops';
 import ReasonDialog from './ReasonDialog';
@@ -239,16 +244,15 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
    *  there; no CCR yet, the gold CCR button on the new row assigns one),
    *  then let the parent flip the job to READY_RETURN. Appended once per
    *  workshop — repeat RTR clicks don't stack return rows. */
-  const RETURN_SCOPE = 'Returning of Vehicle';
   const handleReadyToReturn = (r: WorkshopScopePair) => {
     const workshop = r.workshop.trim();
     const hasReturnLeg = rows.some(
       (p) =>
-        p.scope.trim().toLowerCase() === RETURN_SCOPE.toLowerCase() &&
+        isReturnVehicleScope(p.scope) &&
         p.workshop.trim().toLowerCase() === workshop.toLowerCase(),
     );
     if (!hasReturnLeg && rows.length < MAX_PAIRS) {
-      const next = [...rows, { workshop, scope: RETURN_SCOPE }];
+      const next = [...rows, { workshop, scope: RETURN_VEHICLE_SCOPE }];
       setRows(next);
       commit(next);
     }

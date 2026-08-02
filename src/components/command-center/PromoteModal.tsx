@@ -8,7 +8,9 @@ import { createPortal } from 'react-dom';
 interface PromoteTarget {
   key: string;
   label: string;
-  maxSlots: number;
+  /** Absent for the uncapped rail lanes (Close Rental, Test Drive) — they hold
+   *  no appointment time, so they can never be full or past a cutoff. */
+  maxSlots?: number;
 }
 
 interface Props {
@@ -154,19 +156,23 @@ export default function PromoteModal({
             <p className="label-section mb-2 text-[var(--color-gb-ink-soft)]">Target slot</p>
             <div className="grid gap-2">
               {slotMeta.map((m) => {
-                const remaining = remainingBySlot[m.key] ?? m.maxSlots;
-                const full = remaining <= 0;
-                const cutoff = SLOT_CUTOFFS_MIN[m.key];
+                // Uncapped lane: no seat count, no cutoff, never blocked.
+                const uncapped = m.maxSlots == null;
+                const remaining = uncapped ? Infinity : remainingBySlot[m.key] ?? m.maxSlots;
+                const full = !uncapped && remaining <= 0;
+                const cutoff = uncapped ? undefined : SLOT_CUTOFFS_MIN[m.key];
                 const pastCutoff = isToday && cutoff != null && currentMins >= cutoff;
                 const blocked = full || pastCutoff;
-                const statusLabel = pastCutoff
+                const statusLabel = uncapped
+                  ? 'Uncapped lane'
+                  : pastCutoff
                   ? 'Past cutoff'
                   : full
                   ? 'Full'
                   : `${remaining} left`;
                 const statusClass = pastCutoff || full
                   ? 'text-[var(--color-gb-alert)]'
-                  : remaining <= 2
+                  : !uncapped && remaining <= 2
                   ? 'text-[var(--color-warning)]'
                   : 'text-neutral-500';
                 return (
@@ -175,7 +181,7 @@ export default function PromoteModal({
                     type="button"
                     onClick={() => !blocked && setSlot(m.key)}
                     disabled={blocked}
-                    title={pastCutoff ? `Cutoff ${Math.floor(cutoff / 60).toString().padStart(2, '0')}:${(cutoff % 60).toString().padStart(2, '0')} passed for today` : undefined}
+                    title={pastCutoff && cutoff != null ? `Cutoff ${Math.floor(cutoff / 60).toString().padStart(2, '0')}:${(cutoff % 60).toString().padStart(2, '0')} passed for today` : undefined}
                     className={`interactive flex items-center justify-between rounded-md border px-3 py-2 text-left text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                       slot === m.key
                         ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-dark)]'

@@ -97,7 +97,8 @@ const TIME_SLOT_LABELS: Record<string, string> = {
   '0930': '0930 - 1000',
   '1130': '1130 - 1200',
   '1330': '1330 - 1400',
-  RETURNS: 'Returns',
+  RETURNS: 'Open / Close Rental',
+  TEST_DRIVE: 'Test Drive',
   WAITLIST: 'Wait List',
 };
 

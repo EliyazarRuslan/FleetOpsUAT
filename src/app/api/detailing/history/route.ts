@@ -17,6 +17,7 @@ const ACTION_LABEL: Record<string, string> = {
   CCR_REASSIGNED: 'CCR reassigned',
   MARKED_FAILED: 'Marked FAILED',
   JOB_REOPENED: 'Reopened from Cancelled — back to Wait List',
+  RENTAL_STATE_CHANGED: 'Rental state changed',
 };
 
 const CREATED = 'JOB_CREATED';

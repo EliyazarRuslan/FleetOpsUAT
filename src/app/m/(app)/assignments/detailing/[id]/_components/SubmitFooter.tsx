@@ -19,6 +19,10 @@ interface SubmitFooterProps {
   scopeCompleting: boolean;
   scopeCompleted: boolean;
   onScopeCompleted: () => void;
+  /** This CCR finished every visit assigned to them while the job stays open
+   *  for the other CCRs — the form is read-only, but Reopen is not offered
+   *  (that path needs a whole-job COMPLETED; the CCE reopens from the web). */
+  scopeLocked: boolean;
   /** CCE flagged Ready To Return — the footer switches to the collect-back set
    *  (Collected · Complete Job · Return, then Submit Job) and drops Save: the
    *  job is past working state. */
@@ -66,6 +70,7 @@ export default function SubmitFooter({
   scopeCompleting,
   scopeCompleted,
   onScopeCompleted,
+  scopeLocked,
   isReadyReturn,
   anyPairOutstanding,
   notStarted,
@@ -119,6 +124,12 @@ export default function SubmitFooter({
             {reopening ? 'Requesting…' : 'Reopen Job'}
           </Button>
         )
+      ) : scopeLocked ? (
+        // This CCR's visits are all done — nothing left for them to submit.
+        // The job itself stays open for the other CCRs, so no Reopen here.
+        <output className="flex min-h-[48px] w-full items-center justify-center rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-center text-sm font-medium text-[#15803D]">
+          Your job scope is completed — this form is read-only.
+        </output>
       ) : notStarted ? (
         // Not started — fields are locked; Start Job is the only forward
         // action. Save stays available so queued photos can still be kept.

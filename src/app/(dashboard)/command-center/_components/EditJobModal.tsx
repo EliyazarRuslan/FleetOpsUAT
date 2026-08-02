@@ -6,7 +6,6 @@ import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import type { DetailingJob } from '../_lib/types';
 import { s, JOB_TIME_OPTIONS } from '../_lib/constants';
-import { useJobTypes } from '../_lib/useJobTypes';
 import { ContractRecallRail, FleetSnapshotRail, type FleetInfo } from './FleetRecordRails';
 import AddressFields from './AddressFields';
 import VehicleNumberField from './VehicleNumberField';
@@ -20,9 +19,9 @@ interface EditJobModalProps {
 /** Job fields editable from this modal — everything on the detail card EXCEPT
  *  Workshop & Job Scope (those stay in the inline paired editor). */
 const FIELDS = [
-  'vehicleNumber', 'vehicleModel', 'replacementVehicleModel', 'backToBack', 'rplVehLocation',
+  'vehicleNumber', 'vehicleModel', 'vehReplRemarks', 'replacementVehicleModel', 'backToBack', 'rplVehLocation',
   'company', 'username', 'contactNumber', 'address', 'userEmail',
-  'jobType', 'jobTime', 'detailId',
+  'jobTime', 'detailId',
   'retBy', 'remarks',
 ] as const;
 
@@ -36,7 +35,6 @@ type FieldKey = (typeof FIELDS)[number];
 // react-doctor-disable-next-line react-doctor/no-giant-component -- cohesive job-edit modal; all fields share form/submit state, mirrors CreateJobModal
 export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProps) {
   useLockBodyScroll();
-  const jobTypes = useJobTypes();
   const [initial] = useState<Record<FieldKey, string>>(
     () => Object.fromEntries(FIELDS.map((k) => [k, s(job[k as keyof DetailingJob] as string | null)])) as Record<FieldKey, string>,
   );
@@ -159,6 +157,21 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
                   <label className={labelCls} htmlFor="ej-vehicleModel">Vehicle Model</label>
                   <input id="ej-vehicleModel" value={form.vehicleModel} onChange={(e) => set('vehicleModel', e.target.value)} className={inputCls} />
                 </div>
+                {/* No Yes/No control in this modal (the decision lives on the
+                    job row), so this sits in the same relative slot as it does
+                    on the Add New Job form. */}
+                <div className="sm:col-span-2">
+                  <label className={labelCls} htmlFor="ej-vehReplRemarks">Veh Repl Remarks</label>
+                  <textarea
+                    id="ej-vehReplRemarks"
+                    value={form.vehReplRemarks}
+                    onChange={(e) => set('vehReplRemarks', e.target.value)}
+                    rows={2}
+                    maxLength={500}
+                    placeholder="Notes about the replacement vehicle"
+                    className={textareaCls}
+                  />
+                </div>
                 <div>
                   <label className={labelCls} htmlFor="ej-replacementVehicleModel">Replacement Model</label>
                   <input id="ej-replacementVehicleModel" value={form.replacementVehicleModel} onChange={(e) => set('replacementVehicleModel', e.target.value)} className={inputCls} />
@@ -213,18 +226,6 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
               <p className="crm-caption">Section</p>
               <h3 id="ej-sec-details" className="crm-heading mt-1">Job Details</h3>
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <div>
-                  <label className={labelCls} htmlFor="ej-jobType">Job Type</label>
-                  <select id="ej-jobType" value={form.jobType} onChange={(e) => set('jobType', e.target.value)} className={inputCls}>
-                    <option value="">—</option>
-                    {/* Legacy free-text value stays selectable so an untouched
-                        save doesn't silently clear it. */}
-                    {form.jobType && !jobTypes.includes(form.jobType) && (
-                      <option value={form.jobType}>{form.jobType}</option>
-                    )}
-                    {jobTypes.map((t) => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                </div>
                 <div>
                   <label className={labelCls} htmlFor="ej-jobTime">Job Time</label>
                   <select id="ej-jobTime" value={form.jobTime} onChange={(e) => set('jobTime', e.target.value)} className={inputCls}>

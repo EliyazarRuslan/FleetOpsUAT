@@ -18,6 +18,9 @@ import ExportButton from '@/components/ui/ExportButton';
 import ReplacementHistoryModal from '@/components/replacements/ReplacementHistoryModal';
 import CustodySearchModal from '@/components/replacements/CustodySearchModal';
 import PoolBoard from '@/components/replacements/PoolBoard';
+import ChainChip from '@/components/replacements/ChainChip';
+import { useChainSummaries } from '@/hooks/useChainSummaries';
+import type { ChainSummary } from '@/lib/replacementChain';
 import ViewToggle, { type ModuleView } from '@/components/replacements/ViewToggle';
 import { POOL_STATUS_COLORS, POOL_STATUS_OPTIONS } from '@/components/replacements/poolStatus';
 import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
@@ -421,7 +424,7 @@ function CategorySelect({ v, onSave, disabled = false }: { v: ReplacementVehicle
   );
 }
 
-function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign = true }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void; onSwap?: (rootVehicle: string) => void; canEdit: (field: string) => boolean; canAssign?: boolean }) {
+function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign = true, chainSummary }: { v: ReplacementVehicle; onSave: (id: string, key: string, val: string) => void; onSwap?: (rootVehicle: string) => void; canEdit: (field: string) => boolean; canAssign?: boolean; chainSummary?: ChainSummary }) {
   return (
     <div className="border-t border-neutral-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
       {/* Header */}
@@ -473,7 +476,10 @@ function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign = true }: { v: R
       {/* Replacement / Rental details */}
       <div className="mt-4 pt-3 border-t border-neutral-100">
         <div className="flex items-center justify-between gap-2">
-          <span className="label-section text-neutral-400">Replacement &amp; Rental</span>
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="label-section text-neutral-400">Replacement &amp; Rental</span>
+            <ChainChip root={s(v.replacementFor)} summary={chainSummary} />
+          </span>
           <span className="flex items-center gap-2">
           <PoolMoveActions v={v} />
           {v.replacementFor && onSwap && (
@@ -702,6 +708,15 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
   const goPrev = useCallback(() => setPage((p) => Math.max(1, p - 1)), []);
   const goNext = useCallback(() => setPage((p) => p + 1), []);
 
+  // Cover history for the contract vehicles this page covers — one batched
+  // read, so every "Replacement For" cell can flag a repeat swap.
+  const chainRoots = useMemo(() => pageVehicles.map((v) => v.replacementFor), [pageVehicles]);
+  const chains = useChainSummaries(chainRoots);
+  const chainFor = useCallback(
+    (root: string | null) => (root ? chains.get(root.trim().toUpperCase()) : undefined),
+    [chains],
+  );
+
   // Allocation groups (lg table) — mirrors GroupedAvailabilityTable's category
   // bands. Sorting still applies within each group; groups sort by name with
   // Unallocated last.
@@ -863,7 +878,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
         <div className="flex-1 min-w-0 sm:min-w-[200px]">
           <Input
             type="text"
-            placeholder="Search vehicle, model, customer, remarks..."
+            placeholder="Search vehicle, replacement for, model, customer, remarks..."
             value={search}
             onChange={(e) => handleSearchChange(e.target.value)}
           />
@@ -1077,7 +1092,10 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                             </td>
                             <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.carParkLocation) || '—'}</td>
                             <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
-                              <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} disabled={!canEdit('replacementFor')} />
+                              <span className="flex flex-wrap items-center gap-1">
+                                <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} disabled={!canEdit('replacementFor')} />
+                                <ChainChip root={s(v.replacementFor)} summary={chainFor(v.replacementFor)} />
+                              </span>
                             </td>
                             <td className="px-3 py-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                               <StandbyVehButton vehicleNo={v.vehicle} source="pool" />
@@ -1087,7 +1105,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                           {isExpanded && (
                             <tr>
                               <td colSpan={assignVehicle ? 13 : 12} className="p-0" onClick={(e) => e.stopPropagation()}>
-                                <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} canAssign={canAssign} />
+                                <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} canAssign={canAssign} chainSummary={chainFor(v.replacementFor)} />
                               </td>
                             </tr>
                           )}
@@ -1168,14 +1186,17 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                           ) : '—'}
                         </td>
                         <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
-                          <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} disabled={!canEdit('replacementFor')} />
+                          <span className="flex flex-wrap items-center gap-1">
+                            <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={handleSave} disabled={!canEdit('replacementFor')} />
+                            <ChainChip root={s(v.replacementFor)} summary={chainFor(v.replacementFor)} />
+                          </span>
                         </td>
                       </tr>
 
                       {isExpanded && (
                         <tr>
                           <td colSpan={assignVehicle ? 5 : 4} className="p-0" onClick={(e) => e.stopPropagation()}>
-                            <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} canAssign={canAssign} />
+                            <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} canAssign={canAssign} chainSummary={chainFor(v.replacementFor)} />
                           </td>
                         </tr>
                       )}
@@ -1270,7 +1291,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                     </div>
                   )}
 
-                  {isExpanded && <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} canAssign={canAssign} />}
+                  {isExpanded && <ExpandedDetail v={v} onSave={handleSave} onSwap={setSwapFor} canEdit={canEdit} canAssign={canAssign} chainSummary={chainFor(v.replacementFor)} />}
                 </div>
               );
             })}

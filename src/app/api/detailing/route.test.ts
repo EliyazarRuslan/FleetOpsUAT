@@ -167,6 +167,75 @@ describe('POST /api/detailing', () => {
     );
     expect(res.status).toBe(201);
   });
+
+  it('accepts the untimed rail lanes as a create target, uncapped', async () => {
+    for (const slot of ['RETURNS', 'TEST_DRIVE']) {
+      vi.clearAllMocks();
+      m.getUserFromRequest.mockResolvedValue({ userId: 1, email: 'u@x.com', role: 'manager' });
+      // No capacity row is consulted for an uncapped lane, so the job must land
+      // in the lane it was created in rather than being bounced to WAITLIST.
+      m.getPool.mockResolvedValue(makePool([[], [{ next_order: 1 }], []]));
+      const res = await POST(postReq({ date: FUTURE_DATE, timeSlot: slot, vehicleNumber: 'SBA4242X' }));
+      expect(res.status).toBe(201);
+      const body = await res.json();
+      expect(body.data).toMatchObject({ effectiveSlot: slot, movedToWaitlist: false });
+    }
+  });
+});
+
+describe('POST /api/detailing — job_pic default', () => {
+  /** Pool that records the SQL of every query it runs. */
+  function capturingPool(rowsList: unknown[][], sink: string[]) {
+    let i = 0;
+    return {
+      request: vi.fn(() => {
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn(() => c),
+          query: vi.fn(async (q: string) => { sink.push(q); return { recordset: rowsList[i++] || [] }; }),
+        };
+        return c;
+      }),
+    };
+  }
+
+  it("defaults job_pic to the creator's display name when the payload omits it", async () => {
+    const queries: string[] = [];
+    m.getPool.mockResolvedValue(
+      capturingPool(
+        [
+          [], // dup miss
+          [{ cnt: 0 }], // slot count
+          [{ full_name: 'Priya Nair' }], // creator lookup
+          [{ next_order: 1 }],
+          [], // INSERT
+        ],
+        queries,
+      ),
+    );
+
+    const res = await POST(postReq({ date: FUTURE_DATE, timeSlot: '0930', vehicleNumber: 'SBA7777X' }));
+    expect(res.status).toBe(201);
+
+    const insert = queries.find((q) => q.includes('INSERT INTO fc_detailing_jobs'));
+    expect(insert).toContain('job_pic');
+    expect(insert).toContain('@jobPicDefault');
+  });
+
+  it('leaves a supplied jobPic untouched', async () => {
+    const queries: string[] = [];
+    m.getPool.mockResolvedValue(
+      capturingPool([[], [{ cnt: 0 }], [{ full_name: 'Priya Nair' }], [{ next_order: 1 }], []], queries),
+    );
+
+    const res = await POST(
+      postReq({ date: FUTURE_DATE, timeSlot: '0930', vehicleNumber: 'SBA8888X', jobPic: 'Wei Lin' }),
+    );
+    expect(res.status).toBe(201);
+
+    const insert = queries.find((q) => q.includes('INSERT INTO fc_detailing_jobs'));
+    expect(insert).toContain('job_pic');
+    expect(insert).not.toContain('@jobPicDefault');
+  });
 });
 
 describe('PATCH /api/detailing — replacementDecision validation', () => {
@@ -209,6 +278,118 @@ describe('PATCH /api/detailing — replacementDecision validation', () => {
     const pool = makePool([[]]);
     m.getPool.mockResolvedValue(pool);
     const res = await PATCH(patchReq({ id: 'job-1', replacementDecision: '' }));
+    expect(res.status).toBe(200);
+  });
+});
+
+describe('PATCH /api/detailing — CCR assignment gated on the replacement decision', () => {
+  const ASSIGNED = { seq: 1, workshop: 'Ubi', scope: 'Polish', ccr: 'Aisyah' };
+  const UNASSIGNED = { seq: 2, workshop: 'Ubi', scope: 'Returning of Vehicle' };
+
+  /** Pool whose first query answers the gate SELECT with `row`. */
+  function gatedPool(row: Record<string, unknown>) {
+    let first = true;
+    return {
+      request: vi.fn(() => {
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn(() => c),
+          query: vi.fn(async () => {
+            if (first) {
+              first = false;
+              return { recordset: [row] };
+            }
+            return { recordset: [] };
+          }),
+        };
+        return c;
+      }),
+    };
+  }
+
+  const stored = JSON.stringify([ASSIGNED, UNASSIGNED]);
+
+  beforeEach(() => {
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  /** Assigning a CCR to the previously unassigned return leg. */
+  function assignPayload() {
+    return JSON.stringify([{ ...UNASSIGNED, ccr: 'Bala' }, ASSIGNED]);
+  }
+
+  it('409 when the decision is YES and no replacement vehicle is on the job', async () => {
+    m.getPool.mockResolvedValue(
+      gatedPool({ workshop_scopes: stored, replacement_decision: 'NEEDED', replacement_vehicle: null }),
+    );
+    const res = await PATCH(patchReq({ id: 'job-1', workshopScopes: assignPayload() }));
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.success).toBe(false);
+    expect(body.error).toMatch(/Assign a replacement vehicle first/);
+  });
+
+  it('allows the assignment once the replacement vehicle is set', async () => {
+    m.getPool.mockResolvedValue(
+      gatedPool({ workshop_scopes: stored, replacement_decision: 'NEEDED', replacement_vehicle: 'SBA1234X' }),
+    );
+    const res = await PATCH(patchReq({ id: 'job-1', workshopScopes: assignPayload() }));
+    expect(res.status).toBe(200);
+  });
+
+  it('allows the assignment when the decision is NO', async () => {
+    m.getPool.mockResolvedValue(
+      gatedPool({ workshop_scopes: stored, replacement_decision: 'NONE', replacement_vehicle: null }),
+    );
+    const res = await PATCH(patchReq({ id: 'job-1', workshopScopes: assignPayload() }));
+    expect(res.status).toBe(200);
+  });
+
+  it('allows the assignment when the same PATCH supplies the plate', async () => {
+    m.getPool.mockResolvedValue(
+      gatedPool({ workshop_scopes: stored, replacement_decision: 'NEEDED', replacement_vehicle: null }),
+    );
+    const res = await PATCH(
+      patchReq({ id: 'job-1', workshopScopes: assignPayload(), replacementVehicle: 'SBA1234X' }),
+    );
+    expect(res.status).toBe(200);
+  });
+
+  it('lets a plain scope edit through on a blocked job — only new assignments are gated', async () => {
+    m.getPool.mockResolvedValue(
+      gatedPool({ workshop_scopes: stored, replacement_decision: 'NEEDED', replacement_vehicle: null }),
+    );
+    const edit = JSON.stringify([{ ...ASSIGNED, scope: 'Polish + wax' }, UNASSIGNED]);
+    const res = await PATCH(patchReq({ id: 'job-1', workshopScopes: edit }));
+    expect(res.status).toBe(200);
+  });
+});
+
+describe('PATCH /api/detailing — vehReplRemarks bounds', () => {
+  beforeEach(() => {
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('400 when the note exceeds the NVARCHAR(500) column width', async () => {
+    m.getPool.mockResolvedValue(makePool([[]]));
+    const res = await PATCH(patchReq({ id: 'job-1', vehReplRemarks: 'x'.repeat(501) }));
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toMatch(/500 characters or fewer/);
+  });
+
+  it('accepts a note exactly at the limit', async () => {
+    m.getPool.mockResolvedValue(makePool([[]]));
+    const res = await PATCH(patchReq({ id: 'job-1', vehReplRemarks: 'x'.repeat(500) }));
+    expect(res.status).toBe(200);
+  });
+
+  it('accepts an empty note (clearing the field)', async () => {
+    m.getPool.mockResolvedValue(makePool([[]]));
+    const res = await PATCH(patchReq({ id: 'job-1', vehReplRemarks: '' }));
     expect(res.status).toBe(200);
   });
 });
