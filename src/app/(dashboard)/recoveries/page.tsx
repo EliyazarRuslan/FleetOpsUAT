@@ -1,13 +1,10 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, useId, useEffect } from 'react';
+import { useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
-import ExportButton from '@/components/ui/ExportButton';
 import PhotoUpload from '@/components/ui/PhotoUpload';
-import Input from '@/components/ui/Input';
-import Select from '@/components/ui/Select';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Spinner from '@/components/ui/spinner';
@@ -229,8 +226,6 @@ function timeAgo(minutes: number): string {
 // react-doctor-disable-next-line react-doctor/no-giant-component -- recoveries hub coordinates many sibling modals; sub-modals already extracted, page is orchestration layer
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- the useStates are independent modal prompts (each modal has its own open/data state); reducer would force union types per modal
 export default function RecoveriesPage() {
-  // TODO: refactor to useReducer (16 useState — large page mixing modal prompts + case form fields)
-  const [showReport, setShowReport] = useState(false);
   // Recovery/Breakdown quick-create — same CreateJobModal flow as the planner
   // (Breakdown slot locked, CCR/SRT Job PIC), moved here so Recoveries owns it.
   const [showAddBreakdown, setShowAddBreakdown] = useState(false);
@@ -241,25 +236,7 @@ export default function RecoveriesPage() {
     pairIndex: number;
     currentCcr: string | null;
   } | null>(null);
-  const [vehicleNumber, setVehicleNumber] = useState('');
-  const [summary, setSummary] = useState('');
-  const [severity, setSeverity] = useState('NORMAL');
-  const [location, setLocation] = useState('');
-  const [towRequired, setTowRequired] = useState(false);
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
-  const [towVendor, setTowVendor] = useState('');
-  const [lookupLoading, setLookupLoading] = useState(false);
-  const [lookupWarn, setLookupWarn] = useState('');
   const queryClient = useQueryClient();
-  const recVehicleId = useId();
-  const recSeverityId = useId();
-  const recLocationId = useId();
-  const recTowVendorId = useId();
-  const recSummaryId = useId();
-  const recCustomerNameId = useId();
-  const recCustomerPhoneId = useId();
-  const recTowRequiredId = useId();
 
   const { data, isLoading } = useQuery<{ success: boolean; data: BreakdownCase[] }>({
     queryKey: ['breakdowns'],
@@ -269,51 +246,6 @@ export default function RecoveriesPage() {
       return res.json();
     },
     refetchInterval: 15_000,
-  });
-
-  // Auto-populate Customer Name from /api/fleet/vehicle-lookup when plate changes.
-  // react-doctor-disable-next-line react-doctor/no-fetch-in-effect, react-doctor/nextjs-no-client-fetch-for-server-data, react-doctor/no-cascading-set-state -- debounced user-typing lookup with cancellation; not a one-shot mount or server-renderable page-load fetch
-  useEffect(() => {
-    if (!showReport) return;
-    const vn = vehicleNumber.trim();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- debounced lookup; clears flags when the user empties the input
-    if (!vn) { setLookupWarn(''); setLookupLoading(false); return; }
-    let cancelled = false;
-    setLookupLoading(true);
-    setLookupWarn('');
-    const t = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/fleet/vehicle-lookup?vehicleNumber=${encodeURIComponent(vn)}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        if (cancelled) return;
-        if (json?.success && json.data?.customer) {
-          setCustomerName(json.data.customer);
-        } else {
-          setLookupWarn('No customer found — you can enter manually.');
-        }
-      } catch {
-        if (!cancelled) setLookupWarn('Lookup failed — enter manually.');
-      } finally {
-        if (!cancelled) setLookupLoading(false);
-      }
-    }, 400);
-    return () => { cancelled = true; clearTimeout(t); setLookupLoading(false); };
-  }, [vehicleNumber, showReport]);
-
-  const reportMutation = useMutation({
-    mutationFn: async (payload: Record<string, unknown>) => {
-      const res = await fetch('/api/breakdowns', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['breakdowns'] });
-      queryClient.invalidateQueries({ queryKey: ['command-center'] });
-      setShowReport(false);
-      setVehicleNumber(''); setSummary(''); setSeverity('NORMAL'); setLocation('');
-      setTowRequired(false); setCustomerName(''); setCustomerPhone(''); setTowVendor('');
-    },
   });
 
   const updateMutation = useMutation({
@@ -360,79 +292,17 @@ export default function RecoveriesPage() {
         title="Breakdown & Recovery"
         description={`${openCases.length} open cases • 15s auto-refresh`}
         actions={
-          <>
-            <ExportButton items={[{ type: 'recovery', label: 'Recovery Report' }]} />
-            <button
-              type="button"
-              onClick={() => setShowAddBreakdown(true)}
-              title="Add a Recovery/Breakdown job — goes onto the planner's Breakdown slot and opens a case here"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-red-300 bg-red-50 px-3.5 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors"
-            >
-              <span className="size-1.5 rounded-full bg-red-600" aria-hidden />
-              Recovery/Breakdown
-            </button>
-            <Button
-              variant="destructive"
-              onClick={() => setShowReport(true)}
-              icon={
-                <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
-              }
-            >
-              Report Breakdown
-            </Button>
-          </>
+          <button
+            type="button"
+            onClick={() => setShowAddBreakdown(true)}
+            title="Add a Recovery/Breakdown job — goes onto the planner's Breakdown slot and opens a case here"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-red-300 bg-red-50 px-3.5 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors"
+          >
+            <span className="size-1.5 rounded-full bg-red-600" aria-hidden />
+            Recovery/Breakdown
+          </button>
         }
       />
-
-      {/* Report Form */}
-      {showReport && (
-        <div className="card border-red-200 bg-red-50/30 p-5">
-          <h3 className="text-sm font-semibold text-red-700">Report New Breakdown</h3>
-          {/* react-doctor-disable-next-line react-doctor/no-prevent-default -- client-only form; TanStack Query mutation, no SSR form submission */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              reportMutation.mutate({
-                vehicleNumber, summary, severity, location: location || undefined,
-                towRequired, customerName: customerName || undefined,
-                customerPhone: customerPhone || undefined, towVendor: towVendor || undefined,
-              });
-            }}
-            className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-          >
-            <div>
-              <Input id={recVehicleId} label="Vehicle Plate" required type="text" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value.toUpperCase())} placeholder="e.g. SNU8247B" />
-              {lookupLoading && <p className="mt-1 text-xs text-neutral-500 flex items-center gap-1"><Spinner size="sm" className="size-3" /> Looking up…</p>}
-            </div>
-            <Select id={recSeverityId} label="Severity" value={severity} onChange={(e) => setSeverity(e.target.value)} options={[{ label: 'Normal', value: 'NORMAL' }, { label: 'High', value: 'HIGH' }, { label: 'Critical', value: 'CRITICAL' }]} />
-            <Input id={recLocationId} label="Location" type="text" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Tuas Checkpoint" />
-            <Input id={recTowVendorId} label="Tow Vendor" type="text" value={towVendor} onChange={(e) => setTowVendor(e.target.value)} placeholder="e.g. Fast Tow" />
-            <div className="sm:col-span-2">
-              <Input id={recSummaryId} label="What Happened?" required type="text" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Brief description of the breakdown" />
-            </div>
-            <div>
-              <Input id={recCustomerNameId} label="Customer Name" type="text" value={customerName} readOnly placeholder={vehicleNumber ? 'Auto-populated from plate' : 'Enter vehicle plate first'} />
-              {lookupWarn && <p className="mt-1 text-xs text-amber-600">{lookupWarn}</p>}
-            </div>
-            <Input id={recCustomerPhoneId} label="Customer Phone" type="text" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="e.g. 91234567" />
-            <div className="sm:col-span-2 flex items-center gap-4">
-              <label htmlFor={recTowRequiredId} className="min-h-[44px] flex items-center gap-3 cursor-pointer text-sm font-medium text-neutral-700 select-none">
-                <input id={recTowRequiredId} type="checkbox" checked={towRequired} onChange={(e) => setTowRequired(e.target.checked)} className="size-5 rounded border-neutral-300 accent-charcoal cursor-pointer" />
-                Tow required
-              </label>
-            </div>
-            <div className="sm:col-span-2 flex gap-2">
-              <Button type="submit" variant="destructive" disabled={reportMutation.isPending}>
-                {reportMutation.isPending ? 'Reporting...' : 'Report Breakdown'}
-              </Button>
-              <Button variant="outline" onClick={() => setShowReport(false)}>Cancel</Button>
-            </div>
-            {reportMutation.isError && <p className="col-span-4 text-xs text-red-500">{reportMutation.error.message}</p>}
-          </form>
-        </div>
-      )}
 
       {/* Open Cases */}
       <div className="space-y-3">
@@ -449,8 +319,8 @@ export default function RecoveriesPage() {
             title="All clear"
             description={<>No active recovery cases. {resolvedCases.length > 0 && `${resolvedCases.length} resolved today.`}</>}
             action={
-              <Button variant="outline" onClick={() => setShowReport(true)}>
-                Report Breakdown
+              <Button variant="outline" onClick={() => setShowAddBreakdown(true)}>
+                Recovery/Breakdown
               </Button>
             }
           />
