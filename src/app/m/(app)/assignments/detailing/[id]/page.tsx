@@ -198,7 +198,6 @@ export default function DetailingFormPage() {
 
   // Per-CCR job number (e.g. CRSVC00037-01) when this CCR is assigned to a
   // specific workshop pair — display only, never written back.
-  const [assignedDetailNo, setAssignedDetailNo] = useState<string | null>(null);
 
   // Planner Workshop & Job Scope pairs — read-only mirror of the web rows;
   // when present they replace the legacy job-type selector.
@@ -370,9 +369,6 @@ export default function DetailingFormPage() {
       setSavedPhotoUrls(card.photoUrls ?? []);
       setAttendedBy(card.attendedBy ?? null);
       setReplacementCustody(card.replacementCustody ?? 'NONE');
-      // Per-CCR job number (CRSVC00037-01) — display only; form.detailNo keeps
-      // the shared value so saves never write the suffixed number back.
-      setAssignedDetailNo(card.assignedDetailNo ?? null);
       setHasAssignedScope(card.assignedPairSeq != null);
       setScopeCompleted(card.assignedScopeCompleted ?? false);
       setWorkshopPairs(card.workshopPairs ?? []);
@@ -1051,7 +1047,6 @@ export default function DetailingFormPage() {
             onRemoveJobTypeRow={removeJobTypeRow}
             jobTypeOptionsFor={jobTypeOptionsFor}
             canAddJobType={canAddJobType}
-            displayDetailNo={assignedDetailNo}
           />
 
           <VehicleSection
