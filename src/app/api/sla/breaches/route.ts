@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
         FROM breakdown_cases bc
         LEFT JOIN vehicles v ON v.id = bc.vehicle_id
         WHERE bc.status = 'OPEN'
-          AND (bc.recovery_status IS NULL OR bc.recovery_status = 'DISPATCHED')
+          AND bc.recovery_status IS NULL
           AND DATEDIFF(MINUTE, bc.reported_at, GETDATE()) >= ${RECOVERY_WARN_MIN}
         ORDER BY bc.reported_at ASC
       `),
@@ -79,6 +79,7 @@ export async function GET(request: NextRequest) {
           DATEDIFF(DAY, dj.job_date, GETDATE()) AS actual_days
         FROM fc_detailing_jobs dj
         WHERE dj.time_slot = 'WAITLIST'
+          AND (dj.status IS NULL OR dj.status NOT IN ('COMPLETED', 'CANCELLED', 'READY_RETURN'))
           AND DATEDIFF(DAY, dj.job_date, GETDATE()) >= ${WAITLIST_WARN_DAYS}
         ORDER BY dj.job_date ASC
       `),
@@ -97,7 +98,7 @@ export async function GET(request: NextRequest) {
           AND NOT EXISTS (
             SELECT 1 FROM fc_replacement_pool rp
             WHERE rp.replacement_for = v.vehicle_number
-              AND rp.status = 'Replacement'
+              AND rp.status IN ('Replacement', 'Reserved For Replacement')
           )
           AND DATEDIFF(MINUTE, bc.reported_at, GETDATE()) >= ${RECOVERY_WARN_MIN}
         ORDER BY bc.reported_at ASC

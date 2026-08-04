@@ -29,6 +29,23 @@ const TYPE_LABEL: Record<string, string> = {
   RTR_AGED: 'Return overdue',
 };
 
+/** Group the already-sorted breach list by type, preserving the API's
+ *  severity-then-age ordering within each group and across group order. */
+function groupByType(breaches: SlaBreach[]): { type: string; items: SlaBreach[] }[] {
+  const groups: { type: string; items: SlaBreach[] }[] = [];
+  const byType = new Map<string, SlaBreach[]>();
+  for (const b of breaches) {
+    let bucket = byType.get(b.type);
+    if (!bucket) {
+      bucket = [];
+      byType.set(b.type, bucket);
+      groups.push({ type: b.type, items: bucket });
+    }
+    bucket.push(b);
+  }
+  return groups;
+}
+
 /**
  * SLA Breach banner — read-only Phase 6 starter. Polls every 60s and
  * renders a collapsible alert strip when any breach or warning fires.
@@ -103,50 +120,53 @@ export default function SlaBreachBanner() {
       </button>
 
       {expanded && (
-        <ul className="mt-3 divide-y divide-current/10 border-t border-current/10 pt-2">
-          {breaches.slice(0, 20).map((b) => (
-            <li key={b.id} className="py-1.5">
-              <Link
-                href={b.href}
-                className="interactive flex items-start justify-between gap-3 rounded-md px-2 py-1 text-sm hover:bg-white/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/30"
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span
-                      className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                        b.severity === 'breach'
-                          ? 'bg-red-200 text-red-900'
-                          : 'bg-amber-200 text-amber-900'
-                      }`}
+        <div className="mt-3 space-y-3 border-t border-current/10 pt-2.5">
+          {groupByType(breaches).map(({ type, items }) => (
+            <section key={type} aria-label={TYPE_LABEL[type] ?? type}>
+              <h3 className="flex items-center gap-2 px-2 text-[10px] font-bold uppercase tracking-wider opacity-70">
+                {TYPE_LABEL[type] ?? type}
+                <span className="tabular-nums">{items.length}</span>
+              </h3>
+              <ul className="mt-1">
+                {items.slice(0, 10).map((b) => (
+                  <li key={b.id}>
+                    <Link
+                      href={b.href}
+                      className="interactive flex items-center justify-between gap-3 rounded-md px-2 py-1 text-sm hover:bg-white/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/30"
                     >
-                      {TYPE_LABEL[b.type] ?? b.type}
-                    </span>
-                    <span className="font-semibold">{b.vehicleNo ?? '—'}</span>
-                    {b.customer && (
-                      <span className="text-xs opacity-80 truncate">· {b.customer}</span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-xs opacity-90">{b.message}</p>
-                </div>
-                <svg
-                  className="mt-1 size-3.5 shrink-0 opacity-60"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  aria-hidden
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                </svg>
-              </Link>
-            </li>
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span
+                          className={`inline-block size-1.5 shrink-0 rounded-full ${
+                            b.severity === 'breach' ? 'bg-red-500' : 'bg-amber-500'
+                          }`}
+                          aria-hidden
+                        />
+                        <span className="font-semibold">{b.vehicleNo ?? '—'}</span>
+                        {b.customer && (
+                          <span className="truncate text-xs opacity-80">· {b.customer}</span>
+                        )}
+                        <span className="text-xs opacity-80">— {b.message}</span>
+                      </div>
+                      <svg
+                        className="size-3.5 shrink-0 opacity-60"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                        aria-hidden
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                      </svg>
+                    </Link>
+                  </li>
+                ))}
+                {items.length > 10 && (
+                  <li className="px-2 py-1 text-xs opacity-70">+{items.length - 10} more</li>
+                )}
+              </ul>
+            </section>
           ))}
-          {breaches.length > 20 && (
-            <li className="py-1.5 text-center text-xs opacity-70">
-              +{breaches.length - 20} more
-            </li>
-          )}
-        </ul>
+        </div>
       )}
     </section>
   );
