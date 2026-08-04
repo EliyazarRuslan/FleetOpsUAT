@@ -111,7 +111,6 @@ function CommandCenterPageInner() {
   const [addingSlot, setAddingSlot] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [createModalSlot, setCreateModalSlot] = useState<string | undefined>(undefined);
-  const [createModalJobType, setCreateModalJobType] = useState<string | undefined>(undefined);
   const [needsYouFilter, setNeedsYouFilter] = useState<NeedsYouCategory | null>(null);
   // Cancelled-lane reopen: the row that is pending confirmation, and the one
   // whose request is in flight.
@@ -312,8 +311,7 @@ function CommandCenterPageInner() {
           setPicFilter={setPicFilter}
           view={view}
           setView={setViewPersist}
-          onAddJob={() => { setCreateModalSlot(undefined); setCreateModalJobType(undefined); setShowCreateModal(true); }}
-          onAddNonRecovery={() => { setCreateModalSlot(undefined); setCreateModalJobType('Non-Recovery'); setShowCreateModal(true); }}
+          onAddJob={() => { setCreateModalSlot(undefined); setShowCreateModal(true); }}
           canCreate={canCreate}
         />
 
@@ -754,10 +752,8 @@ function CommandCenterPageInner() {
           date={date}
           pics={detail?.pics ?? []}
           initialSlot={createModalSlot}
-          initialJobType={createModalJobType}
-          urgencyFlow={Boolean(createModalJobType)}
-          onClose={() => { setShowCreateModal(false); setCreateModalSlot(undefined); setCreateModalJobType(undefined); }}
-          onCreated={() => { setShowCreateModal(false); setCreateModalSlot(undefined); setCreateModalJobType(undefined); queryClient.invalidateQueries({ queryKey: ['detailing'] }); }}
+          onClose={() => { setShowCreateModal(false); setCreateModalSlot(undefined); }}
+          onCreated={() => { setShowCreateModal(false); setCreateModalSlot(undefined); queryClient.invalidateQueries({ queryKey: ['detailing'] }); }}
         />
       )}
     </div>

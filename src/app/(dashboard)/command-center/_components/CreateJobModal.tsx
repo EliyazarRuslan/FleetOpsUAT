@@ -2,9 +2,9 @@
 
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
-import { todaySg, fmtIsoDayLabel, sgMinutesOfDay } from '@/lib/sgTime';
-import DispatchModal from '@/components/fleet/DispatchModal';
+import { fmtIsoDayLabel } from '@/lib/sgTime';
 import { SLOT_META, JOB_TIME_OPTIONS } from '../_lib/constants';
 import { useCurrentUserName } from '../_lib/useCurrentUserName';
 import { useJobTypes } from '../_lib/useJobTypes';
@@ -19,21 +19,9 @@ interface CreateJobModalProps {
   onClose: () => void;
   onCreated: () => void;
   initialSlot?: string;
-  /** Preset for the Job Type field (Recovery / Non-Recovery quick-add buttons). */
-  initialJobType?: string;
-  /** Recovery / Non-Recovery flow: hide the Schedule section — after the form,
-   *  the URGENT / NON-URGENT picker decides slot (urgent → nearest slot,
-   *  non-urgent → Wait List). */
-  urgencyFlow?: boolean;
-}
-
-/** Nearest assignable detailing slot by wall clock — matches server cutoffs. */
-function pickUrgentSlot(now: Date = new Date()): string {
-  const mins = sgMinutesOfDay(now);
-  if (mins < 11 * 60) return '0930';
-  if (mins < 14 * 60) return '1130';
-  if (mins < 15 * 60) return '1330';
-  return 'WAITLIST';
+  /** Recovery/Breakdown flow: same full form, but the Time Slot is locked to
+   *  the Breakdown lane and Job PIC becomes a CCR/SRT roster select. */
+  breakdownFlow?: boolean;
 }
 
 // Hoisted: static asterisk used to mark required form fields.
@@ -41,20 +29,32 @@ const REQ_MARK = <span className="text-red-500" aria-hidden="true">*</span>;
 
 /** Full-form modal for adding a detailing job, used by the toolbar Add Job button. */
 // react-doctor-disable-next-line react-doctor/no-giant-component -- cohesive job-creation modal; all fields share form/submit state and validation
-export default function CreateJobModal({ date, onClose, onCreated, initialSlot, initialJobType, urgencyFlow = false }: CreateJobModalProps) {
+export default function CreateJobModal({ date, onClose, onCreated, initialSlot, breakdownFlow = false }: CreateJobModalProps) {
   useLockBodyScroll();
   const currentUserName = useCurrentUserName();
   const jobTypes = useJobTypes();
   const workshops = useWorkshops();
   const [form, setForm] = useState<Record<string, string>>({
-    ...(initialJobType ? { jobType: initialJobType } : {}),
-    timeSlot: initialSlot || '0930',
+    timeSlot: breakdownFlow ? 'BREAKDOWN' : initialSlot || '0930',
     status: 'PENDING',
     date,
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [pickingUrgency, setPickingUrgency] = useState(false);
+
+  // CCR/SRT field crew for the Recovery/Breakdown Job PIC select — active
+  // web users holding BOTH the ccr and srt roles (crew=1), not every CCR.
+  const { data: runnersData } = useQuery<{ success: boolean; data: { id: number; name: string }[] }>({
+    queryKey: ['pickup-runners', 'crew'],
+    queryFn: async () => {
+      const res = await fetch('/api/settings/pickup-runners?crew=1');
+      if (!res.ok) throw new Error('Failed');
+      return res.json();
+    },
+    enabled: breakdownFlow,
+    staleTime: 60_000,
+  });
+  const ccrRoster = runnersData?.data ?? [];
   // Workshop + Job Scope pairs — serialized to workshop_scopes on create; the
   // API mirrors the legacy job_scope / send_to_workshop columns.
   const [scopePairs, setScopePairs] = useState<{ workshop: string; scope: string }[]>([{ workshop: '', scope: '' }]);
@@ -87,7 +87,8 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
         ...f,
         ...(d.vehicleModel && !f.vehicleModel?.trim() ? { vehicleModel: d.vehicleModel } : {}),
         ...(d.company && !f.company?.trim() ? { company: d.company } : {}),
-        ...(d.cce ? { jobPic: d.cce } : {}),
+        // Breakdown flow: Job PIC is a CCR/SRT pick, never the fleet CCE.
+        ...(d.cce && !breakdownFlow ? { jobPic: d.cce } : {}),
       }));
       setLookupState('hit');
     } catch {
@@ -108,7 +109,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
     Boolean(form.vehicleNumber?.trim()) &&
     hasScope &&
     (form.replacementDecision === 'NEEDED' || form.replacementDecision === 'NONE') &&
-    (urgencyFlow || (Boolean(form.date?.trim()) && Boolean(form.timeSlot?.trim())));
+    Boolean(form.date?.trim()) && Boolean(form.timeSlot?.trim());
 
   async function createJob(overrides: Record<string, string> = {}) {
     setSubmitting(true);
@@ -143,7 +144,6 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
       if (!res.ok) { const d = await res.json(); throw new Error(d.error || 'Failed'); }
       onCreated();
     } catch (err) {
-      setPickingUrgency(false);
       setError(err instanceof Error ? err.message : 'Failed');
     } finally {
       setSubmitting(false);
@@ -154,20 +154,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
     e.preventDefault();
     if (!form.vehicleNumber) { setError('Vehicle number required'); return; }
     if (!hasScope) { setError('Job scope required'); return; }
-    if (urgencyFlow) {
-      // Placement is decided by the urgency picker, not the form.
-      setPickingUrgency(true);
-      return;
-    }
     await createJob();
-  }
-
-  function handleUrgencyPick(urgency: 'URGENT' | 'NON_URGENT') {
-    const today = todaySg();
-    void createJob({
-      timeSlot: urgency === 'URGENT' ? pickUrgentSlot() : 'WAITLIST',
-      date: today,
-    });
   }
 
   const headerDate = fmtIsoDayLabel(form.date || date, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -183,7 +170,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- mobile bottom-sheet (items-end) + top-aligned desktop scroll container with sticky header/footer rely on this custom overlay; a native <dialog> would need UA-style resets that risk regressing the tuned layout; matches the suppressed Dialog primitive's rationale
       role="dialog"
       aria-modal="true"
-      aria-label="Add new detailing job"
+      aria-label={breakdownFlow ? 'Add Recovery/Breakdown job' : 'Add new detailing job'}
     >
       <div className={`w-full ${fleetInfo ? 'max-w-5xl' : 'max-w-2xl'} bg-white shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden`}>
         {/* Mobile bottom-sheet grabber */}
@@ -194,7 +181,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
         {/* Sticky header — mirrors the RunnerClaimsTab Dialog header pattern */}
         <div className="flex items-center justify-between border-b border-neutral-100 px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-white z-10 shrink-0">
           <h2 className="text-base sm:text-lg font-semibold text-charcoal truncate pr-2">
-            Add New Job: {headerDate}
+            {breakdownFlow ? 'Add Recovery/Breakdown Job' : 'Add New Job'}: {headerDate}
           </h2>
           <button
             type="button"
@@ -339,10 +326,8 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
               </div>
             </section>
 
-            {/* ── Schedule — above Job Details; hidden in the Recovery/
-                Non-Recovery flow: the URGENT / NON-URGENT picker decides
-                placement instead. ── */}
-            {!urgencyFlow && (
+            {/* ── Schedule — above Job Details. Recovery/Breakdown flow locks
+                the Time Slot to the Breakdown lane. ── */}
             <section className={cardCls} aria-labelledby="sec-schedule">
               <p className="crm-caption">Section</p>
               <h3 id="sec-schedule" className="crm-heading mt-1">Schedule</h3>
@@ -369,12 +354,12 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
                     required
                     aria-required="true"
                   >
-                    {SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                    {(breakdownFlow ? SLOT_META.filter((s) => s.key === 'BREAKDOWN') : SLOT_META)
+                      .map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                   </select>
                 </div>
               </div>
             </section>
-            )}
 
             {/* ── Job Details ── */}
             <section className={cardCls} aria-labelledby="sec-job-details">
@@ -466,13 +451,27 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
               <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <div>
                   <label className={labelCls} htmlFor="cj-jobPic">Job PIC</label>
-                  <input
-                    id="cj-jobPic"
-                    value={jobPic}
-                    readOnly
-                    className={`${inputCls} bg-neutral-50 text-neutral-600`}
-                    placeholder="From Fleet CCE · falls back to your login"
-                  />
+                  {breakdownFlow ? (
+                    /* Recovery/Breakdown: PIC is picked from the CCR/SRT
+                       roster — whoever attends the breakdown owns the job. */
+                    <select
+                      id="cj-jobPic"
+                      value={form.jobPic || ''}
+                      onChange={(e) => set('jobPic', e.target.value)}
+                      className={inputCls}
+                    >
+                      <option value="">Select CCR/SRT…</option>
+                      {ccrRoster.map((r) => <option key={r.id} value={r.name}>{r.name}</option>)}
+                    </select>
+                  ) : (
+                    <input
+                      id="cj-jobPic"
+                      value={jobPic}
+                      readOnly
+                      className={`${inputCls} bg-neutral-50 text-neutral-600`}
+                      placeholder="From Fleet CCE · falls back to your login"
+                    />
+                  )}
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="cj-pickUpBy">Pick Up By</label>
@@ -507,22 +506,11 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
               disabled={submitting || !requiredReady}
               loading={submitting}
             >
-              {submitting ? 'Creating…' : urgencyFlow ? 'Continue' : 'Create job'}
+              {submitting ? 'Creating…' : 'Create job'}
             </Button>
           </div>
         </form>
       </div>
-
-      {/* Urgency picker — Recovery/Non-Recovery flow step 2. Urgent → nearest
-          slot (server bumps to Wait List when full); Non-urgent → Wait List. */}
-      {pickingUrgency && (
-        <DispatchModal
-          vehicleNumber={form.vehicleNumber || ''}
-          flowLabel={initialJobType || 'Non-Recovery'}
-          onClose={() => setPickingUrgency(false)}
-          onSelect={handleUrgencyPick}
-        />
-      )}
     </div>
   );
 }

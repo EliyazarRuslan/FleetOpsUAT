@@ -11,13 +11,13 @@ import Select from '@/components/ui/Select';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Spinner from '@/components/ui/spinner';
-import SendToBreakdownRunnerModal from '@/components/recoveries/SendToBreakdownRunnerModal';
-import SrtFormModal from '@/components/recoveries/SrtFormModal';
-import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
 import ScopeProgress from '@/components/command-center/ScopeProgress';
+import SendToRunnerModal from '@/components/command-center/SendToRunnerModal';
+import CreateJobModal from '@/app/(dashboard)/command-center/_components/CreateJobModal';
 import WorkshopScopeEditor from '@/app/(dashboard)/command-center/_components/WorkshopScopeEditor';
-import { workshopScopesKey } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { normalizeWorkshopScopes, workshopScopesKey, type WorkshopScopePair } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { useEditableFields } from '@/hooks/useEditableFields';
+import { todaySg } from '@/lib/sgTime';
 
 interface BreakdownCase {
   id: string;
@@ -100,7 +100,14 @@ function ReadField({ label, value }: { label: string; value: string | null }) {
  * only Workshop & Job Scope editable (writes back to the SOURCE detailing
  * job so the planner and mobile stay in sync).
  */
-function SourceJobPanel({ job, onScopesSaved }: { job: SourceJob; onScopesSaved: () => void }) {
+function SourceJobPanel({ job, onScopesSaved, onSendJob, onReadyToReturn }: {
+  job: SourceJob;
+  onScopesSaved: () => void;
+  /** CCR button per workshop pair — same handoff as the planner. */
+  onSendJob: (pair: WorkshopScopePair, index: number) => void;
+  /** RTR button — flips the source job to READY_RETURN. */
+  onReadyToReturn: () => void;
+}) {
   const [collapsed, setCollapsed] = useState(false);
   // Scope edits PATCH /api/detailing, so the permission module is 'detailing'
   // (not recoveries) — mirror the command-center gating.
@@ -156,6 +163,8 @@ function SourceJobPanel({ job, onScopesSaved }: { job: SourceJob; onScopesSaved:
               legacyWorkshop=""
               legacyScope=""
               canEditScopes={editableFields === null || editableFields.has('workshopScopes')}
+              onSendJob={onSendJob}
+              onReadyToReturn={onReadyToReturn}
               onSave={async (id, key, value) => {
                 try {
                   const res = await fetch('/api/detailing', {
@@ -222,18 +231,15 @@ function timeAgo(minutes: number): string {
 export default function RecoveriesPage() {
   // TODO: refactor to useReducer (16 useState — large page mixing modal prompts + case form fields)
   const [showReport, setShowReport] = useState(false);
-  const [runnerLink, setRunnerLink] = useState<{
-    caseId: string;
-    vehicleNumber: string | null;
-    customerName: string | null;
-    severity: string | null;
-  } | null>(null);
-  // SRT form gate — the CCE keys in the job info here BEFORE the runner link
-  // can be sent; saved to fc_breakdown_prefills and served to the mobile form.
-  const [srtTarget, setSrtTarget] = useState<BreakdownCase | null>(null);
-  const [dispatchTarget, setDispatchTarget] = useState<{
-    caseId: string;
-    vehicleNumber: string | null;
+  // Recovery/Breakdown quick-create — same CreateJobModal flow as the planner
+  // (Breakdown slot locked, CCR/SRT Job PIC), moved here so Recoveries owns it.
+  const [showAddBreakdown, setShowAddBreakdown] = useState(false);
+  // CCR handoff from a replicated job's Workshop & Job Scope row — mirrors the
+  // planner's send flow; the assignment writes back to the SOURCE detailing job.
+  const [sendTarget, setSendTarget] = useState<{
+    job: SourceJob;
+    pairIndex: number;
+    currentCcr: string | null;
   } | null>(null);
   const [vehicleNumber, setVehicleNumber] = useState('');
   const [summary, setSummary] = useState('');
@@ -327,6 +333,26 @@ export default function RecoveriesPage() {
   const openCases = cases.filter((c) => c.status === 'OPEN');
   const resolvedCases = cases.filter((c) => c.status === 'RESOLVED');
 
+  // PATCH a field on the SOURCE detailing job (CCR assignment / RTR) and
+  // refresh the case list — same endpoint and contract as the planner.
+  async function saveJobField(id: string, key: string, value: string) {
+    try {
+      const res = await fetch('/api/detailing', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, [key]: value }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error || `HTTP ${res.status}`);
+      }
+      queryClient.invalidateQueries({ queryKey: ['breakdowns'] });
+    } catch (err) {
+      console.error('[recoveries] source-job save failed:', err);
+      window.alert(err instanceof Error ? err.message : 'Save failed');
+    }
+  }
+
   return (
     <div className="space-y-5 animate-fade-in">
       <PageHeader
@@ -336,6 +362,15 @@ export default function RecoveriesPage() {
         actions={
           <>
             <ExportButton items={[{ type: 'recovery', label: 'Recovery Report' }]} />
+            <button
+              type="button"
+              onClick={() => setShowAddBreakdown(true)}
+              title="Add a Recovery/Breakdown job — goes onto the planner's Breakdown slot and opens a case here"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-red-300 bg-red-50 px-3.5 text-xs font-semibold text-red-700 hover:bg-red-100 transition-colors"
+            >
+              <span className="size-1.5 rounded-full bg-red-600" aria-hidden />
+              Recovery/Breakdown
+            </button>
             <Button
               variant="destructive"
               onClick={() => setShowReport(true)}
@@ -447,27 +482,10 @@ export default function RecoveriesPage() {
                   </div>
                 </div>
 
+                {/* Dispatch / Send Runner Link removed — the CCR handoff now
+                    runs through the replicated job's Workshop & Job Scope rows
+                    below, same as the planner. */}
                 <div className="flex shrink-0 items-center gap-2">
-                  <Button
-                    size="compact"
-                    variant="outline"
-                    onClick={() =>
-                      setDispatchTarget({
-                        caseId: c.id,
-                        vehicleNumber: c.vehicle.vehicleNumber,
-                      })
-                    }
-                    aria-label={`Dispatch breakdown ${c.vehicle.vehicleNumber} to mobile app`}
-                  >
-                    Dispatch
-                  </Button>
-                  <Button
-                    size="compact"
-                    onClick={() => setSrtTarget(c)}
-                    aria-label={`Fill SRT form and send CCR/SRT link for breakdown ${c.vehicle.vehicleNumber}`}
-                  >
-                    Send Runner Link
-                  </Button>
                   <Button
                     size="compact"
                     variant="danger"
@@ -527,6 +545,10 @@ export default function RecoveriesPage() {
                 <SourceJobPanel
                   job={c.sourceJob}
                   onScopesSaved={() => queryClient.invalidateQueries({ queryKey: ['breakdowns'] })}
+                  onSendJob={(pair, index) =>
+                    setSendTarget({ job: c.sourceJob!, pairIndex: index, currentCcr: pair.ccr ?? null })
+                  }
+                  onReadyToReturn={() => void saveJobField(c.sourceJob!.id, 'status', 'READY_RETURN')}
                 />
               )}
 
@@ -607,48 +629,64 @@ export default function RecoveriesPage() {
         </details>
       )}
 
-      {srtTarget && (
-        <SrtFormModal
-          breakdownCaseId={srtTarget.id}
-          vehicleNumber={srtTarget.vehicle.vehicleNumber}
-          vehicleModel={srtTarget.vehicle.model}
-          customerName={srtTarget.customerName}
-          customerPhone={srtTarget.customerPhone}
-          location={srtTarget.location}
-          incidentType={srtTarget.incidentType}
-          onClose={() => setSrtTarget(null)}
-          onSendRunnerLink={() => {
-            setRunnerLink({
-              caseId: srtTarget.id,
-              vehicleNumber: srtTarget.vehicle.vehicleNumber,
-              customerName: srtTarget.customerName,
-              severity: srtTarget.severity,
-            });
-            setSrtTarget(null);
+      {/* Recovery/Breakdown quick-create — planner CreateJobModal, Breakdown
+          slot locked; the POST replicates the job into a case on this page. */}
+      {showAddBreakdown && (
+        <CreateJobModal
+          date={todaySg()}
+          pics={[]}
+          breakdownFlow
+          onClose={() => setShowAddBreakdown(false)}
+          onCreated={() => {
+            setShowAddBreakdown(false);
+            queryClient.invalidateQueries({ queryKey: ['breakdowns'] });
+            queryClient.invalidateQueries({ queryKey: ['breakdowns-open'] });
+            queryClient.invalidateQueries({ queryKey: ['detailing'] });
           }}
         />
       )}
 
-      {runnerLink && (
-        <SendToBreakdownRunnerModal
-          breakdownCaseId={runnerLink.caseId}
-          vehicleNumber={runnerLink.vehicleNumber}
-          customerName={runnerLink.customerName}
-          severity={runnerLink.severity}
-          onClose={() => setRunnerLink(null)}
-        />
-      )}
-
-      {dispatchTarget && (
-        <DispatchToMobileModal
-          caseId={dispatchTarget.caseId}
-          dispatchPath={`/api/breakdowns/${dispatchTarget.caseId}/dispatch`}
-          vehicleNumber={dispatchTarget.vehicleNumber}
-          title="Dispatch Breakdown"
-          invalidateKeys={[['breakdowns'], ['command-center']]}
-          onClose={() => setDispatchTarget(null)}
-        />
-      )}
+      {/* CCR handoff for a replicated job's workshop pair — mirrors the
+          planner's SendToRunnerModal flow, writing the assignment back into
+          the source job's workshop_scopes. */}
+      {sendTarget && (() => {
+        const { job: sj, pairIndex, currentCcr } = sendTarget;
+        const pair = normalizeWorkshopScopes(sj.workshopScopes)[pairIndex];
+        return (
+          <SendToRunnerModal
+            jobId={sj.id}
+            vehicleNumber={sj.vehicleNumber}
+            defaultName={currentCcr || sj.jobPic}
+            defaultPhone={sj.contactNumber}
+            defaultTimeSlot="Breakdown"
+            defaultAddress={sj.address}
+            company={sj.company}
+            jobScope={pair ? [pair.workshop, pair.scope].filter(Boolean).join(' — ') : null}
+            onClose={() => setSendTarget(null)}
+            onAssigned={(runnerName, runnerEmail) => {
+              // Snapshot-based write — acceptable here: the 15s case poll
+              // keeps sourceJob fresh and pair edits on this page are rare.
+              const pairs = normalizeWorkshopScopes(sj.workshopScopes).map((p) => ({ ...p }));
+              const base = pairs[pairIndex];
+              if (!base) return;
+              // Fresh assignment resets the pair's live state; only the
+              // failure history carries over (same rule as the planner).
+              pairs[pairIndex] = {
+                workshop: base.workshop,
+                scope: base.scope,
+                ...(base.seq ? { seq: base.seq } : {}),
+                ccr: runnerName,
+                ...(runnerEmail ? { ccrEmail: runnerEmail } : {}),
+                ...(base.failures?.length ? { failures: base.failures } : {}),
+                dispatchedAt: new Date().toISOString(),
+              };
+              const [assigned] = pairs.splice(pairIndex, 1);
+              pairs.unshift(assigned);
+              void saveJobField(sj.id, 'workshopScopes', JSON.stringify(pairs));
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }

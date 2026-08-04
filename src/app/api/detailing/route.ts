@@ -15,6 +15,7 @@ import { recordJobMove } from '@/server/detailing/carryForward';
 import { withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
 import { getEffectiveSlotLimits } from '@/server/detailing/slotCapacity';
+import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplication';
 import { getDisplayNamesByEmail, resolveName, type NameByEmail } from '@/server/detailing/displayNames';
 import { addsCcrAssignment, needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
 
@@ -683,6 +684,17 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    // Moved into the Breakdown lane: replicate into an OPEN breakdown case so
+    // the red panel + Recoveries pick it up (same bridge as POST). Idempotent
+    // on the case side; best-effort here.
+    if (String(fields.timeSlot ?? '') === 'BREAKDOWN') {
+      try {
+        await replicateBreakdownLaneJob(id);
+      } catch (replErr) {
+        console.error('[detailing PATCH] breakdown-case replication failed:', replErr);
+      }
+    }
+
     // Auto-geocode keyed-in address into fc_location_pings (fire-and-forget, never blocks the response).
     if (fields.address) void recordGeocodedPing({ text: String(fields.address), vehicle: fields.vehicleNumber ? String(fields.vehicleNumber) : null, jobId: id }).catch(() => {});
 
@@ -879,6 +891,19 @@ export async function POST(request: NextRequest) {
       });
     } catch (histErr) {
       console.error('[detailing POST] job-created history row failed:', histErr);
+    }
+
+    // Breakdown lane: the board renders breakdowns from breakdown_cases (the
+    // red panel + Recoveries page), not from the detailing lane — replicate
+    // the job into an OPEN case so it actually shows up there. Best-effort:
+    // a replication failure (e.g. plate missing from the vehicle master)
+    // must never fail the create.
+    if (effectiveSlot === 'BREAKDOWN') {
+      try {
+        await replicateBreakdownLaneJob(id);
+      } catch (replErr) {
+        console.error('[detailing POST] breakdown-case replication failed:', replErr);
+      }
     }
 
     // Sync to Workshop if sendToWorkshop was provided
