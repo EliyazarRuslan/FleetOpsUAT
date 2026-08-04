@@ -349,6 +349,39 @@ function mapDetailingRow(
   };
 }
 
+/** Completed tab: one card per completed visit (-01, -02, …), not one per
+ *  job — a 4-visit job must show all four history entries. Clones the base
+ *  card with each visit's own seq/scope/completion stamp; the -NN suffix is
+ *  stamped later by stampAssignedDetailNos from assignedPairSeq. */
+function expandCompletedVisits(
+  card: DetailingCard,
+  j: Record<string, unknown>,
+  ccrName: string | null,
+  ccrEmail: string | null,
+): DetailingCard[] {
+  const pairs = withPairSeqs(normalizeWorkshopScopes(
+    typeof j.workshop_scopes === 'string' ? j.workshop_scopes : null,
+  ));
+  const meName = (ccrName ?? '').trim().toLowerCase();
+  const meEmail = (ccrEmail ?? '').trim().toLowerCase();
+  const mineCompleted = pairs.filter((p) => {
+    const pe = (p.ccrEmail ?? '').trim().toLowerCase();
+    const isMine = pe
+      ? meEmail !== '' && pe === meEmail
+      : meName !== '' && (p.ccr ?? '').trim().toLowerCase() === meName;
+    return isMine && p.completed === true;
+  });
+  if (mineCompleted.length <= 1) return [card];
+  return mineCompleted.map((p) => ({
+    ...card,
+    assignedPairSeq: p.seq ?? null,
+    assignedScope: (p.scope ?? '').trim() || null,
+    // Per-visit completion stamp when the pair carries one — keeps the
+    // newest-first sort honest across a job's multiple visits.
+    completedAt: p.completedAt ?? card.completedAt,
+  }));
+}
+
 /** Per-CCR job number: `{jobRef|detailNo}-NN`. Runs AFTER enrichJobRefs so
  *  the runner job_ref (e.g. CRSVC00037) is the preferred base. */
 function stampAssignedDetailNos(cards: AssignmentCard[]): void {
@@ -474,7 +507,8 @@ export async function GET(request: NextRequest) {
          ORDER BY j.updated_at DESC`,
       );
       for (const j of result.recordset as Record<string, unknown>[]) {
-        out.push(mapDetailingRow(j, mobileUser.fullName, mobileUser.email, 'completed'));
+        const card = mapDetailingRow(j, mobileUser.fullName, mobileUser.email, 'completed');
+        out.push(...expandCompletedVisits(card, j, mobileUser.fullName, mobileUser.email));
       }
 
       // Also surface OPEN jobs where THIS CCR already completed at least one
@@ -494,7 +528,9 @@ export async function GET(request: NextRequest) {
       );
       for (const j of openResult.recordset as Record<string, unknown>[]) {
         const card = mapDetailingRow(j, mobileUser.fullName, mobileUser.email, 'completed');
-        if (card.workshopPairs.some((p) => p.mine && p.completed)) out.push(card);
+        if (card.workshopPairs.some((p) => p.mine && p.completed)) {
+          out.push(...expandCompletedVisits(card, j, mobileUser.fullName, mobileUser.email));
+        }
       }
 
       // Newest first across both sources (whole-job + scope-only completions).

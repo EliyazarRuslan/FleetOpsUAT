@@ -7,6 +7,9 @@ import type { BreakdownRow } from '../_lib/types';
 interface BreakdownJobsSectionProps {
   collapsed: boolean;
   onToggle: () => void;
+  /** Vehicle number to flash — set when a global-search breakdown hit lands
+   *  here (breakdown-lane jobs have no slot-table row to expand). */
+  highlightVehicle?: string | null;
 }
 
 function fmtTime(iso: string): string {
@@ -36,7 +39,7 @@ function incidentTypeLabel(t: string | null): string {
  * `breakdowns-open` query cache with the page-level KPI strip so both stay in
  * sync without an extra fetch.
  */
-export default function BreakdownJobsSection({ collapsed, onToggle }: BreakdownJobsSectionProps) {
+export default function BreakdownJobsSection({ collapsed, onToggle, highlightVehicle }: BreakdownJobsSectionProps) {
   const { data, isLoading } = useQuery<{ success: boolean; data: BreakdownRow[] }>({
     queryKey: ['breakdowns-open'],
     queryFn: async () => {
@@ -49,6 +52,10 @@ export default function BreakdownJobsSection({ collapsed, onToggle }: BreakdownJ
 
   const rows = data?.data ?? [];
   const getFresh = useFreshRegistry();
+  const hl = (highlightVehicle ?? '').trim().toUpperCase();
+  const isHighlighted = (v: string | null | undefined): boolean =>
+    hl !== '' && (v ?? '').trim().toUpperCase() === hl;
+  const highlightCls = 'bg-amber-50 ring-2 ring-inset ring-[var(--color-primary)]';
 
   return (
     <div>
@@ -83,7 +90,7 @@ export default function BreakdownJobsSection({ collapsed, onToggle }: BreakdownJ
               {/* Mobile card view */}
               <div className="md:hidden divide-y divide-neutral-100">
                 {rows.map((b) => (
-                  <div key={b.id} className={`px-4 py-3 ${glowClass(getFresh('breakdown', b.id))}`}>
+                  <div key={b.id} className={`px-4 py-3 ${isHighlighted(b.vehicle?.vehicleNumber) ? highlightCls : glowClass(getFresh('breakdown', b.id))}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -141,7 +148,7 @@ export default function BreakdownJobsSection({ collapsed, onToggle }: BreakdownJ
                   </thead>
                   <tbody className="divide-y divide-neutral-100">
                     {rows.map((b) => (
-                      <tr key={b.id} className={`transition-colors hover:bg-neutral-50/50 ${glowClass(getFresh('breakdown', b.id))}`}>
+                      <tr key={b.id} className={`transition-colors hover:bg-neutral-50/50 ${isHighlighted(b.vehicle?.vehicleNumber) ? highlightCls : glowClass(getFresh('breakdown', b.id))}`}>
                         <td className="px-3 py-2.5 font-semibold text-charcoal">{b.vehicle?.vehicleNumber || '—'}</td>
                         <td className="hidden max-w-[160px] truncate px-3 py-2.5 text-neutral-600 lg:table-cell" title={b.vehicle?.model || ''}>{b.vehicle?.model || '—'}</td>
                         <td className="px-3 py-2.5">

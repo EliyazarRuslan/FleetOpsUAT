@@ -127,9 +127,6 @@ function SourceJobPanel({ job, onScopesSaved, onSendJob, onReadyToReturn }: {
           {job.detailId && (
             <span className="font-mono text-[11px] font-semibold tracking-wider text-neutral-500">· {job.detailId}</span>
           )}
-          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-label text-amber-800">
-            Replicated from planner
-          </span>
         </button>
       </div>
       {!collapsed && (

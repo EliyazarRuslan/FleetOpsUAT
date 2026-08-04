@@ -22,8 +22,10 @@ interface Props {
   /** Date the planner currently shows — those hits are already visible in the
    *  slot panels below, so they're de-emphasised here. */
   currentDate: string;
-  /** Navigate the planner to the hit's date and expand the job. */
-  onGo: (id: string, jobDate: string) => void;
+  /** Navigate the planner to the hit's date and expand/highlight the job —
+   *  breakdown-lane hits land on the red Breakdown Jobs panel instead of a
+   *  slot table, so the full hit is passed for the caller to route. */
+  onGo: (hit: SearchHit) => void;
 }
 
 // jobDate is a plain 'yyyy-MM-dd' date, not an instant — fmtIsoDate renders it
@@ -75,7 +77,7 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
               <li key={h.id}>
                 <button
                   type="button"
-                  onClick={() => onGo(h.id, h.jobDate)}
+                  onClick={() => onGo(h)}
                   className={`interactive flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-neutral-50 ${isCurrent ? 'opacity-60' : ''}`}
                   title={isCurrent ? 'On the board below' : `Open ${fmtDate(h.jobDate)}`}
                 >
