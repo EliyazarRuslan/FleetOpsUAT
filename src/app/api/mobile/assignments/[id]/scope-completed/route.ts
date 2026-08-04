@@ -124,6 +124,22 @@ export async function POST(
         `UPDATE fc_detailing_jobs SET workshop_scopes = @ws, updated_at = GETDATE() WHERE id = @id`,
       );
 
+    // Auto-advance: the CCR finished this visit — the vehicle now sits at the
+    // workshop waiting for the CCE to assign the next scope (which flips the
+    // job back to IN_PROGRESS). Guarded so a manual/terminal status (e.g.
+    // READY_RETURN, COMPLETED, CANCELLED) is never overwritten; idempotent
+    // re-taps never reach here (stamped stays false).
+    if (stamped) {
+      await pool
+        .request()
+        .input('id', sql.NVarChar(100), id)
+        .query(`
+          UPDATE fc_detailing_jobs
+          SET status = 'WORKSHOP', updated_at = GETDATE()
+          WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS'))
+        `);
+    }
+
     // Mirror the visit photos into job-level photo_urls (planner Attachment grid).
     if (photoUrls.length > 0) {
       await mergeDetailingJobPhotoUrls(id, photoUrls);

@@ -2,8 +2,11 @@
 //
 // Schema notes that shape the definitions below (verified against
 // fc_detailing_jobs, 2026-07-30):
-//   - `status` only ever holds PENDING / IN_PROGRESS / READY_RETURN /
-//     COMPLETED / CANCELLED. There is NO failed status — failure is recorded
+//   - `status` only ever holds PENDING / IN_PROGRESS / WORKSHOP /
+//     READY_RETURN / COMPLETED / CANCELLED. WORKSHOP = a CCR completed their
+//     visit and the vehicle waits at the workshop for the next scope
+//     assignment (which flips it back to IN_PROGRESS).
+//     There is NO failed status — failure is recorded
 //     per workshop visit inside workshop_scopes.failures[] and as a reasoned
 //     MARKED_FAILED row in fc_detailing_job_actions (see ./failures).
 //   - There is NO completed_at column. The Job Journey timeline treats
