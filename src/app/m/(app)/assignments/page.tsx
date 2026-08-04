@@ -185,7 +185,9 @@ export default function AssignmentsPage() {
         ) : (
           <ul className="flex flex-col gap-3 px-4 py-3">
             {assignments.map((a) => (
-              <li key={a.id}>
+              // Completed tab returns one card PER VISIT of the same job —
+              // suffix the visit number so clone keys stay unique.
+              <li key={a.type === 'DETAILING' ? `${a.id}-${a.assignedPairSeq ?? 0}` : a.id}>
                 <AssignmentCard assignment={a} />
               </li>
             ))}
