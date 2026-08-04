@@ -52,7 +52,7 @@ export const roleTone = (role: string): StatusTone => ROLE_TONE[role] ?? 'neutra
 
 /** Acronym roles that should render fully uppercased, not title-cased. */
 const ROLE_ACRONYMS: Record<string, string> = {
-  ccr: 'CSR',
+  ccr: 'CCR',
   srt: 'SRT',
   cce: 'CCE',
 };
@@ -62,14 +62,14 @@ const ROLE_ACRONYMS: Record<string, string> = {
 const ROLE_LABEL_OVERRIDES: Record<string, string> = {
   super_admin: 'System Admin',
   traffic_controller: 'Traffic',
-  ccr: 'CSR',
+  ccr: 'CCR',
   manager: 'Manager',
   asset: 'Asset',
   admin_team: 'Admin Team',
 };
 
 /** Humanize a role key for display, e.g. "customer_service" → "Customer Service",
- *  "ccr" → "CSR". Overrides and acronyms win over title-casing. */
+ *  "ccr" → "CCR". Overrides and acronyms win over title-casing. */
 export const humanizeRole = (role: string): string =>
   ROLE_LABEL_OVERRIDES[role] ??
   ROLE_ACRONYMS[role] ??

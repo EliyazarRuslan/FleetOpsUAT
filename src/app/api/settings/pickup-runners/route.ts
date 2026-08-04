@@ -31,10 +31,23 @@ const createSchema = z.object({
 // Command Center "Pick Up By" dropdown). Sourced from active web users whose
 // roles include ccr or srt, so the dropdown always matches the CCR/SRT roster
 // in Settings — the legacy fc_pickup_runners list is no longer read here.
+// SQL predicate for "user holds role r" across the single `role` column and
+// the CSV `roles` column. Role names are constants here, never user input.
+const hasRole = (r: 'ccr' | 'srt') =>
+  `(role = '${r}' OR ',' + COALESCE(roles, '') + ',' LIKE '%,${r},%')`;
+
+// ?crew=1 tightens the filter to the CCR/SRT field crew — users holding BOTH
+// roles (the Recovery/Breakdown Job PIC pick). Either-role users (e.g. office
+// CCRs) stay out of that list.
 export async function GET(request: NextRequest) {
   try {
     const user = await getUserFromRequest(request);
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
+
+    const crewOnly = request.nextUrl.searchParams.get('crew') === '1';
+    const roleFilter = crewOnly
+      ? `${hasRole('ccr')} AND ${hasRole('srt')}`
+      : `(${hasRole('ccr')} OR ${hasRole('srt')})`;
 
     const pool = await getPool();
     const result = await pool.request().query(`
@@ -43,11 +56,7 @@ export async function GET(request: NextRequest) {
         email
       FROM users
       WHERE status = 'active'
-        AND (
-          role IN ('ccr', 'srt')
-          OR ',' + COALESCE(roles, '') + ',' LIKE '%,ccr,%'
-          OR ',' + COALESCE(roles, '') + ',' LIKE '%,srt,%'
-        )
+        AND ${roleFilter}
       ORDER BY name ASC
     `);
     return NextResponse.json({ success: true, data: result.recordset });

@@ -37,7 +37,7 @@ export default function CustomerSection({ form, set, locked }: CustomerSectionPr
             {form.contactNumber ? (
               <a
                 href={`tel:${form.contactNumber.replace(/[^+\d]/g, '')}`}
-                className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-charcoal)] px-3.5 text-sm font-semibold text-white transition-all duration-200 active:scale-[0.98]"
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[var(--color-charcoal)] px-3.5 text-sm font-semibold text-white transition-transform duration-200 active:scale-[0.98]"
               >
                 <svg
                   className="size-4 shrink-0"
