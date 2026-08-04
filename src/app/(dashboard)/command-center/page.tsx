@@ -233,6 +233,9 @@ function CommandCenterPageInner() {
   // them): switch view, force the section open, then smooth-scroll to it.
   const [readyReturnOpenSignal, setReadyReturnOpenSignal] = useState(0);
   const [backlogOpenSignal, setBacklogOpenSignal] = useState(0);
+  // Search hit on a breakdown-lane job — flash the matching vehicle row in the
+  // red Breakdown Jobs panel (those jobs have no slot-table row to expand).
+  const [breakdownHighlight, setBreakdownHighlight] = useState<string | null>(null);
   const jumpToSection = (id: string, prepare?: () => void) => {
     if (view !== 'table') setViewPersist('table');
     prepare?.();
@@ -402,10 +405,22 @@ function CommandCenterPageInner() {
           <GlobalSearchResults
             query={search}
             currentDate={date}
-            onGo={(id, jobDate) => {
-              setDate(jobDate);
-              setExpandedId(id);
+            onGo={(hit) => {
+              setDate(hit.jobDate);
               setSearch('');
+              if (hit.timeSlot === 'BREAKDOWN') {
+                // Breakdown-lane jobs render in the red panel (breakdown_cases),
+                // not a slot table — scroll there and flash the vehicle row.
+                const veh = hit.vehicleNumber ?? null;
+                setBreakdownHighlight(veh);
+                window.setTimeout(
+                  () => setBreakdownHighlight((cur) => (cur === veh ? null : cur)),
+                  6000,
+                );
+                jumpToBreakdowns();
+                return;
+              }
+              setExpandedId(hit.id);
               // The expanded row only exists on the table — land the CCE there.
               if (view !== 'table') setViewPersist('table');
             }}
@@ -742,6 +757,7 @@ function CommandCenterPageInner() {
           <BreakdownJobsSection
             collapsed={!!collapsed['BREAKDOWNS']}
             onToggle={() => toggleCollapse('BREAKDOWNS')}
+            highlightVehicle={breakdownHighlight}
           />
         </div>
       )}
