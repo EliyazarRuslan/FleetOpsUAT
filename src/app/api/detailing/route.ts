@@ -568,7 +568,7 @@ export async function PATCH(request: NextRequest) {
       const gateRes = await pool.request()
         .input('gid', sql.VarChar(100), id)
         .query(`
-          SELECT workshop_scopes, replacement_decision, replacement_vehicle
+          SELECT workshop_scopes, replacement_decision, replacement_vehicle, status
           FROM fc_detailing_jobs WHERE id = @gid
         `);
       const gateRow = gateRes.recordset[0];
@@ -582,6 +582,14 @@ export async function PATCH(request: NextRequest) {
           : String(gateRow.replacement_decision ?? '');
         if (needsReplacementBeforeCcr(decision, plate)) {
           return NextResponse.json({ success: false, error: REPLACEMENT_REQUIRED_ERROR }, { status: 409 });
+        }
+        // Auto-advance: handing a scope to a CCR puts the job in progress.
+        // Covers the first assignment (PENDING) and the next visit after a
+        // CCR finished the previous one (WORKSHOP). Never overrides an
+        // explicit status in the same PATCH or a manual/terminal status.
+        const curStatus = String(gateRow.status ?? '').toUpperCase();
+        if (!('status' in fields) && ['', 'PENDING', 'WORKSHOP'].includes(curStatus)) {
+          fields.status = 'IN_PROGRESS';
         }
       }
 

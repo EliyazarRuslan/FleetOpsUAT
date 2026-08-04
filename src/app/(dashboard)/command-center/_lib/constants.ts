@@ -26,12 +26,14 @@ export const TIMED_SLOT_META: { key: string; label: string; maxSlots?: number }[
 export const STATUS_OPTIONS = [
   { value: 'PENDING', label: 'Pending' },
   { value: 'IN_PROGRESS', label: 'In Progress' },
+  { value: 'WORKSHOP', label: 'Workshop' },
   { value: 'COMPLETED', label: 'Completed' },
 ];
 
 export const STATUS_LABEL: Record<string, string> = {
   PENDING: 'Pending',
   IN_PROGRESS: 'In Progress',
+  WORKSHOP: 'Workshop',
   COMPLETED: 'Completed',
   CANCELLED: 'Cancelled',
 };
@@ -39,14 +41,16 @@ export const STATUS_LABEL: Record<string, string> = {
 export const STATUS_BADGE: Record<string, string> = {
   PENDING: 'bg-neutral-100 text-neutral-600',
   IN_PROGRESS: 'bg-amber-100 text-amber-700',
+  WORKSHOP: 'bg-sky-100 text-sky-700',
   COMPLETED: 'bg-emerald-100 text-emerald-700',
   CANCELLED: 'bg-red-100 text-red-700',
 };
 
 /** Map legacy command-center status keys to semantic StatusBadge tones. */
-export const STATUS_TONE: Record<string, 'neutral' | 'warning' | 'success' | 'danger'> = {
+export const STATUS_TONE: Record<string, 'neutral' | 'warning' | 'success' | 'danger' | 'info'> = {
   PENDING: 'neutral',
   IN_PROGRESS: 'warning',
+  WORKSHOP: 'info',
   COMPLETED: 'success',
   CANCELLED: 'danger',
 };

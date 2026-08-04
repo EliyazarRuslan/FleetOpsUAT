@@ -29,9 +29,6 @@ interface JobSectionProps {
   onRemoveJobTypeRow: (index: number) => void;
   jobTypeOptionsFor: (index: number) => SelectOption[];
   canAddJobType: boolean;
-  /** Per-CCR job number (e.g. CRSVC00037-01) — shown instead of the shared
-   *  detail number; display only, form state keeps the shared value. */
-  displayDetailNo?: string | null;
 }
 
 export default function JobSection({
@@ -50,7 +47,6 @@ export default function JobSection({
   onRemoveJobTypeRow,
   jobTypeOptionsFor,
   canAddJobType,
-  displayDetailNo,
 }: JobSectionProps) {
   return (
     <>
@@ -94,15 +90,6 @@ export default function JobSection({
       )}
       <CollapsibleSection title="Job">
       <div className="flex flex-col gap-4">
-        <Input
-          label="Detail No."
-          inputSize="lg"
-          value={displayDetailNo ?? form.detailNo}
-          onChange={(e) => set('detailNo', e.target.value)}
-          readOnly
-          placeholder="CRSVC00019"
-        />
-
         {workshopPairs.length > 0 ? (
           <WorkshopScopeRows pairs={workshopPairs} />
         ) : (
@@ -117,27 +104,16 @@ export default function JobSection({
           />
         )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <Input
-            label="Job PIC"
-            inputSize="lg"
-            value={form.jobPic}
-            onChange={(e) => set('jobPic', e.target.value)}
-            readOnly={locked}
-            placeholder="Person in charge"
-            error={fieldErrors.jobPic}
-            required
-          />
-
-          <Input
-            label="Reference"
-            inputSize="lg"
-            value={form.reference}
-            onChange={(e) => set('reference', e.target.value)}
-            readOnly={locked}
-            placeholder="e.g. WO-12345"
-          />
-        </div>
+        <Input
+          label="Job PIC"
+          inputSize="lg"
+          value={form.jobPic}
+          onChange={(e) => set('jobPic', e.target.value)}
+          readOnly={locked}
+          placeholder="Person in charge"
+          error={fieldErrors.jobPic}
+          required
+        />
       </div>
       </CollapsibleSection>
     </>

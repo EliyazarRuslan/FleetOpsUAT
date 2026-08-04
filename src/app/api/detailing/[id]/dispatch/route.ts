@@ -98,8 +98,10 @@ export async function POST(
     }
 
     // Flip the detailing job to IN_PROGRESS so the planner row badge updates.
-    // Only transition out of PENDING / NULL — never downgrade a COMPLETED job
-    // (already blocked above) and never overwrite manual operator statuses.
+    // Only transition out of PENDING / WORKSHOP / NULL — never downgrade a
+    // COMPLETED job (already blocked above) and never overwrite manual
+    // operator statuses. WORKSHOP counts as re-dispatchable: the vehicle is
+    // waiting at the workshop for its next visit.
     const writePool = await getPool();
     await writePool
       .request()
@@ -107,7 +109,7 @@ export async function POST(
       .query(`
         UPDATE fc_detailing_jobs
         SET status = 'IN_PROGRESS', updated_at = GETDATE()
-        WHERE id = @id AND (status IS NULL OR status = 'PENDING')
+        WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'WORKSHOP'))
       `);
 
     // Upsert dispatch — re-dispatching the same job to the same driver resets

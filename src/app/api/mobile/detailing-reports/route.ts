@@ -458,7 +458,7 @@ export async function POST(request: NextRequest) {
                 task_status = 'DONE',
                 completed_by = @completed_by,
                 updated_at = GETDATE()
-            WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS'))
+            WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS', 'WORKSHOP'))
           `);
 
       if (pairs.length === 0 || myPairs.length === 0) {
@@ -490,8 +490,18 @@ export async function POST(request: NextRequest) {
           // This CCR was the last one outstanding — complete the whole job.
           await runFullCompletion();
         } else {
-          // Others still working — job stays open (IN_PROGRESS unchanged).
+          // Others still working — job stays open at WORKSHOP: this CCR's
+          // visit is done and the vehicle waits for the next scope. Guarded
+          // so a manual/terminal status is never overwritten.
           jobCompleted = false;
+          await pool
+            .request()
+            .input('id', sql.NVarChar(100), data.detailingJobId)
+            .query(`
+              UPDATE fc_detailing_jobs
+              SET status = 'WORKSHOP', updated_at = GETDATE()
+              WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS'))
+            `);
         }
       }
 

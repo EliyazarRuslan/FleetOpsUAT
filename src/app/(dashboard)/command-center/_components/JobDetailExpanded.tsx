@@ -264,8 +264,6 @@ export default function JobDetailExpanded({
                 creator (or the vehicle's Fleet CCE) and editable here: the
                 slot row shows it read-only, so this is its only edit surface. */}
             <FieldRow label="Job PIC"><EditCell value={s(j.jobPic)} jobId={j.id} field="jobPic" variant="box" disabled={!canEdit('jobPic')} onSave={handleSave} /></FieldRow>
-            <FieldRow label="Job Type"><EditCell value={s(j.jobType)} jobId={j.id} field="jobType" variant="box" disabled={!canEdit('jobType')} onSave={handleSave} /></FieldRow>
-            <FieldRow label="Pitstop Order ID"><EditCell value={s(j.pitstopOrderId)} jobId={j.id} field="pitstopOrderId" variant="box" disabled={!canEdit('pitstopOrderId')} onSave={handleSave} /></FieldRow>
             {/* Company lives here rather than on the row — slot rows are
                 read-only, so the expanded panel is the only inline surface. */}
             <FieldRow label="Company"><EditCell value={s(j.company)} jobId={j.id} field="company" variant="box" disabled={!canEdit('company')} onSave={handleSave} /></FieldRow>
@@ -391,18 +389,6 @@ export default function JobDetailExpanded({
             <FieldRow label="Repl. Location"><span className="text-xs text-neutral-700">{s(j.rplVehLocation) || <span className="text-neutral-300">-</span>}</span></FieldRow>
             <FieldRow label="User Email"><EditCell value={s(j.userEmail)} jobId={j.id} field="userEmail" variant="box" disabled={!canEdit('userEmail')} onSave={handleSave} /></FieldRow>
             <FieldRow label="Detail ID"><EditCell value={s(j.detailId)} jobId={j.id} field="detailId" variant="box" disabled={!canEdit('detailId')} onSave={handleSave} /></FieldRow>
-            <div className="col-span-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Detail Link</span>
-              <div className="mt-0.5">
-                {/^https?:\/\//i.test(s(j.detailLink)) ? (
-                  <a href={s(j.detailLink)} target="_blank" rel="noopener noreferrer" className="text-xs text-sky-600 underline hover:text-sky-800 break-all">{s(j.detailLink)}</a>
-                ) : s(j.detailLink) ? (
-                  <span className="text-xs text-neutral-700 break-all">{s(j.detailLink)}</span>
-                ) : (
-                  <span className="text-xs text-neutral-300">-</span>
-                )}
-              </div>
-            </div>
             <div className="col-span-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Remarks</span>
               <div className="mt-0.5"><EditArea value={s(j.remarks)} jobId={j.id} field="remarks" variant="box" disabled={!canEdit('remarks')} onSave={handleSave} /></div>

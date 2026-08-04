@@ -29,9 +29,10 @@ export type SortColumn =
 const STATUS_RANK: Record<string, number> = {
   PENDING: 1,
   IN_PROGRESS: 2,
-  READY_RETURN: 3,
-  COMPLETED: 4,
-  CANCELLED: 5,
+  WORKSHOP: 3,
+  READY_RETURN: 4,
+  COMPLETED: 5,
+  CANCELLED: 6,
 };
 
 const firstPair = (job: DetailingJob, key: 'scope' | 'workshop' | 'ccr'): string => {
