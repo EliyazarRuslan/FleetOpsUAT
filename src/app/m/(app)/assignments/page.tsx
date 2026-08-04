@@ -1,16 +1,25 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import AssignmentCard from '@/components/mobile/AssignmentCard';
+import CompletedFilterBar from '@/components/mobile/CompletedFilterBar';
 import MyStatsBar from '@/components/mobile/MyStatsBar';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
+import {
+  EMPTY_COMPLETED_FILTER,
+  dayLabel,
+  filterCompleted,
+  groupByDay,
+  hasActiveFilter,
+  type CompletedFilter,
+} from '@/lib/mobile/completedFilter';
 import { cn } from '@/lib/utils';
 import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
 
@@ -37,6 +46,8 @@ export default function AssignmentsPage() {
   const router = useRouter();
   const { logout } = useMobileAuth();
   const [tab, setTab] = useState<AssignmentTab>('active');
+  // Completed-tab filters — search + native calendar day/month pickers.
+  const [filter, setFilter] = useState<CompletedFilter>(EMPTY_COMPLETED_FILTER);
 
   const {
     data: assignments,
@@ -63,6 +74,15 @@ export default function AssignmentsPage() {
   });
 
   const handleRefresh = useCallback(() => { void refetch(); }, [refetch]);
+
+  // Completed tab: apply filters, then bucket into per-day groups with a
+  // sticky date header — the flat 20-card list was unscannable.
+  const completedGroups = useMemo(() => {
+    if (tab !== 'completed' || !assignments) return [];
+    return groupByDay(filterCompleted(assignments, filter));
+  }, [tab, assignments, filter]);
+  const shownCount = completedGroups.reduce((n, g) => n + g.cards.length, 0);
+  const filtersActive = hasActiveFilter(filter);
 
   const handleLogout = useCallback(() => {
     logout();
@@ -147,6 +167,16 @@ export default function AssignmentsPage() {
         </div>
       </div>
 
+      {/* ── Completed filters — search + calendar day/month ───────────── */}
+      {tab === 'completed' && !isLoading && !isError && (assignments?.length ?? 0) > 0 && (
+        <CompletedFilterBar
+          filter={filter}
+          onChange={setFilter}
+          shown={shownCount}
+          total={assignments?.length ?? 0}
+        />
+      )}
+
       {/* ── Body ─────────────────────────────────────────────────────── */}
       <div className="flex flex-1 flex-col overflow-y-auto">
         {isLoading ? (
@@ -182,12 +212,48 @@ export default function AssignmentsPage() {
               }
             />
           </div>
+        ) : tab === 'completed' ? (
+          shownCount === 0 && filtersActive ? (
+            <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
+              <EmptyState
+                title="No jobs match"
+                description="No completed jobs match your search or date filter."
+                action={
+                  <Button variant="command" size="sm" onClick={() => setFilter(EMPTY_COMPLETED_FILTER)}>
+                    Clear filters
+                  </Button>
+                }
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4 px-4 py-3">
+              {completedGroups.map((g) => (
+                <section key={g.day || 'undated'} aria-label={dayLabel(g.day)}>
+                  <div className="mb-2 flex items-baseline justify-between">
+                    <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-neutral-500">
+                      {dayLabel(g.day)}
+                    </h2>
+                    <span className="rounded-full bg-[var(--color-warm-border)]/60 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-neutral-600">
+                      {g.cards.length}
+                    </span>
+                  </div>
+                  <ul className="flex flex-col gap-3">
+                    {g.cards.map((a) => (
+                      // One card PER VISIT of the same job — suffix the visit
+                      // number so clone keys stay unique.
+                      <li key={a.type === 'DETAILING' ? `${a.id}-${a.assignedPairSeq ?? 0}` : a.id}>
+                        <AssignmentCard assignment={a} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )
         ) : (
           <ul className="flex flex-col gap-3 px-4 py-3">
             {assignments.map((a) => (
-              // Completed tab returns one card PER VISIT of the same job —
-              // suffix the visit number so clone keys stay unique.
-              <li key={a.type === 'DETAILING' ? `${a.id}-${a.assignedPairSeq ?? 0}` : a.id}>
+              <li key={a.id}>
                 <AssignmentCard assignment={a} />
               </li>
             ))}
