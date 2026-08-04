@@ -4,11 +4,12 @@
  * NeedsYouStrip — compressed actionable line surfacing jobs that need a
  * human decision right now.
  *
- * Counts three categories:
- *   - Jobs without PIC
- *   - Jobs without pickUpBy assigned (in timed slots only)
- *   - Jobs with status IN_PROGRESS but no replacement vehicle, for
- *     breakdown/replacement-scope work
+ * Counts three categories (settled jobs — COMPLETED / CANCELLED /
+ * READY_RETURN — are skipped):
+ *   - Jobs without CCE (jobPic)
+ *   - Jobs whose replacement vehicle is still pending (decision NEEDED, or
+ *     undecided breakdown/replacement work)
+ *   - Jobs carried forward from a previous day
  *
  * Clicking a chip calls onFilter with the category key. The page can
  * implement filtering by narrowing the slots view.
@@ -28,7 +29,7 @@ export default function NeedsYouStrip({
   activeFilter?: NeedsYouCategory | null;
   onFilter?: (cat: NeedsYouCategory | null) => void;
 }) {
-  const { noPic, noPickup, noReplacement, carried, total } = computeNeedsYou(slots);
+  const { noPic, noReplacement, carried, total } = computeNeedsYou(slots);
 
   if (total === 0) return null;
 
@@ -70,7 +71,6 @@ export default function NeedsYouStrip({
       </span>
 
       {chip('no-pic', noPic, noPic === 1 ? 'job without CCE' : 'jobs without CCE')}
-      {chip('no-pickup', noPickup, noPickup === 1 ? 'pickup unassigned' : 'pickups unassigned')}
       {chip(
         'no-replacement',
         noReplacement,
