@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
+import MobileBackButton from '@/components/mobile/MobileBackButton';
 import Spinner from '@/components/ui/spinner';
 import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload';
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
@@ -65,7 +66,7 @@ function hydrateDraft(draft: Record<string, unknown> | null | undefined): Partia
     const v = draft[key];
     if (typeof v === 'string') (out as Record<string, unknown>)[key] = v;
   }
-  const boolKeys: (keyof FormState)[] = ['claim12', 'claim25', 'claim40'];
+  const boolKeys: (keyof FormState)[] = ['claim12', 'claim25', 'claim32', 'claim40'];
   for (const key of boolKeys) {
     const v = draft[key];
     if (typeof v === 'boolean') (out as Record<string, unknown>)[key] = v;
@@ -147,6 +148,7 @@ const EMPTY_FORM: FormState = {
   numberOfDetail: '1',
   claim12: false,
   claim25: false,
+  claim32: false,
   claim40: false,
   totalTripAllowance: String(PER_DETAIL_ALLOWANCE),
   expenses: [],
@@ -401,7 +403,7 @@ export default function DetailingFormPage() {
       // Total Trip Allowance is DERIVED, never typed: any checked major-job
       // claim replaces the per-detail default outright (business rule
       // 2026-07-30). Recompute whenever an input it depends on changes.
-      if (key === 'claim12' || key === 'claim25' || key === 'claim40' || key === 'numberOfDetail') {
+      if (key === 'claim12' || key === 'claim25' || key === 'claim32' || key === 'claim40' || key === 'numberOfDetail') {
         next.totalTripAllowance = deriveTripAllowance(next);
       }
       return next;
@@ -869,6 +871,7 @@ export default function DetailingFormPage() {
       const claimParts: string[] = [];
       if (form.claim12) claimParts.push('12');
       if (form.claim25) claimParts.push('25');
+      if (form.claim32) claimParts.push('32');
       if (form.claim40) claimParts.push('40');
       const majorJobClaim = claimParts.length > 0 ? claimParts.join(',') : undefined;
 
@@ -964,32 +967,20 @@ export default function DetailingFormPage() {
 
   // ── Back button ───────────────────────────────────────────────────────────
 
-  const backButton = (
-    <button
-      type="button"
-      onClick={() => router.back()}
-      aria-label="Go back"
-      className="flex size-10 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-dark)]"
-    >
-      <svg
-        className="size-5"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        strokeWidth={2}
-        aria-hidden
-      >
-        <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-      </svg>
-    </button>
-  );
+  const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
+
+  // Recovery/Breakdown jobs (CRSR refs, planner BREAKDOWN slot) share this form
+  // but present as the Recoveries Form — same fields, different banner.
+  const isRecoveryJob =
+    form.timeSlot === 'BREAKDOWN' || form.detailNo.toUpperCase().startsWith('CRSR');
+  const formTitle = isRecoveryJob ? 'Recoveries Form' : 'Detailing Form';
 
   // ── Loading skeleton ──────────────────────────────────────────────────────
 
   if (prefillLoading) {
     return (
       <div className="flex flex-1 flex-col">
-        <MobileHeader title="Detailing Form" leading={backButton} />
+        <MobileHeader title={formTitle} leading={backButton} />
         <div className="flex flex-1 items-center justify-center py-20">
           <Spinner size="lg" />
         </div>
@@ -1002,7 +993,7 @@ export default function DetailingFormPage() {
   return (
     <div className="flex flex-1 flex-col">
       <MobileHeader
-        title="Detailing Form"
+        title={formTitle}
         subtitle={form.vehicleNumber || undefined}
         leading={backButton}
       />
@@ -1025,7 +1016,7 @@ export default function DetailingFormPage() {
           {scopeSubmitted && (
             <div
               role="status"
-              className="mb-4 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm font-medium text-[#15803D]"
+              className="chip-success mb-4 rounded-lg px-4 py-3 text-sm font-medium"
             >
               Your job scope is completed. The job stays open for the other assigned CCRs.
             </div>
@@ -1082,7 +1073,7 @@ export default function DetailingFormPage() {
 
           <ScheduleSection form={form} set={set} locked={fieldsLocked} />
 
-          <ClaimAllowanceSection form={form} set={set} locked={fieldsLocked} />
+          <ClaimAllowanceSection form={form} set={set} locked={fieldsLocked} showSrtTier={isRecoveryJob} />
 
           <VehicleExpensesSection
             rows={form.expenses}

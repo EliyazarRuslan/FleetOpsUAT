@@ -110,7 +110,7 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       onClick={onClose}
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires success/error toasts on upload and delete that a top-layer native <dialog> would occlude; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
       role="dialog"
@@ -118,7 +118,7 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
       aria-label={`Documents for ${inspection.vehicleNumber}`}
     >
       <div
-        className="card w-full max-w-lg p-0 max-h-[85vh] overflow-hidden flex flex-col"
+        className="card w-full max-w-lg p-0 max-h-[85vh] overflow-hidden flex flex-col animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between border-b border-neutral-100 px-5 py-4">

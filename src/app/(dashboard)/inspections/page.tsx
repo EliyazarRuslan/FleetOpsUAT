@@ -1,12 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Column } from '@/components/ui/data-table';
-import ResponsiveTable from '@/components/ui/responsive-table';
+import ResponsiveTable, {
+  type ResponsiveColumn,
+  type SortState,
+} from '@/components/ui/ResponsiveTable';
 import FAB from '@/components/ui/fab';
-import Badge from '@/components/ui/badge';
+import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
@@ -15,6 +17,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import ExportButton from '@/components/ui/ExportButton';
 import PageHeader from '@/components/ui/PageHeader';
 import { formatDate } from '@/lib/utils';
+import { statusLabel, statusTone, typeLabel, typeTone } from './_lib/badges';
 
 interface Inspection {
   [key: string]: unknown;
@@ -55,36 +58,6 @@ const statusOptions = [
   { label: 'Approved', value: 'approved' },
 ];
 
-const typeBadgeVariant: Record<string, 'info' | 'success' | 'default'> = {
-  pre_rental: 'info',
-  post_return: 'success',
-  ad_hoc: 'default',
-};
-
-const statusBadgeVariant: Record<string, 'default' | 'warning' | 'info' | 'success' | 'destructive'> = {
-  draft: 'default',
-  in_progress: 'warning',
-  submitted: 'info',
-  reviewed: 'info',
-  approved: 'success',
-  disputed: 'destructive',
-};
-
-const typeLabels: Record<string, string> = {
-  pre_rental: 'Pre-Rental',
-  post_return: 'Post-Return',
-  ad_hoc: 'Ad-Hoc',
-};
-
-const statusLabels: Record<string, string> = {
-  draft: 'Draft',
-  in_progress: 'In Progress',
-  submitted: 'Submitted',
-  reviewed: 'Reviewed',
-  approved: 'Approved',
-  disputed: 'Disputed',
-};
-
 interface InspectionsResponse {
   success: boolean;
   data: {
@@ -97,7 +70,7 @@ interface InspectionsResponse {
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- filter draft/applied pairs are independent (draft updates per keystroke, applied on submit); reducer would couple unrelated update timing
 export default function InspectionsPage() {
   const router = useRouter();
-  // TODO: refactor to useReducer (8 useState — filter draft/applied pairs are related)
+  // TODO: refactor to useReducer (9 useState — filter draft/applied pairs are related)
   const [showCreate, setShowCreate] = useState(false);
 
   // Filters — draft values are what the user is typing; applied values drive the query.
@@ -108,6 +81,8 @@ export default function InspectionsPage() {
   const [appliedType, setAppliedType] = useState('');
   const [appliedStatus, setAppliedStatus] = useState('');
   const [page, setPage] = useState(1);
+  // Column sort applies to the fetched page only — the API returns its own order.
+  const [sort, setSort] = useState<SortState | null>(null);
 
   const hasActiveFilters = Boolean(appliedSearch || appliedType || appliedStatus);
 
@@ -134,8 +109,26 @@ export default function InspectionsPage() {
     refetchInterval: 10_000,
   });
 
-  const inspections = data?.data.inspections ?? [];
+  const inspections = useMemo(() => data?.data.inspections ?? [], [data]);
   const pagination = data?.data.pagination ?? { page: 1, pageSize: 20, total: 0, totalPages: 0 };
+
+  const rows = useMemo(() => {
+    if (!sort) return inspections;
+    const { key, direction } = sort;
+    return inspections.toSorted((a, b) => {
+      const av = a[key];
+      const bv = b[key];
+      if (av == null && bv == null) return 0;
+      if (av == null) return direction === 'asc' ? 1 : -1;
+      if (bv == null) return direction === 'asc' ? -1 : 1;
+      if (typeof av === 'number' && typeof bv === 'number') {
+        return direction === 'asc' ? av - bv : bv - av;
+      }
+      return direction === 'asc'
+        ? String(av).localeCompare(String(bv))
+        : String(bv).localeCompare(String(av));
+    });
+  }, [inspections, sort]);
 
   const handleSearch = () => {
     setAppliedSearch(search);
@@ -158,62 +151,62 @@ export default function InspectionsPage() {
     if (e.key === 'Enter') handleSearch();
   };
 
-  const columns: Column<Inspection>[] = [
+  const columns: ResponsiveColumn<Inspection>[] = [
     {
       key: 'id',
       header: 'ID',
       sortable: true,
-      render: (row) => <span className="font-bold text-primary text-sm">#{row.id}</span>,
+      cell: (row) => <span className="font-bold text-primary text-sm">#{row.id}</span>,
     },
     {
       key: 'vehicle_assetnum',
       header: 'Vehicle',
       sortable: true,
-      render: (row) => <span className="font-bold text-sm">{row.vehicle_assetnum}</span>,
+      cell: (row) => <span className="font-bold text-sm">{row.vehicle_assetnum}</span>,
     },
     {
       key: 'vehicle_regno',
       header: 'Reg No',
-      render: (row) => <span className="text-sm font-medium">{row.vehicle_regno || '-'}</span>,
+      cell: (row) => <span className="text-sm font-medium">{row.vehicle_regno || '-'}</span>,
     },
     {
       key: 'inspection_type',
       header: 'Type',
-      render: (row) => (
-        <Badge variant={typeBadgeVariant[row.inspection_type] || 'default'}>
-          {typeLabels[row.inspection_type] || row.inspection_type}
-        </Badge>
+      cell: (row) => (
+        <StatusBadge tone={typeTone(row.inspection_type)} size="sm">
+          {typeLabel(row.inspection_type)}
+        </StatusBadge>
       ),
     },
     {
       key: 'status',
       header: 'Status',
-      render: (row) => (
-        <Badge variant={statusBadgeVariant[row.status] || 'default'}>
-          {statusLabels[row.status] || row.status}
-        </Badge>
+      cell: (row) => (
+        <StatusBadge tone={statusTone(row.status)} size="sm">
+          {statusLabel(row.status)}
+        </StatusBadge>
       ),
     },
     {
       key: 'inspector_name',
       header: 'Inspector',
-      render: (row) => <span className="text-sm font-medium">{row.inspector_name || '-'}</span>,
+      cell: (row) => <span className="text-sm font-medium">{row.inspector_name || '-'}</span>,
     },
     {
       key: 'inspection_date',
       header: 'Date',
       sortable: true,
-      render: (row) => <span className="text-sm font-medium">{formatDate(row.inspection_date)}</span>,
+      cell: (row) => <span className="text-sm font-medium">{formatDate(row.inspection_date)}</span>,
     },
     {
       key: 'mileage_reading',
       header: 'Mileage',
-      render: (row) => <span className="text-sm font-medium">{row.mileage_reading != null ? row.mileage_reading.toLocaleString() : '-'}</span>,
+      cell: (row) => <span className="text-sm font-medium">{row.mileage_reading != null ? row.mileage_reading.toLocaleString() : '-'}</span>,
     },
     {
       key: 'damage_count',
       header: 'Damages',
-      render: (row) => (
+      cell: (row) => (
         <span className={row.damage_count > 0 ? 'text-red-600 font-bold text-sm' : 'text-sm font-medium'}>
           {row.damage_count}
         </span>
@@ -222,7 +215,7 @@ export default function InspectionsPage() {
     {
       key: 'photo_count',
       header: 'Photos',
-      render: (row) => <span className="text-sm font-medium">{row.photo_count}</span>,
+      cell: (row) => <span className="text-sm font-medium">{row.photo_count}</span>,
     },
   ];
 
@@ -288,43 +281,71 @@ export default function InspectionsPage() {
           }
         />
       ) : (
-        <div className="crm-list-table">
-        <ResponsiveTable<Inspection>
-          columns={columns}
-          data={inspections}
-          loading={isLoading}
-          emptyMessage="No inspections found."
-          pagination={{
-            page: pagination.page,
-            pageSize: pagination.pageSize,
-            total: pagination.total,
-            onPageChange: (p) => setPage(p),
-          }}
-          onRowClick={(row) => router.push(`/inspections/${row.id}`)}
-          mobileCard={(row) => (
-            <div className="rounded-2xl">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-bold text-primary text-sm">#{row.id}</p>
-                  <p className="text-xs font-medium text-neutral-500 mt-0.5">{row.vehicle_regno || row.vehicle_assetnum}</p>
+        <>
+          <ResponsiveTable<Inspection>
+            columns={columns}
+            data={rows}
+            rowKey={(row) => String(row.id)}
+            loading={isLoading}
+            emptyTitle="No inspections found."
+            sort={sort}
+            onSortChange={setSort}
+            onRowClick={(row) => router.push(`/inspections/${row.id}`)}
+            mobileCard={(row) => (
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-primary text-sm">#{row.id}</p>
+                    <p className="text-xs font-medium text-neutral-500 mt-0.5">{row.vehicle_regno || row.vehicle_assetnum}</p>
+                  </div>
+                  <StatusBadge tone={statusTone(row.status)} size="sm">
+                    {statusLabel(row.status)}
+                  </StatusBadge>
                 </div>
-                <Badge variant={statusBadgeVariant[row.status] || 'default'}>
-                  {statusLabels[row.status] || row.status}
-                </Badge>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <StatusBadge tone={typeTone(row.inspection_type)} size="sm">
+                    {typeLabel(row.inspection_type)}
+                  </StatusBadge>
+                  <span className="text-xs font-medium text-neutral-500">{formatDate(row.inspection_date)}</span>
+                </div>
+                {row.inspector_name && (
+                  <p className="text-xs font-bold text-neutral-400 mt-1">Inspector: {row.inspector_name}</p>
+                )}
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Badge variant={typeBadgeVariant[row.inspection_type] || 'default'}>
-                  {typeLabels[row.inspection_type] || row.inspection_type}
-                </Badge>
-                <span className="text-xs font-medium text-neutral-500">{formatDate(row.inspection_date)}</span>
+            )}
+          />
+
+          {pagination.total > 0 && (
+            <div className="flex items-center justify-between px-1">
+              <p className="text-xs text-neutral-500">
+                {(pagination.page - 1) * pagination.pageSize + 1}–
+                {Math.min(pagination.page * pagination.pageSize, pagination.total)} of{' '}
+                {pagination.total.toLocaleString()}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="compact"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={pagination.page <= 1}
+                >
+                  Prev
+                </Button>
+                <span className="text-xs text-neutral-500">
+                  {pagination.page}/{Math.max(1, pagination.totalPages)}
+                </span>
+                <Button
+                  variant="outline"
+                  size="compact"
+                  onClick={() => setPage((p) => p + 1)}
+                  disabled={pagination.page >= pagination.totalPages}
+                >
+                  Next
+                </Button>
               </div>
-              {row.inspector_name && (
-                <p className="text-xs font-bold text-neutral-400 mt-1">Inspector: {row.inspector_name}</p>
-              )}
             </div>
           )}
-        />
-        </div>
+        </>
       )}
 
       {/* FAB for mobile */}

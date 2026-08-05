@@ -6,7 +6,9 @@ import { getUserFromRequest } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
 import { getDb } from '@/server/db';
 import { isOpenRentalDetailingJob } from '@/lib/openRental';
+import { nextJobRef, type JobRefPrefix } from '@/server/detailing/jobRef';
 import { needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
+import { breakdownCaseAwaitsReplacement } from '@/server/replacements/breakdownGate';
 import type { Role } from '@/types/auth';
 
 const ALLOWED_ROLES: Role[] = [
@@ -76,9 +78,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const pool = await getPool();
 
-    // Validate job existence + pick the right sequence for the job ref.
-    let seqSql: string;
-    let prefix: string;
+    // Validate job existence + pick the right prefix for the job ref.
+    let prefix: JobRefPrefix;
+    // A job that already carries an identity (e.g. a Recovery job minted CRSR
+    // at creation) keeps it — minting here would give it a second number.
+    let existingRef: string | null = null;
     let isOpenRental = false;
     if (jobType === 'DETAILING') {
       const jobResult = await pool
@@ -91,8 +95,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           time_slot: string | null;
           replacement_decision: string | null;
           replacement_vehicle: string | null;
+          detail_id: string | null;
         }>(
-          `SELECT TOP 1 id, job_type, job_scope, time_slot, replacement_decision, replacement_vehicle
+          `SELECT TOP 1 id, job_type, job_scope, time_slot, replacement_decision, replacement_vehicle, detail_id
            FROM fc_detailing_jobs WHERE id = @id`,
         );
       if (jobResult.recordset.length === 0) {
@@ -115,17 +120,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         jobScope: jobRow.job_scope,
         timeSlot: jobRow.time_slot,
       });
-      if (isOpenRental) {
-        await pool.request().query(`
-          IF NOT EXISTS (SELECT 1 FROM sys.sequences WHERE name = 'seq_crrtl_job_ref')
-            CREATE SEQUENCE seq_crrtl_job_ref AS INT START WITH 1 INCREMENT BY 1;
-        `);
-        seqSql = 'SELECT NEXT VALUE FOR seq_crrtl_job_ref AS next';
-        prefix = 'CRRTL';
-      } else {
-        seqSql = 'SELECT NEXT VALUE FOR seq_crsvc_job_ref AS next';
-        prefix = 'CRSVC';
-      }
+      prefix = isOpenRental ? 'CRRTL' : 'CRSVC';
+      // detail_id is NVARCHAR(100) but job_ref below is VARCHAR(20) — an
+      // over-long legacy value would bind truncated, so mint instead.
+      const currentRef = (jobRow.detail_id ?? '').trim();
+      if (currentRef && currentRef.length <= 20) existingRef = currentRef;
     } else {
       // BREAKDOWN — validate via Prisma.
       const db = getDb();
@@ -139,7 +138,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           { status: 404 },
         );
       }
-      seqSql = 'SELECT NEXT VALUE FOR seq_crbd_job_ref AS next';
+      // Same rule as the DETAILING branch above: minting a link IS assigning
+      // the CCR/SRT, and a case still waiting on its replacement plate (via
+      // its source detailing job) cannot hand off yet.
+      if (await breakdownCaseAwaitsReplacement(jobId)) {
+        return NextResponse.json(
+          { success: false, error: REPLACEMENT_REQUIRED_ERROR },
+          { status: 409 },
+        );
+      }
       prefix = 'CRBD';
     }
 
@@ -148,9 +155,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // without a PIN. Legacy rows with a pin_hash are unaffected.
     const pinHash = suppliedPin ? await bcrypt.hash(suppliedPin, 10) : null;
 
-    const seqResult = await pool.request().query<{ next: number }>(seqSql);
-    const seqNum = seqResult.recordset[0]?.next ?? 1;
-    const jobRef = `${prefix}${String(seqNum).padStart(5, '0')}`;
+    const jobRef = existingRef ?? (await nextJobRef(prefix));
 
     await pool
       .request()

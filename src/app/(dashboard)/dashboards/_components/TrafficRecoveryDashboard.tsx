@@ -15,57 +15,12 @@ import ExportButton from '@/components/ui/ExportButton';
 import Spinner from '@/components/ui/spinner';
 import { formatCurrency } from '@/lib/utils';
 import { useDashboardFilters } from '../_components/FilterContext';
+import Panel from './Panel';
+import SectionHeader from './SectionHeader';
 import type {
   ApiResponse,
   TrafficRecoveryPayload,
 } from '@/server/dashboards/types';
-
-// ── Section header — eyebrow + title for editorial hierarchy ──────────────
-// Mirrors FleetDashboard's SectionHeader so the dashboards share one rhythm.
-function SectionHeader({
-  eyebrow,
-  title,
-  action,
-}: {
-  eyebrow: string;
-  title: string;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-end justify-between gap-3">
-      <div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-600">
-          {eyebrow}
-        </p>
-        <h2 className="mt-0.5 text-lg font-bold text-charcoal">{title}</h2>
-      </div>
-      {action}
-    </div>
-  );
-}
-
-// ── Panel — bordered white surface with optional caption ──────────────────
-function Panel({
-  title,
-  hint,
-  className,
-  children,
-}: {
-  title: string;
-  hint?: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className={`rounded-xl border border-neutral-200 bg-white p-4 ${className ?? ''}`}>
-      <p className="mb-3 text-xs font-semibold text-charcoal">
-        {title}
-        {hint && <span className="ml-1.5 font-normal text-neutral-400">· {hint}</span>}
-      </p>
-      {children}
-    </section>
-  );
-}
 
 const EXPORT_ITEMS = [
   { type: 'traffic-productivity', label: 'driver productivity' },
@@ -183,7 +138,7 @@ export default function TrafficRecoveryDashboard() {
   const totalEarned = drivers.reduce((s, d) => s + d.earned, 0);
 
   return (
-    <div className="space-y-8 bg-[var(--color-muted-bg,#fafaf9)] p-4 md:p-6">
+    <div className="space-y-8 bg-[var(--color-muted-bg)] p-4 md:p-6">
       {/* ── Hero band: top-line traffic & recovery vitals ── */}
       <section className="space-y-3">
         <SectionHeader

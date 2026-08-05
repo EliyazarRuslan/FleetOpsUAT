@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import AttachmentGrid from './AttachmentGrid';
 
 export interface JobExpandData {
@@ -40,6 +41,7 @@ interface Props {
  * job card blown up with read-only field grid. Click outside or Esc to close.
  */
 export default function JobExpandModal({ job, onClose, onEdit }: Props) {
+  useLockBodyScroll();
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -47,20 +49,16 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
   useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
     setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; lazy init would mismatch hydration
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') startClose();
     }
     document.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', onKey);
     };
-    // Mount-only by design: `startClose` is intentionally omitted — re-running
-    // this effect would re-capture body overflow as 'hidden' and break the
-    // restore-on-unmount, and the Esc listener must register exactly once.
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- mount-only by design: re-running would re-capture body overflow as 'hidden' and break restore-on-unmount; the Esc listener must register exactly once
+    // Mount-only by design: `startClose` is intentionally omitted — the Esc
+    // listener must register exactly once.
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- mount-only by design: the Esc listener must register exactly once
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

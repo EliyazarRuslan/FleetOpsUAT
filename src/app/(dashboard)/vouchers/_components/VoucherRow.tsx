@@ -3,6 +3,7 @@
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import { ROW_ACTION_CLASS } from '@/components/billing/rowActionTone';
 import type { Voucher } from './types';
 
 interface RowProps {
@@ -43,7 +44,7 @@ export function VoucherRow({ voucher, busy, canDo = () => true, onSend, onRedeem
   const { canSend, canRedeem, canVoidNow } = actionFlags(voucher.status);
 
   return (
-    <tr className="border-b border-neutral-50 hover:bg-amber-50/30 transition-colors">
+    <tr className="border-b border-neutral-50 transition-colors hover:bg-[var(--color-muted-bg)]">
       <td className="px-4 py-3 font-bold text-primary">{voucher.voucher_ref}</td>
       <td className="px-4 py-3"><StatusBadge status={voucher.type} size="sm" /></td>
       <td className="px-4 py-3"><StatusBadge status={voucher.status} size="sm" /></td>
@@ -76,7 +77,7 @@ export function VoucherRow({ voucher, busy, canDo = () => true, onSend, onRedeem
               onClick={onRedeem}
               disabled={busy || !canDo('redeem')}
               title={canDo('redeem') ? undefined : NOT_PERMITTED_TITLE}
-              className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+              className={ROW_ACTION_CLASS.redeem}
             >
               Redeem
             </Button>
@@ -88,7 +89,7 @@ export function VoucherRow({ voucher, busy, canDo = () => true, onSend, onRedeem
               onClick={onVoid}
               disabled={busy || !canDo('void')}
               title={canDo('void') ? undefined : NOT_PERMITTED_TITLE}
-              className="bg-red-50 text-red-700 hover:bg-red-100"
+              className={ROW_ACTION_CLASS.void}
             >
               Void
             </Button>
@@ -103,7 +104,7 @@ export function VoucherCard({ voucher, busy, canDo = () => true, onSend, onRedee
   const { canSend, canRedeem, canVoidNow } = actionFlags(voucher.status);
 
   return (
-    <div className="bg-white rounded-2xl border border-neutral-200/80 p-4">
+    <div className="card p-4">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="font-bold text-primary text-sm">{voucher.voucher_ref}</p>
@@ -141,7 +142,7 @@ export function VoucherCard({ voucher, busy, canDo = () => true, onSend, onRedee
               onClick={onRedeem}
               disabled={busy || !canDo('redeem')}
               title={canDo('redeem') ? undefined : NOT_PERMITTED_TITLE}
-              className="flex-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+              className={`flex-1 ${ROW_ACTION_CLASS.redeem}`}
             >
               Redeem
             </Button>
@@ -153,7 +154,7 @@ export function VoucherCard({ voucher, busy, canDo = () => true, onSend, onRedee
               onClick={onVoid}
               disabled={busy || !canDo('void')}
               title={canDo('void') ? undefined : NOT_PERMITTED_TITLE}
-              className="flex-1 bg-red-50 text-red-700 hover:bg-red-100"
+              className={`flex-1 ${ROW_ACTION_CLASS.void}`}
             >
               Void
             </Button>

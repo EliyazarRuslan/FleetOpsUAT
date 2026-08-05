@@ -91,7 +91,7 @@ export default function DashboardFilters({ children }: DashboardFiltersProps) {
       <div className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-end sm:gap-4">
         {/* Date range */}
         <div className="flex flex-col gap-1">
-          <label htmlFor="dashboard-from" className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">
+          <label htmlFor="dashboard-from" className="label-section">
             From
           </label>
           <input
@@ -105,7 +105,7 @@ export default function DashboardFilters({ children }: DashboardFiltersProps) {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor="dashboard-to" className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">
+          <label htmlFor="dashboard-to" className="label-section">
             To
           </label>
           <input
@@ -120,7 +120,7 @@ export default function DashboardFilters({ children }: DashboardFiltersProps) {
 
         {/* Period segmented control */}
         <div className="flex flex-col gap-1">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">Period</span>
+          <span className="label-section">Period</span>
           <div
             role="group"
             aria-label="Aggregation period"
@@ -147,7 +147,7 @@ export default function DashboardFilters({ children }: DashboardFiltersProps) {
 
         {/* Optional branch select */}
         <div className="flex flex-col gap-1">
-          <label htmlFor="dashboard-branch" className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">
+          <label htmlFor="dashboard-branch" className="label-section">
             Branch
           </label>
           <div className="relative">

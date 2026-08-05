@@ -3,6 +3,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import SettingsSection from '@/components/settings/SettingsSection';
+import Button from '@/components/ui/Button';
+import StatusBadge from '@/components/ui/StatusBadge';
 
 interface Workshop {
   id: number;
@@ -106,16 +108,19 @@ export default function WorkshopsSection() {
             aria-label="New workshop"
             className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none sm:w-64 rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none"
           />
-          <button
+          <Button
             type="submit"
+            variant="primary"
+            size="sm"
             disabled={addWorkshop.isPending || newLabel.trim().length < 2}
-            className="interactive inline-flex items-center gap-1 rounded-lg bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black disabled:opacity-50"
+            icon={
+              <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+            }
           >
-            <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
             Add
-          </button>
+          </Button>
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -157,9 +162,9 @@ export default function WorkshopsSection() {
               ) : (
                 <>
                   <span className={`min-w-0 flex-1 truncate text-xs font-medium ${w.status === 'INACTIVE' ? 'text-neutral-400 line-through decoration-neutral-300' : 'text-charcoal'}`}>{w.label}</span>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-label ${w.status === 'INACTIVE' ? 'bg-neutral-100 text-neutral-500' : 'bg-emerald-100 text-emerald-700'}`}>
+                  <StatusBadge tone={w.status === 'INACTIVE' ? 'neutral' : 'success'} size="sm" className="shrink-0">
                     {w.status === 'INACTIVE' ? 'Inactive' : 'Active'}
-                  </span>
+                  </StatusBadge>
                   <button
                     type="button"
                     onClick={() => { setEditingId(w.id); setEditLabel(w.label); }}

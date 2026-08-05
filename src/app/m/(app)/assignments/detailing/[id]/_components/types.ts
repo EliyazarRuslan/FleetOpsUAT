@@ -44,6 +44,9 @@ export interface FormState {
   numberOfDetail: string;
   claim12: boolean;
   claim25: boolean;
+  /** SRT-only tier — offered on Recovery/Breakdown (CRSR) jobs, never on
+   *  detailing jobs. */
+  claim32: boolean;
   claim40: boolean;
   totalTripAllowance: string;
   /** Vehicle expenses (Petrol / EV Charging / ERP / Car Park / Car Wash /

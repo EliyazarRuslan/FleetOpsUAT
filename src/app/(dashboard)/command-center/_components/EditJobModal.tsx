@@ -62,7 +62,7 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
   const inputCls = 'h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none';
   const labelCls = 'label-th mb-1 block';
   const textareaCls = 'w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y';
-  const cardCls = 'rounded-2xl border border-[#E8E0D8] bg-white p-5';
+  const cardCls = 'card p-5';
 
   const dirty = FIELDS.some((k) => form[k] !== initial[k]);
 
@@ -129,7 +129,7 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
         </div>
 
         <form id="edit-job-form" onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
-          <div className="max-h-[80dvh] overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 bg-[#FAF8F5]">
+          <div className="max-h-[80dvh] overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 bg-[var(--color-muted-bg)]">
           <div className="flex items-start gap-4">
 
           {/* Contract & Recall — same left rail as Add New Job. */}

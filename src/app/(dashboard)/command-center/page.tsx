@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from '@/components/ui/Toast';
 import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
+import Spinner from '@/components/ui/spinner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import SaveBar from '@/components/ui/SaveBar';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
@@ -360,9 +361,9 @@ function CommandCenterPageInner() {
               className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 pr-9 text-xs focus:border-charcoal focus:outline-none"
             />
             {isLoading && (
-              <output className="absolute inset-y-0 right-2 flex items-center" aria-busy="true" aria-label="Loading">
-                <div className="size-4 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
-              </output>
+              <span className="absolute inset-y-0 right-2 flex items-center">
+                <Spinner size="sm" />
+              </span>
             )}
           </div>
 

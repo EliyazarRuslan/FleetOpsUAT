@@ -115,7 +115,7 @@ export default function ReturnVehiclesSection({
         onClick={() => setCollapsed((c) => !c)}
         aria-expanded={!collapsed}
         aria-controls="return-vehicles-panel"
-        className={`flex w-full items-center justify-between gap-3 rounded-t-md bg-[var(--color-band-bg)] px-4 py-2.5 text-[var(--color-band-fg)] border border-neutral-200 border-b-[3px] border-b-[var(--color-gb-gold)] ${collapsed ? 'rounded-b-md' : ''}`}
+        className={`flex w-full items-center justify-between gap-3 rounded-t-md bg-[var(--color-band-bg)] px-4 py-2.5 text-[var(--color-band-fg)] border border-neutral-200 border-b-[3px] border-b-[var(--color-primary)] ${collapsed ? 'rounded-b-md' : ''}`}
       >
         <div className="flex items-center gap-3">
           <svg className={`size-4 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>

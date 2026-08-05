@@ -94,7 +94,7 @@ export default function SubmitFooter({
   return (
     <div className="sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur">
       {submitError && (
-        <p role="alert" className="mb-2 text-center text-sm font-medium text-red-600">
+        <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
           {submitError}
         </p>
       )}
@@ -108,7 +108,7 @@ export default function SubmitFooter({
           // Amber banner — reopen request awaiting approval (matches the
           // warning Button tokens, kept readable at full opacity).
           <output
-            className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-lg border border-[#FDE68A] bg-[#FFFBEB] text-sm font-semibold uppercase tracking-[0.06em] text-[#92400E]"
+            className="chip-warning flex h-12 min-h-[48px] w-full items-center justify-center rounded-lg text-sm font-semibold uppercase tracking-[0.06em]"
           >
             Pending Approval
           </output>
@@ -127,7 +127,7 @@ export default function SubmitFooter({
       ) : scopeLocked ? (
         // This CCR's visits are all done — nothing left for them to submit.
         // The job itself stays open for the other CCRs, so no Reopen here.
-        <output className="flex min-h-[48px] w-full items-center justify-center rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-center text-sm font-medium text-[#15803D]">
+        <output className="chip-success flex min-h-[48px] w-full items-center justify-center rounded-lg px-3 py-2 text-center text-sm font-medium">
           Your job scope is completed — this form is read-only.
         </output>
       ) : notStarted ? (
@@ -170,7 +170,7 @@ export default function SubmitFooter({
                 loading={collecting}
                 disabled={busy || collected}
                 title={collected ? 'Vehicle collected for this visit' : 'Mark the vehicle as collected'}
-                className="h-auto min-h-[44px] flex-1 whitespace-normal border-sky-200 bg-sky-50 px-2 py-2 text-xs leading-tight text-sky-700"
+                className="chip-info h-auto min-h-[44px] flex-1 whitespace-normal px-2 py-2 text-xs leading-tight"
                 onClick={onCollected}
               >
                 {collecting ? 'Marking…' : collected ? 'Collected ✓' : 'Collected'}
@@ -182,7 +182,7 @@ export default function SubmitFooter({
                 variant="secondary"
                 loading={scopeCompleting}
                 disabled={busy || scopeCompleted}
-                className="h-auto min-h-[44px] flex-1 whitespace-normal border-[#BBF7D0] bg-[#F0FDF4] px-2 py-2 text-xs leading-tight text-[#15803D]"
+                className="chip-success h-auto min-h-[44px] flex-1 whitespace-normal px-2 py-2 text-xs leading-tight"
                 onClick={onScopeCompleted}
               >
                 {scopeCompleting ? 'Marking…' : scopeCompleted ? 'Completed ✓' : 'Completed Job'}
@@ -201,8 +201,7 @@ export default function SubmitFooter({
                       ? 'Mark the vehicle as returned to the customer'
                       : 'Mark the vehicle collected before returning it'
                 }
-                // Violet mirrors the CCE ScopeProgress "Returned" step.
-                className="h-auto min-h-[44px] flex-1 whitespace-normal border-violet-200 bg-violet-50 px-2 py-2 text-xs leading-tight text-violet-700"
+                className="chip-info h-auto min-h-[44px] flex-1 whitespace-normal px-2 py-2 text-xs leading-tight"
                 onClick={onReturn}
               >
                 {returning ? 'Returning…' : returned ? 'Returned ✓' : 'Return'}
@@ -241,7 +240,7 @@ export default function SubmitFooter({
               loading={collecting}
               disabled={busy || collected}
               title={collected ? 'Vehicle collected for this visit' : 'Mark the vehicle as collected'}
-              className="flex-1 border-sky-200 bg-sky-50 text-sky-700"
+              className="chip-info flex-1"
               onClick={onCollected}
             >
               {collecting ? 'Marking…' : collected ? 'Collected ✓' : 'Collected'}
@@ -254,7 +253,7 @@ export default function SubmitFooter({
               variant="secondary"
               loading={scopeCompleting}
               disabled={busy || scopeCompleted}
-              className="flex-1 border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]"
+              className="chip-success flex-1"
               onClick={onScopeCompleted}
             >
               {scopeCompleting ? 'Marking…' : scopeCompleted ? 'Completed ✓' : 'Completed Job'}

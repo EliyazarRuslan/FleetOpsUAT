@@ -27,9 +27,9 @@ const fmt = (n: number | null): string => (n == null ? '—' : String(n));
 
 function Stat({ label, value, tone }: { label: string; value: string; tone: string }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-[var(--color-warm-border)] bg-[#FDFBF8] px-2 py-2">
+    <div className="card flex flex-1 flex-col items-center justify-center p-3">
       <span className={`text-lg font-bold tabular-nums ${tone}`}>{value}</span>
-      <span className="text-[11px] font-medium uppercase tracking-wide text-neutral-400">{label}</span>
+      <span className="crm-caption">{label}</span>
     </div>
   );
 }

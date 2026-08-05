@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import ClaimRow from '@/components/mobile/ClaimRow';
+import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
@@ -83,23 +84,16 @@ export default function MyClaimsPage() {
         }
         actions={
           <>
-            <Button
-              variant="ghost"
-              size="sm"
+            <MobileHeaderAction
               onClick={handleRefresh}
               disabled={isFetching}
-              aria-label="Refresh claims"
+              label="Refresh claims"
             >
               <RefreshIcon spinning={isFetching && !isLoading} />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleLogout}
-              aria-label="Sign out"
-            >
+            </MobileHeaderAction>
+            <MobileHeaderAction onClick={handleLogout} label="Sign out">
               <LogoutIcon />
-            </Button>
+            </MobileHeaderAction>
           </>
         }
       />

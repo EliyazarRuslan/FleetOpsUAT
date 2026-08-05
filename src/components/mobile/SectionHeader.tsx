@@ -1,3 +1,7 @@
+/**
+ * Static section header for mobile forms — the eyebrow recipe shared with
+ * CollapsibleSection, for sections that never collapse.
+ */
 export default function SectionHeader({ title }: { title: string }) {
   return (
     <div className="mb-3 mt-6 first:mt-0">

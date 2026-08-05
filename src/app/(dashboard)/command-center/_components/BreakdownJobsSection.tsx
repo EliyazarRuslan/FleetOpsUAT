@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
+import Spinner from '@/components/ui/spinner';
 import type { BreakdownRow } from '../_lib/types';
 
 interface BreakdownJobsSectionProps {
@@ -81,7 +82,7 @@ export default function BreakdownJobsSection({ collapsed, onToggle, highlightVeh
         <div id="breakdown-jobs-panel" className="rounded-b-xl border border-t-0 border-neutral-200 bg-white">
           {isLoading ? (
             <div className="flex items-center justify-center py-8">
-              <div className="size-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+              <Spinner size="sm" className="size-5" />
             </div>
           ) : rows.length === 0 ? (
             <div className="px-4 py-6 text-center text-xs text-neutral-400 italic">No open breakdowns</div>

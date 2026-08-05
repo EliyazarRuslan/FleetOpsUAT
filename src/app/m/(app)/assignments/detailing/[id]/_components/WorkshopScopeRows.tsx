@@ -21,8 +21,8 @@ export default function WorkshopScopeRows({ pairs }: WorkshopScopeRowsProps) {
           key={i}
           className={cn(
             'flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2.5',
-            p.unsuccessful && 'border-amber-200 bg-amber-50',
-            !p.unsuccessful && p.completed && 'border-emerald-200 bg-emerald-50',
+            p.unsuccessful && 'border-[color:var(--status-warning-fg)]/30 bg-[var(--status-warning-bg)]',
+            !p.unsuccessful && p.completed && 'border-[color:var(--status-success-fg)]/30 bg-[var(--status-success-bg)]',
             p.mine && !p.unsuccessful && !p.completed && 'border-[var(--color-primary)]/40',
           )}
         >
@@ -35,16 +35,16 @@ export default function WorkshopScopeRows({ pairs }: WorkshopScopeRowsProps) {
             {p.scope || '—'}
           </span>
           {p.mine && (
-            <span className="shrink-0 rounded-md bg-[var(--color-primary)]/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-label text-charcoal">
+            <span className="shrink-0 rounded-md bg-[var(--color-primary)]/20 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-label text-charcoal">
               You
             </span>
           )}
           {p.unsuccessful ? (
-            <span className="shrink-0 text-[9px] font-extrabold uppercase tracking-label text-amber-700">
+            <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-label text-[var(--status-warning-fg)]">
               Failed
             </span>
           ) : p.completed ? (
-            <span className="shrink-0 text-[9px] font-extrabold uppercase tracking-label text-emerald-700">
+            <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-label text-[var(--status-success-fg)]">
               Completed
             </span>
           ) : null}

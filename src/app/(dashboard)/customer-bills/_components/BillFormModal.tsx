@@ -444,7 +444,7 @@ interface ClaimPickerProps {
 
 function ClaimPicker({ loading, error, claims, pickedIds, onPick, onRetry }: ClaimPickerProps) {
   return (
-    <div className="rounded-xl border border-[var(--color-warm-border)] bg-[#FDFBF8] p-3">
+    <div className="rounded-xl border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-3">
       <p className="label-th mb-2">Approved claims</p>
       {loading ? (
         <div className="space-y-2">

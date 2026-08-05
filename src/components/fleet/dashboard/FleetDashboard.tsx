@@ -8,19 +8,21 @@ import {
 } from 'recharts';
 import Spinner from '@/components/ui/spinner';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
+import { CHART, CAT_PALETTE, seriesColor } from '@/components/charts/chart-tokens';
 
+// Fleet statuses that carry a reserved semantic meaning take the shared chart
+// status tokens; the rest draw from CAT_PALETTE so every slice stays
+// distinguishable on the cream surface without inventing new hues.
 const STATUS_COLORS: Record<string, string> = {
-  AVAILABLE: '#22c55e',
-  REPLACEMENT: '#f59e0b',
-  WORKSHOP: '#ef4444',
-  SHORT_TERM: '#3b82f6',
-  PENDING_CLOSE: '#8b5cf6',
-  PENDING_QC: '#ec4899',
-  DECOMMISSIONED: '#6b7280',
-  RESERVED: '#06b6d4',
+  AVAILABLE: CHART.emerald,
+  REPLACEMENT: CHART.amber,
+  WORKSHOP: CHART.red,
+  SHORT_TERM: CHART.sky,
+  PENDING_CLOSE: CHART.orange,
+  PENDING_QC: CAT_PALETTE[3],
+  DECOMMISSIONED: CHART.neutral,
+  RESERVED: CAT_PALETTE[4],
 };
-
-const PIE_COLORS = ['#22c55e', '#f59e0b', '#ef4444', '#3b82f6', '#8b5cf6', '#ec4899', '#6b7280', '#06b6d4'];
 
 interface WorkItem {
   vehicleNumber: string;
@@ -405,7 +407,7 @@ export default function FleetDashboard() {
                   labelLine={false}
                 >
                   {charts.statusDistribution.map((entry, i) => (
-                    <Cell key={entry.name} fill={STATUS_COLORS[entry.name] || PIE_COLORS[i % PIE_COLORS.length]} />
+                    <Cell key={entry.name} fill={STATUS_COLORS[entry.name] || seriesColor(i)} />
                   ))}
                 </Pie>
                 <Tooltip />

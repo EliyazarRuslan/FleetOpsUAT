@@ -50,7 +50,7 @@ export default function JobHistoryModal({ jobId, vehicleNumber, onClose }: { job
   return (
     <div
       ref={backdropRef}
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
       onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- mirrors the job modals' custom overlay (backdrop-click close + tuned scroll container); matches CreateJobModal's suppressed overlay rationale
@@ -58,7 +58,7 @@ export default function JobHistoryModal({ jobId, vehicleNumber, onClose }: { job
       aria-modal="true"
       aria-label={`Job history${vehicleNumber ? ` for ${vehicleNumber}` : ''}`}
     >
-      <div className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white shadow-2xl animate-fade-in">
+      <div className="flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white shadow-2xl animate-scale-in">
         <div className="flex items-center justify-between border-b border-neutral-100 px-5 py-3">
           <h3 className="text-sm font-semibold text-charcoal">
             History{vehicleNumber ? ` — ${vehicleNumber}` : ''}

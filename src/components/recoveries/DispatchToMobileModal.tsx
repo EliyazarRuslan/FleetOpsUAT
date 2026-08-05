@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 
@@ -57,6 +58,7 @@ export default function DispatchToMobileModal({
   invalidateKeys = [['breakdowns']],
   onClose,
 }: Props) {
+  useLockBodyScroll();
   const [selected, setSelected] = useState<string>('');
   const [mounted, setMounted] = useState(false);
   const queryClient = useQueryClient();
@@ -72,11 +74,8 @@ export default function DispatchToMobileModal({
       if (e.key === 'Escape') onEscape();
     }
     document.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
     };
   }, []);
 
@@ -131,13 +130,13 @@ export default function DispatchToMobileModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires toast.success/error (z-[70] portal) on dispatch that a top-layer native <dialog> shown via showModal() would occlude; keeps the z-index custom-overlay stacking per the documented Dialog primitive + AssignReplacementModal rationale
       role="dialog"
       aria-modal="true"
       aria-labelledby="dispatch-modal-title"
     >
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-xl">
+      <div className="w-full max-w-md rounded-2xl bg-white shadow-xl animate-scale-in">
         <div className="border-b border-neutral-100 px-5 py-4">
           <h2 id="dispatch-modal-title" className="text-base font-semibold text-charcoal">
             {title}

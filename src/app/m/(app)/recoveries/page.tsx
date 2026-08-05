@@ -4,14 +4,14 @@ import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
-import RecoveryRow from '@/components/mobile/RecoveryRow';
+import RecoveryRow, { type RecoveryListItem } from '@/components/mobile/RecoveryRow';
+import MobileFilterChip from '@/components/mobile/MobileFilterChip';
+import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
-import { cn } from '@/lib/utils';
-import type { RecoveryDto } from '@/lib/mobile/types';
 
 // ── Urgency filter buckets (mirrors Android RecoveryUrgency enum) ─────────────
 
@@ -23,8 +23,8 @@ const FILTER_LABELS: { value: UrgencyFilter; label: string }[] = [
   { value: 'RESOLVED', label: 'Resolved' },
 ];
 
-/** Derive the urgency bucket from a RecoveryDto — matches Android RecoveryMappers.kt */
-function resolveUrgency(r: RecoveryDto): UrgencyFilter {
+/** Derive the urgency bucket from a recovery — matches Android RecoveryMappers.kt */
+function resolveUrgency(r: RecoveryListItem): UrgencyFilter {
   if (r.status?.toUpperCase() === 'RESOLVED') return 'RESOLVED';
   if (r.urgency?.toUpperCase() === 'URGENT') return 'URGENT';
   return 'OPEN';
@@ -35,6 +35,7 @@ function resolveUrgency(r: RecoveryDto): UrgencyFilter {
  *
  * Mirrors the native Android RecoveriesScreen:
  *  - TopAppBar "Recoveries" + Refresh action
+ *  - Full-width "Report Recovery / Breakdown" CTA → /m/recoveries/new
  *  - Filter chips: Urgent / Open / Resolved (with per-bucket counts)
  *  - Client-side filtering by urgency bucket
  *  - Loading Spinner / Error EmptyState / Empty EmptyState
@@ -53,10 +54,10 @@ export default function RecoveriesPage() {
     isError,
     error,
     refetch,
-  } = useQuery<RecoveryDto[], Error>({
+  } = useQuery<RecoveryListItem[], Error>({
     queryKey: ['mobile-recoveries'],
     queryFn: ({ signal }) =>
-      mobileApi.get<RecoveryDto[]>('/api/mobile/recoveries', signal),
+      mobileApi.get<RecoveryListItem[]>('/api/mobile/recoveries', signal),
     staleTime: 30_000,
     retry: (count, err) => {
       if (err instanceof MobileApiError && err.status === 401) return false;
@@ -71,6 +72,10 @@ export default function RecoveriesPage() {
     router.replace('/m/login');
   }, [logout, router]);
 
+  const handleNewRecovery = useCallback(() => {
+    router.push('/m/recoveries/new');
+  }, [router]);
+
   // Per-bucket counts for filter chip labels
   const counts = useMemo<Record<UrgencyFilter, number>>(() => {
     const base: Record<UrgencyFilter, number> = { URGENT: 0, OPEN: 0, RESOLVED: 0 };
@@ -82,7 +87,7 @@ export default function RecoveriesPage() {
   }, [recoveries]);
 
   // Client-side filtered list
-  const displayed = useMemo<RecoveryDto[]>(
+  const displayed = useMemo<RecoveryListItem[]>(
     () => (recoveries ?? []).filter((r) => resolveUrgency(r) === filter),
     [recoveries, filter],
   );
@@ -98,15 +103,13 @@ export default function RecoveriesPage() {
       <MobileHeader
         title="Recoveries"
         actions={
-          <Button
-            variant="ghost"
-            size="sm"
+          <MobileHeaderAction
             onClick={handleRefresh}
             disabled={isFetching}
-            aria-label="Refresh recoveries"
+            label="Refresh recoveries"
           >
             <RefreshIcon spinning={isFetching && !isLoading} />
-          </Button>
+          </MobileHeaderAction>
         }
       />
 
@@ -120,6 +123,29 @@ export default function RecoveriesPage() {
         </div>
       )}
 
+      {/* Report Recovery / Breakdown CTA */}
+      <div className="px-4 pt-3 pb-1">
+        <Button
+          size="lg"
+          className="w-full font-semibold"
+          onClick={handleNewRecovery}
+          icon={
+            <svg
+              className="size-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+              aria-hidden
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+          }
+        >
+          Report Recovery / Breakdown
+        </Button>
+      </div>
+
       {/* Filter chips row — matches Android FilterRow composable */}
       {!isLoading && !isError && (
         <div
@@ -128,7 +154,7 @@ export default function RecoveriesPage() {
           className="scrollbar-none flex gap-2 overflow-x-auto border-b border-[var(--color-warm-border)] px-4 py-2"
         >
           {FILTER_LABELS.map(({ value, label }) => (
-            <FilterChip
+            <MobileFilterChip
               key={value}
               label={label}
               count={counts[value]}
@@ -183,7 +209,16 @@ export default function RecoveriesPage() {
               <li key={r.id}>
                 <RecoveryRow
                   recovery={r}
-                  onClick={() => router.push(`/m/recoveries/${r.id}`)}
+                  // Cases replicated from a CRSR/breakdown-lane job open the
+                  // Recoveries Form (same form as detailing, CRSR job ref);
+                  // legacy cases without a source job keep the detail screen.
+                  onClick={() =>
+                    router.push(
+                      r.sourceJobId
+                        ? `/m/assignments/detailing/${r.sourceJobId}`
+                        : `/m/recoveries/${r.id}`,
+                    )
+                  }
                 />
               </li>
             ))}
@@ -191,48 +226,6 @@ export default function RecoveriesPage() {
         )}
       </div>
     </div>
-  );
-}
-
-// ── Filter chip ───────────────────────────────────────────────────────────────
-
-interface FilterChipProps {
-  label: string;
-  count: number;
-  selected: boolean;
-  urgent?: boolean;
-  onClick: () => void;
-}
-
-function FilterChip({ label, count, selected, urgent, onClick }: FilterChipProps) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
-        selected
-          ? urgent
-            ? 'border-red-300 bg-red-100 text-red-700'
-            : 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
-          : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:bg-neutral-50',
-      )}
-      aria-pressed={selected}
-    >
-      {label}
-      <span
-        className={cn(
-          'rounded-full px-1.5 py-px text-[10px] leading-none',
-          selected
-            ? urgent
-              ? 'bg-red-200/70 text-red-800'
-              : 'bg-white/25 text-white'
-            : 'bg-neutral-100 text-neutral-500',
-        )}
-      >
-        {count}
-      </span>
-    </button>
   );
 }
 

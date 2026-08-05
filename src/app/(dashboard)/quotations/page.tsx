@@ -9,6 +9,7 @@ import { SkeletonTable } from '@/components/ui/Skeleton';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
+import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
 import Select from '@/components/ui/Select';
@@ -195,12 +196,15 @@ export default function QuotationsPage() {
       </div>
 
       {actionError && (
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-red-50 border border-red-200 rounded-xl text-sm font-medium text-red-700">
-          <span>{actionError}</span>
-          <Button variant="ghost" size="compact" onClick={() => setActionError(null)} className="shrink-0 text-red-400 hover:text-red-600">
-            <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-          </Button>
-        </div>
+        <ErrorInlineAlert
+          className="w-full"
+          message={actionError}
+          action={
+            <Button variant="ghost" size="compact" onClick={() => setActionError(null)} aria-label="Dismiss error">
+              <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+            </Button>
+          }
+        />
       )}
 
       <div className="flex overflow-x-auto gap-2 pb-1 scrollbar-none">
@@ -241,7 +245,7 @@ export default function QuotationsPage() {
       ) : (
         <>
           {/* Desktop table — gold list-page header band */}
-          <div className="crm-list-table hidden md:block bg-white rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03]">
+          <div className="crm-list-table card hidden md:block overflow-visible">
             <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -304,7 +308,7 @@ export default function QuotationsPage() {
               <EmptyState title="No quotations match the current filters" />
             ) : (
               quotations.map(q => (
-                <div key={q.id} className="bg-white rounded-2xl border border-neutral-200/80 p-4">
+                <div key={q.id} className="card p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-bold text-primary text-sm">{q.quotation_ref}</p>

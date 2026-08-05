@@ -69,12 +69,8 @@ export default function PromoteModal({
       if (e.key === 'Escape') onClose();
     }
     document.addEventListener('keydown', onKey);
-    // Lock body scroll while modal is open so the page behind doesn't move.
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
     };
   }, [onClose]);
 
@@ -87,7 +83,7 @@ export default function PromoteModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-fade-in"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       onClick={onClose}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();

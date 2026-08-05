@@ -16,6 +16,7 @@ import { withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScop
 import { recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
 import { getEffectiveSlotLimits } from '@/server/detailing/slotCapacity';
 import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplication';
+import { nextJobRef } from '@/server/detailing/jobRef';
 import { getDisplayNamesByEmail, resolveName, type NameByEmail } from '@/server/detailing/displayNames';
 import { addsCcrAssignment, needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
 
@@ -688,6 +689,29 @@ export async function PATCH(request: NextRequest) {
     // the red panel + Recoveries pick it up (same bridge as POST). Idempotent
     // on the case side; best-effort here.
     if (String(fields.timeSlot ?? '') === 'BREAKDOWN') {
+      // Same CRSR identity a job created in the lane gets. Read AFTER the
+      // update above so a detail_id set in this same PATCH counts as taken —
+      // an existing ref is never overwritten. Best-effort, like the
+      // replication below.
+      try {
+        const refRow = await pool.request()
+          .input('rid', sql.VarChar(100), id)
+          .query<{ detail_id: string | null }>('SELECT detail_id FROM fc_detailing_jobs WHERE id = @rid');
+        if (refRow.recordset.length > 0 && !String(refRow.recordset[0].detail_id ?? '').trim()) {
+          await pool.request()
+            .input('rid', sql.VarChar(100), id)
+            .input('ref', sql.NVarChar(100), await nextJobRef('CRSR'))
+            .query(`
+              UPDATE fc_detailing_jobs
+              SET detail_id = @ref
+              WHERE id = @rid
+                AND (detail_id IS NULL OR LTRIM(RTRIM(detail_id)) = '')
+            `);
+        }
+      } catch (refErr) {
+        console.error('[detailing PATCH] CRSR job-ref minting failed:', refErr);
+      }
+
       try {
         await replicateBreakdownLaneJob(id);
       } catch (replErr) {
@@ -909,6 +933,20 @@ export async function POST(request: NextRequest) {
       columns.push('job_pic');
       values.push('@jobPicDefault');
       req.input('jobPicDefault', sql.NVarChar, actorName.slice(0, 100));
+    }
+
+    // Recovery/Breakdown jobs carry a CRSR identity from the moment they are
+    // created, rather than waiting for the first CCR/SRT link to mint one.
+    // Best-effort: a sequence failure must never fail the create — the job ref
+    // is still back-filled when the link is minted.
+    if (effectiveSlot === 'BREAKDOWN' && !columns.includes('detail_id')) {
+      try {
+        req.input('crsrRef', sql.NVarChar, await nextJobRef('CRSR'));
+        columns.push('detail_id');
+        values.push('@crsrRef');
+      } catch (refErr) {
+        console.error('[detailing POST] CRSR job-ref minting failed:', refErr);
+      }
     }
 
     if (replacementDecision === 'NONE' || replacementDecision === 'NEEDED') {

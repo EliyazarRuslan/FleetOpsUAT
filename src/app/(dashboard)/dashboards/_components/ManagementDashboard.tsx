@@ -7,48 +7,19 @@ import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import { formatCurrency } from '@/lib/utils';
 import { useDashboardFilters } from './FilterContext';
+import Panel from './Panel';
+import SectionHeader from './SectionHeader';
 import type { ApiResponse, ManagementPayload } from '@/server/dashboards/types';
-
-// ── Section header — eyebrow + title for editorial hierarchy ──────────────
-// Mirrors the FleetDashboard / analytics treatment: a gold eyebrow over a bold
-// title so each band reads as a deliberate section, not an undifferentiated card.
-function SectionHeader({ eyebrow, title, action }: { eyebrow: string; title: string; action?: React.ReactNode }) {
-  return (
-    <div className="flex items-end justify-between gap-3">
-      <div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-600">{eyebrow}</p>
-        <h2 className="mt-0.5 text-lg font-bold text-charcoal">{title}</h2>
-      </div>
-      {action}
-    </div>
-  );
-}
-
-// ── Panel — the canonical warm-bordered surface used across the dashboards ──
-function Panel({ className = '', children }: { className?: string; children: React.ReactNode }) {
-  return (
-    <div className={`rounded-xl border border-neutral-200 bg-white p-5 ${className}`}>{children}</div>
-  );
-}
-
-// ── Panel caption — quiet title above a chart, with optional trailing note ──
-function PanelCaption({ title, note }: { title: string; note?: string }) {
-  return (
-    <p className="mb-4 text-xs font-semibold text-charcoal">
-      {title}
-      {note && <span className="font-normal text-neutral-400"> · {note}</span>}
-    </p>
-  );
-}
 
 const EXPORT_ITEMS = [{ type: 'management', label: 'management report' }];
 
 // Cost-band swatches — semantic, not decorative: charges (charcoal, the bulk),
-// tow (amber, recovery spend), workshop (red, repair spend).
+// tow (warning, recovery spend), workshop (danger, repair spend). These land in
+// inline `style` for the swatch dots and scaled bars, so they read the tokens.
 const COST_BANDS = [
-  { key: 'charges', label: 'Customer Charges', color: '#1C1C1E' },
-  { key: 'tow', label: 'Tow Cost', color: '#f59e0b' },
-  { key: 'workshop', label: 'Workshop', color: '#ef4444' },
+  { key: 'charges', label: 'Customer Charges', color: 'var(--color-charcoal)' },
+  { key: 'tow', label: 'Tow Cost', color: 'var(--color-warning)' },
+  { key: 'workshop', label: 'Workshop', color: 'var(--color-danger)' },
 ] as const;
 
 export default function ManagementDashboard() {
@@ -214,8 +185,7 @@ export default function ManagementDashboard() {
       {/* ── Run-rate hero chart — full width ── */}
       <section className="space-y-3">
         <SectionHeader eyebrow="Volume" title="Job Run-rate" />
-        <Panel>
-          <PanelCaption title="Jobs created per period" note={`${jobsTotal.toLocaleString()} total · bucketed ${periodLabel}`} />
+        <Panel title="Jobs created per period" hint={`${jobsTotal.toLocaleString()} total · bucketed ${periodLabel}`}>
           <LineChart points={runRatePoints} label="Jobs created over the selected period" valueSuffix="jobs" />
         </Panel>
       </section>
@@ -224,14 +194,12 @@ export default function ManagementDashboard() {
       <section className="space-y-3">
         <SectionHeader eyebrow="Posture" title="Fleet & Job Status" />
         <div className="grid gap-4 lg:grid-cols-2">
-          <Panel>
-            <PanelCaption title="Vehicle status" note="current fleet posture" />
+          <Panel title="Vehicle status" hint="current fleet posture">
             <div role="img" aria-label={vehicleSummary}>
               <Donut items={vehicleStatus} colorFn={statusColor} centerLabel="VEHICLES" />
             </div>
           </Panel>
-          <Panel>
-            <PanelCaption title="Job status" note="in selected window" />
+          <Panel title="Job status" hint="in selected window">
             <div role="img" aria-label={jobSummary}>
               <Donut items={jobStatus} colorFn={statusColor} centerLabel="JOBS" />
             </div>
@@ -244,8 +212,7 @@ export default function ManagementDashboard() {
         <SectionHeader eyebrow="Financials" title="Billable Value & Cost" />
         <div className="grid gap-4 lg:grid-cols-5">
           {/* Bills by status — wider, the primary financial story */}
-          <Panel className="lg:col-span-3">
-            <PanelCaption title="Billable value by status" note={`${formatCurrency(billsOutstanding)} outstanding`} />
+          <Panel title="Billable value by status" hint={`${formatCurrency(billsOutstanding)} outstanding`} className="lg:col-span-3">
             {billsValue.length > 0 ? (
               <BarList items={billsValue} valueFormat={formatCurrency} colorFn={statusColor} />
             ) : (
@@ -254,8 +221,8 @@ export default function ManagementDashboard() {
           </Panel>
 
           {/* Cost breakdown — charcoal mini-panel, layered for depth */}
-          <Panel className="lg:col-span-2 bg-charcoal text-white border-charcoal">
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-amber-300">Cost Breakdown</p>
+          <Panel tone="dark" className="lg:col-span-2">
+            <p className="label-eyebrow mb-1 text-[var(--color-primary)]">Cost Breakdown</p>
             <p className="text-2xl font-bold leading-none tabular-nums">{formatCurrency(cost.total)}</p>
             <p className="mt-0.5 text-[11px] text-white/50">total operational spend</p>
             <ul className="mt-4 space-y-3">
@@ -297,7 +264,7 @@ export default function ManagementDashboard() {
             </div>
             <div>
               <dt className="text-[11px] font-semibold uppercase tracking-label text-neutral-500">Pending</dt>
-              <dd className="mt-1 text-2xl font-bold leading-none tabular-nums text-amber-600">{formatCurrency(incentives.pending)}</dd>
+              <dd className="mt-1 text-2xl font-bold leading-none tabular-nums text-warning">{formatCurrency(incentives.pending)}</dd>
             </div>
             <div>
               <dt className="text-[11px] font-semibold uppercase tracking-label text-neutral-500">Approved</dt>
@@ -305,7 +272,7 @@ export default function ManagementDashboard() {
             </div>
             <div>
               <dt className="text-[11px] font-semibold uppercase tracking-label text-neutral-500">Paid</dt>
-              <dd className="mt-1 text-2xl font-bold leading-none tabular-nums text-emerald-600">{formatCurrency(incentives.paid)}</dd>
+              <dd className="mt-1 text-2xl font-bold leading-none tabular-nums text-success">{formatCurrency(incentives.paid)}</dd>
             </div>
           </dl>
         </Panel>

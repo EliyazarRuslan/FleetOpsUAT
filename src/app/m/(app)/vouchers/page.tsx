@@ -5,13 +5,15 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import VoucherRow from '@/components/mobile/VoucherRow';
+import MobileFilterChip from '@/components/mobile/MobileFilterChip';
+import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
+import StatTile from '@/components/mobile/StatTile';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import type { VoucherDto } from '@/lib/mobile/types';
-import { cn } from '@/lib/utils';
 
 // ── Filter config — mirrors native VoucherType / VoucherStatus enums ──────────
 
@@ -69,7 +71,8 @@ export default function VouchersPage() {
 
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  // Row-action failures surface inline above the list (toasts are retired).
+  const [rowError, setRowError] = useState<string | null>(null);
 
   // Build a stable query key that changes when filters change.
   const queryKey = useMemo(
@@ -142,23 +145,16 @@ export default function VouchersPage() {
         title="Vouchers"
         actions={
           <>
-            <Button
-              variant="ghost"
-              size="sm"
+            <MobileHeaderAction
               onClick={handleRefresh}
               disabled={isFetching}
-              aria-label="Refresh vouchers"
+              label="Refresh vouchers"
             >
               <RefreshIcon spinning={isFetching && !isLoading} />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleLogout}
-              aria-label="Sign out"
-            >
+            </MobileHeaderAction>
+            <MobileHeaderAction onClick={handleLogout} label="Sign out">
               <LogoutIcon />
-            </Button>
+            </MobileHeaderAction>
           </>
         }
       />
@@ -174,8 +170,8 @@ export default function VouchersPage() {
       <div className="flex flex-1 flex-col overflow-y-auto">
         {/* Stats row */}
         <div className="grid grid-cols-2 gap-3 px-4 py-3">
-          <StatCard label="Issued today" value={issuedToday} />
-          <StatCard label="Redeemed today" value={redeemedToday} />
+          <StatTile label="Issued today" value={issuedToday} />
+          <StatTile label="Redeemed today" value={redeemedToday} />
         </div>
 
         {/* Type filter chips */}
@@ -202,6 +198,16 @@ export default function VouchersPage() {
           onSelect={(v) => setStatusFilter(v as StatusFilter)}
           hideCount
         />
+
+        {/* Row-action error — sits directly above the list it came from. */}
+        {rowError && (
+          <p
+            role="alert"
+            className="mx-4 mb-1 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+          >
+            {rowError}
+          </p>
+        )}
 
         {/* Content */}
         {isLoading ? (
@@ -240,34 +246,18 @@ export default function VouchersPage() {
                 <VoucherRow
                   voucher={v}
                   queryKey={queryKey}
-                  onError={(msg) => setToastMsg(msg)}
+                  onError={(msg) => setRowError(msg)}
                 />
               </li>
             ))}
           </ul>
         )}
       </div>
-
-      {/* ── Inline toast ─────────────────────────────────────────────────── */}
-      {toastMsg && (
-        <ErrorToast message={toastMsg} onDismiss={() => setToastMsg(null)} />
-      )}
     </div>
   );
 }
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
-
-function StatCard({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="card flex flex-col gap-0.5 px-4 py-3">
-      <span className="text-[11px] font-medium uppercase tracking-wider text-neutral-500">
-        {label}
-      </span>
-      <span className="text-2xl font-bold text-charcoal tabular-nums">{value}</span>
-    </div>
-  );
-}
 
 interface FilterItem {
   value: string;
@@ -290,52 +280,14 @@ function FilterRow({
   return (
     <div className="scrollbar-none flex gap-2 overflow-x-auto px-4 py-2">
       {items.map((item) => (
-        <button
+        <MobileFilterChip
           key={item.value}
-          type="button"
+          label={item.label}
+          count={hideCount ? undefined : item.count}
+          selected={selected === item.value}
           onClick={() => onSelect(item.value)}
-          className={cn(
-            'flex min-h-[40px] shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors',
-            selected === item.value
-              ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-dark)]'
-              : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)]',
-          )}
-        >
-          {item.label}
-          {!hideCount && item.count !== undefined && (
-            <span
-              className={cn(
-                'rounded-full px-1.5 py-0 text-[10px] font-semibold leading-[18px]',
-                selected === item.value
-                  ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]'
-                  : 'bg-neutral-100 text-neutral-500',
-              )}
-            >
-              {item.count}
-            </span>
-          )}
-        </button>
+        />
       ))}
-    </div>
-  );
-}
-
-function ErrorToast({ message, onDismiss }: { message: string; onDismiss: () => void }) {
-  return (
-    <div
-      role="alert"
-      aria-live="assertive"
-      className="pointer-events-auto fixed bottom-20 left-4 right-4 z-50 flex items-center justify-between gap-3 rounded-lg bg-red-600 px-4 py-3 text-sm text-white shadow-lg"
-    >
-      <span className="flex-1">{message}</span>
-      <button
-        type="button"
-        onClick={onDismiss}
-        aria-label="Dismiss"
-        className="shrink-0 opacity-80 hover:opacity-100"
-      >
-        <XIcon />
-      </button>
     </div>
   );
 }
@@ -376,14 +328,6 @@ function LogoutIcon() {
         strokeLinejoin="round"
         d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
       />
-    </svg>
-  );
-}
-
-function XIcon() {
-  return (
-    <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
     </svg>
   );
 }

@@ -7,7 +7,7 @@ import ScopeProgress from '@/components/command-center/ScopeProgress';
 import TimeCell from '@/components/command-center/TimeCell';
 
 import type { DetailingJob, SendTarget } from '../_lib/types';
-import { SLOT_META, STATUS_OPTIONS, STATUS_BADGE, s } from '../_lib/constants';
+import { SLOT_META, STATUS_OPTIONS, statusTintClass, s } from '../_lib/constants';
 import { normalizeWorkshopScopes, workshopScopesKey } from '../_lib/workshopScopes';
 import { ccrAssignBlockReason } from '@/lib/replacementGate';
 import { RENTAL_STATE_LABEL, rentalStateOf } from '@/lib/rentalState';
@@ -226,7 +226,7 @@ export default function JobDetailExpanded({
             aria-label={`Status for ${s(j.vehicleNumber) || 'job'}`}
             value={j.status}
             onChange={(e) => handleSave(j.id, 'status', e.target.value)}
-            className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${STATUS_BADGE[j.status] ?? ''}`}
+            className={`h-9 sm:h-7 rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${statusTintClass(j.status)}`}
           >
             {/* Statuses outside the standard cycle (e.g. READY_RETURN) still
                 need a visible option, else the select misreports the value. */}

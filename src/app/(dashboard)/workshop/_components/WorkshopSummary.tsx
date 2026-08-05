@@ -104,7 +104,7 @@ export default function WorkshopSummary() {
           {/* Ready soon — est. ready within 3 days, overdue in red */}
           {readySoon.length > 0 && (
             <div className="card p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-neutral-400">
+              <h3 className="text-xs font-semibold uppercase tracking-label text-neutral-400">
                 Ready soon
               </h3>
               <ul className="mt-2 divide-y divide-neutral-100">
@@ -131,7 +131,7 @@ export default function WorkshopSummary() {
           {/* Per-workshop load — active count + avg days in */}
           {byWorkshop.length > 0 && (
             <div className="card p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-neutral-400">
+              <h3 className="text-xs font-semibold uppercase tracking-label text-neutral-400">
                 By workshop
               </h3>
               <div className="mt-2 flex flex-wrap gap-2">

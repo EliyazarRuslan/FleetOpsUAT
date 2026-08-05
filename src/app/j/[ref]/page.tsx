@@ -22,7 +22,8 @@ export default async function ShortRefRedirect({
   params: Promise<{ ref: string }>;
 }) {
   const { ref } = await params;
-  if (!/^(CRSVC|CRBD|CRRTL)\d{5,}$/u.test(ref)) notFound();
+  // CRSVC/CRBD/CRRTL are 5-digit; CRSR is 7 — one lower bound covers both.
+  if (!/^(CRSVC|CRBD|CRRTL|CRSR)\d{5,}$/u.test(ref)) notFound();
 
   const pool = await getPool();
   const r = await pool

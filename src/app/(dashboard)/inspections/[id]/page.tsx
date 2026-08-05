@@ -4,9 +4,8 @@ import Image from 'next/image';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import Badge from '@/components/ui/badge';
+import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
-import Card from '@/components/ui/card';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
@@ -19,6 +18,7 @@ import VehicleDiagram from '@/components/inspection/VehicleDiagram';
 import MobileInspectionForm from '@/components/inspection/MobileInspectionForm';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { formatDate } from '@/lib/utils';
+import { statusLabel, statusTone, typeLabel, typeTone } from '../_lib/badges';
 
 // --- Types ---
 
@@ -85,36 +85,6 @@ const PHOTO_SLOTS = [
   { type: 'dashboard_odometer', label: 'Dashboard/Odometer' },
   { type: 'fuel_gauge', label: 'Fuel Gauge' },
 ];
-
-const typeBadgeVariant: Record<string, 'info' | 'success' | 'default'> = {
-  pre_rental: 'info',
-  post_return: 'success',
-  ad_hoc: 'default',
-};
-
-const statusBadgeVariant: Record<string, 'default' | 'warning' | 'info' | 'success' | 'destructive'> = {
-  draft: 'default',
-  in_progress: 'warning',
-  submitted: 'info',
-  reviewed: 'info',
-  approved: 'success',
-  disputed: 'destructive',
-};
-
-const typeLabels: Record<string, string> = {
-  pre_rental: 'Pre-Rental',
-  post_return: 'Post-Return',
-  ad_hoc: 'Ad-Hoc',
-};
-
-const statusLabels: Record<string, string> = {
-  draft: 'Draft',
-  in_progress: 'In Progress',
-  submitted: 'Submitted',
-  reviewed: 'Reviewed',
-  approved: 'Approved',
-  disputed: 'Disputed',
-};
 
 const damageTypeOptions = [
   { label: 'Scratch', value: 'scratch' },
@@ -454,12 +424,12 @@ export default function InspectionDetailPage() {
             <h1 className="text-xl sm:text-2xl font-semibold text-neutral-900">
               Inspection #{data.id}
             </h1>
-            <Badge variant={typeBadgeVariant[data.inspection_type] || 'default'}>
-              {typeLabels[data.inspection_type] || data.inspection_type}
-            </Badge>
-            <Badge variant={statusBadgeVariant[data.status] || 'default'}>
-              {statusLabels[data.status] || data.status}
-            </Badge>
+            <StatusBadge tone={typeTone(data.inspection_type)} size="sm">
+              {typeLabel(data.inspection_type)}
+            </StatusBadge>
+            <StatusBadge tone={statusTone(data.status)} size="sm">
+              {statusLabel(data.status)}
+            </StatusBadge>
           </div>
           <p className="text-sm font-medium text-neutral-500 break-words">
             Vehicle: <span className="font-semibold text-neutral-700">{data.vehicle_assetnum}</span>
@@ -568,7 +538,13 @@ function PhotosSection({
   const photoMap = new Map(data.photos.map((p) => [p.photo_type, { url: `/api/files/${p.file_path}`, id: p.id }]));
 
   return (
-    <Card title="Vehicle Photos" description={`${data.photos.length} of ${PHOTO_SLOTS.length} photos captured`}>
+    <section className="card p-5">
+      <div className="mb-4">
+        <h2 className="text-sm font-semibold text-charcoal">Vehicle Photos</h2>
+        <p className="mt-0.5 text-xs text-neutral-500">
+          {data.photos.length} of {PHOTO_SLOTS.length} photos captured
+        </p>
+      </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
         {PHOTO_SLOTS.map((slot) => {
           const photo = photoMap.get(slot.type);
@@ -586,7 +562,7 @@ function PhotosSection({
           );
         })}
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -655,7 +631,8 @@ function ChecklistSection({
 }) {
   return (
     <div className="space-y-4">
-      <Card title="Condition Checks">
+      <section className="card p-5">
+        <h2 className="mb-4 text-sm font-semibold text-charcoal">Condition Checks</h2>
         <div className="divide-y divide-neutral-100">
           <PassFailToggle
             label="Exterior Condition"
@@ -688,9 +665,10 @@ function ChecklistSection({
             disabled={!isEditable}
           />
         </div>
-      </Card>
+      </section>
 
-      <Card title="Cleanliness & Other">
+      <section className="card p-5">
+        <h2 className="mb-4 text-sm font-semibold text-charcoal">Cleanliness &amp; Other</h2>
         <div className="space-y-5">
           <StarRating
             label="Cleanliness Interior"
@@ -730,7 +708,7 @@ function ChecklistSection({
             disabled={!isEditable}
           />
         </div>
-      </Card>
+      </section>
     </div>
   );
 }
@@ -822,10 +800,13 @@ function DamagesSection({
   }));
 
   return (
-    <Card
-      title="Vehicle Damage"
-      description={`${data.damages.length} damage${data.damages.length !== 1 ? 's' : ''} recorded`}
-    >
+    <section className="card p-5">
+      <div className="mb-4">
+        <h2 className="text-sm font-semibold text-charcoal">Vehicle Damage</h2>
+        <p className="mt-0.5 text-xs text-neutral-500">
+          {data.damages.length} damage{data.damages.length !== 1 ? 's' : ''} recorded
+        </p>
+      </div>
       <div className="space-y-4">
         {/* Interactive Vehicle Diagram */}
         <VehicleDiagram
@@ -891,7 +872,7 @@ function DamagesSection({
                     <span className="text-sm font-semibold text-neutral-900 capitalize">{d.damage_type.replace('_', ' ')}</span>
                     <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-bold ${SEVERITY_COLOR[d.severity] || 'bg-neutral-100 text-neutral-700'}`}>{d.severity}</span>
                     <span className="text-xs font-medium text-neutral-400 capitalize">{d.diagram_view} view</span>
-                    {d.is_pre_existing && <Badge variant="warning" size="sm">Pre-existing</Badge>}
+                    {d.is_pre_existing && <StatusBadge tone="warning" size="sm">Pre-existing</StatusBadge>}
                   </div>
                   {d.description && <p className="text-sm font-medium text-neutral-600 ml-8 break-words">{d.description}</p>}
                 </div>
@@ -919,7 +900,7 @@ function DamagesSection({
         confirmLabel="Delete"
         variant="danger"
       />
-    </Card>
+    </section>
   );
 }
 
@@ -954,7 +935,8 @@ function SignaturesSection({
 
   return (
     <div className="space-y-4">
-      <Card title="Overall Notes">
+      <section className="card p-5">
+        <h2 className="mb-4 text-sm font-semibold text-charcoal">Overall Notes</h2>
         <Textarea
           value={data.overall_notes || ''}
           onChange={(e) => updateField('overall_notes', e.target.value)}
@@ -962,23 +944,25 @@ function SignaturesSection({
           rows={4}
           disabled={!isEditable}
         />
-      </Card>
+      </section>
 
-      <Card title="Inspector Signature">
+      <section className="card p-5">
+        <h2 className="mb-4 text-sm font-semibold text-charcoal">Inspector Signature</h2>
         <SignatureCanvas
           onSave={(url) => saveSignature('inspector_signature', url)}
           existingSignature={data.inspector_signature ? `/api/files/${data.inspector_signature}` : undefined}
           disabled={!isEditable}
         />
-      </Card>
+      </section>
 
-      <Card title="Customer Signature">
+      <section className="card p-5">
+        <h2 className="mb-4 text-sm font-semibold text-charcoal">Customer Signature</h2>
         {data.customer_acknowledged && data.customer_signature ? (
           <div className="space-y-2">
             <div className="border border-neutral-200 rounded-lg p-4 bg-neutral-50">
               <Image src={`/api/files/${data.customer_signature}`} alt="Customer signature" width={320} height={128} unoptimized className="max-h-32 mx-auto w-auto h-auto" />
             </div>
-            <Badge variant="success">Customer Acknowledged</Badge>
+            <StatusBadge tone="success" size="sm">Customer Acknowledged</StatusBadge>
           </div>
         ) : (
           <SignatureCanvas
@@ -987,7 +971,7 @@ function SignaturesSection({
             disabled={!isEditable}
           />
         )}
-      </Card>
+      </section>
     </div>
   );
 }
@@ -1033,17 +1017,25 @@ function SubmitSection({
 
   if (!isEditable) {
     return (
-      <Card title="Inspection Submitted">
+      <section className="card p-5">
+        <h2 className="mb-4 text-sm font-semibold text-charcoal">Inspection Submitted</h2>
         <p className="text-sm font-medium text-neutral-500">
           This inspection has been submitted and is no longer editable.
-          Current status: <Badge variant={statusBadgeVariant[data.status] || 'default'}>{statusLabels[data.status] || data.status}</Badge>
+          Current status:{' '}
+          <StatusBadge tone={statusTone(data.status)} size="sm">
+            {statusLabel(data.status)}
+          </StatusBadge>
         </p>
-      </Card>
+      </section>
     );
   }
 
   return (
-    <Card title="Submit Inspection" description="Review completion status before submitting">
+    <section className="card p-5">
+      <div className="mb-4">
+        <h2 className="text-sm font-semibold text-charcoal">Submit Inspection</h2>
+        <p className="mt-0.5 text-xs text-neutral-500">Review completion status before submitting</p>
+      </div>
       <div className="space-y-4">
         <div className="space-y-2">
           {completionItems.map((item) => (
@@ -1083,6 +1075,6 @@ function SubmitSection({
           Submit Inspection
         </Button>
       </div>
-    </Card>
+    </section>
   );
 }

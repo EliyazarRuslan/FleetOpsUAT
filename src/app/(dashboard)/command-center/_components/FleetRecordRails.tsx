@@ -49,7 +49,7 @@ function InfoRow({ label, value, wrap = false }: { label: string; value: string;
   );
 }
 
-const CARD_CLS = 'rounded-2xl border border-[#E8E0D8] bg-white p-5';
+const CARD_CLS = 'card p-5';
 const ASIDE_CLS = 'sticky top-0 hidden max-h-[80dvh] w-56 shrink-0 self-start overflow-y-auto overscroll-contain md:block';
 
 /** Left rail — key contract/recall facts from the fleet record. */

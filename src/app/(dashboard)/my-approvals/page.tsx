@@ -164,7 +164,7 @@ export default function MyApprovalsPage() {
               <div className="mb-3 flex items-baseline gap-2">
                 <h2
                   id={`group-${group.objectType}`}
-                  className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500"
+                  className="label-th"
                 >
                   {group.label}
                 </h2>

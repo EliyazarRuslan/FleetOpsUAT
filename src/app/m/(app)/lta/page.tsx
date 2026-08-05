@@ -4,18 +4,29 @@ import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
+import MobileFilterChip from '@/components/mobile/MobileFilterChip';
+import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
+import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { cn } from '@/lib/utils';
 import {
-  STATUS_TONE,
   daysLeftTone,
   daysLeftLabel,
   type LtaInspection,
   type LtaListResponse,
 } from '@/app/(dashboard)/lta-inspections/_components/types';
+
+/** LTA statuses the keyword lookup can't infer (PASSED / RENEWED). */
+const LTA_STATUS_TONE: Record<string, StatusTone> = {
+  PENDING: 'warning',
+  BOOKED: 'info',
+  PASSED: 'success',
+  FAILED: 'danger',
+  RENEWED: 'info',
+};
 
 // ── Filter buckets ────────────────────────────────────────────────────────────
 
@@ -132,18 +143,16 @@ export default function MobileLtaPage() {
         subtitle={counts.OVERDUE > 0 ? `${counts.OVERDUE} overdue` : undefined}
         actions={
           <>
-            <Button
-              variant="ghost"
-              size="sm"
+            <MobileHeaderAction
               onClick={handleRefresh}
               disabled={isFetching}
-              aria-label="Refresh inspections"
+              label="Refresh inspections"
             >
               <RefreshIcon spinning={isFetching && !isLoading} />
-            </Button>
-            <Button variant="ghost" size="sm" onClick={handleLogout} aria-label="Sign out">
+            </MobileHeaderAction>
+            <MobileHeaderAction onClick={handleLogout} label="Sign out">
               <LogoutIcon />
-            </Button>
+            </MobileHeaderAction>
           </>
         }
       />
@@ -176,10 +185,11 @@ export default function MobileLtaPage() {
           <>
             <div className="scrollbar-none flex gap-2 overflow-x-auto px-4 py-2">
               {FILTER_TABS.map(({ value, label }) => (
-                <FilterChip
+                <MobileFilterChip
                   key={value}
-                  label={`${label} (${counts[value]})`}
-                  active={filter === value}
+                  label={label}
+                  count={counts[value]}
+                  selected={filter === value}
                   onClick={() => setFilter(value)}
                 />
               ))}
@@ -222,7 +232,6 @@ export default function MobileLtaPage() {
 // ── Sub-components ──────────────────────────────────────────────────────────────
 
 function InspectionCard({ row }: { row: LtaInspection }) {
-  const tone = STATUS_TONE[row.status] ?? 'bg-neutral-50 text-neutral-700 border-neutral-200';
   return (
     <div className="card flex flex-col gap-2 p-4">
       <div className="flex items-start justify-between gap-3">
@@ -230,9 +239,11 @@ function InspectionCard({ row }: { row: LtaInspection }) {
           <p className="truncate font-semibold text-[var(--color-charcoal)]">{row.vehicleNumber}</p>
           {row.model && <p className="truncate text-xs text-neutral-400">{row.model}</p>}
         </div>
-        <span className={cn('shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold', tone)}>
-          {row.status || '—'}
-        </span>
+        <StatusBadge
+          status={row.status || '—'}
+          tone={LTA_STATUS_TONE[row.status]}
+          className="shrink-0"
+        />
       </div>
       <div className="flex items-center justify-between text-sm">
         <span className="text-neutral-500">Due {fmtDate(row.inspectionDueDate)}</span>
@@ -244,23 +255,6 @@ function InspectionCard({ row }: { row: LtaInspection }) {
         <p className="line-clamp-2 text-xs text-neutral-500">{row.remarks}</p>
       )}
     </div>
-  );
-}
-
-function FilterChip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'inline-flex min-h-[40px] shrink-0 items-center rounded-full border px-3 text-xs font-medium transition-colors',
-        active
-          ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-[var(--color-primary-dark)]'
-          : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)]',
-      )}
-    >
-      {label}
-    </button>
   );
 }
 

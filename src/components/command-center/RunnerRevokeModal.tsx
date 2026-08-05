@@ -37,14 +37,11 @@ export default function RunnerRevokeModal({ state, revoking, onClose, onConfirm 
 
   useEffect(() => {
     if (!state) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onEscape();
     }
     document.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = prev;
       document.removeEventListener('keydown', onKey);
     };
   }, [state]);
@@ -72,7 +69,7 @@ export default function RunnerRevokeModal({ state, revoking, onClose, onConfirm 
       <button
         type="button"
         aria-label="Close dialog"
-        className="fixed inset-0 z-[60] cursor-default bg-black/50"
+        className="fixed inset-0 z-[60] cursor-default bg-black/40 animate-fade-in backdrop-blur-sm"
         onClick={() => (revoking ? undefined : onClose())}
         disabled={revoking}
       />
@@ -82,7 +79,7 @@ export default function RunnerRevokeModal({ state, revoking, onClose, onConfirm 
           role="dialog"
           aria-modal="true"
           aria-label="Revoke runner link"
-          className="pointer-events-auto max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-white shadow-2xl"
+          className="pointer-events-auto max-h-[90vh] overflow-y-auto overscroll-contain w-full max-w-md rounded-xl border border-neutral-200 bg-white shadow-2xl animate-scale-in"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >

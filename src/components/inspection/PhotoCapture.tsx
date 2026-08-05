@@ -4,6 +4,7 @@ import Image from 'next/image';
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import Spinner from '@/components/ui/spinner';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 
 interface PhotoCaptureProps {
   photoType: string;
@@ -16,16 +17,16 @@ interface PhotoCaptureProps {
 }
 
 function Lightbox({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
+  useLockBodyScroll();
   useEffect(() => {
     function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose(); }
     document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+    return () => { document.removeEventListener('keydown', onKey); };
   }, [onClose]);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm animate-fade-in"
       onClick={onClose}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();

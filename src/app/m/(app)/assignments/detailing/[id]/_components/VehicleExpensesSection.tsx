@@ -99,7 +99,7 @@ export default function VehicleExpensesSection({
                   onChange={(e) => onRowChange(i, { type: e.target.value })}
                   disabled={locked}
                   className={cn(
-                    'h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
+                    'h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
                     'appearance-none transition-colors',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
                     locked && 'bg-neutral-50 text-neutral-600',

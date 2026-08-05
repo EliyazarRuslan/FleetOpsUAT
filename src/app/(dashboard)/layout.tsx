@@ -10,6 +10,7 @@ import SocketListener from '@/components/providers/SocketListener';
 import { OverlayProvider } from '@/components/providers/OverlayProvider';
 import ChatBubble from '@/components/chat/ChatBubble';
 import ToastContainer from '@/components/ui/Toast';
+import Spinner from '@/components/ui/spinner';
 import type { Role } from '@/types/auth';
 
 interface UserData {
@@ -124,7 +125,7 @@ export default function DashboardLayout({
             </svg>
           </div>
           <div className="flex flex-col items-center gap-2">
-            <div className="size-5 animate-spin rounded-full border-2 border-charcoal border-t-transparent" />
+            <Spinner size="sm" className="size-5" />
             <p className="text-xs font-medium uppercase tracking-widest text-neutral-400">
               Loading
             </p>

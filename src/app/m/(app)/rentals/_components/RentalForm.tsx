@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
+import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobilePhotoPicker, { type PickedPhoto } from '@/components/mobile/MobilePhotoPicker';
+import SectionHeader from '@/components/mobile/SectionHeader';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
@@ -67,19 +69,6 @@ async function uploadRentalPhotos(photos: PickedPhoto[], token: string): Promise
     }),
   );
   return results.filter((u): u is string => u !== null);
-}
-
-// ── Section header (matches detailing form) ────────────────────────────────────
-
-function SectionHeader({ title }: { title: string }) {
-  return (
-    <div className="mb-3 mt-6 first:mt-0">
-      <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-primary-dark)]">
-        {title}
-      </p>
-      <div className="mt-1 h-px bg-[var(--color-warm-border)]" />
-    </div>
-  );
 }
 
 // ── Props ──────────────────────────────────────────────────────────────────────
@@ -179,18 +168,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
     }
   }
 
-  const backButton = (
-    <button
-      type="button"
-      onClick={() => router.back()}
-      aria-label="Go back"
-      className="flex size-10 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-dark)]"
-    >
-      <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-      </svg>
-    </button>
-  );
+  const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -240,7 +218,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
                 value={fuelLevel}
                 onChange={(e) => setFuelLevel(e.target.value)}
                 className={cn(
-                  'h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
+                  'h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900',
                   'appearance-none transition-colors',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
                 )}
@@ -333,7 +311,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
       {/* ── Sticky submit footer ──────────────────────────────────── */}
       <div className="sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur">
         {error && (
-          <p role="alert" className="mb-2 text-center text-sm font-medium text-red-600">
+          <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
             {error}
           </p>
         )}

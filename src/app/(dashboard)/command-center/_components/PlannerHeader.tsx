@@ -34,13 +34,13 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
   const tomorrowIso = addDaysIso(todayIso, 1);
 
   return (
-    <div className="overflow-hidden rounded-md border border-neutral-200 border-b-[3px] border-b-[var(--color-gb-gold)] bg-[var(--color-band-bg)] px-4 sm:px-5 py-2.5 text-[var(--color-band-fg)] space-y-2">
+    <div className="overflow-hidden rounded-md border border-neutral-200 border-b-[3px] border-b-[var(--color-primary)] bg-[var(--color-band-bg)] px-4 sm:px-5 py-2.5 text-[var(--color-band-fg)] space-y-2">
       {/* Mobile row 1 (<sm): Title + date nav. Desktop (md+): full row with Add Job */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto flex items-center gap-3">
-          <span className="font-display flex size-7 items-center justify-center rounded-sm bg-[var(--color-gb-gold)] text-xs font-black text-black">GB</span>
+          <span className="font-display flex size-7 items-center justify-center rounded-sm bg-[var(--color-primary)] text-xs font-black text-black">GB</span>
           <div>
-            <p className="text-[10px] leading-tight uppercase tracking-eyebrow text-[var(--color-gb-gold)]">Goldbell · Fleet Ops</p>
+            <p className="text-[10px] leading-tight uppercase tracking-eyebrow text-[var(--color-primary)]">Goldbell · Fleet Ops</p>
             <h1 className="font-display text-lg leading-tight font-semibold tracking-tight">Detailing Planner</h1>
           </div>
         </div>
@@ -122,7 +122,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
           <button
             type="button"
             onClick={onAddJob}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--color-gb-gold)] px-3 text-xs font-semibold text-black hover:bg-[var(--color-gb-gold-deep)] transition-colors"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--color-primary)] px-3 text-xs font-semibold text-black hover:bg-[var(--color-primary-dark)] transition-colors"
           >
             <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
             Add Job

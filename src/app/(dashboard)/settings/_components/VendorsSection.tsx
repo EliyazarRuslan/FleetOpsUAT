@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
+import StatusBadge from '@/components/ui/StatusBadge';
 import SettingsSection from '@/components/settings/SettingsSection';
 import { toast } from '@/components/ui/Toast';
 import { cn } from '@/lib/utils';
@@ -201,17 +202,14 @@ export default function VendorsSection() {
                       <td className="px-4 py-2.5 text-neutral-600">{v.phone || '—'}</td>
                       <td className="px-4 py-2.5 text-neutral-600 max-w-[220px] truncate" title={v.services ?? ''}>{v.services || '—'}</td>
                       <td className="px-4 py-2.5 text-center">
-                        <span className={cn(
-                          'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
-                          v.active ? 'bg-emerald-50 text-emerald-700' : 'bg-neutral-100 text-neutral-500',
-                        )}>
+                        <StatusBadge tone={v.active ? 'success' : 'neutral'} size="sm">
                           {v.active ? 'Active' : 'Inactive'}
-                        </span>
+                        </StatusBadge>
                       </td>
                       <td className="px-4 py-2.5 text-right">
                         <div className="flex justify-end gap-1">
-                          <button type="button" onClick={() => openEdit(v)} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-charcoal hover:bg-neutral-100">Edit</button>
-                          <button type="button" onClick={() => setConfirmRemove(v)} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50">Delete</button>
+                          <Button variant="ghost" size="compact" onClick={() => openEdit(v)}>Edit</Button>
+                          <Button variant="danger" size="compact" onClick={() => setConfirmRemove(v)}>Remove</Button>
                         </div>
                       </td>
                     </tr>

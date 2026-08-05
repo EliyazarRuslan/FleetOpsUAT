@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Dialog from './Dialog';
+import Button, { type Variant as ButtonVariant } from './Button';
 import { cn } from '@/lib/utils';
 
 type ConfirmVariant = 'danger' | 'warning' | 'info';
@@ -18,32 +19,30 @@ interface ConfirmDialogProps {
   loading?: boolean;
 }
 
-const variantStyles: Record<ConfirmVariant, { icon: string; button: string }> = {
-  danger: {
-    icon: 'text-red-600',
-    button: 'bg-red-600 text-white hover:bg-red-700',
-  },
-  warning: {
-    icon: 'text-amber-600',
-    button: 'bg-amber-600 text-white hover:bg-amber-700',
-  },
-  info: {
-    icon: 'text-blue-600',
-    button: 'bg-charcoal text-white hover:bg-charcoal-light',
-  },
+// Icon tint per variant, on the shared status tokens. The confirm button
+// itself defers to Button's variant palette so there is one source of truth
+// for destructive/caution weighting across the app.
+const iconClasses: Record<ConfirmVariant, string> = {
+  danger: 'text-[var(--status-danger-fg)]',
+  warning: 'text-[var(--status-warning-fg)]',
+  info: 'text-[var(--status-info-fg)]',
 };
 
+const confirmButtonVariant: Record<ConfirmVariant, ButtonVariant> = {
+  danger: 'danger',
+  warning: 'warning',
+  info: 'primary',
+};
+
+const WarningTriangleIcon = (
+  <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
+  </svg>
+);
+
 const variantIcons: Record<ConfirmVariant, React.ReactNode> = {
-  danger: (
-    <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-    </svg>
-  ),
-  warning: (
-    <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-    </svg>
-  ),
+  danger: WarningTriangleIcon,
+  warning: WarningTriangleIcon,
   info: (
     <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
       <path strokeLinecap="round" strokeLinejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
@@ -62,13 +61,11 @@ export default function ConfirmDialog({
   variant = 'info',
   loading = false,
 }: ConfirmDialogProps) {
-  const styles = variantStyles[variant];
-
   return (
     <Dialog isOpen={open} onClose={onClose} variant="modal" size="sm">
       <div className="p-6 space-y-4">
         <div className="flex gap-4">
-          <div className={cn('shrink-0 mt-0.5', styles.icon)}>
+          <div className={cn('shrink-0 mt-0.5', iconClasses[variant])}>
             {variantIcons[variant]}
           </div>
           <div className="min-w-0">
@@ -80,26 +77,16 @@ export default function ConfirmDialog({
         </div>
 
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={loading}
-            className="min-h-[44px] rounded-xl border border-neutral-200 px-4 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-50 transition-colors"
-          >
+          <Button variant="command" onClick={onClose} disabled={loading}>
             {cancelLabel}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant={confirmButtonVariant[variant]}
             onClick={onConfirm}
-            disabled={loading}
-            className={cn(
-              'min-h-[44px] rounded-xl px-4 py-2 text-sm font-medium transition-colors',
-              styles.button,
-              loading && 'opacity-50 cursor-not-allowed',
-            )}
+            loading={loading}
           >
-            {loading ? 'Processing...' : confirmLabel}
-          </button>
+            {confirmLabel}
+          </Button>
         </div>
       </div>
     </Dialog>

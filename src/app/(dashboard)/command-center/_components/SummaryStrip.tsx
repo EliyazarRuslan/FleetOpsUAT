@@ -37,7 +37,7 @@ export default function SummaryStrip({ summary, detail, waitlistCount, breakdown
         <KpiCard label="Waitlist" value={waitlistCount} onClick={onWaitlistClick} />
         <KpiCard label="Open Rental" value={openRentalCount} accent onClick={onOpenRentalClick} />
         <KpiCard label="Breakdown" value={breakdownCount} danger onClick={onBreakdownClick} />
-        {isSaving && <span className="col-span-2 sm:col-span-3 text-center text-xs text-[var(--color-gb-ink-soft)] animate-pulse">Saving…</span>}
+        {isSaving && <span className="col-span-2 sm:col-span-3 text-center text-xs text-[var(--color-neutral-500)] animate-pulse">Saving…</span>}
       </div>
 
       {/* md+: wrap onto multiple rows so dispatchers see every KPI without horizontal scroll */}
@@ -52,7 +52,7 @@ export default function SummaryStrip({ summary, detail, waitlistCount, breakdown
           <KpiCard label="Wait List" value={waitlistCount} size="lg" onClick={onWaitlistClick} />
           <KpiCard label="Open Rental" value={openRentalCount} accent size="lg" onClick={onOpenRentalClick} />
           <KpiCard label="Breakdown" value={breakdownCount} danger size="lg" onClick={onBreakdownClick} />
-          {isSaving && <span className="self-center text-xs text-[var(--color-gb-ink-soft)] animate-pulse">Saving…</span>}
+          {isSaving && <span className="self-center text-xs text-[var(--color-neutral-500)] animate-pulse">Saving…</span>}
         </div>
       </div>
     </>

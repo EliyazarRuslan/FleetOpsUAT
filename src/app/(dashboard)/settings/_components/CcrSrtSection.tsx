@@ -118,9 +118,9 @@ export default function CcrSrtSection() {
                     </div>
                   </td>
                   <td className="px-4 py-2.5">
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                    <StatusBadge tone={u.status === 'active' ? 'success' : 'danger'} size="sm">
                       {u.status}
-                    </span>
+                    </StatusBadge>
                   </td>
                 </tr>
               ))}
@@ -137,9 +137,9 @@ export default function CcrSrtSection() {
                   <p className="font-semibold text-charcoal text-sm">{displayName(u)}</p>
                   <p className="text-xs text-neutral-500 truncate">{u.email}</p>
                 </div>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${u.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                <StatusBadge tone={u.status === 'active' ? 'success' : 'danger'} size="sm" className="shrink-0">
                   {u.status}
-                </span>
+                </StatusBadge>
               </div>
               <div className="flex flex-wrap items-center gap-1.5 mt-1.5 min-w-0">
                 {mobileRolesOf(u.roles).map((r) => (

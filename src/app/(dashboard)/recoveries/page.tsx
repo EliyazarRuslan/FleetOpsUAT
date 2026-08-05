@@ -12,8 +12,11 @@ import ScopeProgress from '@/components/command-center/ScopeProgress';
 import SendToRunnerModal from '@/components/command-center/SendToRunnerModal';
 import CreateJobModal from '@/app/(dashboard)/command-center/_components/CreateJobModal';
 import WorkshopScopeEditor from '@/app/(dashboard)/command-center/_components/WorkshopScopeEditor';
+import AssignReplacementModal from '@/app/(dashboard)/command-center/_components/AssignReplacementModal';
+import RemoveReplacementButton from '@/app/(dashboard)/command-center/_components/RemoveReplacementButton';
 import { normalizeWorkshopScopes, workshopScopesKey, type WorkshopScopePair } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { useEditableFields } from '@/hooks/useEditableFields';
+import { ccrAssignBlockReason } from '@/lib/replacementGate';
 import { todaySg } from '@/lib/sgTime';
 
 interface BreakdownCase {
@@ -74,6 +77,7 @@ interface SourceJob {
   company: string | null;
   jobPic: string | null;
   jobTime: string | null;
+  replacementDecision: string | null;
   replacementVehicle: string | null;
   replacementVehicleModel: string | null;
   remarks: string | null;
@@ -97,10 +101,12 @@ function ReadField({ label, value }: { label: string; value: string | null }) {
  * only Workshop & Job Scope editable (writes back to the SOURCE detailing
  * job so the planner and mobile stay in sync).
  */
-function SourceJobPanel({ job, onScopesSaved, onSendJob, onReadyToReturn }: {
+function SourceJobPanel({ job, caseId, onScopesSaved, onSendJob, onReadyToReturn }: {
   job: SourceJob;
+  /** Breakdown case this panel belongs to — stamped on replacement chain hops. */
+  caseId: string;
   onScopesSaved: () => void;
-  /** CCR button per workshop pair — same handoff as the planner. */
+  /** SRT button per workshop pair — same handoff as the planner's CCR button. */
   onSendJob: (pair: WorkshopScopePair, index: number) => void;
   /** RTR button — flips the source job to READY_RETURN. */
   onReadyToReturn: () => void;
@@ -109,7 +115,32 @@ function SourceJobPanel({ job, onScopesSaved, onSendJob, onReadyToReturn }: {
   // Scope edits PATCH /api/detailing, so the permission module is 'detailing'
   // (not recoveries) — mirror the command-center gating.
   const editableFields = useEditableFields('detailing');
+  // Same replacement gate as the planner's job card: SRT assign stays disabled
+  // (with the reason as tooltip) until the Yes/No is decided and, if NEEDED,
+  // the replacement plate is assigned.
+  const assignBlocked = ccrAssignBlockReason(job.replacementDecision, job.replacementVehicle);
+  const [showAssignReplacement, setShowAssignReplacement] = useState(false);
   const bodyId = `source-job-${job.id}`;
+
+  // Yes/No/undo writes the decision onto the SOURCE detailing job — same
+  // endpoint and contract as the planner's Replacement field.
+  async function saveDecision(value: '' | 'NEEDED' | 'NONE') {
+    try {
+      const res = await fetch('/api/detailing', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: job.id, replacementDecision: value }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error((d as { error?: string }).error || `HTTP ${res.status}`);
+      }
+      onScopesSaved();
+    } catch (err) {
+      console.error('[recoveries] replacement decision save failed:', err);
+      window.alert(err instanceof Error ? err.message : 'Save failed');
+    }
+  }
   return (
     <div className="mt-3 rounded-lg border border-neutral-200 overflow-hidden">
       <div className={`bg-neutral-50 px-4 py-2 ${collapsed ? '' : 'border-b border-neutral-200'}`}>
@@ -139,7 +170,79 @@ function SourceJobPanel({ job, onScopesSaved, onSendJob, onReadyToReturn }: {
             <ReadField label="Vehicle Model" value={job.vehicleModel} />
             <ReadField label="Job Time" value={job.jobTime} />
             <ReadField label="CCE" value={job.jobPic} />
-            <ReadField label="Repl. Vehicle" value={job.replacementVehicle} />
+            <div>
+              <p className="label-th">Repl. Vehicle</p>
+              <div className="mt-0.5 min-h-[20px]">
+                {job.replacementVehicle?.trim() ? (
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-semibold text-charcoal">{job.replacementVehicle.trim()}</span>
+                    <RemoveReplacementButton
+                      replacementVehicle={job.replacementVehicle.trim()}
+                      sourceVehicleNumber={job.vehicleNumber ?? ''}
+                    />
+                  </span>
+                ) : job.replacementDecision === 'NONE' ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-500">No</span>
+                    <button
+                      type="button"
+                      onClick={() => void saveDecision('')}
+                      className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-charcoal hover:underline"
+                      aria-label={`Undo no-replacement decision for ${job.vehicleNumber || 'job'}`}
+                    >
+                      undo
+                    </button>
+                  </span>
+                ) : job.replacementDecision === 'NEEDED' ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowAssignReplacement(true)}
+                      disabled={!job.vehicleNumber?.trim()}
+                      className="interactive inline-flex h-6 items-center gap-1 rounded-md bg-[var(--color-primary)] px-2 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
+                      title="Assign replacement vehicle"
+                      aria-label={`Assign replacement vehicle for ${job.vehicleNumber || 'job'}`}
+                    >
+                      <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                      </svg>
+                      Assign
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void saveDecision('')}
+                      className="interactive text-xs font-semibold text-neutral-400 underline-offset-2 hover:text-charcoal hover:underline"
+                      aria-label={`Undo replacement-needed decision for ${job.vehicleNumber || 'job'}`}
+                    >
+                      undo
+                    </button>
+                  </span>
+                ) : (
+                  <span className="inline-flex overflow-hidden rounded-md border border-neutral-200">
+                    <button
+                      type="button"
+                      onClick={() => void saveDecision('NEEDED')}
+                      disabled={!job.vehicleNumber?.trim()}
+                      className="interactive inline-flex h-6 items-center px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)]/40"
+                      title="Replacement vehicle needed"
+                      aria-label={`Replacement needed for ${job.vehicleNumber || 'job'}`}
+                    >
+                      Yes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void saveDecision('NONE')}
+                      disabled={!job.vehicleNumber?.trim()}
+                      className="interactive inline-flex h-6 items-center border-l border-neutral-200 px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-charcoal"
+                      title="No replacement needed"
+                      aria-label={`No replacement needed for ${job.vehicleNumber || 'job'}`}
+                    >
+                      No
+                    </button>
+                  </span>
+                )}
+              </div>
+            </div>
             <ReadField label="Repl. Model" value={job.replacementVehicleModel} />
             <div className="sm:col-span-2 lg:col-span-3">
               <ReadField label="Address" value={job.address} />
@@ -159,6 +262,8 @@ function SourceJobPanel({ job, onScopesSaved, onSendJob, onReadyToReturn }: {
               canEditScopes={editableFields === null || editableFields.has('workshopScopes')}
               onSendJob={onSendJob}
               onReadyToReturn={onReadyToReturn}
+              assignBlockedReason={assignBlocked}
+              assignLabel="SRT"
               onSave={async (id, key, value) => {
                 try {
                   const res = await fetch('/api/detailing', {
@@ -175,6 +280,21 @@ function SourceJobPanel({ job, onScopesSaved, onSendJob, onReadyToReturn }: {
             />
           </div>
         </div>
+      )}
+
+      {/* Pick-a-plate modal — same component as the planner; the case id pins
+          the chain hop to this breakdown and defaults the reason. */}
+      {showAssignReplacement && (
+        <AssignReplacementModal
+          sourceVehicleNumber={job.vehicleNumber ?? ''}
+          detailingJobId={job.id}
+          breakdownCaseId={caseId}
+          defaultReason="BREAKDOWN"
+          onClose={() => {
+            setShowAssignReplacement(false);
+            onScopesSaved();
+          }}
+        />
       )}
     </div>
   );
@@ -411,6 +531,7 @@ export default function RecoveriesPage() {
               {c.sourceJob && (
                 <SourceJobPanel
                   job={c.sourceJob}
+                  caseId={c.id}
                   onScopesSaved={() => queryClient.invalidateQueries({ queryKey: ['breakdowns'] })}
                   onSendJob={(pair, index) =>
                     setSendTarget({ job: c.sourceJob!, pairIndex: index, currentCcr: pair.ccr ?? null })

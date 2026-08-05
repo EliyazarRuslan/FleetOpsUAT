@@ -1,11 +1,12 @@
 /** Base trip allowance in SGD per detail (mirrors fc_runner_rates per_detail). */
 export const PER_DETAIL_ALLOWANCE = 2;
 
-export const MAJOR_CLAIM_AMOUNTS = { claim12: 12, claim25: 25, claim40: 40 } as const;
+export const MAJOR_CLAIM_AMOUNTS = { claim12: 12, claim25: 25, claim32: 32, claim40: 40 } as const;
 
 interface TripAllowanceInputs {
   claim12: boolean;
   claim25: boolean;
+  claim32: boolean;
   claim40: boolean;
   numberOfDetail: string;
 }
@@ -24,6 +25,7 @@ export function deriveTripAllowance(form: TripAllowanceInputs): string {
   const majorTotal =
     (form.claim12 ? MAJOR_CLAIM_AMOUNTS.claim12 : 0) +
     (form.claim25 ? MAJOR_CLAIM_AMOUNTS.claim25 : 0) +
+    (form.claim32 ? MAJOR_CLAIM_AMOUNTS.claim32 : 0) +
     (form.claim40 ? MAJOR_CLAIM_AMOUNTS.claim40 : 0);
   if (majorTotal > 0) return String(majorTotal);
   const details = parseInt(form.numberOfDetail, 10);
