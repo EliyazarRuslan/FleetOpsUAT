@@ -75,11 +75,8 @@ export default function SendToBreakdownRunnerModal({
       if (e.key === 'Escape') onEscape();
     }
     document.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
     };
   }, []);
 
@@ -163,7 +160,7 @@ export default function SendToBreakdownRunnerModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-fade-in backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       onClick={() => (submitting ? undefined : onClose())}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !submitting) onClose();

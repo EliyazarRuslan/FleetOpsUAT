@@ -14,12 +14,12 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 
 // Unified height scale — matches Button/Select/Textarea.
 // compact: 28px (inline table cells only)
-// sm: 32px, md: 36px (default), lg: 40px
+// sm: 32px, md: 36px (default), lg: 44px (mobile touch-target floor)
 const sizeClasses: Record<ControlSize, string> = {
   compact: 'h-7 px-2.5 text-xs',
   sm: 'h-8 px-3 text-xs',
   md: 'h-9 px-3 text-sm',
-  lg: 'h-10 px-3.5 text-sm',
+  lg: 'h-11 px-3.5 text-sm',
 };
 
 export default function Input({

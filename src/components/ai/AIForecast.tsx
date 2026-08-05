@@ -6,6 +6,14 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { SkeletonChart } from '@/components/ui/Skeleton';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
+import { CHART, CAT_PALETTE } from '@/components/charts/chart-tokens';
+
+// Series colors come off the shared chart palette: measured history takes a
+// CAT_PALETTE slot, projections take brand gold so the dashed forecast line
+// reads as the same "projected" series on both charts.
+const ACTUAL_WO = CAT_PALETTE[1];
+const ACTUAL_HIRE = CHART.emerald;
+const FORECAST = CHART.primary;
 
 interface ForecastData {
   historical: { woMonths: string[]; woCounts: number[]; hireMonths: string[]; hireCounts: number[] };
@@ -100,15 +108,15 @@ export default function AIForecast() {
         <figure role="img" aria-labelledby="ai-forecast-wo-heading ai-forecast-wo-summary">
         <ResponsiveContainer width="100%" height={320}>
           <AreaChart data={woChartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+            <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} />
             <XAxis dataKey="month" tick={{ fontSize: 10 }} />
             <YAxis tick={{ fontSize: 11 }} />
             <Tooltip />
             <Legend />
-            <Area type="monotone" dataKey="upper" stroke="none" fill="#3b82f620" name="Upper Bound" />
+            <Area type="monotone" dataKey="upper" stroke="none" fill={`${ACTUAL_WO}20`} name="Upper Bound" />
             <Area type="monotone" dataKey="lower" stroke="none" fill="#ffffff" name="Lower Bound" />
-            <Line type="monotone" dataKey="actual" stroke="#3b82f6" strokeWidth={2} dot={{ r: 2 }} name="Actual" connectNulls={false} />
-            <Line type="monotone" dataKey="forecast" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 3 }} name="Forecast" connectNulls={false} />
+            <Line type="monotone" dataKey="actual" stroke={ACTUAL_WO} strokeWidth={2} dot={{ r: 2 }} name="Actual" connectNulls={false} />
+            <Line type="monotone" dataKey="forecast" stroke={FORECAST} strokeWidth={2} strokeDasharray="5 5" dot={{ r: 3 }} name="Forecast" connectNulls={false} />
           </AreaChart>
         </ResponsiveContainer>
         </figure>
@@ -120,13 +128,13 @@ export default function AIForecast() {
         <figure role="img" aria-labelledby="ai-forecast-hire-heading ai-forecast-hire-summary">
         <ResponsiveContainer width="100%" height={320}>
           <LineChart data={hireChartData}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+            <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} />
             <XAxis dataKey="month" tick={{ fontSize: 10 }} />
             <YAxis tick={{ fontSize: 11 }} />
             <Tooltip />
             <Legend />
-            <Line type="monotone" dataKey="actual" stroke="#10b981" strokeWidth={2} dot={{ r: 2 }} name="Actual" connectNulls={false} />
-            <Line type="monotone" dataKey="forecast" stroke="#f59e0b" strokeWidth={2} strokeDasharray="5 5" dot={{ r: 3 }} name="Forecast" connectNulls={false} />
+            <Line type="monotone" dataKey="actual" stroke={ACTUAL_HIRE} strokeWidth={2} dot={{ r: 2 }} name="Actual" connectNulls={false} />
+            <Line type="monotone" dataKey="forecast" stroke={FORECAST} strokeWidth={2} strokeDasharray="5 5" dot={{ r: 3 }} name="Forecast" connectNulls={false} />
           </LineChart>
         </ResponsiveContainer>
         </figure>

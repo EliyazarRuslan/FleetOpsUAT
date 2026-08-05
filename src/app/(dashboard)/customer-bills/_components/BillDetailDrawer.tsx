@@ -159,8 +159,8 @@ export default function BillDetailDrawer({ billId, onClose }: BillDetailDrawerPr
 
   const header = (
     <div className="min-w-0">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">Bill Request</p>
-      <h2 className="truncate text-lg font-bold text-[#1C1C1E]">{bill?.billRef ?? (isPending ? 'Loading…' : 'Bill')}</h2>
+      <p className="label-th">Bill Request</p>
+      <h2 className="truncate text-lg font-bold text-charcoal">{bill?.billRef ?? (isPending ? 'Loading…' : 'Bill')}</h2>
     </div>
   );
 
@@ -221,10 +221,10 @@ function BillBody({ bill, working, addingClaims, canDo, onSubmit, onMarkBilled, 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,360px)_1fr]">
       {/* LEFT — header + timeline */}
-      <aside className="border-b lg:border-b-0 lg:border-r border-neutral-100 bg-[#FCFAF7] px-6 py-5 space-y-5">
+      <aside className="border-b lg:border-b-0 lg:border-r border-neutral-100 bg-[var(--color-muted-bg)] px-6 py-5 space-y-5">
         <div>
           <p className="label-th">Customer</p>
-          <p className="mt-1 text-base font-semibold text-[#1C1C1E]">{bill.customerName}</p>
+          <p className="mt-1 text-base font-semibold text-charcoal">{bill.customerName}</p>
           <p className="font-mono text-xs text-neutral-400">{bill.customerCode}</p>
         </div>
 
@@ -339,7 +339,7 @@ function BillActions({ bill, working, addingClaims, canDo = () => true, onSubmit
 
   if (bill.status === 'SUBMITTED') {
     return (
-      <div className="rounded-xl border border-[var(--color-warm-border)] bg-[#FFFBEB] px-4 py-3 text-sm text-[#92400E]">
+      <div className="rounded-xl border border-[var(--color-warm-border)] bg-[var(--status-warning-bg)] px-4 py-3 text-sm text-[var(--status-warning-fg)]">
         Submitted — awaiting approver. Approval happens in <span className="font-semibold">My Approvals</span>.
       </div>
     );
@@ -372,7 +372,7 @@ function BillActions({ bill, working, addingClaims, canDo = () => true, onSubmit
 
   if (bill.status === 'PAID') {
     return (
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+      <div className="chip-success rounded-xl px-4 py-3 text-sm">
         Paid in full. This bill is closed.
       </div>
     );
@@ -474,7 +474,7 @@ function AddClaimsSection({ bill, adding, canDo = () => true, onAddClaims }: Add
   }
 
   return (
-    <div className="rounded-xl border border-[var(--color-warm-border)] bg-[#FDFBF8] p-3">
+    <div className="rounded-xl border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-3">
       <div className="flex items-center justify-between gap-2 mb-2">
         <p className="label-th">Select approved claims</p>
         <Button variant="ghost" size="compact" onClick={() => { setOpen(false); setSelected(new Set()); }}>Close</Button>
@@ -560,7 +560,7 @@ function Timeline({ bill }: { bill: CustomerBillDto }) {
           const dotCls = reached
             ? isCurrent
               ? 'bg-[var(--color-primary)] ring-4 ring-[var(--color-primary-50)]'
-              : 'bg-emerald-500'
+              : 'bg-[var(--color-success)]'
             : 'bg-neutral-300';
           const isLast = idx === PIPELINE.length - 1;
           return (
@@ -624,7 +624,7 @@ function Timeline({ bill }: { bill: CustomerBillDto }) {
 function DrawerSkeleton() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,360px)_1fr]">
-      <div className="border-b lg:border-b-0 lg:border-r border-neutral-100 bg-[#FCFAF7] px-6 py-5 space-y-4">
+      <div className="border-b lg:border-b-0 lg:border-r border-neutral-100 bg-[var(--color-muted-bg)] px-6 py-5 space-y-4">
         <Skeleton className="h-4 w-32" />
         <Skeleton className="h-5 w-48" />
         <Skeleton className="h-6 w-24 rounded-full" />

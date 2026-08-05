@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
+import EmptyState from '@/components/ui/EmptyState';
 import Spinner from '@/components/ui/spinner';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
@@ -70,14 +71,16 @@ export default function RentalsLandingPage() {
             <Spinner size="lg" />
           </div>
         ) : isError ? (
-          <div className="space-y-3">
-            <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error instanceof Error ? error.message : 'Could not load vehicles.'}
-            </p>
-            <Button variant="outline" className="w-full" onClick={() => void refetch()} loading={isFetching}>
-              Try again
-            </Button>
-          </div>
+          <EmptyState
+            tone="error"
+            title="Could not load vehicles"
+            description={error instanceof Error ? error.message : undefined}
+            action={
+              <Button variant="outline" onClick={() => void refetch()} loading={isFetching}>
+                Try again
+              </Button>
+            }
+          />
         ) : hasOpenRentalVehicles ? (
           <div className="space-y-3">
             {vehicles.map((vehicle) => (
@@ -129,10 +132,8 @@ export default function RentalsLandingPage() {
           </div>
         )}
 
-        <div className="mt-8 rounded-xl border border-[var(--color-warm-border)] bg-white/60 p-4">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-primary-dark)]">
-            What you&apos;ll record
-          </p>
+        <div className="mt-8 rounded-2xl border border-[var(--color-warm-border)] bg-white/60 p-4">
+          <p className="crm-caption">What you&apos;ll record</p>
           <ul className="mt-3 flex flex-col gap-2 text-sm text-neutral-600">
             <li className="flex items-start gap-2">
               <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[var(--color-primary)]" aria-hidden />

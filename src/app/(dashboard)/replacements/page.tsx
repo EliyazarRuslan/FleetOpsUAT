@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import Spinner from '@/components/ui/spinner';
 import { toast } from '@/components/ui/Toast';
 import SaveBar from '@/components/ui/SaveBar';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ExportButton from '@/components/ui/ExportButton';
 import ReplacementHistoryModal from '@/components/replacements/ReplacementHistoryModal';
 import CustodySearchModal from '@/components/replacements/CustodySearchModal';
@@ -22,7 +23,8 @@ import ChainChip from '@/components/replacements/ChainChip';
 import { useChainSummaries } from '@/hooks/useChainSummaries';
 import type { ChainSummary } from '@/lib/replacementChain';
 import ViewToggle, { type ModuleView } from '@/components/replacements/ViewToggle';
-import { POOL_STATUS_COLORS, POOL_STATUS_OPTIONS } from '@/components/replacements/poolStatus';
+import { POOL_STATUS_OPTIONS, poolRowTint, poolStatusPill } from '@/components/replacements/poolStatus';
+import { agingClass } from '../_lib/agingClass';
 import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
 import AssignReplacementModal from '@/app/(dashboard)/command-center/_components/AssignReplacementModal';
 import AvailabilityRegister from '@/components/vehicle-availability/AvailabilityRegister';
@@ -86,15 +88,9 @@ interface Stats {
 }
 
 // Status vocabulary + tone classes live in a shared module so the Table view
-// (below) and the Board view (PoolBoard) stay in sync.
-const STATUS_COLORS = POOL_STATUS_COLORS;
+// (below) and the Board view (PoolBoard) stay in sync. Pills and row washes are
+// both derived from POOL_STATUS_TONE there — no second palette here.
 const STATUS_OPTIONS = POOL_STATUS_OPTIONS;
-
-const STATUS_ROW: Record<string, string> = {
-  Replacement: 'bg-amber-50/50',
-  Workshop: 'bg-violet-50/40',
-  'Reserved For Replacement': 'bg-blue-50/30',
-};
 
 // "New Vehicle" modal fields — POST /api/fleet/replacements contract.
 const CREATE_FIELDS: CreateFieldDef[] = [
@@ -167,12 +163,6 @@ function SortableTh({
       </button>
     </th>
   );
-}
-
-function daysOutClass(days: number): string {
-  if (days >= 7) return 'text-red-600';
-  if (days >= 3) return 'text-amber-600';
-  return 'text-neutral-600';
 }
 
 /** Coerce a stored date value to a `yyyy-mm-dd` string for `<input type="date">`. */
@@ -437,7 +427,7 @@ function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign = true, chainSum
             <span className="text-xs text-neutral-500">{s(v.colour)}</span>
           </>
         )}
-        <span className={`sm:ml-auto inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}>{v.status}</span>
+        <span className={`sm:ml-auto inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${poolStatusPill(v.status)}`}>{v.status}</span>
       </div>
 
       {/* Remarks (prominent) */}
@@ -458,7 +448,7 @@ function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign = true, chainSum
         <FieldRow label="Date Out"><EditDate value={v.dateOut} field="dateOut" id={v.id} onSave={onSave} variant="box" disabled={!canEdit('dateOut')} /></FieldRow>
         <FieldRow label="Days Out">
           {v.daysOut != null ? (
-            <span className={`text-xs font-semibold ${v.daysOut >= 7 ? 'text-red-600' : v.daysOut >= 3 ? 'text-amber-600' : ''}`}>{v.daysOut} days</span>
+            <span className={`text-xs font-semibold ${agingClass(v.daysOut)}`}>{v.daysOut} days</span>
           ) : <span className="text-xs">-</span>}
         </FieldRow>
         <FieldRow label="Return Date"><span className="text-xs">{v.dateReadyToReturn ? formatDate(v.dateReadyToReturn) : '—'}</span></FieldRow>
@@ -773,11 +763,10 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
     queryClientPool.invalidateQueries({ queryKey: ['pool-categories'] });
   }, [queryClientPool]);
 
-  const deleteCategory = useCallback(async (name: string, count: number) => {
-    const msg = count > 0
-      ? `Delete category "${name}"? Its ${count} vehicle${count === 1 ? '' : 's'} will move to Unallocated.`
-      : `Delete empty category "${name}"?`;
-    if (!window.confirm(msg)) return;
+  // Category pending delete confirmation — ConfirmDialog replaces window.confirm.
+  const [pendingCategoryDelete, setPendingCategoryDelete] = useState<{ name: string; count: number } | null>(null);
+
+  const deleteCategory = useCallback(async (name: string) => {
     const res = await fetch(`/api/pool-categories?name=${encodeURIComponent(name)}`, { method: 'DELETE' });
     if (!res.ok) {
       const j = await res.json().catch(() => ({}));
@@ -794,6 +783,23 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
   return (
     <div className="space-y-4 animate-fade-in">
       <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
+      <ConfirmDialog
+        open={pendingCategoryDelete !== null}
+        onClose={() => setPendingCategoryDelete(null)}
+        onConfirm={() => {
+          if (!pendingCategoryDelete) return;
+          void deleteCategory(pendingCategoryDelete.name);
+          setPendingCategoryDelete(null);
+        }}
+        title={`Delete category "${pendingCategoryDelete?.name ?? ''}"?`}
+        description={
+          (pendingCategoryDelete?.count ?? 0) > 0
+            ? `Its ${pendingCategoryDelete?.count} vehicle${pendingCategoryDelete?.count === 1 ? '' : 's'} will move to Unallocated.`
+            : 'The category is empty.'
+        }
+        confirmLabel="Delete"
+        variant="danger"
+      />
       {/* Assign banner */}
       {assignVehicle && (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
@@ -978,7 +984,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                             aria-expanded={!collapsedGroups.has(groupName)}
                             className="interactive flex flex-1 items-center gap-3 text-left"
                           >
-                            <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-[var(--color-primary)]">{groupName}</span>
+                            <span className="text-[13px] font-bold uppercase tracking-section text-[var(--color-primary)]">{groupName}</span>
                             <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{groupRows.length}</span>
                             <svg
                               className={`size-3 text-neutral-500 transition-transform ${collapsedGroups.has(groupName) ? '' : 'rotate-90'}`}
@@ -1012,7 +1018,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                                   type="button"
                                   aria-label={`Delete category ${groupName}`}
                                   title="Delete this category"
-                                  onClick={() => deleteCategory(groupName, groupRows.length)}
+                                  onClick={() => setPendingCategoryDelete({ name: groupName, count: groupRows.length })}
                                   className="interactive rounded p-1 text-neutral-400 hover:bg-red-500/20 hover:text-red-300"
                                 >
                                   <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
@@ -1028,7 +1034,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                       return (
                         <Fragment key={v.id}>
                           <tr
-                            className={`cursor-pointer transition-colors ${STATUS_ROW[v.status] ?? ''} ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                            className={`cursor-pointer transition-colors ${poolRowTint(v.status)} ${isExpanded ? 'bg-[var(--color-primary-50)]' : 'hover:bg-[var(--color-muted-bg)]'}`}
                             onClick={() => setExpandedId(isExpanded ? null : v.id)}
                           >
                             {assignVehicle && (
@@ -1071,7 +1077,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                                 disabled={!canEdit('status')}
                                 title={canEdit('status') ? undefined : NO_EDIT_TITLE}
                                 onChange={(e) => handleSave(v.id, 'status', e.target.value)}
-                                className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'} ${canEdit('status') ? '' : 'cursor-not-allowed opacity-50'}`}
+                                className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${poolStatusPill(v.status)} ${canEdit('status') ? '' : 'cursor-not-allowed opacity-50'}`}
                               >
                                 {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                               </select>
@@ -1081,7 +1087,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                             </td>
                             <td className="px-3 py-2.5 text-center whitespace-nowrap">
                               {v.daysOut != null ? (
-                                <span className={`font-semibold ${daysOutClass(v.daysOut)}`}>
+                                <span className={`font-semibold ${agingClass(v.daysOut)}`}>
                                   {v.daysOut}d
                                 </span>
                               ) : '—'}
@@ -1136,7 +1142,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                   return (
                     <Fragment key={v.id}>
                       <tr
-                        className={`cursor-pointer transition-colors ${STATUS_ROW[v.status] ?? ''} ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-amber-50/30'}`}
+                        className={`cursor-pointer transition-colors ${poolRowTint(v.status)} ${isExpanded ? 'bg-[var(--color-primary-50)]' : 'hover:bg-[var(--color-muted-bg)]'}`}
                         onClick={() => setExpandedId(isExpanded ? null : v.id)}
                       >
                         {assignVehicle && (
@@ -1173,14 +1179,14 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                             disabled={!canEdit('status')}
                             title={canEdit('status') ? undefined : NO_EDIT_TITLE}
                             onChange={(e) => handleSave(v.id, 'status', e.target.value)}
-                            className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'} ${canEdit('status') ? '' : 'cursor-not-allowed opacity-50'}`}
+                            className={`h-6 w-full max-w-full rounded-lg border-0 px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${poolStatusPill(v.status)} ${canEdit('status') ? '' : 'cursor-not-allowed opacity-50'}`}
                           >
                             {STATUS_OPTIONS.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
                           </select>
                         </td>
                         <td className="px-3 py-2.5 text-right whitespace-nowrap">
                           {v.daysOut != null ? (
-                            <span className={`font-semibold ${daysOutClass(v.daysOut)}`}>
+                            <span className={`font-semibold ${agingClass(v.daysOut)}`}>
                               {v.daysOut}d
                             </span>
                           ) : '—'}
@@ -1216,7 +1222,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
               const alreadyAssigned = Boolean(assignVehicle) && Boolean(v.replacementFor);
 
               return (
-                <div key={v.id} className={`${STATUS_ROW[v.status] ?? ''}`}>
+                <div key={v.id} className={poolRowTint(v.status)}>
                   <button
                     type="button"
                     onClick={() => setExpandedId(isExpanded ? null : v.id)}
@@ -1229,7 +1235,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                         <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
                         <span className="font-bold text-sm text-charcoal truncate">{v.vehicle}</span>
                       </div>
-                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold shrink-0 ${STATUS_COLORS[v.status] ?? 'bg-neutral-100 text-neutral-600'}`}>
+                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold shrink-0 ${poolStatusPill(v.status)}`}>
                         {v.status}
                       </span>
                     </div>
@@ -1254,7 +1260,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                         </span>
                       )}
                       {v.daysOut != null && (
-                        <span className={`font-semibold whitespace-nowrap ${daysOutClass(v.daysOut)}`}>
+                        <span className={`font-semibold whitespace-nowrap ${agingClass(v.daysOut)}`}>
                           {v.daysOut}d
                         </span>
                       )}
@@ -1283,7 +1289,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                           Assign {assignVehicle} → {v.vehicle}
                         </Button>
                       ) : alreadyAssigned ? (
-                        <div className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-100 px-3 py-2 text-xs font-semibold text-emerald-700">
+                        <div className="chip-success flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold">
                           <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
                           Already assigned to {v.replacementFor}
                         </div>

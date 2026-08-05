@@ -72,8 +72,8 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
     ? (assignment.assignedDetailNo ?? assignment.detailNo ?? assignment.jobRef ?? '').trim() || null
     : null;
 
-  // Traffic-assigned CCR/SRT ("Pick Up By"). Shown on active detailing cards
-  // only — completed cards already carry status badges.
+  // Traffic-assigned CCR/SRT, set by the Send-to-Runner flow. Shown on active
+  // detailing cards only — completed cards already carry status badges.
   const pickUpBy = isBreakdown ? null : (assignment.pickUpBy ?? '').trim() || null;
   const showAssignmentStatus = !isBreakdown && !isCompletedJob;
 

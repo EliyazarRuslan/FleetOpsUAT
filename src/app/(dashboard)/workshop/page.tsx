@@ -18,6 +18,7 @@ import QuotationPanel from './_components/QuotationPanel';
 import WorkshopSummary from './_components/WorkshopSummary';
 import Modal from '@/components/ui/modal';
 import WorkshopHistoryPanel from '@/components/fleet/WorkshopHistoryPanel';
+import { agingClass } from '../_lib/agingClass';
 
 interface WorkshopJob {
   id: string;
@@ -176,13 +177,6 @@ const GROUP_OPTIONS: { value: GroupBy; label: string }[] = [
 function durationDays(j: Pick<WorkshopJob, 'checkedInAt' | 'completedAt'>): number {
   const end = j.completedAt ? new Date(j.completedAt).getTime() : Date.now();
   return Math.max(0, (end - new Date(j.checkedInAt).getTime()) / 86_400_000);
-}
-
-// Mirrors daysOutClass in replacements/page.tsx — >7d red, >3d amber.
-function durationClass(days: number): string {
-  if (days > 7) return 'text-red-600';
-  if (days > 3) return 'text-amber-600';
-  return 'text-neutral-600';
 }
 
 /** 1 decimal under 10 days, whole days beyond. */
@@ -523,7 +517,7 @@ export default function WorkshopPage() {
                       <td className="px-4 py-3 text-neutral-600">{j.workshopName}</td>
                       <td className="px-4 py-3"><StatusBadge tone="neutral" size="sm">{j.repairType.replace(/_/g, ' ')}</StatusBadge></td>
                       <td className="px-4 py-3"><StatusBadge status={j.status} size="sm" /></td>
-                      <td className="px-4 py-3">{(() => { const days = durationDays(j); return <span className={`text-sm font-medium ${durationClass(days)}`} title={j.completedAt ? 'Check-in to completion' : 'Check-in to now'}>{formatDuration(days)}d</span>; })()}</td>
+                      <td className="px-4 py-3">{(() => { const days = durationDays(j); return <span className={`text-sm font-medium ${agingClass(days)}`} title={j.completedAt ? 'Check-in to completion' : 'Check-in to now'}>{formatDuration(days)}d</span>; })()}</td>
                       {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; element already suppresses hydration warning */}
                       <td className="px-4 py-3 text-xs text-neutral-500" suppressHydrationWarning>
                         <EditableReadyDate value={j.estimatedReadyAt} onSave={(iso) => updateMutation.mutate({ id: j.id, payload: { estimatedReadyAt: iso } })} />
@@ -579,7 +573,7 @@ export default function WorkshopPage() {
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-neutral-500">
                     <span>{j.workshopName}</span>
                     <StatusBadge tone="neutral" size="sm">{j.repairType.replace(/_/g, ' ')}</StatusBadge>
-                    {(() => { const days = durationDays(j); return <span className={`font-medium ${durationClass(days)}`}>{formatDuration(days)}d</span>; })()}
+                    {(() => { const days = durationDays(j); return <span className={`font-medium ${agingClass(days)}`}>{formatDuration(days)}d</span>; })()}
                     {j.quotationAmount || j.quotationStatus ? (
                       <span className="inline-flex flex-col items-start gap-1">
                         {j.quotationAmount ? (

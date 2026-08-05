@@ -1,6 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import Button from '@/components/ui/Button';
+import Textarea from '@/components/ui/textarea';
 
 interface ReasonDialogProps {
   title: string;
@@ -17,7 +19,13 @@ interface ReasonDialogProps {
 }
 
 /** Confirm popup that requires a reason before a sensitive job action
- *  (cancel scope / reassign CCR / mark failed) goes through. */
+ *  (cancel scope / reassign CCR / mark failed) goes through.
+ *
+ *  Body composition (Textarea + Button) matches customer-charges/ReasonDialog.
+ *  The overlay shell stays bespoke rather than using the shared Dialog: this
+ *  dialog is opened on top of the job modals' own z-50 overlays and must sit at
+ *  z-60 in the same stacking context, which Dialog's portal + inert-siblings
+ *  behaviour would not preserve. */
 export default function ReasonDialog({ title, message, confirmLabel, tone = 'primary', secondaryLabel, onSecondary, onConfirm, onCancel }: ReasonDialogProps) {
   const [reason, setReason] = useState('');
   const backdropRef = useRef<HTMLDivElement>(null);
@@ -34,50 +42,43 @@ export default function ReasonDialog({ title, message, confirmLabel, tone = 'pri
       aria-modal="true"
       aria-label={title}
     >
-      <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-2xl animate-fade-in">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl animate-fade-in">
         <h3 className="text-sm font-semibold text-charcoal">{title}</h3>
         <p className="mt-1 text-xs text-neutral-500">{message}</p>
-        <label className="label-th mt-4 mb-1 block" htmlFor="reason-dialog-input">
-          Reason <span className="text-red-500" aria-hidden>*</span>
-        </label>
-        <textarea
+        <Textarea
           id="reason-dialog-input"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          label="Reason"
+          required
           rows={3}
           autoFocus
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
           placeholder="Why? (required)"
-          className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y"
+          className="mt-4"
         />
         <div className="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="interactive rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600"
-          >
+          <Button variant="outline" size="sm" onClick={onCancel}>
             Cancel
-          </button>
+          </Button>
           {secondaryLabel && onSecondary && (
-            <button
-              type="button"
+            <Button
+              variant="warning"
+              size="sm"
               disabled={!ready}
               onClick={() => onSecondary(reason.trim())}
               title="Mark FAILED and replicate this job into Recoveries as an accident case"
-              className="interactive rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-600 disabled:opacity-50"
             >
               {secondaryLabel}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
+          <Button
+            variant={tone === 'danger' ? 'danger' : 'primary'}
+            size="sm"
             disabled={!ready}
             onClick={() => onConfirm(reason.trim())}
-            className={`interactive rounded-lg px-3 py-1.5 text-xs font-bold disabled:opacity-50 ${
-              tone === 'danger' ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-[var(--color-primary)] text-black hover:bg-[var(--color-primary-dark)]'
-            }`}
           >
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

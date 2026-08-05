@@ -75,7 +75,10 @@ export default function MobileLoginPage() {
       <div className="mb-8 text-center">
         <div
           className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl text-2xl font-bold text-[var(--color-charcoal)]"
-          style={{ background: 'linear-gradient(180deg, #F6B243 0%, #F5A623 100%)' }}
+          style={{
+            background:
+              'linear-gradient(180deg, var(--color-primary-light) 0%, var(--color-primary) 100%)',
+          }}
         >
           G
         </div>
@@ -111,14 +114,14 @@ export default function MobileLoginPage() {
           <button
             type="button"
             onClick={() => setShowPassword((s) => !s)}
-            className="absolute right-3 top-[34px] text-xs font-medium text-neutral-500 hover:text-neutral-700"
+            className="absolute right-0 top-[26px] flex min-h-[44px] items-center px-3 text-xs font-medium text-neutral-500 hover:text-neutral-700"
           >
             {showPassword ? 'Hide' : 'Show'}
           </button>
         </div>
 
         {error && (
-          <p role="alert" className="text-sm font-medium text-red-600">
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
             {error}
           </p>
         )}

@@ -9,6 +9,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
 import Button from '@/components/ui/Button';
+import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import ExportButton from '@/components/ui/ExportButton';
 import { Skeleton } from '@/components/ui/Skeleton';
 
@@ -161,13 +162,16 @@ export default function BookingsPage() {
       )}
 
       {isError && (
-        <div role="alert" className="flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          <div className="min-w-0">
-            <p className="font-semibold">Couldn&apos;t load bookings</p>
-            <p className="mt-0.5 text-xs text-red-600/80">The bookings service is unavailable.</p>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button>
-        </div>
+        <ErrorInlineAlert
+          className="w-full"
+          message={
+            <span className="min-w-0">
+              <span className="block font-semibold">Couldn&apos;t load bookings</span>
+              <span className="mt-0.5 block text-xs opacity-80">The bookings service is unavailable.</span>
+            </span>
+          }
+          action={<Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button>}
+        />
       )}
 
       <div className="card overflow-hidden p-0">

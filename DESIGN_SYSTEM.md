@@ -61,7 +61,9 @@ class for consistent hover/focus/active + `focus-visible` ring. Disabled = `opac
 
 ## 6. Card / Panel Pattern
 
-`.card` shell = `rounded-xl border border-[var(--color-warm-border)] bg-white`. Dark header bands
+`.card` shell = 16px radius (`--radius-lg`, equivalent to `rounded-2xl` — NOT `rounded-xl`, which
+maps to 24px here) + `border border-[var(--color-warm-border)] bg-white`. Prefer the `.card` class
+itself over hand-rolling these properties. Dark header bands
 use `bg-[var(--color-band-bg)]` with a gold bottom accent (`border-b-[3px]`) and an eyebrow label
 (`tracking-eyebrow`, gold) above an `h2` title. Command Center slot panels follow this exactly.
 

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import {
   STATUS_OPTIONS,
-  STATUS_TONE,
+  statusChipClass,
   daysLeftTone,
   daysLeftLabel,
   type LtaInspection,
@@ -83,7 +83,7 @@ function LtaRow({ row, disabled, onStatusChange, onRemarksSave, onOpenDocs }: Lt
   const [editingRemarks, setEditingRemarks] = useState(false);
   const [draft, setDraft] = useState(row.remarks ?? '');
 
-  const tone = STATUS_TONE[row.status] ?? 'bg-neutral-50 text-neutral-700 border-neutral-200';
+  const tone = statusChipClass(row.status);
 
   const commitRemarks = () => {
     setEditingRemarks(false);

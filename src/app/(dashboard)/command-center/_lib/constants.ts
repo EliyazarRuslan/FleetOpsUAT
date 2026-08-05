@@ -38,16 +38,10 @@ export const STATUS_LABEL: Record<string, string> = {
   CANCELLED: 'Cancelled',
 };
 
-export const STATUS_BADGE: Record<string, string> = {
-  PENDING: 'bg-neutral-100 text-neutral-600',
-  IN_PROGRESS: 'bg-amber-100 text-amber-700',
-  WORKSHOP: 'bg-sky-100 text-sky-700',
-  COMPLETED: 'bg-emerald-100 text-emerald-700',
-  CANCELLED: 'bg-red-100 text-red-700',
-};
+type StatusTone = 'neutral' | 'warning' | 'success' | 'danger' | 'info';
 
 /** Map legacy command-center status keys to semantic StatusBadge tones. */
-export const STATUS_TONE: Record<string, 'neutral' | 'warning' | 'success' | 'danger' | 'info'> = {
+export const STATUS_TONE: Record<string, StatusTone> = {
   PENDING: 'neutral',
   IN_PROGRESS: 'warning',
   WORKSHOP: 'info',
@@ -55,14 +49,24 @@ export const STATUS_TONE: Record<string, 'neutral' | 'warning' | 'success' | 'da
   CANCELLED: 'danger',
 };
 
+/** Tone washes for status-tinted form controls — the same `--status-*` pairs
+ *  StatusBadge paints, so a `<select>` and its pill can't drift apart. */
+const TONE_TINT: Record<StatusTone, string> = {
+  neutral: 'bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)]',
+  warning: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
+  success: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
+  danger: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
+  info: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
+};
+
+/** Tint classes for a status control, resolved through STATUS_TONE. */
+export function statusTintClass(status: string): string {
+  return TONE_TINT[STATUS_TONE[status] ?? 'neutral'];
+}
+
 export const TASK_ROW: Record<string, string> = {
   TO_DO: 'bg-amber-100/70 hover:bg-amber-100',
   DONE: 'bg-emerald-100/70 hover:bg-emerald-100',
-};
-
-export const TASK_BADGE: Record<string, string> = {
-  TO_DO: 'bg-amber-100 text-amber-700',
-  DONE: 'bg-emerald-100 text-emerald-700',
 };
 
 /** Job Time dropdown options — half-hour steps across operating hours,

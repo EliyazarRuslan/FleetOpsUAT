@@ -3,6 +3,7 @@
 import { Fragment, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import SettingsSection from '@/components/settings/SettingsSection';
+import StatusBadge, { type SemanticTone } from '@/components/ui/StatusBadge';
 
 interface SyncRow {
   source: string;
@@ -45,16 +46,15 @@ function formatAbsolute(iso: string | null): string {
   });
 }
 
-function statusStyle(status: string | null): string {
+/** Sync outcome → StatusBadge tone. Unknown/absent outcomes read neutral. */
+function statusTone(status: string | null): SemanticTone {
   switch (status) {
     case 'OK':
-      return 'bg-emerald-100 text-emerald-700';
-    case 'SKIPPED':
-      return 'bg-neutral-100 text-neutral-600';
+      return 'success';
     case 'ERROR':
-      return 'bg-red-100 text-red-700';
+      return 'danger';
     default:
-      return 'bg-neutral-100 text-neutral-500';
+      return 'neutral';
   }
 }
 
@@ -140,11 +140,9 @@ export default function SyncStatusSection() {
                         <p className="text-[11px] text-neutral-400 font-mono">{r.source}</p>
                       </td>
                       <td className="px-3 py-2">
-                        <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 font-semibold ${statusStyle(r.lastStatus)}`}
-                        >
+                        <StatusBadge tone={statusTone(r.lastStatus)} size="sm">
                           {r.lastStatus ?? '—'}
-                        </span>
+                        </StatusBadge>
                       </td>
                       <td className="px-3 py-2">
                         <p className="text-charcoal">{formatRelative(r.lastSyncedAt)}</p>

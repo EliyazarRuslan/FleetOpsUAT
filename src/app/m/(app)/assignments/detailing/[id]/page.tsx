@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
+import MobileBackButton from '@/components/mobile/MobileBackButton';
 import Spinner from '@/components/ui/spinner';
 import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload';
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
@@ -964,25 +965,7 @@ export default function DetailingFormPage() {
 
   // ── Back button ───────────────────────────────────────────────────────────
 
-  const backButton = (
-    <button
-      type="button"
-      onClick={() => router.back()}
-      aria-label="Go back"
-      className="flex size-10 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-dark)]"
-    >
-      <svg
-        className="size-5"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        strokeWidth={2}
-        aria-hidden
-      >
-        <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-      </svg>
-    </button>
-  );
+  const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
 
   // ── Loading skeleton ──────────────────────────────────────────────────────
 
@@ -1025,7 +1008,7 @@ export default function DetailingFormPage() {
           {scopeSubmitted && (
             <div
               role="status"
-              className="mb-4 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-sm font-medium text-[#15803D]"
+              className="chip-success mb-4 rounded-lg px-4 py-3 text-sm font-medium"
             >
               Your job scope is completed. The job stays open for the other assigned CCRs.
             </div>

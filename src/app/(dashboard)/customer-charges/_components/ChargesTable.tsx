@@ -3,6 +3,7 @@
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import { ROW_ACTION_CLASS } from '@/components/billing/rowActionTone';
 import { humanizeCategory, type CustomerCharge } from './types';
 
 interface TableProps {
@@ -30,25 +31,25 @@ function RowActions({ c, busy, canDo = () => true, onEdit, onSend, onMarkPaid, o
     return (
       <div className="flex flex-wrap gap-1.5">
         <Button variant="ghost" size="compact" disabled={busy} onClick={() => onEdit(c)}>Edit</Button>
-        <Button variant="ghost" size="compact" disabled={busy || !canDo('send')} title={canDo('send') ? undefined : notPermittedTitle} onClick={() => onSend(c)} className="bg-blue-50 text-blue-700 hover:bg-blue-100">Send</Button>
-        <Button variant="ghost" size="compact" disabled={busy || !canDo('waive')} title={canDo('waive') ? undefined : notPermittedTitle} onClick={() => onWaive(c)} className="bg-red-50 text-red-700 hover:bg-red-100">Waive</Button>
+        <Button variant="ghost" size="compact" disabled={busy || !canDo('send')} title={canDo('send') ? undefined : notPermittedTitle} onClick={() => onSend(c)} className={ROW_ACTION_CLASS.send}>Send</Button>
+        <Button variant="ghost" size="compact" disabled={busy || !canDo('waive')} title={canDo('waive') ? undefined : notPermittedTitle} onClick={() => onWaive(c)} className={ROW_ACTION_CLASS.waive}>Waive</Button>
       </div>
     );
   }
   if (c.status === 'SENT') {
     return (
       <div className="flex flex-wrap gap-1.5">
-        <Button variant="ghost" size="compact" disabled={busy || !canDo('mark-paid')} title={canDo('mark-paid') ? undefined : notPermittedTitle} onClick={() => onMarkPaid(c)} className="bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Mark Paid</Button>
-        <Button variant="ghost" size="compact" disabled={busy || !canDo('waive')} title={canDo('waive') ? undefined : notPermittedTitle} onClick={() => onWaive(c)} className="bg-red-50 text-red-700 hover:bg-red-100">Waive</Button>
-        <Button variant="ghost" size="compact" disabled={busy || !canDo('dispute')} title={canDo('dispute') ? undefined : notPermittedTitle} onClick={() => onDispute(c)} className="bg-amber-50 text-amber-800 hover:bg-amber-100">Dispute</Button>
+        <Button variant="ghost" size="compact" disabled={busy || !canDo('mark-paid')} title={canDo('mark-paid') ? undefined : notPermittedTitle} onClick={() => onMarkPaid(c)} className={ROW_ACTION_CLASS.markPaid}>Mark Paid</Button>
+        <Button variant="ghost" size="compact" disabled={busy || !canDo('waive')} title={canDo('waive') ? undefined : notPermittedTitle} onClick={() => onWaive(c)} className={ROW_ACTION_CLASS.waive}>Waive</Button>
+        <Button variant="ghost" size="compact" disabled={busy || !canDo('dispute')} title={canDo('dispute') ? undefined : notPermittedTitle} onClick={() => onDispute(c)} className={ROW_ACTION_CLASS.dispute}>Dispute</Button>
       </div>
     );
   }
   if (c.status === 'DISPUTED') {
     return (
       <div className="flex flex-wrap gap-1.5">
-        <Button variant="ghost" size="compact" disabled={busy || !canDo('send')} title={canDo('send') ? undefined : notPermittedTitle} onClick={() => onSend(c)} className="bg-blue-50 text-blue-700 hover:bg-blue-100">Resend</Button>
-        <Button variant="ghost" size="compact" disabled={busy || !canDo('waive')} title={canDo('waive') ? undefined : notPermittedTitle} onClick={() => onWaive(c)} className="bg-red-50 text-red-700 hover:bg-red-100">Waive</Button>
+        <Button variant="ghost" size="compact" disabled={busy || !canDo('send')} title={canDo('send') ? undefined : notPermittedTitle} onClick={() => onSend(c)} className={ROW_ACTION_CLASS.resend}>Resend</Button>
+        <Button variant="ghost" size="compact" disabled={busy || !canDo('waive')} title={canDo('waive') ? undefined : notPermittedTitle} onClick={() => onWaive(c)} className={ROW_ACTION_CLASS.waive}>Waive</Button>
       </div>
     );
   }
@@ -60,7 +61,7 @@ export default function ChargesTable(props: TableProps) {
   return (
     <>
       {/* Desktop table */}
-      <div className="crm-list-table hidden md:block bg-white rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03]">
+      <div className="crm-list-table card hidden md:block overflow-visible">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>

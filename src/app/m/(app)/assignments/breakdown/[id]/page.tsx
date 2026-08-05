@@ -4,6 +4,7 @@ import { use, useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
+import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobileCheckInGate from '@/components/mobile/MobileCheckInGate';
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
 import {
@@ -240,17 +241,7 @@ export default function BreakdownFormPage({
   const inputsDisabled = submitting || locked;
 
   const backButton = (
-    <button
-      type="button"
-      onClick={() => router.back()}
-      disabled={submitting}
-      aria-label="Back"
-      className="-ml-1 flex size-10 items-center justify-center rounded-lg text-neutral-700 transition-colors hover:bg-[var(--color-primary-50)] disabled:opacity-50"
-    >
-      <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-      </svg>
-    </button>
+    <MobileBackButton onClick={() => router.back()} disabled={submitting} />
   );
 
   // ── Check-in gate ───────────────────────────────────────────────────────
@@ -293,7 +284,7 @@ export default function BreakdownFormPage({
         {locked && (
           <p
             role="status"
-            className="rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2.5 text-sm font-medium text-[#15803D]"
+            className="chip-success rounded-lg px-3 py-2.5 text-sm font-medium"
           >
             This job is completed — the form is read-only. Ask the CCE to reopen it if
             anything needs to change.
@@ -340,7 +331,7 @@ export default function BreakdownFormPage({
         )}
       >
         {locked ? (
-          <output className="flex min-h-[48px] w-full items-center justify-center rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3 text-sm font-medium text-[#15803D]">
+          <output className="chip-success flex min-h-[48px] w-full items-center justify-center rounded-lg px-3 text-sm font-medium">
             Report submitted
           </output>
         ) : (

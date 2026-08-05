@@ -22,7 +22,7 @@ const BANNER_CLS =
 
 /** Inline action inside the banner — sized to stay tappable in the thin bar. */
 const BANNER_ACTION_CLS =
-  'inline-flex min-h-[32px] items-center rounded-full px-2.5 text-[11px] font-semibold disabled:opacity-40';
+  'inline-flex min-h-[44px] items-center rounded-full px-2.5 text-[11px] font-semibold disabled:opacity-40';
 
 export default function OfflineBanner() {
   const { online, pending, flush, clear } = useOfflineQueue();
@@ -67,12 +67,12 @@ export default function OfflineBanner() {
         role="status"
         aria-live="polite"
         className={BANNER_CLS}
-        style={{ background: '#FDEBC2', color: '#92400E' }}
+        style={{ background: 'var(--color-primary-100)', color: 'var(--color-warning)' }}
       >
         <span
           aria-hidden
           className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-          style={{ background: '#92400E' }}
+          style={{ background: 'var(--color-warning)' }}
         />
         <span>{label}</span>
         {pending > 0 && (
@@ -105,12 +105,12 @@ export default function OfflineBanner() {
       role="status"
       aria-live="polite"
       className={BANNER_CLS}
-      style={{ background: '#DCFCE7', color: '#15803D' }}
+      style={{ background: 'var(--status-success-bg)', color: 'var(--color-success)' }}
     >
       <span
         aria-hidden
         className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-        style={{ background: '#15803D' }}
+        style={{ background: 'var(--color-success)' }}
       />
       Synced
     </div>

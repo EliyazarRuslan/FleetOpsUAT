@@ -1,3 +1,5 @@
+import type { SemanticTone } from '@/components/ui/StatusBadge';
+
 /**
  * Shared types + constants for the LTA Inspections surface (Module D).
  *
@@ -45,20 +47,38 @@ export const STATUS_OPTIONS: { value: LtaStatus; label: string }[] = [
   { value: 'RENEWED', label: 'Renewed' },
 ];
 
-/** Tailwind tone classes per status, for the inline-select chrome + badges. */
-export const STATUS_TONE: Record<string, string> = {
-  PENDING: 'bg-amber-50 text-amber-700 border-amber-200',
-  BOOKED: 'bg-blue-50 text-blue-700 border-blue-200',
-  PASSED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  FAILED: 'bg-red-50 text-red-700 border-red-200',
-  RENEWED: 'bg-violet-50 text-violet-700 border-violet-200',
+/**
+ * Status → canonical StatusBadge tone. One vocabulary for pills and for the
+ * inline select chrome, so LTA statuses can't drift off the five --status-* tones.
+ */
+export const STATUS_TONE: Record<string, SemanticTone> = {
+  PENDING: 'warning',
+  BOOKED: 'info',
+  PASSED: 'success',
+  FAILED: 'danger',
+  RENEWED: 'info',
 };
+
+/** Bordered-pill classes per tone. `.chip-*` are the shared token washes. */
+const TONE_CHIP: Record<SemanticTone, string> = {
+  success: 'chip-success',
+  warning: 'chip-warning',
+  danger: 'chip-danger',
+  info: 'chip-info',
+  neutral:
+    'border border-[var(--color-warm-border)] bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)]',
+};
+
+/** Chip classes for a status, falling back to the neutral tone. */
+export function statusChipClass(status: string): string {
+  return TONE_CHIP[STATUS_TONE[status] ?? 'neutral'];
+}
 
 /** "Days left" colour thresholds shared between desktop + mobile. */
 export function daysLeftTone(days: number | null): string {
   if (days == null) return 'text-neutral-400';
-  if (days < 0) return 'text-red-600 font-semibold';
-  if (days < 14) return 'text-amber-600 font-semibold';
+  if (days < 0) return 'text-[var(--color-danger)] font-semibold';
+  if (days < 14) return 'text-[var(--color-warning)] font-semibold';
   return 'text-neutral-700';
 }
 

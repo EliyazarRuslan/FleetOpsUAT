@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import Dialog from '@/components/ui/Dialog';
 import StatusBadge from '@/components/ui/StatusBadge';
+import Spinner from '@/components/ui/spinner';
 import { formatCurrency } from '@/lib/utils';
 
 /* ----------------------------------------------------------------------------
@@ -343,7 +344,7 @@ function Timeline({ events }: { events: TimelineEvent[] }) {
 function LoadingState() {
   return (
     <div className="flex items-center justify-center py-16">
-      <span className="size-6 animate-spin rounded-full border-2 border-neutral-300 border-t-charcoal" />
+      <Spinner size="md" />
       <span className="ml-3 text-sm text-neutral-500">Loading…</span>
     </div>
   );
@@ -351,12 +352,12 @@ function LoadingState() {
 
 function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="rounded-lg border border-[var(--color-gb-alert)]/30 bg-[var(--color-gb-alert-soft)] px-4 py-3 text-sm text-[var(--color-gb-alert)]">
+    <div className="rounded-lg border border-[var(--color-danger)]/30 bg-[var(--status-danger-bg)] px-4 py-3 text-sm text-[var(--color-danger)]">
       {message}
       <button
         type="button"
         onClick={onRetry}
-        className="interactive ml-2 rounded-sm border border-[var(--color-gb-alert)]/40 bg-white px-2 py-0.5 text-xs font-semibold text-[var(--color-gb-alert)] hover:bg-white/80"
+        className="interactive ml-2 rounded-sm border border-[var(--color-danger)]/40 bg-white px-2 py-0.5 text-xs font-semibold text-[var(--color-danger)] hover:bg-white/80"
       >
         Retry
       </button>

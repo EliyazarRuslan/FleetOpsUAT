@@ -8,18 +8,18 @@ import { formatRelative, formatSgd } from '@/lib/mobile/format';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import ReasonDialog from '@/components/mobile/ReasonDialog';
-import { cn } from '@/lib/utils';
+import type { StatusTone } from '@/components/ui/StatusBadge';
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
-function typeBadgeClass(type: string): string {
+function typeTone(type: string): StatusTone {
   switch (type.toUpperCase()) {
     case 'RECOVERY':
-      return 'bg-amber-50 text-amber-700 border border-amber-200';
+      return 'warning';
     case 'EXCHANGE':
-      return 'bg-sky-50 text-sky-700 border border-sky-200';
+      return 'info';
     default:
-      return 'bg-neutral-100 text-neutral-600 border border-neutral-200';
+      return 'neutral';
   }
 }
 
@@ -97,14 +97,9 @@ export default function VoucherRow({ voucher, queryKey, onError }: VoucherRowPro
             {voucher.ref}
           </span>
           <div className="flex shrink-0 items-center gap-1.5">
-            <span
-              className={cn(
-                'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em]',
-                typeBadgeClass(voucher.type),
-              )}
-            >
+            <StatusBadge tone={typeTone(voucher.type)} size="sm">
               {voucher.type}
-            </span>
+            </StatusBadge>
             <StatusBadge status={voucher.status} size="sm" />
           </div>
         </div>

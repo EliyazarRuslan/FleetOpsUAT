@@ -138,7 +138,7 @@ export default function ChargeRow({ charge, queryKey, className }: ChargeRowProp
     <>
       <div
         className={cn(
-          'card flex flex-col gap-1.5',
+          'card flex flex-col gap-1.5 p-4',
           anyInFlight && 'opacity-70',
           className,
         )}
@@ -183,16 +183,16 @@ export default function ChargeRow({ charge, queryKey, className }: ChargeRowProp
 
         {/* ── Inline error messages ─────────────────────────────────────── */}
         {sendMutation.isError && (
-          <p className="text-xs text-red-500">{sendMutation.error.message}</p>
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{sendMutation.error.message}</p>
         )}
         {paidMutation.isError && (
-          <p className="text-xs text-red-500">{paidMutation.error.message}</p>
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{paidMutation.error.message}</p>
         )}
         {waiveMutation.isError && (
-          <p className="text-xs text-red-500">{waiveMutation.error.message}</p>
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{waiveMutation.error.message}</p>
         )}
         {disputeMutation.isError && (
-          <p className="text-xs text-red-500">{disputeMutation.error.message}</p>
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{disputeMutation.error.message}</p>
         )}
       </div>
 

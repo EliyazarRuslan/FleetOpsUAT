@@ -25,22 +25,22 @@ export const CHART_TEXT_MIN = 12;
 // globals.css cascades to every chart without edits here. Raw rgb is
 // retained only where we need to interpolate alpha in JS (heat grid).
 export const CHART = {
-  primary: 'var(--color-primary-dark)',          // #DCAE2C — Goldbell deep
-  primaryLight: 'var(--color-primary)',          // #F8B324 — Goldbell gold
-  charcoal: 'var(--color-charcoal)',             // #0e0e10
+  primary: 'var(--color-primary-dark)',          // #D48E1A — Goldbell deep
+  primaryLight: 'var(--color-primary)',          // #F5A623 — Goldbell gold
+  charcoal: 'var(--color-charcoal)',             // #1C1C1E
   emerald: 'var(--status-success-fg)',           // semantic success
   amber: 'var(--color-primary-dark)',            // warning → brand deep
   sky: 'var(--status-info-fg)',                  // semantic info
   red: 'var(--status-danger-fg)',                // semantic danger
-  orange: 'var(--color-warning)',                // #B7791F
+  orange: 'var(--color-warning)',                // #92400E
   neutral: 'var(--color-neutral-400)',
   grid: 'var(--color-neutral-200)',
   text: 'var(--color-neutral-500)',
 };
 
-// Raw rgb triplet for the primary-dark token — used only for the heat grid
-// alpha ramp where `rgba()` requires channel values inline.
-export const CHART_PRIMARY_RGB = '220, 174, 44';
+// Raw rgb triplet for the primary-dark token (#D48E1A) — used only for the
+// heat grid alpha ramp where `rgba()` requires channel values inline.
+export const CHART_PRIMARY_RGB = '212, 142, 26';
 
 // ── Categorical series palette ────────────────────────────────
 // THE ORDER IS LOAD-BEARING. Slot 0 is the first series, slot 1 the second, and

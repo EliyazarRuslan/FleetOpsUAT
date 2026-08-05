@@ -7,6 +7,8 @@ import ExportButton from '@/components/ui/ExportButton';
 import EmptyState from '@/components/ui/EmptyState';
 import { formatCurrency } from '@/lib/utils';
 import { useDashboardFilters } from './FilterContext';
+import Panel from './Panel';
+import SectionHeader from './SectionHeader';
 import type { AdminPayload, ApiResponse } from '@/server/dashboards/types';
 
 // ── Pipeline ordering ─────────────────────────────────────────────────────
@@ -48,34 +50,6 @@ function orderByPipeline<T extends { label: string }>(
       const rb = rank.get(b.label) ?? Number.MAX_SAFE_INTEGER;
       return ra - rb || a.label.localeCompare(b.label);
     });
-}
-
-// ── Section header — eyebrow + title for clear hierarchy ────────────────────
-function SectionHeader({ eyebrow, title, action }: { eyebrow: string; title: string; action?: React.ReactNode }) {
-  return (
-    <div className="flex items-end justify-between gap-3">
-      <div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-600">{eyebrow}</p>
-        <h2 className="mt-0.5 text-lg font-bold text-charcoal">{title}</h2>
-      </div>
-      {action}
-    </div>
-  );
-}
-
-// ── Panel — warm card shell for a chart cluster ─────────────────────────────
-function Panel({ title, hint, children, className = '' }: {
-  title: string; hint?: string; children: React.ReactNode; className?: string;
-}) {
-  return (
-    <div className={`rounded-xl border border-neutral-200 bg-white p-4 ${className}`}>
-      <p className="mb-3 text-xs font-semibold text-charcoal">
-        {title}
-        {hint && <span className="ml-1 font-normal text-neutral-400">· {hint}</span>}
-      </p>
-      {children}
-    </div>
-  );
 }
 
 // ── Aging ramp — stacked compliance bar + ranked rows (reuses FleetDashboard
@@ -218,7 +192,7 @@ export default function AdminDashboard() {
   const isEmpty = !hasBills && !hasClaims && !hasCharges;
 
   return (
-    <div className={`space-y-8 bg-[var(--color-muted-bg,#fafaf9)] p-4 md:p-6 ${isFetching ? 'opacity-95 transition-opacity' : ''}`}>
+    <div className={`space-y-8 bg-[var(--color-muted-bg)] p-4 md:p-6 ${isFetching ? 'opacity-95 transition-opacity' : ''}`}>
       {/* ── Hero band ── */}
       <section className="space-y-3">
         <SectionHeader

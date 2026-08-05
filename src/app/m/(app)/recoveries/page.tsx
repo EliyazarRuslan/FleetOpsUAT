@@ -5,12 +5,13 @@ import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import RecoveryRow from '@/components/mobile/RecoveryRow';
+import MobileFilterChip from '@/components/mobile/MobileFilterChip';
+import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
-import { cn } from '@/lib/utils';
 import type { RecoveryDto } from '@/lib/mobile/types';
 
 // ── Urgency filter buckets (mirrors Android RecoveryUrgency enum) ─────────────
@@ -98,15 +99,13 @@ export default function RecoveriesPage() {
       <MobileHeader
         title="Recoveries"
         actions={
-          <Button
-            variant="ghost"
-            size="sm"
+          <MobileHeaderAction
             onClick={handleRefresh}
             disabled={isFetching}
-            aria-label="Refresh recoveries"
+            label="Refresh recoveries"
           >
             <RefreshIcon spinning={isFetching && !isLoading} />
-          </Button>
+          </MobileHeaderAction>
         }
       />
 
@@ -128,7 +127,7 @@ export default function RecoveriesPage() {
           className="scrollbar-none flex gap-2 overflow-x-auto border-b border-[var(--color-warm-border)] px-4 py-2"
         >
           {FILTER_LABELS.map(({ value, label }) => (
-            <FilterChip
+            <MobileFilterChip
               key={value}
               label={label}
               count={counts[value]}
@@ -191,48 +190,6 @@ export default function RecoveriesPage() {
         )}
       </div>
     </div>
-  );
-}
-
-// ── Filter chip ───────────────────────────────────────────────────────────────
-
-interface FilterChipProps {
-  label: string;
-  count: number;
-  selected: boolean;
-  urgent?: boolean;
-  onClick: () => void;
-}
-
-function FilterChip({ label, count, selected, urgent, onClick }: FilterChipProps) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
-        selected
-          ? urgent
-            ? 'border-red-300 bg-red-100 text-red-700'
-            : 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
-          : 'border-[var(--color-warm-border)] bg-white text-neutral-600 hover:bg-neutral-50',
-      )}
-      aria-pressed={selected}
-    >
-      {label}
-      <span
-        className={cn(
-          'rounded-full px-1.5 py-px text-[10px] leading-none',
-          selected
-            ? urgent
-              ? 'bg-red-200/70 text-red-800'
-              : 'bg-white/25 text-white'
-            : 'bg-neutral-100 text-neutral-500',
-        )}
-      >
-        {count}
-      </span>
-    </button>
   );
 }
 

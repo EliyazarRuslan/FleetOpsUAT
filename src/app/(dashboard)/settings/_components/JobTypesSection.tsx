@@ -3,6 +3,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import SettingsSection from '@/components/settings/SettingsSection';
+import Button from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 
 interface JobType {
   id: number;
@@ -15,6 +17,7 @@ export default function JobTypesSection() {
   const [newLabel, setNewLabel] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editLabel, setEditLabel] = useState('');
+  const [confirmRemove, setConfirmRemove] = useState<JobType | null>(null);
   const [error, setError] = useState('');
 
   const { data } = useQuery<{ success: boolean; data: JobType[] }>({
@@ -95,16 +98,19 @@ export default function JobTypesSection() {
             aria-label="New job type"
             className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none sm:w-64 rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none"
           />
-          <button
+          <Button
             type="submit"
+            variant="primary"
+            size="sm"
             disabled={addType.isPending || newLabel.trim().length < 2}
-            className="interactive inline-flex items-center gap-1 rounded-lg bg-[var(--color-primary)] px-3 py-1.5 text-xs font-bold text-black disabled:opacity-50"
+            icon={
+              <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+            }
           >
-            <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
             Add
-          </button>
+          </Button>
           {error && <span className="text-xs text-red-600 basis-full sm:basis-auto">{error}</span>}
         </form>
       }
@@ -148,25 +154,38 @@ export default function JobTypesSection() {
                       <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
                     </svg>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (window.confirm(`Remove "${t.label}" from the Job Type dropdown?`)) deleteType.mutate(t.id);
-                    }}
-                    title={`Delete ${t.label}`}
-                    aria-label={`Delete ${t.label}`}
-                    className="interactive rounded p-1 text-neutral-400 hover:bg-red-50 hover:text-red-600"
+                  <Button
+                    variant="danger"
+                    size="compact"
+                    onClick={() => setConfirmRemove(t)}
+                    aria-label={`Remove ${t.label}`}
                   >
-                    <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
-                    </svg>
-                  </button>
+                    Remove
+                  </Button>
                 </>
               )}
             </li>
           ))}
         </ul>
       </div>
+
+      <ConfirmDialog
+        open={confirmRemove !== null}
+        onClose={() => setConfirmRemove(null)}
+        onConfirm={() => {
+          if (confirmRemove) deleteType.mutate(confirmRemove.id);
+          setConfirmRemove(null);
+        }}
+        title="Remove job type?"
+        description={
+          confirmRemove
+            ? `"${confirmRemove.label}" will no longer appear in the Job Type dropdown.`
+            : undefined
+        }
+        confirmLabel="Remove"
+        variant="danger"
+        loading={deleteType.isPending}
+      />
     </SettingsSection>
   );
 }

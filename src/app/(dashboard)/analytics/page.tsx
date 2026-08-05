@@ -6,7 +6,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import StatCard from '@/components/ui/StatCard';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
-import Badge from '@/components/ui/badge';
+import StatusBadge from '@/components/ui/StatusBadge';
 import { CardSkeleton } from '@/components/ui/Skeleton';
 import ExportButton from '@/components/ui/ExportButton';
 import { LineChart, Donut, HeatGrid, BarList, statusColor, CHART } from '@/components/charts';
@@ -184,7 +184,7 @@ export default function AnalyticsPage() {
             <h2 className="mt-1 text-lg font-semibold text-charcoal">Jobs created · last 30 days</h2>
           </div>
           {!hasRealTrend && (
-            <Badge variant="neutral" className="uppercase tracking-eyebrow rounded-full">Projection</Badge>
+            <StatusBadge size="sm">Projection</StatusBadge>
           )}
         </div>
         <div className="mt-4">
@@ -208,7 +208,7 @@ export default function AnalyticsPage() {
               <h2 className="mt-1 text-lg font-semibold text-charcoal">Jobs by day & hour</h2>
             </div>
             {!hasRealHeat && (
-              <Badge variant="neutral" className="uppercase tracking-eyebrow rounded-full">Projection</Badge>
+              <StatusBadge size="sm">Projection</StatusBadge>
             )}
           </div>
           <div className="mt-5">

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
+import Spinner from './spinner';
 
 interface MenuOption {
   value: string;
@@ -124,7 +125,7 @@ export default function StatusMenu({
   if (isLoading) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold text-neutral-500">
-        <span className="size-3 animate-spin rounded-full border border-neutral-400 border-t-transparent" />
+        <Spinner size="sm" className="size-3 border" />
         Saving…
       </span>
     );

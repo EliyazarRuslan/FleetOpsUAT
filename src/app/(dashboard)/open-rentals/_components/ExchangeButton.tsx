@@ -110,13 +110,10 @@ function ExchangeDialog({
       if (e.key === 'Escape' && !submitting) onClose();
     }
     document.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
     };
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- mount-only by design: adding submitting/onClose would re-run the effect and re-capture prevOverflow (already 'hidden' after first run), breaking the restore-on-unmount; the Esc listener must register exactly once
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- mount-only by design: the Esc listener must register exactly once
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only effect; handlers read latest via closure recreation is unnecessary here
   }, []);
 
@@ -184,7 +181,7 @@ function ExchangeDialog({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-fade-in backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       onClick={() => (submitting ? undefined : onClose())}
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- hand-rolled modal matching the app's Dialog.tsx primitive (see Dialog.tsx:207): already provides Escape, backdrop-click close, body scroll lock, and portal + z-[60] layering; native <dialog> showModal() elevates to the top layer and conflicts with the app's z-index overlay stack
       role="dialog"

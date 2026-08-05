@@ -81,16 +81,22 @@ const variantClasses: Record<CanonicalVariant, string> = {
     // disabled
     'disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400 disabled:shadow-none',
   ),
+  // Danger/warning stay deliberately tinted (never solid fills) per
+  // DESIGN.md §3. The three-step ramp is derived from the --status-* tokens:
+  // backgrounds strengthen from a white-diluted tint to the full status bg to
+  // a fg-shifted press state, and borders strengthen toward the status hue.
   danger: cn(
-    'border border-[#FECACA] bg-[#FFF5F5] text-[#DC2626]',
-    'hover:border-[#FCA5A5] hover:bg-[#FEE2E2] hover:text-[#B91C1C]',
-    'active:border-[#EF4444] active:bg-[#FECACA] active:text-[#991B1B] active:shadow-[inset_0_1px_2px_rgba(153,27,27,0.2)]',
+    'border border-[color-mix(in_srgb,var(--color-danger)_22%,white)] bg-[color-mix(in_srgb,var(--status-danger-bg)_40%,white)] text-[var(--color-danger)]',
+    'hover:border-[color-mix(in_srgb,var(--color-danger)_42%,white)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]',
+    'active:border-[var(--color-danger)] active:bg-[color-mix(in_srgb,var(--status-danger-bg)_88%,var(--color-danger))] active:text-[var(--status-danger-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-danger-fg)_20%,transparent)]',
     'disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400',
   ),
+  // Warning's fg token is amber-800 (a brown), so the amber chroma for the
+  // border ramp comes from --color-primary, which is the palette's amber-500.
   warning: cn(
-    'border border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]',
-    'hover:border-[#FCD34D] hover:bg-[#FEF3C7] hover:text-[#78350F]',
-    'active:border-[#F59E0B] active:bg-[#FDE68A] active:text-[#713F12] active:shadow-[inset_0_1px_2px_rgba(113,63,18,0.2)]',
+    'border border-[color-mix(in_srgb,var(--color-primary)_50%,white)] bg-[color-mix(in_srgb,var(--status-warning-bg)_35%,white)] text-[var(--color-warning)]',
+    'hover:border-[color-mix(in_srgb,var(--color-primary)_70%,white)] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)]',
+    'active:border-[var(--color-primary)] active:bg-[color-mix(in_srgb,var(--status-warning-bg)_60%,var(--color-primary))] active:text-[var(--status-warning-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-warning-fg)_20%,transparent)]',
     'disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400',
   ),
   // Ghost is command-styled text without the resting background/border — on

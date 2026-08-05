@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
+import EmptyState from '@/components/ui/EmptyState';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 
 interface MobileCheckInGateProps {
@@ -70,37 +71,33 @@ export default function MobileCheckInGate({
     );
   }
 
+  // Check-in is automatic, so the only thing left to say here is that it
+  // didn't land — no "check in to start" call to action.
   return (
     <div className="flex flex-1 items-center justify-center px-4 py-10">
-      <div className="card flex w-full max-w-sm flex-col items-center gap-5 p-6 text-center">
-        <div>
-          <p className="label-th text-[var(--color-primary-dark)]">
-            CCR/SRT Check-in
-          </p>
-          <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight text-neutral-900">
-            Check in to start
-          </h2>
-          {jobLabel ? (
-            <p className="mt-1 text-sm text-neutral-500">{jobLabel}</p>
-          ) : null}
-        </div>
-
-        <p role="alert" className="text-sm font-medium text-red-600">
-          {error}
-        </p>
-
-        <Button
-          type="button"
-          variant="primary"
-          size="lg"
-          loading={submitting}
-          disabled={submitting}
-          onClick={retry}
-          className="w-full justify-center"
-        >
-          {submitting ? 'Checking in…' : 'Retry check-in'}
-        </Button>
-      </div>
+      <EmptyState
+        tone="error"
+        title="Couldn't load job"
+        description={
+          <>
+            {error}
+            {jobLabel ? <span className="mt-1 block text-neutral-400">{jobLabel}</span> : null}
+          </>
+        }
+        action={
+          <Button
+            type="button"
+            variant="primary"
+            size="lg"
+            loading={submitting}
+            disabled={submitting}
+            onClick={retry}
+          >
+            {submitting ? 'Retrying…' : 'Try again'}
+          </Button>
+        }
+        className="w-full max-w-sm"
+      />
     </div>
   );
 }

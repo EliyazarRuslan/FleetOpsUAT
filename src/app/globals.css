@@ -49,11 +49,13 @@
   --color-sidebar-hover: #2A2A2C;
   --color-sidebar-active: #F5A623;
 
-  /* Radius scale — 3 values only. Use @rounded-sm/md/lg in components. */
+  /* Radius scale. Use @rounded-sm/md/2xl in components. Note rounded-2xl
+     (1rem) — not rounded-xl — is the card/panel radius matching `.card`. */
   --radius-sm: 0.5rem;   /* 8px  — badges, pills, tight chips */
   --radius-md: 0.75rem;  /* 12px — buttons, inputs */
   --radius-lg: 1rem;     /* 16px — cards, panels */
   --radius-xl: 1.5rem;   /* 24px — hero surfaces */
+  --radius-2xl: 1rem;    /* 16px — explicit: rounded-2xl === card radius */
 
   /* Typography scale — CSS custom properties for consistency */
   --text-xs: 0.75rem;      /* 12px — minimum allowed size */
@@ -142,14 +144,8 @@
 }
 
 
-/* Content width rails — apply per route for max-width containment */
-.page-standard { max-width: 1280px; }
-.page-narrow { max-width: 960px; }
-.page-fluid { max-width: none; }
-
 /* Canonical content rail classes */
 .page-container { margin-left: auto; margin-right: auto; width: 100%; max-width: 80rem; /* 1280px */ }
-.page-container-narrow { margin-left: auto; margin-right: auto; width: 100%; max-width: 56rem; /* 896px */ }
 .page-container-fluid { width: 100%; }
 
 html {
@@ -170,18 +166,14 @@ body {
    GBCR typography tiers — exactly three sizes per DESIGN.md §4.
    Use these utility classes to enforce consistency.
    ======================================================================= */
-.crm-heading { font-size: 1.125rem; font-weight: 600; color: #1C1C1E; }       /* text-lg */
-.crm-heading-lg { font-size: 1.25rem; font-weight: 600; color: #1C1C1E; }     /* text-xl */
-.crm-page-title { font-size: 1.5rem; font-weight: 700; color: #1C1C1E; }      /* text-2xl — page <h1> only */
-.crm-kpi { font-size: 1.875rem; font-weight: 700; color: #1C1C1E; }           /* text-3xl KPI numeric */
-.crm-body { font-size: 0.875rem; color: #475569; }                            /* text-sm slate-600 */
-.crm-caption,
-.crm-caption-text {
+.crm-heading { font-size: 1.125rem; font-weight: 600; color: var(--color-charcoal); }       /* text-lg */
+.crm-page-title { font-size: 1.5rem; font-weight: 700; color: var(--color-charcoal); }      /* text-2xl — page <h1> only */
+.crm-caption {
   font-size: 0.6875rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #64748B;
+  letter-spacing: var(--tracking-label);
+  color: var(--color-neutral-500);
 }
 
 /* =======================================================================
@@ -200,15 +192,7 @@ body {
   padding: 0.75rem 1rem;
   transition: background-color 120ms;
 }
-.crm-item-card:hover { background: #FCFAF7; }
-.crm-counter-badge {
-  border-radius: 9999px;
-  background: #FAF7F4;
-  padding: 0.25rem 0.75rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: #64748B;
-}
+.crm-item-card:hover { background: var(--color-muted-bg); }
 
 /* =======================================================================
    GBCR table header band — gold for list pages (top-level).
@@ -352,25 +336,13 @@ body {
   /* transform:none — same fixed-descendant containing-block rationale as fade-in. */
   to { opacity: 1; transform: none; }
 }
-@keyframes glow-pulse {
-  0%, 100% { box-shadow: 0 0 20px rgba(248, 179, 36, 0.15); }
-  50% { box-shadow: 0 0 40px rgba(248, 179, 36, 0.3); }
-}
-@keyframes gradient-shift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
 @keyframes slide-up {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
 }
-@keyframes flash-green { 0% { background-color: #bbf7d0; } 100% { background-color: transparent; } }
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
-}
-@keyframes shimmer-bar {
+/* Indeterminate loading bar — full-width inner bar sweeping left→right.
+   Consumed as animate-[progress_1.2s_ease-in-out_infinite] on mobile pages. */
+@keyframes progress {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(100%); }
 }
@@ -402,10 +374,7 @@ body {
 .toast-enter { animation: slide-in-right 0.3s ease-out; }
 .toast-exit { animation: slide-out-right 0.3s ease-in; }
 .pulse-dot { animation: pulse-dot 1.5s ease-in-out infinite; }
-.animate-glow { animation: glow-pulse 3s ease-in-out infinite; }
 .animate-slide-up { animation: slide-up 0.3s ease-out; }
-.row-updated { animation: flash-green 1.5s ease-out; }
-.animate-float { animation: float 6s ease-in-out infinite; }
 
 /* Staggered fade-in for children */
 .stagger-in > * {
@@ -442,41 +411,29 @@ body {
   -webkit-backdrop-filter: blur(24px);
 }
 
-/* Unified card surface — industrial styling as the single source of truth */
-.card,
-.card-industrial {
+/* Unified card surface — single source of truth. Warm border per DESIGN.md;
+   hover gold derives from --color-primary (#F5A623). */
+.card {
   background: white;
-  border: 1px solid rgba(0,0,0,0.08);
+  border: 1px solid var(--color-warm-border);
   border-radius: var(--radius-lg);
   box-shadow: 0 1px 2px rgba(0,0,0,0.03), 0 4px 12px rgba(0,0,0,0.02);
   transition: box-shadow 0.4s ease, border-color 0.4s ease;
 }
-.card:hover,
-.card-industrial:hover {
-  border-color: rgba(248,179,36,0.35);
-  box-shadow: 0 4px 24px rgba(248,179,36,0.10);
+.card:hover {
+  border-color: rgba(245,166,35,0.35);
+  box-shadow: 0 4px 24px rgba(245,166,35,0.10);
 }
 
 /* Flat variant — no shadow, border only */
 .card-flat {
   background: white;
-  border: 1px solid rgba(0,0,0,0.08);
+  border: 1px solid var(--color-warm-border);
   border-radius: var(--radius-lg);
   transition: border-color 0.4s ease;
 }
 .card-flat:hover {
-  border-color: rgba(248,179,36,0.35);
-}
-
-.card-shadow { box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); }
-.card-shadow-hover { box-shadow: 0 2px 4px rgba(0,0,0,0.06), 0 8px 24px rgba(0,0,0,0.08); }
-
-/* Gradient text */
-.text-gradient {
-  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-light) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  border-color: rgba(245,166,35,0.35);
 }
 
 /* Focus ring */
@@ -493,30 +450,14 @@ body {
 }
 .interactive:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--color-canvas, #fff), 0 0 0 4px var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-surface-raised), 0 0 0 4px var(--color-primary);
   border-radius: var(--radius-sm);
 }
-
-/* Table row hover */
-tr.table-row-hover { transition: background-color 0.15s ease; }
-tr.table-row-hover:hover { background-color: rgba(248, 249, 251, 0.8); }
 
 /* Zebra striping — stronger than bg-neutral-50/40 for scannability on long tables.
    Apply .table-zebra to the <table> element. */
 .table-zebra tbody tr:nth-child(even) {
   background-color: rgba(248, 248, 250, 0.55);
-}
-
-/* === SIDEBAR === */
-.sidebar-gradient {
-  background: #0e0e10;
-}
-
-/* === LOGIN === */
-.login-bg {
-  background: linear-gradient(160deg, #0e0e10 0%, #1a1816 25%, #111214 50%, #1a1816 75%, #0e0e10 100%);
-  background-size: 400% 400%;
-  animation: gradient-shift 20s ease infinite;
 }
 
 /* Diagonal industrial lines pattern */
@@ -525,20 +466,9 @@ tr.table-row-hover:hover { background-color: rgba(248, 249, 251, 0.8); }
     -45deg,
     transparent,
     transparent 40px,
-    rgba(248, 179, 36, 0.04) 40px,
-    rgba(248, 179, 36, 0.04) 41px
+    rgba(245, 166, 35, 0.04) 40px,
+    rgba(245, 166, 35, 0.04) 41px
   );
-}
-
-/* Noise texture overlay */
-.noise-overlay::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  opacity: 0.04;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  pointer-events: none;
-  z-index: 1;
 }
 
 /* Gold accent bar */
@@ -589,13 +519,38 @@ tr.table-row-hover:hover { background-color: rgba(248, 249, 251, 0.8); }
   line-height: 1.4;
 }
 
-.text-tabular { font-variant-numeric: tabular-nums; }
-
-.state-disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  pointer-events: none;
+/* Status chips — bordered pill washes on the --status-* tokens. One source
+   of truth for the success/warning/danger/info swatches previously hand-hexed
+   across mobile and dashboard surfaces. */
+.chip-success,
+.chip-warning,
+.chip-danger,
+.chip-info {
+  border-width: 1px;
+  border-style: solid;
 }
+.chip-success {
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
+  border-color: color-mix(in srgb, var(--status-success-fg) 30%, transparent);
+}
+.chip-warning {
+  background: var(--status-warning-bg);
+  color: var(--status-warning-fg);
+  border-color: color-mix(in srgb, var(--status-warning-fg) 30%, transparent);
+}
+.chip-danger {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+  border-color: color-mix(in srgb, var(--status-danger-fg) 30%, transparent);
+}
+.chip-info {
+  background: var(--status-info-bg);
+  color: var(--status-info-fg);
+  border-color: color-mix(in srgb, var(--status-info-fg) 30%, transparent);
+}
+
+.text-tabular { font-variant-numeric: tabular-nums; }
 
 /* Prevent iOS auto-zoom */
 @media (max-width: 767px) {

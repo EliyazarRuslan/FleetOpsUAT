@@ -25,10 +25,13 @@ interface FleetPayload { live: FleetLive[]; heat: [number, number][] }
 
 const SG_CENTER: [number, number] = [1.3521, 103.8198];
 
-// LTA SpeedBand 1 (0–9 km/h) → 8 (≥70 km/h)
+// LTA SpeedBand 1 (0–9 km/h) → 8 (≥70 km/h). The ramp endpoints are the design
+// tokens — band 1 is --color-danger (#DC2626) and band 8 is --color-success
+// (#15803D). The six interpolated stops stay literal: Leaflet writes these
+// straight onto the SVG stroke attribute, so they can't be var() references.
 const BAND_COLORS: Record<number, string> = {
-  1: '#dc2626', 2: '#ef4444', 3: '#f59e0b', 4: '#fbbf24',
-  5: '#a3e635', 6: '#4ade80', 7: '#22c55e', 8: '#16a34a',
+  1: '#DC2626', 2: '#EF4444', 3: '#F59E0B', 4: '#FBBF24',
+  5: '#A3E635', 6: '#4ADE80', 7: '#22C55E', 8: '#15803D',
 };
 
 interface BandPathOptions { color: string; weight: number; opacity: number }
@@ -286,10 +289,10 @@ export default function TrafficLiveMap() {
             <div className="leaflet-control m-3 rounded-lg bg-white/95 px-3 py-2 shadow">
               <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-neutral-500">Speed</p>
               <div className="flex items-center gap-1">
-                <span className="h-1.5 w-6 rounded" style={{ background: '#dc2626' }} />
-                <span className="h-1.5 w-6 rounded" style={{ background: '#f59e0b' }} />
-                <span className="h-1.5 w-6 rounded" style={{ background: '#a3e635' }} />
-                <span className="h-1.5 w-6 rounded" style={{ background: '#16a34a' }} />
+                {/* Sampled straight off the ramp so the legend can't drift from the map. */}
+                {[1, 3, 5, 8].map((band) => (
+                  <span key={band} className="h-1.5 w-6 rounded" style={{ background: BAND_COLORS[band] }} />
+                ))}
               </div>
               <div className="flex justify-between text-[9px] text-neutral-400">
                 <span>Jam</span>

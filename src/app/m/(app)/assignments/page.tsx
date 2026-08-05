@@ -7,6 +7,7 @@ import MobileHeader from '@/components/mobile/MobileHeader';
 import AssignmentCard from '@/components/mobile/AssignmentCard';
 import CompletedFilterBar from '@/components/mobile/CompletedFilterBar';
 import MyStatsBar from '@/components/mobile/MyStatsBar';
+import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
@@ -101,24 +102,16 @@ export default function AssignmentsPage() {
         title="Assignments"
         actions={
           <>
-            {/* Thin progress stripe shown while re-fetching (not initial load) */}
-            <Button
-              variant="ghost"
-              size="sm"
+            <MobileHeaderAction
               onClick={handleRefresh}
               disabled={isFetching}
-              aria-label="Refresh assignments"
+              label="Refresh assignments"
             >
               <RefreshIcon spinning={isFetching && !isLoading} />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleLogout}
-              aria-label="Sign out"
-            >
+            </MobileHeaderAction>
+            <MobileHeaderAction onClick={handleLogout} label="Sign out">
               <LogoutIcon />
-            </Button>
+            </MobileHeaderAction>
           </>
         }
       />
@@ -141,7 +134,7 @@ export default function AssignmentsPage() {
         <div
           role="tablist"
           aria-label="Assignment status"
-          className="flex rounded-xl border border-[var(--color-warm-border)] bg-[#FDFBF8] p-1"
+          className="flex rounded-xl border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-1"
         >
           {TABS.map(({ value, label }) => {
             const active = tab === value;
@@ -153,7 +146,7 @@ export default function AssignmentsPage() {
                 aria-selected={active}
                 onClick={() => setTab(value)}
                 className={cn(
-                  'min-h-[40px] flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+                  'min-h-[44px] flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
                   active
                     ? 'bg-[var(--color-primary-50)] text-[var(--color-primary-dark)] shadow-sm'

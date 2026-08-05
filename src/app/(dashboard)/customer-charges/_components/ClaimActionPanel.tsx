@@ -100,7 +100,7 @@ export default function ClaimActionPanel({
   return (
     <>
       {claim.status === 'SUBMITTED' && !rejecting && (
-        <section className="rounded-xl border border-[var(--color-warm-border)] bg-[#FDFBF8] p-4">
+        <section className="rounded-xl border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-4">
           <h4 className="label-section">Review</h4>
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input
@@ -205,8 +205,8 @@ export default function ClaimActionPanel({
       )}
 
       {claim.status === 'APPROVED' && (
-        <section className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
-          <h4 className="label-section text-emerald-700">Approved</h4>
+        <section className="chip-success rounded-xl p-4">
+          <h4 className="label-section text-[var(--status-success-fg)]">Approved</h4>
           <p className="mt-1 text-sm text-neutral-600">
             Approved for {claim.customerName ?? 'customer'}
             {claim.customerCode ? ` (${claim.customerCode})` : ''}. Promote it to a billable

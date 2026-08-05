@@ -119,7 +119,7 @@ export default function PlateSearchInput({
         aria-autocomplete="list"
         aria-activedescendant={activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
         className={cn(
-          'w-full rounded-2xl border border-[var(--color-warm-border)] bg-white font-semibold uppercase tracking-[0.08em] text-charcoal placeholder:font-normal placeholder:tracking-normal placeholder:text-neutral-400',
+          'w-full rounded-2xl border border-[var(--color-warm-border)] bg-white font-semibold uppercase tracking-label text-charcoal placeholder:font-normal placeholder:tracking-normal placeholder:text-neutral-400',
           'transition-shadow focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2',
           hero ? 'h-14 pl-12 pr-4 text-lg' : 'h-10 pl-10 pr-3 text-sm',
         )}

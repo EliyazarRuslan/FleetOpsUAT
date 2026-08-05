@@ -26,7 +26,7 @@ export interface StatCardProps {
  * Uses status-token §9 tones from DESIGN.md where applicable.
  */
 const ICON_PILL_CLASSES: Record<NonNullable<StatCardProps['color']>, string> = {
-  yellow: 'bg-[#FAF7F4] text-[#8A5A00]',
+  yellow: 'bg-[var(--color-primary-50)] text-[var(--color-primary-accessible)]',
   green: 'bg-emerald-100 text-emerald-700',
   orange: 'bg-amber-100 text-amber-800',
   red: 'bg-red-100 text-red-700',
@@ -66,7 +66,7 @@ export default function StatCard({
   const shellClass = cn(
     'crm-card transition-colors',
     TONE_CLASSES[tone],
-    onClick && 'cursor-pointer hover:bg-[#FCFAF7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1C1C1E] focus-visible:ring-offset-1',
+    onClick && 'cursor-pointer hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
   );
 
   const displayValue = typeof value === 'number' ? value.toLocaleString() : value;
@@ -91,7 +91,7 @@ export default function StatCard({
             </svg>
           </div>
         </div>
-        <dd className="mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums text-[#1C1C1E]">
+        <dd className="mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums text-charcoal">
           {displayValue}
         </dd>
         {sub && <dd className="mt-2 text-sm text-neutral-600">{sub}</dd>}
@@ -119,7 +119,7 @@ export default function StatCard({
         {heading}
       </dt>
       <div className="mt-2 flex items-end justify-between gap-2">
-        <dd className="text-3xl font-bold tracking-tight tabular-nums text-[#1C1C1E]">
+        <dd className="text-3xl font-bold tracking-tight tabular-nums text-charcoal">
           {displayValue}
         </dd>
         {sub && <dd className="text-right text-xs leading-tight text-neutral-500">{sub}</dd>}

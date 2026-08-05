@@ -15,7 +15,7 @@ interface PageHeaderProps {
  *
  * Typography follows DESIGN.md §4 (strict 3-tier scale):
  *   - Eyebrow  : text-[11px] uppercase tracking-[0.08em] text-neutral-500 (caption tier)
- *   - Title    : text-2xl font-bold text-[#1C1C1E]                       (page-title tier)
+ *   - Title    : text-2xl font-bold text-charcoal                        (page-title tier)
  *   - Desc     : text-sm text-neutral-600                                 (body tier)
  * Spacing per §5: label→title = mt-1, title→desc = mt-1.
  */
@@ -28,7 +28,7 @@ export default function PageHeader({ eyebrow, title, description, actions, class
             {eyebrow}
           </p>
         )}
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1C1C1E]">
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-charcoal">
           {title}
         </h1>
         {description && (

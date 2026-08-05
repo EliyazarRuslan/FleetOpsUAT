@@ -163,7 +163,7 @@ export default function SrtFormModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 animate-fade-in backdrop-blur-sm"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       onClick={() => (saving ? undefined : onClose())}
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires toast.success/error (z-[70] portal) on save that a top-layer native <dialog> shown via showModal() would occlude; keeps backdrop-click close, the Escape-disabled-while-saving useEffectEvent handler, animate-fade-in/scale-in, and z-[60] overlay stacking per the documented Dialog primitive rationale
       role="dialog"

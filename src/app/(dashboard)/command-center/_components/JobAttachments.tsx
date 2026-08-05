@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AttachmentGrid from '@/components/command-center/AttachmentGrid';
 import { toast } from '@/components/ui/Toast';
+import Spinner from '@/components/ui/spinner';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import {
   ATTACHMENT_ACCEPT,
@@ -118,10 +119,7 @@ export default function JobAttachments({ jobId, urls, workshopScopes }: JobAttac
       />
       <span className="interactive flex size-16 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] text-neutral-400 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-accessible)]">
         {uploading ? (
-          <svg className="size-5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden>
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z" />
-          </svg>
+          <Spinner size="sm" className="size-5" />
         ) : (
           <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />

@@ -1,10 +1,13 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Leaderboard, BarList } from '@/components/charts';
+import { Leaderboard, BarList, StatTile } from '@/components/charts';
 import StatusBadge from '@/components/ui/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
 import { useDashboardFilters } from './FilterContext';
+import Panel from './Panel';
+import SectionHeader from './SectionHeader';
+import { agingClass, AGING_STALE_DAYS } from '../../_lib/agingClass';
 
 /* ----------------------------------------------------------------------------
  * WorkshopDashboard — Module J Wave 2.
@@ -12,8 +15,8 @@ import { useDashboardFilters } from './FilterContext';
  * A richer composition of the workshop summary band (NOT a clone of
  * WorkshopSummary): repair-status mix, a CCE-owner leaderboard, per-workshop
  * load bars, a longest-waiting vehicle table, and dual ready-soon / next-job
- * rails. Day-counts inherit WorkshopSummary's age colouring (amber ≥3d, red
- * ≥7d) so a stalled vehicle reads the same on both surfaces.
+ * rails. Day-counts use the shared `agingClass` scale (warning ≥3d, danger ≥7d)
+ * so a stalled vehicle reads the same on every surface.
  *
  * Data: GET /api/workshop/summary → ApiResponse<SummaryData>. The payload is
  * largely point-in-time, so the dashboard filter context is read for
@@ -78,9 +81,14 @@ interface ApiResponse<T> {
 /** Canonical workflow order for the status mix row. */
 const STATUS_ORDER = ['CHECK_IN', 'PENDING', 'ONGOING', 'ADDITIONAL_QUOTE', 'COMPLETED'];
 
-/** Age thresholds shared with WorkshopSummary's day colouring. */
-const STALE_DAYS = 7;
-const WARN_DAYS = 3;
+/** Status → StatTile accent. Anything unmapped stays neutral charcoal. */
+const STATUS_ACCENT: Record<string, 'charcoal' | 'amber' | 'green' | 'red'> = {
+  CHECK_IN: 'charcoal',
+  PENDING: 'amber',
+  ONGOING: 'charcoal',
+  ADDITIONAL_QUOTE: 'red',
+  COMPLETED: 'green',
+};
 
 function sortByWorkflow(byStatus: StatusCount[]): StatusCount[] {
   return [...byStatus].sort((a, b) => {
@@ -94,16 +102,6 @@ const formatReadyDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
 
 const isOverdue = (iso: string) => new Date(iso).getTime() < Date.now();
-
-/** Tailwind text class for a day count, matching WorkshopSummary's scale. */
-function ageClass(days: number): string {
-  if (days >= STALE_DAYS) return 'text-red-600 font-semibold';
-  if (days >= WARN_DAYS) return 'text-amber-600 font-medium';
-  return 'text-neutral-600';
-}
-
-const PANEL_HEADING =
-  'text-[11px] font-semibold uppercase tracking-label text-neutral-500';
 
 function fetchSummary(): Promise<ApiResponse<SummaryData>> {
   return fetch('/api/workshop/summary').then((res) => {
@@ -159,7 +157,7 @@ export default function WorkshopDashboard() {
         <button
           type="button"
           onClick={() => refetch()}
-          className="rounded-lg border border-neutral-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-charcoal transition-colors hover:border-amber-400 hover:bg-[#FCFAF7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+          className="rounded-lg border border-neutral-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-charcoal transition-colors hover:border-[var(--color-primary)] hover:bg-[var(--color-muted-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
         >
           Retry
         </button>
@@ -191,7 +189,7 @@ export default function WorkshopDashboard() {
     name: c.cce,
     value: c.active,
     sub: `avg ${c.avgDays}d in`,
-    tone: c.avgDays >= STALE_DAYS ? 'rgb(220 38 38 / 0.85)' : undefined,
+    tone: c.avgDays >= AGING_STALE_DAYS ? 'color-mix(in srgb, var(--color-danger) 85%, transparent)' : undefined,
   }));
 
   const workshopItems = byWorkshop.map((w) => ({
@@ -200,79 +198,71 @@ export default function WorkshopDashboard() {
   }));
 
   return (
-    <div className="space-y-5">
-      {/* ── Header band — title + range caption ─────────────────────────── */}
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold tracking-tight text-charcoal">Workshop</h2>
-          <p className="mt-0.5 text-xs text-neutral-500">
-            Repair pipeline, throughput, and the vehicles waiting longest.
-          </p>
-        </div>
-        <span
-          suppressHydrationWarning
-          className="rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-label text-neutral-500"
-        >
-          {rangeCaption}
-        </span>
-      </header>
-
-      {/* ── Status mix — one stat card per non-cancelled status ─────────── */}
-      {statuses.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {statuses.map((s) => (
-            <div key={s.status} className="card p-4">
-              <StatusBadge status={s.status} size="sm" />
-              <p className="mt-2 text-2xl font-semibold tabular-nums text-charcoal">{s.count}</p>
-            </div>
-          ))}
-        </div>
-      )}
+    <div className="space-y-8 bg-[var(--color-muted-bg)] p-4 md:p-6">
+      {/* ── Hero band — eyebrow header + status-mix KPI tiles ───────────── */}
+      <section className="space-y-3">
+        <SectionHeader
+          eyebrow="Workshop"
+          title="Repair Pipeline"
+          action={
+            <span
+              suppressHydrationWarning
+              className="rounded-full border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-label text-neutral-500"
+            >
+              {rangeCaption}
+            </span>
+          }
+        />
+        {statuses.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {statuses.map((s) => (
+              <StatTile
+                key={s.status}
+                label={s.status.replace(/_/g, ' ')}
+                value={s.count}
+                accent={STATUS_ACCENT[s.status] ?? 'charcoal'}
+              />
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* ── Editorial split: CCE leaderboard (wide) + workshop load ─────── */}
       {(cceRows.length > 0 || workshopItems.length > 0) && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-          {cceRows.length > 0 && (
-            <section className="card p-5 lg:col-span-3" aria-labelledby="dash-ws-cce">
-              <div className="flex items-baseline justify-between">
-                <h3 id="dash-ws-cce" className={PANEL_HEADING}>
-                  Load by CCE
-                </h3>
-                <span className="text-[10px] text-neutral-400">active jobs · red = stalled avg</span>
-              </div>
-              <div className="mt-4">
+        <section className="space-y-3">
+          <SectionHeader eyebrow="Load" title="CCE & Workshop Throughput" />
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+            {cceRows.length > 0 && (
+              <Panel
+                title="Load by CCE"
+                hint="active jobs · red = stalled avg"
+                titleId="dash-ws-cce"
+                className="lg:col-span-3"
+              >
                 <Leaderboard rows={cceRows} valueLabel="jobs" />
-              </div>
-            </section>
-          )}
+              </Panel>
+            )}
 
-          {workshopItems.length > 0 && (
-            <section className="card p-5 lg:col-span-2" aria-labelledby="dash-ws-load">
-              <div className="flex items-baseline justify-between">
-                <h3 id="dash-ws-load" className={PANEL_HEADING}>
-                  By workshop
-                </h3>
-                <span className="text-[10px] text-neutral-400">active</span>
-              </div>
-              <div className="mt-4">
+            {workshopItems.length > 0 && (
+              <Panel title="By workshop" hint="active" titleId="dash-ws-load" className="lg:col-span-2">
                 <BarList items={workshopItems} valueFormat={(n) => `${n} active`} />
-              </div>
-            </section>
-          )}
-        </div>
+              </Panel>
+            )}
+          </div>
+        </section>
       )}
 
       {/* ── Longest-waiting vehicle table ───────────────────────────────── */}
       {byVehicle.length > 0 && (
-        <section className="card overflow-hidden" aria-labelledby="dash-ws-vehicles">
-          <div className="flex items-baseline justify-between border-b border-neutral-100 px-5 py-3.5">
-            <h3 id="dash-ws-vehicles" className={PANEL_HEADING}>
-              Vehicles in workshop
-            </h3>
-            <span className="text-[10px] text-neutral-400">longest waiting first</span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] text-left text-sm">
+        <section className="space-y-3" aria-label="Vehicles in workshop">
+          <SectionHeader
+            eyebrow="Backlog"
+            title="Vehicles in Workshop"
+            action={<span className="text-[10px] text-neutral-400">longest waiting first</span>}
+          />
+          <div className="card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left text-sm">
               <thead>
                 <tr className="text-[10px] uppercase tracking-label text-neutral-400">
                   <th scope="col" className="px-5 py-2.5 font-semibold">Vehicle</th>
@@ -288,7 +278,7 @@ export default function WorkshopDashboard() {
                 {byVehicle.map((v) => (
                   <tr
                     key={`${v.vehicleNumber}-${v.repairType}-${v.estimatedReadyAt ?? 'na'}-${v.daysIn}`}
-                    className="transition-colors hover:bg-[#FCFAF7]"
+                    className="transition-colors hover:bg-[var(--color-muted-bg)]"
                   >
                     <td className="whitespace-nowrap px-5 py-2.5 font-semibold text-charcoal">
                       {v.vehicleNumber}
@@ -300,14 +290,14 @@ export default function WorkshopDashboard() {
                     <td className="whitespace-nowrap px-3 py-2.5 text-neutral-600">
                       {v.repairType.replace(/_/g, ' ')}
                     </td>
-                    <td className={`px-3 py-2.5 text-right tabular-nums ${ageClass(v.daysIn)}`}>
+                    <td className={`px-3 py-2.5 text-right font-medium tabular-nums ${agingClass(v.daysIn)}`}>
                       {v.daysIn}d
                     </td>
                     <td className="whitespace-nowrap px-3 py-2.5">
                       {v.estimatedReadyAt ? (
                         <span
                           suppressHydrationWarning
-                          className={`tabular-nums ${isOverdue(v.estimatedReadyAt) ? 'font-medium text-red-600' : 'text-neutral-600'}`}
+                          className={`tabular-nums ${isOverdue(v.estimatedReadyAt) ? 'font-medium text-danger' : 'text-neutral-600'}`}
                         >
                           {formatReadyDate(v.estimatedReadyAt)}
                           {isOverdue(v.estimatedReadyAt) && ' · overdue'}
@@ -322,23 +312,20 @@ export default function WorkshopDashboard() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+              </table>
+            </div>
           </div>
         </section>
       )}
 
       {/* ── Ready-soon + next-jobs rails ────────────────────────────────── */}
       {(readySoon.length > 0 || nextJobs.length > 0) && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="space-y-3">
+          <SectionHeader eyebrow="Upcoming" title="Ready Soon & Next Jobs" />
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {readySoon.length > 0 && (
-            <section className="card p-5" aria-labelledby="dash-ws-ready">
-              <div className="flex items-baseline justify-between">
-                <h3 id="dash-ws-ready" className={PANEL_HEADING}>
-                  Ready soon
-                </h3>
-                <span className="text-[10px] text-neutral-400">within 3 days</span>
-              </div>
-              <ul className="mt-2 divide-y divide-neutral-100" role="list">
+            <Panel title="Ready soon" hint="within 3 days" titleId="dash-ws-ready">
+              <ul className="divide-y divide-neutral-100" role="list">
                 {readySoon.map((j) => (
                   <li key={j.id} className="flex items-center justify-between gap-3 py-1.5 text-sm">
                     <span className="min-w-0 truncate">
@@ -347,7 +334,7 @@ export default function WorkshopDashboard() {
                     </span>
                     <span
                       suppressHydrationWarning
-                      className={`shrink-0 text-xs font-medium tabular-nums ${isOverdue(j.estimatedReadyAt) ? 'text-red-600' : 'text-neutral-600'}`}
+                      className={`shrink-0 text-xs font-medium tabular-nums ${isOverdue(j.estimatedReadyAt) ? 'text-danger' : 'text-neutral-600'}`}
                     >
                       {formatReadyDate(j.estimatedReadyAt)}
                       {isOverdue(j.estimatedReadyAt) && ' · overdue'}
@@ -355,18 +342,12 @@ export default function WorkshopDashboard() {
                   </li>
                 ))}
               </ul>
-            </section>
+            </Panel>
           )}
 
           {nextJobs.length > 0 && (
-            <section className="card p-5" aria-labelledby="dash-ws-next">
-              <div className="flex items-baseline justify-between">
-                <h3 id="dash-ws-next" className={PANEL_HEADING}>
-                  Next workshop jobs
-                </h3>
-                <span className="text-[10px] text-neutral-400">{nextJobs.length} planned</span>
-              </div>
-              <ul className="mt-2 divide-y divide-neutral-100" role="list">
+            <Panel title="Next workshop jobs" hint={`${nextJobs.length} planned`} titleId="dash-ws-next">
+              <ul className="divide-y divide-neutral-100" role="list">
                 {nextJobs.map((n) => (
                   <li
                     key={`${n.vehicleNumber}-${n.nextWorkshopJob}-${n.estimatedReadyAt ?? 'na'}`}
@@ -379,7 +360,7 @@ export default function WorkshopDashboard() {
                     {n.estimatedReadyAt ? (
                       <span
                         suppressHydrationWarning
-                        className={`shrink-0 text-xs font-medium tabular-nums ${isOverdue(n.estimatedReadyAt) ? 'text-red-600' : 'text-neutral-600'}`}
+                        className={`shrink-0 text-xs font-medium tabular-nums ${isOverdue(n.estimatedReadyAt) ? 'text-danger' : 'text-neutral-600'}`}
                       >
                         {formatReadyDate(n.estimatedReadyAt)}
                         {isOverdue(n.estimatedReadyAt) && ' · overdue'}
@@ -390,9 +371,10 @@ export default function WorkshopDashboard() {
                   </li>
                 ))}
               </ul>
-            </section>
+            </Panel>
           )}
-        </div>
+          </div>
+        </section>
       )}
     </div>
   );

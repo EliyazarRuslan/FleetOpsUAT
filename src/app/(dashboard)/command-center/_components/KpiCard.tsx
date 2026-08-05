@@ -18,18 +18,18 @@ interface KpiCardProps {
 export default function KpiCard({ label, value, accent = false, danger = false, size = 'sm', className = '', onClick }: KpiCardProps) {
   const pad = size === 'lg' ? 'flex-1 min-w-[100px] basis-[100px] px-4 py-2' : 'px-3 py-2';
   const valCls = size === 'lg' ? 'text-xl' : 'text-lg';
-  const border = danger ? 'border-red-200' : 'border-[var(--color-gb-divider)]';
+  const border = danger ? 'border-red-200' : 'border-[var(--color-warm-border)]';
   const bg = danger ? 'bg-red-50/60' : 'bg-white';
   const bar = danger
     ? 'bg-[var(--color-danger)]'
     : accent
-      ? 'bg-[var(--color-gb-gold)]'
-      : 'bg-[var(--color-gb-divider)]';
+      ? 'bg-[var(--color-primary)]'
+      : 'bg-[var(--color-warm-border)]';
   const valColor = danger
     ? 'text-[var(--color-danger)]'
     : accent
-      ? 'text-[var(--color-gb-gold-deep)]'
-      : 'text-[var(--color-gb-ink-heading)]';
+      ? 'text-[var(--color-primary-dark)]'
+      : 'text-[var(--color-charcoal)]';
   const shell = `relative overflow-hidden rounded-md border ${border} ${bg} ${pad} text-center transition-shadow hover:shadow-sm ${className}`;
   const body = (
     <>
@@ -40,7 +40,7 @@ export default function KpiCard({ label, value, accent = false, danger = false, 
         >
           {value}
         </dd>
-        <dt className="truncate text-xs uppercase tracking-section text-[var(--color-gb-ink-soft)]">
+        <dt className="truncate text-xs uppercase tracking-section text-[var(--color-neutral-500)]">
           {label}
         </dt>
       </dl>
@@ -53,7 +53,7 @@ export default function KpiCard({ label, value, accent = false, danger = false, 
         type="button"
         aria-label={label}
         onClick={onClick}
-        className={`${shell} cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-gb-gold)]`}
+        className={`${shell} cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]`}
       >
         {body}
       </button>

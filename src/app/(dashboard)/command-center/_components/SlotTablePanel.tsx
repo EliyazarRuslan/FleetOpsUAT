@@ -14,10 +14,9 @@ import type { DetailingJob, GhostJob, SendTarget } from '../_lib/types';
 import {
   STATUS_OPTIONS,
   STATUS_LABEL,
-  STATUS_BADGE,
   STATUS_TONE,
   TASK_ROW,
-  TASK_BADGE,
+  statusTintClass,
   s,
 } from '../_lib/constants';
 import { normalizeWorkshopScopes, photoCaptionMap, workshopScopesKey } from '../_lib/workshopScopes';
@@ -123,19 +122,19 @@ export default function SlotTablePanel({
       {/* Section header — dark bg, white text, collapsible. The capacity
           control sits beside the collapse button, not inside it. */}
       <div
-        className={`flex w-full items-center justify-between gap-3 rounded-t-md bg-[var(--color-band-bg)] px-4 py-2.5 text-[var(--color-band-fg)] border border-neutral-200 border-b-[3px] border-b-[var(--color-gb-gold)] ${collapsed ? 'rounded-b-md' : ''}`}
+        className={`flex w-full items-center justify-between gap-3 rounded-t-md bg-[var(--color-band-bg)] px-4 py-2.5 text-[var(--color-band-fg)] border border-neutral-200 border-b-[3px] border-b-[var(--color-primary)] ${collapsed ? 'rounded-b-md' : ''}`}
       >
         <button
           type="button"
           onClick={onToggleCollapse}
           aria-expanded={!collapsed}
           aria-controls={`slot-panel-${sm.key}`}
-          className="interactive flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-gb-gold)]/60"
+          className="interactive flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/60"
         >
           <svg className={`size-4 transition-transform ${collapsed ? '' : 'rotate-90'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
           </svg>
-          <span className="font-mono text-xs font-bold uppercase tracking-eyebrow text-[var(--color-gb-gold)]">
+          <span className="font-mono text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
             {String(slotIndex + 1).padStart(2, '0')}
           </span>
           <h2 className="font-display text-sm font-semibold tracking-tight">{sm.label}</h2>
@@ -203,9 +202,9 @@ export default function SlotTablePanel({
                             <div className="flex items-center gap-2 flex-wrap">
                               <p className="font-bold text-charcoal text-sm">{s(j.vehicleNumber) || '—'}</p>
                               {s(j.taskStatus) && (
-                                <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${TASK_BADGE[s(j.taskStatus)] ?? 'bg-neutral-100 text-neutral-500'}`}>
+                                <StatusBadge tone={s(j.taskStatus) === 'DONE' ? 'success' : 'warning'} size="sm">
                                   {s(j.taskStatus) === 'DONE' ? 'Done' : 'To Do'}
-                                </span>
+                                </StatusBadge>
                               )}
                             </div>
                             <p className="text-xs text-neutral-500 mt-0.5 truncate">
@@ -222,13 +221,15 @@ export default function SlotTablePanel({
                         </div>
                         {(s(j.pickUpBy) || s(j.replacementVehicle)) && (
                           <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                            {/* Value chips — same shell, tone carries the meaning.
+                                Casing stays as entered so plates/names read true. */}
                             {s(j.pickUpBy) && (
-                              <span className="inline-block rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700">
+                              <span className="inline-flex items-center rounded-full border border-transparent bg-[var(--status-neutral-bg)] px-2 py-0.5 text-xs font-medium text-[var(--status-neutral-fg)]">
                                 Pickup: {s(j.pickUpBy)}
                               </span>
                             )}
                             {s(j.replacementVehicle) && (
-                              <span className="inline-block rounded-full border border-sky-100 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700">
+                              <span className="chip-info inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium">
                                 Repl: {s(j.replacementVehicle)}
                               </span>
                             )}
@@ -243,7 +244,7 @@ export default function SlotTablePanel({
                               <select
                                 value={j.status}
                                 onChange={(e) => handleSave(j.id, 'status', e.target.value)}
-                                className={`h-9 w-full rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${STATUS_BADGE[j.status] ?? ''}`}
+                                className={`h-9 w-full rounded-lg border border-neutral-200 px-2 text-xs font-semibold focus:border-charcoal focus:outline-none ${statusTintClass(j.status)}`}
                               >
                                 {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                               </select>

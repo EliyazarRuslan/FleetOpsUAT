@@ -98,7 +98,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
   const inputCls = "h-9 w-full rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none";
   const labelCls = "label-th mb-1 block";
   const textareaCls = "w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-charcoal focus:outline-none resize-y";
-  const cardCls = "rounded-2xl border border-[#E8E0D8] bg-white p-5";
+  const cardCls = "card p-5";
   const reqMark = REQ_MARK;
 
   // Submit gate — required fields must be non-empty before the primary
@@ -162,7 +162,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
   return (
     <div
       ref={backdropRef}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 sm:p-4 animate-fade-in backdrop-blur-sm"
       onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
@@ -172,7 +172,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
       aria-modal="true"
       aria-label={breakdownFlow ? 'Add Recovery/Breakdown job' : 'Add new detailing job'}
     >
-      <div className={`w-full ${fleetInfo ? 'max-w-5xl' : 'max-w-2xl'} bg-white shadow-2xl animate-fade-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden`}>
+      <div className={`w-full ${fleetInfo ? 'max-w-5xl' : 'max-w-2xl'} bg-white shadow-2xl animate-fade-in sm:animate-scale-in rounded-t-2xl sm:rounded-xl sm:mx-4 sm:mb-8 flex flex-col max-h-[90vh] overflow-hidden`}>
         {/* Mobile bottom-sheet grabber */}
         <div className="sm:hidden flex justify-center pt-2 pb-1 shrink-0">
           <span className="block h-1 w-10 rounded-full bg-neutral-300" />
@@ -498,7 +498,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
           </div>
 
           {/* Sticky footer — sibling of scroll container, stays pinned */}
-          <div className="sticky bottom-0 border-t border-[#E8E0D8] bg-white px-5 py-3 flex justify-end gap-2 z-10">
+          <div className="sticky bottom-0 border-t border-[var(--color-warm-border)] bg-white px-5 py-3 flex justify-end gap-2 z-10">
             <Button type="button" variant="command" onClick={onClose}>Cancel</Button>
             <Button
               type="submit"

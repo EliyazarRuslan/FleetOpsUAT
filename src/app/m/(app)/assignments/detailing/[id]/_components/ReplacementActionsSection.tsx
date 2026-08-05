@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
-import SectionHeader from './SectionHeader';
+import CollapsibleSection from './CollapsibleSection';
 
 // Custody of the replacement (loan) vehicle for this detailing job:
 //   NONE      — sitting at HQ, not yet handed out
@@ -19,13 +19,13 @@ const CHIP_LABEL: Record<ReplacementCustodyState, string> = {
   DELIVERED: 'With customer',
 };
 
-// Chip tones reuse the Button variant palettes so the status reads on the same
-// scale as the actions below it (neutral → amber → green).
+// Chip tones read on the same scale as the actions below them
+// (neutral → amber → green).
 const CHIP_TONE: Record<ReplacementCustodyState, string> = {
-  NONE: 'border-[var(--color-warm-border)] bg-[#FDFBF8] text-[#4b4540]',
-  OUT: 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]',
-  RETURNED: 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]',
-  DELIVERED: 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]',
+  NONE: 'border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] text-[var(--color-charcoal)]',
+  OUT: 'chip-warning',
+  RETURNED: 'chip-success',
+  DELIVERED: 'chip-success',
 };
 
 interface ReplacementActionsSectionProps {
@@ -150,8 +150,7 @@ export default function ReplacementActionsSection({
   const showRejectButton = !completed && !rejectedNotice && (state === 'NONE' || state === 'OUT');
 
   return (
-    <>
-      <SectionHeader title="Replacement Vehicle" />
+    <CollapsibleSection title="Replacement Vehicle">
       <div className="flex flex-col gap-3">
         {/* Status line — plate + custody chip */}
         <div className="flex items-center justify-between gap-3">
@@ -169,19 +168,19 @@ export default function ReplacementActionsSection({
         </div>
 
         {error && (
-          <p role="alert" className="text-sm font-medium text-red-600">
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
             {error}
           </p>
         )}
 
         {savedFlash && (
-          <p role="status" className="text-sm font-medium text-[#15803D]">
+          <p role="status" className="text-sm font-medium text-[var(--color-success)]">
             Saved ✓
           </p>
         )}
 
         {rejectedNotice && (
-          <p role="status" className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-sm text-[#92400E]">
+          <p role="status" className="chip-warning rounded-lg px-3 py-2 text-sm">
             Replacement released — job moved to Wait List. Remember to tap Returned HQ when back.
           </p>
         )}
@@ -245,8 +244,8 @@ export default function ReplacementActionsSection({
             )}
 
             {showRejectButton && confirmingReject && (
-              <div className="flex flex-col gap-2 rounded-lg border border-[#FECACA] bg-[#FFF5F5] px-3 py-3">
-                <p className="text-sm text-[#991B1B]">
+              <div className="chip-danger flex flex-col gap-2 rounded-lg px-3 py-3">
+                <p className="text-sm">
                   Customer rejected the replacement? Job moves to Wait List.
                 </p>
                 <div className="flex gap-2">
@@ -277,6 +276,6 @@ export default function ReplacementActionsSection({
           </div>
         )}
       </div>
-    </>
+    </CollapsibleSection>
   );
 }

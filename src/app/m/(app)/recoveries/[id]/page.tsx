@@ -5,6 +5,8 @@ import { useRouter, useParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import MobileHeader from '@/components/mobile/MobileHeader';
+import MobileBackButton from '@/components/mobile/MobileBackButton';
+import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
@@ -65,26 +67,15 @@ export default function RecoveryDetailPage() {
     <div className="flex flex-1 flex-col">
       <MobileHeader
         title={data?.vehiclePlate ?? data?.vehicleNumber ?? 'Recovery'}
-        leading={
-          <button
-            type="button"
-            onClick={handleBack}
-            aria-label="Back"
-            className="flex size-10 shrink-0 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-dark)]"
-          >
-            <BackIcon />
-          </button>
-        }
+        leading={<MobileBackButton onClick={handleBack} />}
         actions={
-          <Button
-            variant="ghost"
-            size="sm"
+          <MobileHeaderAction
             onClick={() => void refetch()}
             disabled={isFetching}
-            aria-label="Refresh"
+            label="Refresh"
           >
             <RefreshIcon spinning={isFetching} />
-          </Button>
+          </MobileHeaderAction>
         }
       />
 
@@ -152,10 +143,7 @@ export default function RecoveryDetailPage() {
 function SectionCard({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div
-      className={cn(
-        'mx-4 my-1.5 rounded-xl border border-[var(--color-warm-border)] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)] px-4 py-3',
-        className,
-      )}
+      className={cn('card mx-4 my-1.5 px-4 py-3', className)}
     >
       {children}
     </div>
@@ -164,9 +152,7 @@ function SectionCard({ children, className }: { children: React.ReactNode; class
 
 function SectionLabel({ text }: { text: string }) {
   return (
-    <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
-      {text}
-    </p>
+    <p className="crm-caption mb-1.5">{text}</p>
   );
 }
 
@@ -184,17 +170,16 @@ function LabelValueRow({ label, value }: { label: string; value: string | null |
 
 function HeaderCard({ detail }: { detail: RecoveryDetailDto }) {
   const isUrgent = detail.urgency?.toUpperCase() === 'URGENT';
+  // The plate already titles MobileHeader — lead with who this recovery is for
+  // (falling back to the incident summary) instead of repeating it.
+  const heading = detail.customerName ?? detail.summary;
+  const vehicleLine = [detail.vehicleModel, detail.vehicleClass].filter(Boolean).join(' · ');
   return (
     <SectionCard className="mt-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xl font-semibold text-neutral-900">
-            {detail.vehiclePlate ?? detail.vehicleNumber}
-          </p>
-          <p className="text-sm text-neutral-500">{detail.vehicleModel}</p>
-          {detail.vehicleClass && (
-            <p className="text-xs text-neutral-400">{detail.vehicleClass}</p>
-          )}
+          <p className="line-clamp-2 text-lg font-semibold text-neutral-900">{heading}</p>
+          {vehicleLine && <p className="text-sm text-neutral-500">{vehicleLine}</p>}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1.5">
           <StatusBadge status={detail.status} />
@@ -206,13 +191,11 @@ function HeaderCard({ detail }: { detail: RecoveryDetailDto }) {
 }
 
 function CustomerCard({ detail }: { detail: RecoveryDetailDto }) {
-  if (!detail.customerName && !detail.customerPhone) return null;
+  // The name now heads the card above — this card is the contact affordance.
+  if (!detail.customerPhone) return null;
   return (
     <SectionCard>
       <SectionLabel text="Customer" />
-      {detail.customerName && (
-        <p className="mb-1 text-sm font-semibold text-neutral-900">{detail.customerName}</p>
-      )}
       {detail.customerPhone && (
         <a
           href={`tel:${detail.customerPhone}`}
@@ -256,24 +239,50 @@ function IncidentCard({ detail }: { detail: RecoveryDetailDto }) {
 }
 
 function AssignmentCard({ detail }: { detail: RecoveryDetailDto }) {
-  const rows: [string, string | null | undefined][] = [
-    ['Reported by', detail.reportedByName],
-    ['Assigned to', detail.assignedToName],
-    ['CCE', detail.assignedCce],
-    ['Recovery team', detail.recoveryTeam],
-    ['Recovery status', detail.recoveryStatus],
-    ['Claim type', detail.claimType],
-    ['Appointment', formatDateTime(detail.appointmentAt)],
-    ['Resolved', formatDateTime(detail.resolvedAt)],
+  // Eight flat rows read as one undifferentiated block — cluster them so the
+  // card scans as who / what / how it ended.
+  const clusters: { title: string; rows: [string, string | null | undefined][] }[] = [
+    {
+      title: 'People',
+      rows: [
+        ['Reported by', detail.reportedByName],
+        ['Assigned to', detail.assignedToName],
+        ['CCE', detail.assignedCce],
+        ['Recovery team', detail.recoveryTeam],
+      ],
+    },
+    {
+      title: 'Recovery',
+      rows: [
+        ['Recovery status', detail.recoveryStatus],
+        ['Claim type', detail.claimType],
+      ],
+    },
+    {
+      title: 'Outcome',
+      rows: [
+        ['Appointment', formatDateTime(detail.appointmentAt)],
+        ['Resolved', formatDateTime(detail.resolvedAt)],
+      ],
+    },
   ];
-  const hasAny = rows.some(([, v]) => Boolean(v));
-  if (!hasAny) return null;
+  const shown = clusters
+    .map((c) => ({ ...c, rows: c.rows.filter(([, v]) => Boolean(v)) }))
+    .filter((c) => c.rows.length > 0);
+  if (shown.length === 0) return null;
   return (
     <SectionCard>
       <SectionLabel text="Assignment" />
-      {rows.map(([label, value]) => (
-        <LabelValueRow key={label} label={label} value={value} />
-      ))}
+      <div className="flex flex-col gap-3">
+        {shown.map((cluster) => (
+          <div key={cluster.title}>
+            <p className="mb-0.5 text-[11px] font-semibold text-neutral-500">{cluster.title}</p>
+            {cluster.rows.map(([label, value]) => (
+              <LabelValueRow key={label} label={label} value={value} />
+            ))}
+          </div>
+        ))}
+      </div>
     </SectionCard>
   );
 }
@@ -404,14 +413,6 @@ function incidentTone(tag: string): Tone | undefined {
 }
 
 // ── Icon helpers ──────────────────────────────────────────────────────────────
-
-function BackIcon() {
-  return (
-    <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-    </svg>
-  );
-}
 
 function RefreshIcon({ spinning }: { spinning: boolean }) {
   return (
