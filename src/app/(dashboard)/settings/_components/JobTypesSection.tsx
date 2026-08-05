@@ -11,9 +11,19 @@ interface JobType {
   label: string;
 }
 
-/** Admin-editable Job Type dropdown options for the Add/Edit Job forms. */
+type JobTypeCategory = 'DETAILING' | 'RECOVERY';
+
+const CATEGORY_TABS: { key: JobTypeCategory; label: string; hint: string }[] = [
+  { key: 'DETAILING', label: 'Detailing', hint: 'Add/Edit Job forms on the planner' },
+  { key: 'RECOVERY', label: 'Recovery', hint: 'Recovery/Breakdown job form' },
+];
+
+/** Admin-editable Job Type dropdown options. Two independent lists: the
+ *  planner's Add/Edit forms use Detailing types, the Recovery/Breakdown
+ *  flow uses Recovery types. */
 export default function JobTypesSection() {
   const queryClient = useQueryClient();
+  const [category, setCategory] = useState<JobTypeCategory>('DETAILING');
   const [newLabel, setNewLabel] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editLabel, setEditLabel] = useState('');
@@ -21,21 +31,29 @@ export default function JobTypesSection() {
   const [error, setError] = useState('');
 
   const { data } = useQuery<{ success: boolean; data: JobType[] }>({
-    queryKey: ['settings-job-types'],
+    queryKey: ['settings-job-types', category],
     queryFn: async () => {
-      const res = await fetch('/api/settings/job-types');
+      const res = await fetch(`/api/settings/job-types?category=${category}`);
       if (!res.ok) throw new Error('Failed to load job types');
       return res.json();
     },
   });
   const jobTypes = data?.data ?? [];
+  const activeTab = CATEGORY_TABS.find((t) => t.key === category) ?? CATEGORY_TABS[0];
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['settings-job-types'] });
   const onError = (err: unknown) => setError(err instanceof Error ? err.message : 'Failed');
 
+  function switchCategory(next: JobTypeCategory) {
+    setCategory(next);
+    setEditingId(null);
+    setNewLabel('');
+    setError('');
+  }
+
   const addType = useMutation({
     mutationFn: async (label: string) => {
-      const res = await fetch('/api/settings/job-types', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label }) });
+      const res = await fetch('/api/settings/job-types', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ label, category }) });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
         throw new Error((j as { error?: string }).error || 'Failed to add');
@@ -82,7 +100,7 @@ export default function JobTypesSection() {
     <SettingsSection
       eyebrow="Operations"
       title="Job Types"
-      description="Options shown in the Job Type dropdown on the Add/Edit Job forms. Removing one doesn't change jobs already saved with it."
+      description="Two independent lists: Detailing types feed the planner's Add/Edit Job forms; Recovery types feed the Recovery/Breakdown form. Removing one doesn't change jobs already saved with it."
       toolbar={
         <form
           className="flex flex-wrap items-center gap-2 w-full"
@@ -91,10 +109,29 @@ export default function JobTypesSection() {
             if (newLabel.trim().length >= 2) addType.mutate(newLabel.trim());
           }}
         >
+          <div role="tablist" aria-label="Job type list" className="flex rounded-lg border border-neutral-200 p-0.5">
+            {CATEGORY_TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={category === t.key}
+                title={t.hint}
+                onClick={() => switchCategory(t.key)}
+                className={`interactive rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+                  category === t.key
+                    ? 'bg-[var(--color-charcoal)] text-white'
+                    : 'text-neutral-500 hover:text-charcoal'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
           <input
             value={newLabel}
             onChange={(e) => setNewLabel(e.target.value)}
-            placeholder="New job type, e.g. Tyre Change"
+            placeholder={category === 'RECOVERY' ? 'New recovery job type, e.g. Winching' : 'New job type, e.g. Tyre Change'}
             aria-label="New job type"
             className="h-9 sm:h-8 min-w-0 flex-1 sm:flex-none sm:w-64 rounded-lg border border-neutral-200 px-3 text-xs focus:border-charcoal focus:outline-none"
           />
@@ -118,7 +155,9 @@ export default function JobTypesSection() {
       <div className="card p-0 overflow-hidden">
         <ul className="divide-y divide-neutral-100">
           {jobTypes.length === 0 && (
-            <li className="px-4 py-6 text-center text-xs italic text-neutral-400">No job types yet — add one above.</li>
+            <li className="px-4 py-6 text-center text-xs italic text-neutral-400">
+              No {activeTab.label.toLowerCase()} job types yet — add one above.
+            </li>
           )}
           {jobTypes.map((t) => (
             <li key={t.id} className="flex items-center gap-2 px-4 py-2.5">
@@ -179,7 +218,7 @@ export default function JobTypesSection() {
         title="Remove job type?"
         description={
           confirmRemove
-            ? `"${confirmRemove.label}" will no longer appear in the Job Type dropdown.`
+            ? `"${confirmRemove.label}" will no longer appear in the ${activeTab.label} job type list.`
             : undefined
         }
         confirmLabel="Remove"

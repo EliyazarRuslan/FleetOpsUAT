@@ -9,20 +9,28 @@ interface ClaimAllowanceSectionProps {
   set: SetField;
   /** Fields render read-only — job completed OR not started yet. */
   locked: boolean;
+  /** Offer the SRT-only $32 tier — Recovery/Breakdown (CRSR) jobs only;
+   *  CCRs on detailing jobs never see it. */
+  showSrtTier?: boolean;
 }
 
-/** The three claim tiers, in display order. At most one may be selected. */
+/** Every claim tier, in display order. At most one may be selected. $32 is
+ *  SRT-only — filtered out unless the form is a Recoveries Form. */
 const MAJOR_CLAIM_TIERS = [
-  { key: 'claim12' as const, label: '$12' },
-  { key: 'claim25' as const, label: '$25' },
-  { key: 'claim40' as const, label: '$40' },
+  { key: 'claim12' as const, label: '$12', srtOnly: false },
+  { key: 'claim25' as const, label: '$25', srtOnly: false },
+  { key: 'claim32' as const, label: '$32', srtOnly: true },
+  { key: 'claim40' as const, label: '$40', srtOnly: false },
 ];
 
 type MajorClaimKey = (typeof MAJOR_CLAIM_TIERS)[number]['key'];
 
-export default function ClaimAllowanceSection({ form, set, locked }: ClaimAllowanceSectionProps) {
+export default function ClaimAllowanceSection({ form, set, locked, showSrtTier = false }: ClaimAllowanceSectionProps) {
+  const tiers = MAJOR_CLAIM_TIERS.filter((t) => showSrtTier || !t.srtOnly);
+
   /** Select one tier (or none) — the others are always cleared, so the trip
-   *  allowance can never sum two tiers. */
+   *  allowance can never sum two tiers. Clears ALL tiers (hidden $32
+   *  included) so a stale draft value can't linger invisibly. */
   const selectTier = (picked: MajorClaimKey | null): void => {
     for (const { key } of MAJOR_CLAIM_TIERS) set(key, key === picked);
   };
@@ -74,7 +82,7 @@ export default function ClaimAllowanceSection({ form, set, locked }: ClaimAllowa
         <fieldset disabled={locked} className="border-0 p-0 m-0">
           <legend className="label-th mb-2">Additional Major Job Claim</legend>
           <div className="flex gap-6">
-            {MAJOR_CLAIM_TIERS.map(({ key, label }) => (
+            {tiers.map(({ key, label }) => (
               <label
                 key={key}
                 className={cn(

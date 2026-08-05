@@ -245,11 +245,17 @@ export default function AssignmentsPage() {
           )
         ) : (
           <ul className="flex flex-col gap-3 px-4 py-3">
-            {assignments.map((a) => (
-              <li key={a.id}>
-                <AssignmentCard assignment={a} />
-              </li>
-            ))}
+            {assignments
+              // Recovery-lane jobs (planner BREAKDOWN slot) live on the
+              // Recovery tab — their case card already shows there, and the
+              // Recoveries Form opens from that tab. Keeping them here would
+              // double-list every recovery.
+              .filter((a) => !(a.type === 'DETAILING' && a.timeSlot === 'BREAKDOWN'))
+              .map((a) => (
+                <li key={a.id}>
+                  <AssignmentCard assignment={a} />
+                </li>
+              ))}
           </ul>
         )}
       </div>

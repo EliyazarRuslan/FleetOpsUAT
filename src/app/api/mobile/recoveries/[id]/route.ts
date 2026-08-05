@@ -32,6 +32,10 @@ interface RecoveryPhotoDto {
 
 interface RecoveryDetailDto {
   id: string;
+  /** Job reference of the detailing job this case was replicated from
+   *  (fc_detailing_jobs.detail_id, e.g. CRSR00042) — null for cases raised
+   *  outside the Command Center lane, or before a ref was minted. */
+  detailId: string | null;
   vehicleNumber: string;
   vehicleModel: string;
   vehicleClass: string | null;
@@ -105,11 +109,13 @@ export async function GET(
         bc.tow_vendor, bc.onsite_vendor, bc.assigned_cce,
         v.vehicle_number, v.model AS vehicle_model, v.vehicle_class,
         ru.full_name AS reported_by_name,
-        au.full_name AS assigned_to_name
+        au.full_name AS assigned_to_name,
+        dj.detail_id
       FROM breakdown_cases bc
       LEFT JOIN vehicles v ON v.id = bc.vehicle_id
       LEFT JOIN users ru ON ru.id = bc.reported_by_user_id
       LEFT JOIN users au ON au.id = bc.assigned_to
+      LEFT JOIN fc_detailing_jobs dj ON dj.id = bc.source_detailing_job_id
       WHERE bc.id = @id
     `);
     const row = headerResult.recordset[0];
@@ -166,6 +172,7 @@ export async function GET(
 
     const data: RecoveryDetailDto = {
       id: String(row.id),
+      detailId: row.detail_id ?? null,
       vehicleNumber: row.vehicle_number ?? '—',
       vehicleModel: row.vehicle_model ?? '',
       vehicleClass: row.vehicle_class ?? null,

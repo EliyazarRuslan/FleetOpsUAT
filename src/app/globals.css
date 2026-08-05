@@ -519,38 +519,13 @@ body {
   line-height: 1.4;
 }
 
-/* Status chips — bordered pill washes on the --status-* tokens. One source
-   of truth for the success/warning/danger/info swatches previously hand-hexed
-   across mobile and dashboard surfaces. */
-.chip-success,
-.chip-warning,
-.chip-danger,
-.chip-info {
-  border-width: 1px;
-  border-style: solid;
-}
-.chip-success {
-  background: var(--status-success-bg);
-  color: var(--status-success-fg);
-  border-color: color-mix(in srgb, var(--status-success-fg) 30%, transparent);
-}
-.chip-warning {
-  background: var(--status-warning-bg);
-  color: var(--status-warning-fg);
-  border-color: color-mix(in srgb, var(--status-warning-fg) 30%, transparent);
-}
-.chip-danger {
-  background: var(--status-danger-bg);
-  color: var(--status-danger-fg);
-  border-color: color-mix(in srgb, var(--status-danger-fg) 30%, transparent);
-}
-.chip-info {
-  background: var(--status-info-bg);
-  color: var(--status-info-fg);
-  border-color: color-mix(in srgb, var(--status-info-fg) 30%, transparent);
-}
-
 .text-tabular { font-variant-numeric: tabular-nums; }
+
+.state-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
 
 /* Prevent iOS auto-zoom */
 @media (max-width: 767px) {

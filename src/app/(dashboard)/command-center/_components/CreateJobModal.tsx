@@ -32,7 +32,7 @@ const REQ_MARK = <span className="text-red-500" aria-hidden="true">*</span>;
 export default function CreateJobModal({ date, onClose, onCreated, initialSlot, breakdownFlow = false }: CreateJobModalProps) {
   useLockBodyScroll();
   const currentUserName = useCurrentUserName();
-  const jobTypes = useJobTypes();
+  const jobTypes = useJobTypes(breakdownFlow ? 'RECOVERY' : 'DETAILING');
   const workshops = useWorkshops();
   const [form, setForm] = useState<Record<string, string>>({
     timeSlot: breakdownFlow ? 'BREAKDOWN' : initialSlot || '0930',

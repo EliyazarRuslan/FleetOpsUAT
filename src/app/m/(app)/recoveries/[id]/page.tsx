@@ -13,10 +13,14 @@ import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import DispatchTowSheet from '@/components/mobile/DispatchTowSheet';
 import IssueVoucherSheet from '@/components/mobile/IssueVoucherSheet';
+import AssignSrtSheet from '@/components/mobile/AssignSrtSheet';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { formatDateTime } from '@/lib/mobile/format';
 import { cn } from '@/lib/utils';
 import type { RecoveryDetailDto } from '@/lib/mobile/types';
+
+/** Detail-page view of the DTO: the API also returns the source detailing ref. */
+type RecoveryDetail = RecoveryDetailDto & { detailId?: string | null };
 
 /**
  * Recovery Detail screen — mobile-web console.
@@ -40,14 +44,15 @@ export default function RecoveryDetailPage() {
 
   const [showDispatchSheet, setShowDispatchSheet] = useState(false);
   const [showVoucherSheet, setShowVoucherSheet] = useState(false);
+  const [showAssignSheet, setShowAssignSheet] = useState(false);
 
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery<
-    RecoveryDetailDto,
+    RecoveryDetail,
     Error
   >({
     queryKey: ['mobile-recovery', id],
     queryFn: ({ signal }) =>
-      mobileApi.get<RecoveryDetailDto>(`/api/mobile/recoveries/${id}`, signal),
+      mobileApi.get<RecoveryDetail>(`/api/mobile/recoveries/${id}`, signal),
     enabled: Boolean(id),
     staleTime: 30_000,
     retry: (count, err) => {
@@ -112,6 +117,7 @@ export default function RecoveryDetailPage() {
             <ActionsRow
               onDispatchTow={() => setShowDispatchSheet(true)}
               onIssueVoucher={() => setShowVoucherSheet(true)}
+              onAssignSrt={() => setShowAssignSheet(true)}
             />
           </div>
         )}
@@ -132,6 +138,14 @@ export default function RecoveryDetailPage() {
         recoveryId={id}
         vehicleLabel={data?.vehiclePlate ?? data?.vehicleNumber ?? ''}
         customerLabel={data?.customerName ?? ''}
+        onSuccess={handleSheetSuccess}
+      />
+      <AssignSrtSheet
+        isOpen={showAssignSheet}
+        onClose={() => setShowAssignSheet(false)}
+        recoveryId={id}
+        vehicleLabel={data?.vehiclePlate ?? data?.vehicleNumber ?? ''}
+        currentAssigneeName={data?.assignedToName}
         onSuccess={handleSheetSuccess}
       />
     </div>
@@ -168,7 +182,7 @@ function LabelValueRow({ label, value }: { label: string; value: string | null |
 
 // ── Section cards ─────────────────────────────────────────────────────────────
 
-function HeaderCard({ detail }: { detail: RecoveryDetailDto }) {
+function HeaderCard({ detail }: { detail: RecoveryDetail }) {
   const isUrgent = detail.urgency?.toUpperCase() === 'URGENT';
   // The plate already titles MobileHeader — lead with who this recovery is for
   // (falling back to the incident summary) instead of repeating it.
@@ -178,6 +192,9 @@ function HeaderCard({ detail }: { detail: RecoveryDetailDto }) {
     <SectionCard className="mt-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
+          {detail.detailId && (
+            <p className="truncate font-mono text-[11px] text-neutral-400">{detail.detailId}</p>
+          )}
           <p className="line-clamp-2 text-lg font-semibold text-neutral-900">{heading}</p>
           {vehicleLine && <p className="text-sm text-neutral-500">{vehicleLine}</p>}
         </div>
@@ -373,29 +390,44 @@ function PhotosRow({ photos }: { photos: RecoveryDetailDto['photos'] }) {
 function ActionsRow({
   onDispatchTow,
   onIssueVoucher,
+  onAssignSrt,
 }: {
   onDispatchTow: () => void;
   onIssueVoucher: () => void;
+  onAssignSrt: () => void;
 }) {
+  // Three md buttons abreast wrap their labels on a 375px screen — the two
+  // incident actions stay paired, assignment sits on its own full-width row.
   return (
-    <div className="mx-4 mt-2 flex gap-3">
-      <Button
-        variant="primary"
-        size="md"
-        className="flex-1"
-        onClick={onDispatchTow}
-        icon={<TruckIcon />}
-      >
-        Dispatch Tow
-      </Button>
+    <div className="mx-4 mt-2 flex flex-col gap-3">
+      <div className="flex gap-3">
+        <Button
+          variant="primary"
+          size="md"
+          className="flex-1"
+          onClick={onDispatchTow}
+          icon={<TruckIcon />}
+        >
+          Dispatch Tow
+        </Button>
+        <Button
+          variant="command"
+          size="md"
+          className="flex-1"
+          onClick={onIssueVoucher}
+          icon={<TicketIcon />}
+        >
+          Issue Voucher
+        </Button>
+      </div>
       <Button
         variant="command"
         size="md"
-        className="flex-1"
-        onClick={onIssueVoucher}
-        icon={<TicketIcon />}
+        className="w-full"
+        onClick={onAssignSrt}
+        icon={<UserIcon />}
       >
-        Issue Voucher
+        Assign SRT
       </Button>
     </div>
   );
@@ -443,6 +475,14 @@ function TruckIcon() {
     <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
       <path strokeLinecap="round" strokeLinejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10l2-2h8zM13 8h4l3 6v2h-1M13 8v8" />
+    </svg>
+  );
+}
+
+function UserIcon() {
+  return (
+    <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
     </svg>
   );
 }

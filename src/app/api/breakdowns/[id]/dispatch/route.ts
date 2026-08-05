@@ -18,6 +18,8 @@ import { requireModuleAction } from '@/server/accessControl';
 import { RECOVERY_WRITE_ROLES } from '../../access';
 import { db } from '@/server/db';
 import { logActionAudit } from '@/server/audit';
+import { REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
+import { breakdownCaseAwaitsReplacement } from '@/server/replacements/breakdownGate';
 
 const dispatchSchema = z.object({
   mobileUserId: z.string().min(1).max(100),
@@ -104,6 +106,16 @@ export async function POST(
       return NextResponse.json(
         { success: false, error: 'Cannot dispatch a non-OPEN case' },
         { status: 400 },
+      );
+    }
+
+    // Replacement gate — a case whose source detailing job is marked as
+    // needing a replacement vehicle cannot be dispatched to a CCR/SRT until
+    // the plate is assigned (same rule as the detailing board).
+    if (await breakdownCaseAwaitsReplacement(id)) {
+      return NextResponse.json(
+        { success: false, error: REPLACEMENT_REQUIRED_ERROR },
+        { status: 409 },
       );
     }
 

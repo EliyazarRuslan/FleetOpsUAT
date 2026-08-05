@@ -87,7 +87,7 @@ export async function GET(request: NextRequest) {
       const result = await req.query(`
         SELECT id, detail_id, job_type, vehicle_number, vehicle_model, address,
                username, contact_number, company, job_pic, job_time,
-               replacement_vehicle, replacement_vehicle_model, remarks,
+               replacement_decision, replacement_vehicle, replacement_vehicle_model, remarks,
                workshop_scopes, status
         FROM fc_detailing_jobs WHERE id IN (${params.join(', ')})
       `);
@@ -104,6 +104,7 @@ export async function GET(request: NextRequest) {
           company: r.company,
           jobPic: r.job_pic,
           jobTime: r.job_time,
+          replacementDecision: r.replacement_decision,
           replacementVehicle: r.replacement_vehicle,
           replacementVehicleModel: r.replacement_vehicle_model,
           remarks: r.remarks,

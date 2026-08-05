@@ -5,8 +5,19 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { formatRelative } from '@/lib/mobile/format';
 import type { RecoveryDto } from '@/lib/mobile/types';
 
+/**
+ * List item shape for the recoveries screen. `detailId` is the human-readable
+ * job reference served by /api/mobile/recoveries; kept optional here so the row
+ * stays compatible while the API DTO picks the field up.
+ */
+export type RecoveryListItem = RecoveryDto & {
+  detailId?: string | null;
+  /** Source fc_detailing_jobs.id — tap opens the Recoveries Form on this job. */
+  sourceJobId?: string | null;
+};
+
 interface RecoveryRowProps {
-  recovery: RecoveryDto;
+  recovery: RecoveryListItem;
   onClick: () => void;
   className?: string;
 }
@@ -17,6 +28,7 @@ interface RecoveryRowProps {
  * Mirrors the native Android `RecoveryRow` composable:
  *  - Leading truck avatar (gold-tinted circle)
  *  - Title: vehiclePlate || vehicleNumber (semibold)
+ *  - Job ref caption (detailId, monospace) when present
  *  - Subtitle: vehicleModel
  *  - customerName badge (info tone)
  *  - Urgency chip: URGENT → danger, OPEN → warning, else → neutral
@@ -60,6 +72,11 @@ export default function RecoveryRow({ recovery, onClick, className }: RecoveryRo
               />
             )}
           </div>
+          {recovery.detailId && (
+            <p className="truncate font-mono text-[11px] tracking-[0.04em] text-neutral-400">
+              {recovery.detailId}
+            </p>
+          )}
           {recovery.vehicleModel && (
             <p className="truncate text-xs text-neutral-500">{recovery.vehicleModel}</p>
           )}

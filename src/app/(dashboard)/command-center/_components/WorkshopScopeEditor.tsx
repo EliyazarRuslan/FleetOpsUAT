@@ -41,6 +41,9 @@ interface Props {
   /** When set, the CCR assign button is disabled with this reason — e.g. the
    *  replacement Yes/No decision is still pending. */
   assignBlockedReason?: string | null;
+  /** Label on the assign button — 'CCR' on the detailing board (default),
+   *  'SRT' on the Recoveries tracker. Same handoff either way. */
+  assignLabel?: string;
   /** `canEdit('workshopScopes')` on the `detailing` module — false locks the
    *  workshop/scope inputs and the add/remove row controls. */
   canEditScopes?: boolean;
@@ -55,7 +58,7 @@ const MAX_PAIRS = 10;
  * columns for the table/exports).
  */
 // react-doctor-disable-next-line react-doctor/no-giant-component -- one cohesive controlled row-list: every row action (commit/fail/reassign/RTR/accident) mutates the same rows state + pending dialog; splitting forces 10+ callback props through a row component with no independent state
-export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, legacyScope, onSave, onSendJob, onReadyToReturn, assignBlockedReason, canEditScopes = true }: Props) {
+export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, legacyScope, onSave, onSendJob, onReadyToReturn, assignBlockedReason, assignLabel = 'CCR', canEditScopes = true }: Props) {
   // react-doctor-disable-next-line react-doctor/no-derived-useState -- user-editable draft seeded once from props; server state refreshes remount via key
   const [rows, setRows] = useState<WorkshopScopePair[]>(() => {
     const initial = normalizeWorkshopScopes(pairs);
@@ -346,20 +349,20 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 type="button"
                 disabled
                 title={assignBlockedReason}
-                aria-label={`Assign workshop job ${i + 1} to a CCR — ${assignBlockedReason}`}
+                aria-label={`Assign workshop job ${i + 1} to a ${assignLabel} — ${assignBlockedReason}`}
                 className="inline-flex h-8 w-28 shrink-0 cursor-not-allowed items-center justify-center rounded-md bg-neutral-200 px-2.5 text-[10px] font-extrabold uppercase tracking-label text-neutral-400"
               >
-                CCR
+                {assignLabel}
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => onSendJob(r, i)}
-                title="Assign this workshop job to a CCR"
-                aria-label={`Assign workshop job ${i + 1} to a CCR`}
+                title={`Assign this workshop job to a ${assignLabel}`}
+                aria-label={`Assign workshop job ${i + 1} to a ${assignLabel}`}
                 className="interactive inline-flex h-8 w-28 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] px-2.5 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)]"
               >
-                CCR
+                {assignLabel}
               </button>
             )
           )}

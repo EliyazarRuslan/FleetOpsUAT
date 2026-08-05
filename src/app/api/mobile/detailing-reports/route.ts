@@ -214,8 +214,13 @@ function sumTiers(
     .filter((n) => Number.isFinite(n) && n > 0);
   if (amounts.length === 0) return { amount: 0, label: null };
 
-  const tierFor = (n: number): { key: string; slug: 'TIER_1' | 'TIER_2' | 'TIER_3' } | null => {
+  const tierFor = (
+    n: number,
+  ): { key: string; slug: 'TIER_1' | 'TIER_2' | 'TIER_SRT' | 'TIER_3' } | null => {
     if (n >= 40) return { key: 'major_tier_3', slug: 'TIER_3' };
+    // SRT-only tier ($32) on Recovery/Breakdown jobs — sits between tier 2
+    // and 3. Missing rate row falls back to the sent amount below.
+    if (n >= 32) return { key: 'major_tier_srt', slug: 'TIER_SRT' };
     if (n >= 25) return { key: 'major_tier_2', slug: 'TIER_2' };
     if (n >= 12) return { key: 'major_tier_1', slug: 'TIER_1' };
     return null;

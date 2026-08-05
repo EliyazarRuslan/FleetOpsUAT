@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deriveTripAllowance } from './tripAllowance';
 
-const base = { claim12: false, claim25: false, claim40: false, numberOfDetail: '1' };
+const base = { claim12: false, claim25: false, claim32: false, claim40: false, numberOfDetail: '1' };
 
 describe('deriveTripAllowance', () => {
   it('defaults to $2 for a single detail with no claims', () => {
@@ -21,6 +21,7 @@ describe('deriveTripAllowance', () => {
   it('REPLACES the default with a checked major-job claim', () => {
     expect(deriveTripAllowance({ ...base, claim12: true })).toBe('12');
     expect(deriveTripAllowance({ ...base, claim25: true })).toBe('25');
+    expect(deriveTripAllowance({ ...base, claim32: true })).toBe('32');
     expect(deriveTripAllowance({ ...base, claim40: true })).toBe('40');
   });
 

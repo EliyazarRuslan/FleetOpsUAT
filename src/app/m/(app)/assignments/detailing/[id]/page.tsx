@@ -66,7 +66,7 @@ function hydrateDraft(draft: Record<string, unknown> | null | undefined): Partia
     const v = draft[key];
     if (typeof v === 'string') (out as Record<string, unknown>)[key] = v;
   }
-  const boolKeys: (keyof FormState)[] = ['claim12', 'claim25', 'claim40'];
+  const boolKeys: (keyof FormState)[] = ['claim12', 'claim25', 'claim32', 'claim40'];
   for (const key of boolKeys) {
     const v = draft[key];
     if (typeof v === 'boolean') (out as Record<string, unknown>)[key] = v;
@@ -148,6 +148,7 @@ const EMPTY_FORM: FormState = {
   numberOfDetail: '1',
   claim12: false,
   claim25: false,
+  claim32: false,
   claim40: false,
   totalTripAllowance: String(PER_DETAIL_ALLOWANCE),
   expenses: [],
@@ -402,7 +403,7 @@ export default function DetailingFormPage() {
       // Total Trip Allowance is DERIVED, never typed: any checked major-job
       // claim replaces the per-detail default outright (business rule
       // 2026-07-30). Recompute whenever an input it depends on changes.
-      if (key === 'claim12' || key === 'claim25' || key === 'claim40' || key === 'numberOfDetail') {
+      if (key === 'claim12' || key === 'claim25' || key === 'claim32' || key === 'claim40' || key === 'numberOfDetail') {
         next.totalTripAllowance = deriveTripAllowance(next);
       }
       return next;
@@ -870,6 +871,7 @@ export default function DetailingFormPage() {
       const claimParts: string[] = [];
       if (form.claim12) claimParts.push('12');
       if (form.claim25) claimParts.push('25');
+      if (form.claim32) claimParts.push('32');
       if (form.claim40) claimParts.push('40');
       const majorJobClaim = claimParts.length > 0 ? claimParts.join(',') : undefined;
 
@@ -967,12 +969,18 @@ export default function DetailingFormPage() {
 
   const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
 
+  // Recovery/Breakdown jobs (CRSR refs, planner BREAKDOWN slot) share this form
+  // but present as the Recoveries Form — same fields, different banner.
+  const isRecoveryJob =
+    form.timeSlot === 'BREAKDOWN' || form.detailNo.toUpperCase().startsWith('CRSR');
+  const formTitle = isRecoveryJob ? 'Recoveries Form' : 'Detailing Form';
+
   // ── Loading skeleton ──────────────────────────────────────────────────────
 
   if (prefillLoading) {
     return (
       <div className="flex flex-1 flex-col">
-        <MobileHeader title="Detailing Form" leading={backButton} />
+        <MobileHeader title={formTitle} leading={backButton} />
         <div className="flex flex-1 items-center justify-center py-20">
           <Spinner size="lg" />
         </div>
@@ -985,7 +993,7 @@ export default function DetailingFormPage() {
   return (
     <div className="flex flex-1 flex-col">
       <MobileHeader
-        title="Detailing Form"
+        title={formTitle}
         subtitle={form.vehicleNumber || undefined}
         leading={backButton}
       />
@@ -1065,7 +1073,7 @@ export default function DetailingFormPage() {
 
           <ScheduleSection form={form} set={set} locked={fieldsLocked} />
 
-          <ClaimAllowanceSection form={form} set={set} locked={fieldsLocked} />
+          <ClaimAllowanceSection form={form} set={set} locked={fieldsLocked} showSrtTier={isRecoveryJob} />
 
           <VehicleExpensesSection
             rows={form.expenses}

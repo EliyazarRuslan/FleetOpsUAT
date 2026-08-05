@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getReadPool } from '@/lib/db';
+import { randomBytes } from 'crypto';
+import { z } from 'zod';
+import { getReadPool, getPool, sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { db } from '@/server/db';
+import { todaySg } from '@/lib/sgTime';
+import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { nextJobRef } from '@/server/detailing/jobRef';
+import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplication';
+import { recordJobAction } from '@/server/detailing/jobActions';
 
 /**
  * GET /api/mobile/recoveries
@@ -17,6 +25,13 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 
 interface RecoveryDto {
   id: string;
+  /** Job reference of the detailing job this case was replicated from
+   *  (fc_detailing_jobs.detail_id, e.g. CRSR00042) — null for cases raised
+   *  outside the Command Center lane, or before a ref was minted. */
+  detailId: string | null;
+  /** fc_detailing_jobs.id of the source job — tapping the row opens the
+   *  Recoveries Form on this job; null falls back to the case detail page. */
+  sourceJobId: string | null;
   vehicleNumber: string;
   vehicleModel: string;
   customerName: string | null;
@@ -50,15 +65,19 @@ export async function GET(request: NextRequest) {
         bc.id, bc.status, bc.severity, bc.summary, bc.location,
         bc.incident_type, bc.urgency, bc.tow_required, bc.reported_at,
         bc.customer_name, bc.customer_phone,
-        v.vehicle_number, v.model AS vehicle_model
+        v.vehicle_number, v.model AS vehicle_model,
+        dj.detail_id, dj.id AS source_job_id
       FROM breakdown_cases bc
       LEFT JOIN vehicles v ON v.id = bc.vehicle_id
+      LEFT JOIN fc_detailing_jobs dj ON dj.id = bc.source_detailing_job_id
       WHERE bc.status <> 'RESOLVED'
       ORDER BY bc.reported_at DESC
     `);
 
     const data: RecoveryDto[] = result.recordset.map((r) => ({
       id: String(r.id),
+      detailId: r.detail_id ?? null,
+      sourceJobId: r.source_job_id ?? null,
       vehicleNumber: r.vehicle_number ?? '—',
       vehicleModel: r.vehicle_model ?? '',
       customerName: r.customer_name ?? null,
@@ -81,6 +100,274 @@ export async function GET(request: NextRequest) {
     console.error('[mobile/recoveries]', error);
     return NextResponse.json(
       { success: false, error: 'Failed to load recoveries' },
+      { status: 500 },
+    );
+  }
+}
+
+/**
+ * POST /api/mobile/recoveries
+ *
+ * An SRT raises a Recovery/Breakdown job from the field. The job is created in
+ * the SAME lane the Command Center writes to — a BREAKDOWN-slot row in
+ * fc_detailing_jobs — and then replicated into an OPEN breakdown_case, because
+ * the Recoveries page and the planner's red panel both read breakdown_cases and
+ * never the detailing lane. Creating only one of the two would leave the job
+ * invisible on one side.
+ *
+ * The plate is resolved against the Prisma vehicle master up front: the
+ * replication step hard-requires it (FK on breakdown_cases.vehicle_id), and
+ * failing there would leave a planner row whose case never appears.
+ */
+
+const createSchema = z.object({
+  vehicleNumber: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .min(2, 'Vehicle number is required')
+    .max(20, 'Vehicle number too long'),
+  vehicleModel: z.string().trim().max(100, 'Vehicle model too long').optional(),
+  company: z.string().trim().max(200, 'Company too long').optional(),
+  customerName: z.string().trim().max(200, 'Customer name too long').optional(),
+  customerPhone: z.string().trim().max(20, 'Customer phone too long').optional(),
+  location: z.string().trim().max(500, 'Location too long').optional(),
+  workshop: z.string().trim().max(255, 'Workshop too long').optional(),
+  scope: z.string().trim().min(2, 'Job scope is required').max(500, 'Job scope too long'),
+  replacementDecision: z.enum(['NEEDED', 'NONE']),
+  remarks: z.string().trim().max(1000, 'Remarks too long').optional(),
+  assignToMobileUserId: z.string().trim().max(100, 'Invalid assignee').optional(),
+});
+
+/** Statuses that close a detailing job — anything else counts as still open
+ *  for the one-job-per-plate-per-day guard. */
+const CLOSED_JOB_STATUSES = "'COMPLETED', 'CANCELLED', 'READY_RETURN'";
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  try {
+    const mobileUser = await getMobileUserFromRequest(request);
+    if (!mobileUser) {
+      return NextResponse.json(
+        { success: false, error: 'Not authenticated' },
+        { status: 401 },
+      );
+    }
+
+    const parsed = createSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0].message },
+        { status: 400 },
+      );
+    }
+    const body = parsed.data;
+
+    // The plate must exist in the Prisma vehicle master before we write
+    // anything — see the header note on replication.
+    const vehicle = await db.vehicle.findFirst({
+      where: { vehicleNumber: body.vehicleNumber },
+      select: { id: true },
+    });
+    if (!vehicle) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Vehicle not found in fleet master',
+          code: 'VEHICLE_NOT_FOUND',
+        },
+        { status: 404 },
+      );
+    }
+
+    const jobDate = todaySg();
+    // Write pool for the guard as well as the insert: a read replica's lag
+    // would let a double-tapped submit through. fc_detailing_jobs has no
+    // client-request id, so this duplicate check IS the idempotency guard.
+    const pool = await getPool();
+
+    const dup = await pool
+      .request()
+      .input('veh', sql.VarChar(50), body.vehicleNumber)
+      .input('d', sql.VarChar(10), jobDate)
+      .query<{ id: string }>(`
+        SELECT TOP 1 id
+        FROM fc_detailing_jobs
+        WHERE UPPER(LTRIM(RTRIM(vehicle_number))) = @veh
+          AND job_date = @d
+          AND (status IS NULL OR status NOT IN (${CLOSED_JOB_STATUSES}))
+      `);
+    if (dup.recordset[0]) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'This vehicle already has an open job today',
+          code: 'DUPLICATE_JOB',
+          existingId: dup.recordset[0].id,
+        },
+        { status: 409 },
+      );
+    }
+
+    // Assignee: the named SRT when one is given and still resolvable,
+    // otherwise the creator takes their own job.
+    const assignee = body.assignToMobileUserId
+      ? await db.mobileUser.findUnique({
+          where: { id: body.assignToMobileUserId },
+          select: { id: true, email: true, fullName: true },
+        })
+      : null;
+    const target = assignee ?? {
+      id: mobileUser.id,
+      email: mobileUser.email,
+      fullName: mobileUser.fullName,
+    };
+    const jobPic = (target.fullName || target.email).slice(0, 100);
+
+    // Job ref (CRSR#####). Best-effort — a mint failure must not cost the SRT
+    // their job; the ref can be minted later when the CCE opens the job.
+    let detailId: string | null = null;
+    try {
+      detailId = await nextJobRef('CRSR');
+    } catch (refErr) {
+      console.error('[mobile/recoveries POST] job ref mint failed:', refErr);
+    }
+
+    const orderResult = await pool
+      .request()
+      .input('date', sql.VarChar(10), jobDate)
+      .query<{ next_order: number }>(
+        "SELECT ISNULL(MAX(slot_order), 0) + 1 AS next_order FROM fc_detailing_jobs WHERE job_date = @date AND time_slot = 'BREAKDOWN'",
+      );
+    const nextOrder = orderResult.recordset[0]?.next_order || 1;
+
+    const jobId = `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
+    // One workshop/scope pair, seq-numbered the same way the planner writes it
+    // so the mobile job number ({detailId}-NN) lines up from the first visit.
+    const workshopScopes = JSON.stringify(
+      withPairSeqs(normalizeWorkshopScopes([{ workshop: body.workshop ?? '', scope: body.scope }])),
+    );
+
+    await pool
+      .request()
+      .input('id', sql.VarChar(100), jobId)
+      .input('date', sql.VarChar(10), jobDate)
+      .input('order', sql.Int, nextOrder)
+      .input('veh', sql.NVarChar(50), body.vehicleNumber)
+      .input('model', sql.NVarChar(100), body.vehicleModel || null)
+      .input('company', sql.NVarChar(200), body.company || null)
+      .input('username', sql.NVarChar(200), body.customerName || null)
+      .input('contact', sql.NVarChar(50), body.customerPhone || null)
+      .input('address', sql.NVarChar(500), body.location || null)
+      .input('pic', sql.NVarChar(100), jobPic)
+      .input('remarks', sql.NVarChar(1000), body.remarks || null)
+      .input('rdec', sql.NVarChar(20), body.replacementDecision)
+      .input('detailId', sql.VarChar(100), detailId)
+      .input('scopes', sql.NVarChar(sql.MAX), workshopScopes)
+      .input('jobScope', sql.NVarChar(500), body.scope)
+      .input('workshop', sql.NVarChar(255), body.workshop || null)
+      .query(`
+        INSERT INTO fc_detailing_jobs (
+          id, job_date, time_slot, slot_order, status,
+          vehicle_number, vehicle_model, company, username, contact_number,
+          address, job_pic, remarks, replacement_decision, detail_id,
+          workshop_scopes, job_scope, send_to_workshop
+        ) VALUES (
+          @id, @date, 'BREAKDOWN', @order, 'PENDING',
+          @veh, @model, @company, @username, @contact,
+          @address, @pic, @remarks, @rdec, @detailId,
+          @scopes, @jobScope, @workshop
+        )
+      `);
+
+    // Replication is NOT best-effort here the way it is on the web create: on
+    // mobile this IS the recovery case, so a failure is reported rather than
+    // swallowed — the planner row exists either way.
+    let caseId: string | null = null;
+    let replicated = false;
+    try {
+      const result = await replicateBreakdownLaneJob(jobId);
+      caseId = result.id;
+      replicated = true;
+    } catch (replErr) {
+      console.error('[mobile/recoveries POST] breakdown-case replication failed:', replErr);
+    }
+
+    if (caseId) {
+      // Web-user mirror of the assignee, for breakdown_cases.assigned_to
+      // (an int FK on users) — mobile and web identities join on email.
+      const targetWebUser = await db.user
+        .findUnique({ where: { email: target.email }, select: { id: true } })
+        .catch((e) => {
+          console.error('[mobile/recoveries POST] assignee web-user lookup failed:', e);
+          return null;
+        });
+      if (targetWebUser) {
+        try {
+          await db.breakdownCase.update({
+            where: { id: caseId },
+            data: { assignedTo: targetWebUser.id },
+          });
+        } catch (assignErr) {
+          console.error('[mobile/recoveries POST] case assignment failed:', assignErr);
+        }
+      }
+
+      // The dispatch row is what actually puts the case in the target SRT's
+      // own assignments queue, so it runs whether or not a web user exists.
+      const creatorWebUser = await db.user
+        .findUnique({ where: { email: mobileUser.email }, select: { id: true } })
+        .catch(() => null);
+      try {
+        await db.mobileDispatch.upsert({
+          where: {
+            caseType_caseId_mobileUserId: {
+              caseType: 'BREAKDOWN',
+              caseId,
+              mobileUserId: target.id,
+            },
+          },
+          update: {
+            status: 'DISPATCHED',
+            dispatchedAt: new Date(),
+            cancelledAt: null,
+            completedAt: null,
+          },
+          create: {
+            caseType: 'BREAKDOWN',
+            caseId,
+            mobileUserId: target.id,
+            status: 'DISPATCHED',
+            dispatchedBy: creatorWebUser?.id ?? null,
+          },
+        });
+      } catch (dispatchErr) {
+        console.error('[mobile/recoveries POST] mobile dispatch upsert failed:', dispatchErr);
+      }
+    }
+
+    // First History entry. recordJobAction takes the actor as plain
+    // name/email, so no web user id is needed for the mobile creator.
+    try {
+      await recordJobAction({
+        jobId,
+        action: 'JOB_CREATED',
+        reason: 'Recovery job created from mobile',
+        detail: `BREAKDOWN · ${jobDate}`,
+        actorEmail: mobileUser.email,
+        actorName: mobileUser.fullName || mobileUser.email,
+      });
+    } catch (histErr) {
+      console.error('[mobile/recoveries POST] job-created history row failed:', histErr);
+    }
+
+    return NextResponse.json(
+      { success: true, data: { jobId, caseId, detailId, replicated } },
+      { status: 201 },
+    );
+  } catch (error) {
+    console.error('[mobile/recoveries POST]', error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to create recovery job' },
       { status: 500 },
     );
   }

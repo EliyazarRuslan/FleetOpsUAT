@@ -472,6 +472,21 @@ export async function GET(request: NextRequest) {
         if (d.caseType === 'DETAILING') detailingIds.push(d.caseId);
         else if (d.caseType === 'BREAKDOWN' || d.caseType === 'ACCIDENT') breakdownIds.push(d.caseId);
       }
+      // A breakdown dispatch also grants the SOURCE detailing job (the CRSR
+      // planner row the case was replicated from) — the Recoveries Form loads
+      // that job through this feed, and recovery dispatches are only ever
+      // written against the case id.
+      if (breakdownIds.length > 0) {
+        const sourceLinks = await db.breakdownCase.findMany({
+          where: { id: { in: breakdownIds }, sourceDetailingJobId: { not: null } },
+          select: { sourceDetailingJobId: true },
+        });
+        for (const link of sourceLinks) {
+          if (link.sourceDetailingJobId && !detailingIds.includes(link.sourceDetailingJobId)) {
+            detailingIds.push(link.sourceDetailingJobId);
+          }
+        }
+      }
     }
     const out: AssignmentCard[] = [];
 
@@ -492,6 +507,22 @@ export async function GET(request: NextRequest) {
         completedIds = doneDispatches.flatMap((d) =>
           d.caseType === 'DETAILING' ? [d.caseId] : [],
         );
+        // Breakdown dispatches grant their source detailing job here too —
+        // a finished Recoveries Form job must stay loadable from history.
+        const doneBreakdownIds = doneDispatches.flatMap((d) =>
+          d.caseType === 'BREAKDOWN' || d.caseType === 'ACCIDENT' ? [d.caseId] : [],
+        );
+        if (doneBreakdownIds.length > 0) {
+          const sourceLinks = await db.breakdownCase.findMany({
+            where: { id: { in: doneBreakdownIds }, sourceDetailingJobId: { not: null } },
+            select: { sourceDetailingJobId: true },
+          });
+          for (const link of sourceLinks) {
+            if (link.sourceDetailingJobId && !completedIds.includes(link.sourceDetailingJobId)) {
+              completedIds.push(link.sourceDetailingJobId);
+            }
+          }
+        }
       }
 
       const pool = await getReadPool();
