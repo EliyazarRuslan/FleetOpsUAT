@@ -39,6 +39,8 @@ interface AvailabilityVehicle {
   location: string | null;
   carParkLocation: string | null;
   ordDate: string | null;
+  company: string | null;
+  contractEndDate: string | null;
 }
 
 interface AvailabilityResponse {
@@ -46,7 +48,8 @@ interface AvailabilityResponse {
   data: AvailabilityVehicle[];
 }
 
-/** One candidate row — from the Replacement Pool or the Vehicle Availability register. */
+/** One candidate row — from the Replacement Pool or the Vehicle Availability register
+ *  (including its Long Term tab). */
 interface Candidate {
   key: string;
   source: 'pool' | 'availability';
@@ -57,13 +60,20 @@ interface Candidate {
   tag: string | null;
   location: string | null;
   ord: string | null;
+  /** Badge text; anything other than 'Available' renders in the neutral tone. */
+  badge: string;
+  /** Long Term only — which customer currently holds the vehicle. */
+  company?: string | null;
+  /** Long Term only — when the current contract ends. */
+  contractEnd?: string | null;
 }
 
-type SourceTab = 'pool' | 'availability';
+type SourceTab = 'pool' | 'availability' | 'long-term';
 
 const SOURCE_TABS: { key: SourceTab; label: string }[] = [
   { key: 'pool', label: 'Replacement Pool' },
   { key: 'availability', label: 'Vehicle Availability' },
+  { key: 'long-term', label: 'Long Term' },
 ];
 
 interface Props {
@@ -217,18 +227,16 @@ function ReasonPicker({
 function SourceTabBar({
   tab,
   onTab,
-  poolCount,
-  availCount,
+  counts,
 }: {
   tab: SourceTab;
   onTab: (t: SourceTab) => void;
-  poolCount: number;
-  availCount: number;
+  counts: Record<SourceTab, number>;
 }) {
   return (
     <div role="tablist" aria-label="Replacement source" className="flex border-b border-neutral-200 bg-white px-5 pt-2 gap-1">
       {SOURCE_TABS.map((t) => {
-        const count = t.key === 'pool' ? poolCount : availCount;
+        const count = counts[t.key];
         const active = tab === t.key;
         return (
           <button
@@ -299,8 +307,14 @@ function CandidateList({
               {v.tag && (
                 <span className="rounded-md bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-600">{v.tag}</span>
               )}
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                Available
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                  v.badge === 'Available'
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-sky-100 text-sky-700'
+                }`}
+              >
+                {v.badge}
               </span>
             </div>
             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-neutral-500">
@@ -308,6 +322,8 @@ function CandidateList({
               {v.colour && <span>{v.colour}</span>}
               {v.location && <span>📍 {v.location}</span>}
               {v.ord && <span>ORD: {v.ord}</span>}
+              {v.company && <span>🏢 {v.company}</span>}
+              {v.contractEnd && <span>Contract end: {v.contractEnd}</span>}
             </div>
           </div>
           <button
@@ -361,6 +377,17 @@ export default function AssignReplacementModal({
     queryFn: async () => {
       const res = await fetch(`/api/vehicle-availability?tab=available&status=Available`);
       if (!res.ok) throw new Error('Failed to load availability');
+      return res.json();
+    },
+  });
+
+  // Long Term register — whole tab (long-term vehicles are mostly on hire, so
+  // there is no 'Available' status to filter on; the CCE judges suitability).
+  const { data: ltData, isLoading: ltLoading, isError: ltError } = useQuery<AvailabilityResponse>({
+    queryKey: ['vehicle-availability', 'long-term'],
+    queryFn: async () => {
+      const res = await fetch(`/api/vehicle-availability?tab=long-term`);
+      if (!res.ok) throw new Error('Failed to load long term register');
       return res.json();
     },
   });
@@ -480,6 +507,7 @@ export default function AssignReplacementModal({
     tag: v.allocation,
     location: v.carParkLocation || v.location,
     ord: v.ord,
+    badge: 'Available',
   }));
   const availRows: Candidate[] = (availData?.data ?? []).map((v) => ({
     key: `avail-${v.id}`,
@@ -491,16 +519,31 @@ export default function AssignReplacementModal({
     tag: v.category,
     location: v.carParkLocation || v.location,
     ord: v.ordDate,
+    badge: 'Available',
+  }));
+  const ltRows: Candidate[] = (ltData?.data ?? []).map((v) => ({
+    key: `lt-${v.id}`,
+    source: 'availability',
+    assignId: v.id,
+    vehicle: v.vehicleNo,
+    makeModel: v.makeModel,
+    colour: v.colour,
+    tag: v.category,
+    location: v.carParkLocation || v.location,
+    ord: v.ordDate,
+    badge: v.status || 'LT',
+    company: v.company,
+    contractEnd: v.contractEndDate,
   }));
 
-  const activeRows = tab === 'pool' ? poolRows : availRows;
-  const activeLoading = tab === 'pool' ? isLoading : availLoading;
-  const activeError = tab === 'pool' ? isError : availError;
+  const activeRows = tab === 'pool' ? poolRows : tab === 'availability' ? availRows : ltRows;
+  const activeLoading = tab === 'pool' ? isLoading : tab === 'availability' ? availLoading : ltLoading;
+  const activeError = tab === 'pool' ? isError : tab === 'availability' ? availError : ltError;
 
   const q = search.trim().toLowerCase();
   const rows = q
     ? activeRows.filter((v) =>
-        [v.vehicle, v.makeModel, v.colour, v.tag, v.location]
+        [v.vehicle, v.makeModel, v.colour, v.tag, v.location, v.company]
           .some((f) => (f ?? '').toLowerCase().includes(q)),
       )
     : activeRows;
@@ -553,7 +596,11 @@ export default function AssignReplacementModal({
           breakdownCaseId={breakdownCaseId}
         />
 
-        <SourceTabBar tab={tab} onTab={setTab} poolCount={poolRows.length} availCount={availRows.length} />
+        <SourceTabBar
+          tab={tab}
+          onTab={setTab}
+          counts={{ pool: poolRows.length, availability: availRows.length, 'long-term': ltRows.length }}
+        />
 
         <div className="px-5 py-3 border-b border-neutral-200 bg-neutral-50">
           <input
@@ -561,11 +608,16 @@ export default function AssignReplacementModal({
             aria-label="Search replacement vehicles"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search vehicle, model, colour, location..."
+            placeholder="Search vehicle, model, colour, location, company..."
             className="h-8 w-full rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
           />
           <p className="mt-1.5 text-xs text-neutral-500">
-            Showing {rows.length} available · {tab === 'pool' ? 'pool status = Available' : 'availability status = Available'}
+            Showing {rows.length}{' '}
+            {tab === 'pool'
+              ? 'available · pool status = Available'
+              : tab === 'availability'
+                ? 'available · availability status = Available'
+                : 'long term vehicles · whole register'}
           </p>
         </div>
 
