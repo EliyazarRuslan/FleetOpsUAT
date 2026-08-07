@@ -1,0 +1,223 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const m = vi.hoisted(() => ({
+  getPool: vi.fn(),
+  getVoucherTemplate: vi.fn(),
+  query: vi.fn(),
+}));
+
+vi.mock('@/lib/db', () => ({
+  getPool: m.getPool,
+  sql: {
+    Int: 'Int',
+    NVarChar: Object.assign((n?: number) => `NVarChar(${n})`, { MAX: 'MAX' }),
+  },
+}));
+vi.mock('@/lib/vehicleVouchers/registry', () => ({
+  getVoucherTemplate: m.getVoucherTemplate,
+  VOUCHER_TEMPLATES: [],
+}));
+
+import {
+  addSignature,
+  createVoucherForm,
+  finalizeVoucher,
+  getVoucherForm,
+  listVoucherForms,
+  parseFormData,
+  parseSignatures,
+  updateVoucherFormData,
+} from './store';
+
+const TEMPLATE = {
+  id: 'spare-key-undertaking',
+  title: 'Spare Key Undertaking',
+  shortTitle: 'Spare Key',
+  category: 'UNDERTAKING',
+  vehicleClass: null,
+  footnotes: [],
+  sections: [
+    {
+      key: 'main',
+      title: 'Undertaking',
+      fields: [],
+      signatures: [{ key: 'hirer', label: 'Hirer', signer: 'CUSTOMER', required: true }],
+    },
+  ],
+};
+
+const ROW = {
+  id: 42,
+  voucher_type: 'spare-key-undertaking',
+  status: 'DRAFT',
+  job_id: 'JOB-1',
+  vehicle_number: 'SBA1234X',
+  company: 'Acme Pte Ltd',
+  form_data: '{"main.name":"Tan","main.keys":2,"main.ok":true,"main.bad":{"x":1}}',
+  signatures: '[{"slotKey":"hirer","name":"Tan","url":"/uploads/sig/a.png","signedAt":"2026-08-01T02:00:00.000Z"}]',
+  pdf_url: null,
+  created_by_mobile_user: 'mu-1',
+  created_by_name: 'CCR Tan',
+  created_at: new Date('2026-08-01T01:00:00.000Z'),
+  updated_at: null,
+  signed_at: null,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.getVoucherTemplate.mockReturnValue(TEMPLATE);
+  m.query.mockResolvedValue({ recordset: [ROW] });
+  m.getPool.mockResolvedValue({
+    request: () => ({ input: vi.fn().mockReturnThis(), query: m.query }),
+  });
+});
+
+describe('JSON column parsing', () => {
+  it('keeps primitives and drops non-primitive values', () => {
+    expect(parseFormData(ROW.form_data)).toEqual({
+      'main.name': 'Tan',
+      'main.keys': 2,
+      'main.ok': true,
+    });
+  });
+
+  it('falls back to empty on bad or non-object JSON', () => {
+    expect(parseFormData('not json{')).toEqual({});
+    expect(parseFormData('[1,2]')).toEqual({});
+    expect(parseFormData(null)).toEqual({});
+    expect(parseSignatures('not json{')).toEqual([]);
+    expect(parseSignatures('{"a":1}')).toEqual([]);
+  });
+
+  it('drops signature entries missing slotKey or url', () => {
+    expect(parseSignatures('[{"name":"x"},{"slotKey":"a","url":"/uploads/a.png"}]')).toEqual([
+      { slotKey: 'a', name: '', url: '/uploads/a.png', signedAt: '' },
+    ]);
+  });
+});
+
+describe('row mapping', () => {
+  it('maps a row onto VehicleVoucherForm', async () => {
+    const form = await getVoucherForm(42);
+    expect(form).toMatchObject({
+      id: 42,
+      voucherNo: 'VF-000042',
+      voucherType: 'spare-key-undertaking',
+      status: 'DRAFT',
+      jobId: 'JOB-1',
+      vehicleNumber: 'SBA1234X',
+      company: 'Acme Pte Ltd',
+      pdfUrl: null,
+      createdByName: 'CCR Tan',
+      createdAt: '2026-08-01T01:00:00.000Z',
+      updatedAt: null,
+      signedAt: null,
+    });
+    expect(form?.signatures).toHaveLength(1);
+  });
+
+  it('normalises an unexpected status to DRAFT', async () => {
+    m.query.mockResolvedValueOnce({ recordset: [{ ...ROW, status: 'WEIRD' }] });
+    expect((await getVoucherForm(42))?.status).toBe('DRAFT');
+  });
+
+  it('returns null when the row is missing', async () => {
+    m.query.mockResolvedValueOnce({ recordset: [] });
+    expect(await getVoucherForm(99)).toBeNull();
+  });
+});
+
+describe('createVoucherForm', () => {
+  it('rejects a voucher type the registry does not know', async () => {
+    m.getVoucherTemplate.mockImplementation(() => {
+      throw new Error('unknown');
+    });
+    await expect(
+      createVoucherForm({
+        voucherType: 'nope',
+        formData: {},
+        createdBy: { id: 'mu-1', name: 'CCR Tan' },
+      }),
+    ).rejects.toThrow(/Unknown voucher type/);
+    expect(m.query).not.toHaveBeenCalled();
+  });
+
+  it('inserts and maps the OUTPUT row', async () => {
+    const form = await createVoucherForm({
+      voucherType: 'spare-key-undertaking',
+      jobId: 'JOB-1',
+      formData: { 'main.name': 'Tan' },
+      createdBy: { id: 'mu-1', name: 'CCR Tan' },
+    });
+    expect(form.voucherNo).toBe('VF-000042');
+    expect(m.query.mock.calls[0][0]).toContain('INSERT INTO fc_vehicle_voucher_forms');
+  });
+});
+
+describe('status-guarded mutations', () => {
+  it('updateVoucherFormData returns null when nothing matched the DRAFT guard', async () => {
+    m.query.mockResolvedValueOnce({ recordset: [] });
+    expect(await updateVoucherFormData(42, { a: 'b' })).toBeNull();
+    expect(m.query.mock.calls[0][0]).toContain("status = @status");
+  });
+
+  it('finalizeVoucher rejects a URL outside /uploads/', async () => {
+    await expect(finalizeVoucher(42, 'https://evil.example/x.pdf')).rejects.toThrow(/uploads/);
+  });
+
+  it('finalizeVoucher guards on DRAFT', async () => {
+    await finalizeVoucher(42, '/uploads/voucher-forms/42/a.pdf');
+    expect(m.query.mock.calls[0][0]).toContain("status = 'DRAFT'");
+  });
+});
+
+describe('addSignature', () => {
+  it('rejects a URL outside /uploads/', async () => {
+    await expect(
+      addSignature(42, { slotKey: 'hirer', name: 'Tan', url: 'javascript:alert(1)' }),
+    ).rejects.toThrow(/uploads/);
+  });
+
+  it('rejects a slot key the template does not define', async () => {
+    await expect(
+      addSignature(42, { slotKey: 'ghost', name: 'Tan', url: '/uploads/sig/b.png' }),
+    ).rejects.toThrow(/Unknown signature slot/);
+  });
+
+  it('replaces an existing signature for the same slot', async () => {
+    await addSignature(42, {
+      slotKey: 'hirer',
+      name: 'Lim',
+      url: '/uploads/sig/b.png',
+      signedAt: '2026-08-02T00:00:00.000Z',
+    });
+    // Second query is the UPDATE; the first is the ownership/status read.
+    const written = m.query.mock.calls.length;
+    expect(written).toBe(2);
+    expect(m.query.mock.calls[1][0]).toContain('SET signatures = @signatures');
+  });
+
+  it('returns null when the voucher is no longer DRAFT', async () => {
+    m.query.mockResolvedValueOnce({ recordset: [{ ...ROW, status: 'SIGNED' }] });
+    expect(
+      await addSignature(42, { slotKey: 'hirer', name: 'Tan', url: '/uploads/sig/b.png' }),
+    ).toBeNull();
+  });
+});
+
+describe('listVoucherForms', () => {
+  it('filters on job and creator and clamps the limit', async () => {
+    m.query.mockResolvedValueOnce({ recordset: [ROW] });
+    await listVoucherForms({ jobId: 'JOB-1', createdByMobileUserId: 'mu-1', limit: 9999 });
+    const sqlText = m.query.mock.calls[0][0] as string;
+    expect(sqlText).toContain('job_id = @job_id');
+    expect(sqlText).toContain('created_by_mobile_user = @creator');
+    expect(sqlText).toContain('TOP 500');
+  });
+
+  it('omits the WHERE clause with no filters', async () => {
+    m.query.mockResolvedValueOnce({ recordset: [] });
+    await listVoucherForms();
+    expect(m.query.mock.calls[0][0]).not.toContain('WHERE');
+  });
+});
