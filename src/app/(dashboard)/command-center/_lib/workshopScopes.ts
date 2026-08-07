@@ -3,6 +3,8 @@
 // field can hold: the parsed array from the API and the raw JSON string the
 // optimistic cache stores right after a save.
 
+import { checklistCaptionLabels, type ChecklistPhotos } from '@/lib/detailingChecklist';
+
 /** One permanent FAILED record — who was on the visit (if assigned), when
  *  it was ticked, and the CCE's reason. Appended on each tick; never removed. */
 export interface WorkshopFailure {
@@ -228,6 +230,20 @@ export function photoCaptionMap(
     for (const url of p.photos ?? []) {
       out[url] = { scope, at: p.photosAt?.[url] ?? fallbackAt };
     }
+  }
+  return out;
+}
+
+/** Overlay Vehicle Checklist tags ("Checklist · Front/Back/OBU") onto a
+ *  caption map — the tag wins over the visit caption for tagged URLs. */
+export function withChecklistCaptions(
+  captions: Record<string, PhotoCaption>,
+  checklistPhotos: ChecklistPhotos | undefined,
+): Record<string, PhotoCaption> {
+  if (!checklistPhotos) return captions;
+  const out = { ...captions };
+  for (const [url, label] of Object.entries(checklistCaptionLabels(checklistPhotos))) {
+    out[url] = { ...out[url], scope: label, at: out[url]?.at ?? null };
   }
   return out;
 }

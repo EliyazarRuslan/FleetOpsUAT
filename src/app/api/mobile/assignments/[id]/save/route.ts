@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
-import { appendVisitPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
+import { appendVisitPhotos, mergeChecklistPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
 import { getDetailingLock } from '@/server/mobile/completionLock';
 
@@ -25,6 +25,11 @@ import { getDetailingLock } from '@/server/mobile/completionLock';
  */
 
 const optStr = (max: number) => z.string().max(max).optional();
+
+const uploadPath = z
+  .string()
+  .max(500)
+  .regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path');
 
 const saveSchema = z.object({
   remarks: z.string().max(1000).optional().default(''),
@@ -53,6 +58,17 @@ const saveSchema = z.object({
   photoUrls: z
     .array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path'))
     .max(20)
+    .optional(),
+
+  // Vehicle Checklist condition shots, categorized Front/Back/OBU. Same
+  // /uploads/ path restriction (stored-XSS guard); URLs also land in
+  // photo_urls via the merge below.
+  checklistPhotos: z
+    .object({
+      front: z.array(uploadPath).max(10).optional(),
+      back: z.array(uploadPath).max(10).optional(),
+      obu: z.array(uploadPath).max(10).optional(),
+    })
     .optional(),
 });
 
@@ -160,6 +176,17 @@ export async function POST(
       // Also attribute the photos to the caller's current workshop visit so
       // later visits (-02, -03 …) can see them grouped per visit.
       await appendVisitPhotos(id, mobileUser, parsed.data.photoUrls);
+    }
+
+    // Vehicle Checklist shots: categorization in checklist_photos, URLs also
+    // merged into photo_urls so grids/counts stay one source of truth.
+    const checklist = parsed.data.checklistPhotos;
+    const checklistUrls = checklist
+      ? [...(checklist.front ?? []), ...(checklist.back ?? []), ...(checklist.obu ?? [])]
+      : [];
+    if (checklist && checklistUrls.length > 0) {
+      await mergeChecklistPhotos(id, checklist);
+      await mergeDetailingJobPhotoUrls(id, checklistUrls);
     }
 
     return NextResponse.json({ success: true });

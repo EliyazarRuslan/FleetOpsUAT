@@ -1,0 +1,113 @@
+import { todaySg, fmtSgTime } from '@/lib/sgTime';
+import type { DetailingCard } from '@/lib/mobile/types';
+import { VOUCHER_TEMPLATES, voucherFieldValueKey } from '@/lib/vehicleVouchers/registry';
+import type {
+  PrefillKey,
+  VoucherFormData,
+  VoucherSection,
+  VoucherTemplate,
+  VoucherTypeId,
+} from '@/lib/vehicleVouchers/types';
+
+/**
+ * Template lookup that reports a miss instead of throwing, unlike the
+ * registry's `getVoucherTemplate`. A voucher row whose type this build doesn't
+ * know must degrade to a message, not take the whole list down with it.
+ */
+export function findVoucherTemplate(id: VoucherTypeId): VoucherTemplate | null {
+  return VOUCHER_TEMPLATES.find((template) => template.id === id) ?? null;
+}
+
+/**
+ * Value key for a selectDetail's inline blank — the field's own key with a
+ * `.detail` suffix, derived from the registry's key builder so the UI can
+ * never drift from what the API and PDF generator read.
+ */
+export function detailKeyOf(sectionKey: string, fieldKey: string): string {
+  return `${voucherFieldValueKey(sectionKey, fieldKey)}.detail`;
+}
+
+/**
+ * The job-card values a voucher can auto-populate from. `card` is null for a
+ * manual voucher — date/time and the signed-in CCR still fill in.
+ */
+export function prefillValues(
+  card: DetailingCard | null,
+  ccrName: string,
+): Record<PrefillKey, string> {
+  return {
+    company: card?.company ?? '',
+    vehicleNumber: card?.vehicleNumber ?? '',
+    vehicleModel: card?.vehicleModel ?? '',
+    hirerName: card?.userName ?? '',
+    contactNumber: card?.contactNumber ?? '',
+    address: card?.addressOfDetail ?? '',
+    // Not carried on the job card — the CCR reads it off the agreement.
+    agreementNo: '',
+    jobCard: card?.detailNo ?? card?.jobRef ?? '',
+    ccrName,
+    dateToday: todaySg(),
+    timeNow: fmtSgTime(new Date()),
+  };
+}
+
+/**
+ * Walk the template and seed every field that declares a prefill source.
+ * Fields without a prefill are left absent so the renderer shows them empty.
+ */
+export function buildInitialFormData(
+  template: VoucherTemplate,
+  card: DetailingCard | null,
+  ccrName: string,
+): VoucherFormData {
+  const values = prefillValues(card, ccrName);
+  const data: VoucherFormData = {};
+  for (const section of template.sections) {
+    for (const field of section.fields) {
+      if (!field.prefill) continue;
+      const value = values[field.prefill];
+      if (value) data[voucherFieldValueKey(section.key, field.key)] = value;
+    }
+  }
+  return data;
+}
+
+/** True when a value counts as filled for progress purposes. */
+function isFilled(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value === 'string') return value.trim() !== '';
+  if (typeof value === 'boolean') return value;
+  return true;
+}
+
+export interface SectionProgress {
+  filled: number;
+  total: number;
+  complete: boolean;
+}
+
+/**
+ * Per-section fill ratio driving the progress dots. Counts every field, not
+ * just required ones — the CCR's sense of "how much is left" is about the
+ * whole page, and templates mark almost nothing as required.
+ */
+export function sectionProgress(section: VoucherSection, data: VoucherFormData): SectionProgress {
+  const total = section.fields.length;
+  let filled = 0;
+  for (const field of section.fields) {
+    if (isFilled(data[voucherFieldValueKey(section.key, field.key)])) filled += 1;
+  }
+  return { filled, total, complete: total > 0 && filled === total };
+}
+
+/** Signature slots across the whole template, tagged with their section. */
+export function templateSignatureSlots(template: VoucherTemplate) {
+  return template.sections.flatMap((section) =>
+    section.signatures.map((slot) => ({
+      slot,
+      sectionKey: section.key,
+      sectionTitle: section.title,
+      acknowledgement: section.acknowledgement,
+    })),
+  );
+}

@@ -33,34 +33,25 @@ const PRIMARY_ITEMS: NavItem[] = [
       </svg>
     ),
   },
-  {
-    href: '/m/rentals',
-    label: 'Rentals',
-    icon: (
-      <svg className={ICON_CLS} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7} aria-hidden>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3 13l1.5-4.5A2 2 0 016.4 7h11.2a2 2 0 011.9 1.5L21 13m-18 0v4a1 1 0 001 1h1a1 1 0 001-1v-1h12v1a1 1 0 001 1h1a1 1 0 001-1v-4m-18 0h18M6.5 16h.01M17.5 16h.01" />
-      </svg>
-    ),
-  },
-  {
-    href: '/m/vouchers',
-    label: 'Vouchers',
-    icon: (
-      <svg className={ICON_CLS} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7} aria-hidden>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M15 5v2m0 4v2m0 4v2M5 5h14a2 2 0 012 2v3a2 2 0 000 4v3a2 2 0 01-2 2H5a2 2 0 01-2-2v-3a2 2 0 000-4V7a2 2 0 012-2z" />
-      </svg>
-    ),
-  },
 ];
 
 /** Secondary destinations surfaced through the "More" sheet. */
 const OVERFLOW_ITEMS: NavItem[] = [
   {
-    href: '/m/customer-charges',
-    label: 'Charges',
+    href: '/m/job-statement',
+    label: 'Job Statement',
     icon: (
       <svg className={ICON_CLS} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7} aria-hidden>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9 7h6m-6 4h6m-3 8a9 9 0 110-18 9 9 0 010 18z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9 8h6m-6 4h6m-6 4h3M6 3h9l4 4v12a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2zm9 0v4h4" />
+      </svg>
+    ),
+  },
+  {
+    href: '/m/voucher-forms',
+    label: 'Vehicle Vouchers',
+    icon: (
+      <svg className={ICON_CLS} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7} aria-hidden>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4M6 3h9l4 4v12a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2zm9 0v4h4" />
       </svg>
     ),
   },
@@ -175,7 +166,7 @@ export default function BottomNav() {
 
       <nav
         aria-label="Primary"
-        className="sticky bottom-0 z-30 grid grid-cols-5 border-t border-[var(--color-warm-border)] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+        className="sticky bottom-0 z-30 grid grid-cols-3 border-t border-[var(--color-warm-border)] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       >
         {PRIMARY_ITEMS.map((item) => {
           const active = isRouteActive(pathname, item.href);

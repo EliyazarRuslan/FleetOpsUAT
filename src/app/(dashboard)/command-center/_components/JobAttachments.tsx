@@ -16,6 +16,7 @@ import {
   type PhotoCaption,
   type WorkshopScopePair,
 } from '../_lib/workshopScopes';
+import { checklistCaptionLabels, type ChecklistPhotos } from '@/lib/detailingChecklist';
 
 interface JobAttachmentsProps {
   jobId: string;
@@ -23,6 +24,9 @@ interface JobAttachmentsProps {
   /** Raw pairs (array from the API or the JSON string the optimistic cache
    *  holds) — the source of the per-visit captions for mobile photos. */
   workshopScopes: WorkshopScopePair[] | string | null | undefined;
+  /** Vehicle Checklist categorization — captions the tagged URLs
+   *  "Checklist · Front/Back/OBU", overriding the visit caption. */
+  checklistPhotos?: ChecklistPhotos;
 }
 
 interface WebAttachment {
@@ -37,7 +41,7 @@ interface WebAttachment {
  * by visit (mobile captures) or by uploader (web uploads), plus the add tile
  * for users allowed to contribute from the web.
  */
-export default function JobAttachments({ jobId, urls, workshopScopes }: JobAttachmentsProps) {
+export default function JobAttachments({ jobId, urls, workshopScopes, checklistPhotos }: JobAttachmentsProps) {
   const [uploading, setUploading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
@@ -66,6 +70,12 @@ export default function JobAttachments({ jobId, urls, workshopScopes }: JobAttac
   const captions: Record<string, PhotoCaption> = { ...photoCaptionMap(workshopScopes) };
   for (const a of webAttachments ?? []) {
     captions[a.url] = { scope: null, at: a.uploadedAt, by: a.uploadedBy, mimeType: a.mimeType };
+  }
+  // Vehicle Checklist tags win over visit captions for the tagged URLs.
+  if (checklistPhotos) {
+    for (const [url, label] of Object.entries(checklistCaptionLabels(checklistPhotos))) {
+      captions[url] = { ...captions[url], scope: label, at: captions[url]?.at ?? null };
+    }
   }
 
   async function handleFiles(e: React.ChangeEvent<HTMLInputElement>) {

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
-import { mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
+import { mergeChecklistPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
@@ -14,6 +14,17 @@ const bodySchema = z.object({
   photoUrls: z
     .array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path'))
     .max(20)
+    .optional(),
+
+  // Vehicle Checklist condition shots, categorized Front/Back/OBU — captured
+  // on the visit being completed. Same /uploads/ restriction; URLs also
+  // merged into photo_urls below.
+  checklistPhotos: z
+    .object({
+      front: z.array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path')).max(10).optional(),
+      back: z.array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path')).max(10).optional(),
+      obu: z.array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path')).max(10).optional(),
+    })
     .optional(),
 });
 
@@ -143,6 +154,17 @@ export async function POST(
     // Mirror the visit photos into job-level photo_urls (planner Attachment grid).
     if (photoUrls.length > 0) {
       await mergeDetailingJobPhotoUrls(id, photoUrls);
+    }
+
+    // Vehicle Checklist shots: categorization in checklist_photos, URLs also
+    // merged into photo_urls so grids/counts stay one source of truth.
+    const checklist = parsed.data.checklistPhotos;
+    const checklistUrls = checklist
+      ? [...(checklist.front ?? []), ...(checklist.back ?? []), ...(checklist.obu ?? [])]
+      : [];
+    if (checklist && checklistUrls.length > 0) {
+      await mergeChecklistPhotos(id, checklist);
+      await mergeDetailingJobPhotoUrls(id, checklistUrls);
     }
 
     return NextResponse.json({ success: true, data: { completedPairs: matched } });
