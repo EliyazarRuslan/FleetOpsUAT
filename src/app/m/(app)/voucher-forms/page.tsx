@@ -18,6 +18,7 @@ import type { VehicleVoucherForm, VoucherStatus, VoucherTemplate } from '@/lib/v
 import TemplatePicker from './_components/TemplatePicker';
 import JobPickerSheet from './_components/JobPickerSheet';
 import { buildInitialFormData, findVoucherTemplate } from './_components/formHelpers';
+import { openVoucherPdf } from './_components/openPdf';
 
 const STATUS_TONE: Record<VoucherStatus, StatusTone> = {
   DRAFT: 'warning',
@@ -161,13 +162,14 @@ export default function VoucherFormsPage() {
 }
 
 /**
- * A signed voucher's destination is its PDF (opened in a new tab); a draft's
- * is the editor. Rendering the right element for each keeps the affordance
- * honest rather than intercepting taps in a click handler.
+ * A signed voucher's destination is its PDF (streamed through the authed
+ * mobile route — the raw /uploads path renders as garbage where the front
+ * proxy mislabels PDFs); a draft's is the editor.
  */
 function VoucherRowLink({ form }: { form: VehicleVoucherForm }) {
   const template = findVoucherTemplate(form.voucherType);
   const signedPdf = form.status === 'SIGNED' && form.pdfUrl;
+  const [pdfError, setPdfError] = useState('');
 
   const body = (
     <>
@@ -194,9 +196,25 @@ function VoucherRowLink({ form }: { form: VehicleVoucherForm }) {
 
   if (signedPdf) {
     return (
-      <a href={form.pdfUrl ?? '#'} target="_blank" rel="noopener noreferrer" className={className}>
-        {body}
-      </a>
+      <>
+        <button
+          type="button"
+          className={className}
+          onClick={() => {
+            setPdfError('');
+            openVoucherPdf(form.id).catch((err: unknown) => {
+              setPdfError(err instanceof MobileApiError ? err.message : 'Could not open the PDF.');
+            });
+          }}
+        >
+          {body}
+        </button>
+        {pdfError && (
+          <p role="alert" className="mt-1 px-1 text-xs text-[var(--color-danger)]">
+            {pdfError}
+          </p>
+        )}
+      </>
     );
   }
 
