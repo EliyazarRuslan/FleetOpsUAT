@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
+import { showsOnAssignmentsTab } from '@/lib/mobile/assignmentVisibility';
 import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
 
 /**
@@ -13,14 +14,18 @@ import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
  * each tab. Shares React Query cache keys with the assignments list, so the
  * active count is free and only the completed count adds a (cached) fetch.
  */
-function useCount(queryKey: readonly unknown[], path: string): number | null {
+function useCount(
+  queryKey: readonly unknown[],
+  path: string,
+  counts: (a: AssignmentCardType) => boolean = () => true,
+): number | null {
   const { data } = useQuery<AssignmentCardType[], Error>({
     queryKey,
     queryFn: ({ signal }) => mobileApi.get<AssignmentCardType[]>(path, signal),
     staleTime: 30_000,
     retry: (count, err) => !(err instanceof MobileApiError && err.status === 401) && count < 2,
   });
-  return data ? data.length : null;
+  return data ? data.filter(counts).length : null;
 }
 
 const fmt = (n: number | null): string => (n == null ? '—' : String(n));
@@ -35,7 +40,9 @@ function Stat({ label, value, tone }: { label: string; value: string; tone: stri
 }
 
 export default function MyStatsBar() {
-  const active = useCount(['mobile-assignments'], '/api/mobile/assignments');
+  // Same visibility rule as the list below — recovery-lane jobs count on the
+  // Recovery tab, not here, or the stat reads higher than the visible cards.
+  const active = useCount(['mobile-assignments'], '/api/mobile/assignments', showsOnAssignmentsTab);
   const completed = useCount(['mobile-assignments', 'completed'], '/api/mobile/assignments?completed=1');
   const { pending } = useOfflineQueue();
 

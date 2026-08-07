@@ -21,6 +21,7 @@ import {
   hasActiveFilter,
   type CompletedFilter,
 } from '@/lib/mobile/completedFilter';
+import { showsOnAssignmentsTab } from '@/lib/mobile/assignmentVisibility';
 import { cn } from '@/lib/utils';
 import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
 
@@ -246,11 +247,8 @@ export default function AssignmentsPage() {
         ) : (
           <ul className="flex flex-col gap-3 px-4 py-3">
             {assignments
-              // Recovery-lane jobs (planner BREAKDOWN slot) live on the
-              // Recovery tab — their case card already shows there, and the
-              // Recoveries Form opens from that tab. Keeping them here would
-              // double-list every recovery.
-              .filter((a) => !(a.type === 'DETAILING' && a.timeSlot === 'BREAKDOWN'))
+              // Shared with the "Active" stat above — see assignmentVisibility.
+              .filter(showsOnAssignmentsTab)
               .map((a) => (
                 <li key={a.id}>
                   <AssignmentCard assignment={a} />
