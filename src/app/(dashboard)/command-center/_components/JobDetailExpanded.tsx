@@ -402,7 +402,7 @@ export default function JobDetailExpanded({
                 {(j.photoUrls ?? []).length > 0 ? `Attachment · ${(j.photoUrls ?? []).length}` : 'Attachment'}
               </span>
               <div className="mt-0.5">
-                <JobAttachments jobId={j.id} urls={j.photoUrls ?? []} workshopScopes={j.workshopScopes} />
+                <JobAttachments jobId={j.id} urls={j.photoUrls ?? []} workshopScopes={j.workshopScopes} checklistPhotos={j.checklistPhotos} />
               </div>
             </div>
           </div>

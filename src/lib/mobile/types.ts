@@ -76,6 +76,8 @@ export interface DetailingCard {
   jobRef: string | null;
   /** Saved photo attachments (fc_detailing_jobs.photo_urls). */
   photoUrls?: string[];
+  /** Vehicle Checklist shots by category (fc_detailing_jobs.checklist_photos). */
+  checklistPhotos?: import('@/lib/detailingChecklist').ChecklistPhotos;
   /** Mid-job form draft saved from mobile (restored on reopen). */
   draft?: Record<string, unknown> | null;
   /** Who pressed Start on this job. */

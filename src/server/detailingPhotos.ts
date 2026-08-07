@@ -3,6 +3,13 @@ import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import {
+  CHECKLIST_CATEGORIES,
+  MAX_CHECKLIST_PHOTOS,
+  parseChecklistPhotos,
+  type ChecklistCategory,
+  type ChecklistPhotos,
+} from '@/lib/detailingChecklist';
 
 /**
  * fc_detailing_jobs.photo_urls — NVARCHAR(MAX) JSON array of URL strings,
@@ -115,4 +122,44 @@ export async function appendVisitPhotos(
     .input('id', sql.NVarChar(100), jobId)
     .input('ws', sql.NVarChar(sql.MAX), JSON.stringify(pairs))
     .query('UPDATE fc_detailing_jobs SET workshop_scopes = @ws WHERE id = @id');
+}
+
+/**
+ * Merge new Vehicle Checklist photo URLs into fc_detailing_jobs.checklist_photos
+ * (read-modify-write per category: append, dedupe, cap at
+ * {@link MAX_CHECKLIST_PHOTOS}). Callers merge the same URLs into photo_urls
+ * separately — this column only carries the Front/Back/OBU categorization.
+ *
+ * Returns false when the job row doesn't exist, true otherwise.
+ */
+export async function mergeChecklistPhotos(
+  jobId: string,
+  incoming: Partial<Record<ChecklistCategory, string[]>>,
+): Promise<boolean> {
+  const pool = await getPool();
+
+  const current = await pool
+    .request()
+    .input('id', sql.NVarChar(100), jobId)
+    .query('SELECT checklist_photos FROM fc_detailing_jobs WHERE id = @id');
+  if (current.recordset.length === 0) return false;
+
+  const existing = parseChecklistPhotos(current.recordset[0].checklist_photos);
+  const merged: ChecklistPhotos = { ...existing };
+  for (const cat of CHECKLIST_CATEGORIES) {
+    const add = incoming[cat] ?? [];
+    if (add.length === 0) continue;
+    merged[cat] = [...new Set([...existing[cat], ...add])].slice(0, MAX_CHECKLIST_PHOTOS);
+  }
+
+  await pool
+    .request()
+    .input('id', sql.NVarChar(100), jobId)
+    .input('checklist', sql.NVarChar(sql.MAX), JSON.stringify(merged))
+    .query(`
+      UPDATE fc_detailing_jobs
+      SET checklist_photos = @checklist, updated_at = GETDATE()
+      WHERE id = @id
+    `);
+  return true;
 }

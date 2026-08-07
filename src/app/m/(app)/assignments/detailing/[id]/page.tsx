@@ -24,7 +24,13 @@ import CustomerSection from './_components/CustomerSection';
 import ScheduleSection from './_components/ScheduleSection';
 import ClaimAllowanceSection from './_components/ClaimAllowanceSection';
 import NotesSection from './_components/NotesSection';
-import PhotosSection from './_components/PhotosSection';
+import PhotosSection, { type PickedChecklist } from './_components/PhotosSection';
+import {
+  CHECKLIST_CATEGORIES,
+  EMPTY_CHECKLIST,
+  type ChecklistCategory,
+  type ChecklistPhotos,
+} from '@/lib/detailingChecklist';
 import SubmitFooter from './_components/SubmitFooter';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -168,6 +174,10 @@ export default function DetailingFormPage() {
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
+  // Vehicle Checklist condition shots — pending picks per category, plus the
+  // already-uploaded URLs restored from the job card.
+  const [checklist, setChecklist] = useState<PickedChecklist>({ front: [], back: [], obu: [] });
+  const [savedChecklist, setSavedChecklist] = useState<ChecklistPhotos>({ ...EMPTY_CHECKLIST });
   // Receipt photos picked per expense row (parallel to form.expenses) —
   // blobs can't live in FormState (the draft must stay JSON-serializable).
   const [expensePhotos, setExpensePhotos] = useState<PickedPhoto[][]>([]);
@@ -369,6 +379,7 @@ export default function DetailingFormPage() {
       setExpensePhotos((draftPatch.expenses ?? []).map(() => []));
       setExpenseErrors((draftPatch.expenses ?? []).map(() => null));
       setSavedPhotoUrls(card.photoUrls ?? []);
+      setSavedChecklist(card.checklistPhotos ?? { ...EMPTY_CHECKLIST });
       setAttendedBy(card.attendedBy ?? null);
       setReplacementCustody(card.replacementCustody ?? 'NONE');
       setHasAssignedScope(card.assignedPairSeq != null);
@@ -520,6 +531,42 @@ export default function DetailingFormPage() {
     });
     setExpenseErrors(errors);
     return errors.every((e) => e === null);
+  }
+
+  /** Upload the pending Vehicle Checklist picks per category. Returns the
+   *  uploaded URLs by category — empty when nothing was pending (or offline,
+   *  where the picks are queued by the uploader instead). */
+  async function uploadChecklistPhotos(
+    token: string,
+  ): Promise<Partial<Record<ChecklistCategory, string[]>>> {
+    const out: Partial<Record<ChecklistCategory, string[]>> = {};
+    for (const cat of CHECKLIST_CATEGORIES) {
+      if (checklist[cat].length === 0) continue;
+      const urls = await uploadDetailingPhotos(checklist[cat], token);
+      if (urls.length > 0) out[cat] = urls;
+    }
+    return out;
+  }
+
+  /** Fold freshly-uploaded checklist URLs into the saved strip and clear the
+   *  uploaded picks so a re-save doesn't duplicate uploads. */
+  function commitChecklistUploads(uploaded: Partial<Record<ChecklistCategory, string[]>>) {
+    if (Object.keys(uploaded).length === 0) return;
+    setSavedChecklist((prev) => {
+      const next = { ...prev };
+      for (const cat of CHECKLIST_CATEGORIES) {
+        const urls = uploaded[cat];
+        if (urls && urls.length > 0) next[cat] = [...new Set([...prev[cat], ...urls])];
+      }
+      return next;
+    });
+    setChecklist((prev) => {
+      const next = { ...prev };
+      for (const cat of CHECKLIST_CATEGORIES) {
+        if (uploaded[cat] && uploaded[cat].length > 0) next[cat] = [];
+      }
+      return next;
+    });
   }
 
   /** Upload each row's pending receipt photos and fold the URLs into the row.
@@ -686,11 +733,17 @@ export default function DetailingFormPage() {
       if (photos.length > 0 && token) {
         photoUrls = await uploadDetailingPhotos(photos, token);
       }
+      const checklistUploaded = token ? await uploadChecklistPhotos(token) : {};
+      const hasChecklist = Object.keys(checklistUploaded).length > 0;
       await mobileApi.post<{ completedPairs: number }>(
         `/api/mobile/assignments/${assignmentId}/scope-completed`,
-        photoUrls.length > 0 ? { photoUrls } : {},
+        {
+          ...(photoUrls.length > 0 ? { photoUrls } : {}),
+          ...(hasChecklist ? { checklistPhotos: checklistUploaded } : {}),
+        },
       );
       if (photos.length > 0) setPhotos([]);
+      commitChecklistUploads(checklistUploaded);
       // Mirror the completion locally: current visit pair closes; the next
       // outstanding visit (if any) resets the Start gate + Completed button.
       const idx = workshopPairs.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
@@ -734,6 +787,8 @@ export default function DetailingFormPage() {
       if (photos.length > 0 && token) {
         photoUrls = await uploadDetailingPhotos(photos, token);
       }
+      const checklistUploaded = token ? await uploadChecklistPhotos(token) : {};
+      const hasChecklist = Object.keys(checklistUploaded).length > 0;
 
       // Upload per-expense receipt photos and fold their URLs into the rows
       // so the draft (and later restore) carries them.
@@ -772,6 +827,7 @@ export default function DetailingFormPage() {
         company: form.company,
         draft: draftFields,
         ...(photoUrls.length > 0 ? { photoUrls } : {}),
+        ...(hasChecklist ? { checklistPhotos: checklistUploaded } : {}),
       };
 
       const saveUrl = `/api/mobile/assignments/${assignmentId}/save`;
@@ -808,6 +864,7 @@ export default function DetailingFormPage() {
         });
         setPhotos([]);
       }
+      commitChecklistUploads(checklistUploaded);
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 2500);
     } catch (err) {
@@ -848,6 +905,8 @@ export default function DetailingFormPage() {
       if (photos.length > 0 && token) {
         photoUrls = await uploadDetailingPhotos(photos, token);
       }
+      const checklistUploaded = token ? await uploadChecklistPhotos(token) : {};
+      const hasChecklist = Object.keys(checklistUploaded).length > 0;
 
       // Upload per-expense receipts and build the expenses payload —
       // untouched blank rows are dropped.
@@ -916,6 +975,7 @@ export default function DetailingFormPage() {
         totalTripAllowance: Number.isFinite(totalTripAllowance) ? totalTripAllowance : undefined,
         remarks: form.remarks || undefined,
         photoUrls: photoUrls.length > 0 ? photoUrls : undefined,
+        checklistPhotos: hasChecklist ? checklistUploaded : undefined,
         vehicleExpenses: vehicleExpenses.length > 0 ? vehicleExpenses : undefined,
       };
 
@@ -1094,6 +1154,9 @@ export default function DetailingFormPage() {
             savedPhotoUrls={currentVisitSaved}
             photos={photos}
             onPhotosChange={setPhotos}
+            savedChecklist={savedChecklist}
+            checklist={checklist}
+            onChecklistChange={(cat, next) => setChecklist((prev) => ({ ...prev, [cat]: next }))}
             locked={jobLockedForMe}
             submitting={submitting}
             saving={saving}

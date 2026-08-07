@@ -3,6 +3,7 @@ import { db } from '@/server/db';
 import { getReadPool, sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
+import { parseChecklistPhotos, type ChecklistPhotos } from '@/lib/detailingChecklist';
 import { isOpenRentalDetailingJob } from '@/lib/openRental';
 import { getVehiclesWithClosedOpenRentalHandoff } from '@/server/closeRental';
 import {
@@ -80,6 +81,8 @@ interface DetailingCard {
   jobRef: string | null;
   /** Saved photo attachments (fc_detailing_jobs.photo_urls). */
   photoUrls: string[];
+  /** Vehicle Checklist shots by category (fc_detailing_jobs.checklist_photos). */
+  checklistPhotos: ChecklistPhotos;
   /** Mid-job form draft saved from mobile (fc_detailing_jobs.mobile_draft). */
   draft: Record<string, unknown> | null;
   /** Who pressed Start on this job (fc_detailing_jobs.attended_by). */
@@ -177,7 +180,7 @@ const DETAILING_COLUMNS = `
   j.replacement_vehicle_model, j.job_time, j.time_slot, j.job_timing,
   j.username, j.contact_number, j.company, j.job_scope, j.remarks,
   j.workshop_scopes, j.replacement_decision,
-  j.photo_urls, j.mobile_draft, j.attended_by, j.pick_up_by, j.status,
+  j.photo_urls, j.checklist_photos, j.mobile_draft, j.attended_by, j.pick_up_by, j.status,
   j.completed_by, j.updated_at, j.reopen_status,
   fl.model AS live_replacement_model,
   flv.obu_number AS veh_obu_number, flv.fuel_type AS veh_fuel_type,
@@ -309,6 +312,7 @@ function mapDetailingRow(
     dispatchedAt: detailDate ?? jobDate ?? '',
     jobRef: null,
     photoUrls: parsePhotoUrls(j.photo_urls),
+    checklistPhotos: parseChecklistPhotos(j.checklist_photos),
     draft: parseDraft(j.mobile_draft),
     attendedBy: (j.attended_by as string) ?? null,
     pickUpBy: ((j.pick_up_by as string | null) ?? '').trim() || null,

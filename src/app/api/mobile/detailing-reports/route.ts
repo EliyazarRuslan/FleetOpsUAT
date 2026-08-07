@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
-import { appendVisitPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
+import { appendVisitPhotos, mergeChecklistPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
 import { accrueIncentiveForJob } from '@/server/incentives';
 import { getDetailingLock } from '@/server/mobile/completionLock';
@@ -80,6 +80,16 @@ const reportSchema = z.object({
   photoUrls: z
     .array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path'))
     .max(20)
+    .optional(),
+
+  // Vehicle Checklist condition shots, categorized Front/Back/OBU. Same
+  // /uploads/ path restriction; URLs also merged into photo_urls on the job.
+  checklistPhotos: z
+    .object({
+      front: z.array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path')).max(10).optional(),
+      back: z.array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path')).max(10).optional(),
+      obu: z.array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path')).max(10).optional(),
+    })
     .optional(),
 
   // Vehicle expenses (Jotform "Vehicle Expense" table: Type, Amount,
@@ -380,6 +390,17 @@ export async function POST(request: NextRequest) {
       if (data.photoUrls && data.photoUrls.length > 0) {
         await mergeDetailingJobPhotoUrls(data.detailingJobId, data.photoUrls);
         await appendVisitPhotos(data.detailingJobId, mobileUser, data.photoUrls);
+      }
+
+      // Vehicle Checklist shots: categorization in checklist_photos, URLs
+      // also merged into photo_urls so grids/counts stay one source of truth.
+      const checklist = data.checklistPhotos;
+      const checklistUrls = checklist
+        ? [...(checklist.front ?? []), ...(checklist.back ?? []), ...(checklist.obu ?? [])]
+        : [];
+      if (checklist && checklistUrls.length > 0) {
+        await mergeChecklistPhotos(data.detailingJobId, checklist);
+        await mergeDetailingJobPhotoUrls(data.detailingJobId, checklistUrls);
       }
 
       // Mirror declared expenses onto the job row (append — multi-CCR jobs

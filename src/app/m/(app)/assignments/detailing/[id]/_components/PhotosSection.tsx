@@ -1,6 +1,15 @@
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
+import {
+  CHECKLIST_CATEGORIES,
+  CHECKLIST_LABELS,
+  type ChecklistCategory,
+  type ChecklistPhotos,
+} from '@/lib/detailingChecklist';
 import CollapsibleSection from './CollapsibleSection';
+
+/** Locally-picked (not yet uploaded) checklist photos, per category. */
+export type PickedChecklist = Record<ChecklistCategory, PickedPhoto[]>;
 
 /** Photos from one earlier workshop visit, shown read-only. */
 export interface VisitPhotoGroup {
@@ -18,6 +27,11 @@ interface PhotosSectionProps {
   savedPhotoUrls: string[];
   photos: PickedPhoto[];
   onPhotosChange: (photos: PickedPhoto[]) => void;
+  /** Already-uploaded Vehicle Checklist photos, by category. */
+  savedChecklist: ChecklistPhotos;
+  /** Locally-picked (pending upload) Vehicle Checklist photos, by category. */
+  checklist: PickedChecklist;
+  onChecklistChange: (category: ChecklistCategory, photos: PickedPhoto[]) => void;
   /** This CCR is finished here (job completed, or their own visits all done)
    *  — the picker goes away; already-captured photos stay viewable. */
   locked: boolean;
@@ -30,6 +44,9 @@ export default function PhotosSection({
   savedPhotoUrls,
   photos,
   onPhotosChange,
+  savedChecklist,
+  checklist,
+  onChecklistChange,
   locked,
   submitting,
   saving,
@@ -85,6 +102,40 @@ export default function PhotosSection({
           )}
         </>
       )}
+
+      {/* Vehicle Checklist — condition shots per slot (Front / Back / OBU). */}
+      <div className="mt-4 border-t border-neutral-200 pt-3">
+        <span className="label-section text-neutral-600">Vehicle Checklist</span>
+        <div className="mt-2 space-y-3">
+          {CHECKLIST_CATEGORIES.map((cat) => {
+            const saved = savedChecklist[cat];
+            return (
+              <div key={cat}>
+                {saved.length > 0 && (
+                  <div className="mb-1.5">
+                    <p className="mb-1.5 text-xs font-medium text-neutral-500">
+                      {CHECKLIST_LABELS[cat]} — saved · {saved.length}
+                    </p>
+                    <PhotoGrid urls={saved} labelPrefix={CHECKLIST_LABELS[cat]} />
+                  </div>
+                )}
+                {!locked && (
+                  <MobilePhotoPicker
+                    label={CHECKLIST_LABELS[cat]}
+                    value={checklist[cat]}
+                    onChange={(next) => onChecklistChange(cat, next)}
+                    disabled={submitting || saving}
+                  />
+                )}
+                {locked && saved.length === 0 && (
+                  <p className="text-xs text-neutral-400">{CHECKLIST_LABELS[cat]} — none</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {locked && savedPhotoUrls.length === 0 && previousVisits.length === 0 && (
         <p className="text-sm text-neutral-500">No photos attached.</p>
       )}

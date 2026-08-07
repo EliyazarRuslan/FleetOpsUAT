@@ -10,6 +10,7 @@ import { filterEditableFields, canEditField, canViewModule, canCreateInModule } 
 import { syncDetailingToWorkshop } from '@/server/sync/detailingToWorkshop';
 import { pushDetailingAdded } from '@/server/events';
 import { parsePhotoUrls } from '@/server/detailingPhotos';
+import { parseChecklistPhotos } from '@/lib/detailingChecklist';
 import { recordGeocodedPing } from '@/server/geocode';
 import { recordJobMove } from '@/server/detailing/carryForward';
 import { withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
@@ -304,6 +305,7 @@ function mapJobRow(
     pickUpBy: r.pick_up_by, retBy: r.ret_by, remarks: r.remarks,
     vehReplRemarks: r.veh_repl_remarks ?? null,
     photoUrls: parsePhotoUrls(r.photo_urls),
+    checklistPhotos: parseChecklistPhotos(r.checklist_photos),
     attendedBy: r.attended_by ?? null,
     rplVehLocation: r.rpl_veh_location, userEmail: r.user_email,
     detailId: r.detail_id, detailLink: r.detail_link,

@@ -19,7 +19,7 @@ import {
   statusTintClass,
   s,
 } from '../_lib/constants';
-import { normalizeWorkshopScopes, photoCaptionMap, workshopScopesKey } from '../_lib/workshopScopes';
+import { normalizeWorkshopScopes, photoCaptionMap, withChecklistCaptions, workshopScopesKey } from '../_lib/workshopScopes';
 import { ccrAssignBlockReason } from '@/lib/replacementGate';
 import { nextSort, sortJobs, type SortColumn, type SortState } from '../_lib/sortJobs';
 import SortableTh from './SortableTh';
@@ -391,7 +391,7 @@ export default function SlotTablePanel({
                             </div>
                             <div className="col-span-2">
                               <FieldRow label={(j.photoUrls ?? []).length > 0 ? `Attachment · ${(j.photoUrls ?? []).length}` : 'Attachment'}>
-                                <AttachmentGrid urls={j.photoUrls ?? []} captions={photoCaptionMap(j.workshopScopes)} />
+                                <AttachmentGrid urls={j.photoUrls ?? []} captions={withChecklistCaptions(photoCaptionMap(j.workshopScopes), j.checklistPhotos)} />
                               </FieldRow>
                             </div>
                             <div className="col-span-2">
