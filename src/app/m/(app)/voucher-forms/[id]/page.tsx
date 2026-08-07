@@ -23,6 +23,7 @@ import {
   templateSignatureSlots,
 } from '../_components/formHelpers';
 import { uploadSignature } from '../_components/signatureUpload';
+import { openVoucherPdf } from '../_components/openPdf';
 
 const AUTOSAVE_DELAY_MS = 800;
 
@@ -156,7 +157,7 @@ export default function VoucherFormEditorPage() {
     return (
       <GeneratedScreen
         voucherNo={form.voucherNo}
-        pdfUrl={generatedUrl}
+        voucherId={form.id}
         onDone={() => router.push('/m/voucher-forms')}
       />
     );
@@ -269,7 +270,14 @@ export default function VoucherFormEditorPage() {
             size="lg"
             className="w-full"
             disabled={!form.pdfUrl}
-            onClick={() => form.pdfUrl && window.open(form.pdfUrl, '_blank', 'noopener,noreferrer')}
+            onClick={() => {
+              setGenerateError('');
+              openVoucherPdf(form.id).catch((err: unknown) => {
+                setGenerateError(
+                  err instanceof MobileApiError ? err.message : 'Could not open the PDF.',
+                );
+              });
+            }}
           >
             View PDF
           </Button>
@@ -302,13 +310,14 @@ export default function VoucherFormEditorPage() {
 /** Post-generate confirmation — the CCR's proof the voucher is issued. */
 function GeneratedScreen({
   voucherNo,
-  pdfUrl,
+  voucherId,
   onDone,
 }: {
   voucherNo: string;
-  pdfUrl: string;
+  voucherId: number;
   onDone: () => void;
 }) {
+  const [pdfError, setPdfError] = useState('');
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-[var(--color-surface)] p-6 text-center">
       <span className="flex size-20 items-center justify-center rounded-full bg-[var(--color-primary)]">
@@ -321,14 +330,23 @@ function GeneratedScreen({
         <p className="mt-1 text-sm text-neutral-500">{voucherNo} is signed and issued.</p>
       </div>
       <div className="flex w-full max-w-xs flex-col gap-2">
-        <a
-          href={pdfUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+        {pdfError && (
+          <p role="alert" className="text-xs text-[var(--color-danger)]">
+            {pdfError}
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            setPdfError('');
+            openVoucherPdf(voucherId).catch((err: unknown) => {
+              setPdfError(err instanceof MobileApiError ? err.message : 'Could not open the PDF.');
+            });
+          }}
           className="interactive flex h-12 w-full items-center justify-center rounded-lg border border-[var(--color-primary)] bg-[var(--color-primary)] text-sm font-medium text-[var(--color-charcoal)]"
         >
           View PDF
-        </a>
+        </button>
         <Button type="button" size="lg" variant="secondary" className="w-full" onClick={onDone}>
           Done
         </Button>
