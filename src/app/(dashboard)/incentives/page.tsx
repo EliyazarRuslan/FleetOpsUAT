@@ -8,8 +8,9 @@ import RunnerClaimsTab from '@/components/incentives/RunnerClaimsTab';
 import BreakdownClaimsTab from '@/components/incentives/BreakdownClaimsTab';
 import LedgerTab from '@/components/incentives/LedgerTab';
 import IncentiveSummaryTab from '@/components/incentives/IncentiveSummaryTab';
+import JobStatementTab from '@/components/incentives/JobStatementTab';
 
-type Tab = 'runner_claims' | 'breakdown_claims' | 'ledger' | 'summary';
+type Tab = 'runner_claims' | 'breakdown_claims' | 'ledger' | 'summary' | 'job_statement';
 
 function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -49,7 +50,9 @@ export default function IncentivesPage() {
               ? 'SRT claim approvals'
               : activeTab === 'ledger'
                 ? 'Accrued incentive ledger'
-                : 'Incentive payout summary'
+                : activeTab === 'job_statement'
+                  ? 'Per-CCR monthly allowance statement'
+                  : 'Incentive payout summary'
         }
         actions={<ExportButton items={[{ type: 'incentives', label: 'Incentives' }]} disabled={!canDo('export')} title={canDo('export') ? undefined : 'Not permitted for your role'} />}
       />
@@ -67,12 +70,16 @@ export default function IncentivesPage() {
         <TabButton active={activeTab === 'summary'} onClick={() => setActiveTab('summary')}>
           Summary
         </TabButton>
+        <TabButton active={activeTab === 'job_statement'} onClick={() => setActiveTab('job_statement')}>
+          Job Statement
+        </TabButton>
       </div>
 
       {activeTab === 'runner_claims' && <RunnerClaimsTab />}
       {activeTab === 'breakdown_claims' && <BreakdownClaimsTab />}
       {activeTab === 'ledger' && <LedgerTab />}
       {activeTab === 'summary' && <IncentiveSummaryTab />}
+      {activeTab === 'job_statement' && <JobStatementTab />}
     </div>
   );
 }
