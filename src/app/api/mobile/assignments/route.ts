@@ -557,7 +557,7 @@ export async function GET(request: NextRequest) {
          LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
          ${VEHICLE_FLEET_JOIN}
          ${CUSTODY_APPLY}
-         WHERE (j.status IS NULL OR j.status <> 'COMPLETED')
+         WHERE (j.status IS NULL OR j.status NOT IN ('COMPLETED', 'CANCELLED'))
            AND j.workshop_scopes IS NOT NULL${openFilter}
          ORDER BY j.updated_at DESC`,
       );
@@ -577,7 +577,9 @@ export async function GET(request: NextRequest) {
 
       await enrichJobRefs(pool, out);
       stampAssignedDetailNos(out);
-      return NextResponse.json({ success: true, data: out });
+      return NextResponse.json({ success: true, data: out }, {
+        headers: { 'Cache-Control': 'no-store' },
+      });
     }
 
     // ── 1. All OPEN breakdown / accident cases ───────────────────────────
@@ -654,7 +656,7 @@ export async function GET(request: NextRequest) {
        LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
          ${VEHICLE_FLEET_JOIN}
        ${CUSTODY_APPLY}
-       WHERE (j.status IS NULL OR j.status <> 'COMPLETED')${filter}
+       WHERE (j.status IS NULL OR j.status NOT IN ('COMPLETED', 'CANCELLED'))${filter}
        ORDER BY j.job_date DESC`,
     );
 
@@ -688,7 +690,9 @@ export async function GET(request: NextRequest) {
     await enrichJobRefs(pool, out);
     stampAssignedDetailNos(out);
 
-    return NextResponse.json({ success: true, data: out });
+    return NextResponse.json({ success: true, data: out }, {
+      headers: { 'Cache-Control': 'no-store' },
+    });
   } catch (error) {
     console.error('[mobile-assignments] Error:', error);
     return NextResponse.json(

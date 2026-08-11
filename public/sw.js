@@ -8,7 +8,7 @@
  * queue handles replaying those.
  */
 
-const CACHE = 'fleetops-shell-v2';
+const CACHE = 'fleetops-shell-v3';
 const OFFLINE_FALLBACK = '/m';
 
 self.addEventListener('install', (event) => {
