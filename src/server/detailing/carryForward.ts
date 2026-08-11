@@ -86,7 +86,7 @@ export async function runCarryForwardSweep(now: Date = new Date()): Promise<Carr
           SELECT 1 FROM fc_detailing_job_moves m
           WHERE m.job_id = j.id
             AND m.reason IN ('MANUAL', 'PROMOTE')
-            AND CAST(m.created_at AS DATE) = CAST(SYSUTCDATETIME() AS DATE)
+            AND CAST(m.created_at AS DATE) = CAST(GETDATE() AS DATE)
         )
     `),
   ]);

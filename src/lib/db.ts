@@ -20,6 +20,11 @@ function buildConfig(prefix: 'DB' | 'PLATFORM'): sql.config {
       // self-signed certs on the internal SQL host.
       encrypt: !/^(0|false|no|off)$/i.test(process.env[`${prefix}_ENCRYPT`] ?? 'true'),
       trustServerCertificate: true,
+      // datetime columns hold Singapore wall time (GETDATE() on an SGT-clocked
+      // SQL Server). The driver default (useUTC: true) would read them as UTC
+      // and shift every displayed time +8h once the UI formats to Asia/Singapore.
+      // The app processes also run in SGT, so local interpretation is correct.
+      useUTC: false,
     },
     pool: {
       max: 10,

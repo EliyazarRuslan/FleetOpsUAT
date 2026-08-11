@@ -136,7 +136,7 @@ export async function PUT(request: NextRequest) {
         ON t.job_key = s.job_key
         WHEN MATCHED THEN UPDATE SET
           schedule = @schedule, timezone = @tz, enabled = @enabled,
-          updated_at = SYSUTCDATETIME(), updated_by = @by
+          updated_at = GETDATE(), updated_by = @by
         WHEN NOT MATCHED THEN
           INSERT (job_key, schedule, timezone, enabled, updated_by)
           VALUES (@key, @schedule, @tz, @enabled, @by);

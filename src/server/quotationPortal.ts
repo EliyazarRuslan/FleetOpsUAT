@@ -76,7 +76,7 @@ export async function mintQuotationToken(
       )
       VALUES (
         @token, @job_id, 'QUOTATION', NULL, @created_by, @job_ref,
-        SYSUTCDATETIME(), DATEADD(DAY, 7, SYSUTCDATETIME()), 0
+        GETDATE(), DATEADD(DAY, 7, GETDATE()), 0
       )
     `);
   return { token, url: `${resolveBaseUrl()}/q/${token}`, jobRef };
@@ -99,7 +99,7 @@ export async function verifyQuotationToken(token: string): Promise<VerifiedQuota
       WHERE token = @token
         AND job_type = 'QUOTATION'
         AND revoked_at IS NULL
-        AND expires_at > SYSUTCDATETIME()
+        AND expires_at > GETDATE()
     `);
   const row = r.recordset[0];
   if (!row) return null;

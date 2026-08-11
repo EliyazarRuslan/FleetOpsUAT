@@ -194,7 +194,7 @@ export async function releaseCoverEvents(
     .input('st', sql.NVarChar(50), releasedStatus)
     .query(`
       UPDATE fc_replacement_events
-      SET released_at = SYSUTCDATETIME(), released_by = @by, released_status = @st
+      SET released_at = GETDATE(), released_by = @by, released_status = @st
       WHERE covering_vehicle = @cover AND released_at IS NULL
     `);
 }
@@ -212,7 +212,7 @@ export async function recordAssignment(pool: ConnectionPool, p: RecordAssignment
     .input('by', sql.NVarChar(200), p.assignedBy)
     .query(`
       UPDATE fc_replacement_events
-      SET released_at = SYSUTCDATETIME(), released_by = @by
+      SET released_at = GETDATE(), released_by = @by
       WHERE root_vehicle = @root AND released_at IS NULL
     `);
   await pool.request()
@@ -272,7 +272,7 @@ export async function releaseOtherCovers(
         .input('st', sql.NVarChar(60), status)
         .query(`
           UPDATE fc_vehicle_availability
-          SET status = @st, replacement_info = NULL, updated_at = SYSUTCDATETIME()
+          SET status = @st, replacement_info = NULL, updated_at = GETDATE()
           WHERE vehicle_no = @veh AND status = 'Replacement'
         `);
     }
@@ -310,7 +310,7 @@ export async function releasePreviousCover(
       .input('st', sql.NVarChar(60), status)
       .query(`
         UPDATE fc_vehicle_availability
-        SET status = @st, replacement_info = NULL, updated_at = SYSUTCDATETIME()
+        SET status = @st, replacement_info = NULL, updated_at = GETDATE()
         WHERE vehicle_no = @cover AND status = 'Replacement'
       `);
   } catch (err) {

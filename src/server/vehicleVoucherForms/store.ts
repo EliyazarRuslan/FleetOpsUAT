@@ -165,7 +165,7 @@ export async function createVoucherForm(
       OUTPUT ${SELECT_COLUMNS.split(',').map((c) => `INSERTED.${c.trim()}`).join(', ')}
       VALUES
         (@voucher_type, 'DRAFT', @job_id, @vehicle_number, @company, @form_data,
-         '[]', @created_by_mobile_user, @created_by_name, SYSUTCDATETIME())
+         '[]', @created_by_mobile_user, @created_by_name, GETDATE())
     `);
 
   return mapRow(result.recordset[0]);
@@ -251,7 +251,7 @@ export async function updateVoucherFormData(
     .input('form_data', sql.NVarChar(sql.MAX), JSON.stringify(formData))
     .query<VoucherRow>(`
       UPDATE fc_vehicle_voucher_forms
-      SET form_data = @form_data, updated_at = SYSUTCDATETIME()
+      SET form_data = @form_data, updated_at = GETDATE()
       OUTPUT ${SELECT_COLUMNS.split(',').map((c) => `INSERTED.${c.trim()}`).join(', ')}
       WHERE id = @id AND status = @status
     `);
@@ -313,7 +313,7 @@ export async function addSignature(
     .input('signatures', sql.NVarChar(sql.MAX), JSON.stringify(merged))
     .query<VoucherRow>(`
       UPDATE fc_vehicle_voucher_forms
-      SET signatures = @signatures, updated_at = SYSUTCDATETIME()
+      SET signatures = @signatures, updated_at = GETDATE()
       OUTPUT ${SELECT_COLUMNS.split(',').map((c) => `INSERTED.${c.trim()}`).join(', ')}
       WHERE id = @id AND status = 'DRAFT'
     `);
@@ -339,7 +339,7 @@ export async function finalizeVoucher(
     .query<VoucherRow>(`
       UPDATE fc_vehicle_voucher_forms
       SET status = 'SIGNED', pdf_url = @pdf_url,
-          signed_at = SYSUTCDATETIME(), updated_at = SYSUTCDATETIME()
+          signed_at = GETDATE(), updated_at = GETDATE()
       OUTPUT ${SELECT_COLUMNS.split(',').map((c) => `INSERTED.${c.trim()}`).join(', ')}
       WHERE id = @id AND status = 'DRAFT'
     `);
@@ -356,7 +356,7 @@ export async function voidVoucher(id: number): Promise<VehicleVoucherForm | null
     .input('id', sql.Int, id)
     .query<VoucherRow>(`
       UPDATE fc_vehicle_voucher_forms
-      SET status = 'VOID', updated_at = SYSUTCDATETIME()
+      SET status = 'VOID', updated_at = GETDATE()
       OUTPUT ${SELECT_COLUMNS.split(',').map((c) => `INSERTED.${c.trim()}`).join(', ')}
       WHERE id = @id AND status <> 'VOID'
     `);

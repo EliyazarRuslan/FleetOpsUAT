@@ -65,7 +65,7 @@ export async function POST(
         .query(`UPDATE fc_replacement_pool SET status = 'Replacement', updated_at = GETDATE() WHERE UPPER(LTRIM(RTRIM(vehicle))) = @rv AND status = 'Reserved For Replacement'`);
       await pool.request()
         .input('rv', sql.NVarChar(50), rv)
-        .query(`UPDATE fc_vehicle_availability SET status = 'Replacement', updated_at = SYSUTCDATETIME() WHERE UPPER(LTRIM(RTRIM(vehicle_no))) = @rv AND status = 'Reserved For Replacement'`);
+        .query(`UPDATE fc_vehicle_availability SET status = 'Replacement', updated_at = GETDATE() WHERE UPPER(LTRIM(RTRIM(vehicle_no))) = @rv AND status = 'Reserved For Replacement'`);
       const vehicle = await db.vehicle.findUnique({
         where: { vehicleNumber: rv },
         select: { id: true },

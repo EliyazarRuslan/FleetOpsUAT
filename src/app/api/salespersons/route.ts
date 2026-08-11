@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
         `INSERT INTO fc_salespersons (name, active, created_at, updated_at)
          OUTPUT INSERTED.id, INSERTED.name, INSERTED.active,
                 INSERTED.created_at, INSERTED.updated_at
-         VALUES (@name, 1, SYSUTCDATETIME(), SYSUTCDATETIME())`,
+         VALUES (@name, 1, GETDATE(), GETDATE())`,
       );
 
     return NextResponse.json(

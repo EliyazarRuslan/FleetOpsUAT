@@ -82,7 +82,7 @@ export async function recordRentalEvent(args: RecordRentalEventArgs): Promise<nu
       VALUES (
         @bookingId, @assetId, @eventType, @vehicleStatus, @mileageReading,
         @fuelLevel, @checklistData, @customerSignature, @gpsLatitude,
-        @gpsLongitude, @notes, @performedBy, SYSUTCDATETIME()
+        @gpsLongitude, @notes, @performedBy, GETDATE()
       )
     `);
 

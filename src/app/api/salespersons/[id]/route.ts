@@ -156,7 +156,7 @@ export async function PATCH(
 
       // Build the master UPDATE dynamically so callers can supply one or both
       // fields. `updated_at` is always bumped on any successful PATCH.
-      const setFragments: string[] = ['updated_at = SYSUTCDATETIME()'];
+      const setFragments: string[] = ['updated_at = GETDATE()'];
       const masterReq = transaction.request().input('id', sql.Int, salespersonId);
       if (normalizedName !== undefined) {
         setFragments.push('name = @name');
@@ -225,7 +225,7 @@ export async function DELETE(
       .input('id', sql.Int, salespersonId)
       .query(
         `UPDATE fc_salespersons
-         SET active = 0, updated_at = SYSUTCDATETIME()
+         SET active = 0, updated_at = GETDATE()
          WHERE id = @id`,
       );
 

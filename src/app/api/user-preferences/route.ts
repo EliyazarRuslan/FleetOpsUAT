@@ -73,7 +73,7 @@ export async function PUT(request: NextRequest) {
         MERGE fc_user_preferences AS t
         USING (VALUES (@uid, @key)) AS src(user_id, pref_key)
           ON t.user_id = src.user_id AND t.pref_key = src.pref_key
-        WHEN MATCHED THEN UPDATE SET value = @value, updated_at = SYSUTCDATETIME()
+        WHEN MATCHED THEN UPDATE SET value = @value, updated_at = GETDATE()
         WHEN NOT MATCHED THEN INSERT (user_id, pref_key, value) VALUES (@uid, @key, @value);
       `);
 

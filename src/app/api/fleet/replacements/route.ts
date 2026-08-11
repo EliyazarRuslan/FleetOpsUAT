@@ -598,7 +598,7 @@ export async function PATCH(request: NextRequest) {
               .input('out', sql.NVarChar(20), todaySg())
               .query(`
                 UPDATE fc_vehicle_availability
-                SET status = 'Replacement', replacement_info = @info, date_out = @out, updated_at = SYSUTCDATETIME()
+                SET status = 'Replacement', replacement_info = @info, date_out = @out, updated_at = GETDATE()
                 WHERE vehicle_no = @veh
               `);
           } else {
@@ -606,7 +606,7 @@ export async function PATCH(request: NextRequest) {
               .input('veh', sql.NVarChar(20), self.vehicle)
               .query(`
                 UPDATE fc_vehicle_availability
-                SET status = 'Available', replacement_info = NULL, date_out = NULL, updated_at = SYSUTCDATETIME()
+                SET status = 'Available', replacement_info = NULL, date_out = NULL, updated_at = GETDATE()
                 WHERE vehicle_no = @veh AND status = 'Replacement'
               `);
           }

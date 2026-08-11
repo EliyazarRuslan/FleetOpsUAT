@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
              SUM(utilized_count) AS utilized
       FROM fc_utilization_snapshots
       WHERE ${where}
-        AND snapshot_date >= DATEADD(DAY, -@days, CAST(SYSUTCDATETIME() AS DATE))
+        AND snapshot_date >= DATEADD(DAY, -@days, CAST(GETDATE() AS DATE))
       GROUP BY snapshot_date
       ORDER BY snapshot_date
     `);

@@ -212,13 +212,13 @@ async function writeState(
         WHEN MATCHED THEN UPDATE SET
           last_count    = @count,
           last_marker   = @marker,
-          last_synced_at = SYSUTCDATETIME(),
+          last_synced_at = GETDATE(),
           last_status   = @status,
           last_message  = @message,
-          updated_at    = SYSUTCDATETIME()
+          updated_at    = GETDATE()
         WHEN NOT MATCHED THEN
           INSERT (source, last_count, last_marker, last_synced_at, last_status, last_message)
-          VALUES (@source, @count, @marker, SYSUTCDATETIME(), @status, @message);
+          VALUES (@source, @count, @marker, GETDATE(), @status, @message);
       `);
   } catch (e) {
     console.warn('[fleet-listing-import] failed to persist sync state:', e);
@@ -413,7 +413,7 @@ export async function runFleetListingImport(opts: { force?: boolean } = {}): Pro
             age_of_vehicle       = @age_of_vehicle,
             remarks_1            = @remarks_1,
             user_remarks         = @user_remarks,
-            updated_at           = SYSUTCDATETIME()
+            updated_at           = GETDATE()
           WHEN NOT MATCHED THEN
             INSERT (
               id, vehicle_no, customer_name, model, vehicle_type, type_of_vehicle,
@@ -429,7 +429,7 @@ export async function runFleetListingImport(opts: { force?: boolean } = {}): Pro
               @contract_start_date, @contract_end_date, @coe_end,
               @lta_open_date, @lta_due_date, @last_servicing_date, @next_servicing_date,
               @with_car_track, @age_of_vehicle, @remarks_1, @user_remarks,
-              SYSUTCDATETIME(), SYSUTCDATETIME()
+              GETDATE(), GETDATE()
             )
           OUTPUT $action AS action;
         `);

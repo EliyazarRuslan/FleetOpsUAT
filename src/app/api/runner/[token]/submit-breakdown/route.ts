@@ -176,7 +176,7 @@ export async function POST(
           token, event_type, status, remarks, photo_url, ip, user_agent, created_at
         )
         VALUES (
-          @token, @event_type, @status, NULL, NULL, @ip, @user_agent, SYSUTCDATETIME()
+          @token, @event_type, @status, NULL, NULL, @ip, @user_agent, GETDATE()
         )
       `);
 

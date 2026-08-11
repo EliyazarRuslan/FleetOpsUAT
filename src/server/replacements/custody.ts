@@ -74,7 +74,7 @@ export async function closeCustody(
     .input('notes', sql.NVarChar(500), p.notes ?? null)
     .query(`
       UPDATE fc_vehicle_custody
-      SET in_at = SYSUTCDATETIME(),
+      SET in_at = GETDATE(),
           notes = COALESCE(@notes, notes)
       WHERE vehicle_no = @veh AND in_at IS NULL
         AND (@job IS NULL OR job_id = @job)

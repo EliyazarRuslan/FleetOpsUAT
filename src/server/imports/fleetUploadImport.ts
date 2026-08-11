@@ -647,10 +647,10 @@ export async function commitUpload(
 
     const updateAssignments = writeCols
       .map((col) => `${col} = src.${col}`)
-      .concat('updated_at = SYSUTCDATETIME()')
+      .concat('updated_at = GETDATE()')
       .join(',\n              ');
     const insertCols = ['id', ...writeCols, 'created_at', 'updated_at'];
-    const insertVals = ['src.vehicle_no', ...writeCols.map((c) => `src.${c}`), 'SYSUTCDATETIME()', 'SYSUTCDATETIME()'];
+    const insertVals = ['src.vehicle_no', ...writeCols.map((c) => `src.${c}`), 'GETDATE()', 'GETDATE()'];
 
     await new sql.Request(tx).query(`
       MERGE fc_fleet_listing AS t

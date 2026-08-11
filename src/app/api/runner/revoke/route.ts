@@ -45,7 +45,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       .input('job_id', sql.NVarChar(100), jobId)
       .query(`
         UPDATE fc_runner_tokens
-        SET revoked_at = SYSUTCDATETIME()
+        SET revoked_at = GETDATE()
         WHERE job_id = @job_id AND revoked_at IS NULL
       `);
 

@@ -53,7 +53,7 @@ export async function markProcessed(id: number): Promise<void> {
     .input('id', sql.Int, id)
     .query(`
       UPDATE fc_integration_messages
-      SET status = 'PROCESSED', processed_at = SYSUTCDATETIME(), attempts = attempts + 1
+      SET status = 'PROCESSED', processed_at = GETDATE(), attempts = attempts + 1
       WHERE id = @id
     `);
 }
@@ -66,7 +66,7 @@ export async function markError(id: number, message: string): Promise<void> {
     .input('error', sql.NVarChar(1000), message.slice(0, 1000))
     .query(`
       UPDATE fc_integration_messages
-      SET status = 'ERROR', error = @error, processed_at = SYSUTCDATETIME(), attempts = attempts + 1
+      SET status = 'ERROR', error = @error, processed_at = GETDATE(), attempts = attempts + 1
       WHERE id = @id
     `);
 }

@@ -64,7 +64,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         SELECT TOP 1 id FROM fc_location_pings
         WHERE mobile_user_id = @mobileUserId
           AND source = 'PHONE'
-          AND created_at > DATEADD(SECOND, -10, SYSUTCDATETIME())
+          AND created_at > DATEADD(SECOND, -10, GETDATE())
       `);
     if (recent.recordset.length > 0) {
       return NextResponse.json({ success: true });

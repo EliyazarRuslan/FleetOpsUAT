@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
           SELECT COUNT(*) FROM fc_runner_tokens t
           WHERE t.job_id = j.id
             AND t.revoked_at IS NULL
-            AND t.expires_at > SYSUTCDATETIME()
+            AND t.expires_at > GETDATE()
         ), 0) AS active_runner_count,
         (
           SELECT TOP 1 job_ref FROM fc_runner_tokens t
@@ -150,7 +150,7 @@ export async function GET(request: NextRequest) {
             SELECT COUNT(*) FROM fc_runner_tokens t
             WHERE t.job_id = j.id
               AND t.revoked_at IS NULL
-              AND t.expires_at > SYSUTCDATETIME()
+              AND t.expires_at > GETDATE()
           ), 0) AS active_runner_count,
           (
             SELECT TOP 1 job_ref FROM fc_runner_tokens t

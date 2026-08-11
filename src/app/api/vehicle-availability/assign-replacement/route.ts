@@ -124,7 +124,7 @@ export async function POST(request: NextRequest) {
             replacement_info = @info,
             customer = @cust,
             date_out = @out,
-            updated_at = SYSUTCDATETIME()
+            updated_at = GETDATE()
         WHERE id = @id
       `);
 

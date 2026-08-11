@@ -137,7 +137,7 @@ export async function DELETE(request: NextRequest) {
       moved = (r.recordset as Array<{ moved: number }>)[0]?.moved ?? 0;
     } else {
       const r = await pool.request().input('tab', sql.NVarChar(20), scope).input('name', sql.NVarChar(60), name)
-        .query('UPDATE fc_vehicle_availability SET category = NULL, updated_at = SYSUTCDATETIME() WHERE source_tab = @tab AND category = @name; SELECT @@ROWCOUNT AS moved;');
+        .query('UPDATE fc_vehicle_availability SET category = NULL, updated_at = GETDATE() WHERE source_tab = @tab AND category = @name; SELECT @@ROWCOUNT AS moved;');
       moved = (r.recordset as Array<{ moved: number }>)[0]?.moved ?? 0;
     }
 

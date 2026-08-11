@@ -468,7 +468,7 @@ export async function PATCH(request: NextRequest) {
       }
       req.input('t_section', sql.NVarChar(200), result.section);
       setClauses.push('section = @t_section');
-      if (result.stamp) setClauses.push(`${result.stamp} = SYSUTCDATETIME()`);
+      if (result.stamp) setClauses.push(`${result.stamp} = GETDATE()`);
       if (effectiveAction === 'REOPEN') setClauses.push('repair_done_at = NULL', 'billed_at = NULL', 'mx_closed_at = NULL');
       if (result.remarks && !rawFields.remarks) {
         req.input('t_remarks', sql.NVarChar(1000), result.remarks);
