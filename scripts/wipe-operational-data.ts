@@ -24,13 +24,29 @@ function parseUrl(url: string): sql.config {
   } satisfies sql.config;
 }
 
-// Auth + roles + reference config — preserved.
+// Auth + roles + reference config + masters — preserved. Everything else
+// (jobs, cases, audit, tokens, vouchers, claims, analytics) is wiped.
 const KEEP = new Set<string>([
+  // auth / access control
   'users', 'mobile_users', 'mobile_devices',
-  'nav_access', 'user_permissions', 'user_preferences', 'fc_field_permissions',
-  'branches', 'vehicle_categories',
-  'fc_salespersons', 'fc_runner_rates', 'fc_tow_vendors', 'fc_pickup_runners',
-  'workflow_config', 'fc_sync_state', 'fc_cce_assignments',
+  'nav_access', 'user_permissions', 'user_preferences', 'fc_user_preferences',
+  'fc_field_permissions', 'fc_custom_roles', 'fc_hidden_roles', 'fc_quotation_approvers',
+  // org reference
+  'branches', 'vehicle_categories', 'fc_cce_users', 'fc_cce_assignments',
+  'fc_workshops', 'fc_job_types', 'fc_public_holidays', 'fc_slot_capacity',
+  'fc_salespersons', 'fc_pickup_runners', 'fc_runner_rates', 'fc_tow_vendors',
+  'fc_vendors', 'fc_incentive_rules', 'fc_cron_settings', 'fc_pool_categories',
+  // workflow definitions (instances/actions are wiped)
+  'workflow_config', 'fc_workflow_processes', 'fc_workflow_steps',
+  'fc_workflow_groups', 'fc_workflow_group_members', 'fc_workflow_delegates',
+  // vehicle + customer masters
+  'fc_fleet_listing', 'vehicles', 'vehicle_statuses', 'fc_customers',
+  'fc_agreements', 'fc_obu_records', 'fc_vehicle_availability', 'fc_replacement_pool',
+  'fc_standby_vehicles', 'fc_vehicle_keys', 'fc_car_track', 'fc_vep_records',
+  'fc_avp_records', 'fc_fmp_records', 'fc_malaysia_vep',
+  'fc_vehicle_overrides', 'vehicle_overrides',
+  // bookkeeping
+  'fc_sync_state', 'fc_migration_markers',
 ]);
 
 async function run() {
