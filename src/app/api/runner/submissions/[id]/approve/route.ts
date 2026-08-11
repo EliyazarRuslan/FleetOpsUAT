@@ -29,7 +29,7 @@ export async function POST(
         UPDATE fc_runner_submissions
         SET approval_status = 'APPROVED',
             approved_by = @uid,
-            approved_at = SYSUTCDATETIME(),
+            approved_at = GETDATE(),
             rejection_reason = NULL
         WHERE id = @id AND approval_status = 'PENDING'
       `);

@@ -357,7 +357,7 @@ export async function PATCH(request: NextRequest) {
       setClauses.push(`${def.col} = @${key}`);
       audited[key] = value;
     }
-    setClauses.push('updated_at = SYSUTCDATETIME()');
+    setClauses.push('updated_at = GETDATE()');
 
     const result = await req.query(`
       UPDATE fc_vehicle_availability SET ${setClauses.join(', ')} WHERE id = @id;
@@ -382,7 +382,7 @@ export async function PATCH(request: NextRequest) {
         if (row?.vehicle_no && row?.replacement_info) {
           await pool.request()
             .input('rid2', sql.Int, id)
-            .query('UPDATE fc_vehicle_availability SET replacement_info = NULL, updated_at = SYSUTCDATETIME() WHERE id = @rid2');
+            .query('UPDATE fc_vehicle_availability SET replacement_info = NULL, updated_at = GETDATE() WHERE id = @rid2');
           await pool.request()
             .input('rv', sql.NVarChar(50), row.vehicle_no)
             .query(`

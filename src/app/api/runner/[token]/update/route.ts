@@ -108,7 +108,7 @@ export async function POST(
           token, event_type, status, remarks, photo_url, ip, user_agent, created_at
         )
         VALUES (
-          @token, @event_type, @status, @remarks, NULL, @ip, @user_agent, SYSUTCDATETIME()
+          @token, @event_type, @status, @remarks, NULL, @ip, @user_agent, GETDATE()
         )
       `);
 
@@ -127,7 +127,7 @@ export async function POST(
             token, event_type, status, remarks, photo_url, ip, user_agent, created_at
           )
           VALUES (
-            @token, @event_type, @status, NULL, @photo_url, @ip, @user_agent, SYSUTCDATETIME()
+            @token, @event_type, @status, NULL, @photo_url, @ip, @user_agent, GETDATE()
           )
         `);
     }
@@ -146,7 +146,7 @@ export async function POST(
     if (status === 'PICKED_UP') {
       // Only set runner_arrival_at once
       setClauses.push(
-        'runner_arrival_at = COALESCE(runner_arrival_at, SYSUTCDATETIME())',
+        'runner_arrival_at = COALESCE(runner_arrival_at, GETDATE())',
       );
     }
     if (status === 'DELIVERED') {

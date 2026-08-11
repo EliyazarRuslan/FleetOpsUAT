@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
     if (forceStatus) req.input('status', sql.NVarChar(60), forceStatus);
     await req.query(`
       UPDATE fc_vehicle_availability
-      SET source_tab = @tab, category = NULL${forceStatus ? ', status = @status' : ''}, updated_at = SYSUTCDATETIME()
+      SET source_tab = @tab, category = NULL${forceStatus ? ', status = @status' : ''}, updated_at = GETDATE()
       WHERE id = @id
     `);
 

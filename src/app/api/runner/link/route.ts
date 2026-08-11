@@ -174,7 +174,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         )
         VALUES (
           @token, @job_id, @job_type, @runner_name, @runner_phone, @pin_hash,
-          @created_by, @job_ref, SYSUTCDATETIME(), DATEADD(HOUR, 48, SYSUTCDATETIME()), 0
+          @created_by, @job_ref, GETDATE(), DATEADD(HOUR, 48, GETDATE()), 0
         )
       `);
 

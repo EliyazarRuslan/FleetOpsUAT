@@ -114,10 +114,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         USING (SELECT @id AS breakdown_case_id) AS s
         ON t.breakdown_case_id = s.breakdown_case_id
         WHEN MATCHED THEN
-          UPDATE SET payload = @payload, updated_by = @updatedBy, updated_at = SYSUTCDATETIME()
+          UPDATE SET payload = @payload, updated_by = @updatedBy, updated_at = GETDATE()
         WHEN NOT MATCHED THEN
           INSERT (breakdown_case_id, payload, updated_by, updated_at)
-          VALUES (@id, @payload, @updatedBy, SYSUTCDATETIME());
+          VALUES (@id, @payload, @updatedBy, GETDATE());
       `);
 
     return NextResponse.json({ success: true });

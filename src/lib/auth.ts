@@ -126,7 +126,7 @@ function stampActivity(userId: number): void {
       await pool
         .request()
         .input('id', sql.Int, userId)
-        .query('UPDATE users SET last_activity_at = SYSUTCDATETIME() WHERE id = @id');
+        .query('UPDATE users SET last_activity_at = GETDATE() WHERE id = @id');
     } catch (error) {
       // Likely causes: DB unreachable, or the column not migrated yet. Log the
       // column-missing case only once to avoid flooding logs before migration.

@@ -69,14 +69,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
                  ) AS rn
           FROM fc_location_pings
           WHERE source = 'PHONE'
-            AND created_at > DATEADD(MINUTE, -15, SYSUTCDATETIME())
+            AND created_at > DATEADD(MINUTE, -15, GETDATE())
         ) latest
         WHERE rn = 1
       `),
       pool.request().query<HeatRow>(`
         SELECT TOP 5000 lat, lon
         FROM fc_location_pings
-        WHERE created_at > DATEADD(DAY, -7, SYSUTCDATETIME())
+        WHERE created_at > DATEADD(DAY, -7, GETDATE())
         ORDER BY created_at DESC
       `),
     ]);

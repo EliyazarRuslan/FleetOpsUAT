@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
       .query(`
         INSERT INTO rental_events (asset_id, event_type, notes, performed_by, created_at)
         OUTPUT INSERTED.id
-        VALUES (@assetId, @eventType, @notes, @performedBy, SYSUTCDATETIME())
+        VALUES (@assetId, @eventType, @notes, @performedBy, GETDATE())
       `);
 
     const id = result.recordset[0]?.id ?? null;

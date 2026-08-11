@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
         SELECT id, email, full_name, role, roles, last_login_at, last_activity_at
         FROM users
         WHERE last_activity_at IS NOT NULL
-          AND last_activity_at >= DATEADD(MINUTE, -${ACTIVE_WINDOW_MINUTES}, SYSUTCDATETIME())
+          AND last_activity_at >= DATEADD(MINUTE, -${ACTIVE_WINDOW_MINUTES}, GETDATE())
         ORDER BY last_activity_at DESC
       `);
 

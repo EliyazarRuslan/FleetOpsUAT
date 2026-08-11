@@ -136,7 +136,7 @@ export async function POST(
               token, event_type, status, remarks, photo_url, ip, user_agent, created_at
             )
             VALUES (
-              @token, @event_type, NULL, @remarks, NULL, NULL, NULL, SYSUTCDATETIME()
+              @token, @event_type, NULL, @remarks, NULL, NULL, NULL, GETDATE()
             )
           `);
         pushRunnerUpdate({

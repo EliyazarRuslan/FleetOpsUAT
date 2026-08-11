@@ -94,7 +94,7 @@ export async function issueVoucher(args: IssueVoucherArgs): Promise<IssueVoucher
           VALUES (
             @voucherRef, @bookingId, @recoveryId, @customerCode, @customerName,
             @voucherType, @amount, @description, @status, @validUntil, @createdBy,
-            SYSUTCDATETIME(), SYSUTCDATETIME()
+            GETDATE(), GETDATE()
           )
         `);
 

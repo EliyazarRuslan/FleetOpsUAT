@@ -62,7 +62,7 @@ export async function PATCH(
       req.input(key, meta.type() as never, normalized as never);
       sets.push(`${meta.col} = @${key}`);
     }
-    sets.push('updated_at = SYSUTCDATETIME()');
+    sets.push('updated_at = GETDATE()');
 
     const result = await req.query(`
       UPDATE fc_vendors SET ${sets.join(', ')} WHERE id = @id;

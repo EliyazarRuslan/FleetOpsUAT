@@ -47,7 +47,7 @@ export async function POST(
         UPDATE fc_breakdown_submissions
         SET approval_status = 'REJECTED',
             approved_by = @uid,
-            approved_at = SYSUTCDATETIME(),
+            approved_at = GETDATE(),
             rejection_reason = @reason
         WHERE id = @id AND approval_status = 'PENDING'
       `);
