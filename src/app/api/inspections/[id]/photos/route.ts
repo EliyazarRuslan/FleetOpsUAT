@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPool, sql } from '@/lib/db';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
-import { saveFile, deleteFile } from '@/lib/file-storage';
+import { deleteFile } from '@/lib/file-storage';
+import { putStorageFile } from '@/server/sharepoint/store';
 import { logAudit } from '@/lib/audit';
 
 export async function GET(
@@ -58,14 +59,17 @@ export async function POST(
 
     const pool = await getPool();
 
-    // Verify inspection exists
+    // Verify inspection exists (and resolve plate when present)
     const inspCheck = await pool.request()
       .input('id', sql.Int, inspectionId)
-      .query(`SELECT id FROM inspections WHERE id = @id`);
+      .query<{ id: number; vehicle_regno: string | null }>(
+        `SELECT id, vehicle_regno FROM inspections WHERE id = @id`,
+      );
 
     if (inspCheck.recordset.length === 0) {
       return NextResponse.json({ success: false, error: 'Inspection not found' }, { status: 404 });
     }
+    const vehicleNumber = inspCheck.recordset[0]?.vehicle_regno ?? null;
 
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
@@ -87,7 +91,14 @@ export async function POST(
 
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    const filePath = await saveFile(subPath, buffer);
+    const stored = await putStorageFile({
+      buffer,
+      mimeType: file.type || 'image/jpeg',
+      category: 'inspections',
+      vehicleNumber,
+      subPath,
+    });
+    const filePath = stored.subPath;
 
     const insertResult = await pool.request()
       .input('inspection_id', sql.Int, inspectionId)

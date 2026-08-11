@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import path from 'node:path';
-import fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
+import { putUpload } from '@/server/sharepoint/store';
 
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
-const UPLOAD_ROOT = path.join(process.cwd(), 'public', 'uploads', 'breakdown-photos');
 
 const ALLOWED_MIME = new Set<string>([
   'image/jpeg',
@@ -62,7 +61,7 @@ export async function POST(
 
     const report = await db.breakdownReport.findUnique({
       where: { id: reportId },
-      select: { id: true, mobileUserId: true },
+      select: { id: true, mobileUserId: true, vehicleNumber: true },
     });
     if (!report) {
       return NextResponse.json(
@@ -119,14 +118,17 @@ export async function POST(
 
     const ext = extensionFor(file.name, mime);
     const filename = `${randomUUID()}.${ext}`;
-    const reportDir = path.join(UPLOAD_ROOT, reportId);
-    await fs.mkdir(reportDir, { recursive: true });
-
     const buffer = Buffer.from(await file.arrayBuffer());
-    const absolutePath = path.join(reportDir, filename);
-    await fs.writeFile(absolutePath, buffer);
-
-    const publicUrl = `/uploads/breakdown-photos/${reportId}/${filename}`;
+    const relativeKey = `breakdown-photos/${reportId}/${filename}`;
+    const stored = await putUpload({
+      buffer,
+      mimeType: mime,
+      category: 'breakdown-photos',
+      vehicleNumber: report.vehicleNumber ?? null,
+      extension: ext,
+      relativeKey,
+    });
+    const publicUrl = stored.appUrl;
 
     const photo = await db.breakdownReportPhoto.create({
       data: {

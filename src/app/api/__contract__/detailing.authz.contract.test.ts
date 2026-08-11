@@ -77,6 +77,14 @@ vi.mock('@/server/detailingPhotos', () => ({
   mergeDetailingJobPhotoUrls: vi.fn(async () => true),
 }));
 vi.mock('@/lib/file-storage', () => ({ saveFile: vi.fn(async () => undefined) }));
+vi.mock('@/server/sharepoint/store', () => ({
+  putStorageFile: vi.fn(async (args: { subPath: string }) => ({
+    subPath: args.subPath,
+    storedInSharePoint: false,
+    driveItemId: null,
+  })),
+  mapExtraAppUrl: vi.fn(async () => undefined),
+}));
 vi.mock('@/server/geocode', () => ({ recordGeocodedPing: vi.fn() }));
 vi.mock('@/server/detailing/carryForward', () => ({ recordJobMove: vi.fn() }));
 

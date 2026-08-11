@@ -70,9 +70,36 @@ function copyDir(source, target) {
   fs.cpSync(source, target, { recursive: true });
 }
 
+/**
+ * Keep runtime photo uploads across restarts. `copyDir(public → standalone)`
+ * wipes standalone/public, which used to delete every mobile photo written
+ * under cwd/public/uploads. Junction the persistent project store instead.
+ */
+function linkPersistentUploads() {
+  const persistentUploads = path.join(PUBLIC_SOURCE, 'uploads');
+  const standaloneUploads = path.join(PUBLIC_TARGET, 'uploads');
+  fs.mkdirSync(persistentUploads, { recursive: true });
+  try {
+    fs.rmSync(standaloneUploads, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+  try {
+    fs.symlinkSync(persistentUploads, standaloneUploads, 'junction');
+    log('linked public/uploads → standalone (persistent)');
+  } catch (err) {
+    fs.mkdirSync(standaloneUploads, { recursive: true });
+    fs.cpSync(persistentUploads, standaloneUploads, { recursive: true });
+    log(
+      `uploads junction failed (${err && err.message ? err.message : err}); copied instead`,
+    );
+  }
+}
+
 function ensureStandaloneAssets() {
   copyDir(NEXT_STATIC_SOURCE, NEXT_STATIC_TARGET);
   copyDir(PUBLIC_SOURCE, PUBLIC_TARGET);
+  linkPersistentUploads();
   if (fs.existsSync(ROOT_ENV)) {
     fs.copyFileSync(ROOT_ENV, STANDALONE_ENV);
     log('synced .env → .next/standalone/.env');
@@ -222,7 +249,74 @@ function startProxy() {
   nextProxy.on('error', onProxyError);
   socketProxy.on('error', onProxyError);
 
+  /** Serve runtime photos from disk; on miss, fall through to Next
+   *  `/api/media/…` so SharePoint-backed uploads still open in-app. */
+  const serveUploads = (req, res) => {
+    const rawUrl = req.url || '';
+    const q = rawUrl.indexOf('?');
+    const pathname = decodeURIComponent(q === -1 ? rawUrl : rawUrl.slice(0, q));
+    if (!pathname.startsWith('/uploads/')) return false;
+
+    const rel = pathname.slice('/uploads/'.length);
+    const segments = rel.split('/').filter(Boolean);
+    if (
+      segments.length === 0 ||
+      segments.some((s) => s === '.' || s === '..' || s.includes('\0'))
+    ) {
+      res.writeHead(400, { 'Content-Type': 'text/plain' });
+      res.end('Bad path');
+      return true;
+    }
+
+    const root = path.resolve(PUBLIC_SOURCE, 'uploads');
+    const fullPath = path.resolve(root, ...segments);
+    if (fullPath !== root && !fullPath.startsWith(root + path.sep)) {
+      res.writeHead(400, { 'Content-Type': 'text/plain' });
+      res.end('Bad path');
+      return true;
+    }
+
+    fs.readFile(fullPath, (err, data) => {
+      if (err) {
+        if (err.code === 'ENOENT') {
+          // SharePoint-primary (or moved) file — let Next resolve via mapping.
+          req.url = `/api/media/${segments.map(encodeURIComponent).join('/')}`;
+          nextProxy.web(req, res);
+          return;
+        }
+        console.error('[https] uploads serve failed:', err.message);
+        res.writeHead(500, { 'Content-Type': 'text/plain' });
+        res.end('Failed to serve file');
+        return;
+      }
+      const ext = path.extname(fullPath).toLowerCase();
+      const mime =
+        {
+          '.jpg': 'image/jpeg',
+          '.jpeg': 'image/jpeg',
+          '.png': 'image/png',
+          '.gif': 'image/gif',
+          '.webp': 'image/webp',
+          '.heic': 'image/heic',
+          '.heif': 'image/heif',
+          '.pdf': 'application/pdf',
+        }[ext] || 'application/octet-stream';
+      const headers = {
+        'Content-Type': mime,
+        'Content-Length': data.length,
+        'Cache-Control': 'private, max-age=86400',
+      };
+      if (ext === '.pdf') {
+        headers['Content-Disposition'] = 'inline';
+      }
+      res.writeHead(200, headers);
+      res.end(data);
+    });
+    return true;
+  };
+
   const server = https.createServer(tls, (req, res) => {
+    if (serveUploads(req, res)) return;
     const isSocket = req.url && req.url.startsWith('/socket.io/');
     (isSocket ? socketProxy : nextProxy).web(req, res);
   });
@@ -248,8 +342,21 @@ function startProxy() {
   // TLS handshake failures (cert/protocol mismatch, port scanners, raw probes).
   // Default Node behaviour can surface these as process-level errors — swallow
   // them so a bad TLS client can't take the front door down.
+  // Throttle logs: unthrottled console.error on a flooded pipe freezes the
+  // proxy event loop (same class of hang as Redis reconnect log storms).
+  let lastTlsLogAt = 0;
+  let tlsErrorsSuppressed = 0;
   server.on('tlsClientError', (err) => {
-    console.error('[https] tls client error:', err.message);
+    const now = Date.now();
+    if (now - lastTlsLogAt < 60_000) {
+      tlsErrorsSuppressed += 1;
+      return;
+    }
+    const suppressed =
+      tlsErrorsSuppressed > 0 ? ` (+${tlsErrorsSuppressed} suppressed)` : '';
+    tlsErrorsSuppressed = 0;
+    lastTlsLogAt = now;
+    console.error(`[https] tls client error${suppressed}:`, err.message);
   });
 
   server.listen(PORT, '0.0.0.0', () => {

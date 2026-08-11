@@ -98,6 +98,20 @@ vi.mock('@/server/replacements/chain', () => ({
   releaseCoverEvents: vi.fn(),
 }));
 vi.mock('@/lib/file-storage', () => ({ saveFile: vi.fn(), deleteFile: vi.fn() }));
+vi.mock('@/server/sharepoint/store', () => ({
+  putStorageFile: vi.fn(async (args: { subPath: string }) => ({
+    subPath: args.subPath,
+    storedInSharePoint: false,
+    driveItemId: null,
+  })),
+  mapExtraAppUrl: vi.fn(async () => undefined),
+  putUpload: vi.fn(async () => ({
+    appUrl: '/uploads/x',
+    driveItemId: null,
+    webUrl: null,
+    storedInSharePoint: false,
+  })),
+}));
 vi.mock('@/lib/realtime', () => ({ pushJobCreated: vi.fn(), pushJobUpdated: vi.fn() }));
 
 import { PATCH as fleetStatusPatch } from '../fleet/[id]/status/route';

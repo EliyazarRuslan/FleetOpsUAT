@@ -19,8 +19,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { AuthError } from '@/lib/auth';
 import { requireModuleAction, requireModuleView } from '@/server/accessControl';
-import { getReadPool, sql } from '@/lib/db';
-import { saveFile } from '@/lib/file-storage';
+import { getReadPool, getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
 import { logActionAudit } from '@/server/audit';
 import { mergeDetailingJobPhotoUrls, parsePhotoUrls } from '@/server/detailingPhotos';
@@ -31,6 +30,7 @@ import {
   isStorableAttachmentUrl,
   photoIdFromUploadUrl,
 } from '@/lib/detailingAttachments';
+import { mapExtraAppUrl, putStorageFile } from '@/server/sharepoint/store';
 
 /** Pre-v2 allowlist: the desks that work a detailing job day to day. */
 const UPLOAD_ROLES = [
@@ -177,6 +177,21 @@ export async function POST(
     }
 
     const urls: string[] = [];
+    // Plate for SharePoint folder — unknown → _unlinked.
+    let vehicleNumber: string | null = null;
+    try {
+      const pool = await getPool();
+      const vr = await pool
+        .request()
+        .input('id', sql.NVarChar(100), id)
+        .query<{ vehicle_number: string | null }>(
+          `SELECT TOP 1 vehicle_number FROM fc_detailing_jobs WHERE id = @id`,
+        );
+      vehicleNumber = vr.recordset[0]?.vehicle_number ?? null;
+    } catch {
+      // Best-effort — upload still proceeds under _unlinked.
+    }
+
     for (const file of files) {
       const mimeType = (file.type || '').toLowerCase();
       const ext = ATTACHMENT_EXT_BY_MIME[mimeType];
@@ -184,12 +199,18 @@ export async function POST(
       // No untrusted segment in the path: the filename is minted here and the
       // job id never reaches the filesystem.
       const filename = `photos/${PHOTO_CATEGORY}/${Date.now()}-${randomBytes(8).toString('hex')}.${ext}`;
-      await saveFile(filename, buffer);
+      const stored = await putStorageFile({
+        buffer,
+        mimeType,
+        category: PHOTO_CATEGORY,
+        vehicleNumber,
+        subPath: filename,
+      });
 
       const photo = await db.photo.create({
         data: {
           category: PHOTO_CATEGORY,
-          filename,
+          filename: stored.subPath,
           mimeType,
           sizeBytes: file.size,
           // Back-reference: Photo has no detailing FK, so the job id lives in
@@ -200,6 +221,15 @@ export async function POST(
       });
 
       const url = `/api/uploads/${photo.id}`;
+      if (stored.driveItemId) {
+        await mapExtraAppUrl({
+          driveItemId: stored.driveItemId,
+          appUrl: url,
+          vehicleNumber,
+          category: PHOTO_CATEGORY,
+          contentType: mimeType,
+        });
+      }
       // Defensive: the column is rendered as src/href, so nothing that fails
       // the upload-path guard may be persisted, minted here or not.
       if (!isStorableAttachmentUrl(url)) {

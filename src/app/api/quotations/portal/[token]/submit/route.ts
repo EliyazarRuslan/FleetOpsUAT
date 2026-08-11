@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { getPool, sql } from '@/lib/db';
 import { getDb } from '@/server/db';
-import { saveFile } from '@/lib/file-storage';
+import { putStorageFile } from '@/server/sharepoint/store';
 import { insertQuotation, getQuotationById } from '@/server/workshopQuotations';
 import { checkRateLimit } from '@/lib/rate-limit';
 import {
@@ -104,7 +104,13 @@ export async function POST(
       }
       const ext = EXT_BY_MIME[file.type] || 'bin';
       const subPath = `quotation-portal/${job.id}/${randomBytes(10).toString('hex')}.${ext}`;
-      await saveFile(subPath, Buffer.from(await file.arrayBuffer()));
+      await putStorageFile({
+        buffer: Buffer.from(await file.arrayBuffer()),
+        mimeType: file.type,
+        category: 'quotation-portal',
+        vehicleNumber: job.vehicle?.vehicleNumber ?? null,
+        subPath,
+      });
       pdfUrl = `/api/files/${subPath}`;
     }
 

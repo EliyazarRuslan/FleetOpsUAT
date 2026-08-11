@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { saveFile, readFile, deleteFile } from './file-storage';
+import { readFile, deleteFile } from './file-storage';
 
 export type PhotoKind =
   | 'EXPENSE_VEH'
@@ -30,6 +30,7 @@ export interface PhotoStore {
     kind: PhotoKind,
     buffer: Buffer,
     mimeType: string,
+    vehicleNumber?: string | null,
   ): Promise<PhotoPutResult>;
   get(storagePath: string): Promise<Buffer>;
   remove(storagePath: string): Promise<void>;
@@ -58,14 +59,21 @@ class LocalDiskStore implements PhotoStore {
     kind: PhotoKind,
     buffer: Buffer,
     mimeType: string,
+    vehicleNumber?: string | null,
   ): Promise<PhotoPutResult> {
     const ext = EXT_BY_MIME[mimeType] ?? 'bin';
     const id = crypto.randomBytes(8).toString('hex');
-    // runner/<jobId>/<token-prefix>/<kind>-<id>.<ext>
     const safeJob = jobId.replace(/[^a-zA-Z0-9_-]/g, '_');
     const tokenPrefix = token.slice(0, 8).replace(/[^a-zA-Z0-9_-]/g, '_');
     const subPath = `runner/${safeJob}/${tokenPrefix}/${kind}-${id}.${ext}`;
-    await saveFile(subPath, buffer);
+    const { putStorageFile } = await import('@/server/sharepoint/store');
+    await putStorageFile({
+      buffer,
+      mimeType,
+      category: 'runner',
+      vehicleNumber: vehicleNumber ?? null,
+      subPath,
+    });
     return {
       storagePath: subPath,
       storageType: 'LOCAL',
@@ -75,6 +83,9 @@ class LocalDiskStore implements PhotoStore {
   }
 
   async get(storagePath: string): Promise<Buffer> {
+    const { resolveServedBytes } = await import('@/server/sharepoint/serve');
+    const resolved = await resolveServedBytes({ storageSubPath: storagePath });
+    if (resolved) return resolved.buffer;
     return readFile(storagePath);
   }
 

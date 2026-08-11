@@ -14,7 +14,12 @@ const m = vi.hoisted(() => {
     requireModuleAction: vi.fn(),
     requireModuleView: vi.fn(),
     getReadPool: vi.fn(),
-    saveFile: vi.fn<(subPath: string, buffer: Buffer) => Promise<void>>(async () => undefined),
+    putStorageFile: vi.fn(async (args: { subPath: string }) => ({
+      subPath: args.subPath,
+      storedInSharePoint: false,
+      driveItemId: null,
+    })),
+    mapExtraAppUrl: vi.fn(async () => undefined),
     photoCreate: vi.fn(),
     photoFindMany: vi.fn(),
     logActionAudit: vi.fn(),
@@ -30,9 +35,13 @@ vi.mock('@/server/accessControl', () => ({
 }));
 vi.mock('@/lib/db', () => ({
   getReadPool: m.getReadPool,
+  getPool: m.getReadPool,
   sql: { NVarChar: () => 'NVarChar', Int: 'Int', MAX: 'MAX' },
 }));
-vi.mock('@/lib/file-storage', () => ({ saveFile: m.saveFile }));
+vi.mock('@/server/sharepoint/store', () => ({
+  putStorageFile: m.putStorageFile,
+  mapExtraAppUrl: m.mapExtraAppUrl,
+}));
 vi.mock('@/server/db', () => ({
   db: { photo: { create: m.photoCreate, findMany: m.photoFindMany } },
 }));
@@ -130,7 +139,7 @@ describe('POST /api/detailing/[id]/attachments', () => {
     const res = await POST(postReq(fd), { params });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/Too many files/i);
-    expect(m.saveFile).not.toHaveBeenCalled();
+    expect(m.putStorageFile).not.toHaveBeenCalled();
   });
 
   it('400 on a disallowed MIME type', async () => {
@@ -156,7 +165,7 @@ describe('POST /api/detailing/[id]/attachments', () => {
     fd.append('files', makeFile('application/zip', 10, 'bad.zip'));
     const res = await POST(postReq(fd), { params });
     expect(res.status).toBe(400);
-    expect(m.saveFile).not.toHaveBeenCalled();
+    expect(m.putStorageFile).not.toHaveBeenCalled();
   });
 
   it('stores images and a PDF, merges the minted urls and audits', async () => {
@@ -172,7 +181,7 @@ describe('POST /api/detailing/[id]/attachments', () => {
     expect(body.data.urls).toEqual(['/api/uploads/photo1', '/api/uploads/photo2']);
 
     // Extension comes from the validated MIME, never the client filename.
-    const paths = m.saveFile.mock.calls.map((c) => c[0]);
+    const paths = m.putStorageFile.mock.calls.map((c) => c[0].subPath);
     expect(paths[0]).toMatch(/^photos\/detailing\/\d+-[0-9a-f]{16}\.jpg$/);
     expect(paths[1]).toMatch(/\.pdf$/);
 
@@ -202,7 +211,7 @@ describe('POST /api/detailing/[id]/attachments', () => {
     fd.append('files', makeFile('image/png', 16, '../../escape.jpg.php'));
     const res = await POST(postReq(fd), { params });
     expect(res.status).toBe(201);
-    expect(m.saveFile.mock.calls[0][0]).toMatch(/^photos\/detailing\/[\w-]+\.png$/);
+    expect(m.putStorageFile.mock.calls[0][0].subPath).toMatch(/^photos\/detailing\/[\w-]+\.png$/);
   });
 
   it('404 when the job disappears before the merge', async () => {

@@ -94,6 +94,19 @@ export async function POST(
       return NextResponse.json({ success: false, error: 'Token expired' }, { status: 403 });
     }
 
+    let vehicleNumber: string | null = null;
+    try {
+      const vr = await pool
+        .request()
+        .input('jobId', sql.NVarChar(100), row.job_id)
+        .query<{ vehicle_number: string | null }>(`
+          SELECT TOP 1 vehicle_number FROM fc_detailing_jobs WHERE id = @jobId
+        `);
+      vehicleNumber = vr.recordset[0]?.vehicle_number ?? null;
+    } catch {
+      // Best-effort — upload proceeds under _unlinked when SharePoint is on.
+    }
+
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
@@ -104,6 +117,7 @@ export async function POST(
       kindRaw as PhotoKind,
       buffer,
       file.type,
+      vehicleNumber,
     );
 
     // Return ref — client passes back on submit-claim for DB linkage.

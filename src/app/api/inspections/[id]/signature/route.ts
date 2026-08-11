@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPool, sql } from '@/lib/db';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
-import { saveFile } from '@/lib/file-storage';
+import { putStorageFile } from '@/server/sharepoint/store';
 import { logAudit } from '@/lib/audit';
 
 export async function POST(
@@ -23,11 +23,14 @@ export async function POST(
     // Verify inspection exists
     const inspCheck = await pool.request()
       .input('id', sql.Int, inspectionId)
-      .query(`SELECT id FROM inspections WHERE id = @id`);
+      .query<{ id: number; vehicle_regno: string | null }>(
+        `SELECT id, vehicle_regno FROM inspections WHERE id = @id`,
+      );
 
     if (inspCheck.recordset.length === 0) {
       return NextResponse.json({ success: false, error: 'Inspection not found' }, { status: 404 });
     }
+    const vehicleNumber = inspCheck.recordset[0]?.vehicle_regno ?? null;
 
     const body = await request.json();
     const { type, signature } = body;
@@ -48,7 +51,14 @@ export async function POST(
     const buffer = Buffer.from(base64Data, 'base64');
 
     const subPath = `inspections/${inspectionId}/signatures/${type}.png`;
-    const filePath = await saveFile(subPath, buffer);
+    const stored = await putStorageFile({
+      buffer,
+      mimeType: 'image/png',
+      category: 'inspections',
+      vehicleNumber,
+      subPath,
+    });
+    const filePath = stored.subPath;
 
     // Build update fields based on signature type
     const fields: string[] = ['updated_at = GETDATE()'];

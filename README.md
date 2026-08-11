@@ -62,6 +62,8 @@ The full list lives in `.env.example`. The minimum to bring the app up against a
 
 Optional but commonly needed: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `FCM_SERVICE_ACCOUNT_JSON`, `FABRIC_SQL_ENDPOINT`.
 
+SharePoint-primary uploads (off by default): set `SHAREPOINT_ENABLED=true` after Entra `Sites.Selected` grant on PowerAppForm — see [docs/SHAREPOINT_ATTACHMENTS.md](docs/SHAREPOINT_ATTACHMENTS.md).
+
 ## Ports
 
 | Port | Service                        |
@@ -84,6 +86,8 @@ npm run prisma:generate
 ```
 
 Bulk import scripts live under `scripts/import/` and `scripts/import-fleet-domains.ts`. They expect the same env vars as the app and are safe to re-run.
+
+SharePoint mapping table (idempotent): `npx tsx scripts/add-sharepoint-files-table.ts` — see [docs/SHAREPOINT_ATTACHMENTS.md](docs/SHAREPOINT_ATTACHMENTS.md).
 
 ## Running the mobile app
 

@@ -1,15 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest, AuthError } from '@/lib/auth';
+import { getUserFromRequest } from '@/lib/auth';
 import { db } from '@/server/db';
-import path from 'path';
-import fs from 'fs/promises';
 import crypto from 'crypto';
+import { mapExtraAppUrl, putStorageFile } from '@/server/sharepoint/store';
 
-const STORAGE_ROOT = process.env.FILE_STORAGE_ROOT || './storage';
 const MAX_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
-// Extension comes from the validated MIME type, never from the client filename —
-// `name.split('.').pop()` let a crafted name traverse out of the photos dir.
 const EXT_BY_MIME: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -46,29 +42,36 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'File too large. Maximum 10MB.' }, { status: 400 });
     }
 
-    // Generate unique filename
     const ext = EXT_BY_MIME[file.type] ?? 'jpg';
     const hash = crypto.randomBytes(8).toString('hex');
     const filename = `${Date.now()}-${hash}.${ext}`;
-    const subDir = `photos/${category}`;
-    const fullDir = path.join(STORAGE_ROOT, subDir);
-    const fullPath = path.join(fullDir, filename);
-
-    // Ensure directory exists
-    await fs.mkdir(fullDir, { recursive: true });
-
-    // Write file to disk
+    const subPath = `photos/${category}/${filename}`;
     const buffer = Buffer.from(await file.arrayBuffer());
-    await fs.writeFile(fullPath, buffer);
 
-    // Save record to DB
+    let vehicleNumber: string | null = null;
+    if (vehicleId) {
+      const v = await db.vehicle.findUnique({
+        where: { id: vehicleId },
+        select: { vehicleNumber: true },
+      });
+      vehicleNumber = v?.vehicleNumber ?? null;
+    }
+
+    const stored = await putStorageFile({
+      buffer,
+      mimeType: file.type,
+      category,
+      vehicleNumber,
+      subPath,
+    });
+
     const photo = await db.photo.create({
       data: {
         vehicleId,
         breakdownCaseId,
         workshopJobId,
         category,
-        filename: `${subDir}/${filename}`,
+        filename: stored.subPath,
         mimeType: file.type,
         sizeBytes: file.size,
         caption,
@@ -76,7 +79,17 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Log event if vehicle linked
+    const url = `/api/uploads/${photo.id}`;
+    if (stored.driveItemId) {
+      await mapExtraAppUrl({
+        driveItemId: stored.driveItemId,
+        appUrl: url,
+        vehicleNumber,
+        category,
+        contentType: file.type,
+      });
+    }
+
     if (vehicleId) {
       await db.vehicleEvent.create({
         data: {
@@ -93,15 +106,13 @@ export async function POST(request: NextRequest) {
       data: {
         id: photo.id,
         filename: photo.filename,
-        url: `/api/uploads/${photo.id}`,
+        url,
         category,
         sizeBytes: file.size,
       },
     }, { status: 201 });
   } catch (error) {
-    if (error instanceof AuthError) {
-      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
-    }
+    console.error('[uploads POST]', error);
     return NextResponse.json({ success: false, error: 'Upload failed' }, { status: 500 });
   }
 }

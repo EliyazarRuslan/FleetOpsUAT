@@ -1,16 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
-import { readFile, fileExists } from '@/lib/file-storage';
 import path from 'path';
-
-const MIME_TYPES: Record<string, string> = {
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.gif': 'image/gif',
-  '.pdf': 'application/pdf',
-  '.svg': 'image/svg+xml',
-};
+import { resolveServedBytes, responseHeadersFor } from '@/server/sharepoint/serve';
 
 export async function GET(
   request: NextRequest,
@@ -24,22 +15,18 @@ export async function GET(
 
     const { path: pathSegments } = await params;
     const filePath = pathSegments.join('/');
+    const appUrl = `/api/files/${filePath}`;
 
-    const exists = await fileExists(filePath);
-    if (!exists) {
+    const resolved = await resolveServedBytes({
+      appUrl,
+      storageSubPath: filePath,
+    });
+    if (!resolved) {
       return NextResponse.json({ success: false, error: 'File not found' }, { status: 404 });
     }
 
-    const buffer = await readFile(filePath);
-
-    const ext = path.extname(filePath).toLowerCase();
-    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-
-    return new NextResponse(new Uint8Array(buffer), {
-      headers: {
-        'Content-Type': contentType,
-        'Cache-Control': 'private, max-age=3600',
-      },
+    return new NextResponse(new Uint8Array(resolved.buffer), {
+      headers: responseHeadersFor(resolved.contentType, resolved.buffer.length),
     });
   } catch (err) {
     console.error('GET /api/files/[...path] error:', err);

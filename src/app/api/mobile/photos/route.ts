@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import path from 'node:path';
-import fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
 import { attachClaimPhotos } from '@/server/customerClaims';
+import { putUpload } from '@/server/sharepoint/store';
 
 /**
  * POST /api/mobile/photos  (multipart/form-data)
@@ -19,21 +18,17 @@ import { attachClaimPhotos } from '@/server/customerClaims';
  *     report id exists: if the report already landed we attach immediately;
  *     otherwise we store the photo tagged with this id (unattached) so the
  *     report-create reconcile can link it once the report lands.
+ *   - `vehicleNumber`  (optional) plate for SharePoint folder; otherwise
+ *     `_unlinked` (or resolved from a linked report when available).
  *
  * Returns { success, data: "<publicUrl>" } — the worker stores `data` as the
- * remote photo reference.
+ * remote photo reference. Bytes go to SharePoint when SHAREPOINT_ENABLED=true.
  */
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_MIME = new Set<string>([
   'image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif',
 ]);
 
-/**
- * Allowlist for any id value that becomes a filesystem directory segment.
- * Rejects path-traversal sequences (`../`), separators, and anything outside
- * a conservative `[A-Za-z0-9_-]{1,120}` set so user-supplied ids cannot escape
- * the uploads root via `path.join`.
- */
 const SAFE_ID = /^[A-Za-z0-9_-]{1,120}$/;
 
 function isSafeId(value: string): boolean {
@@ -83,14 +78,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: `Unsupported file type: ${mime}` }, { status: 415 });
     }
 
-    // ── CLAIMS branch ───────────────────────────────────────────────────────
-    // A claim photo carries claimId (real claim) and/or clientClaimId (device-
-    // minted id shared with the claim, used when the photo replays from the
-    // offline queue before the claim row exists). When either is present we
-    // store under uploads/claim-photos/<claimId|unlinked>/ and link into
-    // fc_customer_claim_photos: a known claimId attaches immediately via
-    // attachClaimPhotos; a clientClaimId-only upload lands tagged so the claim
-    // POST reconcile (reconcileClaimPhotos) links it once the claim lands.
+    const vehicleRaw = form.get('vehicleNumber');
+    const vehicleFromForm =
+      typeof vehicleRaw === 'string' && vehicleRaw.trim() ? vehicleRaw.trim().toUpperCase() : null;
+
     const claimIdRaw = form.get('claimId');
     const claimId =
       typeof claimIdRaw === 'string' && claimIdRaw.trim() ? claimIdRaw.trim() : null;
@@ -100,7 +91,6 @@ export async function POST(request: NextRequest) {
         ? clientClaimIdRaw.trim()
         : null;
 
-    // Reject any id that becomes a path segment before it reaches path.join.
     if (claimId && !isSafeId(claimId)) {
       return NextResponse.json({ success: false, error: 'Invalid id' }, { status: 400 });
     }
@@ -108,22 +98,26 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Invalid id' }, { status: 400 });
     }
 
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const ext = extensionFor(mime);
+
     if (claimId || clientClaimId) {
       const folder = claimId ?? 'unlinked';
-      const filename = `${randomUUID()}.${extensionFor(mime)}`;
-      const dir = path.join(process.cwd(), 'public', 'uploads', 'claim-photos', folder);
-      await fs.mkdir(dir, { recursive: true });
-      const buffer = Buffer.from(await file.arrayBuffer());
-      await fs.writeFile(path.join(dir, filename), buffer);
-      const publicUrl = `/uploads/claim-photos/${folder}/${filename}`;
+      const filename = `${randomUUID()}.${ext}`;
+      const relativeKey = `claim-photos/${folder}/${filename}`;
+      const stored = await putUpload({
+        buffer,
+        mimeType: mime,
+        category: 'claim-photos',
+        vehicleNumber: vehicleFromForm,
+        extension: ext,
+        relativeKey,
+      });
+      const publicUrl = stored.appUrl;
 
       if (claimId) {
-        // Real claim id — attach now (validates the /uploads/ path internally).
         await attachClaimPhotos(claimId, [publicUrl]);
       } else if (clientClaimId) {
-        // Claim not yet landed — store tagged with client_claim_id (claim_id
-        // NULL) so the claim-create reconcile links it later. Mirrors the
-        // breakdown unlinked-photo pattern.
         const pool = await getPool();
         await pool
           .request()
@@ -138,18 +132,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, data: publicUrl }, { status: 201 });
     }
 
-    // Optional linkage to a breakdown report (verified to belong to this user).
     const reportIdRaw = form.get('reportId');
     const reportId = typeof reportIdRaw === 'string' && reportIdRaw.trim() ? reportIdRaw.trim() : null;
-    // Optional device-minted id shared with the breakdown report for offline
-    // re-linking (see header). Used only when there is no resolvable reportId.
     const clientReportIdRaw = form.get('clientReportId');
     const clientReportId =
       typeof clientReportIdRaw === 'string' && clientReportIdRaw.trim()
         ? clientReportIdRaw.trim()
         : null;
 
-    // Reject any id that becomes a path segment before it reaches path.join.
     if (reportId && !isSafeId(reportId)) {
       return NextResponse.json({ success: false, error: 'Invalid id' }, { status: 400 });
     }
@@ -158,38 +148,45 @@ export async function POST(request: NextRequest) {
     }
 
     let linkedReportId: string | null = null;
+    let vehicleNumber = vehicleFromForm;
     if (reportId) {
       const report = await db.breakdownReport.findUnique({
         where: { id: reportId },
-        select: { id: true, mobileUserId: true },
+        select: { id: true, mobileUserId: true, vehicleNumber: true },
       });
-      if (report && report.mobileUserId === user.id) linkedReportId = report.id;
+      if (report && report.mobileUserId === user.id) {
+        linkedReportId = report.id;
+        if (!vehicleNumber && report.vehicleNumber) vehicleNumber = report.vehicleNumber;
+      }
     }
 
-    // No real reportId, but a clientReportId tag — if the matching breakdown
-    // report has already landed (e.g. report POST replayed first), attach now.
     if (!linkedReportId && clientReportId) {
       const report = await db.breakdownReport.findFirst({
         where: { mobileUserId: user.id, clientReportId },
-        select: { id: true },
+        select: { id: true, vehicleNumber: true },
       });
-      if (report) linkedReportId = report.id;
+      if (report) {
+        linkedReportId = report.id;
+        if (!vehicleNumber && report.vehicleNumber) vehicleNumber = report.vehicleNumber;
+      }
     }
 
-    // Store under the resolved report's folder when linked, else `unlinked/`.
-    // A clientReportId-tagged-but-unattached photo still lands in `unlinked/`
-    // (the report-create reconcile links the DB row, not the file on disk).
     const folder = linkedReportId ?? 'unlinked';
-    const filename = `${randomUUID()}.${extensionFor(mime)}`;
-    const dir = path.join(process.cwd(), 'public', 'uploads', 'breakdown-photos', folder);
-    await fs.mkdir(dir, { recursive: true });
-    const buffer = Buffer.from(await file.arrayBuffer());
-    await fs.writeFile(path.join(dir, filename), buffer);
-    const publicUrl = `/uploads/breakdown-photos/${folder}/${filename}`;
+    const filename = `${randomUUID()}.${ext}`;
+    // Bare detailing / voucher-sig uploads historically used breakdown-photos/unlinked.
+    // Keep that URL shape so existing clients and XSS allowlists stay valid.
+    const relativeKey = `breakdown-photos/${folder}/${filename}`;
+    const category = linkedReportId || clientReportId ? 'breakdown-photos' : 'mobile-photos';
+    const stored = await putUpload({
+      buffer,
+      mimeType: mime,
+      category,
+      vehicleNumber,
+      extension: ext,
+      relativeKey,
+    });
+    const publicUrl = stored.appUrl;
 
-    // Persist a photo row when we can link it now OR when we have a
-    // clientReportId tag to reconcile later. A bare upload (no report id, no
-    // client tag) keeps the legacy behaviour: file stored, no DB row.
     if (linkedReportId || clientReportId) {
       await db.breakdownReportPhoto.create({
         data: {

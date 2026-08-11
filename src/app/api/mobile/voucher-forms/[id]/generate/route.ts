@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import path from 'node:path';
-import fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import {
@@ -12,6 +10,7 @@ import { renderVoucherPdf } from '@/server/vehicleVoucherForms/pdf';
 import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
 import { attachVoucherPdfToJob } from '@/server/vehicleVoucherForms/attach';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
+import { putUpload } from '@/server/sharepoint/store';
 
 /**
  * POST /api/mobile/voucher-forms/[id]/generate
@@ -83,17 +82,23 @@ export async function POST(
 
     const pdf = await renderVoucherPdf(form, template, loadUploadBytes);
 
-    const dir = path.join(process.cwd(), 'public', 'uploads', 'voucher-forms', String(form.id));
     const filename = `${randomUUID()}.pdf`;
-    await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(path.join(dir, filename), pdf);
-    const pdfUrl = `/uploads/voucher-forms/${form.id}/${filename}`;
+    const relativeKey = `voucher-forms/${form.id}/${filename}`;
+    const stored = await putUpload({
+      buffer: Buffer.from(pdf),
+      mimeType: 'application/pdf',
+      category: 'voucher-forms',
+      vehicleNumber: form.vehicleNumber ?? null,
+      extension: 'pdf',
+      relativeKey,
+    });
+    const pdfUrl = stored.appUrl;
 
     const finalized = await finalizeVoucher(form.id, pdfUrl);
     if (!finalized) {
-      // Lost the DRAFT race (a concurrent generate won) — drop our file and
-      // report the winner's document rather than leaving two PDFs around.
-      await fs.unlink(path.join(dir, filename)).catch(() => {});
+      // Lost the DRAFT race (a concurrent generate won) — report the winner's
+      // document rather than leaving two PDFs around. SharePoint orphan is
+      // acceptable; mapping still points at our file until cleaned manually.
       const latest = await getVoucherFormWithOwner(form.id);
       if (latest?.form.pdfUrl) {
         return NextResponse.json({

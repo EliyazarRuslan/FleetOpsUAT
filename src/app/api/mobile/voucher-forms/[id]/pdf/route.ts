@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import path from 'node:path';
-import fs from 'node:fs/promises';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getVoucherFormWithOwner } from '@/server/vehicleVoucherForms/store';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
+import { resolveServedBytes } from '@/server/sharepoint/serve';
 
 /**
  * GET /api/mobile/voucher-forms/[id]/pdf — stream the caller's signed voucher
@@ -14,10 +13,13 @@ import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
  * `application/octet-stream`, which mobile Safari renders as garbage text).
  * Serving through the app pins the MIME type and keeps the mobile
  * ownership check on the document itself.
+ *
+ * When SharePoint-primary storage is enabled, bytes come from Graph via the
+ * fc_sharepoint_files mapping; otherwise (or for legacy rows) disk fallback.
  */
 
 // Server-issued shape only (see generate route) — anything else is rejected
-// before touching the filesystem, so a tampered DB value can't traverse paths.
+// before touching storage, so a tampered DB value can't traverse paths.
 const PDF_URL_SHAPE = /^\/uploads\/voucher-forms\/(\d{1,10})\/([0-9a-f-]{36})\.pdf$/;
 
 export async function GET(
@@ -49,20 +51,15 @@ export async function GET(
       );
     }
 
-    const filePath = path.join(
-      process.cwd(), 'public', 'uploads', 'voucher-forms', String(form.id), `${match[2]}.pdf`,
-    );
-    const bytes = await fs.readFile(filePath).catch(() => null);
-    if (!bytes) {
-      // Row exists but the file lives on another environment's disk (shared
-      // DB, per-host uploads) or was removed — 404 with a hint, not a 500.
+    const resolved = await resolveServedBytes({ appUrl: form.pdfUrl! });
+    if (!resolved) {
       return NextResponse.json(
         { success: false, error: 'PDF file not found on this server' },
         { status: 404 },
       );
     }
 
-    return new NextResponse(new Uint8Array(bytes), {
+    return new NextResponse(new Uint8Array(resolved.buffer), {
       headers: {
         'Content-Type': 'application/pdf',
         'Content-Disposition': `inline; filename="${form.voucherNo}.pdf"`,

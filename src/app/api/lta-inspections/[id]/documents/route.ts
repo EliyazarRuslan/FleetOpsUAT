@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { getUserFromRequest, AuthError } from '@/lib/auth';
 import { requireModuleAction } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
-import { saveFile } from '@/lib/file-storage';
+import { putStorageFile } from '@/server/sharepoint/store';
 
 /** Pre-v2 allowlist (was login-only): the export TYPE_ROLES for this module. */
 const WRITE_ROLES = [
@@ -108,10 +108,13 @@ export async function POST(
     const readPool = await getReadPool();
     const exists = await readPool.request()
       .input('id', sql.NVarChar(100), id)
-      .query('SELECT TOP (1) id FROM fc_lta_inspections WHERE id = @id');
+      .query<{ id: string; vehicle_number: string | null }>(
+        'SELECT TOP (1) id, vehicle_number FROM fc_lta_inspections WHERE id = @id',
+      );
     if (exists.recordset.length === 0) {
       return NextResponse.json({ success: false, error: 'LTA inspection not found' }, { status: 404 });
     }
+    const vehicleNumber = exists.recordset[0]?.vehicle_number ?? null;
 
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
@@ -135,7 +138,13 @@ export async function POST(
     const docId = `ltadoc_${randomBytes(10).toString('hex')}`;
     const subPath = `lta-documents/${id}/${docId}.${ext}`;
     const buffer = Buffer.from(await file.arrayBuffer());
-    await saveFile(subPath, buffer);
+    await putStorageFile({
+      buffer,
+      mimeType: file.type,
+      category: 'lta-documents',
+      vehicleNumber,
+      subPath,
+    });
 
     const writePool = await getPool();
     await writePool.request()
