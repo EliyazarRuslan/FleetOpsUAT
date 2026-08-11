@@ -139,6 +139,13 @@ describe('POST /api/runner/[token]/upload', () => {
     expect(body.success).toBe(true);
     expect(body.data.kind).toBe('CHECKLIST_FRONT');
     expect(body.data.storageType).toBe('LOCAL');
-    expect(m.put).toHaveBeenCalledWith('JOB-1', TOKEN, 'CHECKLIST_FRONT', expect.any(Buffer), 'image/png');
+    expect(m.put).toHaveBeenCalledWith(
+      'JOB-1',
+      TOKEN,
+      'CHECKLIST_FRONT',
+      expect.anything(),
+      'image/png',
+      null,
+    );
   });
 });

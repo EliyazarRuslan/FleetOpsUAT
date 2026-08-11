@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server';
 const m = vi.hoisted(() => ({
   getMobileUserFromRequest: vi.fn(),
   getVoucherFormWithOwner: vi.fn(),
-  readFile: vi.fn(),
+  resolveServedBytes: vi.fn(),
 }));
 
 vi.mock('@/lib/mobile-auth', () => ({
@@ -13,8 +13,8 @@ vi.mock('@/lib/mobile-auth', () => ({
 vi.mock('@/server/vehicleVoucherForms/store', () => ({
   getVoucherFormWithOwner: m.getVoucherFormWithOwner,
 }));
-vi.mock('node:fs/promises', () => ({
-  default: { readFile: m.readFile },
+vi.mock('@/server/sharepoint/serve', () => ({
+  resolveServedBytes: m.resolveServedBytes,
 }));
 
 import { GET } from './route';
@@ -68,7 +68,7 @@ describe('GET /api/mobile/voucher-forms/[id]/pdf', () => {
     );
     const res = await GET(req(), params);
     expect(res.status).toBe(404);
-    expect(m.readFile).not.toHaveBeenCalled();
+    expect(m.resolveServedBytes).not.toHaveBeenCalled();
   });
 
   it("rejects a pdf_url pointing at another voucher's folder", async () => {
@@ -77,19 +77,19 @@ describe('GET /api/mobile/voucher-forms/[id]/pdf', () => {
     );
     const res = await GET(req(), params);
     expect(res.status).toBe(404);
-    expect(m.readFile).not.toHaveBeenCalled();
+    expect(m.resolveServedBytes).not.toHaveBeenCalled();
   });
 
   it('404s when the file is on another environment (shared DB, per-host disk)', async () => {
     m.getVoucherFormWithOwner.mockResolvedValue(signedForm());
-    m.readFile.mockRejectedValue(new Error('ENOENT'));
+    m.resolveServedBytes.mockResolvedValue(null);
     const res = await GET(req(), params);
     expect(res.status).toBe(404);
   });
 
   it('streams the PDF with application/pdf inline headers', async () => {
     m.getVoucherFormWithOwner.mockResolvedValue(signedForm());
-    m.readFile.mockResolvedValue(Buffer.from('%PDF-1.7 fake'));
+    m.resolveServedBytes.mockResolvedValue({ buffer: Buffer.from('%PDF-1.7 fake') });
     const res = await GET(req(), params);
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toBe('application/pdf');

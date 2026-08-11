@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
-import path from 'path';
 import { resolveServedBytes, responseHeadersFor } from '@/server/sharepoint/serve';
 
 export async function GET(
