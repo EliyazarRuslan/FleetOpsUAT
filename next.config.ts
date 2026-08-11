@@ -32,6 +32,12 @@ const nextConfig: NextConfig = {
         source: '/api/quotations/portal/:path*',
         headers: [...hardened, { key: 'Cache-Control', value: 'no-store' }],
       },
+      // The service worker script must never be HTTP-cached — a stale sw.js
+      // delays cache-strategy fixes reaching installed PWA clients by up to 24h.
+      {
+        source: '/sw.js',
+        headers: [{ key: 'Cache-Control', value: 'no-cache, must-revalidate' }],
+      },
     ];
   },
 };
