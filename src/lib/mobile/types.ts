@@ -127,6 +127,8 @@ export interface DetailingCard {
    *  is back with the customer/HQ. Only reachable once the job is Ready To
    *  Return. Null when the caller has no outstanding pair. */
   visitReturned?: boolean | null;
+  /** Delivered pressed on the caller's current visit (null = no outstanding pair). */
+  visitDelivered?: boolean | null;
 }
 
 /** One workshop & job scope pair, trimmed for the mobile form display. */
@@ -144,6 +146,8 @@ export interface MobileWorkshopPair {
   collected: boolean;
   /** Vehicle handed back (returned) on this visit. */
   returned: boolean;
+  /** Vehicle delivered to the customer on this visit. */
+  delivered: boolean;
   /** Photos captured on this visit (/uploads/ paths). */
   photos: string[];
 }

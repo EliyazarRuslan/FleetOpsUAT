@@ -794,11 +794,12 @@ export async function DELETE(request: NextRequest) {
 // Slot cutoff enforcement (current-day only).
 //   0930 slot unavailable after 11:00
 //   1130 slot unavailable after 14:00
-//   1330 slot unavailable after 15:00
+//   1330 has no cutoff — promotable all day
 const SLOT_CUTOFFS_MIN: Record<string, number> = {
   '0930': 11 * 60,
   '1130': 14 * 60,
-  '1330': 15 * 60,
+  // 1330 deliberately absent — the last slot of the day stays promotable
+  // after 14:00 (Traffic keeps filling it until the day ends).
 };
 function isPastCutoff(slot: string, jobDate: string): boolean {
   const cutoff = SLOT_CUTOFFS_MIN[slot];

@@ -29,7 +29,8 @@ interface Props {
 const SLOT_CUTOFFS_MIN: Record<string, number> = {
   '0930': 11 * 60,
   '1130': 14 * 60,
-  '1330': 15 * 60,
+  // 1330 deliberately absent — the last slot of the day stays promotable
+  // after 14:00 (Traffic keeps filling it until the day ends).
 };
 
 /** "31 Jul" for a yyyy-MM-dd date, in Singapore time. */

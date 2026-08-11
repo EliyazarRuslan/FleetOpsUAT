@@ -59,6 +59,11 @@ export interface WorkshopScopePair {
   returnedAt?: string;
   /** Who returned the vehicle. */
   returnedBy?: string;
+  /** Open Rental leg: CCR delivered the vehicle to the customer (ISO) —
+   *  mobile Delivered button (photos mandatory). Also sets `completed`. */
+  deliveredAt?: string;
+  /** Who delivered the vehicle. */
+  deliveredBy?: string;
   /** Photos captured on THIS visit (/uploads/ paths) — later visits see
    *  earlier visits' photos read-only on mobile. */
   photos?: string[];
@@ -113,6 +118,8 @@ function toPair(p: Record<string, unknown>): WorkshopScopePair {
   if (p?.completedAt) out.completedAt = String(p.completedAt);
   if (p?.returnedAt) out.returnedAt = String(p.returnedAt);
   if (p?.returnedBy) out.returnedBy = String(p.returnedBy);
+  if (p?.deliveredAt) out.deliveredAt = String(p.deliveredAt);
+  if (p?.deliveredBy) out.deliveredBy = String(p.deliveredBy);
   if (Array.isArray(p?.photos)) {
     const photos = (p.photos as unknown[]).filter((u): u is string => typeof u === 'string');
     if (photos.length) out.photos = photos;

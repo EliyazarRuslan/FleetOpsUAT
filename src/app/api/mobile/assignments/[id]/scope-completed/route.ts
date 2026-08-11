@@ -113,18 +113,6 @@ export async function POST(
       );
     }
 
-    // Photos are mandatory per visit — the pair being completed must carry at
-    // least one (just-uploaded or previously saved on the pair).
-    const completingPair = stamped
-      ? next.find((p) => isMine(p) && p.completedAt === nowIso)
-      : null;
-    if (completingPair && (completingPair.photos?.length ?? 0) === 0) {
-      return NextResponse.json(
-        { success: false, error: 'At least one photo is required to complete this job scope' },
-        { status: 400 },
-      );
-    }
-
     // Only the pairs JSON changes — the legacy mirror columns derive from
     // workshop/scope text, which is untouched here.
     await pool

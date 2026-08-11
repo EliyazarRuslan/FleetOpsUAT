@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
@@ -10,6 +10,7 @@ import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/c
 import { enqueue } from '@/lib/offline/queue';
 import { todaySg } from '@/lib/sgTime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
+import { isCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
 import type { AssignmentCard, DetailingCard, MobileWorkshopPair } from '@/lib/mobile/types';
 import { JOB_TYPE_OPTIONS } from './_components/constants';
 import { deriveTripAllowance, PER_DETAIL_ALLOWANCE } from './_components/tripAllowance';
@@ -225,6 +226,8 @@ export default function DetailingFormPage() {
   // Per-visit Return state — CCR handed the vehicle back (Ready-To-Return leg).
   const [visitReturned, setVisitReturned] = useState<boolean | null>(null);
   const [returning, setReturning] = useState(false);
+  // Per-visit Delivered state — CCR handed the vehicle to the customer.
+  const [visitDelivered, setVisitDelivered] = useState<boolean | null>(null);
 
   // "Completed Job" — per-CCR scope completion (job stays open for others).
   const [hasAssignedScope, setHasAssignedScope] = useState(false);
@@ -258,6 +261,17 @@ export default function DetailingFormPage() {
   // Photos are mandatory per visit — picked now or already saved on the visit.
   const photoRequirementMet = photos.length > 0 || currentVisitSaved.length > 0;
 
+  // Open Rental delivery leg — the current visit hands the vehicle to the
+  // customer. Different flow: the job auto-starts when the CCR opens it (no
+  // Start Job press) and the forward action is Delivered (photos mandatory).
+  const openRentalVisit =
+    currentVisitIdx >= 0 && isOpenRentalScopePair(workshopPairs[currentVisitIdx]);
+  // Close Rental collection leg — Collected is the only action, and it
+  // completes the visit (mirrors the open-rental Delivered flow).
+  const closeRentalVisit =
+    currentVisitIdx >= 0 && isCloseRentalScopePair(workshopPairs[currentVisitIdx]);
+  const [delivering, setDelivering] = useState(false);
+
   // The single lock: this CCR/SRT is finished here, so the form is read-only.
   // Two shapes, both reported by the assignment card — the whole job is
   // COMPLETED, or every workshop visit assigned to THIS CCR is done while the
@@ -290,6 +304,7 @@ export default function DetailingFormPage() {
   // the decision field once a plate is picked).
   const replDecisionPending =
     notStarted &&
+    !openRentalVisit &&
     replacementDecision !== 'NEEDED' &&
     replacementDecision !== 'NONE' &&
     form.replacementVehicle.trim() === '';
@@ -389,6 +404,7 @@ export default function DetailingFormPage() {
       setVisitStarted(card.visitStarted ?? null);
       setVisitCollected(card.visitCollected ?? null);
       setVisitReturned(card.visitReturned ?? null);
+      setVisitDelivered(card.visitDelivered ?? null);
     } catch (err) {
       setPrefillError(
         err instanceof MobileApiError
@@ -540,9 +556,13 @@ export default function DetailingFormPage() {
     token: string,
   ): Promise<Partial<Record<ChecklistCategory, string[]>>> {
     const out: Partial<Record<ChecklistCategory, string[]>> = {};
-    for (const cat of CHECKLIST_CATEGORIES) {
-      if (checklist[cat].length === 0) continue;
-      const urls = await uploadDetailingPhotos(checklist[cat], token);
+    const uploaded = await Promise.all(
+      CHECKLIST_CATEGORIES.map(async (cat) => {
+        if (checklist[cat].length === 0) return [cat, [] as string[]] as const;
+        return [cat, await uploadDetailingPhotos(checklist[cat], token)] as const;
+      }),
+    );
+    for (const [cat, urls] of uploaded) {
       if (urls.length > 0) out[cat] = urls;
     }
     return out;
@@ -638,6 +658,83 @@ export default function DetailingFormPage() {
     }
   }
 
+  // The job starts the moment the CCR opens it — no Start Job press. Fires
+  // once per page load; on failure the footer falls back to a manual Start
+  // button (submitError is set by handleStart). Held while the replacement
+  // decision blocks Start (the server would 409) — the CCE's Yes/No landing
+  // flips replDecisionPending and the effect fires then.
+  const autoStartAttempted = useRef(false);
+  // react-doctor-disable-next-line react-doctor/no-set-state-after-await-in-effect -- handleStart's post-await setState calls are shared with the manual Start button; the once-per-load ref guard plus handleStart's own `starting` guard make the effect fire exactly once, and a post-unmount setState is a React no-op here
+  useEffect(() => {
+    if (prefillLoading || !notStarted || replDecisionPending || autoStartAttempted.current) return;
+    autoStartAttempted.current = true;
+    void handleStart();
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- handleStart is stable in behavior (guards on `starting`); the effect must fire exactly once when an unstarted visit finishes prefill
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefillLoading, notStarted, replDecisionPending]);
+
+  // Delivered: the CCR arrived at the customer's place and handed the
+  // vehicle over. Open Rental legs require photos and complete the visit
+  // (the handover IS the job); other scopes just record the milestone.
+  async function handleDelivered() {
+    if (delivering || visitDelivered || scopeCompleted) return;
+    if (openRentalVisit && !photoRequirementMet) {
+      setSubmitError('At least one photo is required before marking the vehicle delivered.');
+      return;
+    }
+    setSubmitError('');
+    setDelivering(true);
+    try {
+      const token = getMobileToken();
+      let photoUrls: string[] = [];
+      if (photos.length > 0 && token) {
+        photoUrls = await uploadDetailingPhotos(photos, token);
+      }
+      const res = await mobileApi.post<{ delivered: boolean; visitCompleted?: boolean }>(
+        `/api/mobile/assignments/${assignmentId}/delivered`,
+        photoUrls.length > 0 ? { photoUrls } : {},
+      );
+      if (photos.length > 0 && photoUrls.length > 0) setPhotos([]);
+      setVisitDelivered(true);
+      const completesVisit = res?.visitCompleted === true;
+      // Mirror locally onto the current pair; an Open Rental delivery also
+      // closes the visit and advances to the next outstanding one (same
+      // shape as handleScopeCompleted).
+      const idx = workshopPairs.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
+      if (idx >= 0) {
+        const updated = workshopPairs.map((p, i) =>
+          i === idx
+            ? {
+                ...p,
+                delivered: true,
+                ...(completesVisit ? { completed: true } : {}),
+                photos: [...new Set([...p.photos, ...photoUrls])],
+              }
+            : p,
+        );
+        setWorkshopPairs(updated);
+        if (completesVisit) {
+          const nextOut = updated.find((p) => p.mine && !p.completed && !p.unsuccessful);
+          setVisitStarted(nextOut ? nextOut.started : null);
+          setVisitCollected(nextOut ? nextOut.collected : null);
+          setVisitReturned(nextOut ? nextOut.returned : null);
+          setVisitDelivered(nextOut ? nextOut.delivered : null);
+          setScopeCompleted(!nextOut);
+        }
+      } else if (completesVisit) {
+        setScopeCompleted(true);
+      }
+    } catch (err) {
+      setSubmitError(
+        err instanceof MobileApiError
+          ? err.message
+          : 'Failed to mark the vehicle delivered. Please try again.',
+      );
+    } finally {
+      setDelivering(false);
+    }
+  }
+
   // Collected: the CCR physically collected the vehicle for this visit —
   // stamps the pair + logs a MOBILE_COLLECTED event for the CCE timeline.
   async function handleCollected() {
@@ -645,14 +742,32 @@ export default function DetailingFormPage() {
     setSubmitError('');
     setCollecting(true);
     try {
-      await mobileApi.post(`/api/mobile/assignments/${assignmentId}/collected`, {});
+      const res = await mobileApi.post<{ visitCompleted?: boolean }>(
+        `/api/mobile/assignments/${assignmentId}/collected`,
+        {},
+      );
       setVisitCollected(true);
+      const completesVisit = res?.visitCompleted === true;
       // Mirror onto the local pair state so the scope rows stay consistent.
-      setWorkshopPairs((prev) => {
-        const idx = prev.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
-        if (idx < 0) return prev;
-        return prev.map((p, i) => (i === idx ? { ...p, collected: true } : p));
-      });
+      // A Close Rental collection also completes the visit and advances to
+      // the next outstanding one (same shape as Delivered).
+      const idx = workshopPairs.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
+      if (idx >= 0) {
+        const updated = workshopPairs.map((p, i) =>
+          i === idx
+            ? { ...p, collected: true, ...(completesVisit ? { completed: true } : {}) }
+            : p,
+        );
+        setWorkshopPairs(updated);
+        if (completesVisit) {
+          const nextOut = updated.find((p) => p.mine && !p.completed && !p.unsuccessful);
+          setVisitStarted(nextOut ? nextOut.started : null);
+          setVisitCollected(nextOut ? nextOut.collected : null);
+          setVisitReturned(nextOut ? nextOut.returned : null);
+          setVisitDelivered(nextOut ? nextOut.delivered : null);
+          setScopeCompleted(!nextOut);
+        }
+      }
     } catch (err) {
       setSubmitError(
         err instanceof MobileApiError
@@ -719,11 +834,6 @@ export default function DetailingFormPage() {
   // completed pair light green. Whole-job completion = Submit Job.
   async function handleScopeCompleted() {
     if (scopeCompleting || scopeCompleted) return;
-    // Photos mandatory per visit — picked now or already saved on the visit.
-    if (!photoRequirementMet) {
-      setSubmitError('At least one photo is required before completing this job scope.');
-      return;
-    }
     setSubmitError('');
     setScopeCompleting(true);
     try {
@@ -758,6 +868,7 @@ export default function DetailingFormPage() {
         setVisitStarted(nextOut ? nextOut.started : null);
         setVisitCollected(nextOut ? nextOut.collected : null);
         setVisitReturned(nextOut ? nextOut.returned : null);
+        setVisitDelivered(nextOut ? nextOut.delivered : null);
         setScopeCompleted(!nextOut);
       } else {
         setScopeCompleted(true);
@@ -884,11 +995,6 @@ export default function DetailingFormPage() {
     if (jobLockedForMe) return;
     if (submitting) return;
     if (!validate()) return;
-    // Photos mandatory — picked now or already saved on the current visit.
-    if (!photoRequirementMet) {
-      setSubmitError('At least one photo is required before submitting the job.');
-      return;
-    }
     if (!validateExpenses()) {
       setSubmitError('Complete the vehicle expense rows before submitting.');
       return;
@@ -1160,6 +1266,7 @@ export default function DetailingFormPage() {
             locked={jobLockedForMe}
             submitting={submitting}
             saving={saving}
+            photosRequired={openRentalVisit}
           />
 
           {/* Spacer so content isn't hidden under sticky footer */}
@@ -1190,6 +1297,12 @@ export default function DetailingFormPage() {
         notStarted={notStarted}
         starting={starting}
         onStart={handleStart}
+        openRental={openRentalVisit}
+        closeRental={closeRentalVisit}
+        showDelivered={visitDelivered != null}
+        delivering={delivering}
+        delivered={visitDelivered === true}
+        onDelivered={handleDelivered}
         showCollected={visitCollected != null}
         collecting={collecting}
         collected={visitCollected === true}

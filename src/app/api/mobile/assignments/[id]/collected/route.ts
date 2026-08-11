@@ -6,6 +6,7 @@ import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { isCloseRentalScopePair } from '@/lib/openRental';
 
 /**
  * POST /api/mobile/assignments/[id]/collected
@@ -15,6 +16,9 @@ import {
  * outstanding un-collected pair assigned to the caller and logs a
  * MOBILE_COLLECTED runner event so the CCE sees it in CCR/SRT Progress.
  * Idempotent — a visit already collected returns success without changes.
+ *
+ * Close Rental legs: receiving the vehicle back IS the job, so Collected
+ * also completes the visit (the pair turns green on the web planner).
  */
 
 /** Match a pair to the caller — email is the stable key; name is the legacy
@@ -77,9 +81,15 @@ export async function POST(
         !p.collectedAt,
     );
     let collectedScope: string | null = null;
+    const closeRental = target ? isCloseRentalScopePair(target) : false;
     if (target) {
       target.collectedAt = now.toISOString();
       target.collectedBy = collectedBy;
+      if (closeRental) {
+        // Close Rental: the collection IS the visit — completes the pair.
+        target.completed = true;
+        target.completedAt = now.toISOString();
+      }
       collectedScope = target.scope || target.workshop || null;
       await pool
         .request()
@@ -136,7 +146,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      data: { collectedBy, visitCollected: true },
+      data: { collectedBy, visitCollected: true, visitCompleted: closeRental },
     });
   } catch (error) {
     console.error('[mobile collected] failed:', error);

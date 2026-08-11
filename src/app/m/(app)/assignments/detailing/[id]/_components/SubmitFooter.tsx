@@ -51,6 +51,18 @@ interface SubmitFooterProps {
   returning: boolean;
   returned: boolean;
   onReturn: () => void;
+  /** Open Rental delivery leg — Delivered is the ONLY action (photos
+   *  mandatory; the press completes the visit). */
+  openRental: boolean;
+  /** Close Rental collection leg — Collected is the ONLY action (the press
+   *  completes the visit). */
+  closeRental: boolean;
+  /** Delivered — the CCR handed the vehicle to the customer. Hidden for
+   *  legacy jobs without workshop pairs. */
+  showDelivered: boolean;
+  delivering: boolean;
+  delivered: boolean;
+  onDelivered: () => void;
 }
 
 // react-doctor-disable-next-line react-doctor/no-many-boolean-props -- the flags mirror mutually exclusive server-driven job states (completed / not-started / ready-return) plus per-action busy bits; the footer is the single sticky action bar and a variant split would re-thread the same props through a coordinator
@@ -85,8 +97,14 @@ export default function SubmitFooter({
   returning,
   returned,
   onReturn,
+  openRental,
+  closeRental,
+  showDelivered,
+  delivering,
+  delivered,
+  onDelivered,
 }: SubmitFooterProps) {
-  const busy = saving || submitting || scopeCompleting || starting || collecting || returning;
+  const busy = saving || submitting || scopeCompleting || starting || collecting || returning || delivering;
   // Submit stays locked while any workshop pair is still open. The Ready To
   // Return branch below is the exception — it renders its own always-enabled
   // Submit, because the collect-back leg IS the last outstanding pair.
@@ -130,6 +148,13 @@ export default function SubmitFooter({
         <output className="chip-success flex min-h-[48px] w-full items-center justify-center rounded-lg px-3 py-2 text-center text-sm font-medium">
           Your job scope is completed — this form is read-only.
         </output>
+      ) : notStarted && !submitError && !startBlockedReason ? (
+        // The job starts itself when the page opens; show the in-flight state
+        // instead of a Start button. If auto-start fails (or the replacement
+        // decision blocks it), the manual Start branch below takes over.
+        <Button type="button" size="lg" loading disabled className="w-full">
+          Starting…
+        </Button>
       ) : notStarted ? (
         // Not started — fields are locked; Start Job is the only forward
         // action. Save stays available so queued photos can still be kept.
@@ -219,57 +244,105 @@ export default function SubmitFooter({
             {submitting ? 'Submitting…' : 'Submit Job'}
           </Button>
         </div>
+      ) : openRental ? (
+        // Open Rental — delivering the vehicle IS the job. One action.
+        <Button
+          type="button"
+          size="lg"
+          loading={delivering}
+          disabled={busy || delivered}
+          className="w-full font-semibold uppercase tracking-[0.06em]"
+          onClick={onDelivered}
+        >
+          {delivering ? 'Marking…' : delivered ? 'Delivered ✓' : 'Delivered'}
+        </Button>
+      ) : closeRental ? (
+        // Close Rental — receiving the vehicle back IS the job. One action.
+        <Button
+          type="button"
+          size="lg"
+          loading={collecting}
+          disabled={busy || collected}
+          className="w-full font-semibold uppercase tracking-[0.06em]"
+          onClick={onCollected}
+        >
+          {collecting ? 'Marking…' : collected ? 'Collected ✓' : 'Collected'}
+        </Button>
       ) : (
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            size="lg"
-            variant="secondary"
-            loading={saving}
-            disabled={busy}
-            className="flex-1"
-            onClick={onSave}
-          >
-            {saving ? 'Saving…' : savedFlash ? 'Saved ✓' : 'Save'}
-          </Button>
-          {showCollected && (
+        // Working state — milestone chips (Delivered / Collected / Completed)
+        // above Save + Submit Job. Open Rental: Delivered requires photos and
+        // completes the visit (handler + server enforce it).
+        <div className="flex flex-col gap-2">
+          {(showDelivered || showCollected || showScopeCompleted) && (
+            <div className="flex gap-2">
+              {showDelivered && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={delivering}
+                  disabled={busy || delivered}
+                  title={
+                    delivered
+                      ? 'Vehicle delivered on this visit'
+                      : 'Mark the vehicle as delivered to the customer'
+                  }
+                  className="chip-info h-auto min-h-[44px] flex-1 whitespace-normal px-2 py-2 text-xs leading-tight"
+                  onClick={onDelivered}
+                >
+                  {delivering ? 'Marking…' : delivered ? 'Delivered ✓' : 'Delivered'}
+                </Button>
+              )}
+              {showCollected && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={collecting}
+                  disabled={busy || collected}
+                  title={collected ? 'Vehicle collected for this visit' : 'Mark the vehicle as collected'}
+                  className="chip-info h-auto min-h-[44px] flex-1 whitespace-normal px-2 py-2 text-xs leading-tight"
+                  onClick={onCollected}
+                >
+                  {collecting ? 'Marking…' : collected ? 'Collected ✓' : 'Collected'}
+                </Button>
+              )}
+              {showScopeCompleted && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={scopeCompleting}
+                  disabled={busy || scopeCompleted}
+                  className="chip-success h-auto min-h-[44px] flex-1 whitespace-normal px-2 py-2 text-xs leading-tight"
+                  onClick={onScopeCompleted}
+                >
+                  {scopeCompleting ? 'Marking…' : scopeCompleted ? 'Completed ✓' : 'Completed Job'}
+                </Button>
+              )}
+            </div>
+          )}
+          <div className="flex gap-2">
             <Button
               type="button"
               size="lg"
               variant="secondary"
-              loading={collecting}
-              disabled={busy || collected}
-              title={collected ? 'Vehicle collected for this visit' : 'Mark the vehicle as collected'}
-              className="chip-info flex-1"
-              onClick={onCollected}
+              loading={saving}
+              disabled={busy}
+              className="flex-1"
+              onClick={onSave}
             >
-              {collecting ? 'Marking…' : collected ? 'Collected ✓' : 'Collected'}
+              {saving ? 'Saving…' : savedFlash ? 'Saved ✓' : 'Save'}
             </Button>
-          )}
-          {showScopeCompleted && (
             <Button
-              type="button"
+              type="submit"
               size="lg"
-              variant="secondary"
-              loading={scopeCompleting}
-              disabled={busy || scopeCompleted}
-              className="chip-success flex-1"
-              onClick={onScopeCompleted}
+              loading={submitting}
+              disabled={busy || submitLocked}
+              title={submitLocked ? 'Workshop jobs still active — Submit unlocks when the CCE flags Ready To Return' : undefined}
+              className="flex-1"
+              onClick={onSubmit}
             >
-              {scopeCompleting ? 'Marking…' : scopeCompleted ? 'Completed ✓' : 'Completed Job'}
+              {submitting ? 'Submitting…' : 'Submit Job'}
             </Button>
-          )}
-          <Button
-            type="submit"
-            size="lg"
-            loading={submitting}
-            disabled={busy || submitLocked}
-            title={submitLocked ? 'Workshop jobs still active — Submit unlocks when the CCE flags Ready To Return' : undefined}
-            className="flex-1"
-            onClick={onSubmit}
-          >
-            {submitting ? 'Submitting…' : 'Submit Job'}
-          </Button>
+          </div>
         </div>
       )}
     </div>

@@ -134,6 +134,9 @@ interface DetailingCard {
   /** Whether the caller's CURRENT visit has had Return pressed (vehicle handed
    *  back). Null when the caller has no outstanding pair. */
   visitReturned: boolean | null;
+  /** Whether the caller's CURRENT visit has had Delivered pressed (vehicle
+   *  handed to the customer). Null when the caller has no outstanding pair. */
+  visitDelivered: boolean | null;
 }
 
 type AssignmentCard = BreakdownCard | DetailingCard;
@@ -266,6 +269,7 @@ function mapDetailingRow(
       started: Boolean(p.startedAt),
       collected: Boolean(p.collectedAt),
       returned: Boolean(p.returnedAt),
+      delivered: Boolean(p.deliveredAt),
       photos: p.photos ?? [],
     }];
   });
@@ -350,6 +354,8 @@ function mapDetailingRow(
       mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].collectedAt) : null,
     visitReturned:
       mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].returnedAt) : null,
+    visitDelivered:
+      mineOutstanding.length > 0 ? Boolean(mineOutstanding[0].deliveredAt) : null,
   };
 }
 
@@ -485,8 +491,10 @@ export async function GET(request: NextRequest) {
           where: { id: { in: breakdownIds }, sourceDetailingJobId: { not: null } },
           select: { sourceDetailingJobId: true },
         });
+        const seen = new Set(detailingIds);
         for (const link of sourceLinks) {
-          if (link.sourceDetailingJobId && !detailingIds.includes(link.sourceDetailingJobId)) {
+          if (link.sourceDetailingJobId && !seen.has(link.sourceDetailingJobId)) {
+            seen.add(link.sourceDetailingJobId);
             detailingIds.push(link.sourceDetailingJobId);
           }
         }
@@ -521,8 +529,10 @@ export async function GET(request: NextRequest) {
             where: { id: { in: doneBreakdownIds }, sourceDetailingJobId: { not: null } },
             select: { sourceDetailingJobId: true },
           });
+          const seenDone = new Set(completedIds);
           for (const link of sourceLinks) {
-            if (link.sourceDetailingJobId && !completedIds.includes(link.sourceDetailingJobId)) {
+            if (link.sourceDetailingJobId && !seenDone.has(link.sourceDetailingJobId)) {
+              seenDone.add(link.sourceDetailingJobId);
               completedIds.push(link.sourceDetailingJobId);
             }
           }

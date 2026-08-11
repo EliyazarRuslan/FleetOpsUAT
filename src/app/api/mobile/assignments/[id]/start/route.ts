@@ -6,6 +6,7 @@ import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { isOpenRentalScopePair } from '@/lib/openRental';
 
 /**
  * POST /api/mobile/assignments/[id]/start
@@ -59,8 +60,12 @@ export async function POST(
     const jobCheck = await readPool
       .request()
       .input('id', sql.NVarChar(100), id)
-      .query<{ replacement_decision: string | null; replacement_vehicle: string | null }>(
-        `SELECT replacement_decision, replacement_vehicle FROM fc_detailing_jobs WHERE id = @id`,
+      .query<{
+        replacement_decision: string | null;
+        replacement_vehicle: string | null;
+        workshop_scopes: string | null;
+      }>(
+        `SELECT replacement_decision, replacement_vehicle, workshop_scopes FROM fc_detailing_jobs WHERE id = @id`,
       );
     const jobRow = jobCheck.recordset[0];
     if (!jobRow) {
@@ -73,7 +78,19 @@ export async function POST(
     // An assigned replacement vehicle IS the decision — the assign flow
     // clears replacement_decision to NULL once a plate is picked.
     const hasReplacementVehicle = (jobRow.replacement_vehicle ?? '').trim() !== '';
-    if (decision !== 'NEEDED' && decision !== 'NONE' && !hasReplacementVehicle) {
+    // Open Rental delivery legs are exempt — handing a rental vehicle to the
+    // customer has no replacement-decision semantics, and the mobile form
+    // auto-starts these visits on open.
+    const gateName = (mobileUser.fullName ?? '').trim().toLowerCase();
+    const gateEmail = (mobileUser.email ?? '').trim().toLowerCase();
+    const currentPairIsOpenRental = normalizeWorkshopScopes(jobRow.workshop_scopes).some(
+      (p) =>
+        pairIsMine(p, gateName, gateEmail) &&
+        p.completed !== true &&
+        p.unsuccessful !== true &&
+        isOpenRentalScopePair(p),
+    );
+    if (decision !== 'NEEDED' && decision !== 'NONE' && !hasReplacementVehicle && !currentPairIsOpenRental) {
       return NextResponse.json(
         {
           success: false,
