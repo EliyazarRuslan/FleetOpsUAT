@@ -45,6 +45,10 @@ export interface JobStatement {
 export interface JobStatementFilter {
   /** Statement month "YYYY-MM" (SG job date, falls back to submit date). */
   month?: string;
+  /** Inclusive date range "YYYY-MM-DD" — the week/day statement views.
+   *  Provide both; ignored when `month` is set. */
+  from?: string;
+  to?: string;
   /** Restrict to one CCR by claim email (web tab filter). */
   ccrEmail?: string;
   /** Restrict to the calling mobile user (own statement) — matches the
@@ -53,9 +57,22 @@ export interface JobStatementFilter {
 }
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isValidStatementMonth(month: string): boolean {
   return MONTH_RE.test(month);
+}
+
+/** True for a real calendar date in YYYY-MM-DD (rejects 2026-02-30 etc.). */
+export function isValidStatementDate(date: string): boolean {
+  if (!DATE_RE.test(date)) return false;
+  const [y, mo, d] = date.split('-').map(Number);
+  const parsed = new Date(Date.UTC(y, mo - 1, d));
+  return (
+    parsed.getUTCFullYear() === y &&
+    parsed.getUTCMonth() === mo - 1 &&
+    parsed.getUTCDate() === d
+  );
 }
 
 export async function getJobStatement(filter: JobStatementFilter): Promise<JobStatement> {
@@ -69,6 +86,20 @@ export async function getJobStatement(filter: JobStatementFilter): Promise<JobSt
     }
     req.input('month', sql.VarChar(7), filter.month);
     where.push("FORMAT(COALESCE(j.job_date, s.submitted_at), 'yyyy-MM') = @month");
+  } else if (filter.from || filter.to) {
+    const { from, to } = filter;
+    if (!from || !to || !isValidStatementDate(from) || !isValidStatementDate(to)) {
+      throw new Error(`Invalid statement date range: ${from} → ${to}`);
+    }
+    if (from > to) {
+      throw new Error(`Statement date range is reversed: ${from} → ${to}`);
+    }
+    req.input('from', sql.VarChar(10), from);
+    req.input('to', sql.VarChar(10), to);
+    where.push(
+      'CONVERT(varchar(10), COALESCE(j.job_date, s.submitted_at), 23) >= @from',
+      'CONVERT(varchar(10), COALESCE(j.job_date, s.submitted_at), 23) <= @to',
+    );
   }
   if (filter.ccrEmail) {
     req.input('ccrEmail', sql.VarChar(255), filter.ccrEmail);
