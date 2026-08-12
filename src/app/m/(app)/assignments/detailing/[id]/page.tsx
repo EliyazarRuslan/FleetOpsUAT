@@ -10,7 +10,11 @@ import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/c
 import { enqueue } from '@/lib/offline/queue';
 import { todaySg } from '@/lib/sgTime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
-import { isCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
+import {
+  isCloseRentalScopePair,
+  isOpenCloseRentalScopePair,
+  isOpenRentalScopePair,
+} from '@/lib/openRental';
 import type { AssignmentCard, DetailingCard, MobileWorkshopPair } from '@/lib/mobile/types';
 import { JOB_TYPE_OPTIONS } from './_components/constants';
 import { deriveTripAllowance, PER_DETAIL_ALLOWANCE } from './_components/tripAllowance';
@@ -253,15 +257,24 @@ export default function DetailingFormPage() {
   // Photos are mandatory per visit — picked now or already saved on the visit.
   const photoRequirementMet = photos.length > 0 || currentVisitSaved.length > 0;
 
+  // Open-Close Rental — one trip that delivers the open-rental vehicle AND
+  // collects the close-rental one back. Tested FIRST: its text also satisfies
+  // the single-leg checks below (see isOpenCloseRentalScopePair).
+  const openCloseVisit =
+    currentVisitIdx >= 0 && isOpenCloseRentalScopePair(workshopPairs[currentVisitIdx]);
   // Open Rental delivery leg — the current visit hands the vehicle to the
   // customer. Different flow: the job auto-starts when the CCR opens it (no
   // Start Job press) and the forward action is Delivered (photos mandatory).
+  // The Open-Close leg shares every one of those rules.
   const openRentalVisit =
-    currentVisitIdx >= 0 && isOpenRentalScopePair(workshopPairs[currentVisitIdx]);
+    openCloseVisit ||
+    (currentVisitIdx >= 0 && isOpenRentalScopePair(workshopPairs[currentVisitIdx]));
   // Close Rental collection leg — Collected is the only action, and it
   // completes the visit (mirrors the open-rental Delivered flow).
   const closeRentalVisit =
-    currentVisitIdx >= 0 && isCloseRentalScopePair(workshopPairs[currentVisitIdx]);
+    !openCloseVisit &&
+    currentVisitIdx >= 0 &&
+    isCloseRentalScopePair(workshopPairs[currentVisitIdx]);
   const [delivering, setDelivering] = useState(false);
   const [failing, setFailing] = useState(false);
 
@@ -667,7 +680,8 @@ export default function DetailingFormPage() {
 
   // Delivered: the CCR arrived at the customer's place and handed the
   // vehicle over. Open Rental legs require photos and complete the visit
-  // (the handover IS the job); other scopes just record the milestone.
+  // (the handover IS the job); other scopes just record the milestone. On the
+  // Open-Close leg the same press also collects the close-rental vehicle back.
   async function handleDelivered() {
     if (delivering || visitDelivered || scopeCompleted) return;
     if (openRentalVisit && !photoRequirementMet) {
@@ -688,6 +702,7 @@ export default function DetailingFormPage() {
       );
       if (photos.length > 0 && photoUrls.length > 0) setPhotos([]);
       setVisitDelivered(true);
+      if (openCloseVisit) setVisitCollected(true);
       const completesVisit = res?.visitCompleted === true;
       // Mirror locally onto the current pair; an Open Rental delivery also
       // closes the visit and advances to the next outstanding one (same
@@ -699,6 +714,7 @@ export default function DetailingFormPage() {
             ? {
                 ...p,
                 delivered: true,
+                ...(openCloseVisit ? { collected: true } : {}),
                 ...(completesVisit ? { completed: true } : {}),
                 photos: [...new Set([...p.photos, ...photoUrls])],
               }
@@ -1223,10 +1239,9 @@ export default function DetailingFormPage() {
 
           <VehicleSection
             form={form}
-            set={set}
-            locked={fieldsLocked}
             fieldErrors={fieldErrors}
             hideReplacement={replacementDecision === 'NONE'}
+            rentalLabels={openCloseVisit}
           />
 
           <CustomerSection form={form} set={set} locked={fieldsLocked} />
@@ -1292,6 +1307,7 @@ export default function DetailingFormPage() {
         starting={starting}
         onStart={handleStart}
         openRental={openRentalVisit}
+        openClose={openCloseVisit}
         closeRental={closeRentalVisit}
         showDelivered={visitDelivered != null}
         delivering={delivering}

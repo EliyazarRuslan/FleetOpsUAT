@@ -321,8 +321,12 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
           </button>
           {onSendJob && (r.workshop.trim() || r.scope.trim()) && (
             r.ccr?.trim() ? (
-              // Assigned — pale-gold pill: ✕ clears the assignment, name reassigns.
-              <span className="inline-flex h-8 w-28 shrink-0 items-stretch overflow-hidden rounded-md bg-[var(--color-primary)]/20">
+              // Assigned — pale-gold pill: ✕ clears the assignment, name
+              // reassigns. A completed visit wears the success wash instead, so
+              // the CCR chip reads done alongside its green row.
+              <span
+                className={`inline-flex h-8 w-28 shrink-0 items-stretch overflow-hidden rounded-md ${r.completed ? 'bg-[var(--status-success-bg)]' : 'bg-[var(--color-primary)]/20'}`}
+              >
                 <button
                   type="button"
                   onClick={() => clearCcr(i)}

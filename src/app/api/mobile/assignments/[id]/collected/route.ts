@@ -6,7 +6,7 @@ import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
-import { isCloseRentalScopePair } from '@/lib/openRental';
+import { isCloseRentalScopePair, isOpenCloseRentalScopePair } from '@/lib/openRental';
 
 /**
  * POST /api/mobile/assignments/[id]/collected
@@ -81,7 +81,12 @@ export async function POST(
         !p.collectedAt,
     );
     let collectedScope: string | null = null;
-    const closeRental = target ? isCloseRentalScopePair(target) : false;
+    // A combined Open-Close leg matches isCloseRentalScopePair too, but there
+    // the DELIVERY completes the visit (and carries the mandatory photo gate) —
+    // a collection alone must not close it.
+    const closeRental = target
+      ? isCloseRentalScopePair(target) && !isOpenCloseRentalScopePair(target)
+      : false;
     if (target) {
       target.collectedAt = now.toISOString();
       target.collectedBy = collectedBy;

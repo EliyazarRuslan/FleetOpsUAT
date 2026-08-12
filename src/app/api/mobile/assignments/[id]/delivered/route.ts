@@ -7,7 +7,7 @@ import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
-import { isOpenRentalScopePair } from '@/lib/openRental';
+import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
 
 const bodySchema = z.object({
   // Photos captured at the customer's place for THIS delivery — attached to
@@ -30,6 +30,9 @@ const bodySchema = z.object({
  * carry at least one, just-uploaded or previously saved) and the delivery
  * also completes the visit — handing the rental over IS the job. Other
  * scopes just record the milestone; Completed Job stays a separate press.
+ *
+ * Open-Close Rental legs are one trip carrying both rental vehicles: the same
+ * press stamps the collection too, so the CCR has a single action to take.
  */
 export async function POST(
   request: NextRequest,
@@ -99,7 +102,10 @@ export async function POST(
     }
 
     // Open Rental: photos are mandatory — just uploaded or already on the pair.
-    const openRental = isOpenRentalScopePair(target);
+    // The combined leg is checked first: its text also matches the single-leg
+    // detectors (see isOpenCloseRentalScopePair).
+    const openClose = isOpenCloseRentalScopePair(target);
+    const openRental = openClose || isOpenRentalScopePair(target);
     const combinedPhotos = [...new Set([...(target.photos ?? []), ...photoUrls])].slice(0, 30);
     if (openRental && combinedPhotos.length === 0) {
       return NextResponse.json(
@@ -121,6 +127,9 @@ export async function POST(
             ...(openRental ? { completed: true, completedAt: nowIso } : {}),
             deliveredAt: nowIso,
             deliveredBy,
+            // Open-Close Rental: the trip collects the close-rental vehicle
+            // back in the same visit — one press, both milestones.
+            ...(openClose ? { collectedAt: nowIso, collectedBy: deliveredBy } : {}),
             ...(combinedPhotos.length ? { photos: combinedPhotos } : {}),
             ...(Object.keys(photosAt).length ? { photosAt } : {}),
           }
@@ -160,7 +169,13 @@ export async function POST(
           .request()
           .input('token', sql.VarChar(100), token)
           .input('event_type', sql.VarChar(20), 'MOBILE_DELIVERED')
-          .input('remarks', sql.NVarChar(1000), `Delivered to customer — ${deliveredBy}`)
+          .input(
+            'remarks',
+            sql.NVarChar(1000),
+            openClose
+              ? `Delivered + collected — ${deliveredBy}`
+              : `Delivered to customer — ${deliveredBy}`,
+          )
           .query(`
             INSERT INTO fc_runner_token_events (
               token, event_type, status, remarks, photo_url, ip, user_agent, created_at
@@ -176,7 +191,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      data: { delivered: true, visitCompleted: openRental },
+      data: { delivered: true, visitCompleted: openRental, visitCollected: openClose },
     });
   } catch (error) {
     console.error('[mobile delivered] failed:', error);

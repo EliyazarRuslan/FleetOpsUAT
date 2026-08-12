@@ -1,69 +1,84 @@
 import Input from '@/components/ui/Input';
 import CollapsibleSection from './CollapsibleSection';
 import { FUEL_TYPE_OPTIONS } from './constants';
-import type { FormState, SetField, FieldErrors } from './types';
+import type { FormState, FieldErrors } from './types';
+
+/** VEHICLE labels. An Open-Close Rental visit is one trip carrying two rental
+ *  vehicles — the job's vehicle is the Open Rental (delivered) and the
+ *  replacement is the Close Rental (collected back) — so the plates are named
+ *  by their leg instead of "Vehicle" / "Replacement". */
+const LABELS = {
+  standard: {
+    vehicleNumber: 'Vehicle No.',
+    vehicleModel: 'Vehicle Model',
+    replacementVehicle: 'Replacement Vehicle',
+    replacementVehicleModel: 'Replacement Model',
+  },
+  rental: {
+    vehicleNumber: 'Open Rental Veh No',
+    vehicleModel: 'Open Rental Veh Model',
+    replacementVehicle: 'Close Rental Veh No',
+    replacementVehicleModel: 'Close Rental Veh Model',
+  },
+} as const;
 
 interface VehicleSectionProps {
   form: FormState;
-  set: SetField;
-  /** Fields render read-only — job completed OR not started yet. */
-  locked: boolean;
   fieldErrors: FieldErrors;
   /** Planner marked replacement as not needed — hide the replacement fields. */
   hideReplacement: boolean;
+  /** Open-Close Rental visit — label the plates by their rental leg. */
+  rentalLabels: boolean;
 }
 
 export default function VehicleSection({
   form,
-  set,
-  locked,
   fieldErrors,
   hideReplacement,
+  rentalLabels,
 }: VehicleSectionProps) {
+  const labels = rentalLabels ? LABELS.rental : LABELS.standard;
   return (
-    <>
-      <CollapsibleSection title="Vehicle">
+    <CollapsibleSection title="Vehicle">
+      {/* Every plate and model flows read-only from the planner — the CCR
+          never retypes what was dispatched to them. */}
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-3">
           <Input
-            label="Vehicle No."
+            label={labels.vehicleNumber}
             inputSize="lg"
             value={form.vehicleNumber}
-            onChange={(e) => set('vehicleNumber', e.target.value)}
-            readOnly={locked}
-            placeholder="e.g. SGP1234A"
+            readOnly
+            placeholder="From the job"
             error={fieldErrors.vehicleNumber}
             required
           />
 
           <Input
-            label="Vehicle Model"
+            label={labels.vehicleModel}
             inputSize="lg"
             value={form.vehicleModel}
-            onChange={(e) => set('vehicleModel', e.target.value)}
-            readOnly={locked}
-            placeholder="e.g. Toyota Vios"
+            readOnly
+            placeholder="From the job"
           />
         </div>
 
         {!hideReplacement && (
           <div className="grid grid-cols-2 gap-3">
             <Input
-              label="Replacement Vehicle"
+              label={labels.replacementVehicle}
               inputSize="lg"
               value={form.replacementVehicle}
-              onChange={(e) => set('replacementVehicle', e.target.value)}
-              readOnly={locked}
-              placeholder="e.g. SGP5678B"
+              readOnly
+              placeholder="From the job"
             />
 
             <Input
-              label="Replacement Model"
+              label={labels.replacementVehicleModel}
               inputSize="lg"
               value={form.replacementVehicleModel}
-              onChange={(e) => set('replacementVehicleModel', e.target.value)}
-              readOnly={locked}
-              placeholder="e.g. Honda Jazz"
+              readOnly
+              placeholder="From the job"
             />
           </div>
         )}
@@ -88,6 +103,5 @@ export default function VehicleSection({
         </div>
       </div>
     </CollapsibleSection>
-    </>
   );
 }

@@ -6,7 +6,7 @@ import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
-import { isOpenRentalScopePair } from '@/lib/openRental';
+import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
 
 /**
  * POST /api/mobile/assignments/[id]/start
@@ -78,9 +78,10 @@ export async function POST(
     // An assigned replacement vehicle IS the decision — the assign flow
     // clears replacement_decision to NULL once a plate is picked.
     const hasReplacementVehicle = (jobRow.replacement_vehicle ?? '').trim() !== '';
-    // Open Rental delivery legs are exempt — handing a rental vehicle to the
+    // Rental handover legs are exempt — handing a rental vehicle to the
     // customer has no replacement-decision semantics, and the mobile form
-    // auto-starts these visits on open.
+    // auto-starts these visits on open. The combined Open-Close leg needs its
+    // own check: its text does not match isOpenRentalScopePair.
     const gateName = (mobileUser.fullName ?? '').trim().toLowerCase();
     const gateEmail = (mobileUser.email ?? '').trim().toLowerCase();
     const currentPairIsOpenRental = normalizeWorkshopScopes(jobRow.workshop_scopes).some(
@@ -88,7 +89,7 @@ export async function POST(
         pairIsMine(p, gateName, gateEmail) &&
         p.completed !== true &&
         p.unsuccessful !== true &&
-        isOpenRentalScopePair(p),
+        (isOpenRentalScopePair(p) || isOpenCloseRentalScopePair(p)),
     );
     if (decision !== 'NEEDED' && decision !== 'NONE' && !hasReplacementVehicle && !currentPairIsOpenRental) {
       return NextResponse.json(

@@ -52,8 +52,12 @@ interface SubmitFooterProps {
   returned: boolean;
   onReturn: () => void;
   /** Open Rental delivery leg — Delivered is the ONLY action (photos
-   *  mandatory; the press completes the visit). */
+   *  mandatory; the press completes the visit). Also true for the combined
+   *  Open-Close leg, which uses the same action set. */
   openRental: boolean;
+  /** Combined Open-Close Rental leg — the one press delivers the open-rental
+   *  vehicle AND collects the close-rental one back, so it is labelled for both. */
+  openClose: boolean;
   /** Close Rental collection leg — Collected is the ONLY action (the press
    *  completes the visit). */
   closeRental: boolean;
@@ -78,13 +82,18 @@ function OpenRentalActions({
   delivering,
   delivered,
   onDelivered,
+  openClose,
   failing,
   onFailed,
-}: Pick<SubmitFooterProps, 'delivering' | 'delivered' | 'onDelivered' | 'failing' | 'onFailed'> & {
+}: Pick<
+  SubmitFooterProps,
+  'delivering' | 'delivered' | 'onDelivered' | 'openClose' | 'failing' | 'onFailed'
+> & {
   busy: boolean;
 }) {
   const [confirmingFail, setConfirmingFail] = useState(false);
   const [failReason, setFailReason] = useState('');
+  const actionLabel = openClose ? 'Delivered/Collected' : 'Delivered';
   return (
     <div className="flex flex-col gap-2">
       <Button
@@ -95,7 +104,7 @@ function OpenRentalActions({
         className="w-full font-semibold uppercase tracking-[0.06em]"
         onClick={onDelivered}
       >
-        {delivering ? 'Marking…' : delivered ? 'Delivered ✓' : 'Delivered'}
+        {delivering ? 'Marking…' : delivered ? `${actionLabel} ✓` : actionLabel}
       </Button>
       {!delivered && !confirmingFail && (
         <Button
@@ -190,6 +199,7 @@ export default function SubmitFooter({
   returned,
   onReturn,
   openRental,
+  openClose,
   closeRental,
   showDelivered,
   delivering,
@@ -340,12 +350,14 @@ export default function SubmitFooter({
         </div>
       ) : openRental ? (
         // Open Rental — delivering the vehicle IS the job, with Failed Job as
-        // the escape hatch when the handover can't happen.
+        // the escape hatch when the handover can't happen. The Open-Close leg
+        // rides the same set: one press delivers and collects.
         <OpenRentalActions
           busy={busy}
           delivering={delivering}
           delivered={delivered}
           onDelivered={onDelivered}
+          openClose={openClose}
           failing={failing}
           onFailed={onFailed}
         />

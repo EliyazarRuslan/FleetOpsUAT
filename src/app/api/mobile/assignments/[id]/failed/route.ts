@@ -7,7 +7,7 @@ import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
-import { isOpenRentalScopePair } from '@/lib/openRental';
+import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
 
 const bodySchema = z.object({
   /** Why the delivery failed — goes into the pair's permanent failures log. */
@@ -17,9 +17,10 @@ const bodySchema = z.object({
 /**
  * POST /api/mobile/assignments/[id]/failed
  *
- * Open Rental only: the CCR could not hand the vehicle over (customer no-show,
- * rejection at the door, …) — the visit is marked FAILED with the same
- * semantics as the planner's FAILED tick (WorkshopScopeEditor):
+ * Rental handover legs only (Open Rental, or the combined Open-Close leg): the
+ * CCR could not hand the vehicle over (customer no-show, rejection at the door,
+ * …) — the visit is marked FAILED with the same semantics as the planner's
+ * FAILED tick (WorkshopScopeEditor):
  *
  *   - `unsuccessful: true` on the pair (current-state flag),
  *   - a permanent `{ccr, at, reason?}` entry appended to the pair's
@@ -92,9 +93,10 @@ export async function POST(
       );
     }
 
-    // FAILED JOB is the Open Rental escape hatch only — other scopes go
-    // through the CCE (planner FAILED tick), not a mobile self-serve action.
-    if (!isOpenRentalScopePair(target)) {
+    // FAILED JOB is the rental-handover escape hatch only (Open Rental and the
+    // combined Open-Close leg) — other scopes go through the CCE (planner
+    // FAILED tick), not a mobile self-serve action.
+    if (!isOpenRentalScopePair(target) && !isOpenCloseRentalScopePair(target)) {
       return NextResponse.json(
         { success: false, error: 'Failed Job is only available on Open Rental legs' },
         { status: 400 },

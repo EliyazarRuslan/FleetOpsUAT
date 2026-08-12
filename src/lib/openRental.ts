@@ -18,6 +18,27 @@ export function isCloseRentalScopePair(pair: {
   return `${pair.scope ?? ''} ${pair.workshop ?? ''}`.toLowerCase().includes('close rental');
 }
 
+/** True when a workshop visit (scope pair) is a combined Open-Close Rental leg:
+ *  one trip where the CCR delivers the open-rental vehicle AND collects the
+ *  close-rental one back. Planners write it several ways ("Open-Close Rental",
+ *  "OPEN/CLOSE JOB", "Open Rental / Close Rental"), so every shape is matched.
+ *
+ *  Consumers MUST test this BEFORE isOpenRentalScopePair / isCloseRentalScopePair:
+ *  the combined text also satisfies those single-leg checks ("open-close rental"
+ *  contains "close rental"), so the narrower check would win the branch. */
+export function isOpenCloseRentalScopePair(pair: {
+  scope?: string | null;
+  workshop?: string | null;
+}): boolean {
+  const text = `${pair.scope ?? ''} ${pair.workshop ?? ''}`.toLowerCase();
+  return (
+    text.includes('open-close') ||
+    text.includes('open/close') ||
+    text.includes('open close') ||
+    (text.includes('open rental') && text.includes('close rental'))
+  );
+}
+
 /** True when a planner / detailing row represents an Open Rental handoff. */
 export function isOpenRentalDetailingJob(job: {
   purposeOfDetail?: string | null;
