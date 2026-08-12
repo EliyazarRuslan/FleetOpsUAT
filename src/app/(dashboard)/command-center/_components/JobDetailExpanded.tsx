@@ -12,7 +12,6 @@ import { normalizeWorkshopScopes, workshopScopesKey } from '../_lib/workshopScop
 import { ccrAssignBlockReason } from '@/lib/replacementGate';
 import { RENTAL_STATE_LABEL, rentalStateOf } from '@/lib/rentalState';
 import { useEditableFields } from '@/hooks/useEditableFields';
-import { useModulePermissions } from '@/hooks/useModulePermissions';
 
 /** dd MMM HH:mm (SGT) for the Failed History rows. */
 function fmtFailedAt(iso: string | undefined): string {
@@ -44,10 +43,6 @@ interface JobDetailExpandedProps {
   slotLabel: string;
   handleSave: (id: string, key: string, value: string) => void;
   setSendTarget: (t: SendTarget | null) => void;
-  setConfirmRevoke: (
-    s: { job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null,
-  ) => void;
-  onDispatch: (t: { jobId: string; vehicleNumber: string | null }) => void;
 }
 
 /**
@@ -63,8 +58,6 @@ export default function JobDetailExpanded({
   slotLabel,
   handleSave,
   setSendTarget,
-  setConfirmRevoke,
-  onDispatch,
 }: JobDetailExpandedProps) {
   // Collapsed by default — the link feed can run long; expand on demand.
   const [runnerCollapsed, setRunnerCollapsed] = useState(true);
@@ -75,11 +68,9 @@ export default function JobDetailExpanded({
   // loading), don't grey anything; the server enforces regardless.
   const editableFields = useEditableFields('detailing');
   const canEdit = (field: string) => editableFields === null || editableFields.has(field);
-  const { canDo } = useModulePermissions('detailing');
-  // A replacement-needed job holds every CCR handoff — the assign control, the
-  // scope editor's CCR buttons, and Dispatch — until the plate is on the job.
+  // A replacement-needed job holds every CCR handoff — the assign control and
+  // the scope editor's CCR buttons — until the plate is on the job.
   const assignBlocked = ccrAssignBlockReason(j.replacementDecision, j.replacementVehicle);
-  const canDispatch = canDo('dispatch') && !assignBlocked;
   // Reschedule draft — date/slot picks stage locally and only move the job
   // when the CCE presses Reschedule (an onChange move was too easy to fire
   // by accident). Seeded from props; the row remounts per expansion.
@@ -135,39 +126,10 @@ export default function JobDetailExpanded({
             </span>
           );
         })()}
-        {/* CCR/SRT + lifecycle actions — moved up from the progress section
-            header so they read as job-level actions. */}
+        {/* Lifecycle actions — moved up from the progress section header so
+            they read as job-level actions. Ready to Return now lives only on
+            the workshop rows (WorkshopScopeEditor). */}
         <div className="flex items-center gap-1.5 pl-2">
-          <button
-            type="button"
-            onClick={() => onDispatch({ jobId: j.id, vehicleNumber: j.vehicleNumber })}
-            disabled={!canDispatch}
-            className="interactive inline-flex h-6 items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
-            title={canDispatch ? "Dispatch this job to a field officer's mobile app" : (assignBlocked ?? 'Not permitted for your role')}
-            aria-label={`Dispatch ${s(j.vehicleNumber) || 'job'} (${slotLabel}) to mobile app`}
-          >
-            Dispatch
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirmRevoke({ job: j, timeSlot: slotKey, mode: 'REASSIGN' })}
-            disabled={!(j.activeRunnerCount && j.activeRunnerCount > 0)}
-            className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
-            title={j.activeRunnerCount ? 'Revoke active link + assign new CCR/SRT' : 'No active CCR/SRT link'}
-            aria-label={`Reassign CCR/SRT for ${s(j.vehicleNumber) || 'job'} (${slotLabel})`}
-          >
-            Reassign
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSave(j.id, 'status', 'READY_RETURN')}
-            disabled={j.status === 'COMPLETED' || j.status === 'READY_RETURN'}
-            className="interactive inline-flex h-6 items-center rounded-md bg-[var(--color-primary)] px-2 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40"
-            title="Vehicle ready to return — moves to the Ready To Return Vehicles section"
-            aria-label={`Return vehicle ${s(j.vehicleNumber) || ''} (${slotLabel})`}
-          >
-            Return Vehicle
-          </button>
           <button
             type="button"
             onClick={() => handleSave(j.id, 'status', 'PENDING')}

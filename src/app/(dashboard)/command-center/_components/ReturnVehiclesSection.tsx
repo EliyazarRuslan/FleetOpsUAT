@@ -3,8 +3,7 @@
 import { Fragment, useState } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { todaySg, sgDateString } from '@/lib/sgTime';
-import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
-import type { DetailingJob, ReturnedJob, SendTarget } from '../_lib/types';
+import type { ReturnedJob, SendTarget } from '../_lib/types';
 import { SLOT_META } from '../_lib/constants';
 import {
   isReturnVehicleScope,
@@ -13,6 +12,7 @@ import {
   type WorkshopScopePair,
 } from '../_lib/workshopScopes';
 import JobDetailExpanded from './JobDetailExpanded';
+import WideTableScroller from './WideTableScroller';
 
 interface Props {
   jobs: ReturnedJob[];
@@ -22,9 +22,6 @@ interface Props {
   expandedId: string | null;
   setExpandedId: (id: string | null) => void;
   setSendTarget: (t: SendTarget | null) => void;
-  setConfirmRevoke: (
-    s: { job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null,
-  ) => void;
   /** Bump to force the panel open (Ready To Return KPI card click). */
   openSignal?: number;
 }
@@ -81,8 +78,8 @@ function Dot({ on, onLabel, offLabel, onTone }: { on: boolean; onLabel: string; 
 
 /**
  * Ready To Return Vehicles — jobs flagged READY_RETURN (Ready to Return
- * button on a workshop row) plus the day's COMPLETED returns (Return Vehicle
- * button). Mirrors the Wait List band styling: dark collapsible header +
+ * button on a workshop row) plus the day's COMPLETED returns. Mirrors the
+ * Wait List band styling: dark collapsible header +
  * count badge. Rows expand into the same full job-detail panel as slot rows.
  */
 export default function ReturnVehiclesSection({
@@ -92,7 +89,6 @@ export default function ReturnVehiclesSection({
   expandedId,
   setExpandedId,
   setSendTarget,
-  setConfirmRevoke,
   openSignal = 0,
 }: Props) {
   const [collapsed, setCollapsed] = useState(false);
@@ -103,10 +99,6 @@ export default function ReturnVehiclesSection({
     setSeenOpenSignal(openSignal);
     if (collapsed) setCollapsed(false);
   }
-  const [dispatchTarget, setDispatchTarget] = useState<{
-    jobId: string;
-    vehicleNumber: string | null;
-  } | null>(null);
 
   return (
     <div>
@@ -126,157 +118,150 @@ export default function ReturnVehiclesSection({
         <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs font-bold tabular-nums">{jobs.length}</span>
       </button>
 
-      {!collapsed && (
-        <div id="return-vehicles-panel" className="border border-t-0 border-neutral-200 rounded-b-xl overflow-x-auto bg-white">
-          {jobs.length === 0 ? (
-            <div className="px-4 py-6 text-center text-sm italic text-neutral-400">
-              Nothing here yet. Press Ready to Return on a workshop row (or Return Vehicle on a job) and the vehicle appears here.
-            </div>
-          ) : (
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="bg-neutral-50/80">
-                  <th className="label-th w-32 p-3 text-left">Vehicle</th>
-                  <th className="label-th p-3 text-left">Company</th>
-                  <th className="label-th hidden p-3 text-left lg:table-cell">Workshop</th>
-                  <th className="label-th hidden p-3 text-left lg:table-cell">Job Scope</th>
-                  <th className="label-th hidden p-3 text-left lg:table-cell">CCR/SRT</th>
-                  <th className="label-th w-20 p-3 text-left">Slot</th>
-                  <th className="label-th w-28 p-3 text-left">Status</th>
-                  <th className="label-th hidden w-28 p-3 text-left lg:table-cell">By</th>
-                  <th className="label-th w-20 p-3 text-left">Time</th>
-                  <th className="label-th w-24 p-3 text-right"><span className="sr-only">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100">
-                {jobs.map((j) => {
-                  const isExpanded = expandedId === j.id;
-                  const slotKey = j.timeSlot || '0930';
-                  const slotLabel = SLOT_META.find((m) => m.key === slotKey)?.label ?? slotKey;
-                  // Optimistic cache may hold workshopScopes as a JSON string.
-                  const pairs = normalizeWorkshopScopes(j.workshopScopes);
-                  return (
-                    <Fragment key={j.id}>
-                      <tr
-                        className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`}
-                        onClick={() => setExpandedId(isExpanded ? null : j.id)}
-                      >
-                        <td className="px-3 py-2.5">
-                          <span className="flex items-center gap-1.5">
-                            <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                            <span className="min-w-0 leading-tight">
-                              <span className="block text-sm font-semibold text-charcoal">{j.vehicleNumber || '—'}</span>
-                              {j.vehicleModel && <span className="block max-w-[120px] truncate text-xs text-neutral-400">{j.vehicleModel}</span>}
-                              {(() => {
-                                const day = rtrDayNumber(j.readyReturnAt);
-                                if (day == null) return null;
-                                // Red from Day 4 — pending return >3 days (mirrors the RTR_AGED SLA rule).
-                                const tone = day >= 4 ? 'bg-red-100 text-red-800' : 'bg-neutral-100 text-neutral-600';
-                                return (
-                                  <span
-                                    className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${tone}`}
-                                    title={`Ready to Return since ${new Date(j.readyReturnAt!).toLocaleDateString('en-SG', { timeZone: 'Asia/Singapore' })} — removed from this list after 60 days`}
-                                  >
-                                    Day {day}
-                                  </span>
-                                );
-                              })()}
-                            </span>
-                          </span>
-                        </td>
-                        <td className="max-w-[180px] truncate px-3 py-2.5 text-neutral-600" title={j.company ?? ''}>{j.company || '—'}</td>
-                        <td className="hidden max-w-[140px] px-3 py-2.5 text-neutral-600 lg:table-cell">
-                          {pairs.length === 0 ? (j.sendToWorkshop || '—') : (
-                            <div className="space-y-0.5">
-                              {pairs.map((p, pi) => (
-                                <div key={pi} className="truncate leading-tight">{p.workshop || '—'}</div> // react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array
-                              ))}
-                            </div>
-                          )}
-                        </td>
-                        <td className="hidden max-w-[220px] whitespace-normal break-words px-3 py-2.5 text-neutral-600 lg:table-cell">
-                          {pairs.length === 0 ? (j.jobScope || '—') : (
-                            <div className="space-y-0.5">
-                              {pairs.map((p, pi) => (
-                                <div key={pi} className="leading-tight">{p.scope || '—'}</div> // react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array
-                              ))}
-                            </div>
-                          )}
-                        </td>
-                        {/* CCR/SRT — line-aligned with the Workshop/Job Scope columns */}
-                        <td className="hidden max-w-[160px] px-3 py-2.5 lg:table-cell">
-                          {pairs.length === 0 ? <span className="text-neutral-300">—</span> : (
-                            <div className="space-y-0.5">
-                              {pairs.map((p, pi) => (
-                                <div key={pi} className="flex items-center gap-1.5 truncate leading-tight" title={p.ccr?.trim() || undefined}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array */}
-                                  {/* Collect-back leg only: how far the CCR has got on the return visit. */}
-                                  {isReturnVehicleScope(p.scope) && <VisitDots pair={p} />}
-                                  {p.ccr?.trim() ? (
-                                    <span className="truncate text-[10px] font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
-                                  ) : (
-                                    <span className="text-neutral-300">—</span>
-                                  )}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-2.5 font-mono text-neutral-500">{j.timeSlot || '—'}</td>
-                        <td className="px-3 py-2.5">
-                          <StatusBadge tone={j.status === 'COMPLETED' ? 'success' : 'warning'} size="sm">
-                            {j.status === 'COMPLETED' ? 'Completed' : 'Ready to Return'}
-                          </StatusBadge>
-                        </td>
-                        <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell">{j.completedBy || '—'}</td>
-                        <td className="px-3 py-2.5 tabular-nums text-neutral-500">{fmtTime(j.completedAt)}</td>
-                        <td className="px-3 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            onClick={() => handleSave(j.id, 'status', 'PENDING')}
-                            className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50"
-                            title="Reopen — job goes back to its slot"
-                            aria-label={`Reopen job ${j.vehicleNumber ?? ''}`}
-                          >
-                            Reopen
-                          </button>
-                        </td>
-                      </tr>
-
-                      {/* ── Expanded detail row — same panel as slot rows ── */}
-                      {isExpanded && (
-                        <tr>
-                          <td colSpan={10} className="p-0" onClick={(e) => e.stopPropagation()}>
-                            <JobDetailExpanded
-                              job={j}
-                              date={date}
-                              slotKey={slotKey}
-                              slotLabel={slotLabel}
-                              handleSave={handleSave}
-                              setSendTarget={setSendTarget}
-                              setConfirmRevoke={setConfirmRevoke}
-                              onDispatch={setDispatchTarget}
-                            />
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
+      {/* Empty lane keeps the plain panel — no table means nothing to pan, so
+          the scroll shell would only add a dangling bar under the message. */}
+      {!collapsed && jobs.length === 0 && (
+        <div id="return-vehicles-panel" className="rounded-b-xl border border-t-0 border-neutral-200 bg-white px-4 py-6 text-center text-sm italic text-neutral-400">
+          Nothing here yet. Press Ready to Return on a workshop row and the vehicle appears here.
         </div>
       )}
 
-      {dispatchTarget && (
-        <DispatchToMobileModal
-          caseId={dispatchTarget.jobId}
-          dispatchPath={`/api/detailing/${dispatchTarget.jobId}/dispatch`}
-          vehicleNumber={dispatchTarget.vehicleNumber}
-          title="Dispatch Detailing Job"
-          invalidateKeys={[['command-center'], ['detailing']]}
-          onClose={() => setDispatchTarget(null)}
-        />
+      {!collapsed && jobs.length > 0 && (
+        <WideTableScroller
+          id="return-vehicles-panel"
+          className="border border-t-0 border-neutral-200 rounded-b-xl bg-white"
+          label="ready to return vehicles"
+        >
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-neutral-50/80">
+                <th className="label-th w-32 p-3 text-left">Vehicle</th>
+                <th className="label-th p-3 text-left">Company</th>
+                <th className="label-th hidden p-3 text-left lg:table-cell">Workshop</th>
+                <th className="label-th hidden p-3 text-left lg:table-cell">Job Scope</th>
+                <th className="label-th hidden p-3 text-left lg:table-cell">CCR/SRT</th>
+                <th className="label-th w-20 p-3 text-left">Slot</th>
+                <th className="label-th w-28 p-3 text-left">Status</th>
+                <th className="label-th hidden w-28 p-3 text-left lg:table-cell">By</th>
+                <th className="label-th w-20 p-3 text-left">Time</th>
+                <th className="label-th w-24 p-3 text-right"><span className="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-neutral-100">
+              {jobs.map((j) => {
+                const isExpanded = expandedId === j.id;
+                const slotKey = j.timeSlot || '0930';
+                const slotLabel = SLOT_META.find((m) => m.key === slotKey)?.label ?? slotKey;
+                // Optimistic cache may hold workshopScopes as a JSON string.
+                const pairs = normalizeWorkshopScopes(j.workshopScopes);
+                return (
+                  <Fragment key={j.id}>
+                    <tr
+                      className={`cursor-pointer transition-colors ${isExpanded ? 'bg-amber-50/40' : 'hover:bg-neutral-50/50'}`}
+                      onClick={() => setExpandedId(isExpanded ? null : j.id)}
+                    >
+                      <td className="px-3 py-2.5">
+                        <span className="flex items-center gap-1.5">
+                          <svg className={`size-3 text-neutral-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
+                          <span className="min-w-0 leading-tight">
+                            <span className="block text-sm font-semibold text-charcoal">{j.vehicleNumber || '—'}</span>
+                            {j.vehicleModel && <span className="block max-w-[120px] truncate text-xs text-neutral-400">{j.vehicleModel}</span>}
+                            {(() => {
+                              const day = rtrDayNumber(j.readyReturnAt);
+                              if (day == null) return null;
+                              // Red from Day 4 — pending return >3 days (mirrors the RTR_AGED SLA rule).
+                              const tone = day >= 4 ? 'bg-red-100 text-red-800' : 'bg-neutral-100 text-neutral-600';
+                              return (
+                                <span
+                                  className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${tone}`}
+                                  title={`Ready to Return since ${new Date(j.readyReturnAt!).toLocaleDateString('en-SG', { timeZone: 'Asia/Singapore' })} — removed from this list after 60 days`}
+                                >
+                                  Day {day}
+                                </span>
+                              );
+                            })()}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="max-w-[180px] truncate px-3 py-2.5 text-neutral-600" title={j.company ?? ''}>{j.company || '—'}</td>
+                      <td className="hidden max-w-[140px] px-3 py-2.5 text-neutral-600 lg:table-cell">
+                        {pairs.length === 0 ? (j.sendToWorkshop || '—') : (
+                          <div className="space-y-0.5">
+                            {pairs.map((p, pi) => (
+                              <div key={pi} className="truncate leading-tight">{p.workshop || '—'}</div> // react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className="hidden max-w-[220px] whitespace-normal break-words px-3 py-2.5 text-neutral-600 lg:table-cell">
+                        {pairs.length === 0 ? (j.jobScope || '—') : (
+                          <div className="space-y-0.5">
+                            {pairs.map((p, pi) => (
+                              <div key={pi} className="leading-tight">{p.scope || '—'}</div> // react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      {/* CCR/SRT — line-aligned with the Workshop/Job Scope columns */}
+                      <td className="hidden max-w-[160px] px-3 py-2.5 lg:table-cell">
+                        {pairs.length === 0 ? <span className="text-neutral-300">—</span> : (
+                          <div className="space-y-0.5">
+                            {pairs.map((p, pi) => (
+                              <div key={pi} className="flex items-center gap-1.5 truncate leading-tight" title={p.ccr?.trim() || undefined}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- read-only positional summary of the pairs array */}
+                                {/* Collect-back leg only: how far the CCR has got on the return visit. */}
+                                {isReturnVehicleScope(p.scope) && <VisitDots pair={p} />}
+                                {p.ccr?.trim() ? (
+                                  <span className="truncate text-[10px] font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
+                                ) : (
+                                  <span className="text-neutral-300">—</span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-neutral-500">{j.timeSlot || '—'}</td>
+                      <td className="px-3 py-2.5">
+                        <StatusBadge tone={j.status === 'COMPLETED' ? 'success' : 'warning'} size="sm">
+                          {j.status === 'COMPLETED' ? 'Completed' : 'Ready to Return'}
+                        </StatusBadge>
+                      </td>
+                      <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell">{j.completedBy || '—'}</td>
+                      <td className="px-3 py-2.5 tabular-nums text-neutral-500">{fmtTime(j.completedAt)}</td>
+                      <td className="px-3 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => handleSave(j.id, 'status', 'PENDING')}
+                          className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50"
+                          title="Reopen — job goes back to its slot"
+                          aria-label={`Reopen job ${j.vehicleNumber ?? ''}`}
+                        >
+                          Reopen
+                        </button>
+                      </td>
+                    </tr>
+
+                    {/* ── Expanded detail row — same panel as slot rows ── */}
+                    {isExpanded && (
+                      <tr>
+                        <td colSpan={10} className="p-0" onClick={(e) => e.stopPropagation()}>
+                          <JobDetailExpanded
+                            job={j}
+                            date={date}
+                            slotKey={slotKey}
+                            slotLabel={slotLabel}
+                            handleSave={handleSave}
+                            setSendTarget={setSendTarget}
+                          />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </WideTableScroller>
       )}
     </div>
   );

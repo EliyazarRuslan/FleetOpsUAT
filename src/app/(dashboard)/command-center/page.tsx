@@ -18,11 +18,10 @@ import SlaBreachBanner from '@/components/dashboard/SlaBreachBanner';
 import PromoteModal from '@/components/command-center/PromoteModal';
 import JobExpandModal, { type JobExpandData } from '@/components/command-center/JobExpandModal';
 import SendToRunnerModal from '@/components/command-center/SendToRunnerModal';
-import RunnerRevokeModal from '@/components/command-center/RunnerRevokeModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ExportButton from '@/components/ui/ExportButton';
 
-import type { CancelledJob, DetailingJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
+import type { CancelledJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
 import { isPlannerView } from './_lib/types';
 import { EXTRA_BACKLOG_SLOT_META, SLOT_META, TIMED_SLOT_META } from './_lib/constants';
 import { useSlotCapacities } from './_lib/useSlotCapacities';
@@ -34,7 +33,6 @@ import KanbanView from './_components/KanbanView';
 import CalendarView from './_components/CalendarView';
 import ReturnVehiclesSection from './_components/ReturnVehiclesSection';
 import JobDetailExpanded from './_components/JobDetailExpanded';
-import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
 import GlobalSearchResults from './_components/GlobalSearchResults';
 import CreateJobModal from './_components/CreateJobModal';
 import BreakdownJobsSection from './_components/BreakdownJobsSection';
@@ -87,8 +85,6 @@ function CommandCenterPageInner() {
   // TODO: refactor to useReducer (17 useState — large dashboard with mixed modal/view/filter/dnd concerns)
   const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
   const [sendTarget, setSendTarget] = useState<SendTarget | null>(null);
-  const [confirmRevoke, setConfirmRevoke] = useState<{ job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null>(null);
-  const [revoking, setRevoking] = useState(false);
   const [expandedKanbanJob, setExpandedKanbanJob] = useState<JobExpandData | null>(null);
   // Saved view lives in localStorage, read via useSyncExternalStore so the
   // server (and first client render) always shows 'table' — no hydration
@@ -117,13 +113,6 @@ function CommandCenterPageInner() {
   // whose request is in flight.
   const [reopenTarget, setReopenTarget] = useState<CancelledJob | null>(null);
   const [reopeningId, setReopeningId] = useState<string | null>(null);
-  // Dispatch modal for a job expanded from the backlog rail. The slot panels
-  // and the Ready To Return section each own their own; the rail's panel is
-  // rendered from here, so its modal lives here too.
-  const [railDispatchTarget, setRailDispatchTarget] = useState<{
-    jobId: string;
-    vehicleNumber: string | null;
-  } | null>(null);
 
   const queryParams = new URLSearchParams({
     date,
@@ -487,7 +476,6 @@ function CommandCenterPageInner() {
           needsYouFilter={needsYouFilter}
           handleSave={handleSave}
           setSendTarget={setSendTarget}
-          setConfirmRevoke={setConfirmRevoke}
           invalidateDetailing={invalidateDetailing}
         />
       ))}
@@ -502,7 +490,6 @@ function CommandCenterPageInner() {
             expandedId={expandedId}
             setExpandedId={setExpandedId}
             setSendTarget={setSendTarget}
-            setConfirmRevoke={setConfirmRevoke}
             openSignal={readyReturnOpenSignal}
           />
         </div>
@@ -533,8 +520,6 @@ function CommandCenterPageInner() {
                 slotLabel={SLOT_META.find((m) => m.key === hit.key)?.label ?? hit.key}
                 handleSave={handleSave}
                 setSendTarget={setSendTarget}
-                setConfirmRevoke={setConfirmRevoke}
-                onDispatch={setRailDispatchTarget}
               />
             );
           }}
@@ -602,17 +587,6 @@ function CommandCenterPageInner() {
               });
             }
           }}
-        />
-      )}
-
-      {railDispatchTarget && (
-        <DispatchToMobileModal
-          caseId={railDispatchTarget.jobId}
-          dispatchPath={`/api/detailing/${railDispatchTarget.jobId}/dispatch`}
-          vehicleNumber={railDispatchTarget.vehicleNumber}
-          title="Dispatch Detailing Job"
-          invalidateKeys={[['command-center'], ['detailing']]}
-          onClose={() => setRailDispatchTarget(null)}
         />
       )}
 
@@ -735,41 +709,6 @@ function CommandCenterPageInner() {
           />
         );
       })()}
-
-      <RunnerRevokeModal
-        state={confirmRevoke}
-        revoking={revoking}
-        onClose={() => setConfirmRevoke(null)}
-        onConfirm={async () => {
-          if (!confirmRevoke) return;
-          const { job: rj, timeSlot: rts, mode } = confirmRevoke;
-          setRevoking(true);
-          try {
-            const res = await fetch('/api/runner/revoke', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ jobId: rj.id, mode }),
-            });
-            if (!res.ok) {
-              const errJson = await res.json().catch(() => ({}));
-              throw new Error((errJson as { error?: string }).error || 'Revoke failed');
-            }
-            const json = await res.json().catch(() => ({}));
-            if (!res.ok || !json.success) throw new Error(json.error || 'Revoke failed');
-            await queryClient.invalidateQueries({ queryKey: ['runner-tokens', rj.id] });
-            await queryClient.invalidateQueries({ queryKey: ['detailing'] });
-            setConfirmRevoke(null);
-            if (mode === 'REASSIGN') {
-              setSendTarget({ job: rj, timeSlot: rts });
-            }
-          } catch (err) {
-            console.error('[revoke]', err);
-            alert(err instanceof Error ? err.message : 'Revoke failed');
-          } finally {
-            setRevoking(false);
-          }
-        }}
-      />
 
       {/* ── BREAKDOWN JOBS SECTION ── */}
       {view === 'table' && (

@@ -27,6 +27,7 @@ import SlotCapacityControl from './SlotCapacityControl';
 import TimeCell from '@/components/command-center/TimeCell';
 import WorkshopScopeEditor from './WorkshopScopeEditor';
 import JobDetailExpanded from './JobDetailExpanded';
+import WideTableScroller from './WideTableScroller';
 import PicCell from './PicCell';
 import FieldRow from './FieldRow';
 import NewJobForm from './NewJobForm';
@@ -35,7 +36,6 @@ import ChainChip from '@/components/replacements/ChainChip';
 import { useChainSummaries } from '@/hooks/useChainSummaries';
 import EditJobModal from './EditJobModal';
 import RemoveReplacementButton from './RemoveReplacementButton';
-import DispatchToMobileModal from '@/components/recoveries/DispatchToMobileModal';
 
 interface SlotMeta { key: string; label: string; maxSlots?: number }
 
@@ -62,9 +62,6 @@ interface SlotTablePanelProps {
   needsYouFilter: NeedsYouCategory | null;
   handleSave: (id: string, key: string, value: string) => void;
   setSendTarget: (t: SendTarget | null) => void;
-  setConfirmRevoke: (
-    s: { job: DetailingJob; timeSlot: string; mode: 'REASSIGN' | 'CANCEL' } | null,
-  ) => void;
   invalidateDetailing: () => void;
 }
 
@@ -95,7 +92,6 @@ export default function SlotTablePanel({
   needsYouFilter,
   handleSave,
   setSendTarget,
-  setConfirmRevoke,
   invalidateDetailing,
 }: SlotTablePanelProps) {
   // Field-level edit grants — null while loading = don't grey (server enforces).
@@ -105,10 +101,6 @@ export default function SlotTablePanel({
   const getFresh = useFreshRegistry();
   const [assignTarget, setAssignTarget] = useState<{ vehicle: string; jobId: string } | null>(null);
   const [editJob, setEditJob] = useState<DetailingJob | null>(null);
-  const [dispatchTarget, setDispatchTarget] = useState<{
-    jobId: string;
-    vehicleNumber: string | null;
-  } | null>(null);
   // Per-panel column sort; null = the board's own slot_order.
   const [sort, setSort] = useState<SortState | null>(null);
   const onSort = (column: SortColumn) => setSort((current) => nextSort(current, column));
@@ -167,7 +159,10 @@ export default function SlotTablePanel({
               <button type="button" onClick={() => setAddingSlot(sm.key)} className="ml-2 not-italic text-charcoal font-semibold hover:underline">+ Add</button>
             </div>
           ) : (
-            <div className="border border-t-0 border-neutral-200 rounded-b-xl overflow-x-auto bg-white">
+            <WideTableScroller
+              className="border border-t-0 border-neutral-200 rounded-b-xl bg-white"
+              label={`${sm.label} jobs`}
+            >
               {/* ── Mobile card view ── */}
               <div className="md:hidden divide-y divide-neutral-100">
                 {/* Mobile add job button */}
@@ -423,9 +418,7 @@ export default function SlotTablePanel({
                     <SortableTh column="remarks" label="Remarks" sort={sort} onSort={onSort} className="hidden xl:table-cell" />
                     <SortableTh column="vehReplRemarks" label="Veh Repl Remarks" sort={sort} onSort={onSort} className="hidden xl:table-cell" />
                     <SortableTh column="status" label="Status" sort={sort} onSort={onSort} className="w-24" />
-                    <th className="label-th w-8 p-3 text-right">
-                      <button type="button" onClick={() => setAddingSlot(addingSlot === sm.key ? null : sm.key)} className="rounded bg-charcoal px-1.5 py-0.5 text-xs font-bold text-white hover:bg-neutral-700" title="Add job" aria-label={`Add job to ${sm.label}`}>+</button>
-                    </th>
+                    <th className="label-th w-8 p-3 text-right"><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
@@ -678,8 +671,6 @@ export default function SlotTablePanel({
                                 slotLabel={sm.label}
                                 handleSave={handleSave}
                                 setSendTarget={setSendTarget}
-                                setConfirmRevoke={setConfirmRevoke}
-                                onDispatch={setDispatchTarget}
                               />
                             </td>
                           </tr>
@@ -719,7 +710,7 @@ export default function SlotTablePanel({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </WideTableScroller>
           )}
         </div>
       )}
@@ -738,17 +729,6 @@ export default function SlotTablePanel({
           job={editJob}
           onClose={() => setEditJob(null)}
           onSaved={invalidateDetailing}
-        />
-      )}
-
-      {dispatchTarget && (
-        <DispatchToMobileModal
-          caseId={dispatchTarget.jobId}
-          dispatchPath={`/api/detailing/${dispatchTarget.jobId}/dispatch`}
-          vehicleNumber={dispatchTarget.vehicleNumber}
-          title="Dispatch Detailing Job"
-          invalidateKeys={[['command-center'], ['detailing']]}
-          onClose={() => setDispatchTarget(null)}
         />
       )}
     </div>
