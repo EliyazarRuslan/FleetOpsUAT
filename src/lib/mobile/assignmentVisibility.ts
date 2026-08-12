@@ -1,4 +1,4 @@
-import type { AssignmentCard } from '@/lib/mobile/types';
+import type { AssignmentCard, MobileWorkshopPair } from '@/lib/mobile/types';
 
 /**
  * Recovery-lane jobs (planner BREAKDOWN slot) surface on the Recovery tab —
@@ -8,4 +8,37 @@ import type { AssignmentCard } from '@/lib/mobile/types';
  */
 export function showsOnAssignmentsTab(a: AssignmentCard): boolean {
   return !(a.type === 'DETAILING' && a.timeSlot === 'BREAKDOWN');
+}
+
+/**
+ * A dispatch row grants a CCR ACCESS to a job, but an open job belongs in
+ * their Active queue only while they are still involved in it:
+ *
+ *   - a workshop pair is theirs (`mine`), or
+ *   - no pair is attributed to anyone yet — the dispatch itself is then the
+ *     assignment, or
+ *   - pick-up-by / attended-by names them.
+ *
+ * When every attributed pair belongs to OTHER CCRs and neither name field is
+ * the caller's, their dispatch is stale — the planner reassigned the work —
+ * and the job must leave their queue even though the dispatch row is still
+ * DISPATCHED (reassignment flows didn't always cancel the old row).
+ */
+export function isStillInvolved(
+  job: {
+    workshopPairs: Pick<MobileWorkshopPair, 'ccr' | 'mine'>[];
+    pickUpBy: string | null;
+    attendedBy: string | null;
+  },
+  callerName: string | null,
+): boolean {
+  if (job.workshopPairs.some((p) => p.mine)) return true;
+
+  const anyAttributed = job.workshopPairs.some((p) => (p.ccr ?? '').trim() !== '');
+  if (!anyAttributed) return true;
+
+  const me = (callerName ?? '').trim().toLowerCase();
+  if (me === '') return false;
+  const named = (v: string | null) => (v ?? '').trim().toLowerCase();
+  return named(job.pickUpBy) === me || named(job.attendedBy) === me;
 }

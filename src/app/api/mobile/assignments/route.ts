@@ -10,6 +10,7 @@ import {
   normalizeWorkshopScopes,
   withPairSeqs,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { isStillInvolved } from '@/lib/mobile/assignmentVisibility';
 import type { MobileWorkshopPair } from '@/lib/mobile/types';
 
 /**
@@ -676,6 +677,11 @@ export async function GET(request: NextRequest) {
       // done, so the job leaves their active queue (it stays open on the
       // planner until all pairs complete and the report is submitted).
       if (card.assignedPairSeq != null && card.assignedScopeCompleted) continue;
+      // Stale dispatch: the planner reassigned every attributed pair to other
+      // CCRs and neither pick-up-by nor attended-by names this caller — their
+      // DISPATCHED row still grants access, but the job is no longer theirs.
+      // Admins keep the full view.
+      if (!isAdmin && !isStillInvolved(card, mobileUser.fullName)) continue;
       out.push(card);
     }
 

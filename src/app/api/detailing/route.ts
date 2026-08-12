@@ -386,6 +386,11 @@ function parseFailures(rec: Record<string, unknown>): WorkshopFailureJson[] {
   return out;
 }
 
+/** Normalised (trimmed, lowercased) CCR e-mail of a pair; '' when unset. */
+function pairEmail(p: WorkshopScopePairJson): string {
+  return (p.ccrEmail ?? '').trim().toLowerCase();
+}
+
 function parseWorkshopScopes(raw: unknown): WorkshopScopePairJson[] | null {
   if (raw == null || raw === '') return [];
   let parsed: unknown;
@@ -561,6 +566,7 @@ export async function PATCH(request: NextRequest) {
     // Workshop + Job Scope pairs: validate JSON and mirror into the legacy
     // single-value columns (first workshop; scopes joined) so the table
     // summary column, exports, and older consumers keep working.
+    let removedCcrEmails: string[] = [];
     if ('workshopScopes' in fields) {
       const pairs = parseWorkshopScopes(fields.workshopScopes);
       if (pairs === null) {
@@ -576,6 +582,18 @@ export async function PATCH(request: NextRequest) {
           FROM fc_detailing_jobs WHERE id = @gid
         `);
       const gateRow = gateRes.recordset[0];
+      // CCR e-mails that vanish in this rewrite — a reassignment moved their
+      // pair(s) to someone else. Their still-open dispatch rows are cancelled
+      // after the UPDATE below, or the job lingers in the old CCR's queue.
+      const newPairEmails = new Set(
+        pairs.flatMap((p) => (pairEmail(p) ? [pairEmail(p)] : [])),
+      );
+      removedCcrEmails = [...new Set(
+        (parseWorkshopScopes(gateRow?.workshop_scopes ?? null) ?? []).flatMap((p) => {
+          const e = pairEmail(p);
+          return e !== '' && !newPairEmails.has(e) ? [e] : [];
+        }),
+      )];
       if (gateRow && addsCcrAssignment(parseWorkshopScopes(gateRow.workshop_scopes) ?? [], pairs)) {
         // This PATCH may be setting the plate in the same call — honour it.
         const plate = 'replacementVehicle' in fields
@@ -670,6 +688,37 @@ export async function PATCH(request: NextRequest) {
     }
 
     await req.query(`UPDATE fc_detailing_jobs SET ${setClauses.join(', ')} WHERE id = @id`);
+
+    // Reassignment reconciliation: CCRs whose pairs left this job lose their
+    // open dispatch, unless pick-up-by / attended-by still names them (they
+    // remain involved). Best-effort — a failure here must not fail the PATCH.
+    if (removedCcrEmails.length > 0) {
+      try {
+        const cancelReq = pool.request();
+        cancelReq.input('cid', sql.VarChar(100), id);
+        const emailParams = removedCcrEmails.map((e, i) => {
+          cancelReq.input(`ce${i}`, sql.VarChar(255), e);
+          return `@ce${i}`;
+        });
+        await cancelReq.query(`
+          UPDATE d
+          SET d.status = 'CANCELLED', d.cancelled_at = GETDATE(), d.updated_at = GETDATE()
+          FROM fc_mobile_dispatches d
+          JOIN mobile_users u ON u.id = d.mobile_user_id
+          JOIN fc_detailing_jobs j ON j.id = d.case_id
+          WHERE d.case_type = 'DETAILING'
+            AND d.case_id = @cid
+            AND d.status IN ('DISPATCHED', 'ACK')
+            AND LOWER(u.email) IN (${emailParams.join(', ')})
+            AND NOT (
+              LOWER(ISNULL(u.full_name, '')) <> ''
+              AND LOWER(ISNULL(u.full_name, '')) IN (LOWER(ISNULL(j.pick_up_by, '')), LOWER(ISNULL(j.attended_by, '')))
+            )
+        `);
+      } catch (cancelErr) {
+        console.error('[detailing PATCH] stale-dispatch reconciliation failed:', cancelErr);
+      }
+    }
 
     if (preMove) {
       const toDate = 'jobDate' in fields ? String(fields.jobDate) : preMove.date;

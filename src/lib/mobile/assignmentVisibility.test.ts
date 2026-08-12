@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { showsOnAssignmentsTab } from './assignmentVisibility';
-import type { AssignmentCard } from '@/lib/mobile/types';
+import { showsOnAssignmentsTab, isStillInvolved } from './assignmentVisibility';
+import type { AssignmentCard, MobileWorkshopPair } from '@/lib/mobile/types';
 
 const card = (over: Partial<AssignmentCard>): AssignmentCard =>
   ({ type: 'DETAILING', id: 'x', timeSlot: null, ...over }) as AssignmentCard;
@@ -19,5 +19,94 @@ describe('showsOnAssignmentsTab', () => {
     expect(
       showsOnAssignmentsTab(card({ type: 'BREAKDOWN', timeSlot: 'BREAKDOWN' } as Partial<AssignmentCard>)),
     ).toBe(true);
+  });
+});
+
+const pair = (over: Partial<MobileWorkshopPair>): MobileWorkshopPair => ({
+  workshop: 'W',
+  scope: 'S',
+  ccr: null,
+  completed: false,
+  unsuccessful: false,
+  mine: false,
+  started: false,
+  collected: false,
+  returned: false,
+  delivered: false,
+  photos: [],
+  ...over,
+});
+
+describe('isStillInvolved', () => {
+  const job = (over: {
+    workshopPairs?: MobileWorkshopPair[];
+    pickUpBy?: string | null;
+    attendedBy?: string | null;
+  }) => ({
+    workshopPairs: over.workshopPairs ?? [],
+    pickUpBy: over.pickUpBy ?? null,
+    attendedBy: over.attendedBy ?? null,
+  });
+
+  it('keeps a job with no workshop pairs — the dispatch IS the assignment', () => {
+    expect(isStillInvolved(job({}), 'Effendy Mohd Mohtar')).toBe(true);
+  });
+
+  it('keeps a job whose pairs are all unattributed', () => {
+    expect(
+      isStillInvolved(job({ workshopPairs: [pair({}), pair({})] }), 'Effendy Mohd Mohtar'),
+    ).toBe(true);
+  });
+
+  it('keeps a job where one of the pairs is mine', () => {
+    expect(
+      isStillInvolved(
+        job({ workshopPairs: [pair({ ccr: 'Someone Else' }), pair({ mine: true })] }),
+        'Effendy Mohd Mohtar',
+      ),
+    ).toBe(true);
+  });
+
+  it('hides a job whose pairs all belong to other CCRs (stale dispatch)', () => {
+    // The reported bug: Effendy holds a DISPATCHED row but the planner has
+    // every attributed pair on other CCRs and pick-up-by names someone else.
+    expect(
+      isStillInvolved(
+        job({
+          workshopPairs: [
+            pair({ ccr: null }),
+            pair({ ccr: 'Mohammad Ali Roslan' }),
+            pair({ ccr: null }),
+          ],
+          pickUpBy: 'Mohd Eliyazar',
+          attendedBy: 'Mohd Eliyazar',
+        }),
+        'Effendy Mohd Mohtar',
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps a job whose pick-up-by names the caller even without a pair', () => {
+    expect(
+      isStillInvolved(
+        job({ workshopPairs: [pair({ ccr: 'Someone Else' })], pickUpBy: 'effendy mohd mohtar' }),
+        'Effendy Mohd Mohtar',
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps a job the caller already attended', () => {
+    expect(
+      isStillInvolved(
+        job({ workshopPairs: [pair({ ccr: 'Someone Else' })], attendedBy: 'Effendy Mohd Mohtar' }),
+        'Effendy Mohd Mohtar',
+      ),
+    ).toBe(true);
+  });
+
+  it('hides an other-CCR job even when the caller name is empty', () => {
+    expect(
+      isStillInvolved(job({ workshopPairs: [pair({ ccr: 'Someone Else' })] }), null),
+    ).toBe(false);
   });
 });
