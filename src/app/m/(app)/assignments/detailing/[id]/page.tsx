@@ -18,9 +18,6 @@ import type { FormState, VehicleExpenseRow } from './_components/types';
 import VehicleExpensesSection from './_components/VehicleExpensesSection';
 import JobSection from './_components/JobSection';
 import VehicleSection from './_components/VehicleSection';
-import ReplacementActionsSection, {
-  type ReplacementCustodyState,
-} from './_components/ReplacementActionsSection';
 import CustomerSection from './_components/CustomerSection';
 import ScheduleSection from './_components/ScheduleSection';
 import ClaimAllowanceSection from './_components/ClaimAllowanceSection';
@@ -203,11 +200,6 @@ export default function DetailingFormPage() {
   const [anyPairOutstanding, setAnyPairOutstanding] = useState(false);
   const [reopenStatus, setReopenStatus] = useState<string | null>(null);
   const [reopening, setReopening] = useState(false);
-  // Custody of the replacement (loan) vehicle at prefill time — drives the
-  // initial button state and, alongside a non-empty replacement plate, whether
-  // the replacement-actions panel renders at all.
-  const [replacementCustody, setReplacementCustody] =
-    useState<ReplacementCustodyState>('NONE');
 
   // Per-CCR job number (e.g. CRSVC00037-01) when this CCR is assigned to a
   // specific workshop pair — display only, never written back.
@@ -271,6 +263,7 @@ export default function DetailingFormPage() {
   const closeRentalVisit =
     currentVisitIdx >= 0 && isCloseRentalScopePair(workshopPairs[currentVisitIdx]);
   const [delivering, setDelivering] = useState(false);
+  const [failing, setFailing] = useState(false);
 
   // The single lock: this CCR/SRT is finished here, so the form is read-only.
   // Two shapes, both reported by the assignment card — the whole job is
@@ -396,7 +389,6 @@ export default function DetailingFormPage() {
       setSavedPhotoUrls(card.photoUrls ?? []);
       setSavedChecklist(card.checklistPhotos ?? { ...EMPTY_CHECKLIST });
       setAttendedBy(card.attendedBy ?? null);
-      setReplacementCustody(card.replacementCustody ?? 'NONE');
       setHasAssignedScope(card.assignedPairSeq != null);
       setScopeCompleted(card.assignedScopeCompleted ?? false);
       setWorkshopPairs(card.workshopPairs ?? []);
@@ -732,6 +724,29 @@ export default function DetailingFormPage() {
       );
     } finally {
       setDelivering(false);
+    }
+  }
+
+  // Failed Job (Open Rental only): the handover could not happen — marks the
+  // visit FAILED (planner semantics: unsuccessful flag + permanent failure
+  // record, assignment freed), closes this CCR's dispatch and leaves the page.
+  async function handleFailedJob(reason: string) {
+    if (failing) return;
+    setSubmitError('');
+    setFailing(true);
+    try {
+      await mobileApi.post<{ failed: boolean }>(
+        `/api/mobile/assignments/${assignmentId}/failed`,
+        reason ? { reason } : {},
+      );
+      router.replace('/m/assignments');
+    } catch (err) {
+      setSubmitError(
+        err instanceof MobileApiError
+          ? err.message
+          : 'Failed to mark the job as failed. Please try again.',
+      );
+      setFailing(false);
     }
   }
 
@@ -1214,27 +1229,6 @@ export default function DetailingFormPage() {
             hideReplacement={replacementDecision === 'NONE'}
           />
 
-          {/* Replacement-vehicle custody actions — shown when a replacement is
-              assigned, or while one is still out with the driver (so Returned
-              HQ stays reachable even after a rejection clears the plate).
-              Deliberately gated on whole-job completion, NOT the form lock: a
-              CCR whose scope is done can still be holding the loan vehicle,
-              and the custody trail has to record the physical hand-off. */}
-          {(replacementDecision !== 'NONE' || replacementCustody === 'OUT') &&
-            (form.replacementVehicle.trim() !== '' || replacementCustody === 'OUT') && (
-            <ReplacementActionsSection
-              jobId={assignmentId}
-              vehicleNo={form.replacementVehicle}
-              state={replacementCustody}
-              onStateChange={setReplacementCustody}
-              completed={isCompleted}
-              onRejected={() => {
-                set('replacementVehicle', '');
-                set('replacementVehicleModel', '');
-              }}
-            />
-          )}
-
           <CustomerSection form={form} set={set} locked={fieldsLocked} />
 
           <ScheduleSection form={form} set={set} locked={fieldsLocked} />
@@ -1303,6 +1297,8 @@ export default function DetailingFormPage() {
         delivering={delivering}
         delivered={visitDelivered === true}
         onDelivered={handleDelivered}
+        failing={failing}
+        onFailed={handleFailedJob}
         showCollected={visitCollected != null}
         collecting={collecting}
         collected={visitCollected === true}

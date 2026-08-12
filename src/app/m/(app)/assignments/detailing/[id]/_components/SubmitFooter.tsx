@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import Button from '@/components/ui/Button';
 
 interface SubmitFooterProps {
@@ -63,6 +63,98 @@ interface SubmitFooterProps {
   delivering: boolean;
   delivered: boolean;
   onDelivered: () => void;
+  /** Failed Job — Open Rental escape hatch: the handover could not happen
+   *  (no-show, rejection at the door). Confirmed inline with an optional
+   *  reason; marks the visit FAILED and releases the CCR from the job. */
+  failing: boolean;
+  onFailed: (reason: string) => void;
+}
+
+/** Open Rental action set — Delivered plus the Failed Job escape hatch with
+ *  its inline confirm + reason (mirrors the planner's FAILED tick, which asks
+ *  for a reason before the flag lands). */
+function OpenRentalActions({
+  busy,
+  delivering,
+  delivered,
+  onDelivered,
+  failing,
+  onFailed,
+}: Pick<SubmitFooterProps, 'delivering' | 'delivered' | 'onDelivered' | 'failing' | 'onFailed'> & {
+  busy: boolean;
+}) {
+  const [confirmingFail, setConfirmingFail] = useState(false);
+  const [failReason, setFailReason] = useState('');
+  return (
+    <div className="flex flex-col gap-2">
+      <Button
+        type="button"
+        size="lg"
+        loading={delivering}
+        disabled={busy || delivered}
+        className="w-full font-semibold uppercase tracking-[0.06em]"
+        onClick={onDelivered}
+      >
+        {delivering ? 'Marking…' : delivered ? 'Delivered ✓' : 'Delivered'}
+      </Button>
+      {!delivered && !confirmingFail && (
+        <Button
+          type="button"
+          size="lg"
+          variant="danger"
+          disabled={busy}
+          className="w-full font-semibold uppercase tracking-[0.06em]"
+          onClick={() => setConfirmingFail(true)}
+        >
+          Failed Job
+        </Button>
+      )}
+      {!delivered && confirmingFail && (
+        <div className="chip-danger flex flex-col gap-2 rounded-lg px-3 py-3">
+          <p className="text-sm">
+            Mark this job as FAILED? You are released from the job and the
+            failure is logged permanently.
+          </p>
+          <label htmlFor="fail-reason" className="sr-only">
+            Reason the job failed
+          </label>
+          <input
+            id="fail-reason"
+            type="text"
+            value={failReason}
+            maxLength={400}
+            onChange={(e) => setFailReason(e.target.value)}
+            placeholder="Reason — e.g. customer not around"
+            disabled={failing}
+            className="min-h-[40px] w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-400 focus:border-[var(--color-primary)] focus:outline-none"
+          />
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="lg"
+              variant="secondary"
+              disabled={failing}
+              className="flex-1"
+              onClick={() => setConfirmingFail(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="lg"
+              variant="danger"
+              loading={failing}
+              disabled={busy}
+              className="flex-1"
+              onClick={() => onFailed(failReason.trim())}
+            >
+              Confirm Failed
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 // react-doctor-disable-next-line react-doctor/no-many-boolean-props -- the flags mirror mutually exclusive server-driven job states (completed / not-started / ready-return) plus per-action busy bits; the footer is the single sticky action bar and a variant split would re-thread the same props through a coordinator
@@ -103,8 +195,10 @@ export default function SubmitFooter({
   delivering,
   delivered,
   onDelivered,
+  failing,
+  onFailed,
 }: SubmitFooterProps) {
-  const busy = saving || submitting || scopeCompleting || starting || collecting || returning || delivering;
+  const busy = saving || submitting || scopeCompleting || starting || collecting || returning || delivering || failing;
   // Submit stays locked while any workshop pair is still open. The Ready To
   // Return branch below is the exception — it renders its own always-enabled
   // Submit, because the collect-back leg IS the last outstanding pair.
@@ -245,17 +339,16 @@ export default function SubmitFooter({
           </Button>
         </div>
       ) : openRental ? (
-        // Open Rental — delivering the vehicle IS the job. One action.
-        <Button
-          type="button"
-          size="lg"
-          loading={delivering}
-          disabled={busy || delivered}
-          className="w-full font-semibold uppercase tracking-[0.06em]"
-          onClick={onDelivered}
-        >
-          {delivering ? 'Marking…' : delivered ? 'Delivered ✓' : 'Delivered'}
-        </Button>
+        // Open Rental — delivering the vehicle IS the job, with Failed Job as
+        // the escape hatch when the handover can't happen.
+        <OpenRentalActions
+          busy={busy}
+          delivering={delivering}
+          delivered={delivered}
+          onDelivered={onDelivered}
+          failing={failing}
+          onFailed={onFailed}
+        />
       ) : closeRental ? (
         // Close Rental — receiving the vehicle back IS the job. One action.
         <Button
