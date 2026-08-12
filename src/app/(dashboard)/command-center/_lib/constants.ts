@@ -28,6 +28,7 @@ export const STATUS_OPTIONS = [
   { value: 'IN_PROGRESS', label: 'In Progress' },
   { value: 'WORKSHOP', label: 'Workshop' },
   { value: 'COMPLETED', label: 'Completed' },
+  { value: 'FAILED', label: 'Failed' },
 ];
 
 export const STATUS_LABEL: Record<string, string> = {
@@ -36,6 +37,7 @@ export const STATUS_LABEL: Record<string, string> = {
   WORKSHOP: 'Workshop',
   COMPLETED: 'Completed',
   CANCELLED: 'Cancelled',
+  FAILED: 'Failed',
 };
 
 type StatusTone = 'neutral' | 'warning' | 'success' | 'danger' | 'info';
@@ -47,6 +49,7 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   WORKSHOP: 'info',
   COMPLETED: 'success',
   CANCELLED: 'danger',
+  FAILED: 'danger',
 };
 
 /** Tone washes for status-tinted form controls — the same `--status-*` pairs

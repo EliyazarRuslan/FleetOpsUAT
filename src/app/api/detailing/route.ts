@@ -615,6 +615,25 @@ export async function PATCH(request: NextRequest) {
         }
       }
 
+      // FAILED auto-flip: every real pair flagged unsuccessful → the job as a
+      // whole is FAILED (the board badge says so at a glance and the mobile
+      // queue drops it). Unticking the last FAILED flag flips it back to
+      // IN_PROGRESS. An explicit status in the same PATCH always wins, and a
+      // terminal COMPLETED/CANCELLED is never overridden.
+      if (!('status' in fields)) {
+        const contentPairs = pairs.filter(
+          (p) => (p.workshop ?? '').trim() || (p.scope ?? '').trim(),
+        );
+        const allFailed =
+          contentPairs.length > 0 && contentPairs.every((p) => p.unsuccessful === true);
+        const jobStatus = String(gateRow?.status ?? '').toUpperCase();
+        if (allFailed && !['COMPLETED', 'CANCELLED', 'FAILED'].includes(jobStatus)) {
+          fields.status = 'FAILED';
+        } else if (!allFailed && jobStatus === 'FAILED') {
+          fields.status = 'IN_PROGRESS';
+        }
+      }
+
       fields.workshopScopes = pairs.length ? JSON.stringify(pairs) : '';
       if (!('sendToWorkshop' in fields)) {
         fields.sendToWorkshop = pairs.flatMap((p) => (p.workshop ? [p.workshop] : [])).join(' · ');

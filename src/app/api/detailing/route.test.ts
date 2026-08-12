@@ -366,6 +366,122 @@ describe('PATCH /api/detailing — CCR assignment gated on the replacement decis
   });
 });
 
+describe('PATCH /api/detailing — FAILED auto-flip from workshop pairs', () => {
+  interface CapturedCall {
+    inputs: Record<string, unknown>;
+    query: string;
+  }
+
+  /** Pool that answers the first query with `gateRow` and records every
+   *  request's inputs + query text for assertions. */
+  function capturingPool(gateRow: Record<string, unknown>, calls: CapturedCall[]) {
+    let first = true;
+    return {
+      request: vi.fn(() => {
+        const call: CapturedCall = { inputs: {}, query: '' };
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn((name: string, _t: unknown, value: unknown) => {
+            call.inputs[name] = value;
+            return c;
+          }),
+          query: vi.fn(async (text: string) => {
+            call.query = text;
+            calls.push(call);
+            if (first) {
+              first = false;
+              return { recordset: [gateRow] };
+            }
+            return { recordset: [] };
+          }),
+        };
+        return c;
+      }),
+    };
+  }
+
+  function statusWritten(calls: CapturedCall[]): unknown {
+    const update = calls.find((c) => c.query.startsWith('UPDATE fc_detailing_jobs SET'));
+    if (!update) return undefined;
+    const match = update.query.match(/status = @(p\d+)/);
+    return match ? update.inputs[match[1]] : undefined;
+  }
+
+  const RENTAL_PAIR = { seq: 1, workshop: 'Open Rental / Close Rental', scope: 'Open Rental' };
+
+  beforeEach(() => {
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('flips IN_PROGRESS → FAILED when every real pair is unsuccessful', async () => {
+    const calls: CapturedCall[] = [];
+    m.getPool.mockResolvedValue(capturingPool(
+      { workshop_scopes: JSON.stringify([RENTAL_PAIR]), replacement_decision: null, replacement_vehicle: null, status: 'IN_PROGRESS' },
+      calls,
+    ));
+    const failed = JSON.stringify([
+      { ...RENTAL_PAIR, unsuccessful: true, failures: [{ at: '2026-08-12T03:00:00.000Z' }] },
+    ]);
+    const res = await PATCH(patchReq({ id: 'job-1', workshopScopes: failed }));
+    expect(res.status).toBe(200);
+    expect(statusWritten(calls)).toBe('FAILED');
+  });
+
+  it('does not flip while another pair is still outstanding', async () => {
+    const calls: CapturedCall[] = [];
+    const other = { seq: 2, workshop: 'Ubi', scope: 'Polish' };
+    m.getPool.mockResolvedValue(capturingPool(
+      { workshop_scopes: JSON.stringify([RENTAL_PAIR, other]), replacement_decision: null, replacement_vehicle: null, status: 'IN_PROGRESS' },
+      calls,
+    ));
+    const oneFailed = JSON.stringify([{ ...RENTAL_PAIR, unsuccessful: true }, other]);
+    const res = await PATCH(patchReq({ id: 'job-1', workshopScopes: oneFailed }));
+    expect(res.status).toBe(200);
+    expect(statusWritten(calls)).toBeUndefined();
+  });
+
+  it('unticking the last FAILED flag flips FAILED back to IN_PROGRESS', async () => {
+    const calls: CapturedCall[] = [];
+    m.getPool.mockResolvedValue(capturingPool(
+      {
+        workshop_scopes: JSON.stringify([{ ...RENTAL_PAIR, unsuccessful: true }]),
+        replacement_decision: null,
+        replacement_vehicle: null,
+        status: 'FAILED',
+      },
+      calls,
+    ));
+    const res = await PATCH(patchReq({ id: 'job-1', workshopScopes: JSON.stringify([RENTAL_PAIR]) }));
+    expect(res.status).toBe(200);
+    expect(statusWritten(calls)).toBe('IN_PROGRESS');
+  });
+
+  it('never overrides an explicit status in the same PATCH', async () => {
+    const calls: CapturedCall[] = [];
+    m.getPool.mockResolvedValue(capturingPool(
+      { workshop_scopes: JSON.stringify([RENTAL_PAIR]), replacement_decision: null, replacement_vehicle: null, status: 'IN_PROGRESS' },
+      calls,
+    ));
+    const failed = JSON.stringify([{ ...RENTAL_PAIR, unsuccessful: true }]);
+    const res = await PATCH(patchReq({ id: 'job-1', workshopScopes: failed, status: 'WORKSHOP' }));
+    expect(res.status).toBe(200);
+    expect(statusWritten(calls)).toBe('WORKSHOP');
+  });
+
+  it('never downgrades a COMPLETED job to FAILED', async () => {
+    const calls: CapturedCall[] = [];
+    m.getPool.mockResolvedValue(capturingPool(
+      { workshop_scopes: JSON.stringify([RENTAL_PAIR]), replacement_decision: null, replacement_vehicle: null, status: 'COMPLETED' },
+      calls,
+    ));
+    const failed = JSON.stringify([{ ...RENTAL_PAIR, unsuccessful: true }]);
+    const res = await PATCH(patchReq({ id: 'job-1', workshopScopes: failed }));
+    expect(res.status).toBe(200);
+    expect(statusWritten(calls)).toBeUndefined();
+  });
+});
+
 describe('PATCH /api/detailing — vehReplRemarks bounds', () => {
   beforeEach(() => {
     m.canEditField.mockResolvedValue(true);

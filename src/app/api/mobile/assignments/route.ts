@@ -667,7 +667,7 @@ export async function GET(request: NextRequest) {
        LEFT JOIN fc_fleet_listing fl ON fl.vehicle_no = j.replacement_vehicle
          ${VEHICLE_FLEET_JOIN}
        ${CUSTODY_APPLY}
-       WHERE (j.status IS NULL OR j.status NOT IN ('COMPLETED', 'CANCELLED'))${filter}
+       WHERE (j.status IS NULL OR j.status NOT IN ('COMPLETED', 'CANCELLED', 'FAILED'))${filter}
        ORDER BY j.job_date DESC`,
     );
 

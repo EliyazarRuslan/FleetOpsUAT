@@ -129,6 +129,25 @@ export async function POST(
         `UPDATE fc_detailing_jobs SET workshop_scopes = @ws, updated_at = GETDATE() WHERE id = @id`,
       );
 
+    // Every real pair now unsuccessful → the whole job is FAILED (same
+    // auto-flip the planner's FAILED tick performs in the detailing PATCH).
+    // Terminal statuses are never overridden.
+    const contentPairs = next.filter(
+      (p) => (p.workshop ?? '').trim() || (p.scope ?? '').trim(),
+    );
+    const allFailed =
+      contentPairs.length > 0 && contentPairs.every((p) => p.unsuccessful === true);
+    if (allFailed) {
+      await pool
+        .request()
+        .input('id', sql.NVarChar(100), id)
+        .query(`
+          UPDATE fc_detailing_jobs
+          SET status = 'FAILED', updated_at = GETDATE()
+          WHERE id = @id AND (status IS NULL OR status NOT IN ('COMPLETED', 'CANCELLED'))
+        `);
+    }
+
     // The failed visit is no longer the caller's — close their open dispatch
     // so the job leaves their Active queue. Best-effort.
     try {
