@@ -473,6 +473,7 @@ async function renderSignatures(
       const baselineY = topY - SIG_IMG_H;
 
       if (signature) {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- resolves from the renderVoucherPdf prefetch cache; embeds must follow layout order on the shared pdf-lib doc
         const bytes = await loadImage(signature.url).catch(() => null);
         if (bytes) {
           try {
@@ -671,8 +672,23 @@ export async function renderVoucherPdf(
   };
   drawHeader(ctx, false);
 
+  // Fetch every signature image in parallel up front — the layout loop below
+  // must stay sequential (shared cursor/page state), but its image awaits then
+  // resolve instantly from this cache instead of serialising disk/network I/O.
+  const signatureUrls = [...new Set(form.signatures.map((s) => s.url))];
+  const prefetched = new Map(
+    await Promise.all(
+      signatureUrls.map(
+        async (url) => [url, await loadImage(url).catch(() => null)] as const,
+      ),
+    ),
+  );
+  const cachedLoader: VoucherImageLoader = async (url) =>
+    prefetched.has(url) ? (prefetched.get(url) ?? null) : loadImage(url);
+
   for (const section of template.sections) {
-    await renderSection(ctx, section, loadImage);
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sections mutate shared layout state (cursor y, page breaks); rendering order is inherently sequential and all image I/O is prefetched above
+    await renderSection(ctx, section, cachedLoader);
   }
 
   renderFootnotes(ctx, template.footnotes);

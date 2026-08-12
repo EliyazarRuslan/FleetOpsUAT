@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import SignaturePad from '@/components/mobile/SignaturePad';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -74,12 +75,15 @@ export default function SignatureSlotCard({
 
       {signature ? (
         <div className="space-y-2">
-          {/* eslint-disable-next-line @next/next/no-img-element -- uploaded signature PNG, intrinsic size unknown */}
-          <img
-            src={signature.url}
-            alt={`Signature of ${signature.name || slot.label}`}
-            className="h-24 w-full rounded-lg border border-[var(--color-warm-border)] bg-white object-contain"
-          />
+          <div className="relative h-24 w-full overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
+            <Image
+              src={signature.url}
+              alt={`Signature of ${signature.name || slot.label}`}
+              fill
+              sizes="(max-width: 768px) 100vw, 640px"
+              className="object-contain"
+            />
+          </div>
           <p className="text-xs text-neutral-500">
             {signature.name || '—'} · {fmtSgDateTime(signature.signedAt)}
           </p>

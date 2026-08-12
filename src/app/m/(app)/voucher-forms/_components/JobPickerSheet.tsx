@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Spinner from '@/components/ui/spinner';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
@@ -35,13 +35,19 @@ export default function JobPickerSheet({
     staleTime: 30_000,
   });
 
+  // Effect event: reads the latest busy/onClose without re-subscribing the
+  // window listener every time either changes.
+  const onEscape = useEffectEvent(() => {
+    if (!busy) onClose();
+  });
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onClose();
+      if (event.key === 'Escape') onEscape();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [busy, onClose]);
+  }, []);
 
   const jobs = (data ?? []).filter((c): c is DetailingCard => c.type === 'DETAILING');
 

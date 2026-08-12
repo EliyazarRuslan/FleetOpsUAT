@@ -341,6 +341,214 @@ function CandidateList({
   );
 }
 
+/* ── Data hooks — candidate registers, cover chain, assign mutations ────── */
+
+const toPoolCandidate = (v: PoolVehicle): Candidate => ({
+  key: `pool-${v.id}`,
+  source: 'pool',
+  assignId: v.id,
+  vehicle: v.vehicle,
+  makeModel: v.makeModel,
+  colour: v.colour,
+  tag: v.allocation,
+  location: v.carParkLocation || v.location,
+  ord: v.ord,
+  badge: 'Available',
+});
+
+const toAvailCandidate = (v: AvailabilityVehicle): Candidate => ({
+  key: `avail-${v.id}`,
+  source: 'availability',
+  assignId: v.id,
+  vehicle: v.vehicleNo,
+  makeModel: v.makeModel,
+  colour: v.colour,
+  tag: v.category,
+  location: v.carParkLocation || v.location,
+  ord: v.ordDate,
+  badge: 'Available',
+});
+
+const toLtCandidate = (v: AvailabilityVehicle): Candidate => ({
+  key: `lt-${v.id}`,
+  source: 'availability',
+  assignId: v.id,
+  vehicle: v.vehicleNo,
+  makeModel: v.makeModel,
+  colour: v.colour,
+  tag: v.category,
+  location: v.carParkLocation || v.location,
+  ord: v.ordDate,
+  badge: v.status || 'LT',
+  company: v.company,
+  contractEnd: v.contractEndDate,
+});
+
+/** The three candidate registers, mapped to rows, with per-tab loading/error. */
+function useCandidateSources(): {
+  rows: Record<SourceTab, Candidate[]>;
+  loading: Record<SourceTab, boolean>;
+  error: Record<SourceTab, boolean>;
+} {
+  const pool = useQuery<PoolResponse>({
+    queryKey: ['replacements', 'Available'],
+    queryFn: async () => {
+      const res = await fetch(`/api/fleet/replacements?status=Available`);
+      if (!res.ok) throw new Error('Failed to load pool');
+      return res.json();
+    },
+  });
+
+  // Vehicle Availability register — only rows still on 'Available' status.
+  const avail = useQuery<AvailabilityResponse>({
+    queryKey: ['vehicle-availability', 'available', 'Available'],
+    queryFn: async () => {
+      const res = await fetch(`/api/vehicle-availability?tab=available&status=Available`);
+      if (!res.ok) throw new Error('Failed to load availability');
+      return res.json();
+    },
+  });
+
+  // Long Term register — whole tab (long-term vehicles are mostly on hire, so
+  // there is no 'Available' status to filter on; the CCE judges suitability).
+  const lt = useQuery<AvailabilityResponse>({
+    queryKey: ['vehicle-availability', 'long-term'],
+    queryFn: async () => {
+      const res = await fetch(`/api/vehicle-availability?tab=long-term`);
+      if (!res.ok) throw new Error('Failed to load long term register');
+      return res.json();
+    },
+  });
+
+  return {
+    rows: {
+      pool: (pool.data?.data ?? []).map(toPoolCandidate),
+      availability: (avail.data?.data ?? []).map(toAvailCandidate),
+      'long-term': (lt.data?.data ?? []).map(toLtCandidate),
+    },
+    loading: {
+      pool: pool.isLoading,
+      availability: avail.isLoading,
+      'long-term': lt.isLoading,
+    },
+    error: {
+      pool: pool.isError,
+      availability: avail.isError,
+      'long-term': lt.isError,
+    },
+  };
+}
+
+/**
+ * Chain context: is the target already covered? (target may itself be a
+ * covering vehicle — the API resolves the root). Drives the takeover banner
+ * and the swap controls.
+ */
+function useCoverChain(sourceVehicleNumber: string): ChainInfo | undefined {
+  const { data } = useQuery<{ success: boolean; data: ChainInfo }>({
+    queryKey: ['replacement-cover', sourceVehicleNumber],
+    queryFn: async () => {
+      const res = await fetch(`/api/fleet/replacements/cover?vehicle=${encodeURIComponent(sourceVehicleNumber)}`);
+      if (!res.ok) throw new Error('Failed to load cover');
+      return res.json();
+    },
+    staleTime: 10_000,
+  });
+  return data?.data;
+}
+
+interface AssignRequest {
+  sourceVehicleNumber: string;
+  detailingJobId?: string | null;
+  reasonPayload: Record<string, unknown>;
+  isSwap: boolean;
+  releasedStatus: string;
+  onClose: () => void;
+  onAssigned?: Props['onAssigned'];
+}
+
+/** Pool + availability assign mutations behind one `assign(row)` entry point. */
+function useAssignReplacement({
+  sourceVehicleNumber,
+  detailingJobId,
+  reasonPayload,
+  isSwap,
+  releasedStatus,
+  onClose,
+  onAssigned,
+}: AssignRequest): { assign: (row: Candidate) => void; assigning: boolean } {
+  const queryClient = useQueryClient();
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ['replacements'] });
+    queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
+    queryClient.invalidateQueries({ queryKey: ['command-center'] });
+    queryClient.invalidateQueries({ queryKey: ['detailing'] });
+  };
+
+  const postAssign = async (url: string, method: string, id: string | number) => {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id,
+        replacementFor: sourceVehicleNumber,
+        ...(detailingJobId ? { detailingJobId } : {}),
+        ...reasonPayload,
+        ...(isSwap && { releasedStatus }),
+      }),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error((errJson as { error?: string }).error || 'Assign failed');
+    }
+    const json = await res.json();
+    if (!json.success) throw new Error(json.error || 'Assign failed');
+    return json;
+  };
+
+  const onAssignSuccess = () => {
+    invalidateAll();
+    toast.success(`Assigned replacement to ${sourceVehicleNumber}`);
+    onClose();
+  };
+
+  const assignPoolMutation = useMutation({
+    mutationFn: (poolId: string) => postAssign('/api/fleet/replacements', 'PATCH', poolId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['replacements'] });
+      onAssignSuccess();
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const assignAvailabilityMutation = useMutation({
+    mutationFn: (availabilityId: number) =>
+      postAssign('/api/vehicle-availability/assign-replacement', 'POST', availabilityId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
+      onAssignSuccess();
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const assign = (row: Candidate) => {
+    const notify = () => {
+      if (row.vehicle) onAssigned?.(row.vehicle, { makeModel: row.makeModel, location: row.location });
+    };
+    if (row.source === 'pool') {
+      assignPoolMutation.mutate(String(row.assignId), { onSuccess: notify });
+    } else {
+      assignAvailabilityMutation.mutate(Number(row.assignId), { onSuccess: notify });
+    }
+  };
+
+  return {
+    assign,
+    assigning: assignPoolMutation.isPending || assignAvailabilityMutation.isPending,
+  };
+}
+
 export default function AssignReplacementModal({
   sourceVehicleNumber,
   detailingJobId,
@@ -350,7 +558,6 @@ export default function AssignReplacementModal({
   onAssigned,
 }: Props) {
   useLockBodyScroll();
-  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<SourceTab>('pool');
 
@@ -362,52 +569,8 @@ export default function AssignReplacementModal({
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const { data, isLoading, isError } = useQuery<PoolResponse>({
-    queryKey: ['replacements', 'Available'],
-    queryFn: async () => {
-      const res = await fetch(`/api/fleet/replacements?status=Available`);
-      if (!res.ok) throw new Error('Failed to load pool');
-      return res.json();
-    },
-  });
-
-  // Vehicle Availability register — only rows still on 'Available' status.
-  const { data: availData, isLoading: availLoading, isError: availError } = useQuery<AvailabilityResponse>({
-    queryKey: ['vehicle-availability', 'available', 'Available'],
-    queryFn: async () => {
-      const res = await fetch(`/api/vehicle-availability?tab=available&status=Available`);
-      if (!res.ok) throw new Error('Failed to load availability');
-      return res.json();
-    },
-  });
-
-  // Long Term register — whole tab (long-term vehicles are mostly on hire, so
-  // there is no 'Available' status to filter on; the CCE judges suitability).
-  const { data: ltData, isLoading: ltLoading, isError: ltError } = useQuery<AvailabilityResponse>({
-    queryKey: ['vehicle-availability', 'long-term'],
-    queryFn: async () => {
-      const res = await fetch(`/api/vehicle-availability?tab=long-term`);
-      if (!res.ok) throw new Error('Failed to load long term register');
-      return res.json();
-    },
-  });
-
-  // Chain context: is the target already covered? (target may itself be a
-  // covering vehicle — the API resolves the root). Drives the takeover banner
-  // and the swap controls below.
-  const { data: coverData } = useQuery<{
-    success: boolean;
-    data: ChainInfo;
-  }>({
-    queryKey: ['replacement-cover', sourceVehicleNumber],
-    queryFn: async () => {
-      const res = await fetch(`/api/fleet/replacements/cover?vehicle=${encodeURIComponent(sourceVehicleNumber)}`);
-      if (!res.ok) throw new Error('Failed to load cover');
-      return res.json();
-    },
-    staleTime: 10_000,
-  });
-  const chain = coverData?.data;
+  const { rows: sourceRows, loading, error } = useCandidateSources();
+  const chain = useCoverChain(sourceVehicleNumber);
   const isSwap = Boolean(chain?.activeCover);
   // A breakdown-case assign is a breakdown by definition; otherwise the caller's
   // hint wins, falling back to the commonest cause.
@@ -420,126 +583,21 @@ export default function AssignReplacementModal({
   // block it here rather than round-tripping a 400.
   const noteMissing = reasonCode === 'OTHER' && reasonNote.trim().length === 0;
 
-  const reasonPayload = {
-    reasonCode,
-    ...(reasonCode === 'OTHER' ? { reasonNote: reasonNote.trim() } : {}),
-    ...(breakdownCaseId ? { breakdownCaseId } : {}),
-  };
-
-  const invalidateAll = () => {
-    queryClient.invalidateQueries({ queryKey: ['replacements'] });
-    queryClient.invalidateQueries({ queryKey: ['vehicle-availability'] });
-    queryClient.invalidateQueries({ queryKey: ['command-center'] });
-    queryClient.invalidateQueries({ queryKey: ['detailing'] });
-  };
-
-  const assignPoolMutation = useMutation({
-    mutationFn: async (poolId: string) => {
-      const res = await fetch('/api/fleet/replacements', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: poolId,
-          replacementFor: sourceVehicleNumber,
-          ...(detailingJobId ? { detailingJobId } : {}),
-          ...reasonPayload,
-          ...(isSwap && { releasedStatus }),
-        }),
-      });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error((errJson as { error?: string }).error || 'Assign failed');
-      }
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Assign failed');
-      return json.data;
+  const { assign, assigning } = useAssignReplacement({
+    sourceVehicleNumber,
+    detailingJobId,
+    reasonPayload: {
+      reasonCode,
+      ...(reasonCode === 'OTHER' ? { reasonNote: reasonNote.trim() } : {}),
+      ...(breakdownCaseId ? { breakdownCaseId } : {}),
     },
-    onSuccess: () => {
-      invalidateAll();
-      toast.success(`Assigned replacement to ${sourceVehicleNumber}`);
-      onClose();
-    },
-    onError: (err: Error) => {
-      toast.error(err.message);
-    },
+    isSwap,
+    releasedStatus,
+    onClose,
+    onAssigned,
   });
 
-  const assignAvailabilityMutation = useMutation({
-    mutationFn: async (availabilityId: number) => {
-      const res = await fetch('/api/vehicle-availability/assign-replacement', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: availabilityId,
-          replacementFor: sourceVehicleNumber,
-          ...(detailingJobId ? { detailingJobId } : {}),
-          ...reasonPayload,
-          ...(isSwap && { releasedStatus }),
-        }),
-      });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error((errJson as { error?: string }).error || 'Assign failed');
-      }
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error || 'Assign failed');
-      return json;
-    },
-    onSuccess: () => {
-      invalidateAll();
-      toast.success(`Assigned replacement to ${sourceVehicleNumber}`);
-      onClose();
-    },
-    onError: (err: Error) => {
-      toast.error(err.message);
-    },
-  });
-
-  const assigning = assignPoolMutation.isPending || assignAvailabilityMutation.isPending;
-
-  const poolRows: Candidate[] = (data?.data ?? []).map((v) => ({
-    key: `pool-${v.id}`,
-    source: 'pool',
-    assignId: v.id,
-    vehicle: v.vehicle,
-    makeModel: v.makeModel,
-    colour: v.colour,
-    tag: v.allocation,
-    location: v.carParkLocation || v.location,
-    ord: v.ord,
-    badge: 'Available',
-  }));
-  const availRows: Candidate[] = (availData?.data ?? []).map((v) => ({
-    key: `avail-${v.id}`,
-    source: 'availability',
-    assignId: v.id,
-    vehicle: v.vehicleNo,
-    makeModel: v.makeModel,
-    colour: v.colour,
-    tag: v.category,
-    location: v.carParkLocation || v.location,
-    ord: v.ordDate,
-    badge: 'Available',
-  }));
-  const ltRows: Candidate[] = (ltData?.data ?? []).map((v) => ({
-    key: `lt-${v.id}`,
-    source: 'availability',
-    assignId: v.id,
-    vehicle: v.vehicleNo,
-    makeModel: v.makeModel,
-    colour: v.colour,
-    tag: v.category,
-    location: v.carParkLocation || v.location,
-    ord: v.ordDate,
-    badge: v.status || 'LT',
-    company: v.company,
-    contractEnd: v.contractEndDate,
-  }));
-
-  const activeRows = tab === 'pool' ? poolRows : tab === 'availability' ? availRows : ltRows;
-  const activeLoading = tab === 'pool' ? isLoading : tab === 'availability' ? availLoading : ltLoading;
-  const activeError = tab === 'pool' ? isError : tab === 'availability' ? availError : ltError;
-
+  const activeRows = sourceRows[tab];
   const q = search.trim().toLowerCase();
   const rows = q
     ? activeRows.filter((v) =>
@@ -547,17 +605,6 @@ export default function AssignReplacementModal({
           .some((f) => (f ?? '').toLowerCase().includes(q)),
       )
     : activeRows;
-
-  const handleAssign = (row: Candidate) => {
-    const notify = () => {
-      if (row.vehicle) onAssigned?.(row.vehicle, { makeModel: row.makeModel, location: row.location });
-    };
-    if (row.source === 'pool') {
-      assignPoolMutation.mutate(String(row.assignId), { onSuccess: notify });
-    } else {
-      assignAvailabilityMutation.mutate(Number(row.assignId), { onSuccess: notify });
-    }
-  };
 
   return (
     <div
@@ -599,7 +646,11 @@ export default function AssignReplacementModal({
         <SourceTabBar
           tab={tab}
           onTab={setTab}
-          counts={{ pool: poolRows.length, availability: availRows.length, 'long-term': ltRows.length }}
+          counts={{
+            pool: sourceRows.pool.length,
+            availability: sourceRows.availability.length,
+            'long-term': sourceRows['long-term'].length,
+          }}
         />
 
         <div className="px-5 py-3 border-b border-neutral-200 bg-neutral-50">
@@ -624,11 +675,11 @@ export default function AssignReplacementModal({
         <div className="max-h-[60vh] overflow-y-auto overscroll-contain">
           <CandidateList
             rows={rows}
-            loading={activeLoading}
-            error={activeError}
+            loading={loading[tab]}
+            error={error[tab]}
             assigning={assigning}
             blockedReason={noteMissing ? 'Describe the reason before assigning' : null}
-            onAssign={handleAssign}
+            onAssign={assign}
           />
         </div>
 

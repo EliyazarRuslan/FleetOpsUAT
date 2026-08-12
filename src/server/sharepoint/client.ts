@@ -267,8 +267,10 @@ export async function downloadFile(driveItemId: string): Promise<{
   fileName: string | null;
 }> {
   const driveId = await resolveDriveId();
-  const meta = await graphJson<DriveItem>(`/drives/${driveId}/items/${driveItemId}`);
-  const res = await graphFetch(`/drives/${driveId}/items/${driveItemId}/content`);
+  const [meta, res] = await Promise.all([
+    graphJson<DriveItem>(`/drives/${driveId}/items/${driveItemId}`),
+    graphFetch(`/drives/${driveId}/items/${driveItemId}/content`),
+  ]);
   if (!res.ok) {
     const body = await res.text().catch(() => '');
     throw new Error(`Graph download ${driveItemId} → ${res.status}: ${body.slice(0, 300)}`);
@@ -290,8 +292,10 @@ export async function moveItem(
   newFolderPathSegments: string[],
   newName?: string,
 ): Promise<UploadedDriveItem> {
-  const driveId = await resolveDriveId();
-  const parentId = await ensureFolder(newFolderPathSegments);
+  const [driveId, parentId] = await Promise.all([
+    resolveDriveId(),
+    ensureFolder(newFolderPathSegments),
+  ]);
   const body: Record<string, unknown> = {
     parentReference: { id: parentId },
   };

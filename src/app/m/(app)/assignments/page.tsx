@@ -246,14 +246,14 @@ export default function AssignmentsPage() {
           )
         ) : (
           <ul className="flex flex-col gap-3 px-4 py-3">
-            {assignments
+            {assignments.flatMap((a) =>
               // Shared with the "Active" stat above — see assignmentVisibility.
-              .filter(showsOnAssignmentsTab)
-              .map((a) => (
+              showsOnAssignmentsTab(a) ? (
                 <li key={a.id}>
                   <AssignmentCard assignment={a} />
                 </li>
-              ))}
+              ) : [],
+            )}
           </ul>
         )}
       </div>

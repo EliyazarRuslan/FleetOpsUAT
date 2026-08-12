@@ -19,6 +19,11 @@ const INK = '#1C1C1E';
 const PAPER = '#FFFFFF';
 const LINE_WIDTH = 2.4;
 
+function pointFrom(event: React.PointerEvent<HTMLCanvasElement>) {
+  const rect = event.currentTarget.getBoundingClientRect();
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+}
+
 /**
  * Customer-facing signature capture. Pointer events cover pen, touch and mouse
  * on one code path; the canvas backing store is scaled by devicePixelRatio so
@@ -110,11 +115,6 @@ export default function SignaturePad({
     }
     canvas.toBlob((blob) => onChange(blob), 'image/png');
   }, [onChange]);
-
-  function pointFrom(event: React.PointerEvent<HTMLCanvasElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-  }
 
   function handlePointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
     if (disabled) return;

@@ -67,6 +67,9 @@ export default function PhotoUploader({
   maxQuality = QUALITY_DEFAULT,
 }: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  // Monotonic pick counter — a resolved upload only touches state if it is
+  // still the latest pick, so a slow older request can't clobber a newer one.
+  const pickSeqRef = useRef(0);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
 
@@ -74,6 +77,7 @@ export default function PhotoUploader({
     setError('');
     const file = e.target.files?.[0];
     if (!file) return;
+    const seq = ++pickSeqRef.current;
     setUploading(true);
     try {
       const compressed = await downsampleImage(file, maxEdgePx, maxQuality);
@@ -95,6 +99,7 @@ export default function PhotoUploader({
         throw new Error(json.error || `Upload failed (HTTP ${res.status})`);
       }
       const d = json.data;
+      if (seq !== pickSeqRef.current) return;
       onChange({
         kind: d.kind,
         storageType: d.storageType,
@@ -104,10 +109,13 @@ export default function PhotoUploader({
         previewUrl: URL.createObjectURL(compressed),
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
+      if (seq === pickSeqRef.current) {
+        setError(err instanceof Error ? err.message : 'Upload failed');
+      }
     } finally {
-      setUploading(false);
-      if (inputRef.current) inputRef.current.value = '';
+      // Ownership-aware update: only the latest pick may clear the busy flag.
+      setUploading((prev) => (seq === pickSeqRef.current ? false : prev));
+      if (seq === pickSeqRef.current && inputRef.current) inputRef.current.value = '';
     }
   }
 

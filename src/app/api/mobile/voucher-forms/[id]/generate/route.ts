@@ -66,9 +66,9 @@ export async function POST(
     // Every required slot must carry a signature before the voucher becomes a
     // document — an unsigned voucher has no legal standing on paper either.
     const signedSlots = new Set(form.signatures.map((s) => s.slotKey));
-    const missing = template.sections
-      .flatMap((section) => section.signatures)
-      .filter((slot) => slot.required && !signedSlots.has(slot.key));
+    const missing = template.sections.flatMap((section) =>
+      section.signatures.filter((slot) => slot.required && !signedSlots.has(slot.key)),
+    );
     if (missing.length > 0) {
       return NextResponse.json(
         {

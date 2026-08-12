@@ -42,18 +42,34 @@ interface ApiResponse<T> {
   error?: string;
 }
 
+const SG_MONTH_FORMAT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Singapore',
+  year: 'numeric',
+  month: '2-digit',
+});
+
 function currentMonthSg(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Singapore',
-    year: 'numeric',
-    month: '2-digit',
-  })
-    .format(new Date())
-    .slice(0, 7);
+  return SG_MONTH_FORMAT.format(new Date()).slice(0, 7);
 }
 
 const statusTone = (status: string): 'success' | 'danger' | 'warning' =>
   status === 'APPROVED' ? 'success' : status === 'REJECTED' ? 'danger' : 'warning';
+
+function breakdownCell(r: StatementRow) {
+  const base = Math.max(0, r.tripAllowanceTotal - r.majorClaimAmount);
+  const expenses = r.vehExpenseAmount + r.rplExpenseAmount;
+  return (
+    <div className="text-xs text-neutral-600">
+      <p>
+        Trip{r.numDetails ? ` · ${r.numDetails} detail${r.numDetails === 1 ? '' : 's'}` : ''}: {formatCurrency(base)}
+      </p>
+      {r.majorClaimAmount > 0 && (
+        <p>Major{r.majorClaimTier ? ` (${r.majorClaimTier})` : ''}: {formatCurrency(r.majorClaimAmount)}</p>
+      )}
+      {expenses > 0 && <p>Expenses: {formatCurrency(expenses)}</p>}
+    </div>
+  );
+}
 
 /**
  * Incentives → Job Statement: per-CCR monthly allowance statement built from
@@ -91,22 +107,6 @@ export default function JobStatementTab() {
     }
     return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [data?.rows]);
-
-  const breakdownCell = (r: StatementRow) => {
-    const base = Math.max(0, r.tripAllowanceTotal - r.majorClaimAmount);
-    const expenses = r.vehExpenseAmount + r.rplExpenseAmount;
-    return (
-      <div className="text-xs text-neutral-600">
-        <p>
-          Trip{r.numDetails ? ` · ${r.numDetails} detail${r.numDetails === 1 ? '' : 's'}` : ''}: {formatCurrency(base)}
-        </p>
-        {r.majorClaimAmount > 0 && (
-          <p>Major{r.majorClaimTier ? ` (${r.majorClaimTier})` : ''}: {formatCurrency(r.majorClaimAmount)}</p>
-        )}
-        {expenses > 0 && <p>Expenses: {formatCurrency(expenses)}</p>}
-      </div>
-    );
-  };
 
   const columns: ResponsiveColumn<StatementRow>[] = [
     {

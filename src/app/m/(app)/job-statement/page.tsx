@@ -30,14 +30,14 @@ interface Statement {
   totals: { jobs: number; tripAllowance: number; majorClaims: number; expenses: number };
 }
 
+const SG_MONTH_FORMAT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Singapore',
+  year: 'numeric',
+  month: '2-digit',
+});
+
 function currentMonthSg(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Singapore',
-    year: 'numeric',
-    month: '2-digit',
-  })
-    .format(new Date())
-    .slice(0, 7);
+  return SG_MONTH_FORMAT.format(new Date()).slice(0, 7);
 }
 
 function shiftMonth(month: string, delta: number): string {

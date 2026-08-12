@@ -14,33 +14,29 @@ import { z } from 'zod';
 
 const trimmed = (max: number) => z.string().trim().min(1).max(max);
 
-export const maximoAssetSchema = z
-  .object({
-    assetnum: trimmed(50),
-    siteid: trimmed(20),
-    status: trimmed(30),
-    description: z.string().trim().max(500).optional(),
-    serialnum: z.string().trim().max(100).optional(),
-    changedate: z.coerce.date().optional(),
-    meamsgid: z.string().trim().max(100).optional(),
-  })
-  .passthrough();
+export const maximoAssetSchema = z.looseObject({
+  assetnum: trimmed(50),
+  siteid: trimmed(20),
+  status: trimmed(30),
+  description: z.string().trim().max(500).optional(),
+  serialnum: z.string().trim().max(100).optional(),
+  changedate: z.coerce.date().optional(),
+  meamsgid: z.string().trim().max(100).optional(),
+});
 
 export type MaximoAssetPayload = z.infer<typeof maximoAssetSchema>;
 
-export const maximoWoStatusSchema = z
-  .object({
-    wonum: trimmed(50),
-    siteid: trimmed(20),
-    status: trimmed(30),
-    statusdate: z.coerce.date().optional(),
-    assetnum: z.string().trim().max(50).optional(),
-    description: z.string().trim().max(500).optional(),
-    /** FleetOps record id — WORKORDER.EXTERNALREFID carries our correlation key */
-    externalrefid: z.string().trim().max(100).optional(),
-    meamsgid: z.string().trim().max(100).optional(),
-  })
-  .passthrough();
+export const maximoWoStatusSchema = z.looseObject({
+  wonum: trimmed(50),
+  siteid: trimmed(20),
+  status: trimmed(30),
+  statusdate: z.coerce.date().optional(),
+  assetnum: z.string().trim().max(50).optional(),
+  description: z.string().trim().max(500).optional(),
+  /** FleetOps record id — WORKORDER.EXTERNALREFID carries our correlation key */
+  externalrefid: z.string().trim().max(100).optional(),
+  meamsgid: z.string().trim().max(100).optional(),
+});
 
 export type MaximoWoStatusPayload = z.infer<typeof maximoWoStatusSchema>;
 
