@@ -40,6 +40,16 @@ export async function GET(request: NextRequest) {
     }
 
     const url = new URL(request.url);
+    // Single-job lookup for surfaces that expand a job outside the day board —
+    // the Breakdown Jobs panel, whose rows point at a source detailing job that
+    // may sit on any date. Same auth as the board read above.
+    const jobId = url.searchParams.get('id');
+    if (jobId) {
+      const job = await loadJobById(jobId);
+      if (!job) return NextResponse.json({ success: false, error: 'Job not found' }, { status: 404 });
+      return NextResponse.json({ success: true, data: job });
+    }
+
     const date = url.searchParams.get('date') || todaySg();
     const pic = url.searchParams.get('pic') || '';
     const search = url.searchParams.get('q') || '';
@@ -279,6 +289,50 @@ function checkVehReplRemarks(fields: Record<string, unknown>): string | null {
   if (!parsed.success) return parsed.error.issues[0].message;
   fields.vehReplRemarks = parsed.data;
   return null;
+}
+
+/** One job in the board's row shape, plus the date/slot it currently sits in —
+ *  the detail panel's reschedule controls need both, and a caller looking a job
+ *  up by id has no board date to fall back on. Null when the id is unknown. */
+async function loadJobById(
+  id: string,
+): Promise<{ job: Record<string, unknown>; jobDate: string; timeSlot: string } | null> {
+  const pool = await getReadPool();
+  const result = await pool.request()
+    .input('id', sql.VarChar(100), id)
+    .query(`
+      SELECT TOP 1 j.*,
+        CONVERT(varchar(10), j.job_date, 23) AS job_date_iso,
+        ISNULL((
+          SELECT COUNT(*) FROM fc_runner_tokens t
+          WHERE t.job_id = j.id
+            AND t.revoked_at IS NULL
+            AND t.expires_at > GETDATE()
+        ), 0) AS active_runner_count,
+        (
+          SELECT TOP 1 job_ref FROM fc_runner_tokens t
+          WHERE t.job_id = j.id AND t.job_ref IS NOT NULL
+          ORDER BY t.created_at DESC
+        ) AS latest_job_ref,
+        ISNULL((
+          SELECT COUNT(*) FROM fc_detailing_job_moves m
+          WHERE m.job_id = j.id AND m.reason = 'CARRY_FORWARD'
+        ), 0) AS carried_count,
+        (
+          SELECT CONVERT(varchar(10), MIN(m.from_date), 23) FROM fc_detailing_job_moves m
+          WHERE m.job_id = j.id AND m.reason = 'CARRY_FORWARD'
+        ) AS carried_from_date
+      FROM fc_detailing_jobs j
+      WHERE j.id = @id
+    `);
+
+  const row = result.recordset[0] as Record<string, unknown> | undefined;
+  if (!row) return null;
+  return {
+    job: mapJobRow(row, await getDisplayNamesByEmail()),
+    jobDate: String(row.job_date_iso ?? ''),
+    timeSlot: String(row.time_slot ?? ''),
+  };
 }
 
 /** Map one fc_detailing_jobs row (+ runner/carry subquery columns) to the

@@ -167,6 +167,10 @@ export interface BreakdownRow {
   towVendor: string | null;
   claimType: string | null;
   assignedCce: string | null;
+  /** Detailing job this case was replicated from (breakdown-lane jobs and
+   *  failed-workshop accidents). Null when the case was keyed in directly —
+   *  those rows have no job to expand. */
+  sourceDetailingJobId: string | null;
   minutesSinceReport: number;
   vehicle: { vehicleNumber: string; model: string; cceOwner: string | null } | null;
   reportedByUser: { fullName: string } | null;

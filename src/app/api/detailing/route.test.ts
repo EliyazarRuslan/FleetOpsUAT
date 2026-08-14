@@ -32,7 +32,7 @@ vi.mock('@/server/events', () => ({
   pushRunnerUpdate: vi.fn(),
 }));
 
-import { POST, PATCH } from './route';
+import { GET, POST, PATCH } from './route';
 
 function makePool(rowsList: unknown[][] = []) {
   let i = 0;
@@ -507,5 +507,46 @@ describe('PATCH /api/detailing — vehReplRemarks bounds', () => {
     m.getPool.mockResolvedValue(makePool([[]]));
     const res = await PATCH(patchReq({ id: 'job-1', vehReplRemarks: '' }));
     expect(res.status).toBe(200);
+  });
+});
+
+describe('GET /api/detailing?id= — single job lookup', () => {
+  function getReq(id: string) {
+    return new NextRequest(`http://localhost/api/detailing?id=${encodeURIComponent(id)}`);
+  }
+
+  it('401 unauthenticated', async () => {
+    m.getUserFromRequest.mockResolvedValueOnce(null);
+    const res = await GET(getReq('job-1'));
+    expect(res.status).toBe(401);
+  });
+
+  it('404 when the id matches no job', async () => {
+    m.getReadPool.mockResolvedValue(makePool([[]]));
+    const res = await GET(getReq('missing'));
+    expect(res.status).toBe(404);
+  });
+
+  it('200 returns the board row shape plus the job date and lane', async () => {
+    m.getReadPool.mockResolvedValue(
+      makePool([[{
+        id: 'job-1',
+        vehicle_number: 'SBA1234X',
+        status: 'PENDING',
+        time_slot: 'BREAKDOWN',
+        job_date_iso: '2026-08-10',
+        workshop_scopes: null,
+        photo_urls: null,
+        checklist_photos: null,
+      }]]),
+    );
+    const res = await GET(getReq('job-1'));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.success).toBe(true);
+    expect(body.data.job.id).toBe('job-1');
+    expect(body.data.job.vehicleNumber).toBe('SBA1234X');
+    expect(body.data.jobDate).toBe('2026-08-10');
+    expect(body.data.timeSlot).toBe('BREAKDOWN');
   });
 });

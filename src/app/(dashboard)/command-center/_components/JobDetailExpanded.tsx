@@ -170,6 +170,11 @@ export default function JobDetailExpanded({
               className="h-6 border-none bg-transparent text-xs text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 rounded"
               title="Pick a slot, then press Reschedule"
             >
+              {/* A lane outside SLOT_META (legacy or blank time_slot) still
+                  needs an option, else the select misreports where the job is. */}
+              {!SLOT_META.some((m) => m.key === draftSlot) && (
+                <option value={draftSlot}>{draftSlot || 'Unassigned'}</option>
+              )}
               {SLOT_META.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
             </select>
             <button
