@@ -254,9 +254,6 @@ export default function DetailingFormPage() {
         }]
       : [],
   );
-  // Photos are mandatory per visit — picked now or already saved on the visit.
-  const photoRequirementMet = photos.length > 0 || currentVisitSaved.length > 0;
-
   // Open-Close Rental — one trip that delivers the open-rental vehicle AND
   // collects the close-rental one back. Tested FIRST: its text also satisfies
   // the single-leg checks below (see isOpenCloseRentalScopePair).
@@ -679,15 +676,11 @@ export default function DetailingFormPage() {
   }, [prefillLoading, notStarted, replDecisionPending]);
 
   // Delivered: the CCR arrived at the customer's place and handed the
-  // vehicle over. Open Rental legs require photos and complete the visit
-  // (the handover IS the job); other scopes just record the milestone. On the
-  // Open-Close leg the same press also collects the close-rental vehicle back.
+  // vehicle over — records the milestone (photos optional; they attach when
+  // present). Completion is the separate Submit Job press. On the Open-Close
+  // leg the same press also collects the close-rental vehicle back.
   async function handleDelivered() {
     if (delivering || visitDelivered || scopeCompleted) return;
-    if (openRentalVisit && !photoRequirementMet) {
-      setSubmitError('At least one photo is required before marking the vehicle delivered.');
-      return;
-    }
     setSubmitError('');
     setDelivering(true);
     try {
@@ -1275,7 +1268,6 @@ export default function DetailingFormPage() {
             locked={jobLockedForMe}
             submitting={submitting}
             saving={saving}
-            photosRequired={openRentalVisit}
           />
 
           {/* Spacer so content isn't hidden under sticky footer */}

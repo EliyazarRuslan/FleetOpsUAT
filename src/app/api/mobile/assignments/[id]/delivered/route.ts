@@ -7,7 +7,7 @@ import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
-import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
+import { isOpenCloseRentalScopePair } from '@/lib/openRental';
 
 const bodySchema = z.object({
   // Photos captured at the customer's place for THIS delivery — attached to
@@ -26,10 +26,10 @@ const bodySchema = z.object({
  * a MOBILE_DELIVERED progress event for the CCE timeline. Idempotent — a
  * re-tap after delivery changes nothing.
  *
- * Open Rental legs get two extra rules: photos are MANDATORY (the pair must
- * carry at least one, just-uploaded or previously saved) and the delivery
- * also completes the visit — handing the rental over IS the job. Other
- * scopes just record the milestone; Completed Job stays a separate press.
+ * Open Rental legs get one extra rule: photos are MANDATORY (the pair must
+ * carry at least one, just-uploaded or previously saved). Completion is NOT
+ * stamped here for any scope — the CCR's separate Submit Job press
+ * (scope-completed) closes the visit and turns the planner scope green.
  *
  * Open-Close Rental legs are one trip carrying both rental vehicles: the same
  * press stamps the collection too, so the CCR has a single action to take.
@@ -101,18 +101,10 @@ export async function POST(
       return NextResponse.json({ success: true, data: { delivered: true } });
     }
 
-    // Open Rental: photos are mandatory — just uploaded or already on the pair.
-    // The combined leg is checked first: its text also matches the single-leg
-    // detectors (see isOpenCloseRentalScopePair).
+    // Photos attach when present — optional on every leg. The combined
+    // Open-Close leg is detected so the same press stamps the collection too.
     const openClose = isOpenCloseRentalScopePair(target);
-    const openRental = openClose || isOpenRentalScopePair(target);
     const combinedPhotos = [...new Set([...(target.photos ?? []), ...photoUrls])].slice(0, 30);
-    if (openRental && combinedPhotos.length === 0) {
-      return NextResponse.json(
-        { success: false, error: 'At least one photo is required before marking the vehicle delivered' },
-        { status: 400 },
-      );
-    }
 
     const nowIso = new Date().toISOString();
     const deliveredBy = mobileUser.fullName || mobileUser.email;
@@ -123,8 +115,9 @@ export async function POST(
       p === target
         ? {
             ...p,
-            // Open Rental: the delivery IS the visit — completes the pair.
-            ...(openRental ? { completed: true, completedAt: nowIso } : {}),
+            // Rental legs record the milestone only — completion is the CCR's
+            // separate Submit Job press (scope-completed), which is what turns
+            // the planner scope green.
             deliveredAt: nowIso,
             deliveredBy,
             // Open-Close Rental: the trip collects the close-rental vehicle
@@ -191,7 +184,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      data: { delivered: true, visitCompleted: openRental, visitCollected: openClose },
+      data: { delivered: true, visitCompleted: false, visitCollected: openClose },
     });
   } catch (error) {
     console.error('[mobile delivered] failed:', error);

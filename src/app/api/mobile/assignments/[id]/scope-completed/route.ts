@@ -7,6 +7,7 @@ import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
 
 const bodySchema = z.object({
   // Photos uploaded via /api/mobile/photos for THIS visit — attached to the
@@ -82,6 +83,24 @@ export async function POST(
       if (pe) return meEmail !== '' && pe === meEmail;
       return meName !== '' && (p.ccr ?? '').trim().toLowerCase() === meName;
     };
+    // Rental handover legs (Open Rental / Open-Close): Submit Job only after
+    // the Delivered press landed — the delivery carries the mandatory photos,
+    // so completing without it would skip the evidence trail. The UI disables
+    // the button; this is the server-side backstop.
+    const currentVisit = pairs.find(
+      (p) => isMine(p) && p.completed !== true && p.unsuccessful !== true,
+    );
+    const rentalVisit = Boolean(
+      currentVisit &&
+        (isOpenCloseRentalScopePair(currentVisit) || isOpenRentalScopePair(currentVisit)),
+    );
+    if (currentVisit && rentalVisit && !currentVisit.deliveredAt) {
+      return NextResponse.json(
+        { success: false, error: 'Mark the vehicle delivered before submitting the job' },
+        { status: 400 },
+      );
+    }
+
     // Per-visit completion: mark only the CURRENT visit — the first pair of
     // mine still outstanding. Later visits (-02, -03 …) each get their own
     // Start + Completed press. Idempotent when everything is already done.
@@ -127,8 +146,9 @@ export async function POST(
     // workshop waiting for the CCE to assign the next scope (which flips the
     // job back to IN_PROGRESS). Guarded so a manual/terminal status (e.g.
     // READY_RETURN, COMPLETED, CANCELLED) is never overwritten; idempotent
-    // re-taps never reach here (stamped stays false).
-    if (stamped) {
+    // re-taps never reach here (stamped stays false). Rental handover legs
+    // skip the flip — the vehicle is with the customer, not at a workshop.
+    if (stamped && !rentalVisit) {
       await pool
         .request()
         .input('id', sql.NVarChar(100), id)

@@ -37,9 +37,6 @@ interface PhotosSectionProps {
   locked: boolean;
   submitting: boolean;
   saving: boolean;
-  /** Photos are mandatory on this visit (Open Rental delivery) — shows the
-   *  required badge + hint. Other visits capture photos optionally. */
-  photosRequired: boolean;
 }
 
 export default function PhotosSection({
@@ -53,22 +50,13 @@ export default function PhotosSection({
   locked,
   submitting,
   saving,
-  photosRequired,
 }: PhotosSectionProps) {
-  const requiredUnmet =
-    photosRequired && !locked && savedPhotoUrls.length === 0 && photos.length === 0;
   return (
     <CollapsibleSection
       title="Photos"
       badge={
-        !locked && (photosRequired || savedPhotoUrls.length > 0 || photos.length > 0) ? (
-          <span
-            className={`rounded-sm px-1 text-[10px] font-bold ${
-              requiredUnmet ? 'text-red-600' : 'text-emerald-600'
-            }`}
-          >
-            {requiredUnmet ? '* required' : '✓'}
-          </span>
+        !locked && (savedPhotoUrls.length > 0 || photos.length > 0) ? (
+          <span className="rounded-sm px-1 text-[10px] font-bold text-emerald-600">✓</span>
         ) : undefined
       }
     >
@@ -100,11 +88,6 @@ export default function PhotosSection({
             onChange={onPhotosChange}
             disabled={submitting || saving}
           />
-          {requiredUnmet && (
-            <p className="mt-1.5 text-xs text-neutral-500">
-              At least one photo is required before marking the vehicle delivered.
-            </p>
-          )}
         </>
       )}
 

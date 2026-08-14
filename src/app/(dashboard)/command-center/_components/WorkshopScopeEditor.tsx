@@ -151,6 +151,8 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
       if (r.dispatchedAt) out.dispatchedAt = r.dispatchedAt;
       if (r.collectedAt) out.collectedAt = r.collectedAt;
       if (r.collectedBy) out.collectedBy = r.collectedBy;
+      if (r.deliveredAt) out.deliveredAt = r.deliveredAt;
+      if (r.deliveredBy) out.deliveredBy = r.deliveredBy;
       if (r.completedAt) out.completedAt = r.completedAt;
       if (r.returnedAt) out.returnedAt = r.returnedAt;
       if (r.returnedBy) out.returnedBy = r.returnedBy;
@@ -178,6 +180,8 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
         ...(r.dispatchedAt ? { dispatchedAt: r.dispatchedAt } : {}),
         ...(r.collectedAt ? { collectedAt: r.collectedAt } : {}),
         ...(r.collectedBy ? { collectedBy: r.collectedBy } : {}),
+        ...(r.deliveredAt ? { deliveredAt: r.deliveredAt } : {}),
+        ...(r.deliveredBy ? { deliveredBy: r.deliveredBy } : {}),
         ...(r.completedAt ? { completedAt: r.completedAt } : {}),
         ...(r.returnedAt ? { returnedAt: r.returnedAt } : {}),
         ...(r.returnedBy ? { returnedBy: r.returnedBy } : {}),

@@ -74,20 +74,32 @@ interface SubmitFooterProps {
   onFailed: (reason: string) => void;
 }
 
-/** Open Rental action set — Delivered plus the Failed Job escape hatch with
- *  its inline confirm + reason (mirrors the planner's FAILED tick, which asks
- *  for a reason before the flag lands). */
+/** Open Rental action set — Delivered records the milestone, Submit Job
+ *  (unlocked by it) completes the visit and turns the planner scope green,
+ *  and Failed Job is the escape hatch with its inline confirm + reason
+ *  (mirrors the planner's FAILED tick, which asks for a reason). */
 function OpenRentalActions({
   busy,
   delivering,
   delivered,
   onDelivered,
   openClose,
+  scopeCompleting,
+  scopeCompleted,
+  onScopeCompleted,
   failing,
   onFailed,
 }: Pick<
   SubmitFooterProps,
-  'delivering' | 'delivered' | 'onDelivered' | 'openClose' | 'failing' | 'onFailed'
+  | 'delivering'
+  | 'delivered'
+  | 'onDelivered'
+  | 'openClose'
+  | 'scopeCompleting'
+  | 'scopeCompleted'
+  | 'onScopeCompleted'
+  | 'failing'
+  | 'onFailed'
 > & {
   busy: boolean;
 }) {
@@ -105,6 +117,17 @@ function OpenRentalActions({
         onClick={onDelivered}
       >
         {delivering ? 'Marking…' : delivered ? `${actionLabel} ✓` : actionLabel}
+      </Button>
+      <Button
+        type="button"
+        size="lg"
+        loading={scopeCompleting}
+        disabled={busy || !delivered || scopeCompleted}
+        title={delivered ? 'Complete your job scope' : `Press ${actionLabel} first`}
+        className="w-full font-semibold uppercase tracking-[0.06em]"
+        onClick={onScopeCompleted}
+      >
+        {scopeCompleting ? 'Submitting…' : scopeCompleted ? 'Submitted ✓' : 'Submit Job'}
       </Button>
       {!delivered && !confirmingFail && (
         <Button
@@ -358,6 +381,9 @@ export default function SubmitFooter({
           delivered={delivered}
           onDelivered={onDelivered}
           openClose={openClose}
+          scopeCompleting={scopeCompleting}
+          scopeCompleted={scopeCompleted}
+          onScopeCompleted={onScopeCompleted}
           failing={failing}
           onFailed={onFailed}
         />
