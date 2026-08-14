@@ -1,6 +1,15 @@
 'use client';
 
-import { useEffect, useId, useMemo, useState } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
@@ -29,6 +38,15 @@ interface SrtRosterEntry {
   webUserId: number;
   name: string;
   email: string;
+}
+
+/** Fleet-master snapshot from GET /api/mobile/vehicle-lookup — null for an
+ *  unknown plate. */
+interface VehicleLookup {
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+  company: string | null;
+  customerName: string | null;
 }
 
 interface CreateRecoveryPayload {
@@ -86,6 +104,128 @@ function optional(value: string): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+/**
+ * Fleet autofill — typing a plate looks it up (debounced) and fills model /
+ * company / PIC contract holder. Only fields the user hasn't touched are
+ * written: a field is overwritten when it is empty or still holds the
+ * previous lookup's value.
+ */
+function useFleetAutofill(
+  form: FormState,
+  setForm: Dispatch<SetStateAction<FormState>>,
+  online: boolean,
+): void {
+  const [plateQuery, setPlateQuery] = useState('');
+  useEffect(() => {
+    const plate = form.vehicleNumber.trim().toUpperCase();
+    const timer = setTimeout(() => setPlateQuery(plate), 400);
+    return () => clearTimeout(timer);
+  }, [form.vehicleNumber]);
+
+  const { data: fleet } = useQuery<VehicleLookup | null, Error>({
+    queryKey: ['mobile-vehicle-lookup', plateQuery],
+    queryFn: ({ signal }) =>
+      mobileApi.get<VehicleLookup | null>(
+        `/api/mobile/vehicle-lookup?plate=${encodeURIComponent(plateQuery)}`,
+        signal,
+      ),
+    enabled: online && plateQuery.length >= 4,
+    staleTime: 60 * 1000,
+  });
+
+  const lastAutofill = useRef({ vehicleModel: '', company: '', customerName: '' });
+  // Effect event: reads the latest form without re-running the effect on every
+  // keystroke, and keeps the setForm updater pure (bookkeeping happens here).
+  const applyFleet = useEffectEvent((data: VehicleLookup) => {
+    const auto = lastAutofill.current;
+    const patch: Partial<FormState> = {};
+    for (const key of ['vehicleModel', 'company', 'customerName'] as const) {
+      const incoming = data[key] ?? '';
+      if (form[key].trim() === '' || form[key] === auto[key]) {
+        patch[key] = incoming;
+        auto[key] = incoming;
+      }
+    }
+    if (Object.keys(patch).length > 0) setForm((prev) => ({ ...prev, ...patch }));
+  });
+
+  useEffect(() => {
+    // react-doctor-disable-next-line react-doctor/no-pass-data-to-parent, react-doctor/no-pass-live-state-to-parent -- deliberate controlled-form prefill: the page owns FormState by design and this hook only patches untouched fields from the debounced fleet lookup; splitting field ownership into the hook would fork the form state
+    if (fleet) applyFleet(fleet);
+  }, [fleet]);
+}
+
+/** Live connectivity flag. Lazily seeded from the navigator; the mobile shell
+ *  renders a spinner until the client-side session check passes, so there is
+ *  no SSR mismatch. */
+function useOnline(): boolean {
+  const [online, setOnline] = useState(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine,
+  );
+
+  useEffect(() => {
+    const goOnline = () => setOnline(true);
+    const goOffline = () => setOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
+
+  return online;
+}
+
+/** Assign-to dropdown state: the caller's own roster row is the default, and
+ *  callers who aren't on the roster keep a real (re-selectable) "me" option
+ *  rather than a disabled placeholder — picking it just omits the assignment. */
+function useAssigneeOptions(
+  roster: SrtRosterEntry[],
+  userEmail: string | undefined,
+  assigneePick: string | null,
+): { assignee: string; assigneeOptions: { value: string; label: string }[] } {
+  const selfEntry = useMemo(() => {
+    const email = userEmail?.toLowerCase();
+    if (!email) return undefined;
+    return roster.find((r) => r.email.toLowerCase() === email);
+  }, [roster, userEmail]);
+
+  const assigneeOptions = useMemo(
+    () => [
+      ...(selfEntry ? [] : [{ value: '', label: 'Me (unlisted)' }]),
+      ...roster.map((r) => ({
+        value: r.mobileUserId,
+        label: r.mobileUserId === selfEntry?.mobileUserId ? `${r.name} (me)` : r.name,
+      })),
+    ],
+    [roster, selfEntry],
+  );
+
+  return { assignee: assigneePick ?? selfEntry?.mobileUserId ?? '', assigneeOptions };
+}
+
+/** Workshop dropdown options — the admin-managed GBCR partner list, with the
+ *  current value kept selectable even if it has left the list. */
+function useWorkshopOptions(current: string): { value: string; label: string }[] {
+  const { data: workshops = [] } = useQuery<string[], Error>({
+    queryKey: ['mobile-workshops'],
+    queryFn: ({ signal }) => mobileApi.get<string[]>('/api/mobile/workshops', signal),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  return useMemo(
+    () => [
+      { value: '', label: '(select workshop)' },
+      ...(current && !workshops.includes(current)
+        ? [{ value: current, label: current }]
+        : []),
+      ...workshops.map((w) => ({ value: w, label: w })),
+    ],
+    [workshops, current],
+  );
+}
+
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -115,23 +255,7 @@ export default function NewRecoveryPage() {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
-  // ── Connectivity ────────────────────────────────────────────────────────
-  // Lazily seeded from the live navigator; the mobile shell renders a spinner
-  // until the client-side session check passes, so there's no SSR mismatch.
-  const [online, setOnline] = useState(() =>
-    typeof navigator === 'undefined' ? true : navigator.onLine,
-  );
-
-  useEffect(() => {
-    const goOnline = () => setOnline(true);
-    const goOffline = () => setOnline(false);
-    window.addEventListener('online', goOnline);
-    window.addEventListener('offline', goOffline);
-    return () => {
-      window.removeEventListener('online', goOnline);
-      window.removeEventListener('offline', goOffline);
-    };
-  }, []);
+  const online = useOnline();
 
   // ── Reference data ──────────────────────────────────────────────────────
 
@@ -148,27 +272,13 @@ export default function NewRecoveryPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  // The caller's own roster row, when they're on the crew list.
-  const selfEntry = useMemo(() => {
-    const email = user?.email?.toLowerCase();
-    if (!email) return undefined;
-    return roster.find((r) => r.email.toLowerCase() === email);
-  }, [roster, user?.email]);
+  // GBCR workshop partners — the same admin-managed list the web planner uses.
+  const workshopOptions = useWorkshopOptions(form.workshop);
 
-  const assignee = assigneePick ?? selfEntry?.mobileUserId ?? '';
+  // Fleet autofill — plate → model / company / PIC contract holder.
+  useFleetAutofill(form, setForm, online);
 
-  // Callers who aren't on the roster keep a real (re-selectable) "me" option
-  // rather than a disabled placeholder — picking it just omits the assignment.
-  const assigneeOptions = useMemo(
-    () => [
-      ...(selfEntry ? [] : [{ value: '', label: 'Me (unlisted)' }]),
-      ...roster.map((r) => ({
-        value: r.mobileUserId,
-        label: r.mobileUserId === selfEntry?.mobileUserId ? `${r.name} (me)` : r.name,
-      })),
-    ],
-    [roster, selfEntry],
-  );
+  const { assignee, assigneeOptions } = useAssigneeOptions(roster, user?.email, assigneePick);
 
   // ── Submit ──────────────────────────────────────────────────────────────
 
@@ -331,12 +441,12 @@ export default function NewRecoveryPage() {
                 <option key={t.id} value={t.label} />
               ))}
             </datalist>
-            <Input
+            <Select
               label="Workshop"
-              inputSize="lg"
+              selectSize="lg"
+              options={workshopOptions}
               value={form.workshop}
               onChange={(e) => update('workshop', e.target.value)}
-              placeholder="Optional"
             />
           </div>
 
