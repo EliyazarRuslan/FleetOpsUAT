@@ -67,6 +67,14 @@ export interface DetailingJob {
   attendedBy?: string | null;
 }
 
+/** GET /api/detailing?id= — the job in board shape plus the lane it sits in.
+ *  The date/slot ride alongside because a case's source job can sit on any
+ *  board date, and the detail panel's reschedule controls need both. */
+export interface JobDetailResponse {
+  success: boolean;
+  data: { job: DetailingJob; jobDate: string; timeSlot: string };
+}
+
 /** Target of the Send-to-CCR / reassign flow. `pairIndex` identifies which
  *  workshop-scope row triggered the send, so the CCR name can be written back
  *  to that pair on success (absent for the reassign path). */

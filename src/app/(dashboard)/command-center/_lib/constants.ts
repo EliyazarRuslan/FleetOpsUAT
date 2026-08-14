@@ -13,6 +13,12 @@ export const SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
   { key: 'BREAKDOWN', label: 'Breakdown' },
 ];
 
+/** Human label for a lane key; unknown/blank keys read as their raw value so
+ *  a panel never claims a job sits somewhere it doesn't. */
+export function slotLabelOf(key: string): string {
+  return SLOT_META.find((m) => m.key === key)?.label ?? key ?? '';
+}
+
 /** Untimed rail lane added alongside the merged rental lane. Kept as a named
  *  list so the rail, the Kanban columns and the Promote targets stay in step. */
 export const EXTRA_BACKLOG_SLOT_META = SLOT_META.filter((m) => m.key === 'TEST_DRIVE');

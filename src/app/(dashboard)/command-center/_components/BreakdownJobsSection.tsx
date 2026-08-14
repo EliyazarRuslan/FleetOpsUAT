@@ -1,15 +1,15 @@
 'use client';
 
-import { Fragment, useState, type KeyboardEvent } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Fragment, useState } from 'react';
+import { useQuery, type QueryKey } from '@tanstack/react-query';
 import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
-import { useStagedEdits } from '@/hooks/useStagedEdits';
+import { activateOnKey } from '@/lib/a11y';
+import { fmtReportedAt, incidentTypeLabel, incidentTypeTone, urgencyTone } from '@/lib/breakdownTone';
 import Spinner from '@/components/ui/spinner';
-import SendToRunnerModal from '@/components/command-center/SendToRunnerModal';
-import JobDetailExpanded from './JobDetailExpanded';
-import { SLOT_META } from '../_lib/constants';
-import { normalizeWorkshopScopes } from '../_lib/workshopScopes';
-import type { BreakdownRow, DetailingJob, SendTarget } from '../_lib/types';
+import JobDetailPanel from './JobDetailPanel';
+import JobSendToRunnerModal from './JobSendToRunnerModal';
+import { useJobDetailEdits } from '../_lib/useJobDetailEdits';
+import type { BreakdownRow, SendTarget } from '../_lib/types';
 
 interface BreakdownJobsSectionProps {
   collapsed: boolean;
@@ -19,122 +19,11 @@ interface BreakdownJobsSectionProps {
   highlightVehicle?: string | null;
 }
 
-/** GET /api/detailing?id= — the job in board shape plus the lane it sits in.
- *  The date/slot ride alongside because a case's source job can sit on any
- *  board date, and the detail panel's reschedule controls need both. */
-interface JobDetailResponse {
-  success: boolean;
-  data: { job: DetailingJob; jobDate: string; timeSlot: string };
-}
-
 /** Header cells in the desktop table — the expanded row spans all of them. */
 const BREAKDOWN_COLUMNS = 13;
 
-function fmtTime(iso: string): string {
-  try { return new Date(iso).toLocaleString('en-SG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' }); } catch { return iso; }
-}
-
-function urgencyTone(u: string | null, sev: string): string {
-  if (u === 'URGENT' || sev === 'CRITICAL') return 'bg-red-100 text-red-700';
-  if (sev === 'HIGH') return 'bg-amber-100 text-amber-700';
-  return 'bg-neutral-100 text-neutral-600';
-}
-
-function incidentTypeTone(t: string | null): string {
-  if (t === 'ACCIDENT') return 'bg-amber-100 text-amber-800 border border-amber-300';
-  if (t === 'BREAKDOWN') return 'bg-red-100 text-red-700 border border-red-300';
-  return 'bg-neutral-100 text-neutral-500 border border-neutral-300';
-}
-
-function incidentTypeLabel(t: string | null): string {
-  if (t === 'ACCIDENT') return 'Accident';
-  if (t === 'BREAKDOWN') return 'Breakdown';
-  return '—';
-}
-
-/** Enter/Space activation for a row that doubles as a disclosure control —
- *  the row carries the click target, so keyboard users need the same reach. */
-function activateOnKey(activate: () => void) {
-  return (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    activate();
-  };
-}
-
-/** Human label for a lane key; unknown/blank keys read as their raw value so
- *  the panel never claims a job sits somewhere it doesn't. */
-function slotLabelOf(key: string): string {
-  return SLOT_META.find((m) => m.key === key)?.label ?? key ?? '';
-}
-
-interface ExpandedBreakdownJobRowProps {
-  jobId: string;
-  handleSave: (id: string, key: string, value: string) => void;
-  setSendTarget: (t: SendTarget | null) => void;
-}
-
-/**
- * Detail row for an expanded breakdown case — fetches the case's source
- * detailing job by id and renders the same panel the slot tables expand to.
- */
-function ExpandedBreakdownJobRow({ jobId, handleSave, setSendTarget }: ExpandedBreakdownJobRowProps) {
-  const { data, isLoading, isError, isFetching, refetch } = useQuery<JobDetailResponse>({
-    queryKey: ['detailing-job', jobId],
-    queryFn: async () => {
-      const res = await fetch(`/api/detailing?id=${encodeURIComponent(jobId)}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
-    },
-  });
-
-  if (isLoading) {
-    return (
-      <tr>
-        <td colSpan={BREAKDOWN_COLUMNS} className="border-t border-neutral-200 bg-white px-4 py-4">
-          <div className="flex items-center justify-center"><Spinner size="sm" className="size-5" /></div>
-        </td>
-      </tr>
-    );
-  }
-
-  if (isError || !data?.data) {
-    return (
-      <tr>
-        <td colSpan={BREAKDOWN_COLUMNS} className="border-t border-neutral-200 bg-white px-4 py-3 text-center text-xs">
-          <span className="text-red-600">Failed to load job details</span>
-          <button
-            type="button"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="interactive ml-2 font-semibold text-charcoal underline underline-offset-2 hover:text-neutral-700 disabled:opacity-60"
-          >
-            {isFetching ? 'Retrying…' : 'Retry'}
-          </button>
-        </td>
-      </tr>
-    );
-  }
-
-  const { job, jobDate, timeSlot } = data.data;
-  return (
-    <tr>
-      <td colSpan={BREAKDOWN_COLUMNS} className="p-0" onClick={(e) => e.stopPropagation()}>
-        {/* Remount on a reschedule so the panel's date/slot drafts reseed from
-            the job's new position instead of holding the pre-move values. */}
-        <JobDetailExpanded
-          key={`${jobDate}-${timeSlot}`}
-          job={job}
-          date={jobDate}
-          slotKey={timeSlot}
-          slotLabel={slotLabelOf(timeSlot)}
-          handleSave={handleSave}
-          setSendTarget={setSendTarget}
-        />
-      </td>
-    </tr>
-  );
-}
+/** Lists whose rows move when an expanded job is edited. */
+const INVALIDATE_KEYS: QueryKey[] = [['breakdowns-open'], ['detailing']];
 
 /**
  * Open-breakdowns panel rendered below the time-slot tables. Shares the
@@ -143,7 +32,6 @@ function ExpandedBreakdownJobRow({ jobId, handleSave, setSendTarget }: ExpandedB
  * into the same detail panel the slot tables use.
  */
 export default function BreakdownJobsSection({ collapsed, onToggle, highlightVehicle }: BreakdownJobsSectionProps) {
-  const queryClient = useQueryClient();
   const { data, isLoading } = useQuery<{ success: boolean; data: BreakdownRow[] }>({
     queryKey: ['breakdowns-open'],
     queryFn: async () => {
@@ -168,37 +56,7 @@ export default function BreakdownJobsSection({ collapsed, onToggle, highlightVeh
   // Inline edits inside the expanded panel autosave through the same staged
   // buffer the planner uses; the optimistic write lands on the by-id query
   // that feeds the panel.
-  const { stage: handleSave } = useStagedEdits({
-    queryKey: ['detailing-job'],
-    silentSuccess: true,
-    patchRow: async (id, fields) => {
-      const res = await fetch('/api/detailing', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, ...fields }),
-      });
-      if (!res.ok) throw new Error('Save failed');
-      // A move out of the lane, a status change or a CCR assignment all show
-      // up on the board and in the case list too.
-      queryClient.invalidateQueries({ queryKey: ['breakdowns-open'] });
-      queryClient.invalidateQueries({ queryKey: ['detailing'] });
-    },
-    applyOptimistic: (old, id, field, value) => {
-      const res = old as JobDetailResponse | undefined;
-      if (!res?.data || res.data.job.id !== id) return old;
-      return {
-        ...res,
-        data: {
-          ...res.data,
-          job: { ...res.data.job, [field]: value },
-          // Reschedule edits move the job itself — keep the panel's date/slot
-          // in step so its draft controls don't read the old position.
-          ...(field === 'jobDate' ? { jobDate: value } : {}),
-          ...(field === 'timeSlot' ? { timeSlot: value } : {}),
-        },
-      };
-    },
-  });
+  const handleSave = useJobDetailEdits(INVALIDATE_KEYS);
 
   return (
     <div>
@@ -330,7 +188,7 @@ export default function BreakdownJobsSection({ collapsed, onToggle, highlightVeh
                             <td className="hidden px-3 py-2.5 font-mono text-neutral-600 lg:table-cell">{b.customerPhone || '—'}</td>
                             <td className="hidden max-w-[160px] truncate px-3 py-2.5 text-neutral-600 lg:table-cell" title={b.location || ''}>{b.location || '—'}</td>
                             <td className="whitespace-nowrap px-3 py-2.5 text-neutral-500">
-                              {fmtTime(b.reportedAt)}
+                              {fmtReportedAt(b.reportedAt)}
                               <span className="ml-1 text-neutral-400">({b.minutesSinceReport}m)</span>
                             </td>
                             <td className="max-w-[260px] truncate px-3 py-2.5 text-neutral-700" title={b.summary}>{b.summary}</td>
@@ -346,11 +204,15 @@ export default function BreakdownJobsSection({ collapsed, onToggle, highlightVeh
                           </tr>
 
                           {jobId && isExpanded && (
-                            <ExpandedBreakdownJobRow
-                              jobId={jobId}
-                              handleSave={handleSave}
-                              setSendTarget={setSendTarget}
-                            />
+                            <tr>
+                              <td colSpan={BREAKDOWN_COLUMNS} className="p-0" onClick={(e) => e.stopPropagation()}>
+                                <JobDetailPanel
+                                  jobId={jobId}
+                                  handleSave={handleSave}
+                                  setSendTarget={setSendTarget}
+                                />
+                              </td>
+                            </tr>
                           )}
                         </Fragment>
                       );
@@ -363,46 +225,13 @@ export default function BreakdownJobsSection({ collapsed, onToggle, highlightVeh
         </div>
       )}
 
-      {sendTarget && (() => {
-        const { job: sj, timeSlot: ts, scope, pairIndex, currentCcr } = sendTarget;
-        return (
-          <SendToRunnerModal
-            jobId={sj.id}
-            vehicleNumber={sj.vehicleNumber}
-            defaultName={currentCcr || sj.pickUpBy || sj.jobPic}
-            defaultPhone={sj.contactNumber}
-            defaultTimeSlot={slotLabelOf(ts)}
-            defaultAddress={sj.address}
-            company={sj.company}
-            jobScope={scope ?? sj.jobScope}
-            onClose={() => setSendTarget(null)}
-            onAssigned={(runnerName, runnerEmail) => {
-              if (pairIndex == null) return;
-              // Re-read from the live cache — the modal can sit open past a
-              // background refetch, and writing back from the open-time
-              // snapshot would drop interim edits.
-              const live = queryClient.getQueryData<JobDetailResponse>(['detailing-job', sj.id]);
-              const pairs = normalizeWorkshopScopes((live?.data.job ?? sj).workshopScopes).map((p) => ({ ...p }));
-              const base = pairs[pairIndex];
-              if (!base) return;
-              // A fresh assignment resets the pair's live state; only the
-              // failure history carries over.
-              pairs[pairIndex] = {
-                workshop: base.workshop,
-                scope: base.scope,
-                ...(base.seq ? { seq: base.seq } : {}),
-                ccr: runnerName,
-                ...(runnerEmail ? { ccrEmail: runnerEmail } : {}),
-                ...(base.failures?.length ? { failures: base.failures } : {}),
-                dispatchedAt: new Date().toISOString(),
-              };
-              const [assigned] = pairs.splice(pairIndex, 1);
-              pairs.unshift(assigned);
-              handleSave(sj.id, 'workshopScopes', JSON.stringify(pairs));
-            }}
-          />
-        );
-      })()}
+      {sendTarget && (
+        <JobSendToRunnerModal
+          target={sendTarget}
+          handleSave={handleSave}
+          onClose={() => setSendTarget(null)}
+        />
+      )}
     </div>
   );
 }
