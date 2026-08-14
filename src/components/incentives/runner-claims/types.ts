@@ -51,6 +51,11 @@ export interface ClaimDetail {
   tripAllowanceTotal: number | null;
   obuNumber: string | null;
   mileage: number | null;
+  /** Overtime declared on the mobile form; hours derived from the time pair. */
+  overtimeStart: string | null;
+  overtimeEnd: string | null;
+  overtimeHours: number | null;
+  overtimeReason: string | null;
   vehExpenseDeclared: boolean;
   vehExpenseAmount: number | null;
   vehExpenseRemarks: string | null;

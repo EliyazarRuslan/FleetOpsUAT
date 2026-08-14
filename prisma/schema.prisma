@@ -750,6 +750,13 @@ model BreakdownReport {
   obuInstallBy         String? @map("obu_install_by") @db.NVarChar(255)
   obuNumber            String? @map("obu_number") @db.NVarChar(100)
 
+  /// Overtime declared on the mobile SRT report — hours derived from the
+  /// start/end pair. Requires the add-overtime-columns migration.
+  overtimeStart  String?  @map("overtime_start") @db.VarChar(5)
+  overtimeEnd    String?  @map("overtime_end") @db.VarChar(5)
+  overtimeHours  Decimal? @map("overtime_hours") @db.Decimal(5, 1)
+  overtimeReason String?  @map("overtime_reason") @db.NVarChar(200)
+
   // Sync metadata
   submittedAt    DateTime @default(now()) @map("submitted_at") @db.DateTime2
   clientReportId String?  @map("client_report_id") @db.NVarChar(100)
@@ -856,6 +863,13 @@ model DetailingReport {
   /// billableToCustomer, ccrClaim, photoUrls}. Requires the
   /// add-vehicle-expenses-columns migration.
   vehicleExpenses String? @map("vehicle_expenses") @db.NVarChar(Max)
+
+  /// Overtime declared in Claim / Allowance — hours derived from the
+  /// start/end pair. Requires the add-overtime-columns migration.
+  overtimeStart  String?  @map("overtime_start") @db.VarChar(5)
+  overtimeEnd    String?  @map("overtime_end") @db.VarChar(5)
+  overtimeHours  Decimal? @map("overtime_hours") @db.Decimal(5, 1)
+  overtimeReason String?  @map("overtime_reason") @db.NVarChar(200)
 
   // Sync
   submittedAt    DateTime @default(now()) @map("submitted_at") @db.DateTime2

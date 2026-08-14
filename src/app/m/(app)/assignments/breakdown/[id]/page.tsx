@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import BreakdownSection from '@/components/mobile/breakdown/BreakdownSection';
 import WorkshopSection from '@/components/mobile/breakdown/WorkshopSection';
 import ServiceInfoSection from '@/components/mobile/breakdown/ServiceInfoSection';
+import OvertimeSection from '@/components/mobile/breakdown/OvertimeSection';
 import {
   INITIAL_BREAKDOWN_STATE,
   sanitizePrefill,
@@ -305,6 +306,13 @@ export default function BreakdownFormPage({
           <h2 className="label-section text-neutral-600">Service Info</h2>
           <ServiceInfoSection state={state} onChange={handleChange} disabled={inputsDisabled} />
         </section>
+
+        <OvertimeSection
+          state={state}
+          errors={errors}
+          onChange={handleChange}
+          disabled={inputsDisabled}
+        />
 
         {!locked && (
           <section className="card flex flex-col gap-3 p-4">

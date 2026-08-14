@@ -9,6 +9,7 @@ import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload'
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
 import { enqueue } from '@/lib/offline/queue';
 import { todaySg } from '@/lib/sgTime';
+import { OVERTIME_PAIR_MESSAGE, overtimePairIncomplete } from '@/lib/overtime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import {
   isCloseRentalScopePair,
@@ -68,6 +69,7 @@ function hydrateDraft(draft: Record<string, unknown> | null | undefined): Partia
     'replacementVehicle', 'replacementVehicleModel',
     'company', 'userName', 'contactNumber', 'detailDate', 'startTime',
     'timeSlot', 'addressOfDetail', 'numberOfDetail', 'totalTripAllowance',
+    'overtimeStart', 'overtimeEnd', 'overtimeReason',
     'remarks',
   ];
   for (const key of stringKeys) {
@@ -159,6 +161,9 @@ const EMPTY_FORM: FormState = {
   claim32: false,
   claim40: false,
   totalTripAllowance: String(PER_DETAIL_ALLOWANCE),
+  overtimeStart: '',
+  overtimeEnd: '',
+  overtimeReason: '',
   expenses: [],
   remarks: '',
 };
@@ -615,6 +620,10 @@ export default function DetailingFormPage() {
     const errors: Partial<Record<keyof FormState, string>> = {};
     if (!form.vehicleNumber.trim()) errors.vehicleNumber = 'Vehicle number is required.';
     if (!form.jobPic.trim()) errors.jobPic = 'Job PIC is required.';
+    // Overtime is optional as a block, but half a pair can't be costed.
+    if (overtimePairIncomplete(form.overtimeStart, form.overtimeEnd)) {
+      errors.overtimeStart = OVERTIME_PAIR_MESSAGE;
+    }
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   }
@@ -1103,6 +1112,11 @@ export default function DetailingFormPage() {
         numberOfDetail: parseInt(form.numberOfDetail, 10) || 1,
         majorJobClaim,
         totalTripAllowance: Number.isFinite(totalTripAllowance) ? totalTripAllowance : undefined,
+        // Overtime: the times and reason only — the server derives the hours
+        // from the pair so its stored value can't drift from the times.
+        overtimeStart: form.overtimeStart || undefined,
+        overtimeEnd: form.overtimeEnd || undefined,
+        overtimeReason: form.overtimeReason.trim() || undefined,
         remarks: form.remarks || undefined,
         photoUrls: photoUrls.length > 0 ? photoUrls : undefined,
         checklistPhotos: hasChecklist ? checklistUploaded : undefined,
@@ -1241,7 +1255,13 @@ export default function DetailingFormPage() {
 
           <ScheduleSection form={form} set={set} locked={fieldsLocked} />
 
-          <ClaimAllowanceSection form={form} set={set} locked={fieldsLocked} showSrtTier={isRecoveryJob} />
+          <ClaimAllowanceSection
+            form={form}
+            set={set}
+            locked={fieldsLocked}
+            showSrtTier={isRecoveryJob}
+            overtimeError={fieldErrors.overtimeStart}
+          />
 
           <VehicleExpensesSection
             rows={form.expenses}

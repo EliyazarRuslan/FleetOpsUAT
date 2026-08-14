@@ -141,6 +141,66 @@ describe('POST /api/mobile/detailing-reports', () => {
     expect(m.getDetailingLock).not.toHaveBeenCalled();
   });
 
+  describe('overtime', () => {
+    it('accepts a submit with no overtime and stores no overtime columns', async () => {
+      const res = await POST(reportReq(PAYLOAD));
+      expect(res.status).toBe(200);
+      expect(m.create.mock.calls[0][0].data).not.toHaveProperty('overtimeStart');
+      expect(m.create.mock.calls[0][0].data).not.toHaveProperty('overtimeHours');
+    });
+
+    it('derives the hours server-side rather than trusting the device', async () => {
+      const res = await POST(
+        reportReq({
+          ...PAYLOAD,
+          overtimeStart: '17:30',
+          overtimeEnd: '20:00',
+          overtimeReason: 'Workshop released the vehicle late',
+        }),
+      );
+      expect(res.status).toBe(200);
+      expect(m.create.mock.calls[0][0].data).toMatchObject({
+        overtimeStart: '17:30',
+        overtimeEnd: '20:00',
+        overtimeHours: 2.5,
+        overtimeReason: 'Workshop released the vehicle late',
+      });
+    });
+
+    it('wraps a past-midnight window', async () => {
+      await POST(reportReq({ ...PAYLOAD, overtimeStart: '22:00', overtimeEnd: '01:15' }));
+      expect(m.create.mock.calls[0][0].data).toMatchObject({ overtimeHours: 3.3 });
+    });
+
+    it('400s a start time without an end time', async () => {
+      const res = await POST(reportReq({ ...PAYLOAD, overtimeStart: '17:30' }));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain('both the overtime start and end');
+      expect(m.create).not.toHaveBeenCalled();
+    });
+
+    it('400s an end time without a start time', async () => {
+      const res = await POST(reportReq({ ...PAYLOAD, overtimeEnd: '20:00' }));
+      expect(res.status).toBe(400);
+      expect(m.create).not.toHaveBeenCalled();
+    });
+
+    it('400s a malformed clock value', async () => {
+      const res = await POST(
+        reportReq({ ...PAYLOAD, overtimeStart: '7:30pm', overtimeEnd: '20:00' }),
+      );
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain('HH:mm');
+      expect(m.create).not.toHaveBeenCalled();
+    });
+
+    it('400s a reason past the column width', async () => {
+      const res = await POST(reportReq({ ...PAYLOAD, overtimeReason: 'x'.repeat(201) }));
+      expect(res.status).toBe(400);
+      expect(m.create).not.toHaveBeenCalled();
+    });
+  });
+
   it('replays a scope-only completion as still-open so the CCR sees the same outcome', async () => {
     m.findFirst.mockResolvedValueOnce({ id: 'rep-2' });
     m.getPool.mockResolvedValue(makePool([{ status: 'IN_PROGRESS' }]));

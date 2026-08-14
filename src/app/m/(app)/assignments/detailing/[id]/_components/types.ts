@@ -49,6 +49,11 @@ export interface FormState {
   claim32: boolean;
   claim40: boolean;
   totalTripAllowance: string;
+  /** Overtime — all optional ("" = none claimed). Both times or neither; the
+   *  hour count is derived from the pair, never stored in form state. */
+  overtimeStart: string;
+  overtimeEnd: string;
+  overtimeReason: string;
   /** Vehicle expenses (Petrol / EV Charging / ERP / Car Park / Car Wash /
    *  Taxi/Grab) — serialized into the draft as JSON. */
   expenses: VehicleExpenseRow[];

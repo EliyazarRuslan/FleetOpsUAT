@@ -117,6 +117,54 @@ describe('POST /api/mobile/assignments/[id]/report', () => {
     expect(m.photoUpdateMany).toHaveBeenCalled();
   });
 
+  describe('overtime (inside the rich `notes` payload)', () => {
+    const withNotes = (rich: Record<string, unknown>) => ({
+      ...PAYLOAD,
+      notes: JSON.stringify({ assignmentId: 'case-1', ...rich }),
+    });
+
+    it('stores no overtime columns when none was declared', async () => {
+      await POST(reportReq(withNotes({ remarks: 'Towed to Sin Ming' })), { params });
+      expect(m.reportCreate.mock.calls[0][0].data).not.toHaveProperty('overtimeHours');
+    });
+
+    it('derives the hours server-side from the declared window', async () => {
+      const res = await POST(
+        reportReq(
+          withNotes({
+            overtimeStart: '18:00',
+            overtimeEnd: '21:30',
+            overtimeReason: 'Waited for the tow vendor',
+          }),
+        ),
+        { params },
+      );
+      expect(res.status).toBe(201);
+      expect(m.reportCreate.mock.calls[0][0].data).toMatchObject({
+        overtimeStart: '18:00',
+        overtimeEnd: '21:30',
+        overtimeHours: 3.5,
+        overtimeReason: 'Waited for the tow vendor',
+      });
+    });
+
+    it('400s half an overtime pair instead of silently dropping it', async () => {
+      const res = await POST(reportReq(withNotes({ overtimeStart: '18:00' })), { params });
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toContain('both the overtime start and end');
+      expect(m.reportCreate).not.toHaveBeenCalled();
+    });
+
+    it('400s a malformed clock value', async () => {
+      const res = await POST(
+        reportReq(withNotes({ overtimeStart: '18:00', overtimeEnd: '25:00' })),
+        { params },
+      );
+      expect(res.status).toBe(400);
+      expect(m.reportCreate).not.toHaveBeenCalled();
+    });
+  });
+
   it('404s an unknown case', async () => {
     m.caseFindUnique.mockResolvedValueOnce(null);
     expect((await POST(reportReq(PAYLOAD), { params })).status).toBe(404);

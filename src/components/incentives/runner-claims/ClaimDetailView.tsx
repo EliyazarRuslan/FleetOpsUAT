@@ -56,6 +56,28 @@ export default function ClaimDetailView({
         </div>
       </Section>
 
+      <Section title="Overtime">
+        {claim.overtimeHours != null || claim.overtimeReason ? (
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <Info
+              label="Hours"
+              value={claim.overtimeHours != null ? claim.overtimeHours.toFixed(1) : '—'}
+            />
+            <Info
+              label="Window"
+              value={
+                claim.overtimeStart && claim.overtimeEnd
+                  ? `${claim.overtimeStart} – ${claim.overtimeEnd}`
+                  : '—'
+              }
+            />
+            <Info label="Reason" value={claim.overtimeReason ?? '—'} span={2} />
+          </div>
+        ) : (
+          <p className="text-sm text-neutral-400">No overtime claimed.</p>
+        )}
+      </Section>
+
       <Section title="Vehicle expense">
         {claim.vehExpenseDeclared ? (
           <div className="grid grid-cols-2 gap-3 text-sm">

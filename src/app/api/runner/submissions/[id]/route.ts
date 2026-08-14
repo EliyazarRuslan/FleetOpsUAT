@@ -106,6 +106,12 @@ export async function GET(
         tripAllowanceTotal: s.trip_allowance_total != null ? Number(s.trip_allowance_total) : null,
         obuNumber: s.obu_number,
         mileage: s.mileage,
+        // Overtime declared on the mobile form. Undefined until the
+        // add-overtime-columns migration runs (the SELECT is s.*).
+        overtimeStart: s.overtime_start ?? null,
+        overtimeEnd: s.overtime_end ?? null,
+        overtimeHours: s.overtime_hours != null ? Number(s.overtime_hours) : null,
+        overtimeReason: s.overtime_reason ?? null,
         vehExpenseDeclared: Boolean(s.veh_expense_declared),
         vehExpenseAmount: s.veh_expense_amount != null ? Number(s.veh_expense_amount) : null,
         vehExpenseRemarks: s.veh_expense_remarks,

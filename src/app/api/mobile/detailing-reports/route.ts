@@ -3,6 +3,13 @@ import { z } from 'zod';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
+import {
+  OVERTIME_PAIR_MESSAGE,
+  hasCompleteOvertimePair,
+  toOvertimeColumns,
+  type OvertimeColumns,
+} from '@/lib/overtime';
+import { overtimeShape } from '@/lib/overtimeSchema';
 import { appendVisitPhotos, mergeChecklistPhotos, mergeDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 import { recordGeocodedPing } from '@/server/geocode';
 import { accrueIncentiveForJob } from '@/server/incentives';
@@ -70,6 +77,9 @@ const reportSchema = z.object({
   majorJobClaim: z.string().max(50).optional(), // "12" | "25" | "40" | "12,25" etc.
   totalTripAllowance: z.number().int().min(0).max(10000).optional(),
 
+  // Overtime — optional as a block; the hour count is derived server-side.
+  ...overtimeShape,
+
   // Capture
   signatureUrl: z.string().max(500).optional(),
   remarks: z.string().max(2000).optional(),
@@ -109,7 +119,22 @@ const reportSchema = z.object({
     )
     .max(20)
     .optional(),
-});
+})
+  // Half an overtime pair can't be costed — the form blocks it client-side too.
+  .refine(hasCompleteOvertimePair, {
+    message: OVERTIME_PAIR_MESSAGE,
+    path: ['overtimeEnd'],
+  });
+
+/**
+ * overtime_* columns, appended to the claim INSERT only when overtime was
+ * declared — they exist from the add-overtime-columns migration onward, so a
+ * claim without overtime still inserts on an un-migrated schema. Identifiers
+ * are fixed literals here; every value is parameterised below.
+ */
+const OVERTIME_INSERT_COLUMNS =
+  ', overtime_start, overtime_end, overtime_hours, overtime_reason';
+const OVERTIME_INSERT_VALUES = ', @ot_start, @ot_end, @ot_hours, @ot_reason';
 
 /**
  * Insert a PENDING fc_runner_submissions row for a mobile-origin detailing
@@ -124,6 +149,7 @@ async function insertMobileClaim(args: {
   numDetails: number | null;
   majorJobClaim: string | null;
   tripAllowanceOverride: number | null;
+  overtime: OvertimeColumns | null;
 }) {
   const pool = await getPool();
 
@@ -158,7 +184,7 @@ async function insertMobileClaim(args: {
       ? Number(Number(args.tripAllowanceOverride).toFixed(2))
       : Number((detailsTotal + majorAmount).toFixed(2));
 
-  await pool
+  const request = pool
     .request()
     .input('job_id', sql.NVarChar(100), args.jobId)
     .input('mobile_user_id', sql.NVarChar(100), args.mobileUserId)
@@ -166,19 +192,29 @@ async function insertMobileClaim(args: {
     .input('major_tier', sql.VarChar(20), majorTierLabel)
     .input('major_amount', sql.Decimal(10, 2), majorAmount > 0 ? majorAmount : null)
     .input('trip_total', sql.Decimal(10, 2), tripTotal)
-    .input('ccr_email', sql.VarChar(255), args.mobileUserEmail)
-    .query(`
+    .input('ccr_email', sql.VarChar(255), args.mobileUserEmail);
+
+  const ot = args.overtime;
+  if (ot) {
+    request
+      .input('ot_start', sql.VarChar(5), ot.overtimeStart)
+      .input('ot_end', sql.VarChar(5), ot.overtimeEnd)
+      .input('ot_hours', sql.Decimal(5, 1), ot.overtimeHours)
+      .input('ot_reason', sql.NVarChar(200), ot.overtimeReason);
+  }
+
+  await request.query(`
       INSERT INTO fc_runner_submissions (
         token, job_id, num_details,
         major_claim_tier, major_claim_amount, trip_allowance_total,
         ccr_email, mobile_user_id, source,
-        veh_expense_declared, rpl_expense_declared, approval_status
+        veh_expense_declared, rpl_expense_declared, approval_status${ot ? OVERTIME_INSERT_COLUMNS : ''}
       )
       VALUES (
         NULL, @job_id, @num_details,
         @major_tier, @major_amount, @trip_total,
         @ccr_email, @mobile_user_id, 'MOBILE',
-        0, 0, 'PENDING'
+        0, 0, 'PENDING'${ot ? OVERTIME_INSERT_VALUES : ''}
       )
     `);
 }
@@ -319,6 +355,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Derived once here: the claim mirror below reuses the same values.
+    const overtime = toOvertimeColumns(data);
+
     const report = await db.detailingReport.create({
       data: {
         detailingJobId: data.detailingJobId,
@@ -346,6 +385,9 @@ export async function POST(request: NextRequest) {
         totalTripAllowance: data.totalTripAllowance,
         signatureUrl: data.signatureUrl,
         remarks: data.remarks,
+        // Requires the add-overtime-columns migration; the fields are omitted
+        // entirely when no overtime was declared.
+        ...(overtime ?? {}),
         // Requires the add-vehicle-expenses-columns migration; the field is
         // omitted entirely when no expenses were declared.
         ...(data.vehicleExpenses && data.vehicleExpenses.length > 0
@@ -551,7 +593,8 @@ export async function POST(request: NextRequest) {
       const hasClaim =
         (data.numberOfDetail ?? 0) > 0 ||
         !!data.majorJobClaim ||
-        (data.totalTripAllowance ?? 0) > 0;
+        (data.totalTripAllowance ?? 0) > 0 ||
+        overtime != null;
       if (hasClaim) {
         await insertMobileClaim({
           jobId: data.detailingJobId,
@@ -560,6 +603,7 @@ export async function POST(request: NextRequest) {
           numDetails: data.numberOfDetail ?? null,
           majorJobClaim: data.majorJobClaim ?? null,
           tripAllowanceOverride: data.totalTripAllowance ?? null,
+          overtime,
         });
       }
 

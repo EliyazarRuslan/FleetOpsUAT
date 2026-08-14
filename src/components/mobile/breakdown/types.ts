@@ -8,6 +8,8 @@
  * formats `LocalDate`/`LocalTime` to ISO on submit.
  */
 
+import { OVERTIME_PAIR_MESSAGE, overtimePairIncomplete } from '@/lib/overtime';
+
 export interface BreakdownFormState {
   // ── Breakdown / Accident ──────────────────────────────────────────────
   activationDate: string; // yyyy-MM-dd ("" = unset)
@@ -32,6 +34,13 @@ export interface BreakdownFormState {
   towingVendor: string;
   towPhone: string;
 
+  // ── Overtime ──────────────────────────────────────────────────────────
+  // All optional ("" = no overtime claimed). Both times or neither; the hour
+  // count is derived from the pair, never held in state.
+  overtimeStart: string; // HH:mm ("" = unset)
+  overtimeEnd: string; // HH:mm ("" = unset)
+  overtimeReason: string;
+
   // ── Service Info ──────────────────────────────────────────────────────
   regDate: string; // yyyy-MM-dd ("" = unset)
   keyPressRemoteOnly: boolean;
@@ -45,7 +54,11 @@ export interface BreakdownFormState {
   noReplClause: boolean;
 }
 
-/** Keys that block submit until filled (mirrors native `validate`). */
+/**
+ * Keys that block submit (mirrors native `validate`). Every one but
+ * `overtimeStart` blocks until filled; overtime is optional as a block and
+ * blocks only when half the start/end pair is filled.
+ */
 export type RequiredFieldKey =
   | 'callTakenBy'
   | 'jobType'
@@ -54,7 +67,8 @@ export type RequiredFieldKey =
   | 'location'
   | 'breakdownDetails'
   | 'remarks'
-  | 'replacementNeeded';
+  | 'replacementNeeded'
+  | 'overtimeStart';
 
 export type ValidationErrors = Partial<Record<RequiredFieldKey, string>>;
 
@@ -77,6 +91,9 @@ export const INITIAL_BREAKDOWN_STATE: BreakdownFormState = {
   accidentTo: '',
   towingVendor: '',
   towPhone: '',
+  overtimeStart: '',
+  overtimeEnd: '',
+  overtimeReason: '',
   regDate: '',
   keyPressRemoteOnly: false,
   keyPressManualOnly: false,
@@ -132,6 +149,10 @@ export function validateBreakdown(s: BreakdownFormState): ValidationErrors {
   if (!s.breakdownDetails.trim()) errors.breakdownDetails = 'Required';
   if (!s.remarks.trim()) errors.remarks = 'Required';
   if (s.replacementNeeded === null) errors.replacementNeeded = 'Required';
+  // Overtime is optional as a block, but half a pair can't be costed.
+  if (overtimePairIncomplete(s.overtimeStart, s.overtimeEnd)) {
+    errors.overtimeStart = OVERTIME_PAIR_MESSAGE;
+  }
   return errors;
 }
 
@@ -176,5 +197,10 @@ export function toRichNotes(s: BreakdownFormState, assignmentId: string) {
     nextServicingMileage: mileage ? Number.parseInt(mileage, 10) : null,
     obuInstallBy: trimOrNull(s.obuInstallBy),
     obuNumber: trimOrNull(s.obuNumber),
+    // Overtime: times + reason only. The route derives the hour count from
+    // the pair so its stored value can't drift from the times.
+    overtimeStart: trimOrNull(s.overtimeStart),
+    overtimeEnd: trimOrNull(s.overtimeEnd),
+    overtimeReason: trimOrNull(s.overtimeReason),
   };
 }

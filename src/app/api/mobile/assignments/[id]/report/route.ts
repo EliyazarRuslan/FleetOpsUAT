@@ -3,6 +3,12 @@ import { z } from 'zod';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, sql } from '@/lib/db';
+import {
+  OVERTIME_PAIR_MESSAGE,
+  hasCompleteOvertimePair,
+  toOvertimeColumns,
+} from '@/lib/overtime';
+import { overtimeShape } from '@/lib/overtimeSchema';
 
 /**
  * POST /api/mobile/assignments/[id]/report
@@ -66,7 +72,33 @@ const richSchema = z.looseObject({
   nextServicingMileage: z.number().nullish(),
   obuInstallBy: z.string().nullish(),
   obuNumber: z.string().nullish(),
+  // Overtime — the device sends nulls for unset fields, so the strict check
+  // below (not this lenient shape) is what enforces the pair rule.
+  overtimeStart: z.string().nullish(),
+  overtimeEnd: z.string().nullish(),
+  overtimeReason: z.string().nullish(),
 });
+
+/**
+ * Strict overtime gate. The rich payload above is parsed leniently (a bad
+ * field must not silently drop the whole form), so overtime gets its own
+ * schema: a malformed clock or half a start/end pair is a 400, not a shrug.
+ */
+const overtimeSchema = z
+  .object(overtimeShape)
+  .refine(hasCompleteOvertimePair, {
+    message: OVERTIME_PAIR_MESSAGE,
+    path: ['overtimeEnd'],
+  });
+
+/** Drop nulls so the optional-only overtime schema sees absent, not null. */
+function overtimeInput(rich: z.infer<typeof richSchema> | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (rich?.overtimeStart) out.overtimeStart = rich.overtimeStart;
+  if (rich?.overtimeEnd) out.overtimeEnd = rich.overtimeEnd;
+  if (rich?.overtimeReason) out.overtimeReason = rich.overtimeReason;
+  return out;
+}
 
 const nonEmpty = (v: string | null | undefined): string | null => {
   const t = (v ?? '').trim();
@@ -150,6 +182,15 @@ export async function POST(
 
     const breakdownDetails = nonEmpty(rich?.breakdownDetails) ?? input.summary;
 
+    const overtimeParsed = overtimeSchema.safeParse(overtimeInput(rich));
+    if (!overtimeParsed.success) {
+      return NextResponse.json(
+        { success: false, error: overtimeParsed.error.issues[0]?.message ?? 'Invalid overtime' },
+        { status: 400 },
+      );
+    }
+    const overtime = toOvertimeColumns(overtimeParsed.data);
+
     // Idempotency — same clientReportId from this user → return the existing
     // report instead of inserting a duplicate (mirrors detailing-reports). This
     // makes an offline queued replay safe to re-POST. We still reconcile any
@@ -229,6 +270,9 @@ export async function POST(
         nextServicingMileage: rich?.nextServicingMileage ?? null,
         obuInstallBy: nonEmpty(rich?.obuInstallBy),
         obuNumber: nonEmpty(rich?.obuNumber),
+        // Requires the add-overtime-columns migration; the fields are omitted
+        // entirely when no overtime was declared.
+        ...(overtime ?? {}),
       },
       select: { id: true },
     });

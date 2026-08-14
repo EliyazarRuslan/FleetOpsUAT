@@ -1,4 +1,5 @@
 import Input from '@/components/ui/Input';
+import OvertimeFields, { type OvertimeField } from '@/components/mobile/OvertimeFields';
 import { cn } from '@/lib/utils';
 import CollapsibleSection from './CollapsibleSection';
 import { NUM_DETAIL_OPTIONS } from './constants';
@@ -12,7 +13,16 @@ interface ClaimAllowanceSectionProps {
   /** Offer the SRT-only $32 tier — Recovery/Breakdown (CRSR) jobs only;
    *  CCRs on detailing jobs never see it. */
   showSrtTier?: boolean;
+  /** Inline message for a half-filled overtime start/end pair. */
+  overtimeError?: string;
 }
+
+/** Overtime field key → the FormState key it writes. */
+const OVERTIME_KEYS: Record<OvertimeField, keyof FormState> = {
+  start: 'overtimeStart',
+  end: 'overtimeEnd',
+  reason: 'overtimeReason',
+};
 
 /** Every claim tier, in display order. At most one may be selected. $32 is
  *  SRT-only — filtered out unless the form is a Recoveries Form. */
@@ -25,7 +35,13 @@ const MAJOR_CLAIM_TIERS = [
 
 type MajorClaimKey = (typeof MAJOR_CLAIM_TIERS)[number]['key'];
 
-export default function ClaimAllowanceSection({ form, set, locked, showSrtTier = false }: ClaimAllowanceSectionProps) {
+export default function ClaimAllowanceSection({
+  form,
+  set,
+  locked,
+  showSrtTier = false,
+  overtimeError,
+}: ClaimAllowanceSectionProps) {
   const tiers = MAJOR_CLAIM_TIERS.filter((t) => showSrtTier || !t.srtOnly);
 
   /** Select one tier (or none) — the others are always cleared, so the trip
@@ -112,6 +128,15 @@ export default function ClaimAllowanceSection({ form, set, locked, showSrtTier =
             Pick one tier. Tap it again to clear.
           </p>
         </fieldset>
+
+        <OvertimeFields
+          start={form.overtimeStart}
+          end={form.overtimeEnd}
+          reason={form.overtimeReason}
+          onChange={(field, value) => set(OVERTIME_KEYS[field], value)}
+          disabled={locked}
+          error={overtimeError}
+        />
       </div>
     </CollapsibleSection>
     </>
