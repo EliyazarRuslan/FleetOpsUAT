@@ -18,6 +18,17 @@ const nextConfig: NextConfig = {
   // Defense-in-depth for the public workshop quotation portal (exposed via the
   // DMZ reverse proxy). The proxy is the primary gate; these headers harden the
   // app itself. Everything else stays VPN-only.
+  // Bare /uploads/* links that are NOT on this host's disk fall through to
+  // the media proxy, which serves SharePoint-mapped files (and 404s cleanly
+  // otherwise). afterFiles = files present under public/uploads still serve
+  // statically; only misses reach the proxy.
+  async rewrites() {
+    return {
+      afterFiles: [{ source: '/uploads/:path*', destination: '/api/media/:path*' }],
+      beforeFiles: [],
+      fallback: [],
+    };
+  },
   async headers() {
     const hardened = [
       { key: 'X-Content-Type-Options', value: 'nosniff' },
