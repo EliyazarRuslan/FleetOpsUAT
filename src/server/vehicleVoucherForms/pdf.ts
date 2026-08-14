@@ -1,13 +1,20 @@
 /**
  * Voucher PDF renderer — paints a {@link VehicleVoucherForm} onto the layout
- * described by its {@link VoucherTemplate}, reproducing the printed Goldbell
- * voucher: header band, per-section field grid, the full option scales with the
- * chosen one emphasised (what the CCR circles on paper), acknowledgement copy,
- * embedded signatures, and the footnotes.
+ * described by its {@link VoucherTemplate}, in the Goldbell house style: charcoal
+ * masthead with the group mark, cream section headers with a gold accent, boxed
+ * field cells, signature cards, the linked job's photos, and the footnotes.
  *
- * Pure: no module state, no DB. Signature bytes come from an injected loader so
- * the renderer stays testable; the default resolves app-relative `/uploads/…`
- * paths off disk (see {@link defaultVoucherImageLoader}).
+ * The visual language mirrors the mobile voucher form (`VoucherSectionCard` /
+ * `SignatureSlotCard`) so the printed document and the phone screen read as one
+ * product. Colours are literal `rgb()` mirrors of the design tokens in
+ * `globals.css` — pdf-lib has no CSS variables.
+ *
+ * Option fields still print the whole scale with the chosen value emphasised,
+ * which is what the CCR circles on the paper original.
+ *
+ * No DB. Signature and photo bytes come from an injected loader so the renderer
+ * stays testable; the default resolves app-relative `/uploads/…` paths off disk
+ * (see {@link defaultVoucherImageLoader}).
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -16,6 +23,7 @@ import {
   StandardFonts,
   rgb,
   type PDFFont,
+  type PDFImage,
   type PDFPage,
   type RGB,
 } from 'pdf-lib';
@@ -39,22 +47,38 @@ const COL_GAP = 16;
 const COL_W = (CONTENT_W - COL_GAP) / 2;
 /** Start a new page once the cursor drops below this. */
 const BOTTOM_LIMIT = 90;
-const HEADER_H = 74;
-const HEADER_CONT_H = 34;
+const HEADER_H = 92;
+const HEADER_CONT_H = 42;
+/** Gold rule painted along the bottom edge of the masthead. */
+const GOLD_RULE_H = 3;
+/** Cream identity band under the masthead (vehicle / company / job). */
+const IDENTITY_H = 22;
 
-const ADDRESS =
-  'Goldbell Car Rental Pte Ltd · 10 Raeburn Park #02-01 Singapore 088702 · Tel +65 6838 6300 · www.gbcr.com.sg';
+const ADDRESS_LINES = [
+  'Goldbell Car Rental Pte Ltd  ·  10 Raeburn Park #02-01 Singapore 088702',
+  'Tel +65 6838 6300  ·  www.gbcr.com.sg',
+];
 
-/* ── Palette (mirrors the design tokens in globals.css) ────────────────── */
+/* ── Palette (literal mirrors of the globals.css design tokens) ─────────── */
 
+/** `--color-charcoal` #1C1C1E */
 const CHARCOAL = rgb(0.11, 0.11, 0.12);
+/** `--color-primary` #F5A623 */
 const GOLD = rgb(0.961, 0.651, 0.137);
+/** Deep gold #D48E1A — the pressed/darker end of the brand ramp. */
+const GOLD_DEEP = rgb(0.831, 0.557, 0.102);
+/** `--color-cream` / `--color-surface` #F5F0EB */
+const CREAM = rgb(0.961, 0.941, 0.922);
+/** `--color-warm-border` #E8E0D8 */
+const WARM_BORDER = rgb(0.91, 0.878, 0.847);
 const WHITE = rgb(1, 1, 1);
 const INK = rgb(0.1, 0.1, 0.1);
 const MUTED = rgb(0.45, 0.45, 0.45);
 const FAINT = rgb(0.62, 0.62, 0.62);
-const BAR_FILL = rgb(0.93, 0.92, 0.9);
-const BORDER = rgb(0.82, 0.8, 0.78);
+/** `--color-success` #15803D — the "signed" affirmation on signature cards. */
+const SUCCESS = rgb(0.082, 0.502, 0.239);
+/** Muted text on the charcoal masthead. */
+const ON_DARK_MUTED = rgb(0.72, 0.72, 0.73);
 
 /* ── Text safety ───────────────────────────────────────────────────────── */
 
@@ -199,6 +223,9 @@ function optionsFor(field: VoucherField): readonly string[] {
   return field.options ?? [];
 }
 
+/** Placeholder inside an unfilled field box — the boxes carry the "fill me" cue. */
+const BLANK = '-';
+
 function isOptionField(field: VoucherField): boolean {
   return (
     field.kind === 'select' ||
@@ -215,7 +242,7 @@ function isOptionField(field: VoucherField): boolean {
  */
 function optionRuns(field: VoucherField, chosen: string): Run[] {
   const options = optionsFor(field);
-  if (options.length === 0) return [{ text: chosen || '________', color: chosen ? INK : FAINT }];
+  if (options.length === 0) return [{ text: chosen || BLANK, color: chosen ? INK : FAINT }];
 
   const runs: Run[] = [];
   options.forEach((option, index) => {
@@ -241,7 +268,7 @@ function fieldRuns(field: VoucherField, form: VehicleVoucherForm, sectionKey: st
     return runs;
   }
 
-  if (raw.trim() === '') return [{ text: '________', color: FAINT }];
+  if (raw.trim() === '') return [{ text: BLANK, color: FAINT }];
   return [{ text: raw, color: INK }];
 }
 
@@ -255,6 +282,8 @@ interface Ctx {
   fonts: Fonts;
   template: VoucherTemplate;
   form: VehicleVoucherForm;
+  /** Goldbell group mark for the masthead; null when the asset is missing. */
+  logo: PDFImage | null;
 }
 
 function formatStamp(iso: string | null): string {
@@ -268,66 +297,139 @@ function formatStamp(iso: string | null): string {
   });
 }
 
-function drawHeader(ctx: Ctx, continuation: boolean): void {
+/**
+ * The mark sits on a white plate so the red wordmark keeps its contrast against
+ * the charcoal masthead. Returns the plate's right edge so the caller can lay
+ * text beside it — `MARGIN` when there is no mark to draw.
+ */
+function drawBrandMark(
+  ctx: Ctx,
+  plateY: number,
+  plateW: number,
+  plateH: number,
+): number {
+  if (!ctx.logo) return MARGIN;
+
+  ctx.page.drawRectangle({
+    x: MARGIN, y: plateY, width: plateW, height: plateH, color: WHITE,
+  });
+  const pad = plateW > 30 ? 6 : 3;
+  const scale = Math.min(
+    (plateW - pad * 2) / ctx.logo.width,
+    (plateH - pad * 2) / ctx.logo.height,
+  );
+  const width = ctx.logo.width * scale;
+  const height = ctx.logo.height * scale;
+  ctx.page.drawImage(ctx.logo, {
+    x: MARGIN + (plateW - width) / 2,
+    y: plateY + (plateH - height) / 2,
+    width,
+    height,
+  });
+  return MARGIN + plateW;
+}
+
+/** Vertically centre a plate of `height` inside a band of `bandH`. */
+function plateY(bandH: number, height: number): number {
+  return PAGE_H - bandH + (bandH - height) / 2;
+}
+
+function drawContinuationHeader(ctx: Ctx): void {
   const { page, fonts, template, form } = ctx;
-  const height = continuation ? HEADER_CONT_H : HEADER_H;
+  const plateRight = drawBrandMark(ctx, plateY(HEADER_CONT_H, 30), 26, 30);
+  const textX = plateRight === MARGIN ? MARGIN : plateRight + 10;
+  const tag = `${form.voucherNo} (continued)`;
 
-  page.drawRectangle({
-    x: 0, y: PAGE_H - height, width: PAGE_W, height, color: CHARCOAL,
+  page.drawText(safeLine(template.title), {
+    x: textX, y: PAGE_H - 24, size: 8.5, font: fonts.bold, color: WHITE,
   });
-  page.drawRectangle({
-    x: 0, y: PAGE_H - height, width: PAGE_W, height: 2, color: GOLD,
+  page.drawText(safeLine(tag), {
+    x: rightAlignedX(tag, fonts.bold, 8),
+    y: PAGE_H - 24, size: 8, font: fonts.bold, color: GOLD,
   });
+}
 
-  if (continuation) {
-    page.drawText(safeLine(template.title), {
-      x: MARGIN, y: PAGE_H - 22, size: 8, font: fonts.bold, color: WHITE,
-    });
-    page.drawText(safeLine(`${form.voucherNo} (continued)`), {
-      x: rightAlignedX(`${form.voucherNo} (continued)`, fonts.regular, 8),
-      y: PAGE_H - 22, size: 8, font: fonts.regular, color: GOLD,
-    });
-    ctx.y = PAGE_H - height - 16;
-    return;
-  }
+function drawMasthead(ctx: Ctx): void {
+  const { page, fonts, template, form } = ctx;
+  const plateRight = drawBrandMark(ctx, plateY(HEADER_H, 56), 48, 56);
+  const textX = plateRight === MARGIN ? MARGIN : plateRight + 12;
 
   page.drawText('GOLDBELL CAR RENTAL', {
-    x: MARGIN, y: PAGE_H - 28, size: 15, font: fonts.bold, color: WHITE,
+    x: textX, y: PAGE_H - 33, size: 14, font: fonts.bold, color: WHITE,
   });
-  page.drawText(safeLine(template.title), {
-    x: MARGIN, y: PAGE_H - 43, size: 9, font: fonts.bold, color: GOLD,
-  });
-  page.drawText(safeLine(ADDRESS), {
-    x: MARGIN, y: PAGE_H - 58, size: 6.5, font: fonts.regular, color: rgb(0.75, 0.75, 0.75),
+  ADDRESS_LINES.forEach((line, index) => {
+    page.drawText(safeLine(line), {
+      x: textX, y: PAGE_H - 48 - index * 10, size: 6.5, font: fonts.regular,
+      color: ON_DARK_MUTED,
+    });
   });
 
+  // Right rail: what this document is, then its number, then when it was raised.
+  page.drawText(safeLine(template.title), {
+    x: rightAlignedX(template.title, fonts.bold, 9.5),
+    y: PAGE_H - 30, size: 9.5, font: fonts.bold, color: GOLD,
+  });
   page.drawText(safeLine(form.voucherNo), {
-    x: rightAlignedX(form.voucherNo, fonts.bold, 12),
-    y: PAGE_H - 28, size: 12, font: fonts.bold, color: GOLD,
+    x: rightAlignedX(form.voucherNo, fonts.bold, 15),
+    y: PAGE_H - 49, size: 15, font: fonts.bold, color: WHITE,
   });
   const stamp = formatStamp(form.createdAt);
   if (stamp !== '') {
     page.drawText(safeLine(stamp), {
       x: rightAlignedX(stamp, fonts.regular, 7),
-      y: PAGE_H - 43, size: 7, font: fonts.regular, color: rgb(0.8, 0.8, 0.8),
+      y: PAGE_H - 61, size: 7, font: fonts.regular, color: ON_DARK_MUTED,
     });
+  }
+}
+
+/**
+ * Cream band under the masthead carrying the vehicle / company / job the
+ * voucher belongs to. Returns the band's bottom edge, or the masthead's when
+ * there is nothing to show.
+ */
+function drawIdentityBand(ctx: Ctx, top: number): number {
+  const bits = [
+    ctx.form.vehicleNumber ? `VEHICLE ${ctx.form.vehicleNumber}` : '',
+    ctx.form.company ?? '',
+    ctx.form.jobId ? `JOB ${ctx.form.jobId}` : '',
+  ].filter((bit) => bit !== '');
+  if (bits.length === 0) return top;
+
+  const bottom = top - IDENTITY_H;
+  ctx.page.drawRectangle({
+    x: 0, y: bottom, width: PAGE_W, height: IDENTITY_H, color: CREAM,
+  });
+  ctx.page.drawLine({
+    start: { x: 0, y: bottom },
+    end: { x: PAGE_W, y: bottom },
+    thickness: 0.6,
+    color: WARM_BORDER,
+  });
+  ctx.page.drawText(safeLine(bits.join('   ·   ')), {
+    x: MARGIN, y: bottom + 7.5, size: 8, font: ctx.fonts.bold, color: CHARCOAL,
+  });
+  return bottom;
+}
+
+function drawHeader(ctx: Ctx, continuation: boolean): void {
+  const height = continuation ? HEADER_CONT_H : HEADER_H;
+
+  ctx.page.drawRectangle({
+    x: 0, y: PAGE_H - height, width: PAGE_W, height, color: CHARCOAL,
+  });
+  // Gold rule along the bottom edge — the app's band signature.
+  ctx.page.drawRectangle({
+    x: 0, y: PAGE_H - height, width: PAGE_W, height: GOLD_RULE_H, color: GOLD,
+  });
+
+  if (continuation) {
+    drawContinuationHeader(ctx);
+    ctx.y = PAGE_H - height - 18;
+    return;
   }
 
-  // Identity strip: vehicle / company / status, whichever are known.
-  const bits = [
-    form.vehicleNumber ? `Vehicle ${form.vehicleNumber}` : '',
-    form.company ?? '',
-    form.jobId ? `Job ${form.jobId}` : '',
-  ].filter((b) => b !== '');
-  if (bits.length > 0) {
-    const strip = bits.join('  ·  ');
-    page.drawText(safeLine(strip), {
-      x: MARGIN, y: PAGE_H - height - 14, size: 8, font: fonts.bold, color: INK,
-    });
-    ctx.y = PAGE_H - height - 30;
-  } else {
-    ctx.y = PAGE_H - height - 16;
-  }
+  drawMasthead(ctx);
+  ctx.y = drawIdentityBand(ctx, PAGE_H - height) - 18;
 }
 
 function addPage(ctx: Ctx, continuation: boolean): void {
@@ -347,6 +449,12 @@ const LABEL_SIZE = 8;
 const VALUE_SIZE = 10;
 const VALUE_LINE_H = 12;
 const CELL_GAP = 10;
+/** Gap between a cell's label and the top of its value box. */
+const LABEL_GAP = 6;
+const BOX_PAD_X = 7;
+const BOX_PAD_Y = 6;
+const BOX_MIN_H = 22;
+const TEXTAREA_MIN_H = 42;
 
 /** Fields that need the full content width rather than one of two columns. */
 function isFullWidth(field: VoucherField, fonts: Fonts): boolean {
@@ -360,12 +468,13 @@ function isFullWidth(field: VoucherField, fonts: Fonts): boolean {
     (sum, option) => sum + fonts.regular.widthOfTextAtSize(safeLine(`${option} / `), VALUE_SIZE),
     0,
   );
-  return width > COL_W;
+  return width > COL_W - BOX_PAD_X * 2;
 }
 
 /**
- * Draw (or, with `draw: false`, only measure) one field cell.
- * Returns the height consumed below `topY`.
+ * Draw (or, with `draw: false`, only measure) one field cell: a small muted
+ * label over a white, warm-bordered value box — the mobile form's input cell
+ * in print. Returns the height consumed below `topY`.
  */
 function renderField(
   ctx: Ctx,
@@ -377,52 +486,49 @@ function renderField(
   draw: boolean,
 ): number {
   const { page, fonts, form } = ctx;
+  const boxTop = topY - LABEL_SIZE - LABEL_GAP;
+  const innerW = width - BOX_PAD_X * 2;
+  const isNote = field.kind === 'textarea';
+  const textSize = isNote ? VALUE_SIZE - 0.5 : VALUE_SIZE;
+  const lineHeight = isNote ? 11 : VALUE_LINE_H;
+
+  let lines: LineItem[][];
+  if (isNote) {
+    const raw = valueText(form.formData[`${sectionKey}.${field.key}`]);
+    const paragraphs = raw === '' ? [''] : raw.split(/\r?\n/);
+    lines = paragraphs.flatMap((paragraph) =>
+      paragraph.trim() === ''
+        ? [[] as LineItem[]]
+        : layoutRuns([{ text: paragraph, color: INK }], fonts, textSize, innerW),
+    );
+  } else {
+    lines = layoutRuns(fieldRuns(field, form, sectionKey), fonts, textSize, innerW);
+  }
+
+  const boxHeight = Math.max(
+    isNote ? TEXTAREA_MIN_H : BOX_MIN_H,
+    lines.length * lineHeight + BOX_PAD_Y * 2,
+  );
 
   if (draw) {
     page.drawText(safeLine(field.label.toUpperCase()), {
       x, y: topY - LABEL_SIZE, size: LABEL_SIZE - 1, font: fonts.bold, color: MUTED,
     });
-  }
-  const valueTop = topY - LABEL_SIZE - 8;
-
-  if (field.kind === 'textarea') {
-    const raw = valueText(form.formData[`${sectionKey}.${field.key}`]);
-    const paragraphs = raw === '' ? [''] : raw.split(/\r?\n/);
-    const lines = paragraphs.flatMap((paragraph) =>
-      paragraph.trim() === ''
-        ? [[] as LineItem[]]
-        : layoutRuns([{ text: paragraph, color: INK }], fonts, VALUE_SIZE - 0.5, width - 12),
+    page.drawRectangle({
+      x, y: boxTop - boxHeight, width, height: boxHeight,
+      color: WHITE, borderColor: WARM_BORDER, borderWidth: 0.7,
+    });
+    drawLines(
+      page,
+      lines,
+      x + BOX_PAD_X,
+      boxTop - BOX_PAD_Y - textSize + 2,
+      textSize,
+      lineHeight,
     );
-    const boxHeight = Math.max(38, lines.length * 11 + 12);
-
-    if (draw) {
-      page.drawRectangle({
-        x, y: valueTop - boxHeight + 6, width, height: boxHeight,
-        borderColor: BORDER, borderWidth: 0.6,
-      });
-      drawLines(page, lines, x + 6, valueTop - 6, VALUE_SIZE - 0.5, 11);
-    }
-    return LABEL_SIZE + 8 + boxHeight - 6 + CELL_GAP;
   }
 
-  const lines = layoutRuns(fieldRuns(field, form, sectionKey), fonts, VALUE_SIZE, width);
-  const textHeight = lines.length * VALUE_LINE_H;
-
-  if (draw) {
-    drawLines(page, lines, x, valueTop - VALUE_SIZE + 2, VALUE_SIZE, VALUE_LINE_H);
-    // Free-entry fields keep the paper form's rule under the value.
-    if (!isOptionField(field)) {
-      const ruleY = valueTop - textHeight + 1;
-      page.drawLine({
-        start: { x, y: ruleY },
-        end: { x: x + width, y: ruleY },
-        thickness: 0.5,
-        color: BORDER,
-      });
-    }
-  }
-
-  return LABEL_SIZE + 8 + textHeight + CELL_GAP;
+  return LABEL_SIZE + LABEL_GAP + boxHeight + CELL_GAP;
 }
 
 function renderFieldRow(
@@ -448,10 +554,124 @@ function renderFieldRow(
 
 export type VoucherImageLoader = (url: string) => Promise<Buffer | null>;
 
-const SIG_BOX_W = COL_W;
-const SIG_IMG_W = 180;
-const SIG_IMG_H = 60;
-const SIG_BLOCK_H = SIG_IMG_H + 34;
+const SIG_CARD_W = COL_W;
+const SIG_CARD_H = 102;
+/** Inner white well the captured signature is drawn into. */
+const SIG_WELL_H = 50;
+const SIG_PAD = 8;
+
+/**
+ * Which pdf-lib embedder a byte buffer needs, by magic bytes rather than by
+ * file extension — mobile photo URLs (`/api/uploads/<id>`) carry no extension.
+ * Returns null for anything that isn't a JPEG or PNG.
+ */
+function sniffImageKind(bytes: Buffer): 'jpg' | 'png' | null {
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xd8) return 'jpg';
+  if (
+    bytes.length >= 4 &&
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+  ) {
+    return 'png';
+  }
+  return null;
+}
+
+/**
+ * Embed image bytes, or null when they are neither JPEG nor PNG or the decode
+ * fails. A bad image degrades to an empty well — it never loses the voucher.
+ */
+async function embedImage(
+  doc: PDFDocument,
+  bytes: Buffer,
+  context: string,
+): Promise<PDFImage | null> {
+  const kind = sniffImageKind(bytes);
+  if (kind === null) {
+    console.error(`[voucher-pdf] ${context}: unrecognised image format`);
+    return null;
+  }
+  try {
+    return kind === 'jpg' ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
+  } catch (error) {
+    console.error(`[voucher-pdf] ${context}: embed failed:`, error);
+    return null;
+  }
+}
+
+/** Centre an image inside a box, never upscaling past its natural size. */
+function drawContained(
+  page: PDFPage,
+  image: PDFImage,
+  x: number,
+  y: number,
+  boxW: number,
+  boxH: number,
+): void {
+  const scale = Math.min(boxW / image.width, boxH / image.height, 1);
+  const width = image.width * scale;
+  const height = image.height * scale;
+  page.drawImage(image, {
+    x: x + (boxW - width) / 2,
+    y: y + (boxH - height) / 2,
+    width,
+    height,
+  });
+}
+
+/**
+ * One signature card: slot label and signed state on top, the captured
+ * signature in a white well, printed name and timestamp underneath — the
+ * `SignatureSlotCard` layout from the phone, in print.
+ */
+function drawSignatureCard(
+  ctx: Ctx,
+  slot: VoucherSection['signatures'][number],
+  signature: VehicleVoucherForm['signatures'][number] | undefined,
+  image: PDFImage | null,
+  x: number,
+  top: number,
+): void {
+  const { page, fonts } = ctx;
+
+  page.drawRectangle({
+    x, y: top - SIG_CARD_H, width: SIG_CARD_W, height: SIG_CARD_H,
+    color: CREAM, borderColor: WARM_BORDER, borderWidth: 0.7,
+  });
+
+  page.drawText(safeLine(slot.label.toUpperCase()), {
+    x: x + SIG_PAD, y: top - 14, size: 6.5, font: fonts.bold, color: MUTED,
+  });
+  const state = signature
+    ? 'SIGNED'
+    : slot.required ? 'REQUIRED' : 'NOT SIGNED';
+  const stateColor = signature ? SUCCESS : slot.required ? GOLD_DEEP : FAINT;
+  const stateW = fonts.bold.widthOfTextAtSize(state, 6);
+  page.drawText(state, {
+    x: x + SIG_CARD_W - SIG_PAD - stateW,
+    y: top - 14, size: 6, font: fonts.bold, color: stateColor,
+  });
+
+  const wellTop = top - 20;
+  const wellW = SIG_CARD_W - SIG_PAD * 2;
+  page.drawRectangle({
+    x: x + SIG_PAD, y: wellTop - SIG_WELL_H, width: wellW, height: SIG_WELL_H,
+    color: WHITE, borderColor: WARM_BORDER, borderWidth: 0.6,
+  });
+  if (image) {
+    drawContained(page, image, x + SIG_PAD + 4, wellTop - SIG_WELL_H + 4, wellW - 8, SIG_WELL_H - 8);
+  }
+
+  const nameY = wellTop - SIG_WELL_H - 13;
+  page.drawText(safeLine(signature?.name || BLANK), {
+    x: x + SIG_PAD, y: nameY, size: 8.5, font: fonts.bold, color: INK,
+  });
+  const stamp = signature ? formatStamp(signature.signedAt) : '';
+  if (stamp !== '') {
+    page.drawText(safeLine(stamp), {
+      x: x + SIG_PAD, y: nameY - 10, size: 6.5, font: fonts.regular, color: FAINT,
+    });
+  }
+}
 
 async function renderSignatures(
   ctx: Ctx,
@@ -464,100 +684,86 @@ async function renderSignatures(
 
   for (let index = 0; index < section.signatures.length; index += 2) {
     const pair = section.signatures.slice(index, index + 2);
-    ensureSpace(ctx, SIG_BLOCK_H);
+    ensureSpace(ctx, SIG_CARD_H);
     const topY = ctx.y;
 
     for (const [column, slot] of pair.entries()) {
-      const x = MARGIN + column * (SIG_BOX_W + COL_GAP);
       const signature = bySlot.get(slot.key);
-      const baselineY = topY - SIG_IMG_H;
-
-      if (signature) {
-        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- resolves from the renderVoucherPdf prefetch cache; embeds must follow layout order on the shared pdf-lib doc
-        const bytes = await loadImage(signature.url).catch(() => null);
-        if (bytes) {
-          try {
-            const image = signature.url.toLowerCase().endsWith('.jpg') ||
-              signature.url.toLowerCase().endsWith('.jpeg')
-              ? await ctx.doc.embedJpg(bytes)
-              : await ctx.doc.embedPng(bytes);
-            const scale = Math.min(SIG_IMG_W / image.width, SIG_IMG_H / image.height, 1);
-            ctx.page.drawImage(image, {
-              x,
-              y: baselineY + 2,
-              width: image.width * scale,
-              height: image.height * scale,
-            });
-          } catch (error) {
-            // A corrupt/unsupported signature image must not lose the voucher.
-            console.error('[voucher-pdf] signature embed failed:', error);
-          }
-        }
-      }
-
-      ctx.page.drawLine({
-        start: { x, y: baselineY },
-        end: { x: x + SIG_BOX_W, y: baselineY },
-        thickness: 0.8,
-        color: BORDER,
-      });
-      ctx.page.drawText(safeLine(slot.label.toUpperCase()), {
-        x, y: baselineY - 10, size: 6.5, font: ctx.fonts.bold, color: MUTED,
-      });
-      if (signature) {
-        ctx.page.drawText(safeLine(signature.name || '-'), {
-          x, y: baselineY - 21, size: 8.5, font: ctx.fonts.bold, color: INK,
-        });
-        const stamp = formatStamp(signature.signedAt);
-        if (stamp !== '') {
-          ctx.page.drawText(safeLine(stamp), {
-            x, y: baselineY - 31, size: 6.5, font: ctx.fonts.regular, color: FAINT,
-          });
-        }
-      } else {
-        ctx.page.drawText(slot.required ? 'Not signed (required)' : 'Not signed', {
-          x, y: baselineY - 21, size: 7.5, font: ctx.fonts.regular, color: FAINT,
-        });
-      }
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- resolves from the renderVoucherPdf prefetch cache; embeds must follow layout order on the shared pdf-lib doc
+      const bytes = signature ? await loadImage(signature.url).catch(() => null) : null;
+      const image = bytes
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- pdf-lib embeds register on the shared doc in layout order; the bytes are already cached
+        ? await embedImage(ctx.doc, bytes, `signature ${slot.key}`)
+        : null;
+      drawSignatureCard(
+        ctx,
+        slot,
+        signature,
+        image,
+        MARGIN + column * (SIG_CARD_W + COL_GAP),
+        topY,
+      );
     }
 
-    ctx.y -= SIG_BLOCK_H + 6;
+    ctx.y -= SIG_CARD_H + 8;
   }
 }
 
 /* ── Sections ──────────────────────────────────────────────────────────── */
 
-function renderSectionBar(ctx: Ctx, section: VoucherSection): void {
-  ensureSpace(ctx, 44);
-  const barY = ctx.y - 17;
+/** Cream header band with a gold left accent — the mobile section card's crown. */
+const SECTION_BAR_H = 21;
+
+/**
+ * `index` is the block's 1-based position, printed in a gold chip the way
+ * `VoucherSectionCard` numbers its blocks on the phone.
+ */
+function renderSectionBar(ctx: Ctx, title: string, index: number): void {
+  ensureSpace(ctx, SECTION_BAR_H + 30);
+  const barY = ctx.y - SECTION_BAR_H;
   ctx.page.drawRectangle({
-    x: MARGIN, y: barY, width: CONTENT_W, height: 17, color: BAR_FILL,
+    x: MARGIN, y: barY, width: CONTENT_W, height: SECTION_BAR_H,
+    color: CREAM, borderColor: WARM_BORDER, borderWidth: 0.7,
   });
-  ctx.page.drawRectangle({ x: MARGIN, y: barY, width: 3, height: 17, color: GOLD });
-  ctx.page.drawText(safeLine(section.title.toUpperCase()), {
-    x: MARGIN + 10, y: barY + 5, size: 8.5, font: ctx.fonts.bold, color: CHARCOAL,
+  ctx.page.drawRectangle({ x: MARGIN, y: barY, width: 3, height: SECTION_BAR_H, color: GOLD });
+
+  const chipCx = MARGIN + 15;
+  const chipCy = barY + SECTION_BAR_H / 2;
+  ctx.page.drawCircle({ x: chipCx, y: chipCy, size: 6.5, color: GOLD });
+  const label = String(index);
+  ctx.page.drawText(label, {
+    x: chipCx - ctx.fonts.bold.widthOfTextAtSize(label, 7) / 2,
+    y: chipCy - 2.5, size: 7, font: ctx.fonts.bold, color: CHARCOAL,
   });
-  ctx.y = barY - 12;
+
+  ctx.page.drawText(safeLine(title.toUpperCase()), {
+    x: chipCx + 12, y: barY + 6.5, size: 8.5, font: ctx.fonts.bold, color: CHARCOAL,
+  });
+  ctx.y = barY - 14;
 }
 
 function renderAcknowledgement(ctx: Ctx, text: string): void {
-  const lines = layoutRuns([{ text, color: rgb(0.3, 0.3, 0.3) }], ctx.fonts, 7.5, CONTENT_W - 16);
+  const lines = layoutRuns([{ text, color: rgb(0.3, 0.3, 0.3) }], ctx.fonts, 7.5, CONTENT_W - 20);
   const height = lines.length * 9.5 + 14;
   ensureSpace(ctx, height);
   ctx.page.drawRectangle({
     x: MARGIN, y: ctx.y - height + 6, width: CONTENT_W, height,
-    color: rgb(0.975, 0.968, 0.958), borderColor: BORDER, borderWidth: 0.5,
+    color: CREAM, borderColor: WARM_BORDER, borderWidth: 0.6,
   });
-  drawLines(ctx.page, lines, MARGIN + 8, ctx.y - 6, 7.5, 9.5);
+  ctx.page.drawRectangle({
+    x: MARGIN, y: ctx.y - height + 6, width: 2, height, color: GOLD_DEEP,
+  });
+  drawLines(ctx.page, lines, MARGIN + 10, ctx.y - 6, 7.5, 9.5);
   ctx.y -= height + 8;
 }
 
 async function renderSection(
   ctx: Ctx,
   section: VoucherSection,
+  index: number,
   loadImage: VoucherImageLoader,
 ): Promise<void> {
-  renderSectionBar(ctx, section);
+  renderSectionBar(ctx, section.title, index);
 
   let pending: VoucherField | null = null;
   for (const field of section.fields) {
@@ -583,21 +789,111 @@ async function renderSection(
   ctx.y -= 6;
 }
 
+/* ── Job photos ────────────────────────────────────────────────────────── */
+
+/** Photos past this are summarised as "+N more" — a voucher is not an album. */
+const MAX_JOB_PHOTOS = 12;
+const PHOTO_COLS = 3;
+const PHOTO_GAP = 10;
+const PHOTO_CELL_W = (CONTENT_W - PHOTO_GAP * (PHOTO_COLS - 1)) / PHOTO_COLS;
+const PHOTO_CELL_H = 120;
+const PHOTO_CAPTION_H = 11;
+
+interface JobPhoto {
+  image: PDFImage;
+  /** Position in the job's photo list, for the printed caption. */
+  index: number;
+}
+
+/**
+ * Load and embed the job's photos in parallel, before any layout runs — the
+ * layout pass is sequential (shared cursor and page state), so every byte of
+ * I/O has to be settled here. Unloadable or non-image URLs simply drop out.
+ */
+async function embedJobPhotos(
+  doc: PDFDocument,
+  urls: string[],
+  loadImage: VoucherImageLoader,
+): Promise<JobPhoto[]> {
+  const settled = await Promise.all(
+    urls.slice(0, MAX_JOB_PHOTOS).map(async (url, index) => {
+      const bytes = await loadImage(url).catch(() => null);
+      if (!bytes) return null;
+      const image = await embedImage(doc, bytes, `job photo ${index + 1}`);
+      return image === null ? null : { image, index };
+    }),
+  );
+  return settled.filter((photo): photo is JobPhoto => photo !== null);
+}
+
+/**
+ * Contact sheet of the linked job's photos, three to a row. `totalUrls` is the
+ * job's full count so the note can own up to what isn't shown (both the cap and
+ * anything that failed to load).
+ */
+function renderJobPhotos(
+  ctx: Ctx,
+  photos: JobPhoto[],
+  totalUrls: number,
+  index: number,
+): void {
+  if (photos.length === 0) return;
+  renderSectionBar(ctx, 'Job Photos', index);
+
+  for (let row = 0; row < photos.length; row += PHOTO_COLS) {
+    const cells = photos.slice(row, row + PHOTO_COLS);
+    ensureSpace(ctx, PHOTO_CELL_H + PHOTO_CAPTION_H);
+    const top = ctx.y;
+
+    cells.forEach((photo, column) => {
+      const x = MARGIN + column * (PHOTO_CELL_W + PHOTO_GAP);
+      ctx.page.drawRectangle({
+        x, y: top - PHOTO_CELL_H, width: PHOTO_CELL_W, height: PHOTO_CELL_H,
+        color: WHITE, borderColor: WARM_BORDER, borderWidth: 0.7,
+      });
+      drawContained(
+        ctx.page, photo.image,
+        x + 4, top - PHOTO_CELL_H + 4,
+        PHOTO_CELL_W - 8, PHOTO_CELL_H - 8,
+      );
+      ctx.page.drawText(`PHOTO ${photo.index + 1}`, {
+        x, y: top - PHOTO_CELL_H - 8.5, size: 6, font: ctx.fonts.bold, color: FAINT,
+      });
+    });
+
+    ctx.y -= PHOTO_CELL_H + PHOTO_CAPTION_H + PHOTO_GAP;
+  }
+
+  const hidden = totalUrls - photos.length;
+  if (hidden > 0) {
+    ensureSpace(ctx, 14);
+    ctx.page.drawText(
+      `+${hidden} more photo${hidden === 1 ? '' : 's'} on the job record`,
+      { x: MARGIN, y: ctx.y - 7, size: 7, font: ctx.fonts.regular, color: MUTED },
+    );
+    ctx.y -= 16;
+  }
+}
+
+/* ── Footnotes ─────────────────────────────────────────────────────────── */
+
 function renderFootnotes(ctx: Ctx, footnotes: string[]): void {
   if (footnotes.length === 0) return;
   const runsPerNote = footnotes.map((note) =>
-    layoutRuns([{ text: note, color: MUTED }], ctx.fonts, 6.5, CONTENT_W - 10),
+    layoutRuns([{ text: `- ${note}`, color: MUTED }], ctx.fonts, 6.5, CONTENT_W - 10),
   );
-  const height = runsPerNote.reduce((sum, lines) => sum + lines.length * 8, 0) + 14;
+  const height = runsPerNote.reduce((sum, lines) => sum + lines.length * 8, 0) + 18;
   ensureSpace(ctx, height);
 
+  // Short gold tick, then a warm hairline across — the app's divider treatment.
+  ctx.page.drawRectangle({ x: MARGIN, y: ctx.y, width: 28, height: 1.6, color: GOLD });
   ctx.page.drawLine({
-    start: { x: MARGIN, y: ctx.y },
-    end: { x: PAGE_W - MARGIN, y: ctx.y },
+    start: { x: MARGIN + 28, y: ctx.y + 0.8 },
+    end: { x: PAGE_W - MARGIN, y: ctx.y + 0.8 },
     thickness: 0.5,
-    color: BORDER,
+    color: WARM_BORDER,
   });
-  ctx.y -= 10;
+  ctx.y -= 12;
   for (const lines of runsPerNote) {
     const used = drawLines(ctx.page, lines, MARGIN, ctx.y, 6.5, 8);
     ctx.y -= used;
@@ -607,6 +903,15 @@ function renderFootnotes(ctx: Ctx, footnotes: string[]): void {
 function renderPageNumbers(pages: PDFPage[], fonts: Fonts): void {
   pages.forEach((page, index) => {
     const label = `Page ${index + 1} of ${pages.length}`;
+    page.drawLine({
+      start: { x: MARGIN, y: 38 },
+      end: { x: PAGE_W - MARGIN, y: 38 },
+      thickness: 0.5,
+      color: WARM_BORDER,
+    });
+    page.drawText('GOLDBELL CAR RENTAL', {
+      x: MARGIN, y: 26, size: 6.5, font: fonts.bold, color: FAINT,
+    });
     page.drawText(label, {
       x: rightAlignedX(label, fonts.regular, 6.5),
       y: 26, size: 6.5, font: fonts.regular, color: FAINT,
@@ -643,18 +948,46 @@ export async function defaultVoucherImageLoader(url: string): Promise<Buffer | n
   return null;
 }
 
+/* ── Brand mark ────────────────────────────────────────────────────────── */
+
+/**
+ * PNG rasterisation of `public/goldbell-group-logo.svg` — pdf-lib cannot embed
+ * SVG, so the mark ships as a pre-rendered raster asset alongside it.
+ */
+const LOGO_PATH = path.join(PUBLIC_UPLOADS, 'goldbell-group-logo.png');
+
+/**
+ * Embed the group mark for this document, or null when the asset is missing or
+ * unreadable — a deployment without it still produces a valid voucher, just
+ * with a wordmark-only masthead.
+ */
+async function embedBrandMark(doc: PDFDocument): Promise<PDFImage | null> {
+  try {
+    return await doc.embedPng(await fs.readFile(LOGO_PATH));
+  } catch (error) {
+    console.error('[voucher-pdf] brand mark unavailable:', error);
+    return null;
+  }
+}
+
 /* ── Entry point ───────────────────────────────────────────────────────── */
 
 /**
  * Render `form` as an A4 PDF laid out by `template`.
  *
- * `loadImage` supplies signature PNG bytes for a `VoucherSignature.url`; it
- * returns null for anything it can't resolve and the slot renders unsigned.
+ * `loadImage` supplies image bytes for a `VoucherSignature.url` or a
+ * `jobPhotoUrls` entry; it returns null for anything it can't resolve, and the
+ * slot then renders unsigned / the photo is dropped.
+ *
+ * `jobPhotoUrls` are the linked detailing job's photos (`photo_urls`), printed
+ * as a contact sheet after the template's own sections. Callers pass them in —
+ * the renderer never touches the database.
  */
 export async function renderVoucherPdf(
   form: VehicleVoucherForm,
   template: VoucherTemplate,
   loadImage: VoucherImageLoader = defaultVoucherImageLoader,
+  jobPhotoUrls: string[] = [],
 ): Promise<Buffer> {
   const doc = await PDFDocument.create();
   const fonts: Fonts = {
@@ -666,31 +999,36 @@ export async function renderVoucherPdf(
   doc.setProducer('FleetOps');
   doc.setCreator('FleetOps');
 
-  const first = doc.addPage([PAGE_W, PAGE_H]);
-  const ctx: Ctx = {
-    doc, page: first, pages: [first], y: 0, fonts, template, form,
-  };
-  drawHeader(ctx, false);
-
-  // Fetch every signature image in parallel up front — the layout loop below
-  // must stay sequential (shared cursor/page state), but its image awaits then
-  // resolve instantly from this cache instead of serialising disk/network I/O.
+  // Every byte of I/O settles here, in parallel: the layout pass below must stay
+  // sequential (shared cursor/page state), so its awaits have to resolve from
+  // these caches rather than serialising disk/network reads.
   const signatureUrls = [...new Set(form.signatures.map((s) => s.url))];
-  const prefetched = new Map(
-    await Promise.all(
+  const [logo, signatureBytes, photos] = await Promise.all([
+    embedBrandMark(doc),
+    Promise.all(
       signatureUrls.map(
         async (url) => [url, await loadImage(url).catch(() => null)] as const,
       ),
     ),
-  );
+    embedJobPhotos(doc, jobPhotoUrls, loadImage),
+  ]);
+  const prefetched = new Map(signatureBytes);
   const cachedLoader: VoucherImageLoader = async (url) =>
     prefetched.has(url) ? (prefetched.get(url) ?? null) : loadImage(url);
 
-  for (const section of template.sections) {
+  const first = doc.addPage([PAGE_W, PAGE_H]);
+  const ctx: Ctx = {
+    doc, page: first, pages: [first], y: 0, fonts, template, form, logo,
+  };
+  drawHeader(ctx, false);
+
+  for (const [index, section] of template.sections.entries()) {
     // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sections mutate shared layout state (cursor y, page breaks); rendering order is inherently sequential and all image I/O is prefetched above
-    await renderSection(ctx, section, cachedLoader);
+    await renderSection(ctx, section, index + 1, cachedLoader);
   }
 
+  // Photos are the block after the template's own — numbered as such.
+  renderJobPhotos(ctx, photos, jobPhotoUrls.length, template.sections.length + 1);
   renderFootnotes(ctx, template.footnotes);
   renderPageNumbers(ctx.pages, fonts);
 

@@ -81,6 +81,12 @@ const form: VehicleVoucherForm = {
   signedAt: null,
 };
 
+/** Smallest valid PNG — a 1x1 transparent pixel, base64. */
+const PNG_1PX = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEAAH/Hgo1WgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 describe('renderVoucherPdf', () => {
   it('produces a PDF buffer', async () => {
     const buffer = await renderVoucherPdf(form, template, async () => null);
@@ -108,6 +114,33 @@ describe('renderVoucherPdf', () => {
       formData: { ...form.formData, 'main.hirerName': '陳大文 — “quoted” • note' },
     };
     const buffer = await renderVoucherPdf(exotic, template, async () => null);
+    expect(buffer.subarray(0, 4).toString('latin1')).toBe('%PDF');
+  });
+
+  it('embeds job photos sniffed by magic bytes, not by extension', async () => {
+    // Extension-less URLs (the /api/uploads/<id> shape) must still embed.
+    const bare = await renderVoucherPdf(form, template, async () => PNG_1PX, [
+      '/api/uploads/abc',
+      '/api/uploads/def',
+    ]);
+    const none = await renderVoucherPdf(form, template, async () => null, []);
+    expect(bare.subarray(0, 4).toString('latin1')).toBe('%PDF');
+    expect(bare.length).toBeGreaterThan(none.length);
+  });
+
+  it('skips photos it cannot load or decode without failing the PDF', async () => {
+    const buffer = await renderVoucherPdf(
+      form,
+      template,
+      async (url) => (url === '/api/uploads/ok' ? PNG_1PX : null),
+      ['/api/uploads/ok', '/api/uploads/gone', '/api/uploads/junk'],
+    );
+    expect(buffer.subarray(0, 4).toString('latin1')).toBe('%PDF');
+  });
+
+  it('caps the photo sheet and notes the remainder', async () => {
+    const many = Array.from({ length: 40 }, (_, i) => `/api/uploads/p${i}`);
+    const buffer = await renderVoucherPdf(form, template, async () => PNG_1PX, many);
     expect(buffer.subarray(0, 4).toString('latin1')).toBe('%PDF');
   });
 

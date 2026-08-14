@@ -1,4 +1,4 @@
-import { getPool, sql } from '@/lib/db';
+import { getPool, getReadPool, sql } from '@/lib/db';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
@@ -30,6 +30,24 @@ export function parsePhotoUrls(raw: unknown): string[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * Read one job's photo_urls. Empty array when the job row is gone.
+ *
+ * The column is an attachment list, not strictly images — generated voucher PDFs
+ * are merged into it too (see attachVoucherPdfToJob) — so callers that want
+ * pictures must filter.
+ */
+export async function getDetailingJobPhotoUrls(jobId: string): Promise<string[]> {
+  const pool = await getReadPool();
+  const result = await pool
+    .request()
+    .input('id', sql.NVarChar(100), jobId)
+    .query<{ photo_urls: string | null }>(
+      'SELECT photo_urls FROM fc_detailing_jobs WHERE id = @id',
+    );
+  return parsePhotoUrls(result.recordset[0]?.photo_urls);
 }
 
 /**

@@ -11,6 +11,7 @@ import { loadUploadBytes } from '@/server/vehicleVoucherForms/uploadBytes';
 import { attachVoucherPdfToJob } from '@/server/vehicleVoucherForms/attach';
 import { parseVoucherId } from '@/server/vehicleVoucherForms/schemas';
 import { putUpload } from '@/server/sharepoint/store';
+import { getDetailingJobPhotoUrls } from '@/server/detailingPhotos';
 
 /**
  * POST /api/mobile/voucher-forms/[id]/generate
@@ -23,6 +24,25 @@ import { putUpload } from '@/server/sharepoint/store';
  * Idempotent: a voucher already SIGNED returns its existing pdfUrl, so an
  * offline replay of this call doesn't produce a second document.
  */
+
+/** Attachments that aren't pictures — the column also carries voucher PDFs. */
+const NON_IMAGE = /\.pdf(?:$|\?)/i;
+
+/**
+ * The linked job's photos, for the voucher's contact sheet. Never throws: a
+ * voucher that is ready to sign must not fail because the job's attachment list
+ * couldn't be read — it prints without the photos instead.
+ */
+async function jobPhotosFor(jobId: string | null): Promise<string[]> {
+  if (!jobId) return [];
+  try {
+    const urls = await getDetailingJobPhotoUrls(jobId);
+    return urls.filter((url) => !NON_IMAGE.test(url));
+  } catch (error) {
+    console.error(`[voucher-form generate] job ${jobId} photos unavailable:`, error);
+    return [];
+  }
+}
 
 export async function POST(
   request: NextRequest,
@@ -80,7 +100,8 @@ export async function POST(
       );
     }
 
-    const pdf = await renderVoucherPdf(form, template, loadUploadBytes);
+    const jobPhotoUrls = await jobPhotosFor(form.jobId);
+    const pdf = await renderVoucherPdf(form, template, loadUploadBytes, jobPhotoUrls);
 
     const filename = `${randomUUID()}.pdf`;
     const relativeKey = `voucher-forms/${form.id}/${filename}`;
