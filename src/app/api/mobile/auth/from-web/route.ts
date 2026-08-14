@@ -20,6 +20,10 @@ import { db } from '@/server/db';
  */
 
 const DEFAULT_MOBILE_ROLE = 'FIELD_OFFICER';
+
+/** Web roles carried onto the mobile account verbatim — the mobile
+ *  assignments feed grants these the every-CCR view. */
+const MIRRORED_ADMIN_ROLES = new Set(['super_admin', 'branch_manager']);
 const SSO_SENTINEL = 'sso:azure-ad';
 
 // react-doctor-disable-next-line react-doctor/nextjs-no-side-effect-in-get-handler -- SSO bridge: exchanges the SameSite web session cookie for a mobile JWT during a same-origin redirect flow (GET is required for navigation); it creates no domain state a forged request could abuse — the response token only reaches the same-origin caller
@@ -60,6 +64,13 @@ export async function GET(request: NextRequest) {
       console.error('[mobile-from-web] full_name lookup failed:', nameErr);
     }
 
+    // Web admins keep their reach on mobile (the assignments feed shows every
+    // CCR's jobs to super_admin / branch_manager). Mirrored on every login —
+    // both directions — so a web promotion or demotion lands here too.
+    const mobileRole = MIRRORED_ADMIN_ROLES.has(webUser.role)
+      ? webUser.role
+      : DEFAULT_MOBILE_ROLE;
+
     const user = await db.mobileUser.upsert({
       where: { email },
       // On subsequent logins, correct a previously-stored localpart when the web
@@ -67,13 +78,14 @@ export async function GET(request: NextRequest) {
       update: {
         active: true,
         lastLoginAt: new Date(),
+        role: mobileRole,
         ...(webFullName ? { fullName: webFullName } : {}),
       },
       create: {
         email,
         fullName: webFullName || fallbackName,
         passwordHash: SSO_SENTINEL,
-        role: DEFAULT_MOBILE_ROLE,
+        role: mobileRole,
         active: true,
         lastLoginAt: new Date(),
       },

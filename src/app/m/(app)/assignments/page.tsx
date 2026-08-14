@@ -46,7 +46,10 @@ const TABS: { value: AssignmentTab; label: string }[] = [
  */
 export default function AssignmentsPage() {
   const router = useRouter();
-  const { logout } = useMobileAuth();
+  const { logout, user } = useMobileAuth();
+  // Stamped once per visit — the greeting matches when they opened the app,
+  // not a clock that flips mid-scroll.
+  const [greeting] = useState(greetingNow);
   const [tab, setTab] = useState<AssignmentTab>('active');
   // Completed-tab filters — search + native calendar day/month pickers.
   const [filter, setFilter] = useState<CompletedFilter>(EMPTY_COMPLETED_FILTER);
@@ -101,6 +104,7 @@ export default function AssignmentsPage() {
     <div className="flex flex-1 flex-col">
       <MobileHeader
         title="Assignments"
+        subtitle={user ? `${greeting}, ${firstNameOf(user.fullName, user.email)}` : undefined}
         actions={
           <>
             <MobileHeaderAction
@@ -259,6 +263,22 @@ export default function AssignmentsPage() {
       </div>
     </div>
   );
+}
+
+// ── Greeting helpers ──────────────────────────────────────────────────────────
+
+/** Time-of-day salutation off the device clock: <12 Morning, <18 Afternoon. */
+function greetingNow(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good Morning';
+  if (hour < 18) return 'Good Afternoon';
+  return 'Good Evening';
+}
+
+/** First word of the full name; email localpart when the name is blank. */
+function firstNameOf(fullName: string, email: string): string {
+  const first = fullName.trim().split(/\s+/)[0];
+  return first || email.split('@')[0];
 }
 
 // ── Icon helpers ──────────────────────────────────────────────────────────────
