@@ -36,6 +36,9 @@ interface RecoveryDetailDto {
    *  (fc_detailing_jobs.detail_id, e.g. CRSR00042) — null for cases raised
    *  outside the Command Center lane, or before a ref was minted. */
   detailId: string | null;
+  /** fc_detailing_jobs.id of the source job — opens the Recoveries Form
+   *  (claims / incentive live there). Null when the case has no source job. */
+  sourceJobId: string | null;
   vehicleNumber: string;
   vehicleModel: string;
   vehicleClass: string | null;
@@ -110,7 +113,8 @@ export async function GET(
         v.vehicle_number, v.model AS vehicle_model, v.vehicle_class,
         ru.full_name AS reported_by_name,
         au.full_name AS assigned_to_name,
-        dj.detail_id
+        dj.detail_id,
+        bc.source_detailing_job_id
       FROM breakdown_cases bc
       LEFT JOIN vehicles v ON v.id = bc.vehicle_id
       LEFT JOIN users ru ON ru.id = bc.reported_by_user_id
@@ -173,6 +177,7 @@ export async function GET(
     const data: RecoveryDetailDto = {
       id: String(row.id),
       detailId: row.detail_id ?? null,
+      sourceJobId: row.source_detailing_job_id ?? null,
       vehicleNumber: row.vehicle_number ?? '—',
       vehicleModel: row.vehicle_model ?? '',
       vehicleClass: row.vehicle_class ?? null,

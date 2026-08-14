@@ -20,7 +20,11 @@ import { cn } from '@/lib/utils';
 import type { RecoveryDetailDto } from '@/lib/mobile/types';
 
 /** Detail-page view of the DTO: the API also returns the source detailing ref. */
-type RecoveryDetail = RecoveryDetailDto & { detailId?: string | null };
+type RecoveryDetail = RecoveryDetailDto & {
+  detailId?: string | null;
+  /** Source detailing job — opens the Recoveries Form (claims live there). */
+  sourceJobId?: string | null;
+};
 
 /**
  * Recovery Detail screen — mobile-web console.
@@ -118,6 +122,11 @@ export default function RecoveryDetailPage() {
               onDispatchTow={() => setShowDispatchSheet(true)}
               onIssueVoucher={() => setShowVoucherSheet(true)}
               onAssignSrt={() => setShowAssignSheet(true)}
+              onOpenForm={
+                data.sourceJobId
+                  ? () => router.push(`/m/assignments/detailing/${data.sourceJobId}`)
+                  : undefined
+              }
             />
           </div>
         )}
@@ -391,15 +400,30 @@ function ActionsRow({
   onDispatchTow,
   onIssueVoucher,
   onAssignSrt,
+  onOpenForm,
 }: {
   onDispatchTow: () => void;
   onIssueVoucher: () => void;
   onAssignSrt: () => void;
+  /** Opens the Recoveries Form (source detailing job) — claims / trip
+   *  allowance / the SRT incentive live there. Absent = no source job. */
+  onOpenForm?: () => void;
 }) {
   // Three md buttons abreast wrap their labels on a 375px screen — the two
   // incident actions stay paired, assignment sits on its own full-width row.
   return (
     <div className="mx-4 mt-2 flex flex-col gap-3">
+      {onOpenForm && (
+        <Button
+          variant="primary"
+          size="md"
+          className="w-full"
+          onClick={onOpenForm}
+          icon={<ClipboardIcon />}
+        >
+          Recoveries Form
+        </Button>
+      )}
       <div className="flex gap-3">
         <Button
           variant="primary"
@@ -466,6 +490,14 @@ function LocationIcon() {
     <svg className="mt-0.5 size-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
       <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+    </svg>
+  );
+}
+
+function ClipboardIcon() {
+  return (
+    <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
     </svg>
   );
 }
