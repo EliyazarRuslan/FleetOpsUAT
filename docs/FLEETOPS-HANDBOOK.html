@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FleetOps Handbook</title>
+<style>
+  :root{
+    --gold:#F5A623; --charcoal:#1C1C1E; --cream:#F5F0EB; --border:#E8E0D8;
+    --success:#15803D; --warning:#92400E; --danger:#DC2626; --ink:#2A2A2E; --soft:#6B6B70;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:10.5pt}
+  body{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.5}
+  @page{size:A4;margin:18mm 16mm 20mm 16mm}
+  h1,h2,h3,h4{color:var(--charcoal);line-height:1.25}
+  h1{font-size:26pt}
+  h2{font-size:15pt;border-bottom:3px solid var(--gold);padding-bottom:4px;margin:0 0 12px}
+  h3{font-size:11.5pt;margin:16px 0 6px}
+  h4{font-size:10.5pt;margin:12px 0 4px;color:var(--soft);text-transform:uppercase;letter-spacing:.08em}
+  p{margin:0 0 8px}
+  ul,ol{margin:0 0 10px 18px}
+  li{margin-bottom:3px}
+  section{page-break-before:always;padding-top:4px}
+  section.no-break{page-break-before:auto}
+  .eyebrow{color:var(--gold);font-weight:800;letter-spacing:.25em;text-transform:uppercase;font-size:8pt}
+  code,pre{font-family:"SF Mono",Menlo,Consolas,monospace}
+  code{background:#f4f1ec;border:1px solid var(--border);border-radius:3px;padding:0 3px;font-size:8.5pt}
+  pre{background:#faf8f5;border:1px solid var(--border);border-left:4px solid var(--gold);border-radius:4px;
+      padding:10px 12px;font-size:8pt;line-height:1.45;overflow:hidden;white-space:pre;margin:8px 0 12px;page-break-inside:avoid}
+  pre code{background:none;border:none;padding:0}
+  table{width:100%;border-collapse:collapse;margin:8px 0 14px;font-size:8.5pt;page-break-inside:avoid}
+  th{background:var(--charcoal);color:#fff;text-align:left;padding:5px 8px;font-size:8pt;letter-spacing:.05em}
+  td{border:1px solid var(--border);padding:4px 8px;vertical-align:top}
+  tr:nth-child(even) td{background:#faf8f5}
+  .cover{display:flex;flex-direction:column;justify-content:center;height:250mm;page-break-after:always}
+  .cover .band{border-top:6px solid var(--gold);border-bottom:1px solid var(--border);padding:28px 0;margin:18px 0}
+  .cover h1{font-size:34pt;margin:6px 0}
+  .cover .sub{font-size:13pt;color:var(--soft)}
+  .meta{font-size:9pt;color:var(--soft);margin-top:26px}
+  .meta b{color:var(--ink)}
+  .chip{display:inline-block;background:var(--cream);border:1px solid var(--border);border-radius:99px;
+        padding:1px 10px;font-size:8pt;font-weight:700;margin:0 4px 4px 0}
+  .callout{border:1px solid var(--border);border-left:5px solid var(--gold);background:#fffdf7;
+           padding:8px 12px;margin:8px 0 12px;font-size:9pt;page-break-inside:avoid}
+  .callout.red{border-left-color:var(--danger);background:#fef5f5}
+  .callout b:first-child{display:block;margin-bottom:2px}
+  .cols{display:flex;gap:14px}
+  .cols>div{flex:1}
+  .toc{columns:2;column-gap:30px;font-size:9.5pt}
+  .toc li{margin-bottom:5px}
+  footer.doc{position:fixed;bottom:-12mm;left:0;right:0;font-size:7.5pt;color:var(--soft);
+             display:flex;justify-content:space-between}
+  .kbd{font-family:Menlo,monospace;font-size:8pt;background:#efece7;border-radius:3px;padding:0 4px}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ COVER ═══════════════ -->
+<div class="cover">
+  <p class="eyebrow">Goldbell Commercial Rental · After-Sales Operations</p>
+  <div class="band">
+    <h1>FleetOps Handbook</h1>
+    <p class="sub">Ownership handover — architecture, process flows, functionality &amp; operations</p>
+  </div>
+  <div class="meta">
+    <p><b>System:</b> FleetOps Command Center (web + mobile + API)</p>
+    <p><b>Repository:</b> github.com/EliyazarRuslan/FleetOps · branch <code>main</code></p>
+    <p><b>Prepared:</b> 6 August 2026 · snapshot of commit <code>cb68db2</code></p>
+    <p><b>Audience:</b> incoming system owner / maintainer</p>
+    <p style="margin-top:14px"><b>Companion docs in repo:</b> <code>docs/SYSTEM-OVERVIEW.md</code> ·
+      <code>ARCHITECTURE.md</code> · <code>AGENTS.md</code> · <code>DESIGN_SYSTEM.md</code> ·
+      <code>docs/PROCESS-CATALOG-2026-04-23.md</code> · <code>docs/MOBILE_API.md</code> ·
+      <code>docs/BACKUP_RUNBOOK.md</code> · <code>docs/INCIDENT_PLAYBOOK.md</code></p>
+  </div>
+</div>
+
+<!-- ═══════════════ TOC ═══════════════ -->
+<section class="no-break">
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li>What FleetOps Is</li>
+    <li>System Architecture</li>
+    <li>Data Layer &amp; Integrations</li>
+    <li>Module Map &amp; Functionality</li>
+    <li>Core Process Flows</li>
+    <li>Recovery / Breakdown &amp; the CRSR Mobile Flow</li>
+    <li>Workflow / Approval Engine</li>
+    <li>Vehicle Status Model</li>
+    <li>Money Flow — Claims → Bills → Incentives</li>
+    <li>Mobile Console &amp; Offline</li>
+    <li>Security, Auth &amp; RBAC</li>
+    <li>Dashboards, Reports &amp; Exports</li>
+    <li>Operations Runbook (dev → deploy)</li>
+    <li>Protected Invariants — do not break</li>
+    <li>Recent Changes (Aug 2026)</li>
+    <li>File Reference Index</li>
+    <li>Phase 2 Roadmap</li>
+  </ol>
+</section>
+
+<!-- ═══════════════ 1 ═══════════════ -->
+<section>
+  <h2>1 · What FleetOps Is</h2>
+  <p>FleetOps is GBCR's in-house after-sales operations hub. It replaces Google Sheets, Jotform,
+  WhatsApp coordination and the legacy <b>Pitstop</b> system with one system of record covering:</p>
+  <p style="margin:8px 0">
+    <span class="chip">Customer intake</span><span class="chip">Recovery / breakdown</span>
+    <span class="chip">Detailing planner</span><span class="chip">Workshop</span>
+    <span class="chip">Traffic / driver movement</span><span class="chip">Mobile field capture</span>
+    <span class="chip">Claims · Billing · Incentives</span><span class="chip">Dashboards &amp; exports</span>
+  </p>
+  <h3>Position in the Goldbell ecosystem</h3>
+<pre>
+   CRM ────────▶ FleetOps ────────▶ Maximo ────────▶ AX
+ (customer /    (GBCR ops hub —    (work orders,     (finance)
+  contract)      THIS SYSTEM)       asset master)
+
+ Phase 1: integrations are READ-ONLY pulls via Microsoft Fabric.
+ Phase 2: retires Pitstop, upgrades Maximo link to two-way.
+</pre>
+  <div class="callout"><b>Go-live</b> Phase 1 target 01 Sep 2026. Modules A–J are 90–100% complete
+  (see §4). The system is in daily UAT use at <code>fleetopsuat.goldbell.com.sg:4010</code>.</div>
+</section>
+
+<!-- ═══════════════ 2 ═══════════════ -->
+<section>
+  <h2>2 · System Architecture</h2>
+  <table>
+    <tr><th>Layer</th><th>Technology</th></tr>
+    <tr><td>Framework</td><td>Next.js 16 (App Router, Turbopack dev) + React 19</td></tr>
+    <tr><td>Language</td><td>TypeScript (strict), zod validation at every boundary</td></tr>
+    <tr><td>ORM / SQL</td><td>Prisma 7 (SQL Server) for modelled tables · raw <code>mssql</code> (parameterised) for legacy <code>fc_*</code> tables</td></tr>
+    <tr><td>Styling</td><td>Tailwind + design tokens in <code>src/app/globals.css</code> (see <code>DESIGN_SYSTEM.md</code>)</td></tr>
+    <tr><td>Realtime</td><td>Separate Socket.IO server (<code>server.ts</code>, port 3002) + SSE fan-out (<code>src/server/events.ts</code>)</td></tr>
+    <tr><td>Mobile</td><td>Next.js mobile web console at <code>/m/*</code> <b>plus</b> native Android app (<code>com.goldbell.fleetops</code>)</td></tr>
+    <tr><td>Tests / CI</td><td>Vitest (~1 660 tests) · GitHub Actions: lint → tsc+test → build → Docker image → GHCR</td></tr>
+  </table>
+
+  <h3>Architecture diagram</h3>
+<pre>
+                 ┌───────────────────────────── CLIENTS ─────────────────────────────┐
+                 │  Desktop console        Mobile web        Android app     Runner  │
+                 │  (dashboard)/* 30+ rts  /m/*  field staff com.goldbell.*  /r|/j   │
+                 └───────┬────────────────────┬──────────────────┬─────────────┬─────┘
+                         │ JWT cookie         │ 30-day mobile JWT │ (Bearer)   │ token-gated,
+                         ▼                    ▼                  ▼             ▼ no login
+                 ┌──────────────────────────────────────────────────────────────────┐
+                 │                    Next.js 16  ·  src/app/api/*  (~55 groups)    │
+                 │  proxy.ts (CSP, headers)  ·  zod at boundary  ·  {success,data}  │
+                 ├──────────────────────────────────────────────────────────────────┤
+                 │  src/server/*  (server-only business logic)                      │
+                 │  workflow engine · incentives · claims/charges/bills · status    │
+                 │  resolver · audit · replacements · detailing (jobRef, carry)     │
+                 └──────┬───────────────┬────────────────┬─────────────┬────────────┘
+                        │               │                │             │
+              ┌─────────▼───┐  ┌────────▼──────┐  ┌──────▼─────┐ ┌─────▼──────┐
+              │ GBCR_Platform│  │ MS Fabric     │  │ Socket.IO  │ │ Side-FX    │
+              │ MSSQL        │  │ (read-only)   │  │ :3002 + SSE│ │ SMTP mail  │
+              │ GBITR01V     │  │ MX = Maximo   │  │ live toasts│ │ FCM push   │
+              │ write pool   │  │ AX = Dataverse│  └────────────┘ │ wa.me links│
+              │ read pool    │  └───────────────┘                 │ geocode    │
+              │ Prisma       │                                    └────────────┘
+              └──────────────┘
+</pre>
+
+  <h3>Surface split</h3>
+  <table>
+    <tr><th>Surface</th><th>Path</th><th>Audience</th></tr>
+    <tr><td>Desktop console</td><td><code>src/app/(dashboard)/*</code> (30+ routes)</td><td>Office: CCE, traffic, workshop, finance, admin</td></tr>
+    <tr><td>Mobile console</td><td><code>src/app/m/*</code></td><td>Field staff: CCR/SRT, drivers, recovery</td></tr>
+    <tr><td>Runner link</td><td><code>src/app/r/[token]</code>, <code>/j/[ref]</code></td><td>External runners — token-gated, no login, 48 h expiry</td></tr>
+    <tr><td>REST API</td><td><code>src/app/api/*</code></td><td>Both consoles + Android + public API (hashed keys)</td></tr>
+  </table>
+  <div class="callout"><b>Rule</b> <code>src/server/*</code> is server-only business logic — never
+  imported by client components. UI talks to it exclusively through <code>/api/*</code> routes.</div>
+</section>
+
+<!-- ═══════════════ 3 ═══════════════ -->
+<section>
+  <h2>3 · Data Layer &amp; Integrations</h2>
+  <h3>3.1 Three data sources</h3>
+  <table>
+    <tr><th>Source</th><th>Access</th><th>Use</th></tr>
+    <tr><td rowspan="3"><b>GBCR_Platform</b><br>(MSSQL, host <code>GBITR01V</code>)</td>
+        <td><code>getPool()</code> — write pool (<code>DB_*</code>, WriteUser)</td><td>Auth + all mutations</td></tr>
+    <tr><td><code>getReadPool()</code> — read pool (<code>PLATFORM_*</code>, ReadUser)</td><td>Operational reads, dashboards</td></tr>
+    <tr><td>Prisma (<code>DATABASE_URL</code>)</td><td>Typed models: <code>Vehicle</code>, <code>Job</code>, <code>WorkshopJob</code>, <code>BreakdownCase</code>, …</td></tr>
+    <tr><td><b>Microsoft Fabric</b> (Azure AD)</td><td>SQL analytics endpoint</td><td>Read-only Phase 1: Maximo vehicle master + agreements (<code>FABRIC_MX_DATABASE</code>), AX/Dataverse finance (<code>FABRIC_AX_DATABASE</code>)</td></tr>
+    <tr><td><b>Redis</b></td><td><code>REDIS_URL</code></td><td>Optional (docker-compose): socket fan-out, rate limits</td></tr>
+  </table>
+
+  <h3>3.2 The dual vehicle master — load-bearing</h3>
+<pre>
+      fc_fleet_listing                    Vehicle (Prisma) + vehicle_statuses
+      (legacy Excel-sourced master,       (modelled fleet + CANONICAL status
+       MX-tallied, raw SQL)                store, is_current flag)
+              ▲                                        ▲
+              └──────────── every write that changes a vehicle's status
+                            MUST cascade to BOTH via changeVehicleStatus()
+                            (see docs/fleet-cascade-map.md)
+</pre>
+  <div class="callout red"><b>Never break this.</b> A status write that touches only one master
+  silently desyncs fleet counts, availability and the replacement pool.</div>
+
+  <h3>3.3 External services</h3>
+  <table>
+    <tr><th>Integration</th><th>Where</th><th>What</th></tr>
+    <tr><td>Email (SMTP)</td><td><code>src/lib/mailer.ts</code>, <code>SMTP_*</code></td><td>Nodemailer via <code>smtp.goldbell.com.sg:25</code>; configured under Settings → Email</td></tr>
+    <tr><td>Push (FCM)</td><td><code>src/server/fcm.ts</code></td><td>Firebase push → Android app on new breakdown assignment; no-op if unconfigured</td></tr>
+    <tr><td>WhatsApp</td><td><code>wa.me</code> deep links</td><td>Not an API — pre-filled handoff messages; dispatcher picks the chat</td></tr>
+    <tr><td>AI assistant</td><td><code>/api/chat</code>, <code>ANTHROPIC_API_KEY</code></td><td>In-app assistant</td></tr>
+    <tr><td>Geocoding</td><td><code>src/server/geocode.ts</code></td><td>Addresses → <code>fc_location_pings</code> (fire-and-forget)</td></tr>
+    <tr><td>File storage</td><td><code>FILE_STORAGE_ROOT=./storage</code></td><td>Photos/docs on disk; stored URLs must match <code>^/uploads/</code> (XSS guard)</td></tr>
+    <tr><td>Public API</td><td><code>GBCR_API_KEYS_JSON</code></td><td>Hashed keys → service users, 60 req/min rate limit</td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ 4 ═══════════════ -->
+<section>
+  <h2>4 · Module Map &amp; Functionality</h2>
+  <table>
+    <tr><th>#</th><th>Module</th><th>Primary routes</th><th>Status</th></tr>
+    <tr><td>A</td><td>Fleet Listing</td><td><code>fleet</code>, <code>/api/fleet</code> — dual-master fleet register, sub-tabs (LTA, VEP, AVP, FMP, keys, recalls, accidents)</td><td>100%</td></tr>
+    <tr><td>B</td><td>Customer &amp; Job Intake</td><td><code>call-intakes</code> — classify (recovery / open-rental / self-collect / non-recovery) and route downstream</td><td>100%</td></tr>
+    <tr><td>C</td><td>Recovery &amp; Breakdown</td><td><code>recoveries</code>, <code>/api/breakdowns</code>, tow dispatches + vendors, CRSR mobile flow (§6)</td><td>100%</td></tr>
+    <tr><td>D</td><td>Traffic / Driver / Movement</td><td><code>command-center</code> (detailing planner), <code>replacements</code>, <code>traffic</code>, <code>self-collect</code>, <code>lta-inspections</code>, rentals (open/close)</td><td>~95%</td></tr>
+    <tr><td>E</td><td>Workshop</td><td><code>workshop</code>, <code>quotations</code> (approval via workflow engine), <code>repair-completed</code>, <code>job-completed</code></td><td>~95%</td></tr>
+    <tr><td>F</td><td>Claims / Billing / Incentives</td><td><code>customer-claims</code>, <code>customer-bills</code>, <code>customer-charges</code>, <code>incentives</code> + ledger</td><td>~95%</td></tr>
+    <tr><td>G</td><td>Mobile &amp; Field</td><td><code>/m/*</code> — assignments, recoveries (CRSR), claims, rentals, vouchers; offline queue</td><td>~95%</td></tr>
+    <tr><td>H</td><td>Master Data</td><td><code>settings</code> — fleet upload, vendors, job types, users/roles, email; <code>customers</code></td><td>~90%</td></tr>
+    <tr><td>I</td><td>Integrations</td><td>Fabric MX/AX read-only</td><td>100%</td></tr>
+    <tr><td>J</td><td>Dashboards &amp; Reporting</td><td><code>dashboards</code>, <code>analytics</code>, <code>reports</code> (35-report registry), <code>/api/export</code> (26+ xlsx types)</td><td>~95%</td></tr>
+  </table>
+
+  <h3>Other notable surfaces</h3>
+  <ul>
+    <li><b>Accidents</b> — <code>accidents</code> over <code>fc_accident_cases</code>; Backlog / Repair-Done tabs; <code>section</code> field is grouping truth.</li>
+    <li><b>Vehicle availability</b> — live register + replacement assignment (<code>vehicle-availability</code>).</li>
+    <li><b>Utilization</b> — MX + FleetOps reconciled utilization report (committed-vs-utilized rule, Fabric fallback).</li>
+    <li><b>My Approvals</b> — workflow inbox, 30 s poll (§7).</li>
+    <li><b>Vouchers, wash-jobs, bookings, CCE follow-ups, inspections, vehicle-history</b> — supporting registers.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════ 5 ═══════════════ -->
+<section>
+  <h2>5 · Core Process Flows</h2>
+
+  <h3>5.1 Customer &amp; job intake (Module B)</h3>
+<pre>
+ Call / SMS / Email / WhatsApp
+   └▶ POST /api/call-intakes                     → fc_call_intakes (OPEN)
+      └▶ …/classify   NON_RECOVERY | RECOVERY/BREAKDOWN | OPEN_RENTAL | SELF_COLLECT
+         └▶ …/route-to-downstream
+             ├ RECOVERY → breakdown_cases (OPEN)
+             └ else     → jobs (OPEN_RENTAL_HANDOFF / SELF_COLLECT_PREP / …)
+             intake → ROUTED (+ outcome ids)
+</pre>
+
+  <h3>5.2 Command Center — detailing planner (Module D)</h3>
+<pre>
+ GET /api/detailing?date=…  → slots {0930, 1130, 1330, BREAKDOWN, RETURNS, WAITLIST}
+   slot caps: 0930=9 · 1130=9 · 1330=7  (overflow → WAITLIST)
+   cutoffs:   0930 closes 11:00 · 1130 closes 14:00 · 1330 closes 15:00
+ Create (CreateJobModal) — captures vehicle, customer, workshop&scope pairs,
+   Replacement Yes/No decision  → job ref minted per lane (CRSVC / CRRTL / CRSR)
+ PATCH /api/detailing — field-level edits, gated by fc_field_permissions
+ Workshop & Job Scope pairs — each pair = one workshop visit, seq-numbered;
+   CCR button dispatches the visit (WhatsApp link → /j/[ref] → mobile)
+</pre>
+
+  <h3>5.3 Replacement-vehicle gate (blocks handoff)</h3>
+<pre>
+ replacement_decision:  (unset) → CCE must pick Yes / No first
+        'NEEDED'  → CCR/SRT assignment BLOCKED until a plate is assigned
+                    Assign → AssignReplacementModal → /api/fleet/replacements
+                    → pool status 'Replacement' → job.replacement_vehicle set
+                    → vehicle_statuses REPLACEMENT_OUT (dual-master cascade)
+        'NONE'    → assignment unrestricted
+ Enforced at UI (disabled gold button + tooltip) AND server (409):
+   /api/detailing PATCH · /api/runner/link (DETAILING + BREAKDOWN) ·
+   /api/mobile/recoveries/[id]/assign · /api/breakdowns/[id]/dispatch
+</pre>
+
+  <h3>5.4 Rentals — immutable event log</h3>
+<pre>
+ POST /api/rentals/check-out → rental_events CHECK_OUT → vehicle RENTED
+ POST /api/rentals/check-in  → rental_events CHECK_IN
+ POST /api/rentals/pickup    → rental_events PICKUP    → vehicle AVAILABLE
+ POST /api/rentals/exchange  → EXCHANGE_IN + EXCHANGE_OUT (both vehicles)
+   each captures mileage / fuel / checklist / GPS; may issue voucher
+ Surfaces: open-rentals (unassigned→awaiting→accepted) · close-rentals
+</pre>
+
+  <h3>5.5 Workshop (Module E)</h3>
+<pre>
+ POST /api/workshop            → workshopJob CHECK_IN     (vehicle → WORKSHOP)
+ PATCH …/[id]                  → CHECK_IN → PENDING → ONGOING
+                                  → [ADDITIONAL_QUOTE] → COMPLETED
+ POST …/[id]/quotations        → quotation PENDING (items, 9% GST)
+                                  approval via WORKFLOW ENGINE (GB_QUOTA, §7)
+ POST …/[id]/customer-update   → wa.me link + VehicleEvent log
+ COMPLETED → repair-completed / job-completed · vehicle → AVAILABLE
+</pre>
+
+  <h3>5.6 Runner / CCR-SRT links (no login)</h3>
+<pre>
+ POST /api/runner/link   → fc_runner_tokens (48 h) + job ref
+                           refs: CRSVC (detailing) · CRRTL (open rental) ·
+                                 CRBD (breakdown) · CRSR (recovery, 7-digit)
+                           → WhatsApp deep link → /j/[ref] or /m
+ POST /api/runner/[token]/verify | upload    → fc_runner_submissions
+ POST /api/runner/revoke
+ Job refs minted from SQL SEQUENCEs (src/server/detailing/jobRef.ts) —
+ concurrency-safe; frozen prefix→sequence map is the injection boundary.
+</pre>
+</section>
+
+<!-- ═══════════════ 6 ═══════════════ -->
+<section>
+  <h2>6 · Recovery / Breakdown &amp; the CRSR Mobile Flow</h2>
+  <p>The most mature end-to-end flow. Two entry points converge on the same pair of records:
+  a planner row (<code>fc_detailing_jobs</code>, BREAKDOWN slot) and a case
+  (<code>breakdown_cases</code>) linked by <code>source_detailing_job_id</code>.</p>
+<pre>
+  WEB (Command Center / Recoveries)            MOBILE (SRT, /m/recoveries/new)
+  CCE creates Breakdown-slot job               SRT raises Recovery/Breakdown job
+        │  CRSR####### ref minted                    │  CRSR####### ref minted
+        ▼                                            ▼
+  fc_detailing_jobs (BREAKDOWN slot) ◀── one-per-plate-per-day duplicate guard
+        │ replicateBreakdownLaneJob()
+        ▼
+  breakdown_cases (OPEN) ── assigned_to (web user) + fc_mobile_dispatches row
+        │                                (puts case in SRT's queue)
+        ├─ Tow: /api/breakdowns/[id]/tow-dispatch
+        │       REQUESTED → DISPATCHED → ARRIVED → COMPLETED (cost required)
+        ├─ recovery_status: DISPATCHED → ONSITE → RECOVERED
+        ├─ SRT reassign (mobile AssignSrtSheet) — replacement gate enforced
+        └─ RESOLVED → case closes; workshop leg continues on the planner row
+</pre>
+  <h3>Who sees what</h3>
+  <table>
+    <tr><th>Surface</th><th>Behaviour</th></tr>
+    <tr><td>Web <code>recoveries</code></td><td>One card per open case. Source-job panel: read-only details + editable Workshop &amp; Job Scope; interactive Repl. Vehicle control (Yes/No → Assign plate → undo/remove); <b>SRT</b> assign button per pair (same handoff as planner's CCR button, relabelled).</td></tr>
+    <tr><td>Mobile Recovery tab</td><td>All open cases (shared pool). Tap → <b>Recoveries Form</b> — the shared detailing form retitled for CRSR jobs; prefills vehicle, replacement, OBU, fuel; Start-Job gate honours the replacement decision.</td></tr>
+    <tr><td>Mobile Jobs tab</td><td>BREAKDOWN-slot cards filtered out (they live on the Recovery tab; prevents double-listing).</td></tr>
+    <tr><td>Claim tiers</td><td>Additional Major Job Claim: $12 / $25 / $40 everywhere; <b>$32 tier is SRT-only</b> (Recoveries Form). Server maps 32 → <code>major_tier_srt</code>.</td></tr>
+  </table>
+  <div class="callout"><b>Identity model</b> Mobile users (<code>mobile_users</code>) join web
+  users (<code>users</code>) on e-mail, case-insensitively. A breakdown dispatch to an SRT also
+  grants access to the SOURCE detailing job in <code>/api/mobile/assignments</code>.</div>
+</section>
+
+<!-- ═══════════════ 7 ═══════════════ -->
+<section>
+  <h2>7 · Workflow / Approval Engine</h2>
+  <p>Maximo-inspired, <b>object-agnostic</b> engine in <code>src/server/workflow/</code>. The engine
+  mutates only workflow tables; domain changes are delegated to <b>projectors</b> that run inside
+  the same SQL transaction — workflow + domain state commit atomically.</p>
+<pre>
+  START ──onApprove──▶ APPROVAL ──approve──▶ APPROVED (terminal → projector.onComplete)
+                          └───────reject───▶ REJECTED (terminal, reason captured)
+
+  Entities: WorkflowProcess (defn, revision) · WorkflowStep · WorkflowInstance
+            WorkflowActionRecord (immutable audit) · WorkflowDelegate (OOO proxy)
+            WorkflowGroup (approver pool)
+  Ops: startInstance (idempotent) · approve · reject · cancel · reassign
+       setDelegate / clearDelegate · listPendingForUser
+  Permission: canActOnInstance() — PERSON / ROLE / GROUP + active delegation
+</pre>
+  <table>
+    <tr><th>Process</th><th>Object</th><th>Domain table</th><th>Approver</th></tr>
+    <tr><td><code>GB_QUOTA</code></td><td>QUOTATION</td><td><code>quotations</code> + <code>workshop_jobs</code></td><td>GROUP <code>QUOTATION_APPROVERS</code></td></tr>
+    <tr><td><code>GB_REOPEN</code></td><td>DETAILING_REOPEN</td><td><code>fc_detailing_jobs</code></td><td>GROUP <code>REOPEN_APPROVERS</code></td></tr>
+    <tr><td><code>GB_BILL</code></td><td>CUSTOMER_BILL</td><td><code>fc_customer_bills</code></td><td>ROLE <code>finance</code></td></tr>
+    <tr><td><code>GB_SELFREG</code></td><td>USER_REGISTRATION</td><td><code>users</code></td><td>ROLE <code>super_admin</code> (dormant — SSO auto-activates)</td></tr>
+  </table>
+  <p>UI: <b>My Approvals</b> polls <code>/api/workflow/my-approvals</code> every 30 s. Seeds:
+  <code>scripts/seed-workflow-processes.ts</code>, <code>scripts/seed-customer-bill-workflow.ts</code>.</p>
+  <div class="callout red"><b>Rule</b> Never mutate domain tables of approval-bearing entities
+  outside a projector.</div>
+</section>
+
+<!-- ═══════════════ 8 ═══════════════ -->
+<section>
+  <h2>8 · Vehicle Status Model</h2>
+<pre>
+  Derived by priority (src/server/status/statusResolver.ts):
+     Breakdown OPEN?           → BREAKDOWN
+     else Replacement ACTIVE?  → REPLACEMENT_OUT
+     else manual status set?   → &lt;manual&gt;
+     else                      → UNKNOWN
+
+  Codes (transitions.ts): AVAILABLE · REPLACEMENT_OUT · WORKSHOP · SHORT_TERM
+                          PENDING_CLOSE · PENDING_QC · BREAKDOWN · RESERVED
+  Writes: changeVehicleStatus() → vehicle_statuses (is_current, SCD-2 history)
+  Source tags: BREAKDOWN_CASE · REPLACEMENT_POOL/ASSIGNMENT · MANUAL · SYSTEM
+</pre>
+  <p>Timeline truth: <code>vehicle_events</code> (append-only event log; STATUS_CHANGED,
+  BREAKDOWN_REPORTED, RECOVERY_*, REPLACEMENT_ASSIGNED, …).</p>
+</section>
+
+<!-- ═══════════════ 9 ═══════════════ -->
+<section>
+  <h2>9 · Money Flow — Claims → Charge → Bill → Incentive</h2>
+  <div class="callout red"><b>Convention</b> Every amount is <code>DECIMAL(12,2)</code> SGD —
+  never cents. Daily refs (<code>CLM-</code>/<code>CC-</code>/<code>CB-</code>/voucher) are minted
+  per-day; callers retry on unique-violation.</div>
+<pre>
+ Mobile claim (ERP / PARKING / PETROL / DAMAGES + photos)
+   └▶ fc_customer_claims   SUBMITTED → APPROVED → BILLED
+      (idempotent on mobileUserId+clientClaimId · ref CLM-YYYYMMDD-NNNN)
+      └▶ promoteClaimToCharge() ── atomic ──▶ fc_customer_charges (DRAFT, CC-…)
+         source: BREAKDOWN | JOB | QUOTATION | CLAIM
+         └▶ fc_customer_bills  DRAFT → SUBMITTED → APPROVED → BILLED → PAID
+            lines from CLAIM | CHARGE | ADHOC · ref CB-YYYYMMDD-NNNN
+            APPROVED step = GB_BILL workflow (finance)
+
+ Incentives (CCR / recovery):
+   job completion → resolveRate(jobType, role) from fc_incentive_rules
+                  → accrueIncentiveForJob() → fc_incentives PENDING (idempotent)
+                  → ledger PENDING → APPROVED → PAID (period_month buckets)
+
+ Runner trip allowance (mobile form): $2 × details, REPLACED by a picked
+   Major Job Claim tier ($12/$25/$32-SRT/$40) → fc_runner_submissions (PENDING)
+</pre>
+</section>
+
+<!-- ═══════════════ 10 ═══════════════ -->
+<section>
+  <h2>10 · Mobile Console &amp; Offline</h2>
+  <h3>Routes (<code>/m/(app)/*</code>)</h3>
+  <ul>
+    <li><b>assignments</b> — Jobs queue + Detailing/Recoveries Form (start → capture → photos → claims → submit; per-visit workshop pairs, scope-completed vs whole-job submit, reopen approval)</li>
+    <li><b>recoveries</b> — case list (Urgent/Open/Resolved), report new (CRSR), assign SRT, tow dispatch</li>
+    <li><b>claims</b> — new customer claim; <b>rentals</b> — check-in/out; <b>vouchers</b>, <b>customer-charges</b>, <b>lta</b></li>
+  </ul>
+  <h3>Offline queue (<code>src/lib/offline/queue.ts</code>)</h3>
+<pre>
+  IndexedDB FIFO ("fleetops-offline") — queues JSON, Blob/File, FormData
+  Replay:  2xx / 409 → drop (success or server dedupe)
+           422       → retry, mark failed after 3 attempts
+           5xx / net → keep for next pass; stop on network loss (keep order)
+  Idempotency: per-item id + clientReportId; photos rebuilt into multipart
+  useOfflineQueue() polls 5 s, flushes on 'online'; OfflineBanner shows count
+</pre>
+  <p>Native Android: Compose + Material 3, EncryptedSharedPreferences, FCM,
+  WorkManager + Room offline queue, Retrofit → <code>/api/mobile/*</code>.</p>
+</section>
+
+<!-- ═══════════════ 11 ═══════════════ -->
+<section>
+  <h2>11 · Security, Auth &amp; RBAC</h2>
+  <table>
+    <tr><th>Concern</th><th>Mechanism</th></tr>
+    <tr><td>Web auth</td><td>JWT (<code>JWT_SECRET</code>) via <code>src/lib/auth.ts</code>; Azure AD / Entra SSO (<code>/api/auth/sso</code>)</td></tr>
+    <tr><td>Mobile auth</td><td>Separate 30-day JWT (<code>MOBILE_JWT_SECRET</code>), minted from web login (<code>/api/mobile/auth/from-web</code>), Bearer on <code>/api/mobile/*</code></td></tr>
+    <tr><td>Runner</td><td>Random 43-char token, 48 h expiry, optional bcrypt PIN (being phased out), revocable</td></tr>
+    <tr><td>RBAC</td><td><b>Deny-by-default</b> per-field permissions — <code>fc_field_permissions</code> (<code>role::module::field</code>); <code>super_admin</code> bypass; route guards via <code>requireRole</code> / <code>requireModuleAction</code>. Access-Control v2 (dual-mode engine + 8-role GBCR model) built, seed awaiting sign-off.</td></tr>
+    <tr><td>Input</td><td>zod at every boundary; all SQL parameterised; identifiers from frozen constants only</td></tr>
+    <tr><td>Uploads</td><td>Stored URLs must match <code>^/uploads/</code> (XSS guard); size caps per endpoint</td></tr>
+    <tr><td>Headers/CSP</td><td><code>src/proxy.ts</code> — CSP (whitelist external image hosts here), security headers</td></tr>
+    <tr><td>Audit</td><td><code>fc_audit_log</code> (per-field old/new) · workflow actions immutable · <code>vehicle_events</code> timeline</td></tr>
+  </table>
+  <p>Roles: <code>super_admin</code>, <code>branch_manager</code>, <code>finance</code>,
+  <code>traffic_controller</code>, <code>rental_officer</code>, <code>recovery_team</code>,
+  <code>customer_service</code>/CCE, <code>inspector</code>, <code>wash</code>.</p>
+</section>
+
+<!-- ═══════════════ 12 ═══════════════ -->
+<section>
+  <h2>12 · Dashboards, Reports &amp; Exports</h2>
+  <table>
+    <tr><th>Dashboard</th><th>Endpoint</th><th>Highlights</th></tr>
+    <tr><td>Management</td><td><code>/api/dashboards/management</code></td><td>Run-rate, cost (charges+tow+workshop), vehicle/job status, incentives, bill value</td></tr>
+    <tr><td>Traffic / Recovery</td><td><code>/api/dashboards/traffic-recovery</code></td><td>Volume trend, per-driver productivity + incentive, recovery by status/type, avg recovery hrs</td></tr>
+    <tr><td>Workshop</td><td><code>/api/dashboards/workshop</code></td><td>Repair status, days-in-workshop, est. ready</td></tr>
+    <tr><td>Admin</td><td><code>/api/dashboards/admin</code></td><td>Bills by status, aging buckets, claim/charge status, avg approval hrs</td></tr>
+  </table>
+  <ul>
+    <li>In-process cache per filter combo (60 s; 30 s traffic-recovery). Period buckets from constant SQL fragments.</li>
+    <li><b>Reports module</b> — registry of 35 xlsx + dashboard reports (invariants: pair <code>seq</code> + slot-capacity rules).</li>
+    <li><b>Excel export</b> — <code>GET /api/export/[type]</code>, 26+ types, role-gated, row caps 1k–5k.</li>
+    <li>SLA breaches — <code>/api/sla/breaches</code> feeds planner banner + Needs-You strip.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════ 13 ═══════════════ -->
+<section>
+  <h2>13 · Operations Runbook</h2>
+  <h3>13.1 Local development (macOS dev box)</h3>
+<pre>
+  pm2 start ecosystem.config.cjs      # first time
+  pm2 status | pm2 logs --lines 40 --nostream | pm2 restart all
+    → fleetops-web-4010  (Next.js dev, Turbopack)
+    → fleetops-socket-3002 (Socket.IO, tsx server.ts)
+  Phone testing: Tailscale https://elis-macbook.tail92e082.ts.net (→ 4011 prod
+  build) or LAN IP :4010. Mobile web at /m.
+</pre>
+  <div class="callout red"><b>Build vs dev-server clash</b> <code>npm run build</code> while the
+  dev server runs corrupts the shared <code>.next</code> dir (stale-chunk "module factory is not
+  available" errors). Sequence: <span class="kbd">pm2 stop fleetops-web-4010</span> → build →
+  <span class="kbd">rm -rf .next</span> → <span class="kbd">pm2 restart fleetops-web-4010</span>, then hard-reload browser.</div>
+
+  <h3>13.2 Verification baseline (run before any commit)</h3>
+<pre>
+  npm run lint          # eslint — 0 errors
+  npx tsc --noEmit      # typecheck
+  npm test              # vitest (~1 660 tests)
+  npm run build         # production build — CI gate
+</pre>
+
+  <h3>13.3 Deploy / CI</h3>
+  <ul>
+    <li>CI: <code>.github/workflows/ci.yml</code> — lint → test → build → Docker image → GHCR.</li>
+    <li><code>package-lock.json</code> must be regenerated on <b>linux</b> — macOS locks drop linux-only optional deps and break <code>npm ci</code>.</li>
+    <li>UAT: <code>fleetopsuat.goldbell.com.sg:4010</code> (10.88.0.69). After any deploy with fresh <code>npm install</code>: run <code>npx prisma generate</code> with env loaded, else Prisma routes 500 (<code>Cannot find module '.prisma/client/default'</code>).</li>
+    <li>Env: project keeps env in <code>.env.local</code> (Prisma CLI reads only <code>.env</code> — load with <code>set -a; source .env.local; set +a</code>).</li>
+  </ul>
+
+  <h3>13.4 Migrations</h3>
+  <ul>
+    <li>Schema changes to raw <code>fc_*</code> tables = idempotent script in <code>scripts/</code> (guard <code>IF NOT EXISTS</code>).</li>
+    <li><b>Never run a migration against the live DB without explicit sign-off.</b></li>
+    <li>Prisma models: <code>npm run prisma:generate</code> after schema edits.</li>
+  </ul>
+
+  <h3>13.5 Known gotchas (each cost a debugging session)</h3>
+  <ul>
+    <li>Auth cookie secure-flag follows <code>x-forwarded-proto</code> — HTTP-IP testing of prod builds works.</li>
+    <li>CSP lives in <code>src/proxy.ts</code> — new external image hosts (map tiles, LTA cameras) must be whitelisted in <code>img-src</code>.</li>
+    <li>Bulk imports: collation gotcha on joins (see <code>reusable-infra</code> memory / import code comments).</li>
+    <li>LTA DataMall key: <code>LTA_DATAMALL_KEY</code> in <code>.env.local</code> (live traffic map proxy).</li>
+    <li>Runbooks: <code>docs/BACKUP_RUNBOOK.md</code> · <code>docs/INCIDENT_PLAYBOOK.md</code> · <code>docs/CUTOVER_RUNBOOK.md</code> · <code>docs/SLO.md</code>.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════ 14 ═══════════════ -->
+<section>
+  <h2>14 · Protected Invariants — do not break</h2>
+  <table>
+    <tr><th>Invariant</th><th>Rule</th></tr>
+    <tr><td>Dual vehicle master</td><td>Status writes cascade to <code>fc_fleet_listing</code> AND <code>Vehicle</code>/<code>vehicle_statuses</code> via <code>changeVehicleStatus()</code></td></tr>
+    <tr><td>Workflow engine</td><td>Approval-bearing domain tables mutate only inside projectors (same transaction)</td></tr>
+    <tr><td>Money</td><td><code>DECIMAL(12,2)</code> SGD — never cents</td></tr>
+    <tr><td>Read/write pools</td><td>Reads → <code>getReadPool()</code>; mutations → <code>getPool()</code>; auth/user writes only on write pool</td></tr>
+    <tr><td>Offline idempotency</td><td>Mobile writes dedupe on <code>clientReportId</code> / <code>(mobileUserId, clientClaimId)</code></td></tr>
+    <tr><td>SQL safety</td><td>Every user value parameterised; identifiers/sequence names only from frozen constant maps</td></tr>
+    <tr><td>Upload URLs</td><td>Must match <code>^/uploads/</code></td></tr>
+    <tr><td>RBAC</td><td>Deny-by-default; don't add form fields just because a DB column exists</td></tr>
+    <tr><td>Errors</td><td>Never swallowed — fire-and-forget side effects still <code>console.error</code></td></tr>
+    <tr><td>Design system</td><td>No hardcoded hex — tokens in <code>globals.css</code> (gold <code>#F5A623</code>, charcoal, cream); <code>StatusBadge</code>, <code>.card</code>, <code>.interactive</code></td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ 15 ═══════════════ -->
+<section>
+  <h2>15 · Recent Changes (August 2026)</h2>
+  <ul>
+    <li><b>CRSR recovery flow</b> (commit <code>cb68db2</code>, 2026-08-05) — mobile create page, CRSR 7-digit sequence refs, Recoveries Form (shared detailing form retitled), SRT roster + assign endpoints, breakdown-dispatch → source-job access grant.</li>
+    <li><b>Replacement gate extended to recoveries</b> — <code>breakdownCaseAwaitsReplacement()</code> 409s on all three handoff paths; recoveries page gained interactive Repl. Vehicle control and SRT-labelled assign buttons.</li>
+    <li><b>$32 SRT-only claim tier</b> — Recoveries Form only; server tier <code>major_tier_srt</code>. Optional follow-up: seed <code>major_tier_srt = 32.00</code> into <code>fc_runner_rates</code>.</li>
+    <li><b>Earlier (2026-07)</b> — system-wide visual cleanup on tokens; SLA breach + Needs-You counts; mobile Completed tab search/calendar/day-grouping; detailing planner revamp (Yes/No replacement flow, workshop_scopes pairs + legacy mirror).</li>
+    <li><b>Pending items</b> — parking column + field-permissions seeding; Access-Control v2 seed awaiting sign-off; utilization snapshot migration pending; react-doctor score 100 baseline.</li>
+  </ul>
+</section>
+
+<!-- ═══════════════ 16 ═══════════════ -->
+<section>
+  <h2>16 · File Reference Index</h2>
+  <table>
+    <tr><th>Concern</th><th>Path</th></tr>
+    <tr><td>DB pools / Prisma</td><td><code>src/lib/db.ts</code> · <code>src/server/db.ts</code> · <code>prisma/schema.prisma</code></td></tr>
+    <tr><td>Auth (web / mobile)</td><td><code>src/lib/auth.ts</code> · <code>src/lib/mobile-auth.ts</code> · <code>src/lib/mobile/</code></td></tr>
+    <tr><td>Field permissions</td><td><code>src/server/fieldPermissions.ts</code> · <code>src/server/accessControl.ts</code></td></tr>
+    <tr><td>Workflow engine</td><td><code>src/server/workflow/{engine,repository,assignment,types}.ts</code> + <code>projections/</code></td></tr>
+    <tr><td>Vehicle status</td><td><code>src/server/status/{statusResolver,transitions}.ts</code> · <code>src/server/mutations/vehicleStatusChange.ts</code></td></tr>
+    <tr><td>Job refs (CR*)</td><td><code>src/server/detailing/jobRef.ts</code></td></tr>
+    <tr><td>Recovery replication</td><td><code>src/server/detailing/breakdownReplication.ts</code> · <code>src/server/replacements/breakdownGate.ts</code></td></tr>
+    <tr><td>Claims / charges / bills</td><td><code>src/server/{customerClaims,customerCharges,customerBills}.ts</code></td></tr>
+    <tr><td>Incentives</td><td><code>src/server/incentives.ts</code> · rates <code>fc_incentive_rules</code>, <code>fc_runner_rates</code></td></tr>
+    <tr><td>Rentals / vouchers</td><td><code>src/server/rentalEvents.ts</code> · <code>src/server/voucherIssue.ts</code></td></tr>
+    <tr><td>Offline queue</td><td><code>src/lib/offline/{queue,useOfflineQueue}.ts</code></td></tr>
+    <tr><td>Replacement gate (detailing)</td><td><code>src/lib/replacementGate.ts</code></td></tr>
+    <tr><td>Mailer / FCM / geocode / SSE</td><td><code>src/lib/mailer.ts</code> · <code>src/server/{fcm,geocode,events}.ts</code></td></tr>
+    <tr><td>Exports</td><td><code>src/app/api/export/[type]/route.ts</code></td></tr>
+    <tr><td>Detailing / replacements API</td><td><code>src/app/api/detailing/route.ts</code> · <code>src/app/api/fleet/replacements/route.ts</code></td></tr>
+    <tr><td>CSP / headers</td><td><code>src/proxy.ts</code></td></tr>
+  </table>
+</section>
+
+<!-- ═══════════════ 17 ═══════════════ -->
+<section>
+  <h2>17 · Phase 2 Roadmap (indicative)</h2>
+  <ul>
+    <li>Pitstop decommission + data/function migration</li>
+    <li>Two-way Maximo integration; CRM integration</li>
+    <li>Scheduler / background worker — unlocks SLA monitors, LTA &amp; servicing expiry reminders, booking lifecycle (top gaps per <code>docs/PROCESS-CATALOG-2026-04-23.md</code>)</li>
+    <li>Accident-management claim workflow with excess calculation</li>
+    <li>AI (chatbot, analytics), spare-part inventory, vehicle location count</li>
+    <li>Access-Control v2 rollout (seed ready, awaiting sign-off)</li>
+  </ul>
+  <div class="callout"><b>First week as owner — suggested path</b>
+    1) Run local setup (§13.1) and click through Command Center → Recoveries → mobile <code>/m</code>.
+    2) Read <code>docs/SYSTEM-OVERVIEW.md</code> end-to-end.
+    3) Trace one recovery from mobile create to bill (§6 → §9) in code.
+    4) Run the verification baseline (§13.2) and one full deploy to UAT.
+    5) Review the protected invariants (§14) before your first change.</div>
+</section>
+
+</body>
+</html>
