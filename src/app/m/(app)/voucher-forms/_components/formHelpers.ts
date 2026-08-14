@@ -5,6 +5,7 @@ import type {
   PrefillKey,
   VoucherFormData,
   VoucherSection,
+  VoucherSignature,
   VoucherTemplate,
   VoucherTypeId,
 } from '@/lib/vehicleVouchers/types';
@@ -109,5 +110,34 @@ export function templateSignatureSlots(template: VoucherTemplate) {
       sectionTitle: section.title,
       acknowledgement: section.acknowledgement,
     })),
+  );
+}
+
+/**
+ * Signature slots the form should RENDER right now. RENTAL vouchers carry a
+ * Hirer + CCR pair in BOTH their Open and Close sections; the two legs are
+ * signed on different visits, so showing all four at once reads as a
+ * duplicate. Stage them: show the first section whose slots aren't all signed
+ * (open leg first; once it signs, the close pair surfaces on the next visit),
+ * plus any already-signed slots as the record. Other categories render every
+ * slot — their multi-slot sections (e.g. SWOP's two vehicles) sign together.
+ */
+export function visibleSignatureSlots(
+  template: VoucherTemplate,
+  signatures: VoucherSignature[],
+): ReturnType<typeof templateSignatureSlots> {
+  const all = templateSignatureSlots(template);
+  if (template.category !== 'RENTAL') return all;
+
+  const signed = new Set(signatures.map((s) => s.slotKey));
+  const activeSection = template.sections.find(
+    (section) =>
+      section.signatures.length > 0 &&
+      section.signatures.some((slot) => !signed.has(slot.key)),
+  );
+  if (!activeSection) return all; // every leg signed — full record view
+
+  return all.filter(
+    (entry) => entry.sectionKey === activeSection.key || signed.has(entry.slot.key),
   );
 }

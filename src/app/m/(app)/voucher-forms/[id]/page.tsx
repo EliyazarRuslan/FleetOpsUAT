@@ -21,6 +21,7 @@ import {
   findVoucherTemplate,
   sectionProgress,
   templateSignatureSlots,
+  visibleSignatureSlots,
 } from '../_components/formHelpers';
 import { uploadSignature } from '../_components/signatureUpload';
 import { openVoucherPdf } from '../_components/openPdf';
@@ -163,9 +164,12 @@ export default function VoucherFormEditorPage() {
     );
   }
 
-  const slots = templateSignatureSlots(template);
+  // Render only the active leg's pair (rental vouchers stage open → close);
+  // Generate still checks EVERY required slot on the template, so a rental
+  // PDF keeps waiting for both legs.
+  const slots = visibleSignatureSlots(template, form.signatures);
   const signatureBySlot = new Map(form.signatures.map((s) => [s.slotKey, s]));
-  const requiredSlots = slots.filter((entry) => entry.slot.required);
+  const requiredSlots = templateSignatureSlots(template).filter((entry) => entry.slot.required);
   const missingRequired = requiredSlots.some((entry) => !signatureBySlot.has(entry.slot.key));
   // Templates that mark nothing required still need someone to have signed
   // before a PDF is worth issuing.

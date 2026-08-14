@@ -171,7 +171,9 @@ export default function VoucherFieldInput({
                 <button
                   key={level}
                   type="button"
-                  onClick={() => onChange(level)}
+                  // Re-tapping the selected level clears it — a mis-tap must
+                  // be undoable without a value the form then insists on.
+                  onClick={() => onChange(i === index ? null : level)}
                   disabled={disabled}
                   aria-pressed={i === index}
                   aria-label={`Fuel level ${level}`}
@@ -199,7 +201,8 @@ export default function VoucherFieldInput({
               <button
                 key={level}
                 type="button"
-                onClick={() => onChange(level)}
+                // Re-tap clears — mis-taps must be undoable.
+                onClick={() => onChange(text === level ? null : level)}
                 disabled={disabled}
                 aria-pressed={text === level}
                 className={`${CHIP_BASE} ${text === level ? CHIP_ON : CHIP_OFF}`}
@@ -222,7 +225,8 @@ export default function VoucherFieldInput({
               <button
                 key={option}
                 type="button"
-                onClick={() => onChange(option)}
+                // Re-tap clears — mis-taps must be undoable.
+                onClick={() => onChange(text === option ? null : option)}
                 disabled={disabled}
                 aria-pressed={text === option}
                 className={`${CHIP_BASE} ${text === option ? CHIP_ON : CHIP_OFF}`}
