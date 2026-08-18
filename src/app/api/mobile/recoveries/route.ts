@@ -200,6 +200,30 @@ const createSchema = z.object({
   replacementDecision: z.enum(['NEEDED', 'NONE']),
   remarks: z.string().trim().max(1000, 'Remarks too long').optional(),
   assignToMobileUserId: z.string().trim().max(100, 'Invalid assignee').optional(),
+  // Recovery Form parity (2026-08-18): multiple workshop/scope visit pairs,
+  // an explicit schedule, and a claim/OT draft that pre-fills the Recovery
+  // Form (stored in mobile_draft — the money still flows through the report).
+  workshopScopes: z
+    .array(
+      z.object({
+        workshop: z.string().trim().max(255),
+        scope: z.string().trim().max(500),
+      }),
+    )
+    .max(10)
+    .optional(),
+  detailDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD')
+    .refine((d) => {
+      const parsed = new Date(`${d}T00:00:00Z`);
+      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === d;
+    }, 'Not a real calendar date')
+    .optional(),
+  startTime: z.string().regex(/^\d{2}:\d{2}$/, 'Expected HH:mm').optional(),
+  draft: z
+    .record(z.string(), z.union([z.string(), z.boolean(), z.number(), z.array(z.string())]))
+    .optional(),
 });
 
 /** Statuses that close a detailing job — anything else counts as still open
@@ -242,7 +266,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const jobDate = todaySg();
+    const jobDate = body.detailDate ?? todaySg();
     // Write pool for the guard as well as the insert: a read replica's lag
     // would let a double-tapped submit through. fc_detailing_jobs has no
     // client-request id, so this duplicate check IS the idempotency guard.
@@ -305,11 +329,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const nextOrder = orderResult.recordset[0]?.next_order || 1;
 
     const jobId = `c${Date.now().toString(36)}${randomBytes(8).toString('hex')}`;
-    // One workshop/scope pair, seq-numbered the same way the planner writes it
-    // so the mobile job number ({detailId}-NN) lines up from the first visit.
-    const workshopScopes = JSON.stringify(
-      withPairSeqs(normalizeWorkshopScopes([{ workshop: body.workshop ?? '', scope: body.scope }])),
-    );
+    // Visit pairs, seq-numbered the same way the planner writes them so the
+    // mobile job number ({detailId}-NN) lines up from the first visit. The
+    // multi-pair form array wins; the legacy single workshop/scope pair is the
+    // fallback for older clients.
+    const rawPairs =
+      body.workshopScopes && body.workshopScopes.some((p) => p.workshop || p.scope)
+        ? body.workshopScopes.filter((p) => p.workshop || p.scope)
+        : [{ workshop: body.workshop ?? '', scope: body.scope }];
+    const workshopScopes = JSON.stringify(withPairSeqs(normalizeWorkshopScopes(rawPairs)));
+    const joinedScopes = rawPairs.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · ') || body.scope;
+    const joinedWorkshops =
+      rawPairs.flatMap((p) => (p.workshop ? [p.workshop] : [])).join(' · ') || body.workshop || null;
+    const draftJson = body.draft && Object.keys(body.draft).length > 0 ? JSON.stringify(body.draft).slice(0, 100000) : null;
 
     await pool
       .request()
@@ -329,21 +361,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       .input('rdec', sql.NVarChar(20), body.replacementDecision)
       .input('detailId', sql.VarChar(100), detailId)
       .input('scopes', sql.NVarChar(sql.MAX), workshopScopes)
-      .input('jobScope', sql.NVarChar(500), body.scope)
-      .input('workshop', sql.NVarChar(255), body.workshop || null)
+      .input('jobScope', sql.NVarChar(500), joinedScopes.slice(0, 500))
+      .input('workshop', sql.NVarChar(255), joinedWorkshops ? joinedWorkshops.slice(0, 255) : null)
+      .input('jobTime', sql.NVarChar(20), body.startTime ?? null)
+      .input('draft', sql.NVarChar(sql.MAX), draftJson)
       .query(`
         INSERT INTO fc_detailing_jobs (
           id, job_date, time_slot, slot_order, status,
           vehicle_number, vehicle_model, replacement_vehicle,
           replacement_vehicle_model, company, username, contact_number,
           address, job_pic, remarks, replacement_decision, detail_id,
-          workshop_scopes, job_scope, send_to_workshop
+          workshop_scopes, job_scope, send_to_workshop, job_time, mobile_draft
         ) VALUES (
           @id, @date, 'BREAKDOWN', @order, 'PENDING',
           @veh, @model, @replVeh,
           @replModel, @company, @username, @contact,
           @address, @pic, @remarks, @rdec, @detailId,
-          @scopes, @jobScope, @workshop
+          @scopes, @jobScope, @workshop, @jobTime, @draft
         )
       `);
 

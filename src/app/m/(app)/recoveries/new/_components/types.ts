@@ -28,6 +28,31 @@ export interface VehicleLookup {
 
 export type ReplacementDecision = 'NEEDED' | 'NONE';
 
+/** One Workshop & Job Scope visit row. */
+export interface ScopePair {
+  workshop: string;
+  scope: string;
+}
+
+/** Schedule + claim/allowance + overtime block — Recovery Form parity. The
+ *  claim/OT values ride the job's mobile draft; money is raised at report
+ *  submit, not creation. */
+export interface ClaimState {
+  detailDate: string;
+  startTime: string;
+  numberOfDetail: string;
+  totalTripAllowance: string;
+  claim12: boolean;
+  claim25: boolean;
+  claim32: boolean;
+  claim40: boolean;
+  overtimeStart: string;
+  overtimeEnd: string;
+  overtimeReason: string;
+}
+
+export type SetClaimField = <K extends keyof ClaimState>(key: K, value: ClaimState[K]) => void;
+
 export interface CreateRecoveryPayload {
   vehicleNumber: string;
   vehicleModel?: string;
@@ -43,6 +68,10 @@ export interface CreateRecoveryPayload {
   replacementDecision: ReplacementDecision;
   remarks?: string;
   assignToMobileUserId?: string;
+  workshopScopes?: ScopePair[];
+  detailDate?: string;
+  startTime?: string;
+  draft?: Record<string, string | boolean | number>;
 }
 
 export interface CreateRecoveryResponse {

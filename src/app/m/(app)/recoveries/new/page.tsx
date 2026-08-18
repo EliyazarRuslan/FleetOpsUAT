@@ -24,17 +24,42 @@ import RecoveryCreatedPanel from './_components/RecoveryCreatedPanel';
 import CustomerSection from './_components/CustomerSection';
 import ErrorBox from './_components/ErrorBox';
 import JobSection from './_components/JobSection';
+import ScheduleClaimSection from './_components/ScheduleClaimSection';
 import VehicleSection from './_components/VehicleSection';
+import { todaySg } from '@/lib/sgTime';
+import { overtimePairIncomplete } from '@/lib/overtime';
+import { deriveTripAllowance } from '@/app/m/(app)/assignments/detailing/[id]/_components/tripAllowance';
 import {
   EMPTY_FORM,
+  type ClaimState,
   type CreateRecoveryPayload,
   type CreateRecoveryResponse,
   type FormState,
   type JobTypeOption,
   type ReplacementDecision,
+  type ScopePair,
   type SrtRosterEntry,
   type VehicleLookup,
 } from './_components/types';
+
+/** SGT wall clock as "HH:mm" — formatter built once at module scope. */
+const SG_CLOCK_FMT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Singapore', hour: '2-digit', minute: '2-digit', hour12: false,
+});
+
+const EMPTY_CLAIM = (): ClaimState => ({
+  detailDate: todaySg(),
+  startTime: SG_CLOCK_FMT.format(new Date()),
+  numberOfDetail: '1',
+  totalTripAllowance: '2',
+  claim12: false,
+  claim25: false,
+  claim32: false,
+  claim40: false,
+  overtimeStart: '',
+  overtimeEnd: '',
+  overtimeReason: '',
+});
 
 /** Payload fields that simply carry a trimmed form value and drop out of the
  *  request when empty. */
@@ -169,25 +194,14 @@ function useAssigneeOptions(
   return { assignee: assigneePick ?? selfEntry?.mobileUserId ?? '', assigneeOptions };
 }
 
-/** Workshop dropdown options — the admin-managed GBCR partner list, with the
- *  current value kept selectable even if it has left the list. */
-function useWorkshopOptions(current: string): { value: string; label: string }[] {
+/** GBCR workshop partner labels — suggestions for the visit-pair rows. */
+function useWorkshopList(): string[] {
   const { data: workshops = [] } = useQuery<string[], Error>({
     queryKey: ['mobile-workshops'],
     queryFn: ({ signal }) => mobileApi.get<string[]>('/api/mobile/workshops', signal),
     staleTime: 5 * 60 * 1000,
   });
-
-  return useMemo(
-    () => [
-      { value: '', label: '(select workshop)' },
-      ...(current && !workshops.includes(current)
-        ? [{ value: current, label: current }]
-        : []),
-      ...workshops.map((w) => ({ value: w, label: w })),
-    ],
-    [workshops, current],
-  );
+  return workshops;
 }
 
 // ── Page ─────────────────────────────────────────────────────────────────────
@@ -211,6 +225,9 @@ export default function NewRecoveryPage() {
   const { user } = useMobileAuth();
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [pairs, setPairsState] = useState<ScopePair[]>([{ workshop: '', scope: '' }]);
+  const setPairs = (updater: (prev: ScopePair[]) => ScopePair[]) => setPairsState(updater);
+  const [claim, setClaim] = useState<ClaimState>(() => EMPTY_CLAIM());
   const [replacement, setReplacement] = useState<ReplacementDecision | null>(null);
   /** null = untouched, so the roster default can still apply once it loads. */
   const [assigneePick, setAssigneePick] = useState<string | null>(null);
@@ -218,6 +235,14 @@ export default function NewRecoveryPage() {
 
   function update<K extends keyof FormState>(key: K, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function updateClaim<K extends keyof ClaimState>(key: K, value: ClaimState[K]) {
+    setClaim((prev) => {
+      const next = { ...prev, [key]: value };
+      next.totalTripAllowance = deriveTripAllowance(next);
+      return next;
+    });
   }
 
   const online = useOnline();
@@ -238,7 +263,7 @@ export default function NewRecoveryPage() {
   });
 
   // GBCR workshop partners — the same admin-managed list the web planner uses.
-  const workshopOptions = useWorkshopOptions(form.workshop);
+  const workshops = useWorkshopList();
 
   // Fleet autofill — plate → model / company / PIC holder / OBU / fuel.
   useFleetAutofill(form, setForm, online);
@@ -260,10 +285,19 @@ export default function NewRecoveryPage() {
     },
   });
 
+  const cleanPairs = pairs.flatMap((p) => {
+    const workshop = p.workshop.trim();
+    const scope = p.scope.trim();
+    return workshop || scope ? [{ workshop, scope }] : [];
+  });
+  const joinedScope = cleanPairs.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · ');
+  const otIncomplete = overtimePairIncomplete(claim.overtimeStart, claim.overtimeEnd);
+
   const canSubmit =
     Boolean(form.vehicleNumber.trim()) &&
-    Boolean(form.scope.trim()) &&
+    Boolean(joinedScope) &&
     replacement !== null &&
+    !otIncomplete &&
     online &&
     !isPending;
 
@@ -271,9 +305,27 @@ export default function NewRecoveryPage() {
     e.preventDefault();
     if (!canSubmit || replacement === null) return;
 
+    // Claim/OT values pre-fill the Recovery Form via the job's mobile draft —
+    // the incentive claim itself is raised when the report is submitted.
+    const draft: Record<string, string | boolean> = {
+      numberOfDetail: claim.numberOfDetail,
+      totalTripAllowance: claim.totalTripAllowance,
+      claim12: claim.claim12,
+      claim25: claim.claim25,
+      claim32: claim.claim32,
+      claim40: claim.claim40,
+      ...(claim.overtimeStart ? { overtimeStart: claim.overtimeStart } : {}),
+      ...(claim.overtimeEnd ? { overtimeEnd: claim.overtimeEnd } : {}),
+      ...(claim.overtimeReason.trim() ? { overtimeReason: claim.overtimeReason.trim() } : {}),
+    };
+
     mutate({
       vehicleNumber: form.vehicleNumber.trim(),
-      scope: form.scope.trim(),
+      scope: joinedScope,
+      workshopScopes: cleanPairs,
+      detailDate: claim.detailDate || undefined,
+      startTime: claim.startTime || undefined,
+      draft,
       replacementDecision: replacement,
       ...optionalPayload(form),
       ...(assignee ? { assignToMobileUserId: assignee } : {}),
@@ -321,10 +373,12 @@ export default function NewRecoveryPage() {
       >
         <div className="mx-auto max-w-lg px-4 py-5">
           <JobSection
-            scope={form.scope}
+            pairs={pairs}
+            setPairs={setPairs}
             jobPic={form.jobPic}
             set={update}
             jobTypes={jobTypes}
+            workshops={workshops}
           />
 
           <VehicleSection
@@ -339,15 +393,7 @@ export default function NewRecoveryPage() {
 
           <CustomerSection form={form} set={update} />
 
-          {/* ── Workshop ─────────────────────────────────────────────── */}
-          <SectionHeader title="Workshop" />
-          <Select
-            label="Workshop"
-            selectSize="lg"
-            options={workshopOptions}
-            value={form.workshop}
-            onChange={(e) => update('workshop', e.target.value)}
-          />
+          <ScheduleClaimSection claim={claim} setClaim={updateClaim} />
 
           {/* ── Replacement ──────────────────────────────────────────── */}
           <SectionHeader title="Replacement" />
