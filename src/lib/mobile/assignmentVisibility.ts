@@ -5,9 +5,15 @@ import type { AssignmentCard, MobileWorkshopPair } from '@/lib/mobile/types';
  * their case card already shows there, and the Recoveries Form opens from that
  * tab. The Assignments tab (list AND the "Active" stat above it) must exclude
  * them, or every recovery double-counts.
+ *
+ * Breakdown/accident CASES arrive as a shared pool (every SRT sees every open
+ * case, so web-created breakdowns appear without a dispatch step) — the Jobs
+ * tab shows only the ones dispatched to the caller (`mine`). The full pool
+ * lives on the Recovery tab.
  */
 export function showsOnAssignmentsTab(a: AssignmentCard): boolean {
-  return !(a.type === 'DETAILING' && a.timeSlot === 'BREAKDOWN');
+  if (a.type === 'DETAILING') return a.timeSlot !== 'BREAKDOWN';
+  return a.mine !== false;
 }
 
 /**

@@ -17,6 +17,7 @@ import { withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScop
 import { recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
 import { getEffectiveSlotLimits } from '@/server/detailing/slotCapacity';
 import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplication';
+import { mirrorDispatchToMobile } from '@/server/detailing/dispatchToMobile';
 import { nextJobRef } from '@/server/detailing/jobRef';
 import { getDisplayNamesByEmail, resolveName, type NameByEmail } from '@/server/detailing/displayNames';
 import { addsCcrAssignment, needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
@@ -955,6 +956,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Invalid replacement decision' }, { status: 400 });
     }
 
+    // Breakdown lane only: the web users.id behind the picked Job PIC, so the
+    // replicated case can be auto-dispatched to their mobile queue. Not an
+    // EDITABLE_FIELDS column — pull it out before the generic field loop.
+    const jobPicUserIdRaw = fields.jobPicUserId;
+    delete fields.jobPicUserId;
+    const jobPicUserId = Number.isInteger(jobPicUserIdRaw) && (jobPicUserIdRaw as number) > 0
+      ? (jobPicUserIdRaw as number)
+      : null;
+
     const vehReplErr = checkVehReplRemarks(fields);
     if (vehReplErr) return NextResponse.json({ success: false, error: vehReplErr }, { status: 400 });
 
@@ -1104,7 +1114,21 @@ export async function POST(request: NextRequest) {
     // must never fail the create.
     if (effectiveSlot === 'BREAKDOWN') {
       try {
-        await replicateBreakdownLaneJob(id);
+        const replicated = await replicateBreakdownLaneJob(id);
+        // Auto-dispatch: the picked CCR/SRT gets the case in their mobile Jobs
+        // queue immediately — no manual "send to runner" step needed.
+        if (jobPicUserId) {
+          try {
+            await mirrorDispatchToMobile({
+              caseType: 'BREAKDOWN',
+              caseId: replicated.id,
+              webUserId: jobPicUserId,
+              dispatchedByUserId: user.userId,
+            });
+          } catch (dispatchErr) {
+            console.error('[detailing POST] breakdown auto-dispatch failed:', dispatchErr);
+          }
+        }
       } catch (replErr) {
         console.error('[detailing POST] breakdown-case replication failed:', replErr);
       }

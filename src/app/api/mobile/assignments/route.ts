@@ -53,6 +53,9 @@ interface BreakdownCard {
   jobRef: string | null;
   /** CCE-entered SRT form payload (fc_breakdown_prefills) — pre-populates the mobile form. */
   prefill: Record<string, unknown> | null;
+  /** Dispatched to this caller (or caller is admin). Jobs tab filters on this;
+   *  the Recovery tab shows the whole pool regardless. */
+  mine: boolean;
 }
 
 interface DetailingCard {
@@ -471,33 +474,34 @@ export async function GET(request: NextRequest) {
     // written when a CCE sends/dispatches a job). Admins/managers see all.
     const isAdmin = mobileUser.role === 'super_admin' || mobileUser.role === 'branch_manager';
     let detailingIds: string[] | null = null; // null = no restriction (admin)
-    let breakdownIds: string[] | null = null;
+    // Breakdown/accident cases are a SHARED POOL: every open case is served to
+    // every CCR/SRT (same rule as /api/mobile/recoveries), so a breakdown
+    // created on the web appears on mobile immediately with no dispatch step.
+    // Dispatches still mark ownership — `myBreakdownIds` drives the card's
+    // `mine` flag (Jobs tab shows only mine; the Recovery tab shows the pool).
+    const myBreakdownIds = new Set<string>();
     if (!isAdmin) {
       const dispatches = await db.mobileDispatch.findMany({
         where: { mobileUserId: mobileUser.id, status: { notIn: ['CANCELLED', 'COMPLETED'] } },
         select: { caseType: true, caseId: true },
       });
       detailingIds = [];
-      breakdownIds = [];
       for (const d of dispatches) {
         if (d.caseType === 'DETAILING') detailingIds.push(d.caseId);
-        else if (d.caseType === 'BREAKDOWN' || d.caseType === 'ACCIDENT') breakdownIds.push(d.caseId);
+        else if (d.caseType === 'BREAKDOWN' || d.caseType === 'ACCIDENT') myBreakdownIds.add(d.caseId);
       }
-      // A breakdown dispatch also grants the SOURCE detailing job (the CRSR
-      // planner row the case was replicated from) — the Recoveries Form loads
-      // that job through this feed, and recovery dispatches are only ever
-      // written against the case id.
-      if (breakdownIds.length > 0) {
-        const sourceLinks = await db.breakdownCase.findMany({
-          where: { id: { in: breakdownIds }, sourceDetailingJobId: { not: null } },
-          select: { sourceDetailingJobId: true },
-        });
-        const seen = new Set(detailingIds);
-        for (const link of sourceLinks) {
-          if (link.sourceDetailingJobId && !seen.has(link.sourceDetailingJobId)) {
-            seen.add(link.sourceDetailingJobId);
-            detailingIds.push(link.sourceDetailingJobId);
-          }
+      // Every open case also grants its SOURCE detailing job (the CRSR planner
+      // row the case was replicated from) — the Recoveries Form loads that job
+      // through this feed, so pool visibility must unlock it for everyone.
+      const sourceLinks = await db.breakdownCase.findMany({
+        where: { status: 'OPEN', sourceDetailingJobId: { not: null } },
+        select: { sourceDetailingJobId: true },
+      });
+      const seen = new Set(detailingIds);
+      for (const link of sourceLinks) {
+        if (link.sourceDetailingJobId && !seen.has(link.sourceDetailingJobId)) {
+          seen.add(link.sourceDetailingJobId);
+          detailingIds.push(link.sourceDetailingJobId);
         }
       }
     }
@@ -593,9 +597,9 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // ── 1. All OPEN breakdown / accident cases ───────────────────────────
+    // ── 1. All OPEN breakdown / accident cases (shared pool) ─────────────
     const cases = await db.breakdownCase.findMany({
-      where: { status: 'OPEN', ...(breakdownIds === null ? {} : { id: { in: breakdownIds } }) },
+      where: { status: 'OPEN' },
       orderBy: { reportedAt: 'desc' },
       take: 200,
       include: {
@@ -651,6 +655,7 @@ export async function GET(request: NextRequest) {
         appointmentAt: c.appointmentAt ? c.appointmentAt.toISOString() : null,
         jobRef: null,
         prefill: prefillByCase.get(c.id) ?? null,
+        mine: isAdmin || myBreakdownIds.has(c.id),
       });
     }
 

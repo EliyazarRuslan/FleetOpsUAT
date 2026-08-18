@@ -124,9 +124,15 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
         const scope = p.scope.trim();
         if (workshop || scope) cleanPairs.push({ workshop, scope });
       }
+      // Breakdown lane: resolve the picked CCR/SRT back to their web users.id
+      // so the server can auto-dispatch the case to their mobile Jobs queue.
+      const jobPicUserId = breakdownFlow
+        ? ccrRoster.find((r) => r.name === jobPic)?.id
+        : undefined;
       const payload = {
         ...form,
         ...(jobPic ? { jobPic } : {}),
+        ...(jobPicUserId ? { jobPicUserId } : {}),
         workshopScopes: JSON.stringify(cleanPairs),
         jobScope: cleanPairs.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · '),
         // A hand-typed Send to Workshop wins over the pairs mirror.

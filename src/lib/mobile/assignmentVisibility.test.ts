@@ -20,6 +20,18 @@ describe('showsOnAssignmentsTab', () => {
       showsOnAssignmentsTab(card({ type: 'BREAKDOWN', timeSlot: 'BREAKDOWN' } as Partial<AssignmentCard>)),
     ).toBe(true);
   });
+
+  it('shows breakdown cases dispatched to the caller (mine)', () => {
+    expect(showsOnAssignmentsTab(card({ type: 'BREAKDOWN', mine: true } as Partial<AssignmentCard>))).toBe(true);
+  });
+
+  it('hides pool breakdown cases not dispatched to the caller', () => {
+    expect(showsOnAssignmentsTab(card({ type: 'BREAKDOWN', mine: false } as Partial<AssignmentCard>))).toBe(false);
+  });
+
+  it('keeps legacy breakdown payloads without the mine flag visible', () => {
+    expect(showsOnAssignmentsTab(card({ type: 'BREAKDOWN' } as Partial<AssignmentCard>))).toBe(true);
+  });
 });
 
 const pair = (over: Partial<MobileWorkshopPair>): MobileWorkshopPair => ({
