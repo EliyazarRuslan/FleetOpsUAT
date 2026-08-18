@@ -182,6 +182,12 @@ export interface RecoveryDto {
   status: string;
   towRequired: boolean;
   reportedAt: string;
+  /** DISPATCHED | ONSITE | RECOVERED | CANCELLED | null — field lifecycle. */
+  recoveryStatus?: string | null;
+  /** Who holds the case — null = unclaimed pool job anyone can Accept. */
+  assigneeName?: string | null;
+  /** The caller holds this case. */
+  mine?: boolean;
 }
 
 export interface RecoveryPhoto {

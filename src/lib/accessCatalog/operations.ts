@@ -53,6 +53,9 @@ export const OPERATIONS_MODULES: AccessModule[] = [
     { key: 'decide-quotation', label: 'Approve/Reject Quotation', sensitive: true },
     { key: 'export', label: 'Export' },
   ]},
+  { module: 'recovery-completed', label: 'Recovery Completed', group: 'operations', navHref: '/recovery-completed', fields: [], actions: [
+    { key: 'export', label: 'Export' },
+  ]},
   { module: 'job-completed', label: 'Job Completed', group: 'operations', navHref: '/job-completed', fields: [], actions: [
     { key: 'export', label: 'Export' },
   ]},

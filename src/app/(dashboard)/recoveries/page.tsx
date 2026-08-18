@@ -54,7 +54,7 @@ export default function RecoveriesPage() {
     <div className="space-y-5 animate-fade-in">
       <PageHeader
         eyebrow="Recoveries"
-        title="Breakdown & Recovery"
+        title="Recovery & Breakdown"
         description={`${openCases.length} open cases • 15s auto-refresh`}
         actions={
           <button

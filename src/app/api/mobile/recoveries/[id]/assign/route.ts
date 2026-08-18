@@ -4,8 +4,6 @@ import { db } from '@/server/db';
 import { getReadPool, sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { logActionAudit } from '@/server/audit';
-import { REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
-import { breakdownCaseAwaitsReplacement } from '@/server/replacements/breakdownGate';
 
 /**
  * POST /api/mobile/recoveries/[id]/assign
@@ -90,15 +88,8 @@ export async function POST(
       );
     }
 
-    // Replacement gate — same rule as the web tracker and runner link: a case
-    // whose source job is marked as needing a replacement vehicle cannot be
-    // handed to an SRT until the plate is assigned.
-    if (await breakdownCaseAwaitsReplacement(id)) {
-      return NextResponse.json(
-        { success: false, error: REPLACEMENT_REQUIRED_ERROR },
-        { status: 409 },
-      );
-    }
+    // No replacement gate — recovery cases hand to the SRT immediately; the
+    // replacement is decided in parallel by the CCE (2026-08-18).
 
     const assignee = await db.mobileUser.findUnique({
       where: { id: parsed.data.mobileUserId },

@@ -174,7 +174,7 @@ export default function RecoveryCasesTable({ cases, onCloseCase, closingCaseId }
               <th className="label-th p-3 text-left">Summary</th>
               <th className="label-th hidden p-3 text-left lg:table-cell">Workshop</th>
               <th className="label-th hidden p-3 text-left lg:table-cell">CCE</th>
-              <th className="label-th hidden p-3 text-left lg:table-cell">Assigned</th>
+              <th className="label-th hidden p-3 text-left lg:table-cell">SRT</th>
               <th className="label-th p-3 text-right">Actions</th>
             </tr>
           </thead>
@@ -218,7 +218,9 @@ export default function RecoveryCasesTable({ cases, onCloseCase, closingCaseId }
                     <td className="max-w-[260px] truncate px-3 py-2.5 text-neutral-700" title={c.summary}>{c.summary}</td>
                     <td className="hidden max-w-[140px] truncate px-3 py-2.5 text-neutral-600 lg:table-cell" title={c.workshopName || ''}>{c.workshopName || '—'}</td>
                     <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell">{c.assignedCce || c.vehicle.cceOwner || '—'}</td>
-                    <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell">{c.assignedToUser?.fullName || '—'}</td>
+                    <td className="hidden px-3 py-2.5 text-neutral-600 lg:table-cell">
+                      <SrtPoolCell holderName={c.holderName} recoveryStatus={c.recoveryStatus} status={c.status} />
+                    </td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-right">
                       <CaseActions breakdownCase={c} onCloseCase={onCloseCase} closing={closingCaseId === c.id} />
                     </td>
@@ -247,5 +249,44 @@ export default function RecoveryCasesTable({ cases, onCloseCase, closingCaseId }
         />
       )}
     </>
+  );
+}
+
+/** Pool state cell: UNCLAIMED (amber) until an SRT accepts/is sent the case,
+ *  then the holder's name with the field-lifecycle badge alongside. */
+function SrtPoolCell({
+  holderName,
+  recoveryStatus,
+  status,
+}: {
+  holderName: string | null;
+  recoveryStatus: string | null;
+  status: string;
+}) {
+  if (status === 'RESOLVED') {
+    return <span className="text-neutral-400">{holderName ?? '—'}</span>;
+  }
+  if (!holderName) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-amber-700 uppercase">
+        <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-amber-500" />
+        Unclaimed
+      </span>
+    );
+  }
+  const lifecycle = (recoveryStatus ?? 'DISPATCHED').toUpperCase();
+  const tone =
+    lifecycle === 'RECOVERED'
+      ? 'bg-emerald-100 text-emerald-700'
+      : lifecycle === 'ONSITE'
+        ? 'bg-blue-100 text-blue-700'
+        : 'bg-neutral-100 text-neutral-500';
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="font-medium text-neutral-700">{holderName}</span>
+      <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${tone}`}>
+        {lifecycle === 'DISPATCHED' ? 'Dispatched' : lifecycle === 'ONSITE' ? 'On site' : 'Recovered'}
+      </span>
+    </span>
   );
 }

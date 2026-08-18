@@ -64,6 +64,10 @@ export interface WorkshopScopePair {
   deliveredAt?: string;
   /** Who delivered the vehicle. */
   deliveredBy?: string;
+  /** The trip incentive for this visit was auto-claimed (ISO) — stamped when
+   *  the CCR's scope-completed / return press generated the automatic claim,
+   *  so re-presses and later legs never double-count the visit. */
+  incentiveClaimedAt?: string;
   /** Photos captured on THIS visit (/uploads/ paths) — later visits see
    *  earlier visits' photos read-only on mobile. */
   photos?: string[];
@@ -118,6 +122,7 @@ function toPair(p: Record<string, unknown>): WorkshopScopePair {
   if (p?.completedAt) out.completedAt = String(p.completedAt);
   if (p?.returnedAt) out.returnedAt = String(p.returnedAt);
   if (p?.returnedBy) out.returnedBy = String(p.returnedBy);
+  if (p?.incentiveClaimedAt) out.incentiveClaimedAt = String(p.incentiveClaimedAt);
   if (p?.deliveredAt) out.deliveredAt = String(p.deliveredAt);
   if (p?.deliveredBy) out.deliveredBy = String(p.deliveredBy);
   if (Array.isArray(p?.photos)) {

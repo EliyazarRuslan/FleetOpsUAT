@@ -49,6 +49,9 @@ export interface BreakdownCase {
   vehicle: { vehicleNumber: string; model: string; cceOwner: string | null };
   reportedByUser: { fullName: string } | null;
   assignedToUser: { fullName: string } | null;
+  /** SRT holding the case (latest active mobile dispatch, else assigned_to) —
+   *  null = unclaimed in the shared pool. */
+  holderName: string | null;
   // Mobile-submitted evidence + keyed info (from the mobile breakdown/accident form).
   mobilePhotos?: { id: string; url: string }[];
   mobileReport?: {

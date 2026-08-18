@@ -64,8 +64,9 @@ export async function POST(
         replacement_decision: string | null;
         replacement_vehicle: string | null;
         workshop_scopes: string | null;
+        time_slot: string | null;
       }>(
-        `SELECT replacement_decision, replacement_vehicle, workshop_scopes FROM fc_detailing_jobs WHERE id = @id`,
+        `SELECT replacement_decision, replacement_vehicle, workshop_scopes, time_slot FROM fc_detailing_jobs WHERE id = @id`,
       );
     const jobRow = jobCheck.recordset[0];
     if (!jobRow) {
@@ -91,7 +92,10 @@ export async function POST(
         p.unsuccessful !== true &&
         (isOpenRentalScopePair(p) || isOpenCloseRentalScopePair(p)),
     );
-    if (decision !== 'NEEDED' && decision !== 'NONE' && !hasReplacementVehicle && !currentPairIsOpenRental) {
+    // Recovery-lane jobs are exempt from the replacement gate — the SRT must
+    // move immediately; the replacement is decided in parallel by the CCE.
+    const isRecoveryLane = (jobRow.time_slot ?? '').trim() === 'BREAKDOWN';
+    if (decision !== 'NEEDED' && decision !== 'NONE' && !hasReplacementVehicle && !currentPairIsOpenRental && !isRecoveryLane) {
       return NextResponse.json(
         {
           success: false,

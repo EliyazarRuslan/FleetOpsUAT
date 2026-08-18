@@ -1,6 +1,9 @@
 'use client';
 
+import { useState } from 'react';
+import Button from '@/components/ui/Button';
 import PhotoUpload from '@/components/ui/PhotoUpload';
+import SrtFormModal from '@/components/recoveries/SrtFormModal';
 import JobDetailPanel from '@/app/(dashboard)/command-center/_components/JobDetailPanel';
 import type { SendTarget } from '@/app/(dashboard)/command-center/_lib/types';
 import { fmtReportedAt, timeAgo } from '@/lib/breakdownTone';
@@ -92,14 +95,42 @@ export default function RecoveryCaseDetail({
   setSendTarget,
   onCaseChanged,
 }: RecoveryCaseDetailProps) {
+  const [showSrtForm, setShowSrtForm] = useState(false);
+
   return (
     <div className="space-y-3 border-t border-b-2 border-neutral-200 bg-[var(--color-cream)]/40 px-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <CaseFacts breakdownCase={c} />
-        {c.sourceJob && (
-          <CaseReplacementControls job={c.sourceJob} caseId={c.id} onSaved={onCaseChanged} />
-        )}
+        <span className="flex items-center gap-2">
+          {/* CCE pre-fills the SRT form here; the mobile form opens with it. */}
+          <Button size="compact" variant="outline" onClick={() => setShowSrtForm(true)}>
+            SRT Form
+          </Button>
+          {c.sourceJob && (
+            <CaseReplacementControls job={c.sourceJob} caseId={c.id} onSaved={onCaseChanged} />
+          )}
+        </span>
       </div>
+
+      {showSrtForm && (
+        <SrtFormModal
+          breakdownCaseId={c.id}
+          vehicleNumber={c.vehicle.vehicleNumber}
+          vehicleModel={c.vehicle.model}
+          customerName={c.customerName}
+          customerPhone={c.customerPhone}
+          location={c.location}
+          incidentType={c.incidentType}
+          onClose={() => setShowSrtForm(false)}
+          // The runner-link handoff lives on the job panel below (Send to SRT)
+          // — after save-and-send just close; the case list refreshes and the
+          // CCE sends from there with the prefill already stored.
+          onSendRunnerLink={() => {
+            setShowSrtForm(false);
+            onCaseChanged();
+          }}
+        />
+      )}
 
       {c.mobileReport && (
         <div className="rounded-lg border border-amber-100 bg-amber-50/40 px-3 py-2">

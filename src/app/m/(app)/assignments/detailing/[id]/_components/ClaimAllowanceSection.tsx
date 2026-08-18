@@ -76,9 +76,8 @@ export default function ClaimAllowanceSection({
             </select>
           </div>
 
-          {/* Derived, never typed: $2 per detail by default; any checked
-              major-job claim REPLACES the default with the sum of the
-              checked tiers (business rule 2026-07-30). */}
+          {/* Derived, never typed: $2 per detail PLUS the checked major-job
+              claim tier (business rule 2026-08-18 — the claim ADDS on top). */}
           <Input
             label="Total Trip Allowance ($)"
             inputSize="lg"
@@ -87,14 +86,14 @@ export default function ClaimAllowanceSection({
             value={form.totalTripAllowance}
             readOnly
             aria-label="Total trip allowance, calculated automatically"
-            title="Calculated automatically — checked major job claims replace the default"
+            title="Calculated automatically — per-detail total plus the checked major job claim"
             hint="Auto-calculated"
           />
         </div>
 
-        {/* Major Job Claim — ONE tier at most. Picking a tier replaces the
-            default trip allowance with that amount; picking another switches,
-            and tapping the selected one clears back to the per-detail default. */}
+        {/* Major Job Claim — ONE tier at most. The picked tier ADDS to the
+            per-detail trip allowance; picking another switches, and tapping
+            the selected one clears back to the per-detail total alone. */}
         <fieldset disabled={locked} className="border-0 p-0 m-0">
           <legend className="label-th mb-2">Additional Major Job Claim</legend>
           <div className="flex gap-6">

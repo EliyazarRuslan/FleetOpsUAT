@@ -19,6 +19,9 @@ export type RecoveryListItem = RecoveryDto & {
 interface RecoveryRowProps {
   recovery: RecoveryListItem;
   onClick: () => void;
+  /** Renders the Accept button on unclaimed pool rows. */
+  onAccept?: () => void;
+  accepting?: boolean;
   className?: string;
 }
 
@@ -37,20 +40,33 @@ interface RecoveryRowProps {
  *  - location with pin icon
  *  - relative reportedAt timestamp (monospace)
  */
-export default function RecoveryRow({ recovery, onClick, className }: RecoveryRowProps) {
+export default function RecoveryRow({ recovery, onClick, onAccept, accepting, className }: RecoveryRowProps) {
   const title = recovery.vehiclePlate || recovery.vehicleNumber;
   const urgencyTone = resolveUrgencyTone(recovery);
+  const unclaimed = !recovery.assigneeName && recovery.status?.toUpperCase() !== 'RESOLVED';
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
+    <div
       className={cn(
-        'card w-full text-left transition-shadow hover:shadow-md active:scale-[0.99]',
+        'card w-full text-left transition-shadow hover:shadow-md',
         'flex flex-col gap-2 p-4',
         className,
       )}
     >
+      {/* Clickable body — a real button cannot wrap the Accept button below
+          (nested interactive controls), so the tap target is this region. */}
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onClick}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onClick();
+          }
+        }}
+        className="interactive -m-4 mb-0 flex cursor-pointer flex-col gap-2 p-4 pb-0 active:scale-[0.99]"
+      >
       {/* Top row: avatar + identifiers + urgency chip */}
       <div className="flex items-start gap-3">
         {/* Leading avatar */}
@@ -99,6 +115,11 @@ export default function RecoveryRow({ recovery, onClick, className }: RecoveryRo
 
       {/* Footer: location + time */}
       <div className="flex items-center gap-3 text-[11px] font-mono text-neutral-400">
+        {recovery.towRequired && (
+          <span className="shrink-0 rounded bg-charcoal px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-white">
+            TOW
+          </span>
+        )}
         {recovery.location && (
           <span className="flex min-w-0 items-center gap-1 truncate">
             <PinIcon className="size-3 shrink-0" aria-hidden />
@@ -107,7 +128,75 @@ export default function RecoveryRow({ recovery, onClick, className }: RecoveryRo
         )}
         <span className="ml-auto shrink-0">{formatRelative(recovery.reportedAt)}</span>
       </div>
-    </button>
+      </div>
+
+      {/* Ownership strip: unclaimed pool / mine + lifecycle / taken by other */}
+      <div className="-mx-4 -mb-4 mt-1 flex items-center gap-2 border-t border-[var(--color-warm-border)] px-4 py-2">
+        {unclaimed ? (
+          <>
+            <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-amber-700 uppercase">
+              <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-amber-500" />
+              Open pool
+            </span>
+            {onAccept && (
+              <button
+                type="button"
+                onClick={onAccept}
+                disabled={accepting}
+                className={cn(
+                  'interactive ml-auto rounded-lg bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-bold text-charcoal',
+                  'active:scale-[0.97] disabled:opacity-60',
+                )}
+              >
+                {accepting ? 'Accepting…' : 'Accept Job'}
+              </button>
+            )}
+          </>
+        ) : recovery.mine ? (
+          <>
+            <span className="rounded bg-[var(--color-primary)]/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[var(--color-primary-dark,#b47500)] uppercase">
+              Mine
+            </span>
+            <RecoveryStepper current={recovery.recoveryStatus ?? 'DISPATCHED'} />
+          </>
+        ) : (
+          <span className="truncate text-[11px] text-neutral-500">
+            Taken by <span className="font-semibold text-neutral-700">{recovery.assigneeName}</span>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const STEPPER_STEPS = ['DISPATCHED', 'ONSITE', 'RECOVERED'] as const;
+const STEPPER_LABELS: Record<(typeof STEPPER_STEPS)[number], string> = {
+  DISPATCHED: 'Dispatched',
+  ONSITE: 'On site',
+  RECOVERED: 'Recovered',
+};
+
+/** Compact 3-step lifecycle: Dispatched → On Site → Recovered. */
+function RecoveryStepper({ current }: { current: string }) {
+  const steps = STEPPER_STEPS;
+  const labels = STEPPER_LABELS;
+  const idx = Math.max(0, steps.indexOf(current as (typeof steps)[number]));
+  return (
+    <span className="ml-auto flex items-center gap-1" aria-label={`Status: ${labels[steps[idx]]}`}>
+      {steps.map((s, i) => (
+        <span key={s} className="flex items-center gap-1">
+          {i > 0 && <span aria-hidden className="h-px w-2.5 bg-neutral-300" />}
+          <span
+            aria-hidden
+            className={cn(
+              'size-1.5 rounded-full',
+              i < idx ? 'bg-emerald-400' : i === idx ? 'bg-[var(--color-primary)]' : 'bg-neutral-300',
+            )}
+          />
+        </span>
+      ))}
+      <span className="ml-1 text-[10px] font-semibold text-neutral-500">{labels[steps[idx]]}</span>
+    </span>
   );
 }
 

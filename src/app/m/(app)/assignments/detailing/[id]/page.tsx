@@ -170,6 +170,14 @@ const EMPTY_FORM: FormState = {
 
 // ── Page component ────────────────────────────────────────────────────────────
 
+/** SGT wall clock as "HH:mm" — formatter built once at module scope. */
+const SG_CLOCK_FMT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Singapore', hour: '2-digit', minute: '2-digit', hour12: false,
+});
+function nowSgClock(): string {
+  return SG_CLOCK_FMT.format(new Date());
+}
+
 // react-doctor-disable-next-line react-doctor/no-giant-component, react-doctor/prefer-useReducer -- every form section is already extracted to ./_components; the remaining bulk is the offline-idempotency / draft-save / photo-upload handlers (prefill, start, reopen, save, submit) and the job-type callbacks, which must stay in the parent that owns the form state; the useState pile mirrors the offline draft-save serialization shape
 export default function DetailingFormPage() {
   const params = useParams<{ id: string }>();
@@ -306,13 +314,19 @@ export default function DetailingFormPage() {
     !jobLockedForMe &&
     !isReadyReturn &&
     (visitStarted != null ? !visitStarted : !attendedBy);
+  // Recovery/Breakdown lane jobs (CRSR refs, planner BREAKDOWN slot) — used
+  // by the gates below and the form title further down.
+  const isRecoveryLane =
+    form.timeSlot === 'BREAKDOWN' || form.detailNo.toUpperCase().startsWith('CRSR');
   // Start is gated on the CCE's replacement Yes/No decision — the server
   // rejects Start (409) until replacement_decision is NEEDED/NONE. An
   // assigned replacement vehicle IS the decision (the assign flow clears
-  // the decision field once a plate is picked).
+  // the decision field once a plate is picked). Recovery jobs are exempt —
+  // the SRT must move immediately, replacement is decided in parallel.
   const replDecisionPending =
     notStarted &&
     !openRentalVisit &&
+    !isRecoveryLane &&
     replacementDecision !== 'NEEDED' &&
     replacementDecision !== 'NONE' &&
     form.replacementVehicle.trim() === '';
@@ -353,6 +367,16 @@ export default function DetailingFormPage() {
           );
         } catch {
           // Completed lookup is best-effort — fall through to not-found handling.
+        }
+      }
+      if (!card) {
+        // Recovery-lane pool job: any SRT may open the form on any open
+        // recovery, but only dispatched cards ride the assignments feed —
+        // load the job directly instead of showing a blank form.
+        try {
+          card = await mobileApi.get<DetailingCard>(`/api/mobile/recoveries/job/${assignmentId}`);
+        } catch {
+          // Not a recovery-lane job either — fall through to not-found.
         }
       }
       if (!card) {
@@ -616,12 +640,15 @@ export default function DetailingFormPage() {
 
   // ── Validation ────────────────────────────────────────────────────────────
 
-  function validate(): boolean {
+  function validate(overtimeEndOverride?: string): boolean {
     const errors: Partial<Record<keyof FormState, string>> = {};
     if (!form.vehicleNumber.trim()) errors.vehicleNumber = 'Vehicle number is required.';
     if (!form.jobPic.trim()) errors.jobPic = 'Job PIC is required.';
-    // Overtime is optional as a block, but half a pair can't be costed.
-    if (overtimePairIncomplete(form.overtimeStart, form.overtimeEnd)) {
+    // Overtime is optional as a block, but half a pair can't be costed. The
+    // recovery auto-trigger may supply the end time at submit (state hasn't
+    // flushed yet), so it validates against the effective value.
+    const effectiveOtEnd = form.overtimeEnd || overtimeEndOverride || '';
+    if (overtimePairIncomplete(form.overtimeStart, effectiveOtEnd)) {
       errors.overtimeStart = OVERTIME_PAIR_MESSAGE;
     }
     setFieldErrors(errors);
@@ -1023,11 +1050,35 @@ export default function DetailingFormPage() {
     }
   }
 
+  // Recovery OT auto-trigger: a recovery job still open past the 17:30 shift
+  // end starts overtime at 17:30 automatically — the SRT sees the start time
+  // pre-filled; the end time stamps itself at completion (handleSubmit).
+  const recoveryOtDue =
+    isRecoveryLane && !jobLockedForMe && nowSgClock() > '17:30';
+  if (recoveryOtDue && form.overtimeStart === '' && form.overtimeEnd === '') {
+    setForm((prev) =>
+      prev.overtimeStart === '' && prev.overtimeEnd === ''
+        ? { ...prev, overtimeStart: '17:30' }
+        : prev,
+    );
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (jobLockedForMe) return;
     if (submitting) return;
-    if (!validate()) return;
+    // Recovery OT auto-trigger, closing half: the job completes now, so an
+    // auto-opened (or hand-opened) overtime block without an end time gets
+    // the completion clock.
+    let autoOvertimeEnd: string | undefined;
+    if (isRecoveryLane && form.overtimeStart && !form.overtimeEnd) {
+      const now = nowSgClock();
+      if (now > form.overtimeStart) {
+        autoOvertimeEnd = now;
+        setForm((prev) => (prev.overtimeEnd === '' ? { ...prev, overtimeEnd: now } : prev));
+      }
+    }
+    if (!validate(autoOvertimeEnd)) return;
     if (!validateExpenses()) {
       setSubmitError('Complete the vehicle expense rows before submitting.');
       return;
@@ -1115,7 +1166,7 @@ export default function DetailingFormPage() {
         // Overtime: the times and reason only — the server derives the hours
         // from the pair so its stored value can't drift from the times.
         overtimeStart: form.overtimeStart || undefined,
-        overtimeEnd: form.overtimeEnd || undefined,
+        overtimeEnd: form.overtimeEnd || autoOvertimeEnd || undefined,
         overtimeReason: form.overtimeReason.trim() || undefined,
         remarks: form.remarks || undefined,
         photoUrls: photoUrls.length > 0 ? photoUrls : undefined,
@@ -1174,10 +1225,9 @@ export default function DetailingFormPage() {
   const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
 
   // Recovery/Breakdown jobs (CRSR refs, planner BREAKDOWN slot) share this form
-  // but present as the Recoveries Form — same fields, different banner.
-  const isRecoveryJob =
-    form.timeSlot === 'BREAKDOWN' || form.detailNo.toUpperCase().startsWith('CRSR');
-  const formTitle = isRecoveryJob ? 'Recoveries Form' : 'Detailing Form';
+  // but present as the Recovery Form — same fields, different banner.
+  const isRecoveryJob = isRecoveryLane;
+  const formTitle = isRecoveryJob ? 'Recovery Form' : 'Detailing Form';
 
   // ── Loading skeleton ──────────────────────────────────────────────────────
 

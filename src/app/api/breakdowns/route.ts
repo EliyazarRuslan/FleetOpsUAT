@@ -114,6 +114,35 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Pool holder: latest active mobile dispatch per case — the SRT who
+    // accepted/was sent the job. Falls back to assignedToUser for legacy rows.
+    const holderByCase = new Map<string, string>();
+    if (cases.length > 0) {
+      const dispatches = await db.mobileDispatch.findMany({
+        where: {
+          caseType: 'BREAKDOWN',
+          caseId: { in: cases.map((c) => c.id) },
+          status: { notIn: ['CANCELLED', 'COMPLETED'] },
+        },
+        orderBy: { dispatchedAt: 'desc' },
+        select: { caseId: true, mobileUserId: true },
+      });
+      const mobileIds = [...new Set(dispatches.map((d) => d.mobileUserId))];
+      const mobileUsers = mobileIds.length
+        ? await db.mobileUser.findMany({
+            where: { id: { in: mobileIds } },
+            select: { id: true, fullName: true, email: true },
+          })
+        : [];
+      const nameById = new Map(mobileUsers.map((m) => [m.id, m.fullName?.trim() || m.email]));
+      for (const d of dispatches) {
+        if (!holderByCase.has(d.caseId)) {
+          const name = nameById.get(d.mobileUserId);
+          if (name) holderByCase.set(d.caseId, name);
+        }
+      }
+    }
+
     // Compute time since reported + flatten mobile photos / latest mobile report.
     const now = Date.now();
     const data = cases.map((c) => {
@@ -128,6 +157,7 @@ export async function GET(request: NextRequest) {
           ? sourceJobs.get(c.sourceDetailingJobId) ?? null
           : null,
         minutesSinceReport: Math.floor((now - c.reportedAt.getTime()) / 60_000),
+        holderName: holderByCase.get(c.id) ?? c.assignedToUser?.fullName ?? null,
         mobilePhotos,
         mobileReport: latest
           ? {

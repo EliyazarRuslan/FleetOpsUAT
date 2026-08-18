@@ -182,7 +182,10 @@ export async function GET(request: NextRequest) {
            -- completed_at column, so updated_at is the completion time — the
            -- same value the section's TIME column already displays.
            -- /job-completed keeps every completed job, searchable by date.
-           OR (j.status = 'COMPLETED' AND CAST(j.updated_at AS date) = @date)
+           -- Recovery-lane (BREAKDOWN slot) completions live on the dedicated
+           -- Recovery Completed page instead of the RTR section.
+           OR (j.status = 'COMPLETED' AND CAST(j.updated_at AS date) = @date
+               AND (j.time_slot IS NULL OR j.time_slot <> 'BREAKDOWN'))
            -- Legacy rows from before the ready_return_at column: old behavior.
            OR (j.ready_return_at IS NULL AND j.status = 'READY_RETURN' AND j.job_date <= @date)
         ORDER BY j.updated_at DESC

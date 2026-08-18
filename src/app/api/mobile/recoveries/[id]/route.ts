@@ -66,6 +66,14 @@ interface RecoveryDetailDto {
   activeTowDispatch: ActiveTowDispatchDto | null;
   vouchersIssued: number;
   photos: RecoveryPhotoDto[];
+  /** CCE-entered SRT form payload (fc_breakdown_prefills) — lets the mobile
+   *  breakdown form open pre-completed even for pool cases outside the
+   *  caller's dispatch queue. */
+  prefill: Record<string, unknown> | null;
+  /** Who holds the case (active dispatch, else assigned_to) — null = pool. */
+  assigneeName: string | null;
+  /** The caller holds this case. */
+  mine: boolean;
 }
 
 function toIso(v: Date | string | null | undefined): string | null {
@@ -101,7 +109,8 @@ export async function GET(
     // endpoint. We LEFT JOIN reporter/assignee users for display names.
     const headerReq = pool
       .request()
-      .input('id', sql.NVarChar(100), id);
+      .input('id', sql.NVarChar(100), id)
+      .input('me', sql.NVarChar(100), mobileUser.id);
 
     const headerResult = await headerReq.query(`
       SELECT
@@ -113,13 +122,25 @@ export async function GET(
         v.vehicle_number, v.model AS vehicle_model, v.vehicle_class,
         ru.full_name AS reported_by_name,
         au.full_name AS assigned_to_name,
+        au.email AS assigned_to_email,
         dj.detail_id,
-        bc.source_detailing_job_id
+        bc.source_detailing_job_id,
+        holder.holder_name, holder.holder_mobile_user_id
       FROM breakdown_cases bc
       LEFT JOIN vehicles v ON v.id = bc.vehicle_id
       LEFT JOIN users ru ON ru.id = bc.reported_by_user_id
       LEFT JOIN users au ON au.id = bc.assigned_to
       LEFT JOIN fc_detailing_jobs dj ON dj.id = bc.source_detailing_job_id
+      OUTER APPLY (
+        SELECT TOP 1
+          COALESCE(NULLIF(LTRIM(RTRIM(mu.full_name)), ''), mu.email) AS holder_name,
+          mu.id AS holder_mobile_user_id
+        FROM fc_mobile_dispatches md
+        INNER JOIN mobile_users mu ON mu.id = md.mobile_user_id
+        WHERE md.case_type = 'BREAKDOWN' AND md.case_id = bc.id
+          AND md.status NOT IN ('CANCELLED', 'COMPLETED')
+        ORDER BY md.dispatched_at DESC
+      ) holder
       WHERE bc.id = @id
     `);
     const row = headerResult.recordset[0];
@@ -174,6 +195,21 @@ export async function GET(
       capturedAt: toIso(p.created_at) ?? new Date().toISOString(),
     }));
 
+    // CCE-entered SRT form prefill (best-effort — corrupt payload → null).
+    let prefill: Record<string, unknown> | null = null;
+    try {
+      const prefillResult = await pool
+        .request()
+        .input('id', sql.NVarChar(100), id)
+        .query<{ payload: string }>(
+          'SELECT TOP 1 payload FROM fc_breakdown_prefills WHERE breakdown_case_id = @id',
+        );
+      const raw = prefillResult.recordset[0]?.payload;
+      if (raw) prefill = JSON.parse(raw);
+    } catch {
+      prefill = null;
+    }
+
     const data: RecoveryDetailDto = {
       id: String(row.id),
       detailId: row.detail_id ?? null,
@@ -215,6 +251,13 @@ export async function GET(
         : null,
       vouchersIssued,
       photos,
+      prefill,
+      assigneeName: row.holder_name ?? row.assigned_to_name ?? null,
+      mine:
+        row.holder_mobile_user_id === mobileUser.id ||
+        (row.holder_mobile_user_id == null &&
+          typeof row.assigned_to_email === 'string' &&
+          row.assigned_to_email.toLowerCase() === mobileUser.email.toLowerCase()),
     };
 
     return NextResponse.json({ success: true, data });

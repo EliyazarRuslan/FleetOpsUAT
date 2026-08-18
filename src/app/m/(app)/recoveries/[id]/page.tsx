@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
@@ -15,6 +15,7 @@ import DispatchTowSheet from '@/components/mobile/DispatchTowSheet';
 import IssueVoucherSheet from '@/components/mobile/IssueVoucherSheet';
 import AssignSrtSheet from '@/components/mobile/AssignSrtSheet';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
+import { toast } from '@/components/ui/Toast';
 import { formatDateTime } from '@/lib/mobile/format';
 import { cn } from '@/lib/utils';
 import type { RecoveryDetailDto } from '@/lib/mobile/types';
@@ -72,6 +73,38 @@ export default function RecoveryDetailPage() {
     // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); callback re-created when queryClient/id change
   }, [queryClient, id]);
 
+  const acceptMutation = useMutation({
+    mutationFn: () => mobileApi.post(`/api/mobile/recoveries/${id}/accept`, {}),
+    onSuccess: () => {
+      toast.success('Job accepted — it is yours');
+      void queryClient.invalidateQueries({ queryKey: ['mobile-recovery', id] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Could not accept the job');
+      void queryClient.invalidateQueries({ queryKey: ['mobile-recovery', id] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
+    },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: (recoveryStatus: 'ONSITE' | 'RECOVERED') =>
+      mobileApi.post(`/api/mobile/recoveries/${id}/status`, { recoveryStatus }),
+    onSuccess: (_res, recoveryStatus) => {
+      toast.success(
+        recoveryStatus === 'RECOVERED'
+          ? 'Marked recovered — incentive claimed'
+          : 'Marked on site',
+      );
+      void queryClient.invalidateQueries({ queryKey: ['mobile-recovery', id] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] });
+    },
+    onError: (err: unknown) =>
+      toast.error(err instanceof Error ? err.message : 'Could not update status'),
+  });
+
   return (
     <div className="flex flex-1 flex-col">
       <MobileHeader
@@ -112,6 +145,13 @@ export default function RecoveryDetailPage() {
         ) : (
           <div className="flex flex-col gap-0 pb-8">
             <HeaderCard detail={data} />
+            <LifecycleBar
+              detail={data}
+              accepting={acceptMutation.isPending}
+              updating={statusMutation.isPending}
+              onAccept={() => acceptMutation.mutate()}
+              onStatus={(s) => statusMutation.mutate(s)}
+            />
             <CustomerCard detail={data} />
             <IncidentCard detail={data} />
             <AssignmentCard detail={data} />
@@ -393,6 +433,137 @@ function PhotosRow({ photos }: { photos: RecoveryDetailDto['photos'] }) {
         ))}
       </div>
     </SectionCard>
+  );
+}
+
+const LIFECYCLE_STEPS: { key: string; label: string }[] = [
+  { key: 'DISPATCHED', label: 'Dispatched' },
+  { key: 'ONSITE', label: 'On site' },
+  { key: 'RECOVERED', label: 'Recovered' },
+];
+
+/**
+ * Pool-ownership + field-lifecycle strip, directly under the header:
+ *   unclaimed → gold Accept CTA (first accept wins)
+ *   mine      → On Site / Recovered step buttons; RECOVERED auto-claims the
+ *               SRT incentive, the report form refines it afterwards
+ *   taken     → who holds it (read-only context)
+ */
+function LifecycleBar({
+  detail,
+  accepting,
+  updating,
+  onAccept,
+  onStatus,
+}: {
+  detail: RecoveryDetail;
+  accepting: boolean;
+  updating: boolean;
+  onAccept: () => void;
+  onStatus: (s: 'ONSITE' | 'RECOVERED') => void;
+}) {
+  if (detail.status?.toUpperCase() === 'RESOLVED') return null;
+
+  const unclaimed = !detail.assigneeName;
+  const current = (detail.recoveryStatus ?? 'DISPATCHED').toUpperCase();
+
+  if (unclaimed) {
+    return (
+      <div className="mx-4 mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+        <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-amber-700 uppercase">
+          <span aria-hidden className="size-2 animate-pulse rounded-full bg-amber-500" />
+          Open pool — unclaimed
+        </p>
+        <p className="mt-1 text-xs text-amber-800/80">
+          First to accept takes the job. Accepting puts it in your Jobs queue.
+        </p>
+        <Button
+          variant="primary"
+          size="lg"
+          className="mt-3 w-full font-bold"
+          onClick={onAccept}
+          disabled={accepting}
+        >
+          {accepting ? 'Accepting…' : 'Accept This Job'}
+        </Button>
+      </div>
+    );
+  }
+
+  if (!detail.mine) {
+    return (
+      <div className="mx-4 mt-3 rounded-2xl border border-[var(--color-warm-border)] bg-neutral-50 px-4 py-3">
+        <p className="text-xs text-neutral-500">
+          Taken by <span className="font-semibold text-neutral-700">{detail.assigneeName}</span>
+        </p>
+      </div>
+    );
+  }
+
+  const idx = Math.max(0, LIFECYCLE_STEPS.findIndex((s) => s.key === current));
+
+  return (
+    <div className="mx-4 mt-3 rounded-2xl border border-[var(--color-warm-border)] bg-white p-4">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Your recovery</p>
+        <span className="rounded bg-[var(--color-primary)]/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[var(--color-primary-dark,#b47500)] uppercase">
+          Mine
+        </span>
+      </div>
+      {/* Stepper */}
+      <div className="mt-3 flex items-center">
+        {LIFECYCLE_STEPS.map((s, i) => (
+          <div key={s.key} className={cn('flex items-center', i > 0 && 'flex-1')}>
+            {i > 0 && (
+              <span
+                aria-hidden
+                className={cn('mx-1 h-0.5 flex-1 rounded', i <= idx ? 'bg-[var(--color-primary)]' : 'bg-neutral-200')}
+              />
+            )}
+            <span className="flex flex-col items-center gap-1">
+              <span
+                aria-hidden
+                className={cn(
+                  'flex size-5 items-center justify-center rounded-full text-[10px] font-bold',
+                  i < idx
+                    ? 'bg-emerald-500 text-white'
+                    : i === idx
+                      ? 'bg-[var(--color-primary)] text-charcoal'
+                      : 'bg-neutral-200 text-neutral-400',
+                )}
+              >
+                {i < idx ? '✓' : i + 1}
+              </span>
+              <span className={cn('text-[10px]', i === idx ? 'font-semibold text-charcoal' : 'text-neutral-400')}>
+                {s.label}
+              </span>
+            </span>
+          </div>
+        ))}
+      </div>
+      {/* Step actions */}
+      {current === 'DISPATCHED' && (
+        <div className="mt-3 flex gap-2">
+          <Button variant="command" size="md" className="flex-1" onClick={() => onStatus('ONSITE')} disabled={updating}>
+            I&apos;m On Site
+          </Button>
+          <Button variant="primary" size="md" className="flex-1" onClick={() => onStatus('RECOVERED')} disabled={updating}>
+            Recovered
+          </Button>
+        </div>
+      )}
+      {current === 'ONSITE' && (
+        <Button variant="primary" size="md" className="mt-3 w-full" onClick={() => onStatus('RECOVERED')} disabled={updating}>
+          {updating ? 'Saving…' : 'Vehicle Recovered'}
+        </Button>
+      )}
+      {current === 'RECOVERED' && (
+        <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+          Recovered — incentive claimed automatically. File the Recoveries Form below to add
+          details, photos and claims.
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -9,6 +9,8 @@ import {
   toOvertimeColumns,
 } from '@/lib/overtime';
 import { overtimeShape } from '@/lib/overtimeSchema';
+import { accrueIncentiveForJob } from '@/server/incentives';
+import { insertMobileBreakdownClaim } from '@/server/recoveries/breakdownClaim';
 
 /**
  * POST /api/mobile/assignments/[id]/report
@@ -238,6 +240,23 @@ export async function POST(
       );
     }
 
+    // The filed form always wins over the RECOVERED-press auto-claim: drop the
+    // system-generated report row so the real one replaces it (timesheet reads
+    // breakdown_reports; without this the day would double-count).
+    try {
+      const supersedePool = await getPool();
+      await supersedePool
+        .request()
+        .input('case', sql.NVarChar(100), caseId)
+        .input('mu', sql.NVarChar(100), user.id)
+        .query(`
+          DELETE FROM breakdown_reports
+          WHERE breakdown_case_id = @case AND mobile_user_id = @mu AND auto_claimed = 1
+        `);
+    } catch (autoErr) {
+      console.error('[mobile-assignment-report] auto-claim supersede failed:', autoErr);
+    }
+
     const report = await db.breakdownReport.create({
       data: {
         breakdownCaseId: caseId,
@@ -309,6 +328,47 @@ export async function POST(
         `);
     } catch (flowErr) {
       console.warn('[mobile-assignment-report] dispatch completion failed:', flowErr);
+    }
+
+    // SRT claim + incentive accrual — pay parity with the native
+    // /api/mobile/breakdown-reports path (this form previously paid nothing).
+    // Both best-effort: money side effects must never fail the report.
+    try {
+      await insertMobileBreakdownClaim({
+        breakdownId: caseId,
+        mobileUserId: user.id,
+        mobileUserEmail: user.email,
+        activationDate: parseDate(rich?.activationDate) ?? null,
+        activationTime: nonEmpty(rich?.activationTime) ?? null,
+        callTakenBy: nonEmpty(rich?.callTakenBy) ?? user.email,
+        jobType: nonEmpty(rich?.jobType) ?? breakdownCase.incidentType ?? 'BREAKDOWN',
+        location: nonEmpty(rich?.location) ?? breakdownCase.location ?? '—',
+        breakdownDetails,
+        remarks: nonEmpty(rich?.remarks) ?? '',
+        vehicleNumber: nonEmpty(rich?.vehicleNo) ?? breakdownCase.vehicle.vehicleNumber,
+        vehicleModel: nonEmpty(rich?.model) ?? breakdownCase.vehicle.model ?? '',
+        company: nonEmpty(rich?.company) ?? breakdownCase.customerName ?? '',
+        callerName: nonEmpty(rich?.callerName) ?? breakdownCase.customerName ?? '—',
+        callerHp: nonEmpty(rich?.callerHp) ?? breakdownCase.customerPhone ?? '—',
+        needsReplacement: rich?.needReplacementVehicle ?? false,
+        workshop: nonEmpty(rich?.workshop) ?? null,
+        accidentTo: nonEmpty(rich?.accidentTo) ?? null,
+        towingVendor: nonEmpty(rich?.towingVendor) ?? null,
+        towPhone: nonEmpty(rich?.towPhone) ?? null,
+      });
+    } catch (claimErr) {
+      console.error('[mobile-assignment-report] SRT claim insert failed:', claimErr);
+    }
+    try {
+      await accrueIncentiveForJob({
+        jobType: 'BREAKDOWN_RESPONSE',
+        jobId: caseId,
+        completerName: user.fullName || user.email,
+        role: 'srt',
+        sourceRef: caseId,
+      }).catch(() => {});
+    } catch {
+      // swallow — accrual is non-critical
     }
 
     return NextResponse.json(

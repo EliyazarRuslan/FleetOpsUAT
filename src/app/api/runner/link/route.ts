@@ -8,7 +8,6 @@ import { getDb } from '@/server/db';
 import { isOpenRentalDetailingJob } from '@/lib/openRental';
 import { nextJobRef, type JobRefPrefix } from '@/server/detailing/jobRef';
 import { needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERROR } from '@/lib/replacementGate';
-import { breakdownCaseAwaitsReplacement } from '@/server/replacements/breakdownGate';
 import type { Role } from '@/types/auth';
 
 const ALLOWED_ROLES: Role[] = [
@@ -150,15 +149,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         );
       }
       effectiveJobId = brk.id;
-      // Same rule as the DETAILING branch above: minting a link IS assigning
-      // the CCR/SRT, and a case still waiting on its replacement plate (via
-      // its source detailing job) cannot hand off yet.
-      if (await breakdownCaseAwaitsReplacement(brk.id)) {
-        return NextResponse.json(
-          { success: false, error: REPLACEMENT_REQUIRED_ERROR },
-          { status: 409 },
-        );
-      }
+      // No replacement gate here — recovery/breakdown jobs hand off to the
+      // SRT immediately; the replacement is decided in parallel (2026-08-18).
       prefix = 'CRBD';
     }
 

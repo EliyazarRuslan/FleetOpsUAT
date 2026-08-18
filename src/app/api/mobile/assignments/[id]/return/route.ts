@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { pushRunnerUpdate } from '@/server/events';
+import { autoClaimScopeVisit } from '@/server/detailing/autoClaim';
 import {
   normalizeWorkshopScopes,
   type WorkshopScopePair,
@@ -93,9 +94,15 @@ export async function POST(
       );
     }
     let returnedScope: string | null = null;
+    let claimVisit = false;
     if (target) {
       target.returnedAt = now.toISOString();
       target.returnedBy = returnedBy;
+      // The Return press ends the CCR's field work on this visit — auto-claim
+      // the trip incentive, once per pair ever (a later scope-completed press
+      // sees the stamp and skips).
+      claimVisit = !target.incentiveClaimedAt;
+      if (claimVisit) target.incentiveClaimedAt = now.toISOString();
       returnedScope = target.scope || target.workshop || null;
       await pool
         .request()
@@ -104,6 +111,19 @@ export async function POST(
         .query(
           `UPDATE fc_detailing_jobs SET workshop_scopes = @scopes, updated_at = GETDATE() WHERE id = @id`,
         );
+    }
+
+    if (claimVisit) {
+      try {
+        await autoClaimScopeVisit({
+          jobId: id,
+          mobileUserId: mobileUser.id,
+          email: mobileUser.email,
+          fullName: mobileUser.fullName,
+        });
+      } catch (claimErr) {
+        console.error('[mobile return] auto-claim failed:', claimErr);
+      }
     }
 
     // CCE progress timeline event (best-effort) — MOBILE_RETURNED on the job's

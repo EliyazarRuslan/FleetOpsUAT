@@ -12,10 +12,11 @@ interface TripAllowanceInputs {
 }
 
 /**
- * Total Trip Allowance business rule (2026-07-30): defaults to $2 per detail;
- * an Additional Major Job Claim REPLACES that default with the tier amount.
- * The field is derived and read-only in the UI, and the server records the
- * sent total verbatim (see insertMobileClaim).
+ * Total Trip Allowance business rule (2026-08-18): $2 per detail PLUS the
+ * selected Additional Major Job Claim tier — the claim ADDS on top of the
+ * per-detail base (it previously replaced it). The field is derived and
+ * read-only in the UI, and the server records the sent total verbatim (see
+ * insertMobileClaim).
  *
  * The form allows only ONE tier (2026-07-31), but the sum is kept here so a
  * legacy record that stored two still totals correctly instead of silently
@@ -27,7 +28,8 @@ export function deriveTripAllowance(form: TripAllowanceInputs): string {
     (form.claim25 ? MAJOR_CLAIM_AMOUNTS.claim25 : 0) +
     (form.claim32 ? MAJOR_CLAIM_AMOUNTS.claim32 : 0) +
     (form.claim40 ? MAJOR_CLAIM_AMOUNTS.claim40 : 0);
-  if (majorTotal > 0) return String(majorTotal);
   const details = parseInt(form.numberOfDetail, 10);
-  return String((Number.isFinite(details) && details > 0 ? details : 1) * PER_DETAIL_ALLOWANCE);
+  const detailsTotal =
+    (Number.isFinite(details) && details > 0 ? details : 1) * PER_DETAIL_ALLOWANCE;
+  return String(detailsTotal + majorTotal);
 }

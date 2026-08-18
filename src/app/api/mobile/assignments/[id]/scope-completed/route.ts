@@ -8,6 +8,7 @@ import {
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
+import { autoClaimScopeVisit } from '@/server/detailing/autoClaim';
 
 const bodySchema = z.object({
   // Photos uploaded via /api/mobile/photos for THIS visit — attached to the
@@ -106,12 +107,16 @@ export async function POST(
     // Start + Completed press. Idempotent when everything is already done.
     let matched = 0;
     let stamped = false;
+    let claimVisit = false;
     const nowIso = new Date().toISOString();
     const next = pairs.map((p) => {
       if (!isMine(p)) return p;
       matched++;
       if (stamped || p.completed === true || p.unsuccessful === true) return p;
       stamped = true;
+      // Auto-claim the trip incentive for this visit — once per pair, ever
+      // (a Return press may have claimed it already on an RTR leg).
+      claimVisit = !p.incentiveClaimedAt;
       // Attach this visit's photos to the pair being completed.
       const photos = [...new Set([...(p.photos ?? []), ...photoUrls])].slice(0, 30);
       const photosAt = { ...(p.photosAt ?? {}) };
@@ -120,6 +125,7 @@ export async function POST(
         ...p,
         completed: true,
         completedAt: nowIso,
+        incentiveClaimedAt: p.incentiveClaimedAt ?? nowIso,
         ...(photos.length ? { photos } : {}),
         ...(Object.keys(photosAt).length ? { photosAt } : {}),
       };
@@ -157,6 +163,22 @@ export async function POST(
           SET status = 'WORKSHOP', updated_at = GETDATE()
           WHERE id = @id AND (status IS NULL OR status IN ('PENDING', 'IN_PROGRESS'))
         `);
+    }
+
+    // Auto-claim the completed visit's trip incentive so it appears in the
+    // Incentives module (timesheet + CCR Claims) without the report form.
+    // Best-effort — a claim failure must never fail the completion.
+    if (stamped && claimVisit) {
+      try {
+        await autoClaimScopeVisit({
+          jobId: id,
+          mobileUserId: mobileUser.id,
+          email: mobileUser.email,
+          fullName: mobileUser.fullName,
+        });
+      } catch (claimErr) {
+        console.error('[mobile scope-completed] auto-claim failed:', claimErr);
+      }
     }
 
     // Mirror the visit photos into job-level photo_urls (planner Attachment grid).

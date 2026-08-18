@@ -1,8 +1,8 @@
 'use client';
 
-import { use, useCallback, useMemo, useState } from 'react';
+import { use, useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobileCheckInGate from '@/components/mobile/MobileCheckInGate';
@@ -18,7 +18,7 @@ import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/c
 import { enqueue } from '@/lib/offline/queue';
 import { todaySg, fmtSgTime } from '@/lib/sgTime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
-import type { AssignmentCard, BreakdownCard } from '@/lib/mobile/types';
+import { useBreakdownCard } from './useBreakdownCard';
 import { cn } from '@/lib/utils';
 import BreakdownSection from '@/components/mobile/breakdown/BreakdownSection';
 import WorkshopSection from '@/components/mobile/breakdown/WorkshopSection';
@@ -82,20 +82,10 @@ export default function BreakdownFormPage({
   const [prefilled, setPrefilled] = useState(false);
 
   // ── Prefill from the matching assignment card ─────────────────────────
-  const { data: assignments, isLoading: loadingAssignment } = useQuery<AssignmentCard[], Error>({
-    queryKey: ['mobile-assignments'],
-    queryFn: ({ signal }) => mobileApi.get<AssignmentCard[]>('/api/mobile/assignments', signal),
-    staleTime: 30_000,
-    retry: (count, err) => {
-      if (err instanceof MobileApiError && err.status === 401) return false;
-      return count < 2;
-    },
-  });
-
-  const breakdownCard = useMemo<BreakdownCard | null>(() => {
-    const match = assignments?.find((a) => a.id === id);
-    return match && match.type === 'BREAKDOWN' ? match : null;
-  }, [assignments, id]);
+  // Card source: dispatch queue first, shared-pool case fallback second — see
+  // useBreakdownCard for the pool rule.
+  const { assignments, loadingAssignment, dispatchedCard, breakdownCard, fallbackFetched } =
+    useBreakdownCard(id);
 
   // Once the report is filed the job is done and the form closes to this
   // runner. Two ways we learn that:
@@ -105,7 +95,11 @@ export default function BreakdownFormPage({
   //  - the server rejected a submit with 409 because a report already exists
   //    (the case an offline replay hits).
   const [serverLocked, setServerLocked] = useState(false);
-  const locked = serverLocked || (assignments != null && !breakdownCard);
+  // Locked once we positively know the case is gone: not in the queue AND the
+  // pool fallback also came back empty/resolved. A pool case the caller was
+  // never dispatched stays open — any SRT may file the report.
+  const locked =
+    serverLocked || (assignments != null && !dispatchedCard && fallbackFetched && !breakdownCard);
 
   // Passive location sharing while the breakdown form is open (no Start
   // button here — stream for the page's lifetime; silently no-ops if denied).

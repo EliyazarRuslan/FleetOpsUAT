@@ -2,98 +2,108 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import RecoveryRow, { type RecoveryListItem } from '@/components/mobile/RecoveryRow';
-import MobileFilterChip from '@/components/mobile/MobileFilterChip';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
+import { toast } from '@/components/ui/Toast';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
+import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 
-// ── Urgency filter buckets (mirrors Android RecoveryUrgency enum) ─────────────
+type RecoveryTab = 'active' | 'completed';
 
-type UrgencyFilter = 'URGENT' | 'OPEN' | 'RESOLVED';
+/** Query options for the pool (active) or archive (completed) list. */
+const listQuery = (completed: boolean) => ({
+  queryKey: completed ? (['mobile-recoveries', 'completed'] as const) : (['mobile-recoveries'] as const),
+  queryFn: ({ signal }: { signal?: AbortSignal }) =>
+    mobileApi.get<RecoveryListItem[]>(
+      completed ? '/api/mobile/recoveries?completed=1' : '/api/mobile/recoveries',
+      signal,
+    ),
+  staleTime: 30_000,
+  retry: (count: number, err: Error) =>
+    !(err instanceof MobileApiError && err.status === 401) && count < 2,
+});
 
-const FILTER_LABELS: { value: UrgencyFilter; label: string }[] = [
-  { value: 'URGENT', label: 'Urgent' },
-  { value: 'OPEN', label: 'Open' },
-  { value: 'RESOLVED', label: 'Resolved' },
+const fmtCount = (n: number | null | undefined): string => (n == null ? '—' : String(n));
+
+const TABS: { value: RecoveryTab; label: string }[] = [
+  { value: 'active', label: 'Active' },
+  { value: 'completed', label: 'Completed' },
 ];
 
-/** Derive the urgency bucket from a recovery — matches Android RecoveryMappers.kt */
-function resolveUrgency(r: RecoveryListItem): UrgencyFilter {
-  if (r.status?.toUpperCase() === 'RESOLVED') return 'RESOLVED';
-  if (r.urgency?.toUpperCase() === 'URGENT') return 'URGENT';
-  return 'OPEN';
-}
-
 /**
- * Recoveries list screen — mobile-web console.
+ * Recoveries — mirrors the Jobs (Detailing) screen: stat tiles, an
+ * Active/Completed segmented control and a flat card list.
  *
- * Mirrors the native Android RecoveriesScreen:
- *  - TopAppBar "Recoveries" + Refresh action
- *  - Full-width "Report Recovery / Breakdown" CTA → /m/recoveries/new
- *  - Filter chips: Urgent / Open / Resolved (with per-bucket counts)
- *  - Client-side filtering by urgency bucket
- *  - Loading Spinner / Error EmptyState / Empty EmptyState
- *  - Vertically scrollable list of RecoveryRow cards
- *  - Tap → navigate to /m/recoveries/{id}
+ * Active = every open recovery (shared pool: mine first, then unclaimed —
+ * first Accept wins — then jobs other SRTs hold). Completed = RESOLVED cases
+ * from the last 60 days. Tap-through: replicated recovery-lane cases open the
+ * Recovery Form on the source job; legacy cases open the case detail hub.
  */
 export default function RecoveriesPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { logout } = useMobileAuth();
-  const [filter, setFilter] = useState<UrgencyFilter>('OPEN');
+  const [tab, setTab] = useState<RecoveryTab>('active');
+  const [acceptingId, setAcceptingId] = useState<string | null>(null);
+  const { pending } = useOfflineQueue();
 
-  const {
-    data: recoveries,
-    isLoading,
-    isFetching,
-    isError,
-    error,
-    refetch,
-  } = useQuery<RecoveryListItem[], Error>({
-    queryKey: ['mobile-recoveries'],
-    queryFn: ({ signal }) =>
-      mobileApi.get<RecoveryListItem[]>('/api/mobile/recoveries', signal),
-    staleTime: 30_000,
-    retry: (count, err) => {
-      if (err instanceof MobileApiError && err.status === 401) return false;
-      return count < 2;
+  const activeQuery = useQuery<RecoveryListItem[], Error>(listQuery(false));
+  const completedQuery = useQuery<RecoveryListItem[], Error>(listQuery(true));
+  const current = tab === 'active' ? activeQuery : completedQuery;
+
+  const acceptMutation = useMutation({
+    mutationFn: (caseId: string) =>
+      mobileApi.post(`/api/mobile/recoveries/${caseId}/accept`, {}),
+    onMutate: (caseId) => setAcceptingId(caseId),
+    onSuccess: () => {
+      toast.success('Job accepted — it is yours');
+      void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] });
     },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Could not accept the job');
+      void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
+    },
+    onSettled: () => setAcceptingId(null),
   });
-
-  const handleRefresh = useCallback(() => { void refetch(); }, [refetch]);
 
   const handleLogout = useCallback(() => {
     logout();
     router.replace('/m/login');
   }, [logout, router]);
 
-  const handleNewRecovery = useCallback(() => {
-    router.push('/m/recoveries/new');
-  }, [router]);
-
-  // Per-bucket counts for filter chip labels
-  const counts = useMemo<Record<UrgencyFilter, number>>(() => {
-    const base: Record<UrgencyFilter, number> = { URGENT: 0, OPEN: 0, RESOLVED: 0 };
-    if (!recoveries) return base;
-    for (const r of recoveries) {
-      base[resolveUrgency(r)] += 1;
-    }
-    return base;
-  }, [recoveries]);
-
-  // Client-side filtered list
-  const displayed = useMemo<RecoveryListItem[]>(
-    () => (recoveries ?? []).filter((r) => resolveUrgency(r) === filter),
-    [recoveries, filter],
+  const openRecovery = useCallback(
+    (r: RecoveryListItem) => {
+      router.push(
+        r.sourceJobId
+          ? `/m/assignments/detailing/${r.sourceJobId}`
+          : `/m/recoveries/${r.id}`,
+      );
+    },
+    [router],
   );
 
-  // 401 → redirect to login (after all hooks have run, to satisfy Rules of Hooks)
-  if (isError && error instanceof MobileApiError && error.status === 401) {
+  // Pool ordering: mine → unclaimed → taken; urgent first inside each band.
+  const displayed = useMemo(() => {
+    const list = current.data ?? [];
+    if (tab === 'completed') return list;
+    const band = (r: RecoveryListItem) => (r.mine ? 0 : !r.assigneeName ? 1 : 2);
+    const urgent = (r: RecoveryListItem) => (r.urgency?.toUpperCase() === 'URGENT' ? 0 : 1);
+    return [...list].sort(
+      (a, b) =>
+        band(a) - band(b) ||
+        urgent(a) - urgent(b) ||
+        b.reportedAt.localeCompare(a.reportedAt),
+    );
+  }, [current.data, tab]);
+
+  if (current.isError && current.error instanceof MobileApiError && current.error.status === 401) {
     handleLogout();
     return null;
   }
@@ -104,40 +114,58 @@ export default function RecoveriesPage() {
         title="Recoveries"
         actions={
           <MobileHeaderAction
-            onClick={handleRefresh}
-            disabled={isFetching}
+            onClick={() => void current.refetch()}
+            disabled={current.isFetching}
             label="Refresh recoveries"
           >
-            <RefreshIcon spinning={isFetching && !isLoading} />
+            <RefreshIcon spinning={current.isFetching && !current.isLoading} />
           </MobileHeaderAction>
         }
       />
 
-      {/* Revalidation stripe (background re-fetch) */}
-      {isFetching && !isLoading && (
-        <div
-          aria-hidden
-          className="h-0.5 w-full overflow-hidden bg-[var(--color-warm-border)]"
-        >
+      {current.isFetching && !current.isLoading && (
+        <div aria-hidden className="h-0.5 w-full overflow-hidden bg-[var(--color-warm-border)]">
           <div className="h-full animate-[progress_1.2s_ease-in-out_infinite] bg-[var(--color-primary)]" />
         </div>
       )}
+
+      {/* Stats strip — same recipe as the Jobs screen */}
+      <div className="flex gap-2 px-4 pt-3">
+        <Stat label="Active" value={fmtCount(activeQuery.data?.length)} tone="text-[var(--color-primary-dark)]" />
+        <Stat label="Completed" value={fmtCount(completedQuery.data?.length)} tone="text-emerald-600" />
+        <Stat label="Queued" value={String(pending)} tone={pending > 0 ? 'text-amber-600' : 'text-neutral-500'} />
+      </div>
+
+      {/* Segmented control */}
+      <div className="px-4 pt-3">
+        <div role="tablist" aria-label="Recovery tabs" className="flex rounded-xl border border-[var(--color-warm-border)] bg-white p-1">
+          {TABS.map(({ value, label }) => (
+            <button
+              key={value}
+              role="tab"
+              type="button"
+              aria-selected={tab === value}
+              onClick={() => setTab(value)}
+              className={`interactive min-h-[44px] flex-1 rounded-lg text-sm font-semibold transition-colors ${
+                tab === value
+                  ? 'bg-[var(--color-primary-50,#fdf3e0)] text-[var(--color-primary-dark)] shadow-sm'
+                  : 'text-neutral-500'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* Report Recovery / Breakdown CTA */}
       <div className="px-4 pt-3 pb-1">
         <Button
           size="lg"
           className="w-full font-semibold"
-          onClick={handleNewRecovery}
+          onClick={() => router.push('/m/recoveries/new')}
           icon={
-            <svg
-              className="size-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-              aria-hidden
-            >
+            <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
             </svg>
           }
@@ -146,40 +174,20 @@ export default function RecoveriesPage() {
         </Button>
       </div>
 
-      {/* Filter chips row — matches Android FilterRow composable */}
-      {!isLoading && !isError && (
-        <div
-          role="group"
-          aria-label="Filter recoveries by urgency"
-          className="scrollbar-none flex gap-2 overflow-x-auto border-b border-[var(--color-warm-border)] px-4 py-2"
-        >
-          {FILTER_LABELS.map(({ value, label }) => (
-            <MobileFilterChip
-              key={value}
-              label={label}
-              count={counts[value]}
-              selected={filter === value}
-              urgent={value === 'URGENT'}
-              onClick={() => setFilter(value)}
-            />
-          ))}
-        </div>
-      )}
-
       {/* Body */}
       <div className="flex flex-1 flex-col overflow-y-auto">
-        {isLoading ? (
+        {current.isLoading ? (
           <div className="flex flex-1 items-center justify-center py-20">
             <Spinner size="lg" />
           </div>
-        ) : isError ? (
+        ) : current.isError ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
             <EmptyState
               tone="error"
               title="Could not load recoveries"
-              description={error.message}
+              description={current.error.message}
               action={
-                <Button variant="command" size="sm" onClick={handleRefresh}>
+                <Button variant="command" size="sm" onClick={() => void current.refetch()}>
                   Try again
                 </Button>
               }
@@ -188,16 +196,14 @@ export default function RecoveriesPage() {
         ) : displayed.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
             <EmptyState
-              title="No recoveries"
+              title={tab === 'completed' ? 'No completed recoveries' : 'No open recoveries'}
               description={
-                filter === 'URGENT'
-                  ? 'No urgent recoveries at the moment.'
-                  : filter === 'RESOLVED'
-                    ? 'No resolved recoveries.'
-                    : 'No open recoveries right now. Tap refresh to check again.'
+                tab === 'completed'
+                  ? 'Resolved recoveries from the last 60 days appear here.'
+                  : 'No open recoveries right now. Tap refresh to check again.'
               }
               action={
-                <Button variant="command" size="sm" onClick={handleRefresh}>
+                <Button variant="command" size="sm" onClick={() => void current.refetch()}>
                   Refresh
                 </Button>
               }
@@ -209,16 +215,13 @@ export default function RecoveriesPage() {
               <li key={r.id}>
                 <RecoveryRow
                   recovery={r}
-                  // Cases replicated from a CRSR/breakdown-lane job open the
-                  // Recoveries Form (same form as detailing, CRSR job ref);
-                  // legacy cases without a source job keep the detail screen.
-                  onClick={() =>
-                    router.push(
-                      r.sourceJobId
-                        ? `/m/assignments/detailing/${r.sourceJobId}`
-                        : `/m/recoveries/${r.id}`,
-                    )
+                  onClick={() => openRecovery(r)}
+                  onAccept={
+                    tab === 'active' && !r.mine && !r.assigneeName
+                      ? () => acceptMutation.mutate(r.id)
+                      : undefined
                   }
+                  accepting={acceptingId === r.id}
                 />
               </li>
             ))}
@@ -229,7 +232,14 @@ export default function RecoveriesPage() {
   );
 }
 
-// ── Icon helpers ──────────────────────────────────────────────────────────────
+function Stat({ label, value, tone }: { label: string; value: string; tone: string }) {
+  return (
+    <div className="card flex flex-1 flex-col items-center justify-center p-3">
+      <span className={`text-lg font-bold tabular-nums ${tone}`}>{value}</span>
+      <span className="crm-caption">{label}</span>
+    </div>
+  );
+}
 
 function RefreshIcon({ spinning }: { spinning: boolean }) {
   return (

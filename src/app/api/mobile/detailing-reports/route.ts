@@ -355,6 +355,33 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // The filed form always wins over the scope-completed auto-claim: drop the
+    // system-generated report rows (timesheet source) and the AUTO claim for
+    // this job so the real figures replace them instead of stacking on top.
+    if (data.detailingJobId) {
+      try {
+        const pool = await getPool();
+        await pool
+          .request()
+          .input('job', sql.NVarChar(100), data.detailingJobId)
+          .input('user', sql.NVarChar(100), mobileUser.id)
+          .query(`
+            DELETE FROM detailing_reports
+            WHERE detailing_job_id = @job AND mobile_user_id = @user AND auto_claimed = 1;
+            DELETE FROM fc_runner_submissions
+            WHERE job_id = @job AND source = 'AUTO' AND approval_status = 'PENDING';
+            -- Recovery-lane jobs: the RECOVERED press may have auto-claimed the
+            -- linked case for this SRT — the filed Recoveries Form replaces it.
+            DELETE br FROM breakdown_reports br
+            INNER JOIN breakdown_cases bc ON bc.id = br.breakdown_case_id
+            WHERE bc.source_detailing_job_id = @job
+              AND br.mobile_user_id = @user AND br.auto_claimed = 1;
+          `);
+      } catch (autoErr) {
+        console.error('[detailing-reports] auto-claim supersede failed:', autoErr);
+      }
+    }
+
     // Derived once here: the claim mirror below reuses the same values.
     const overtime = toOvertimeColumns(data);
 

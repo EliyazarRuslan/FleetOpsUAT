@@ -24,6 +24,7 @@ export const LEGACY_ROLE_PATHS: Record<string, Role[]> = {
   '/workshop': ['super_admin', 'branch_manager', 'workshop_staff'],
   '/wash-jobs': ['super_admin', 'branch_manager', 'wash_vendor'],
   '/recoveries': ['super_admin', 'branch_manager', 'recovery_team'],
+  '/recovery-completed': ['super_admin', 'branch_manager', 'recovery_team'],
 };
 
 /** '/fleet/SBA1234X/keys' → '/fleet'. Modules are gated per top-level route. */

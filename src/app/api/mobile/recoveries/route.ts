@@ -44,6 +44,13 @@ interface RecoveryDto {
   status: string;
   towRequired: boolean;
   reportedAt: string;
+  /** DISPATCHED | ONSITE | RECOVERED | CANCELLED | null — field lifecycle. */
+  recoveryStatus: string | null;
+  /** Who holds the case (latest active dispatch, else assigned_to) — null =
+   *  unclaimed pool job anyone can Accept. */
+  assigneeName: string | null;
+  /** The caller holds this case. */
+  mine: boolean;
 }
 
 export async function GET(request: NextRequest) {
@@ -56,21 +63,43 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Shared pool — every CCR/SRT sees every open breakdown/accident case,
-    // matching the assignments queue model (no per-user dispatch slice).
-    void mobileUser;
+    // Shared pool — every CCR/SRT sees every open breakdown/accident case.
+    // Ownership rides along: the latest active dispatch names the holder
+    // (falling back to assigned_to), and `mine` marks the caller's own cases.
+    // ?completed=1 flips to the archive: RESOLVED cases from the last 60 days.
+    const completedOnly = new URL(request.url).searchParams.get('completed') === '1';
+    const statusWhere = completedOnly
+      ? `bc.status = 'RESOLVED' AND bc.reported_at >= DATEADD(day, -60, GETDATE())`
+      : `bc.status <> 'RESOLVED'`;
     const pool = await getReadPool();
-    const result = await pool.request().query(`
+    const result = await pool
+      .request()
+      .input('me', sql.NVarChar(100), mobileUser.id)
+      .query(`
       SELECT
         bc.id, bc.status, bc.severity, bc.summary, bc.location,
         bc.incident_type, bc.urgency, bc.tow_required, bc.reported_at,
-        bc.customer_name, bc.customer_phone,
+        bc.customer_name, bc.customer_phone, bc.recovery_status,
         v.vehicle_number, v.model AS vehicle_model,
-        dj.detail_id, dj.id AS source_job_id
+        dj.detail_id, dj.id AS source_job_id,
+        holder.holder_name, holder.holder_mobile_user_id,
+        assignedWeb.full_name AS assigned_web_name,
+        assignedWeb.email AS assigned_web_email
       FROM breakdown_cases bc
       LEFT JOIN vehicles v ON v.id = bc.vehicle_id
       LEFT JOIN fc_detailing_jobs dj ON dj.id = bc.source_detailing_job_id
-      WHERE bc.status <> 'RESOLVED'
+      LEFT JOIN users assignedWeb ON assignedWeb.id = bc.assigned_to
+      OUTER APPLY (
+        SELECT TOP 1
+          COALESCE(NULLIF(LTRIM(RTRIM(mu.full_name)), ''), mu.email) AS holder_name,
+          mu.id AS holder_mobile_user_id
+        FROM fc_mobile_dispatches md
+        INNER JOIN mobile_users mu ON mu.id = md.mobile_user_id
+        WHERE md.case_type = 'BREAKDOWN' AND md.case_id = bc.id
+          AND md.status NOT IN ('CANCELLED', 'COMPLETED')
+        ORDER BY md.dispatched_at DESC
+      ) holder
+      WHERE ${statusWhere}
       ORDER BY bc.reported_at DESC
     `);
 
@@ -93,6 +122,15 @@ export async function GET(request: NextRequest) {
         r.reported_at instanceof Date
           ? r.reported_at.toISOString()
           : new Date(r.reported_at).toISOString(),
+      recoveryStatus: r.recovery_status ?? null,
+      assigneeName: r.holder_name ?? r.assigned_web_name ?? null,
+      // Mine via the dispatch row, or (dispatch-less legacy assignment) via
+      // the assigned web user's email matching the caller's.
+      mine:
+        r.holder_mobile_user_id === mobileUser.id ||
+        (r.holder_mobile_user_id == null &&
+          typeof r.assigned_web_email === 'string' &&
+          r.assigned_web_email.toLowerCase() === mobileUser.email.toLowerCase()),
     }));
 
     return NextResponse.json({ success: true, data });
