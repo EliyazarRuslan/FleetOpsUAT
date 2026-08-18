@@ -80,6 +80,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     // Validate job existence + pick the right prefix for the job ref.
     let prefix: JobRefPrefix;
+    // What the token + mobile dispatch key on — the detailing job id, or the
+    // resolved breakdown-case id when the caller passed the source job.
+    let effectiveJobId = jobId;
     // A job that already carries an identity (e.g. a Recovery job minted CRSR
     // at creation) keeps it — minting here would give it a second number.
     let existingRef: string | null = null;
@@ -126,22 +129,31 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       const currentRef = (jobRow.detail_id ?? '').trim();
       if (currentRef && currentRef.length <= 20) existingRef = currentRef;
     } else {
-      // BREAKDOWN — validate via Prisma.
+      // BREAKDOWN — validate via Prisma. Callers may pass either the case id
+      // or the Breakdown-lane detailing job it was replicated from (the
+      // planner's assign flow only holds the job) — resolve to the OPEN case.
       const db = getDb();
-      const brk = await db.breakdownCase.findUnique({
+      let brk = await db.breakdownCase.findUnique({
         where: { id: jobId },
         select: { id: true },
       });
+      if (!brk) {
+        brk = await db.breakdownCase.findFirst({
+          where: { sourceDetailingJobId: jobId, status: 'OPEN' },
+          select: { id: true },
+        });
+      }
       if (!brk) {
         return NextResponse.json(
           { success: false, error: 'Breakdown case not found' },
           { status: 404 },
         );
       }
+      effectiveJobId = brk.id;
       // Same rule as the DETAILING branch above: minting a link IS assigning
       // the CCR/SRT, and a case still waiting on its replacement plate (via
       // its source detailing job) cannot hand off yet.
-      if (await breakdownCaseAwaitsReplacement(jobId)) {
+      if (await breakdownCaseAwaitsReplacement(brk.id)) {
         return NextResponse.json(
           { success: false, error: REPLACEMENT_REQUIRED_ERROR },
           { status: 409 },
@@ -160,7 +172,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     await pool
       .request()
       .input('token', sql.VarChar(100), token)
-      .input('job_id', sql.NVarChar(100), jobId)
+      .input('job_id', sql.NVarChar(100), effectiveJobId)
       .input('job_type', sql.VarChar(20), jobType)
       .input('runner_name', sql.NVarChar(100), runnerName ?? null)
       .input('runner_phone', sql.VarChar(32), runnerPhone ?? null)
@@ -222,9 +234,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           });
           const caseType = jobType === 'BREAKDOWN' ? 'BREAKDOWN' : 'DETAILING';
           await db.mobileDispatch.upsert({
-            where: { caseType_caseId_mobileUserId: { caseType, caseId: jobId, mobileUserId: mobileUser.id } },
+            where: { caseType_caseId_mobileUserId: { caseType, caseId: effectiveJobId, mobileUserId: mobileUser.id } },
             update: { status: 'DISPATCHED', cancelledAt: null },
-            create: { caseType, caseId: jobId, mobileUserId: mobileUser.id, dispatchedBy: user.userId, status: 'DISPATCHED' },
+            create: { caseType, caseId: effectiveJobId, mobileUserId: mobileUser.id, dispatchedBy: user.userId, status: 'DISPATCHED' },
           });
         }
       } catch (dispatchErr) {

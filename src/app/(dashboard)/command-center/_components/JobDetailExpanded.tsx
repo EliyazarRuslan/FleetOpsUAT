@@ -260,6 +260,7 @@ export default function JobDetailExpanded({
                   onSendJob={(pair, idx) => setSendTarget({ job: j, timeSlot: slotKey, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — '), pairIndex: idx, currentCcr: pair.ccr })}
                   onReadyToReturn={() => handleSave(j.id, 'status', 'READY_RETURN')}
                   assignBlockedReason={assignBlocked}
+                  assignLabel={slotKey === 'BREAKDOWN' ? 'SRT' : 'CCR'}
                 />
               </div>
             </div>

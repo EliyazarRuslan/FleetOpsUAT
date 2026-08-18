@@ -24,6 +24,7 @@ export default function JobSendToRunnerModal({ target, handleSave, onClose }: Jo
   return (
     <SendToRunnerModal
       jobId={job.id}
+      jobType={timeSlot === 'BREAKDOWN' ? 'BREAKDOWN' : 'DETAILING'}
       vehicleNumber={job.vehicleNumber}
       defaultName={currentCcr || job.pickUpBy || job.jobPic}
       defaultPhone={job.contactNumber}

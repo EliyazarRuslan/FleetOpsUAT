@@ -26,7 +26,7 @@ import { addsCcrAssignment, needsReplacementBeforeCcr, REPLACEMENT_REQUIRED_ERRO
  *  served date-less by /api/detailing/waitlist, not through `slots`.
  *  RETURNS carries BOTH open and close rentals — the state is derived from the
  *  job's replacement vehicle (@/lib/rentalState), not from a separate lane. */
-const CROSS_DAY_SLOTS = ['RETURNS', 'TEST_DRIVE'] as const;
+const CROSS_DAY_SLOTS = ['RETURNS', 'TEST_DRIVE', 'BREAKDOWN'] as const;
 
 /** Inlined into SQL — a constant literal list, never user input. */
 const CROSS_DAY_SLOT_LIST = CROSS_DAY_SLOTS.map((s) => `'${s}'`).join(', ');
@@ -113,7 +113,7 @@ export async function GET(request: NextRequest) {
     // Group by time_slot
     const slots: Record<string, Record<string, unknown>[]> = {
       '0930': [], '1130': [], '1330': [],
-      RETURNS: [], TEST_DRIVE: [], WAITLIST: [],
+      RETURNS: [], TEST_DRIVE: [], WAITLIST: [], BREAKDOWN: [],
     };
     for (const r of result.recordset) {
       const slot = r.time_slot || '0930';

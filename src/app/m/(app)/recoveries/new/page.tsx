@@ -3,7 +3,6 @@
 import {
   useEffect,
   useEffectEvent,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -17,98 +16,55 @@ import MobileBackButton from '@/components/mobile/MobileBackButton';
 import SectionHeader from '@/components/mobile/SectionHeader';
 import { YesNoRadioRow } from '@/components/mobile/breakdown/FormControls';
 import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import RecoveryCreatedPanel from './_components/RecoveryCreatedPanel';
+import CustomerSection from './_components/CustomerSection';
+import ErrorBox from './_components/ErrorBox';
+import JobSection from './_components/JobSection';
+import VehicleSection from './_components/VehicleSection';
+import {
+  EMPTY_FORM,
+  type CreateRecoveryPayload,
+  type CreateRecoveryResponse,
+  type FormState,
+  type JobTypeOption,
+  type ReplacementDecision,
+  type SrtRosterEntry,
+  type VehicleLookup,
+} from './_components/types';
 
-// ── API shapes (see the /api/mobile contract) ────────────────────────────────
+/** Payload fields that simply carry a trimmed form value and drop out of the
+ *  request when empty. */
+const OPTIONAL_FIELDS = [
+  'vehicleModel',
+  'replacementVehicle',
+  'replacementVehicleModel',
+  'company',
+  'customerName',
+  'customerPhone',
+  'location',
+  'workshop',
+  'jobPic',
+  'remarks',
+] as const satisfies readonly (keyof FormState & keyof CreateRecoveryPayload)[];
 
-/** One row of GET /api/mobile/job-types?category=RECOVERY. */
-interface JobTypeOption {
-  id: string;
-  label: string;
-}
-
-/** One assignable SRT from GET /api/mobile/srt-roster. */
-interface SrtRosterEntry {
-  mobileUserId: string;
-  webUserId: number;
-  name: string;
-  email: string;
-}
-
-/** Fleet-master snapshot from GET /api/mobile/vehicle-lookup — null for an
- *  unknown plate. */
-interface VehicleLookup {
-  vehicleNumber: string | null;
-  vehicleModel: string | null;
-  company: string | null;
-  customerName: string | null;
-}
-
-interface CreateRecoveryPayload {
-  vehicleNumber: string;
-  vehicleModel?: string;
-  company?: string;
-  customerName?: string;
-  customerPhone?: string;
-  location?: string;
-  workshop?: string;
-  scope: string;
-  replacementDecision: ReplacementDecision;
-  remarks?: string;
-  assignToMobileUserId?: string;
-}
-
-interface CreateRecoveryResponse {
-  jobId: string;
-  caseId: string | null;
-  detailId: string | null;
-  replicated: boolean;
-}
-
-type ReplacementDecision = 'NEEDED' | 'NONE';
-
-// ── Form state ───────────────────────────────────────────────────────────────
-
-interface FormState {
-  vehicleNumber: string;
-  vehicleModel: string;
-  company: string;
-  customerName: string;
-  customerPhone: string;
-  location: string;
-  scope: string;
-  workshop: string;
-  remarks: string;
-}
-
-const EMPTY_FORM: FormState = {
-  vehicleNumber: '',
-  vehicleModel: '',
-  company: '',
-  customerName: '',
-  customerPhone: '',
-  location: '',
-  scope: '',
-  workshop: '',
-  remarks: '',
-};
-
-/** Trimmed value, or undefined so empty optionals drop out of the payload. */
-function optional(value: string): string | undefined {
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
+function optionalPayload(form: FormState): Partial<CreateRecoveryPayload> {
+  const out: Record<string, string> = {};
+  for (const key of OPTIONAL_FIELDS) {
+    const value = form[key].trim();
+    if (value) out[key] = value;
+  }
+  return out;
 }
 
 /**
  * Fleet autofill — typing a plate looks it up (debounced) and fills model /
- * company / PIC contract holder. Only fields the user hasn't touched are
- * written: a field is overwritten when it is empty or still holds the
- * previous lookup's value.
+ * company / PIC contract holder plus the read-only OBU + fuel pair. Editable
+ * fields are only written when the user hasn't touched them: a field is
+ * overwritten when it is empty or still holds the previous lookup's value.
  */
 function useFleetAutofill(
   form: FormState,
@@ -136,22 +92,30 @@ function useFleetAutofill(
   const lastAutofill = useRef({ vehicleModel: '', company: '', customerName: '' });
   // Effect event: reads the latest form without re-running the effect on every
   // keystroke, and keeps the setForm updater pure (bookkeeping happens here).
-  const applyFleet = useEffectEvent((data: VehicleLookup) => {
+  // `null` means the plate is not in the fleet master, which clears whatever
+  // the previous plate autofilled.
+  const applyFleet = useEffectEvent((data: VehicleLookup | null) => {
     const auto = lastAutofill.current;
     const patch: Partial<FormState> = {};
     for (const key of ['vehicleModel', 'company', 'customerName'] as const) {
-      const incoming = data[key] ?? '';
+      const incoming = data?.[key] ?? '';
       if (form[key].trim() === '' || form[key] === auto[key]) {
         patch[key] = incoming;
         auto[key] = incoming;
       }
+    }
+    // OBU + fuel type are display-only mirrors of the fleet record — nothing
+    // types into them, so they always follow the lookup.
+    for (const key of ['obuNumber', 'fuelType'] as const) {
+      const incoming = data?.[key] ?? '';
+      if (form[key] !== incoming) patch[key] = incoming;
     }
     if (Object.keys(patch).length > 0) setForm((prev) => ({ ...prev, ...patch }));
   });
 
   useEffect(() => {
     // react-doctor-disable-next-line react-doctor/no-pass-data-to-parent, react-doctor/no-pass-live-state-to-parent -- deliberate controlled-form prefill: the page owns FormState by design and this hook only patches untouched fields from the debounced fleet lookup; splitting field ownership into the hook would fork the form state
-    if (fleet) applyFleet(fleet);
+    if (fleet !== undefined) applyFleet(fleet);
   }, [fleet]);
 }
 
@@ -231,10 +195,12 @@ function useWorkshopOptions(current: string): { value: string; label: string }[]
 /**
  * New Recovery / Breakdown job capture — mobile-web console.
  *
- * Lets an SRT raise a job from the field instead of phoning it in. Creation is
- * online-only by design: the server validates the plate against the fleet
- * master and rejects a same-day duplicate, neither of which an offline replay
- * could answer, so the submit is gated on connectivity rather than queued.
+ * Lets an SRT raise a job from the field instead of phoning it in. The JOB /
+ * VEHICLE / CUSTOMER sections mirror the mobile Detailing Form so a CCR moving
+ * between the two reads the same layout. Creation is online-only by design: the
+ * server validates the plate against the fleet master and rejects a same-day
+ * duplicate, neither of which an offline replay could answer, so the submit is
+ * gated on connectivity rather than queued.
  *
  * POST /api/mobile/recoveries → 404 unknown plate, 409 open job already today.
  */
@@ -243,7 +209,6 @@ export default function NewRecoveryPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useMobileAuth();
-  const scopeListId = useId();
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [replacement, setReplacement] = useState<ReplacementDecision | null>(null);
@@ -275,7 +240,7 @@ export default function NewRecoveryPage() {
   // GBCR workshop partners — the same admin-managed list the web planner uses.
   const workshopOptions = useWorkshopOptions(form.workshop);
 
-  // Fleet autofill — plate → model / company / PIC contract holder.
+  // Fleet autofill — plate → model / company / PIC holder / OBU / fuel.
   useFleetAutofill(form, setForm, online);
 
   const { assignee, assigneeOptions } = useAssigneeOptions(roster, user?.email, assigneePick);
@@ -310,13 +275,7 @@ export default function NewRecoveryPage() {
       vehicleNumber: form.vehicleNumber.trim(),
       scope: form.scope.trim(),
       replacementDecision: replacement,
-      ...(optional(form.vehicleModel) ? { vehicleModel: optional(form.vehicleModel) } : {}),
-      ...(optional(form.company) ? { company: optional(form.company) } : {}),
-      ...(optional(form.customerName) ? { customerName: optional(form.customerName) } : {}),
-      ...(optional(form.customerPhone) ? { customerPhone: optional(form.customerPhone) } : {}),
-      ...(optional(form.location) ? { location: optional(form.location) } : {}),
-      ...(optional(form.workshop) ? { workshop: optional(form.workshop) } : {}),
-      ...(optional(form.remarks) ? { remarks: optional(form.remarks) } : {}),
+      ...optionalPayload(form),
       ...(assignee ? { assignToMobileUserId: assignee } : {}),
     });
   }
@@ -361,94 +320,34 @@ export default function NewRecoveryPage() {
         noValidate
       >
         <div className="mx-auto max-w-lg px-4 py-5">
-          {/* ── Vehicle ──────────────────────────────────────────────── */}
-          <SectionHeader title="Vehicle" />
-          <div className="flex flex-col gap-3">
-            <Input
-              label="Vehicle Number"
-              inputSize="lg"
-              value={form.vehicleNumber}
-              onChange={(e) => {
-                update('vehicleNumber', e.target.value.toUpperCase());
-                if (vehicleError) reset();
-              }}
-              placeholder="e.g. GBC1234X"
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellCheck={false}
-              required
-            />
-            {vehicleError && <ErrorBox message={vehicleError} />}
-            <Input
-              label="Vehicle Model"
-              inputSize="lg"
-              value={form.vehicleModel}
-              onChange={(e) => update('vehicleModel', e.target.value)}
-              placeholder="Optional"
-            />
-          </div>
+          <JobSection
+            scope={form.scope}
+            jobPic={form.jobPic}
+            set={update}
+            jobTypes={jobTypes}
+          />
 
-          {/* ── Customer ─────────────────────────────────────────────── */}
-          <SectionHeader title="Customer" />
-          <div className="flex flex-col gap-3">
-            <Input
-              label="Company"
-              inputSize="lg"
-              value={form.company}
-              onChange={(e) => update('company', e.target.value)}
-              placeholder="Optional"
-            />
-            <Input
-              label="Customer Name"
-              inputSize="lg"
-              value={form.customerName}
-              onChange={(e) => update('customerName', e.target.value)}
-              placeholder="Optional"
-            />
-            <Input
-              label="Customer Phone"
-              inputSize="lg"
-              type="tel"
-              inputMode="tel"
-              value={form.customerPhone}
-              onChange={(e) => update('customerPhone', e.target.value)}
-              placeholder="Optional"
-            />
-            <Textarea
-              label="Location / Address"
-              rows={3}
-              value={form.location}
-              onChange={(e) => update('location', e.target.value)}
-              placeholder="Where is the vehicle?"
-            />
-          </div>
+          <VehicleSection
+            form={form}
+            set={update}
+            vehicleError={vehicleError}
+            onVehicleNumberChange={(value) => {
+              update('vehicleNumber', value);
+              if (vehicleError) reset();
+            }}
+          />
 
-          {/* ── Job ──────────────────────────────────────────────────── */}
-          <SectionHeader title="Job" />
-          <div className="flex flex-col gap-3">
-            <Input
-              label="Job Type / Scope"
-              inputSize="lg"
-              value={form.scope}
-              onChange={(e) => update('scope', e.target.value)}
-              placeholder="e.g. Tow to workshop"
-              list={scopeListId}
-              autoComplete="off"
-              required
-            />
-            <datalist id={scopeListId}>
-              {jobTypes.map((t) => (
-                <option key={t.id} value={t.label} />
-              ))}
-            </datalist>
-            <Select
-              label="Workshop"
-              selectSize="lg"
-              options={workshopOptions}
-              value={form.workshop}
-              onChange={(e) => update('workshop', e.target.value)}
-            />
-          </div>
+          <CustomerSection form={form} set={update} />
+
+          {/* ── Workshop ─────────────────────────────────────────────── */}
+          <SectionHeader title="Workshop" />
+          <Select
+            label="Workshop"
+            selectSize="lg"
+            options={workshopOptions}
+            value={form.workshop}
+            onChange={(e) => update('workshop', e.target.value)}
+          />
 
           {/* ── Replacement ──────────────────────────────────────────── */}
           <SectionHeader title="Replacement" />
@@ -506,20 +405,5 @@ export default function NewRecoveryPage() {
         </div>
       </div>
     </div>
-  );
-}
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-function ErrorBox({ message, className }: { message: string; className?: string }) {
-  return (
-    <p
-      role="alert"
-      className={`rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700${
-        className ? ` ${className}` : ''
-      }`}
-    >
-      {message}
-    </p>
   );
 }

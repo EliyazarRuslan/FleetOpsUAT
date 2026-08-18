@@ -35,7 +35,6 @@ import ReturnVehiclesSection from './_components/ReturnVehiclesSection';
 import JobDetailExpanded from './_components/JobDetailExpanded';
 import GlobalSearchResults from './_components/GlobalSearchResults';
 import CreateJobModal from './_components/CreateJobModal';
-import BreakdownJobsSection from './_components/BreakdownJobsSection';
 
 /** The uncapped, cross-day rail lanes — the merged Open / Close Rental lane
  *  and Test Drive. Jobs here can be promoted onto a timed slot, and their rows
@@ -223,9 +222,6 @@ function CommandCenterPageInner() {
   // them): switch view, force the section open, then smooth-scroll to it.
   const [readyReturnOpenSignal, setReadyReturnOpenSignal] = useState(0);
   const [backlogOpenSignal, setBacklogOpenSignal] = useState(0);
-  // Search hit on a breakdown-lane job — flash the matching vehicle row in the
-  // red Breakdown Jobs panel (those jobs have no slot-table row to expand).
-  const [breakdownHighlight, setBreakdownHighlight] = useState<string | null>(null);
   const jumpToSection = (id: string, prepare?: () => void) => {
     if (view !== 'table') setViewPersist('table');
     prepare?.();
@@ -399,16 +395,9 @@ function CommandCenterPageInner() {
               setDate(hit.jobDate);
               setSearch('');
               if (hit.timeSlot === 'BREAKDOWN') {
-                // Breakdown-lane jobs render in the red panel (breakdown_cases),
-                // not a slot table — scroll there and flash the vehicle row.
-                const veh = hit.vehicleNumber ?? null;
-                setBreakdownHighlight(veh);
-                window.setTimeout(
-                  () => setBreakdownHighlight((cur) => (cur === veh ? null : cur)),
-                  6000,
-                );
+                // Breakdown-lane jobs render in their own slot table below
+                // the timed lanes — expand the row and scroll the panel in.
                 jumpToBreakdowns();
-                return;
               }
               setExpandedId(hit.id);
               // The expanded row only exists on the table — land the CCE there.
@@ -666,6 +655,7 @@ function CommandCenterPageInner() {
         return (
           <SendToRunnerModal
             jobId={sj.id}
+            jobType={ts === 'BREAKDOWN' ? 'BREAKDOWN' : 'DETAILING'}
             vehicleNumber={sj.vehicleNumber}
             defaultName={currentCcr || sj.pickUpBy || sj.jobPic}
             defaultPhone={sj.contactNumber}
@@ -710,13 +700,35 @@ function CommandCenterPageInner() {
         );
       })()}
 
-      {/* ── BREAKDOWN JOBS SECTION ── */}
+      {/* ── BREAKDOWN JOBS — same slot-table UI as the timed lanes. Open
+          breakdown jobs are cross-day (they stay on every board from their
+          job_date until completed/cancelled), and their expanded panel's
+          assign flow reads SRT + dispatches the Recovery mobile app. ── */}
       {view === 'table' && (
         <div id="breakdown-jobs" className="scroll-mt-20">
-          <BreakdownJobsSection
-            collapsed={!!collapsed['BREAKDOWNS']}
-            onToggle={() => toggleCollapse('BREAKDOWNS')}
-            highlightVehicle={breakdownHighlight}
+          <SlotTablePanel
+            slot={{ key: 'BREAKDOWN', label: 'Breakdown Jobs' }}
+            slotIndex={timedSlots.length}
+            date={date}
+            jobs={detail?.slots.BREAKDOWN ?? []}
+            ghosts={[]}
+            detail={detail}
+            isLoading={isLoading}
+            isError={isError}
+            isFetching={isFetching}
+            refetch={refetch}
+            collapsed={searchActive ? false : !!collapsed['BREAKDOWNS']}
+            onToggleCollapse={() => toggleCollapse('BREAKDOWNS')}
+            expandedId={expandedId}
+            setExpandedId={setExpandedId}
+            addingSlot={addingSlot}
+            setAddingSlot={setAddingSlot}
+            setCreateModalSlot={setCreateModalSlot}
+            setShowCreateModal={setShowCreateModal}
+            needsYouFilter={needsYouFilter}
+            handleSave={handleSave}
+            setSendTarget={setSendTarget}
+            invalidateDetailing={invalidateDetailing}
           />
         </div>
       )}

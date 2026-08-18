@@ -9,6 +9,10 @@ import { toast } from '@/components/ui/Toast';
 interface Props {
   jobId: string;
   vehicleNumber: string | null;
+  /** BREAKDOWN switches the handoff to the Recovery mobile app: the roster
+   *  narrows to SRT-role users, labels read "SRT", and the runner link is
+   *  minted against the job's breakdown case. Default DETAILING. */
+  jobType?: 'DETAILING' | 'BREAKDOWN';
   defaultName?: string | null;
   defaultPhone?: string | null;
   defaultTimeSlot?: string | null;
@@ -45,6 +49,7 @@ interface RunnersResponse {
 export default function SendToRunnerModal({
   jobId,
   vehicleNumber,
+  jobType = 'DETAILING',
   defaultName,
   defaultPhone,
   defaultTimeSlot,
@@ -85,12 +90,17 @@ export default function SendToRunnerModal({
     };
   }, []);
 
+  // Breakdown handoffs go to the SRT crew only; detailing keeps the full
+  // CCR/SRT roster. Drives the roster filter and every label below.
+  const isBreakdown = jobType === 'BREAKDOWN';
+  const crewLabel = isBreakdown ? 'SRT' : 'CCR/SRT';
+
   // Non-blocking roster fetch (mirrors SendToBreakdownRunnerModal): the
   // dropdown simply stays empty if the list cannot load.
   const { data: runnersData } = useQuery<RunnersResponse>({
-    queryKey: ['pickup-runners'],
+    queryKey: ['pickup-runners', isBreakdown ? 'srt' : 'all'],
     queryFn: async () => {
-      const res = await fetch('/api/settings/pickup-runners');
+      const res = await fetch(`/api/settings/pickup-runners${isBreakdown ? '?role=srt' : ''}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.json() as Promise<RunnersResponse>;
     },
@@ -133,6 +143,7 @@ export default function SendToRunnerModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           jobId,
+          jobType,
           runnerName: runnerName.trim(),
           runnerPhone: runnerPhone.trim(),
           ...(runnerUserId ? { runnerUserId } : {}),
@@ -201,7 +212,7 @@ export default function SendToRunnerModal({
       >
         <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
           <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-            Send to CCR/SRT
+            Send to {crewLabel}
           </p>
           <h2 id="send-runner-title" className="font-display mt-1 text-xl font-semibold tracking-tight">
             {vehicleNumber || 'Job'}
@@ -211,7 +222,7 @@ export default function SendToRunnerModal({
         <div className="space-y-4 p-5">
           <div>
             <label className="label-section mb-1 block text-[var(--color-gb-ink-soft)]" htmlFor="runner-name">
-              CCR/SRT Name
+              {crewLabel} Name
             </label>
             <select
               id="runner-name"
@@ -250,7 +261,7 @@ export default function SendToRunnerModal({
               type="button"
               onClick={onClose}
               disabled={submitting}
-              aria-label={`Cancel sending CCR/SRT link for ${vehicleNumber || 'job'}`}
+              aria-label={`Cancel sending ${crewLabel} link for ${vehicleNumber || 'job'}`}
               className="interactive rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-50 disabled:opacity-40"
             >
               Cancel
@@ -259,7 +270,7 @@ export default function SendToRunnerModal({
               type="button"
               onClick={handleSubmit}
               disabled={!canSubmit}
-              aria-label={`Send CCR/SRT link for ${vehicleNumber || 'job'} via WhatsApp`}
+              aria-label={`Send ${crewLabel} link for ${vehicleNumber || 'job'} via WhatsApp`}
               className="interactive inline-flex items-center gap-2 rounded-md bg-[var(--color-primary)] px-4 py-1.5 text-xs font-bold text-black hover:bg-[var(--color-primary-dark)] disabled:opacity-40"
             >
               <svg className="size-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

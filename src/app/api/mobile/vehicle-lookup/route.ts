@@ -13,10 +13,13 @@ function clean(v: unknown): string | null {
  * GET /api/mobile/vehicle-lookup?plate=SNX7040X
  *
  * Fleet-listing autofill for the mobile New Recovery Job form: typing a plate
- * fills model, company and the PIC contract holder so the SRT doesn't re-key
- * what the fleet master already knows. Mobile mirror of
- * /api/detailing/vehicle-lookup (that one is web-session gated), trimmed to
- * the fields the mobile form uses.
+ * fills model, company, the PIC contract holder and the read-only OBU / fuel
+ * pair so the SRT doesn't re-key what the fleet master already knows. Mobile
+ * mirror of /api/detailing/vehicle-lookup (that one is web-session gated),
+ * trimmed to the fields the mobile form uses.
+ *
+ * `fuelType` comes back as the fleet-master text ("Petrol Hybrid"), not the
+ * detailing form's option code — the recovery form only displays it.
  *
  * Auth: mobile bearer JWT.
  */
@@ -40,7 +43,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       .request()
       .input('p', sql.NVarChar(50), plate)
       .query(`
-        SELECT TOP 1 vehicle_no, model, customer_name, pic_contract
+        SELECT TOP 1 vehicle_no, model, customer_name, pic_contract,
+               obu_number, fuel_type
         FROM fc_fleet_listing
         WHERE UPPER(LTRIM(RTRIM(vehicle_no))) = @p
       `);
@@ -57,6 +61,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         vehicleModel: clean(row.model),
         company: customer && customer.toUpperCase() !== 'IDLE' ? customer : null,
         customerName: clean(row.pic_contract),
+        obuNumber: clean(row.obu_number),
+        fuelType: clean(row.fuel_type),
       },
     });
   } catch (error) {

@@ -54,7 +54,14 @@ describe('GET /api/mobile/vehicle-lookup', () => {
 
   it('returns the fleet snapshot for a known plate, uppercased', async () => {
     const captured = mockPool([
-      { vehicle_no: 'SNX7040X', model: 'HIACE 3.0M', customer_name: 'ACME PTE LTD', pic_contract: 'Jane Tan' },
+      {
+        vehicle_no: 'SNX7040X',
+        model: 'HIACE 3.0M',
+        customer_name: 'ACME PTE LTD',
+        pic_contract: 'Jane Tan',
+        obu_number: ' 1002345678 ',
+        fuel_type: 'Petrol Hybrid',
+      },
     ]);
     const res = await GET(req('?plate=snx7040x'));
     expect(res.status).toBe(200);
@@ -65,12 +72,21 @@ describe('GET /api/mobile/vehicle-lookup', () => {
       vehicleModel: 'HIACE 3.0M',
       company: 'ACME PTE LTD',
       customerName: 'Jane Tan',
+      obuNumber: '1002345678',
+      fuelType: 'Petrol Hybrid',
     });
   });
 
   it('nulls an IDLE company and legacy #N/A cells', async () => {
     mockPool([
-      { vehicle_no: 'SNX7040X', model: '#N/A', customer_name: 'IDLE', pic_contract: null },
+      {
+        vehicle_no: 'SNX7040X',
+        model: '#N/A',
+        customer_name: 'IDLE',
+        pic_contract: null,
+        obu_number: '#N/A',
+        fuel_type: '   ',
+      },
     ]);
     const res = await GET(req('?plate=SNX7040X'));
     const json = await res.json();
@@ -79,6 +95,8 @@ describe('GET /api/mobile/vehicle-lookup', () => {
       vehicleModel: null,
       company: null,
       customerName: null,
+      obuNumber: null,
+      fuelType: null,
     });
   });
 

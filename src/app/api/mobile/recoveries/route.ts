@@ -120,6 +120,12 @@ export async function GET(request: NextRequest) {
  * failing there would leave a planner row whose case never appears.
  */
 
+/** Flag words the old sheet used in the replacement-vehicle column — never a
+ *  plate. Mirrors the guard on PATCH /api/detailing. */
+const PLATE_PLACEHOLDERS = new Set([
+  'YES', 'NO', 'Y', 'N', 'NA', 'N/A', 'NIL', '-', 'TBC', 'TBA',
+]);
+
 const createSchema = z.object({
   vehicleNumber: z
     .string()
@@ -128,12 +134,31 @@ const createSchema = z.object({
     .min(2, 'Vehicle number is required')
     .max(20, 'Vehicle number too long'),
   vehicleModel: z.string().trim().max(100, 'Vehicle model too long').optional(),
+  // A placeholder here ("YES"/"NO"/"TBC") would make the planner treat the job
+  // as already assigned a replacement and hide its Assign button, so the plate
+  // is held to the same shape the web PATCH enforces.
+  replacementVehicle: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .max(20, 'Replacement vehicle too long')
+    .refine(
+      (v) => v === '' || (!PLATE_PLACEHOLDERS.has(v) && /\d/.test(v)),
+      'Replacement vehicle must be a real plate number (or leave it empty)',
+    )
+    .optional(),
+  replacementVehicleModel: z
+    .string()
+    .trim()
+    .max(100, 'Replacement vehicle model too long')
+    .optional(),
   company: z.string().trim().max(200, 'Company too long').optional(),
   customerName: z.string().trim().max(200, 'Customer name too long').optional(),
   customerPhone: z.string().trim().max(20, 'Customer phone too long').optional(),
   location: z.string().trim().max(500, 'Location too long').optional(),
   workshop: z.string().trim().max(255, 'Workshop too long').optional(),
   scope: z.string().trim().min(2, 'Job scope is required').max(500, 'Job scope too long'),
+  jobPic: z.string().trim().max(100, 'Job PIC too long').optional(),
   replacementDecision: z.enum(['NEEDED', 'NONE']),
   remarks: z.string().trim().max(1000, 'Remarks too long').optional(),
   assignToMobileUserId: z.string().trim().max(100, 'Invalid assignee').optional(),
@@ -209,7 +234,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     // Assignee: the named SRT when one is given and still resolvable,
-    // otherwise the creator takes their own job.
+    // otherwise the creator takes their own job. The assignee also names the
+    // job PIC unless the form supplied one.
     const assignee = body.assignToMobileUserId
       ? await db.mobileUser.findUnique({
           where: { id: body.assignToMobileUserId },
@@ -221,7 +247,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       email: mobileUser.email,
       fullName: mobileUser.fullName,
     };
-    const jobPic = (target.fullName || target.email).slice(0, 100);
+    const jobPic = (body.jobPic || target.fullName || target.email).slice(0, 100);
 
     // Job ref (CRSR#####). Best-effort — a mint failure must not cost the SRT
     // their job; the ref can be minted later when the CCE opens the job.
@@ -254,6 +280,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       .input('order', sql.Int, nextOrder)
       .input('veh', sql.NVarChar(50), body.vehicleNumber)
       .input('model', sql.NVarChar(100), body.vehicleModel || null)
+      .input('replVeh', sql.NVarChar(50), body.replacementVehicle || null)
+      .input('replModel', sql.NVarChar(255), body.replacementVehicleModel || null)
       .input('company', sql.NVarChar(200), body.company || null)
       .input('username', sql.NVarChar(200), body.customerName || null)
       .input('contact', sql.NVarChar(50), body.customerPhone || null)
@@ -268,12 +296,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       .query(`
         INSERT INTO fc_detailing_jobs (
           id, job_date, time_slot, slot_order, status,
-          vehicle_number, vehicle_model, company, username, contact_number,
+          vehicle_number, vehicle_model, replacement_vehicle,
+          replacement_vehicle_model, company, username, contact_number,
           address, job_pic, remarks, replacement_decision, detail_id,
           workshop_scopes, job_scope, send_to_workshop
         ) VALUES (
           @id, @date, 'BREAKDOWN', @order, 'PENDING',
-          @veh, @model, @company, @username, @contact,
+          @veh, @model, @replVeh,
+          @replModel, @company, @username, @contact,
           @address, @pic, @remarks, @rdec, @detailId,
           @scopes, @jobScope, @workshop
         )

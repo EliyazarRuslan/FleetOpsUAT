@@ -45,9 +45,14 @@ export async function GET(request: NextRequest) {
     if (!user) return NextResponse.json({ success: false, error: 'Not authenticated' }, { status: 401 });
 
     const crewOnly = request.nextUrl.searchParams.get('crew') === '1';
-    const roleFilter = crewOnly
-      ? `${hasRole('ccr')} AND ${hasRole('srt')}`
-      : `(${hasRole('ccr')} OR ${hasRole('srt')})`;
+    // ?role=srt narrows to SRT-role holders only — the Breakdown-lane assign
+    // flow dispatches to the SRT crew, never office CCRs.
+    const srtOnly = request.nextUrl.searchParams.get('role') === 'srt';
+    const roleFilter = srtOnly
+      ? hasRole('srt')
+      : crewOnly
+        ? `${hasRole('ccr')} AND ${hasRole('srt')}`
+        : `(${hasRole('ccr')} OR ${hasRole('srt')})`;
 
     const pool = await getPool();
     const result = await pool.request().query(`
