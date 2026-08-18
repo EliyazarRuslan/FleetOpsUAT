@@ -4,13 +4,14 @@ import { useState } from 'react';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
+import TimesheetTab from '@/components/incentives/TimesheetTab';
 import RunnerClaimsTab from '@/components/incentives/RunnerClaimsTab';
 import BreakdownClaimsTab from '@/components/incentives/BreakdownClaimsTab';
 import LedgerTab from '@/components/incentives/LedgerTab';
 import IncentiveSummaryTab from '@/components/incentives/IncentiveSummaryTab';
 import JobStatementTab from '@/components/incentives/JobStatementTab';
 
-type Tab = 'runner_claims' | 'breakdown_claims' | 'ledger' | 'summary' | 'job_statement';
+type Tab = 'timesheet' | 'runner_claims' | 'breakdown_claims' | 'ledger' | 'summary' | 'job_statement';
 
 function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -36,7 +37,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 export default function IncentivesPage() {
   const { canDo } = useModulePermissions('incentives');
-  const [activeTab, setActiveTab] = useState<Tab>('runner_claims');
+  const [activeTab, setActiveTab] = useState<Tab>('timesheet');
 
   return (
     <div className="space-y-5 animate-fade-in page-container-fluid">
@@ -44,20 +45,25 @@ export default function IncentivesPage() {
         eyebrow="Finance"
         title="Incentives"
         description={
-          activeTab === 'runner_claims'
-            ? 'CCR claim approvals'
-            : activeTab === 'breakdown_claims'
-              ? 'SRT claim approvals'
-              : activeTab === 'ledger'
-                ? 'Accrued incentive ledger'
-                : activeTab === 'job_statement'
-                  ? 'Per-CCR monthly allowance statement'
-                  : 'Incentive payout summary'
+          activeTab === 'timesheet'
+            ? 'Monthly OT + incentive timesheet from field reports'
+            : activeTab === 'runner_claims'
+              ? 'CCR claim approvals'
+              : activeTab === 'breakdown_claims'
+                ? 'SRT claim approvals'
+                : activeTab === 'ledger'
+                  ? 'Accrued incentive ledger'
+                  : activeTab === 'job_statement'
+                    ? 'Per-CCR monthly allowance statement'
+                    : 'Incentive payout summary'
         }
         actions={<ExportButton items={[{ type: 'incentives', label: 'Incentives' }]} disabled={!canDo('export')} title={canDo('export') ? undefined : 'Not permitted for your role'} />}
       />
 
       <div className="flex gap-1 border-b border-neutral-200">
+        <TabButton active={activeTab === 'timesheet'} onClick={() => setActiveTab('timesheet')}>
+          Timesheet
+        </TabButton>
         <TabButton active={activeTab === 'runner_claims'} onClick={() => setActiveTab('runner_claims')}>
           CCR Claims
         </TabButton>
@@ -75,6 +81,7 @@ export default function IncentivesPage() {
         </TabButton>
       </div>
 
+      {activeTab === 'timesheet' && <TimesheetTab />}
       {activeTab === 'runner_claims' && <RunnerClaimsTab />}
       {activeTab === 'breakdown_claims' && <BreakdownClaimsTab />}
       {activeTab === 'ledger' && <LedgerTab />}

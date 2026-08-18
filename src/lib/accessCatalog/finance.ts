@@ -64,6 +64,7 @@ export const FINANCE_MODULES: AccessModule[] = [
     { key: 'ledger-approve', label: 'Approve Ledger Entry', sensitive: true },
     { key: 'ledger-reject', label: 'Reject Ledger Entry', sensitive: true },
     { key: 'ledger-paid', label: 'Mark Ledger Paid', sensitive: true },
+    { key: 'timesheet-edit', label: 'Edit Timesheet Figures', sensitive: true },
     { key: 'export', label: 'Export' },
   ]},
 ];
