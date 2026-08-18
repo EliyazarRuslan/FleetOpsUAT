@@ -47,9 +47,6 @@ export interface BreakdownCard {
   jobRef: string | null;
   /** CCE-entered SRT form payload (fc_breakdown_prefills) — pre-populates the breakdown form. */
   prefill?: Record<string, unknown> | null;
-  /** Dispatched to this caller (or caller is admin). Cases are served as a
-   *  shared pool; the Jobs tab shows only mine. Optional for older payloads. */
-  mine?: boolean;
 }
 
 export interface DetailingCard {
