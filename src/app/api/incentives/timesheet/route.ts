@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
-import { getTimesheet, isValidMonth } from '@/server/timesheet/timesheet';
+import {
+  getTimesheet,
+  getMobileClaimAmounts,
+  listIncentiveRows,
+  isValidMonth,
+} from '@/server/timesheet/timesheet';
 import type { Role } from '@/types/auth';
 
 const READ_ROLES: Role[] = ['super_admin', 'branch_manager', 'cce', 'finance'];
@@ -31,7 +36,11 @@ export async function GET(request: NextRequest) {
     if (!data) {
       return NextResponse.json({ success: false, error: 'Employee not found' }, { status: 404 });
     }
-    return NextResponse.json({ success: true, data });
+    const [incentiveRows, mobileAmounts] = await Promise.all([
+      listIncentiveRows(data.employee.email, month),
+      getMobileClaimAmounts(mobileUserId, data.employee.email, month),
+    ]);
+    return NextResponse.json({ success: true, data: { ...data, incentiveRows, mobileAmounts } });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });

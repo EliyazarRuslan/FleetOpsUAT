@@ -9,6 +9,7 @@ function makeDay(date: string, weekday: number, overrides: Partial<TimesheetDay>
     date, weekday, publicHoliday: null,
     start: weekday === 7 ? '' : '08:30',
     end: weekday === 7 ? '' : weekday === 6 ? '12:30' : '17:30',
+    timeIn: '', timeOut: '', otTimeIn: '', otTimeOut: '', jobRefs: [],
     ot15: 0, ot20: 0, workSaturday: 0, totalLessMeal: 0, totalNet: 0,
     lessStandbyHours: 0, standby: false, otCapped: false,
     tripsAmount: 0, tripsOverridden: false, attachOutAmount: 0, limoAmount: 0,
@@ -30,7 +31,7 @@ function julyTimesheet(): Timesheet {
   return {
     employee: {
       mobileUserId: 'mu_1', name: 'Chia Seng Lim', email: 'csl@example.com',
-      employeeCode: 'SG00161', department: 'CUSTOMER CARE',
+      employeeCode: 'SG00161', department: 'CUSTOMER CARE', satGroup: 'A',
     },
     month: '2026-07',
     days,
@@ -78,6 +79,16 @@ describe('buildTimesheetWorkbook', () => {
     const zip = await JSZip.loadAsync(buffer);
     const workbookXml = await zip.file('xl/workbook.xml')!.async('string');
     expect(workbookXml).toContain('fullCalcOnLoad="1"');
+
+    // The source workbook's printer-default DPI (-1 → 4294967295) makes Excel
+    // demand a repair on open — must never survive into the export.
+    const sheetNames = Object.keys(zip.files).filter(
+      (n) => n.startsWith('xl/worksheets/') && n.endsWith('.xml'),
+    );
+    for (const name of sheetNames) {
+      const xml = await zip.file(name)!.async('string');
+      expect(xml).not.toContain('4294967295');
+    }
   });
 
   it('exports a multi-month range with one sheet per month, chronological', async () => {

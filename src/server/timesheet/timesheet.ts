@@ -25,8 +25,17 @@ export interface TimesheetDay {
   date: string; // YYYY-MM-DD
   weekday: number; // Mon=1..Sun=7
   publicHoliday: string | null; // holiday name, display only
-  start: string; // "HH:mm" or ""
+  start: string; // "HH:mm" or "" — shift-normalized (feeds the Excel template)
   end: string; // "HH:mm" or ""
+  /** Raw first job start clock from the mobile reports ("HH:mm" or ""). */
+  timeIn: string;
+  /** Raw last report submission clock ("HH:mm" or ""). */
+  timeOut: string;
+  /** Declared overtime window from the mobile reports ("HH:mm" or ""). */
+  otTimeIn: string;
+  otTimeOut: string;
+  /** Job refs (CRSVC/CRSR…) worked that day. */
+  jobRefs: string[];
   ot15: number;
   ot20: number;
   workSaturday: number;
@@ -73,6 +82,8 @@ export interface TimesheetEmployee {
   email: string;
   employeeCode: string | null;
   department: string | null;
+  /** Employee Monthly Time Record header field — "A" / "B". */
+  satGroup: string | null;
 }
 
 export interface Timesheet {
@@ -114,6 +125,7 @@ interface DailyAgg {
   detailCount: number;
   tripsAmount: number;
   otReasons: string[];
+  jobRefs: string[];
 }
 
 const emptyAgg = (): DailyAgg => ({
@@ -127,6 +139,7 @@ const emptyAgg = (): DailyAgg => ({
   detailCount: 0,
   tripsAmount: 0,
   otReasons: [],
+  jobRefs: [],
 });
 
 const minOrKeep = (a: number | null, b: number | null) =>
@@ -146,7 +159,8 @@ export async function getTimesheetEmployee(mobileUserId: string): Promise<Timesh
         COALESCE(NULLIF(LTRIM(RTRIM(mu.full_name)), ''), mu.email) AS name,
         mu.email AS email,
         p.employee_code AS employeeCode,
-        p.department AS department
+        p.department AS department,
+        p.sat_group AS satGroup
       FROM mobile_users mu
       LEFT JOIN fc_employee_profiles p ON LOWER(p.email) = LOWER(mu.email)
       WHERE mu.id = @id
@@ -159,6 +173,7 @@ export async function getTimesheetEmployee(mobileUserId: string): Promise<Timesh
         email: row.email,
         employeeCode: row.employeeCode ?? null,
         department: row.department ?? null,
+        satGroup: row.satGroup ?? null,
       }
     : null;
 }
@@ -177,20 +192,26 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
       .input('from', sql.Date, from)
       .input('to', sql.Date, to)
       .query(`
-        SELECT CONVERT(varchar(10), COALESCE(detail_date, CAST(submitted_at AS DATE)), 23) AS d,
-          MIN(start_time) AS reportStart,
+        SELECT CONVERT(varchar(10), COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE)), 23) AS d,
+          MIN(dr.start_time) AS reportStart,
           COUNT(*) AS jobs,
-          SUM(COALESCE(number_of_detail, 1)) AS detailCount,
-          SUM(COALESCE(total_trip_allowance, 0)) AS tripsAmount,
-          MIN(overtime_start) AS otStart,
-          MAX(overtime_end) AS otEnd,
-          SUM(COALESCE(overtime_hours, 0)) AS otHours,
-          MAX(CONVERT(varchar(5), CAST(submitted_at AS TIME))) AS lastSubmit
-        FROM detailing_reports
-        WHERE mobile_user_id = @id
-          AND COALESCE(detail_date, CAST(submitted_at AS DATE)) >= @from
-          AND COALESCE(detail_date, CAST(submitted_at AS DATE)) < @to
-        GROUP BY CONVERT(varchar(10), COALESCE(detail_date, CAST(submitted_at AS DATE)), 23)
+          SUM(COALESCE(dr.number_of_detail, 1)) AS detailCount,
+          SUM(COALESCE(dr.total_trip_allowance, 0)) AS tripsAmount,
+          MIN(dr.overtime_start) AS otStart,
+          MAX(dr.overtime_end) AS otEnd,
+          SUM(COALESCE(dr.overtime_hours, 0)) AS otHours,
+          -- submitted_at is UTC on Prisma-written rows but SGT wall time on
+          -- auto-claimed rows (GETDATE inserts) — normalize to SGT for display.
+          MAX(CONVERT(varchar(5), CAST(
+            CASE WHEN dr.auto_claimed = 1 THEN dr.submitted_at ELSE DATEADD(hour, 8, dr.submitted_at) END
+          AS TIME))) AS lastSubmit,
+          STRING_AGG(NULLIF(LTRIM(RTRIM(j.detail_id)), ''), ',') AS jobRefs
+        FROM detailing_reports dr
+        LEFT JOIN fc_detailing_jobs j ON j.id = dr.detailing_job_id
+        WHERE dr.mobile_user_id = @id
+          AND COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE)) >= @from
+          AND COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE)) < @to
+        GROUP BY CONVERT(varchar(10), COALESCE(dr.detail_date, CAST(dr.submitted_at AS DATE)), 23)
       `),
     pool
       .request()
@@ -198,18 +219,23 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
       .input('from', sql.Date, from)
       .input('to', sql.Date, to)
       .query(`
-        SELECT CONVERT(varchar(10), COALESCE(activation_date, CAST(submitted_at AS DATE)), 23) AS d,
-          MIN(activation_time) AS reportStart,
+        SELECT CONVERT(varchar(10), COALESCE(br.activation_date, CAST(br.submitted_at AS DATE)), 23) AS d,
+          MIN(br.activation_time) AS reportStart,
           COUNT(*) AS jobs,
-          MIN(overtime_start) AS otStart,
-          MAX(overtime_end) AS otEnd,
-          SUM(COALESCE(overtime_hours, 0)) AS otHours,
-          MAX(CONVERT(varchar(5), CAST(submitted_at AS TIME))) AS lastSubmit
-        FROM breakdown_reports
-        WHERE mobile_user_id = @id
-          AND COALESCE(activation_date, CAST(submitted_at AS DATE)) >= @from
-          AND COALESCE(activation_date, CAST(submitted_at AS DATE)) < @to
-        GROUP BY CONVERT(varchar(10), COALESCE(activation_date, CAST(submitted_at AS DATE)), 23)
+          MIN(br.overtime_start) AS otStart,
+          MAX(br.overtime_end) AS otEnd,
+          SUM(COALESCE(br.overtime_hours, 0)) AS otHours,
+          MAX(CONVERT(varchar(5), CAST(
+            CASE WHEN br.auto_claimed = 1 THEN br.submitted_at ELSE DATEADD(hour, 8, br.submitted_at) END
+          AS TIME))) AS lastSubmit,
+          STRING_AGG(NULLIF(LTRIM(RTRIM(sj.detail_id)), ''), ',') AS jobRefs
+        FROM breakdown_reports br
+        LEFT JOIN breakdown_cases bc ON bc.id = br.breakdown_case_id
+        LEFT JOIN fc_detailing_jobs sj ON sj.id = bc.source_detailing_job_id
+        WHERE br.mobile_user_id = @id
+          AND COALESCE(br.activation_date, CAST(br.submitted_at AS DATE)) >= @from
+          AND COALESCE(br.activation_date, CAST(br.submitted_at AS DATE)) < @to
+        GROUP BY CONVERT(varchar(10), COALESCE(br.activation_date, CAST(br.submitted_at AS DATE)), 23)
       `),
     pool
       .request()
@@ -280,6 +306,7 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
     a.detailingJobs += Number(r.jobs) || 0;
     a.detailCount += Number(r.detailCount) || 0;
     a.tripsAmount += Number(r.tripsAmount) || 0;
+    if (r.jobRefs) a.jobRefs.push(...String(r.jobRefs).split(',').filter(Boolean));
   }
   for (const r of breakdown.recordset) {
     const a = agg(r.d);
@@ -289,6 +316,7 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
     a.otEnd = maxOrKeep(a.otEnd, clockToMin(r.otEnd));
     a.declaredOtHours += Number(r.otHours) || 0;
     a.breakdownJobs += Number(r.jobs) || 0;
+    if (r.jobRefs) a.jobRefs.push(...String(r.jobRefs).split(',').filter(Boolean));
   }
   for (const r of reasons.recordset) {
     const a = byDay.get(r.d);
@@ -335,6 +363,11 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
       publicHoliday: holidayByDay.get(date) ?? null,
       start: minToClock(start),
       end: minToClock(end),
+      timeIn: minToClock(a.reportStart),
+      timeOut: minToClock(a.reportEnd),
+      otTimeIn: minToClock(a.otStart),
+      otTimeOut: minToClock(a.otEnd),
+      jobRefs: [...new Set(a.jobRefs)],
       ot15: computed.ot15,
       ot20: computed.ot20,
       workSaturday: computed.workSaturday,
@@ -394,6 +427,7 @@ export async function listTimesheetEmployees(month: string): Promise<TimesheetEm
         mu.email AS email,
         p.employee_code AS employeeCode,
         p.department AS department,
+        p.sat_group AS satGroup,
         (
           SELECT COUNT(*) FROM detailing_reports dr
           WHERE dr.mobile_user_id = mu.id
@@ -416,6 +450,7 @@ export async function listTimesheetEmployees(month: string): Promise<TimesheetEm
     email: r.email,
     employeeCode: r.employeeCode ?? null,
     department: r.department ?? null,
+    satGroup: r.satGroup ?? null,
     monthJobs: Number(r.monthJobs) || 0,
   }));
 }
@@ -491,6 +526,7 @@ export interface ProfileInput {
   email: string;
   employeeCode?: string | null;
   department?: string | null;
+  satGroup?: string | null;
   updatedByUserId?: number;
 }
 
@@ -502,13 +538,130 @@ export async function upsertEmployeeProfile(input: ProfileInput): Promise<void> 
     .input('email', sql.NVarChar(255), input.email.toLowerCase())
     .input('code', sql.NVarChar(50), input.employeeCode ?? null)
     .input('dept', sql.NVarChar(100), input.department ?? null)
+    .input('sat', sql.NVarChar(10), input.satGroup ?? null)
     .input('uid', sql.Int, input.updatedByUserId ?? null)
     .query(`
       MERGE fc_employee_profiles AS t
       USING (SELECT @email AS email) AS s ON t.email = s.email
       WHEN MATCHED THEN UPDATE SET employee_code = @code, department = @dept,
-        updated_by_user_id = @uid, updated_at = GETDATE()
-      WHEN NOT MATCHED THEN INSERT (email, employee_code, department, updated_by_user_id)
-        VALUES (s.email, @code, @dept, @uid);
+        sat_group = @sat, updated_by_user_id = @uid, updated_at = GETDATE()
+      WHEN NOT MATCHED THEN INSERT (email, employee_code, department, sat_group, updated_by_user_id)
+        VALUES (s.email, @code, @dept, @sat, @uid);
     `);
+}
+
+/* ── Employee Monthly Time Record: incentive rows ─────────────────────────── */
+
+export interface IncentiveRow {
+  seq: number;
+  incentiveType: string;
+  amountCcr: number | null;
+  amountAdmin: number | null;
+}
+
+/** The record sheet's stock incentive types — seeds a blank month. */
+export const DEFAULT_INCENTIVE_TYPES = [
+  '$12/25 OT Trip',
+  'Detailing $2',
+  '$10 Daily WD Incentive',
+  '$20 Saturday Incentive',
+  '$2 Mobile Allowance',
+  'KPI Incentive $50',
+  'Part-Timer $14/Hr',
+] as const;
+
+export async function listIncentiveRows(email: string, month: string): Promise<IncentiveRow[]> {
+  const pool = await getReadPool();
+  const result = await pool
+    .request()
+    .input('email', sql.NVarChar(255), email.toLowerCase())
+    .input('month', sql.VarChar(7), month)
+    .query(`
+      SELECT seq, incentive_type AS incentiveType,
+             amount_ccr AS amountCcr, amount_admin AS amountAdmin
+      FROM fc_timesheet_incentive_rows
+      WHERE LOWER(email) = @email AND period_month = @month
+      ORDER BY seq ASC
+    `);
+  return result.recordset.map((r) => ({
+    seq: Number(r.seq),
+    incentiveType: String(r.incentiveType),
+    amountCcr: r.amountCcr == null ? null : Number(r.amountCcr),
+    amountAdmin: r.amountAdmin == null ? null : Number(r.amountAdmin),
+  }));
+}
+
+/** Replace the month's incentive rows wholesale — the editor submits the full
+ *  list (workshop/job-scope pattern: rows are added, edited and removed as a
+ *  set, so a diff-merge buys nothing). */
+export async function saveIncentiveRows(args: {
+  email: string;
+  month: string;
+  rows: { incentiveType: string; amountCcr: number | null; amountAdmin: number | null }[];
+  updatedByUserId?: number;
+}): Promise<void> {
+  const pool = await getPool();
+  const email = args.email.toLowerCase();
+
+  const del = pool
+    .request()
+    .input('email', sql.NVarChar(255), email)
+    .input('month', sql.VarChar(7), args.month);
+  await del.query(
+    'DELETE FROM fc_timesheet_incentive_rows WHERE LOWER(email) = @email AND period_month = @month',
+  );
+
+  for (let i = 0; i < args.rows.length; i++) {
+    const row = args.rows[i];
+    await pool
+      .request()
+      .input('email', sql.NVarChar(255), email)
+      .input('month', sql.VarChar(7), args.month)
+      .input('seq', sql.Int, i + 1)
+      .input('type', sql.NVarChar(100), row.incentiveType.slice(0, 100))
+      .input('ccr', sql.Decimal(12, 2), row.amountCcr)
+      .input('admin', sql.Decimal(12, 2), row.amountAdmin)
+      .input('uid', sql.Int, args.updatedByUserId ?? null)
+      .query(`
+        INSERT INTO fc_timesheet_incentive_rows (
+          email, period_month, seq, incentive_type, amount_ccr, amount_admin, updated_by_user_id
+        ) VALUES (@email, @month, @seq, @type, @ccr, @admin, @uid)
+      `);
+  }
+}
+
+export interface MobileClaimAmounts {
+  /** Sum of major-job claim amounts on the month's mobile claims ($12/25/32/40 tiers). */
+  otTripAmount: number;
+  /** No. of details × $2 across the month's reports. */
+  detailingAmount: number;
+}
+
+/** Mobile-derived Amount $(CCR) suggestions — what the CCR/SRT actually keyed
+ *  in the app for the month, so the record sheet reflects mobile claims. */
+export async function getMobileClaimAmounts(
+  mobileUserId: string,
+  email: string,
+  month: string,
+): Promise<MobileClaimAmounts> {
+  const pool = await getReadPool();
+  const result = await pool
+    .request()
+    .input('id', sql.NVarChar(100), mobileUserId)
+    .input('email', sql.VarChar(255), email.toLowerCase())
+    .input('month', sql.VarChar(7), month)
+    .query(`
+      SELECT
+        COALESCE(SUM(CASE WHEN s.approval_status <> 'REJECTED' THEN s.major_claim_amount END), 0) AS majorTotal,
+        COALESCE(SUM(CASE WHEN s.approval_status <> 'REJECTED' THEN s.num_details END), 0) AS detailTotal
+      FROM fc_runner_submissions s
+      LEFT JOIN fc_detailing_jobs j ON j.id = s.job_id
+      WHERE (s.mobile_user_id = @id OR LOWER(s.ccr_email) = @email)
+        AND CONVERT(varchar(7), COALESCE(j.job_date, s.submitted_at), 126) = @month
+    `);
+  const row = result.recordset[0];
+  return {
+    otTripAmount: round2(Number(row?.majorTotal ?? 0)),
+    detailingAmount: round2(Number(row?.detailTotal ?? 0) * 2),
+  };
 }

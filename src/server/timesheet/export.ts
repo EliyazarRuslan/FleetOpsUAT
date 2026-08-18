@@ -64,6 +64,14 @@ export async function buildTimesheetWorkbook(timesheets: Timesheet[]): Promise<B
     if (!wanted.has(ws.name)) workbook.removeWorksheet(ws.id);
   }
 
+  // The source workbook carries printer-default DPI of -1, which serializes
+  // as 4294967295 and makes Excel demand a repair on open. Strip it.
+  for (const ws of workbook.worksheets) {
+    const setup = ws.pageSetup as Record<string, unknown>;
+    delete setup.horizontalDpi;
+    delete setup.verticalDpi;
+  }
+
   for (const [sheetName, ts] of wanted) {
     const ws = workbook.getWorksheet(sheetName);
     if (!ws) continue;

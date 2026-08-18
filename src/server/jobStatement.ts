@@ -149,6 +149,69 @@ export async function getJobStatement(filter: JobStatementFilter): Promise<JobSt
     ccrName: (r.ccr_name as string | null) ?? null,
   }));
 
+  // SRT recovery/breakdown claims (fc_breakdown_submissions) ride the same
+  // statement so every mobile-keyed incentive reflects here — they carry no
+  // dollar columns of their own (the money rides the paired Recovery Form
+  // claim above), so they contribute rows/counts, not amounts.
+  try {
+    const brkReq = pool.request();
+    const brkWhere: string[] = [];
+    if (filter.from && filter.to) {
+      brkReq.input('bfrom', sql.VarChar(10), filter.from);
+      brkReq.input('bto', sql.VarChar(10), filter.to);
+      brkWhere.push(
+        "CONVERT(varchar(10), COALESCE(b.activation_date, b.submitted_at), 23) >= @bfrom",
+        "CONVERT(varchar(10), COALESCE(b.activation_date, b.submitted_at), 23) <= @bto",
+      );
+    }
+    if (filter.ccrEmail) {
+      brkReq.input('bccrEmail', sql.VarChar(255), filter.ccrEmail);
+      brkWhere.push('b.ccr_email = @bccrEmail');
+    }
+    if (filter.mobileUser) {
+      brkReq.input('bMobileUserId', sql.NVarChar(100), filter.mobileUser.id);
+      brkReq.input('bMobileEmail', sql.VarChar(255), filter.mobileUser.email);
+      brkWhere.push('(b.mobile_user_id = @bMobileUserId OR b.ccr_email = @bMobileEmail)');
+    }
+    const brkResult = await brkReq.query(`
+      SELECT TOP 200
+        b.id, b.breakdown_id, b.vehicle_number, b.company, b.approval_status,
+        b.ccr_email, b.submitted_at, b.job_type,
+        CONVERT(varchar(10), COALESCE(b.activation_date, b.submitted_at), 23) AS job_date,
+        mu.full_name AS ccr_name
+      FROM fc_breakdown_submissions b
+      LEFT JOIN mobile_users mu ON mu.id = b.mobile_user_id
+      ${brkWhere.length ? `WHERE ${brkWhere.join(' AND ')}` : ''}
+      ORDER BY b.submitted_at DESC
+    `);
+    for (const r of brkResult.recordset as Record<string, unknown>[]) {
+      rows.push({
+        submissionId: Number(r.id),
+        jobId: String(r.breakdown_id ?? ''),
+        detailId: null,
+        vehicleNumber: (r.vehicle_number as string | null) ?? null,
+        company: (r.company as string | null) ?? null,
+        jobDate: (r.job_date as string | null) ?? null,
+        submittedAt:
+          r.submitted_at instanceof Date
+            ? r.submitted_at.toISOString()
+            : ((r.submitted_at as string | null) ?? null),
+        numDetails: null,
+        majorClaimTier: `SRT ${String(r.job_type ?? 'RECOVERY')}`,
+        majorClaimAmount: 0,
+        tripAllowanceTotal: 0,
+        vehExpenseAmount: 0,
+        rplExpenseAmount: 0,
+        approvalStatus: String(r.approval_status ?? 'PENDING'),
+        ccrEmail: (r.ccr_email as string | null) ?? null,
+        ccrName: (r.ccr_name as string | null) ?? null,
+      });
+    }
+    rows.sort((a, b) => String(b.jobDate ?? b.submittedAt ?? '').localeCompare(String(a.jobDate ?? a.submittedAt ?? '')));
+  } catch (brkErr) {
+    console.error('[jobStatement] breakdown submissions merge failed:', brkErr);
+  }
+
   const counted = rows.filter((r) => r.approvalStatus !== 'REJECTED');
   const round2 = (n: number) => Number(n.toFixed(2));
   const totals: JobStatementTotals = {

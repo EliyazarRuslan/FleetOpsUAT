@@ -21,6 +21,8 @@ interface CapturedRequest {
 }
 
 function mockPool(recordset: Record<string, unknown>[]): CapturedRequest {
+  // Captures the MAIN fc_runner_submissions query; the SRT breakdown-claims
+  // merge query returns an empty set so row/total assertions stay stable.
   const captured: CapturedRequest = { inputs: {}, query: '' };
   m.getReadPool.mockResolvedValue({
     request: () => ({
@@ -28,6 +30,9 @@ function mockPool(recordset: Record<string, unknown>[]): CapturedRequest {
         captured.inputs[name] = value;
       },
       query: (text: string) => {
+        if (text.includes('fc_breakdown_submissions')) {
+          return Promise.resolve({ recordset: [] });
+        }
         captured.query = text;
         return Promise.resolve({ recordset });
       },

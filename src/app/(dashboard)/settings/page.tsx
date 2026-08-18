@@ -16,6 +16,7 @@ import SalespersonsSection from './_components/SalespersonsSection';
 import ApprovalsSection from './_components/ApprovalsSection';
 import WorkflowsSection from './_components/workflows/WorkflowsSection';
 import IncentiveRulesSection from './_components/IncentiveRulesSection';
+import IncentiveTypesSection from './_components/IncentiveTypesSection';
 import AuditLogSection from './_components/AuditLogSection';
 import ActiveSessionsSection from './_components/ActiveSessionsSection';
 import EmailSettingsSection from './_components/EmailSettingsSection';
@@ -63,6 +64,7 @@ const SETTINGS_NAV: SettingsNavItem[] = [
   { id: 'approvals', label: 'Approvals', icon: 'M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z', role: 'super_admin', group: 'operations' },
   { id: 'workflows', label: 'Workflows', icon: 'M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5M9 11.25v1.5M12 9v3.75m3-6v6', role: 'super_admin', group: 'operations' },
   { id: 'incentive-rules', label: 'Incentive Rules', icon: 'M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0zM9.75 9.75a2.25 2.25 0 104.5 0 2.25 2.25 0 00-4.5 0z', role: 'super_admin', group: 'operations' },
+  { id: 'incentive-types', label: 'Incentive Types', icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z', role: 'super_admin', group: 'operations' },
   { id: 'vendors', label: 'Vendors', icon: 'M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z', role: 'super_admin', group: 'operations' },
   { id: 'data-sync', label: 'Data Sync', icon: 'M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182', group: 'system' },
   { id: 'scheduled-jobs', label: 'Scheduled Jobs', icon: 'M12 6v6l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z', role: 'super_admin', group: 'system' },
@@ -282,6 +284,7 @@ export default function SettingsPage() {
         {section === 'approvals' && currentRoles.includes('super_admin') && <ApprovalsSection />}
         {section === 'workflows' && currentRoles.includes('super_admin') && <WorkflowsSection />}
         {section === 'incentive-rules' && currentRoles.includes('super_admin') && <IncentiveRulesSection />}
+        {section === 'incentive-types' && currentRoles.includes('super_admin') && <IncentiveTypesSection />}
         {section === 'active-sessions' && currentRoles.includes('super_admin') && <ActiveSessionsSection />}
         {section === 'audit-log' && <AuditLogSection />}
         {section === 'email' && currentRoles.includes('super_admin') && <EmailSettingsSection />}
