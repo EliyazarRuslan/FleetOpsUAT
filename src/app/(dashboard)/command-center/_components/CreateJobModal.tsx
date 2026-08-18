@@ -32,13 +32,18 @@ const REQ_MARK = <span className="text-red-500" aria-hidden="true">*</span>;
 export default function CreateJobModal({ date, onClose, onCreated, initialSlot, breakdownFlow = false }: CreateJobModalProps) {
   useLockBodyScroll();
   const currentUserName = useCurrentUserName();
-  const jobTypes = useJobTypes(breakdownFlow ? 'RECOVERY' : 'DETAILING');
   const workshops = useWorkshops();
   const [form, setForm] = useState<Record<string, string>>({
     timeSlot: breakdownFlow ? 'BREAKDOWN' : initialSlot || '0930',
     status: 'PENDING',
     date,
   });
+  // Recovery job types the moment the slot IS Breakdown — whether the modal
+  // opened in breakdown flow or the CCE picked Breakdown in the Time Slot
+  // select; the scope suggestions swap live with the selection.
+  const jobTypes = useJobTypes(
+    breakdownFlow || form.timeSlot === 'BREAKDOWN' ? 'RECOVERY' : 'DETAILING',
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 

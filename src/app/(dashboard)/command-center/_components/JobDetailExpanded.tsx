@@ -259,8 +259,9 @@ export default function JobDetailExpanded({
                   canEditScopes={canEdit('workshopScopes')}
                   onSendJob={(pair, idx) => setSendTarget({ job: j, timeSlot: slotKey, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — '), pairIndex: idx, currentCcr: pair.ccr })}
                   onReadyToReturn={() => handleSave(j.id, 'status', 'READY_RETURN')}
-                  assignBlockedReason={assignBlocked}
+                  assignBlockedReason={slotKey === 'BREAKDOWN' ? null : assignBlocked}
                   assignLabel={slotKey === 'BREAKDOWN' ? 'SRT' : 'CCR'}
+                  scopeCategory={slotKey === 'BREAKDOWN' ? 'RECOVERY' : 'DETAILING'}
                 />
               </div>
             </div>

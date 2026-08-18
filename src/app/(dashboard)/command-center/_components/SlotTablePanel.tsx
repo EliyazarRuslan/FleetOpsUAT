@@ -339,7 +339,9 @@ export default function SlotTablePanel({
                                   canEditScopes={canEdit('workshopScopes')}
                                   onSendJob={(pair, idx) => setSendTarget({ job: j, timeSlot: sm.key, scope: [pair.workshop, pair.scope].filter(Boolean).join(' — '), pairIndex: idx, currentCcr: pair.ccr })}
                                   onReadyToReturn={() => handleSave(j.id, 'status', 'READY_RETURN')}
-                                  assignBlockedReason={ccrAssignBlockReason(j.replacementDecision, j.replacementVehicle)}
+                                  assignBlockedReason={sm.key === 'BREAKDOWN' ? null : ccrAssignBlockReason(j.replacementDecision, j.replacementVehicle)}
+                                  assignLabel={sm.key === 'BREAKDOWN' ? 'SRT' : 'CCR'}
+                                  scopeCategory={sm.key === 'BREAKDOWN' ? 'RECOVERY' : 'DETAILING'}
                                 />
                               </FieldRow>
                             </div>
