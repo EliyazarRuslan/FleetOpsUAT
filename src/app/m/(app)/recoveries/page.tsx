@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import RecoveryRow, { type RecoveryListItem } from '@/components/mobile/RecoveryRow';
+import AssignSrtSheet from '@/components/mobile/AssignSrtSheet';
+import LeadActionsSheet from '@/components/mobile/LeadActionsSheet';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
@@ -30,6 +32,13 @@ const listQuery = (completed: boolean) => ({
 });
 
 const fmtCount = (n: number | null | undefined): string => (n == null ? '—' : String(n));
+
+/** Week-lead nomination from GET /api/mobile/srt-lead. */
+interface SrtLeadDto {
+  weekStart: string;
+  lead: { name: string; mobileUserId: string } | null;
+  isMe: boolean;
+}
 
 const TABS: { value: RecoveryTab; label: string }[] = [
   { value: 'active', label: 'Active' },
@@ -57,6 +66,16 @@ export default function RecoveriesPage() {
   const completedQuery = useQuery<RecoveryListItem[], Error>(listQuery(true));
   const current = tab === 'active' ? activeQuery : completedQuery;
 
+  // "Nombor 1 SRT" — the CCE-nominated week lead may distribute pool jobs.
+  const srtLeadQuery = useQuery<SrtLeadDto, Error>({
+    queryKey: ['mobile-srt-lead'],
+    queryFn: ({ signal }) => mobileApi.get<SrtLeadDto>('/api/mobile/srt-lead', signal),
+    staleTime: 5 * 60 * 1000,
+  });
+  const isLead = srtLeadQuery.data?.isMe === true;
+  const [assignTarget, setAssignTarget] = useState<RecoveryListItem | null>(null);
+  const [leadTarget, setLeadTarget] = useState<RecoveryListItem | null>(null);
+
   const acceptMutation = useMutation({
     mutationFn: (caseId: string) =>
       mobileApi.post(`/api/mobile/recoveries/${caseId}/accept`, {}),
@@ -78,7 +97,7 @@ export default function RecoveriesPage() {
     router.replace('/m/login');
   }, [logout, router]);
 
-  const openRecovery = useCallback(
+  const navigateToRecovery = useCallback(
     (r: RecoveryListItem) => {
       router.push(
         r.sourceJobId
@@ -87,6 +106,21 @@ export default function RecoveriesPage() {
       );
     },
     [router],
+  );
+
+  // No. 1 SRT: tapping a breakdown card opens the decision sheet (read the
+  // details, then assign / proceed / pend / cancel) instead of the form —
+  // opening the form would be a working action, not a dispatching one.
+  const openRecovery = useCallback(
+    (r: RecoveryListItem) => {
+      const isBreakdown = (r.incidentType ?? 'BREAKDOWN').toUpperCase() !== 'ACCIDENT';
+      if (tab === 'active' && isLead && isBreakdown) {
+        setLeadTarget(r);
+        return;
+      }
+      navigateToRecovery(r);
+    },
+    [tab, isLead, navigateToRecovery],
   );
 
   // Pool ordering: mine → unclaimed → taken; urgent first inside each band.
@@ -126,6 +160,16 @@ export default function RecoveriesPage() {
       {current.isFetching && !current.isLoading && (
         <div aria-hidden className="h-0.5 w-full overflow-hidden bg-[var(--color-warm-border)]">
           <div className="h-full animate-[progress_1.2s_ease-in-out_infinite] bg-[var(--color-primary)]" />
+        </div>
+      )}
+
+      {/* Week-lead banner — the nominee sees their assign powers spelled out */}
+      {isLead && (
+        <div className="mx-4 mt-3 flex items-center gap-2 rounded-xl border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-3 py-2">
+          <span aria-hidden className="text-sm">👑</span>
+          <p className="text-xs font-semibold text-[var(--color-primary-dark,#b47500)]">
+            You are No. 1 SRT this week — tap a breakdown job to assign, pend or cancel it.
+          </p>
         </div>
       )}
 
@@ -228,6 +272,59 @@ export default function RecoveriesPage() {
           </ul>
         )}
       </div>
+
+      {/* No. 1 SRT decision sheet — assign / proceed / pend / cancel */}
+      <LeadActionsSheet
+        recovery={leadTarget}
+        onClose={() => setLeadTarget(null)}
+        onAssign={() => setAssignTarget(leadTarget)}
+        onReview={() => {
+          if (leadTarget) navigateToRecovery(leadTarget);
+        }}
+        proceeding={leadTarget != null && acceptingId === leadTarget.id}
+        onProceed={() => {
+          if (!leadTarget) return;
+          const target = leadTarget;
+          // Already mine (or Proceeding re-tapped): straight to the form.
+          if (target.mine) {
+            setLeadTarget(null);
+            navigateToRecovery(target);
+            return;
+          }
+          acceptMutation.mutate(target.id, {
+            onSuccess: () => {
+              setLeadTarget(null);
+              navigateToRecovery(target);
+            },
+          });
+        }}
+        onActionDone={(action) => {
+          toast.success(
+            action === 'CANCEL'
+              ? 'Job cancelled'
+              : action === 'PEND'
+                ? 'Job pended'
+                : 'Job marked pending replacement',
+          );
+          void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
+          void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] });
+        }}
+      />
+
+      {/* Week-lead assign picker */}
+      <AssignSrtSheet
+        isOpen={assignTarget != null}
+        onClose={() => setAssignTarget(null)}
+        recoveryId={assignTarget?.id ?? ''}
+        vehicleLabel={assignTarget?.vehiclePlate ?? assignTarget?.vehicleNumber ?? ''}
+        currentAssigneeName={assignTarget?.assigneeName}
+        onSuccess={(assignedToName) => {
+          toast.success(`Assigned to ${assignedToName}`);
+          setAssignTarget(null);
+          void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
+          void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] });
+        }}
+      />
     </div>
   );
 }

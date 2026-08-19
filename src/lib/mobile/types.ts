@@ -188,6 +188,10 @@ export interface RecoveryDto {
   assigneeName?: string | null;
   /** The caller holds this case. */
   mine?: boolean;
+  /** PENDED | PEND_REPLACEMENT | null — week-lead hold placed on the job. */
+  holdStatus?: string | null;
+  /** Reason keyed in when the hold (or a cancel) was placed. */
+  holdReason?: string | null;
 }
 
 export interface RecoveryPhoto {

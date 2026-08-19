@@ -63,6 +63,9 @@ interface SlotTablePanelProps {
   handleSave: (id: string, key: string, value: string) => void;
   setSendTarget: (t: SendTarget | null) => void;
   invalidateDetailing: () => void;
+  /** Extra control rendered in the section header, beside the capacity
+   *  control (e.g. the Breakdown panel's No. 1 SRT nomination button). */
+  headerAction?: React.ReactNode;
 }
 
 /**
@@ -93,6 +96,7 @@ export default function SlotTablePanel({
   handleSave,
   setSendTarget,
   invalidateDetailing,
+  headerAction,
 }: SlotTablePanelProps) {
   // Field-level edit grants — null while loading = don't grey (server enforces).
   const editableFields = useEditableFields('detailing');
@@ -131,6 +135,7 @@ export default function SlotTablePanel({
           </span>
           <h2 className="font-display text-sm font-semibold tracking-tight">{sm.label}</h2>
         </button>
+        {headerAction}
         <SlotCapacityControl slotKey={sm.key} slotLabel={sm.label} count={jobs.length} max={sm.maxSlots} />
       </div>
 

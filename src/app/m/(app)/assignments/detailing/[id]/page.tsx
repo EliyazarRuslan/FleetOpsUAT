@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
@@ -188,6 +189,16 @@ export default function DetailingFormPage() {
   // tab) and its /m/recoveries/job/[id] alias (Recovery tab). Leaving the
   // page must return to the tab it was opened from.
   const homePath = pathname.startsWith('/m/recoveries') ? '/m/recoveries' : '/m/assignments';
+
+  // Week-lead ("No. 1 SRT") check — the lead opening a recovery-lane job is
+  // reading it, not working it, so the auto-start below is suppressed.
+  const srtLeadQuery = useQuery<{ isMe: boolean }, Error>({
+    queryKey: ['mobile-srt-lead'],
+    queryFn: ({ signal }) => mobileApi.get<{ isMe: boolean }>('/api/mobile/srt-lead', signal),
+    staleTime: 5 * 60 * 1000,
+  });
+  const isWeekLead = srtLeadQuery.data?.isMe === true;
+  const srtLeadPending = srtLeadQuery.isPending;
 
   // Stable client report id for idempotent retry — generated once on mount.
   const [clientReportId] = useState<string>(() => genId());
@@ -706,15 +717,24 @@ export default function DetailingFormPage() {
   // button (submitError is set by handleStart). Held while the replacement
   // decision blocks Start (the server would 409) — the CCE's Yes/No landing
   // flips replDecisionPending and the effect fires then.
+  //
+  // No. 1 SRT exception: on recovery-lane jobs the week lead opens jobs to
+  // READ them (assign / pend / cancel decisions) — their open must never
+  // stamp a start. Only the SRT the job is handed to starts it by opening
+  // (or the lead does, via the manual Start button, when proceeding).
   const autoStartAttempted = useRef(false);
+  const leadCheckPending = isRecoveryLane && srtLeadPending;
+  const suppressAutoStart = isRecoveryLane && isWeekLead;
   // react-doctor-disable-next-line react-doctor/no-set-state-after-await-in-effect -- handleStart's post-await setState calls are shared with the manual Start button; the once-per-load ref guard plus handleStart's own `starting` guard make the effect fire exactly once, and a post-unmount setState is a React no-op here
   useEffect(() => {
     if (prefillLoading || !notStarted || replDecisionPending || autoStartAttempted.current) return;
+    if (leadCheckPending || suppressAutoStart) return;
     autoStartAttempted.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- handleStart's synchronous `starting` flag is the manual Start button's own guard; this effect is the auto-start trigger, fired once per load
     void handleStart();
     // react-doctor-disable-next-line react-doctor/exhaustive-deps -- handleStart is stable in behavior (guards on `starting`); the effect must fire exactly once when an unstarted visit finishes prefill
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefillLoading, notStarted, replDecisionPending]);
+  }, [prefillLoading, notStarted, replDecisionPending, leadCheckPending, suppressAutoStart]);
 
   // Delivered: the CCR arrived at the customer's place and handed the
   // vehicle over — records the milestone (photos optional; they attach when

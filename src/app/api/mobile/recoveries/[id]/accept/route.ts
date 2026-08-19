@@ -3,6 +3,7 @@ import { db } from '@/server/db';
 import { getReadPool, sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { logActionAudit } from '@/server/audit';
+import { clearHold } from '@/server/recoveries/breakdownHold';
 
 /**
  * POST /api/mobile/recoveries/[id]/accept
@@ -124,6 +125,11 @@ export async function POST(
         dispatchedBy: callerWebUser.id,
       },
     });
+
+    // Accepting supersedes any week-lead hold — best-effort.
+    clearHold(id).catch((e) =>
+      console.error('[mobile/recoveries/accept] clearing hold failed:', e),
+    );
 
     logActionAudit(
       {

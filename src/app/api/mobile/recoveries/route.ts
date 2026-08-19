@@ -8,6 +8,7 @@ import { todaySg } from '@/lib/sgTime';
 import { normalizeWorkshopScopes, withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { nextJobRef } from '@/server/detailing/jobRef';
 import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplication';
+import { ensureHoldColumns } from '@/server/recoveries/breakdownHold';
 import { recordJobAction } from '@/server/detailing/jobActions';
 
 /**
@@ -51,6 +52,10 @@ interface RecoveryDto {
   assigneeName: string | null;
   /** The caller holds this case. */
   mine: boolean;
+  /** PENDED | PEND_REPLACEMENT | null — week-lead hold placed on the job. */
+  holdStatus: string | null;
+  /** Reason keyed in when the hold was placed. */
+  holdReason: string | null;
 }
 
 export async function GET(request: NextRequest) {
@@ -70,7 +75,8 @@ export async function GET(request: NextRequest) {
     const completedOnly = new URL(request.url).searchParams.get('completed') === '1';
     const statusWhere = completedOnly
       ? `bc.status = 'RESOLVED' AND bc.reported_at >= DATEADD(day, -60, GETDATE())`
-      : `bc.status <> 'RESOLVED'`;
+      : `bc.status NOT IN ('RESOLVED', 'CANCELLED')`;
+    await ensureHoldColumns();
     const pool = await getReadPool();
     const result = await pool
       .request()
@@ -80,6 +86,7 @@ export async function GET(request: NextRequest) {
         bc.id, bc.status, bc.severity, bc.summary, bc.location,
         bc.incident_type, bc.urgency, bc.tow_required, bc.reported_at,
         bc.customer_name, bc.customer_phone, bc.recovery_status,
+        bc.hold_status, bc.hold_reason,
         v.vehicle_number, v.model AS vehicle_model,
         dj.detail_id, dj.id AS source_job_id,
         holder.holder_name, holder.holder_mobile_user_id,
@@ -123,6 +130,8 @@ export async function GET(request: NextRequest) {
           ? r.reported_at.toISOString()
           : new Date(r.reported_at).toISOString(),
       recoveryStatus: r.recovery_status ?? null,
+      holdStatus: r.hold_status ?? null,
+      holdReason: r.hold_reason ?? null,
       assigneeName: r.holder_name ?? r.assigned_web_name ?? null,
       // Mine via the dispatch row, or (dispatch-less legacy assignment) via
       // the assigned web user's email matching the caller's.

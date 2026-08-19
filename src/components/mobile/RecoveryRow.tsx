@@ -130,6 +130,18 @@ export default function RecoveryRow({ recovery, onClick, onAccept, accepting, cl
       </div>
       </div>
 
+      {/* Week-lead hold banner — PENDED / PEND_REPLACEMENT with the reason. */}
+      {recovery.holdStatus && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5">
+          <span className="text-[10px] font-bold tracking-wide text-amber-800 uppercase">
+            {recovery.holdStatus === 'PEND_REPLACEMENT' ? 'Pending replacement' : 'Pended'}
+          </span>
+          {recovery.holdReason && (
+            <p className="mt-0.5 line-clamp-2 text-[11px] text-amber-700">{recovery.holdReason}</p>
+          )}
+        </div>
+      )}
+
       {/* Ownership strip: unclaimed pool / mine + lifecycle / taken by other */}
       <div className="-mx-4 -mb-4 mt-1 flex items-center gap-2 border-t border-[var(--color-warm-border)] px-4 py-2">
         {unclaimed ? (

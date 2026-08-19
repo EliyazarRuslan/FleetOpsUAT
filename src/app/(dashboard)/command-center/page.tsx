@@ -29,6 +29,7 @@ import { normalizeWorkshopScopes } from './_lib/workshopScopes';
 import PlannerHeader from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
 import SlotTablePanel from './_components/SlotTablePanel';
+import SrtLeadButton from './_components/SrtLeadButton';
 import KanbanView from './_components/KanbanView';
 import CalendarView from './_components/CalendarView';
 import ReturnVehiclesSection from './_components/ReturnVehiclesSection';
@@ -729,6 +730,7 @@ function CommandCenterPageInner() {
             handleSave={handleSave}
             setSendTarget={setSendTarget}
             invalidateDetailing={invalidateDetailing}
+            headerAction={<SrtLeadButton />}
           />
         </div>
       )}

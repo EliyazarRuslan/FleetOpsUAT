@@ -4,6 +4,8 @@ import { db } from '@/server/db';
 import { getReadPool, sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { logActionAudit } from '@/server/audit';
+import { getWeekLead } from '@/server/recoveries/srtWeekLead';
+import { clearHold } from '@/server/recoveries/breakdownHold';
 
 /**
  * POST /api/mobile/recoveries/[id]/assign
@@ -90,6 +92,38 @@ export async function POST(
 
     // No replacement gate — recovery cases hand to the SRT immediately; the
     // replacement is decided in parallel by the CCE (2026-08-18).
+
+    // Who may assign: the week's "Nombor 1 SRT" (CCE-nominated lead) may
+    // distribute or reassign ANY open case; everyone else may only hand over
+    // a case they currently hold. Unclaimed pool jobs are taken via Accept.
+    const weekLead = await getWeekLead();
+    const callerIsLead = weekLead != null && weekLead.mobileUserId === caller.id;
+    if (!callerIsLead) {
+      const pool0 = await getReadPool();
+      const callerWeb = await findWebUserByEmail(pool0, caller.email);
+      const ownsViaCase =
+        callerWeb != null && existing.assignedTo === callerWeb.id;
+      const ownsViaDispatch = await db.mobileDispatch.findFirst({
+        where: {
+          caseType: 'BREAKDOWN',
+          caseId: id,
+          mobileUserId: caller.id,
+          status: { notIn: ['CANCELLED', 'COMPLETED'] },
+        },
+        select: { id: true },
+      });
+      if (!ownsViaCase && !ownsViaDispatch) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: weekLead
+              ? `Only ${weekLead.name} (No. 1 SRT this week) can assign this job`
+              : 'No No. 1 SRT is nominated this week — ask the CCE to set one, or Accept the job instead',
+          },
+          { status: 403 },
+        );
+      }
+    }
 
     const assignee = await db.mobileUser.findUnique({
       where: { id: parsed.data.mobileUserId },
@@ -187,6 +221,11 @@ export async function POST(
         dispatchedBy: callerWebUser?.id ?? null,
       },
     });
+
+    // Assigning supersedes any week-lead hold — best-effort.
+    clearHold(id).catch((e) =>
+      console.error('[mobile/recoveries/assign] clearing hold failed:', e),
+    );
 
     const assignedToName =
       assigneeWebUser.full_name || assignee.fullName || assignee.email;
