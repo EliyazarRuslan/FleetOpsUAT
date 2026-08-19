@@ -104,6 +104,10 @@ export async function putAdjustment(body: Record<string, unknown>): Promise<void
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+  if (!res.ok) {
+    const failed = (await res.json().catch(() => ({}))) as ApiResponse<unknown>;
+    throw new Error(failed.error ?? 'Save failed');
+  }
   const payload = (await res.json().catch(() => ({}))) as ApiResponse<unknown>;
-  if (!res.ok || !payload.success) throw new Error(payload.error ?? 'Save failed');
+  if (!payload.success) throw new Error(payload.error ?? 'Save failed');
 }

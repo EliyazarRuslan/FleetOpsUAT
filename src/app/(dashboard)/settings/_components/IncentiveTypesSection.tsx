@@ -37,8 +37,12 @@ export default function IncentiveTypesSection() {
     queryKey: ['incentive-types'],
     queryFn: async () => {
       const res = await fetch('/api/settings/incentive-types');
+      if (!res.ok) {
+        const failed = (await res.json().catch(() => ({}))) as ApiResponse<TypeRow[]>;
+        throw new Error(failed.error ?? 'Failed to load');
+      }
       const body = (await res.json().catch(() => ({}))) as ApiResponse<TypeRow[]>;
-      if (!res.ok || !body.success) throw new Error(body.error ?? 'Failed to load');
+      if (!body.success) throw new Error(body.error ?? 'Failed to load');
       return body;
     },
   });
@@ -51,8 +55,12 @@ export default function IncentiveTypesSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ types: rows.filter((r) => r.label.trim() !== '') }),
       });
+      if (!res.ok) {
+        const failed = (await res.json().catch(() => ({}))) as ApiResponse<TypeRow[]>;
+        throw new Error(failed.error ?? 'Save failed');
+      }
       const body = (await res.json().catch(() => ({}))) as ApiResponse<TypeRow[]>;
-      if (!res.ok || !body.success) throw new Error(body.error ?? 'Save failed');
+      if (!body.success) throw new Error(body.error ?? 'Save failed');
     },
     onSuccess: () => {
       toast.success('Incentive types saved');

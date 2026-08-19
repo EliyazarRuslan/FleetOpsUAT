@@ -13,13 +13,19 @@ import {
 } from './types';
 
 interface DraftRow {
+  /** Stable per-row identity for React keys — rows are added/removed freely. */
+  uid: string;
   incentiveType: string;
   amountCcr: string;
   amountAdmin: string;
 }
 
+let draftUidSeq = 0;
+const nextDraftUid = (): string => `draft-${++draftUidSeq}`;
+
 const toDraft = (rows: IncentiveRow[]): DraftRow[] =>
   rows.map((r) => ({
+    uid: nextDraftUid(),
     incentiveType: r.incentiveType,
     amountCcr: r.amountCcr == null ? '' : String(r.amountCcr),
     amountAdmin: r.amountAdmin == null ? '' : String(r.amountAdmin),
@@ -64,15 +70,18 @@ export default function IncentiveTable({
     queryKey: ['incentive-types'],
     queryFn: async () => {
       const res = await fetch('/api/settings/incentive-types');
+      if (!res.ok) throw new Error('Failed to load types');
       const body = (await res.json().catch(() => ({}))) as ApiResponse<{ label: string; active: boolean }[]>;
-      if (!res.ok || !body.success) throw new Error(body.error ?? 'Failed to load types');
+      if (!body.success) throw new Error(body.error ?? 'Failed to load types');
       return body;
     },
     staleTime: 60_000,
   });
   const catalogue: string[] =
-    typesQuery.data?.data?.filter((t) => t.active).map((t) => t.label) ??
+    typesQuery.data?.data?.flatMap((t) => (t.active ? [t.label] : [])) ??
     [...DEFAULT_INCENTIVE_TYPES];
+  // O(1) membership for the render loops below.
+  const catalogueLower = new Set(catalogue.map((t) => t.toLowerCase()));
 
   const saveMutation = useMutation({
     mutationFn: (payload: DraftRow[]) =>
@@ -80,13 +89,15 @@ export default function IncentiveTable({
         kind: 'incentive-rows',
         email,
         month,
-        rows: payload
-          .filter((r) => r.incentiveType.trim() !== '')
-          .map((r) => ({
-            incentiveType: r.incentiveType.trim(),
-            amountCcr: num(r.amountCcr),
-            amountAdmin: num(r.amountAdmin),
-          })),
+        rows: payload.flatMap((r) =>
+          r.incentiveType.trim() === ''
+            ? []
+            : [{
+                incentiveType: r.incentiveType.trim(),
+                amountCcr: num(r.amountCcr),
+                amountAdmin: num(r.amountAdmin),
+              }],
+        ),
       }),
     onSuccess: () => {
       toast.success('Incentive table saved');
@@ -121,7 +132,7 @@ export default function IncentiveTable({
       (t) =>
         savedByLabel.get(t.toLowerCase()) ?? { incentiveType: t, amountCcr: null, amountAdmin: null },
     ),
-    ...rows.filter((r) => !catalogue.some((t) => t.toLowerCase() === r.incentiveType.toLowerCase())),
+    ...rows.filter((r) => !catalogueLower.has(r.incentiveType.toLowerCase())),
   ];
 
   const effectiveCcr = (r: IncentiveRow): number | null => r.amountCcr ?? autoCcr(r.incentiveType);
@@ -157,7 +168,7 @@ export default function IncentiveTable({
               const ccr = effectiveCcr(r);
               const suggested = r.amountCcr == null && ccr != null;
               return (
-                <tr key={`${r.incentiveType}-${i}`} className="bg-white">
+                <tr key={r.incentiveType} className="bg-white">
                   <td className={`${cellCls} text-center text-neutral-400`}>{i + 1}</td>
                   <td className={`${cellCls} font-medium text-charcoal`}>{r.incentiveType}</td>
                   <td className={`${cellCls} text-right tabular-nums`}>
@@ -184,7 +195,7 @@ export default function IncentiveTable({
         <div className="rounded-2xl border border-[var(--color-warm-border)] bg-white p-4">
           <div className="space-y-2">
             {draft.map((r, i) => (
-              <div key={i} className="flex items-center gap-2">
+              <div key={r.uid} className="flex items-center gap-2">
                 <span className="w-6 shrink-0 text-xs text-neutral-400 tabular-nums">{i + 1}</span>
                 <select
                   value={r.incentiveType}
@@ -196,7 +207,7 @@ export default function IncentiveTable({
                   {catalogue.map((t) => (
                     <option key={t} value={t}>{t}</option>
                   ))}
-                  {r.incentiveType !== '' && !catalogue.includes(r.incentiveType) && (
+                  {r.incentiveType !== '' && !catalogueLower.has(r.incentiveType.toLowerCase()) && (
                     <option value={r.incentiveType}>{r.incentiveType}</option>
                   )}
                 </select>
@@ -232,7 +243,7 @@ export default function IncentiveTable({
           <div className="mt-3 flex items-center justify-between">
             <button
               type="button"
-              onClick={() => setDraft((prev) => [...prev, { incentiveType: '', amountCcr: '', amountAdmin: '' }])}
+              onClick={() => setDraft((prev) => [...prev, { uid: nextDraftUid(), incentiveType: '', amountCcr: '', amountAdmin: '' }])}
               className="interactive rounded-full border border-dashed border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-500 hover:border-charcoal hover:text-charcoal"
             >
               + Add incentive

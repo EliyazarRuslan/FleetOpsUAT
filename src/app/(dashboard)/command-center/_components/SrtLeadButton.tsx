@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { toast } from '@/components/ui/Toast';
+import Dialog from '@/components/ui/Dialog';
 import Spinner from '@/components/ui/spinner';
 
 /** One assignable SRT from GET /api/recoveries/srt-lead. */
@@ -65,7 +65,6 @@ export default function SrtLeadButton() {
 }
 
 function SrtLeadModal({ data, onClose }: { data: SrtLeadData | undefined; onClose: () => void }) {
-  useLockBodyScroll();
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(data?.lead?.mobileUserId ?? null);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -77,8 +76,12 @@ function SrtLeadModal({ data, onClose }: { data: SrtLeadData | undefined; onClos
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mobileUserId: selectedId }),
       });
+      if (!res.ok) {
+        const failed = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(failed.error ?? 'Failed to set the SRT lead');
+      }
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? 'Failed to set the SRT lead');
+      if (!json.success) throw new Error(json.error ?? 'Failed to set the SRT lead');
       return json.data.lead as { name: string };
     },
     onSuccess: (lead) => {
@@ -92,26 +95,47 @@ function SrtLeadModal({ data, onClose }: { data: SrtLeadData | undefined; onClos
   });
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Nominate No. 1 SRT"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isPending) onClose();
-      }}
-    >
-      <div className="card w-full max-w-sm overflow-hidden p-0">
-        <div className="border-b border-[var(--color-warm-border)] bg-[var(--color-band-bg)] px-5 py-3.5">
-          <p className="font-display text-sm font-semibold text-[var(--color-band-fg)]">
+    <Dialog
+      isOpen
+      onClose={onClose}
+      variant="modal"
+      ariaLabel="Nominate No. 1 SRT"
+      blockBackdropClose={isPending}
+      header={
+        <div>
+          <p className="font-display text-sm font-semibold text-charcoal">
             No. 1 SRT — this week
           </p>
-          <p className="mt-0.5 text-[11px] text-neutral-400">
+          <p className="mt-0.5 text-[11px] text-neutral-500">
             Week of {data?.weekStart ?? '…'} · the nominee can assign recovery jobs from the mobile app
           </p>
         </div>
-
-        <div className="max-h-72 overflow-y-auto px-5 py-4">
+      }
+      footer={
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isPending}
+            className="interactive flex-1 rounded-lg border border-neutral-300 px-3 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-60"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setServerError(null);
+              save();
+            }}
+            disabled={!selectedId || isPending}
+            className="interactive flex-1 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-bold text-charcoal hover:brightness-95 disabled:opacity-60"
+          >
+            {isPending ? 'Saving…' : 'Nominate'}
+          </button>
+        </div>
+      }
+    >
+      <div className="max-h-72 overflow-y-auto px-5 py-4">
           {serverError && (
             <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
               {serverError}
@@ -160,30 +184,7 @@ function SrtLeadModal({ data, onClose }: { data: SrtLeadData | undefined; onClos
             </div>
           )}
         </div>
-
-        <div className="flex gap-3 border-t border-[var(--color-warm-border)] px-5 py-3.5">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isPending}
-            className="interactive flex-1 rounded-lg border border-neutral-300 px-3 py-2 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-60"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setServerError(null);
-              save();
-            }}
-            disabled={!selectedId || isPending}
-            className="interactive flex-1 rounded-lg bg-[var(--color-primary)] px-3 py-2 text-sm font-bold text-charcoal hover:brightness-95 disabled:opacity-60"
-          >
-            {isPending ? 'Saving…' : 'Nominate'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }
 

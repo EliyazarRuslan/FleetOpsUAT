@@ -72,8 +72,12 @@ export default function RecoveryCompletedPage() {
       const params = new URLSearchParams({ page: String(page), limit: String(limit) });
       if (search.trim()) params.set('q', search.trim());
       const res = await fetch(`/api/recoveries/completed?${params.toString()}`);
+      if (!res.ok) {
+        const failed = (await res.json().catch(() => ({}))) as ApiResponse;
+        throw new Error(failed.error ?? 'Failed to load');
+      }
       const body = (await res.json().catch(() => ({}))) as ApiResponse;
-      if (!res.ok || !body.success) throw new Error(body.error ?? 'Failed to load');
+      if (!body.success) throw new Error(body.error ?? 'Failed to load');
       return body;
     },
   });
@@ -85,8 +89,12 @@ export default function RecoveryCompletedPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, status: 'PENDING' }),
       });
+      if (!res.ok) {
+        const failed = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(failed.error ?? 'Reopen failed');
+      }
       const body = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
-      if (!res.ok || !body.success) throw new Error(body.error ?? 'Reopen failed');
+      if (!body.success) throw new Error(body.error ?? 'Reopen failed');
     },
     onSuccess: () => {
       toast.success('Job reopened — back on the Command Center board');
