@@ -3,22 +3,34 @@ import { showsOnAssignmentsTab, isStillInvolved } from './assignmentVisibility';
 import type { AssignmentCard, MobileWorkshopPair } from '@/lib/mobile/types';
 
 const card = (over: Partial<AssignmentCard>): AssignmentCard =>
-  ({ type: 'DETAILING', id: 'x', timeSlot: null, ...over }) as AssignmentCard;
+  ({ type: 'DETAILING', id: 'x', timeSlot: null, detailNo: null, jobRef: null, ...over }) as AssignmentCard;
 
 describe('showsOnAssignmentsTab', () => {
   it('hides recovery-lane detailing jobs (BREAKDOWN slot)', () => {
     expect(showsOnAssignmentsTab(card({ timeSlot: 'BREAKDOWN' }))).toBe(false);
   });
 
+  it('hides recovery-lane detailing jobs by CRSR ref even without the slot', () => {
+    // Lane jobs can lose their time_slot when moved/edited — the CRSR job
+    // ref still marks them as recovery work.
+    expect(showsOnAssignmentsTab(card({ timeSlot: '', detailNo: 'CRSR0000008' }))).toBe(false);
+    expect(showsOnAssignmentsTab(card({ timeSlot: null, jobRef: 'CRSR0000005' }))).toBe(false);
+  });
+
+  it('hides breakdown case cards — they live on the Recovery tab', () => {
+    expect(
+      showsOnAssignmentsTab(card({ type: 'BREAKDOWN', timeSlot: 'BREAKDOWN' } as Partial<AssignmentCard>)),
+    ).toBe(false);
+    expect(
+      showsOnAssignmentsTab(card({ type: 'BREAKDOWN', timeSlot: null } as Partial<AssignmentCard>)),
+    ).toBe(false);
+  });
+
   it('keeps regular detailing jobs', () => {
     expect(showsOnAssignmentsTab(card({ timeSlot: 'AM' }))).toBe(true);
     expect(showsOnAssignmentsTab(card({ timeSlot: null }))).toBe(true);
-  });
-
-  it('keeps non-detailing cards even on a BREAKDOWN slot', () => {
-    expect(
-      showsOnAssignmentsTab(card({ type: 'BREAKDOWN', timeSlot: 'BREAKDOWN' } as Partial<AssignmentCard>)),
-    ).toBe(true);
+    // CRSVC refs are regular detailing — the CRSR prefix must not match them.
+    expect(showsOnAssignmentsTab(card({ timeSlot: '1130', detailNo: 'CRSVC00191' }))).toBe(true);
   });
 });
 

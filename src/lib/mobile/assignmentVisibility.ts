@@ -1,13 +1,20 @@
 import type { AssignmentCard, MobileWorkshopPair } from '@/lib/mobile/types';
 
 /**
- * Recovery-lane jobs (planner BREAKDOWN slot) surface on the Recovery tab —
- * their case card already shows there, and the Recoveries Form opens from that
- * tab. The Assignments tab (list AND the "Active" stat above it) must exclude
- * them, or every recovery double-counts.
+ * Breakdown/recovery work surfaces on the Recovery tab — its case card and the
+ * Recoveries Form both live there. The Assignments tab (list AND the "Active"
+ * stat above it) must exclude it, or every recovery double-counts:
+ *
+ *   - BREAKDOWN case cards (the Recovery tab's shared pool shows every one);
+ *   - recovery-lane detailing jobs — planner BREAKDOWN slot, or a CRSR job
+ *     ref (some lane jobs lose their slot when moved/edited, so the slot
+ *     alone is not a reliable marker).
  */
 export function showsOnAssignmentsTab(a: AssignmentCard): boolean {
-  return !(a.type === 'DETAILING' && a.timeSlot === 'BREAKDOWN');
+  if (a.type === 'BREAKDOWN') return false;
+  if (a.timeSlot === 'BREAKDOWN') return false;
+  const ref = (a.detailNo ?? a.jobRef ?? '').toUpperCase();
+  return !ref.startsWith('CRSR');
 }
 
 /**

@@ -164,7 +164,7 @@ export default function RecoveryDetailPage() {
               onAssignSrt={() => setShowAssignSheet(true)}
               onOpenForm={
                 data.sourceJobId
-                  ? () => router.push(`/m/assignments/detailing/${data.sourceJobId}`)
+                  ? () => router.push(`/m/recoveries/job/${data.sourceJobId}`)
                   : undefined
               }
             />

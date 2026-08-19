@@ -82,7 +82,7 @@ export default function RecoveriesPage() {
     (r: RecoveryListItem) => {
       router.push(
         r.sourceJobId
-          ? `/m/assignments/detailing/${r.sourceJobId}`
+          ? `/m/recoveries/job/${r.sourceJobId}`
           : `/m/recoveries/${r.id}`,
       );
     },

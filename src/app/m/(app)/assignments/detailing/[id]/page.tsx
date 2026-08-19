@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import Spinner from '@/components/ui/spinner';
@@ -182,7 +182,12 @@ function nowSgClock(): string {
 export default function DetailingFormPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const pathname = usePathname();
   const assignmentId = params.id;
+  // This form is served on two routes: /m/assignments/detailing/[id] (Jobs
+  // tab) and its /m/recoveries/job/[id] alias (Recovery tab). Leaving the
+  // page must return to the tab it was opened from.
+  const homePath = pathname.startsWith('/m/recoveries') ? '/m/recoveries' : '/m/assignments';
 
   // Stable client report id for idempotent retry — generated once on mount.
   const [clientReportId] = useState<string>(() => genId());
@@ -784,7 +789,7 @@ export default function DetailingFormPage() {
         `/api/mobile/assignments/${assignmentId}/failed`,
         reason ? { reason } : {},
       );
-      router.replace('/m/assignments');
+      router.replace(homePath);
     } catch (err) {
       setSubmitError(
         err instanceof MobileApiError
@@ -1186,7 +1191,7 @@ export default function DetailingFormPage() {
           createdAt: Date.now(),
           body: reportPayload,
         });
-        router.replace('/m/assignments');
+        router.replace(homePath);
         return;
       }
 
@@ -1205,7 +1210,7 @@ export default function DetailingFormPage() {
         return;
       }
 
-      router.replace('/m/assignments');
+      router.replace(homePath);
     } catch (err) {
       // 409 = already finished here (e.g. the report was filed on an earlier
       // visit to this page). Lock instead of offering another attempt.
