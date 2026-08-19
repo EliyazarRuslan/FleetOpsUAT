@@ -4,6 +4,7 @@ import { getReadPool, sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { logActionAudit } from '@/server/audit';
 import { clearHold } from '@/server/recoveries/breakdownHold';
+import { recordRecoveryAction, stampRecoveryPair } from '@/server/recoveries/recoveryJourney';
 
 /**
  * POST /api/mobile/recoveries/[id]/accept
@@ -129,6 +130,19 @@ export async function POST(
     // Accepting supersedes any week-lead hold — best-effort.
     clearHold(id).catch((e) =>
       console.error('[mobile/recoveries/accept] clearing hold failed:', e),
+    );
+
+    // Mirror onto the source planner job (Journey line + SRT on the pair) —
+    // best-effort, the accept already landed.
+    const acceptorName = callerWebUser.full_name || caller.fullName || caller.email;
+    recordRecoveryAction(id, {
+      action: 'RECOVERY_ACCEPTED',
+      reason: `Accepted from the pool by ${acceptorName}`,
+      actorName: acceptorName,
+      actorEmail: caller.email,
+    }).catch((e) => console.error('[mobile/recoveries/accept] journey write failed:', e));
+    stampRecoveryPair(id, { name: acceptorName, email: caller.email }).catch((e) =>
+      console.error('[mobile/recoveries/accept] pair stamp failed:', e),
     );
 
     logActionAudit(

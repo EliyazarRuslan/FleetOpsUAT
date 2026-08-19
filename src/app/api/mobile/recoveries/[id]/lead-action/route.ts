@@ -6,6 +6,7 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { logActionAudit } from '@/server/audit';
 import { getWeekLead } from '@/server/recoveries/srtWeekLead';
 import { ensureHoldColumns } from '@/server/recoveries/breakdownHold';
+import { recordRecoveryAction, type RecoveryActionKind } from '@/server/recoveries/recoveryJourney';
 
 /**
  * POST /api/mobile/recoveries/[id]/lead-action
@@ -126,6 +127,27 @@ export async function POST(
           WHERE id = @id
         `);
     }
+
+    // Mirror onto the source planner job's Journey — best-effort.
+    const journeyAction: RecoveryActionKind =
+      action === 'CANCEL'
+        ? 'RECOVERY_CANCELLED'
+        : action === 'PEND'
+          ? 'RECOVERY_PENDED'
+          : 'RECOVERY_PEND_REPLACEMENT';
+    const leadName = caller.fullName || caller.email;
+    recordRecoveryAction(id, {
+      action: journeyAction,
+      reason:
+        (action === 'CANCEL'
+          ? 'Cancelled by No. 1 SRT'
+          : action === 'PEND'
+            ? 'Pended by No. 1 SRT'
+            : 'Pending replacement — No. 1 SRT') + ` (${leadName})`,
+      detail: reason ?? null,
+      actorName: leadName,
+      actorEmail: caller.email,
+    }).catch((e) => console.error('[mobile/recoveries/lead-action] journey write failed:', e));
 
     // Audit under the lead's web identity when one exists.
     const readPool = await getReadPool();

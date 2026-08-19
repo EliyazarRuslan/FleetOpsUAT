@@ -6,6 +6,7 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { logActionAudit } from '@/server/audit';
 import { getWeekLead } from '@/server/recoveries/srtWeekLead';
 import { clearHold } from '@/server/recoveries/breakdownHold';
+import { recordRecoveryAction, stampRecoveryPair } from '@/server/recoveries/recoveryJourney';
 
 /**
  * POST /api/mobile/recoveries/[id]/assign
@@ -229,6 +230,19 @@ export async function POST(
 
     const assignedToName =
       assigneeWebUser.full_name || assignee.fullName || assignee.email;
+
+    // Mirror onto the source planner job (Journey line + SRT on the pair) —
+    // best-effort, the assignment already landed.
+    const assignerName = callerWebUser?.full_name || caller.fullName || caller.email;
+    recordRecoveryAction(id, {
+      action: 'RECOVERY_ASSIGNED',
+      reason: `Assigned to ${assignedToName} by ${assignerName}`,
+      actorName: assignerName,
+      actorEmail: caller.email,
+    }).catch((e) => console.error('[mobile/recoveries/assign] journey write failed:', e));
+    stampRecoveryPair(id, { name: assignedToName, email: assignee.email }).catch((e) =>
+      console.error('[mobile/recoveries/assign] pair stamp failed:', e),
+    );
 
     if (callerWebUser) {
       logActionAudit(

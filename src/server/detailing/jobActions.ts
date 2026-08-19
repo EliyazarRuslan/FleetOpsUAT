@@ -12,7 +12,15 @@ export type JobActionKind =
   | 'JOB_CREATED'
   | 'JOB_REOPENED'
   /** Open Rental ⇄ Close Rental, driven by the replacement vehicle. */
-  | 'RENTAL_STATE_CHANGED';
+  | 'RENTAL_STATE_CHANGED'
+  // Mobile recovery actions mirrored from the breakdown case onto its
+  // source planner job (src/server/recoveries/recoveryJourney.ts).
+  | 'RECOVERY_ACCEPTED'
+  | 'RECOVERY_ASSIGNED'
+  | 'RECOVERY_PENDED'
+  | 'RECOVERY_PEND_REPLACEMENT'
+  | 'RECOVERY_CANCELLED'
+  | 'RECOVERY_STATUS';
 
 export interface JobActionEntry {
   jobId: string;

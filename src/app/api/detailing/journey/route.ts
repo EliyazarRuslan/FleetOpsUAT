@@ -43,7 +43,11 @@ export async function GET(request: NextRequest) {
         IF OBJECT_ID('fc_detailing_job_actions', 'U') IS NOT NULL
           SELECT action, reason, detail, actor_name, actor_email, created_at
           FROM fc_detailing_job_actions
-          WHERE job_id = @id AND action IN ('JOB_CREATED', 'RENTAL_STATE_CHANGED')
+          WHERE job_id = @id AND action IN (
+            'JOB_CREATED', 'RENTAL_STATE_CHANGED',
+            'RECOVERY_ACCEPTED', 'RECOVERY_ASSIGNED', 'RECOVERY_PENDED',
+            'RECOVERY_PEND_REPLACEMENT', 'RECOVERY_CANCELLED', 'RECOVERY_STATUS'
+          )
           ORDER BY created_at
       `),
       // Field edits by anyone (incl. a different CCE than the creator) — the
@@ -90,6 +94,20 @@ export async function GET(request: NextRequest) {
         kind: 'RENTAL_STATE_CHANGED',
         label: r.detail ? `Rental state ${r.detail}` : 'Rental state changed',
         detail: [r.reason, actor ? `by ${actor}` : null].filter(Boolean).join(' — ') || undefined,
+      });
+    }
+
+    // Mobile recovery actions mirrored from the breakdown case — accept,
+    // assign, pend (with reason), cancel (with reason), on-site/recovered.
+    for (const r of actionRows) {
+      if (!r.action?.startsWith('RECOVERY_')) continue;
+      events.push({
+        at: r.created_at ? new Date(r.created_at).toISOString() : null,
+        kind: r.action,
+        label: r.reason ?? r.action,
+        // PEND/CANCEL carry the keyed-in reason in `detail`; RECOVERY_STATUS
+        // carries the status code there, already spelled out in the label.
+        detail: r.action === 'RECOVERY_STATUS' ? undefined : r.detail || undefined,
       });
     }
 

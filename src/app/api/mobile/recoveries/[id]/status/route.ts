@@ -5,6 +5,7 @@ import { getReadPool, sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { logActionAudit } from '@/server/audit';
 import { autoClaimRecovery } from '@/server/recoveries/autoClaimRecovery';
+import { recordRecoveryAction } from '@/server/recoveries/recoveryJourney';
 
 const bodySchema = z.object({
   recoveryStatus: z.enum(['ONSITE', 'RECOVERED']),
@@ -102,6 +103,16 @@ export async function POST(
     }
 
     await db.breakdownCase.update({ where: { id }, data: { recoveryStatus: nextStatus } });
+
+    // Mirror onto the source planner job's Journey — best-effort.
+    const srtName = callerWebUser?.full_name || caller.fullName || caller.email;
+    recordRecoveryAction(id, {
+      action: 'RECOVERY_STATUS',
+      reason: nextStatus === 'ONSITE' ? `On site — ${srtName}` : `Recovered — ${srtName}`,
+      detail: nextStatus,
+      actorName: srtName,
+      actorEmail: caller.email,
+    }).catch((e) => console.error('[mobile/recoveries/status] journey write failed:', e));
 
     if (nextStatus === 'RECOVERED') {
       try {
