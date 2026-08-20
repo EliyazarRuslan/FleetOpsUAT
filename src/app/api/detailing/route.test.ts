@@ -16,7 +16,7 @@ vi.mock('@/lib/auth', () => ({ getUserFromRequest: m.getUserFromRequest }));
 vi.mock('@/lib/db', () => ({
   getReadPool: m.getReadPool,
   getPool: m.getPool,
-  sql: { VarChar: () => 'VarChar', NVarChar: 'NVarChar', Int: 'Int' },
+  sql: { VarChar: () => 'VarChar', NVarChar: Object.assign(() => 'NVarChar', { toString: () => 'NVarChar' }), Int: 'Int' },
 }));
 vi.mock('@/server/audit', () => ({ logPatchAudit: m.logPatchAudit }));
 vi.mock('@/server/fieldPermissions', () => ({
@@ -32,7 +32,7 @@ vi.mock('@/server/events', () => ({
   pushRunnerUpdate: vi.fn(),
 }));
 
-import { GET, POST, PATCH } from './route';
+import { GET, POST, PATCH, DELETE } from './route';
 
 function makePool(rowsList: unknown[][] = []) {
   let i = 0;
@@ -507,6 +507,84 @@ describe('PATCH /api/detailing — vehReplRemarks bounds', () => {
     m.getPool.mockResolvedValue(makePool([[]]));
     const res = await PATCH(patchReq({ id: 'job-1', vehReplRemarks: '' }));
     expect(res.status).toBe(200);
+  });
+});
+
+describe('PATCH/DELETE /api/detailing — replicated breakdown case cascade', () => {
+  interface CapturedCall {
+    inputs: Record<string, unknown>;
+    query: string;
+  }
+
+  /** Pool that records every request's inputs + query text; each query answers
+   *  with the next recordset from `rowsList` (empty when exhausted). */
+  function capturingPool(calls: CapturedCall[], rowsList: unknown[][] = []) {
+    let i = 0;
+    return {
+      request: vi.fn(() => {
+        const call: CapturedCall = { inputs: {}, query: '' };
+        const c: { input: ReturnType<typeof vi.fn>; query: ReturnType<typeof vi.fn> } = {
+          input: vi.fn((name: string, _t: unknown, value: unknown) => {
+            call.inputs[name] = value;
+            return c;
+          }),
+          query: vi.fn(async (text: string) => {
+            call.query = text;
+            calls.push(call);
+            return { recordset: rowsList[i++] || [] };
+          }),
+        };
+        return c;
+      }),
+    };
+  }
+
+  const caseCascade = (calls: CapturedCall[]) =>
+    calls.find((c) => c.query.includes('UPDATE breakdown_cases'));
+  const dispatchCascade = (calls: CapturedCall[]) =>
+    calls.find((c) => c.query.includes('fc_mobile_dispatches') && c.query.includes('breakdown_cases'));
+
+  beforeEach(() => {
+    m.canEditField.mockResolvedValue(true);
+    m.logPatchAudit.mockResolvedValue(undefined);
+    m.filterEditableFields.mockImplementation(async (_r, _m, raw) => ({ allowed: { ...raw }, denied: [] }));
+  });
+
+  it('completing a job resolves its replicated case and completes open dispatches', async () => {
+    const calls: CapturedCall[] = [];
+    m.getPool.mockResolvedValue(capturingPool(calls));
+    const res = await PATCH(patchReq({ id: 'job-1', status: 'COMPLETED' }));
+    expect(res.status).toBe(200);
+    const bc = caseCascade(calls);
+    expect(bc).toBeDefined();
+    expect(bc!.query).toContain("'RESOLVED'");
+    expect(bc!.query).toContain('source_detailing_job_id');
+    expect(Object.values(bc!.inputs)).toContain('job-1');
+    const md = dispatchCascade(calls);
+    expect(md).toBeDefined();
+    expect(md!.query).toContain("'COMPLETED'");
+  });
+
+  it('a non-terminal status change never touches the case', async () => {
+    const calls: CapturedCall[] = [];
+    m.getPool.mockResolvedValue(capturingPool(calls));
+    const res = await PATCH(patchReq({ id: 'job-1', status: 'WORKSHOP' }));
+    expect(res.status).toBe(200);
+    expect(caseCascade(calls)).toBeUndefined();
+  });
+
+  it('cancelling a job (DELETE) cancels its replicated case and open dispatches', async () => {
+    const calls: CapturedCall[] = [];
+    m.getPool.mockResolvedValue(capturingPool(calls, [[{ rows: 1 }]]));
+    const res = await DELETE(patchReq({ id: 'job-1' }));
+    expect(res.status).toBe(200);
+    const bc = caseCascade(calls);
+    expect(bc).toBeDefined();
+    expect(bc!.query).toContain("'CANCELLED'");
+    expect(bc!.query).toContain('source_detailing_job_id');
+    const md = dispatchCascade(calls);
+    expect(md).toBeDefined();
+    expect(md!.query).toContain("'CANCELLED'");
   });
 });
 

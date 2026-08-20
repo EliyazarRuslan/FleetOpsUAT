@@ -765,6 +765,34 @@ export async function PATCH(request: NextRequest) {
 
     await req.query(`UPDATE fc_detailing_jobs SET ${setClauses.join(', ')} WHERE id = @id`);
 
+    // Completing from the web closes the replicated breakdown case too —
+    // breakdown_cases is what the mobile Recoveries pool reads, so without
+    // this the job stays "Active" on mobile forever (the mirror of the
+    // auto-flow block in /api/mobile/breakdown-reports). Best-effort: the
+    // planner job is already completed either way.
+    if (String(fields.status ?? '').toUpperCase() === 'COMPLETED') {
+      try {
+        await pool.request()
+          .input('jid', sql.VarChar(100), id)
+          .query(`
+            UPDATE breakdown_cases
+            SET status = 'RESOLVED', resolved_at = GETDATE()
+            WHERE source_detailing_job_id = @jid
+              AND status NOT IN ('RESOLVED', 'CANCELLED');
+
+            UPDATE md
+            SET md.status = 'COMPLETED', md.completed_at = GETDATE(), md.updated_at = GETDATE()
+            FROM fc_mobile_dispatches md
+            JOIN breakdown_cases bc ON bc.id = md.case_id
+            WHERE md.case_type = 'BREAKDOWN'
+              AND bc.source_detailing_job_id = @jid
+              AND md.status IN ('DISPATCHED', 'ACK');
+          `);
+      } catch (caseErr) {
+        console.error('[detailing PATCH] breakdown-case completion cascade failed:', caseErr);
+      }
+    }
+
     // Reassignment reconciliation: CCRs whose pairs left this job lose their
     // open dispatch, unless pick-up-by / attended-by still names them (they
     // remain involved). Best-effort — a failure here must not fail the PATCH.
@@ -899,6 +927,30 @@ export async function DELETE(request: NextRequest) {
 
     if ((result.recordset[0]?.rows ?? 0) === 0) {
       return NextResponse.json({ success: false, error: 'Job not found or already cancelled' }, { status: 404 });
+    }
+
+    // Cancel the replicated breakdown case + its open dispatches too, or the
+    // job lingers in the mobile Recoveries "Active" pool (same cascade the
+    // mobile lead-action CANCEL performs in the other direction).
+    try {
+      await pool.request()
+        .input('jid', sql.VarChar(100), id)
+        .query(`
+          UPDATE breakdown_cases
+          SET status = 'CANCELLED', recovery_status = 'CANCELLED'
+          WHERE source_detailing_job_id = @jid
+            AND status NOT IN ('RESOLVED', 'CANCELLED');
+
+          UPDATE md
+          SET md.status = 'CANCELLED', md.cancelled_at = GETDATE(), md.updated_at = GETDATE()
+          FROM fc_mobile_dispatches md
+          JOIN breakdown_cases bc ON bc.id = md.case_id
+          WHERE md.case_type = 'BREAKDOWN'
+            AND bc.source_detailing_job_id = @jid
+            AND md.status IN ('DISPATCHED', 'ACK');
+        `);
+    } catch (caseErr) {
+      console.error('[detailing DELETE] breakdown-case cancel cascade failed:', caseErr);
     }
 
     logPatchAudit(
