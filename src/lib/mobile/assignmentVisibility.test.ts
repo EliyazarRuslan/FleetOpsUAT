@@ -32,6 +32,60 @@ describe('showsOnAssignmentsTab', () => {
     // CRSVC refs are regular detailing — the CRSR prefix must not match them.
     expect(showsOnAssignmentsTab(card({ timeSlot: '1130', detailNo: 'CRSVC00191' }))).toBe(true);
   });
+
+  it('shows a READY_RETURN recovery job when the caller holds the return visit', () => {
+    // Traffic pressed Ready to Return and assigned this CCR the "Returning of
+    // Vehicle" pair — the return leg is CCR work and belongs on the Jobs tab.
+    expect(
+      showsOnAssignmentsTab(
+        card({
+          timeSlot: 'BREAKDOWN',
+          detailNo: 'CRSR0000018',
+          status: 'READY_RETURN',
+          workshopPairs: [
+            pair({ scope: 'Repair engine', ccr: 'Kirk', completed: true }),
+            pair({ scope: 'Returning of Vehicle', mine: true }),
+          ],
+        } as Partial<AssignmentCard>),
+      ),
+    ).toBe(true);
+  });
+
+  it('hides a READY_RETURN recovery job whose return visit belongs to someone else', () => {
+    expect(
+      showsOnAssignmentsTab(
+        card({
+          timeSlot: 'BREAKDOWN',
+          status: 'READY_RETURN',
+          workshopPairs: [pair({ scope: 'Returning of Vehicle', ccr: 'Someone Else' })],
+        } as Partial<AssignmentCard>),
+      ),
+    ).toBe(false);
+  });
+
+  it('hides a READY_RETURN recovery job once the return visit is completed', () => {
+    expect(
+      showsOnAssignmentsTab(
+        card({
+          timeSlot: 'BREAKDOWN',
+          status: 'READY_RETURN',
+          workshopPairs: [pair({ scope: 'Returning of Vehicle', mine: true, completed: true })],
+        } as Partial<AssignmentCard>),
+      ),
+    ).toBe(false);
+  });
+
+  it('still hides a recovery job that is not READY_RETURN even with a mine return pair', () => {
+    expect(
+      showsOnAssignmentsTab(
+        card({
+          timeSlot: 'BREAKDOWN',
+          status: 'IN_PROGRESS',
+          workshopPairs: [pair({ scope: 'Returning of Vehicle', mine: true })],
+        } as Partial<AssignmentCard>),
+      ),
+    ).toBe(false);
+  });
 });
 
 const pair = (over: Partial<MobileWorkshopPair>): MobileWorkshopPair => ({

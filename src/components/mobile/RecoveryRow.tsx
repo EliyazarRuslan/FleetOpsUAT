@@ -43,7 +43,10 @@ interface RecoveryRowProps {
 export default function RecoveryRow({ recovery, onClick, onAccept, accepting, className }: RecoveryRowProps) {
   const title = recovery.vehiclePlate || recovery.vehicleNumber;
   const urgencyTone = resolveUrgencyTone(recovery);
-  const unclaimed = !recovery.assigneeName && recovery.status?.toUpperCase() !== 'RESOLVED';
+  const unclaimed =
+    !recovery.assigneeName &&
+    !recovery.atWorkshop &&
+    recovery.status?.toUpperCase() !== 'RESOLVED';
 
   return (
     <div
@@ -248,16 +251,19 @@ function RecoveryStepper({ current }: { current: string }) {
 
 // ── Urgency chip ──────────────────────────────────────────────────────────────
 
-type UrgencyTone = 'danger' | 'warning' | 'neutral' | 'success';
+type UrgencyTone = 'danger' | 'warning' | 'neutral' | 'success' | 'info';
 
 function resolveUrgencyTone(recovery: RecoveryDto): UrgencyTone {
   if (recovery.status?.toUpperCase() === 'RESOLVED') return 'success';
+  // SRT part done, vehicle at the workshop — resolved only once returned.
+  if (recovery.atWorkshop) return 'info';
   if (recovery.urgency?.toUpperCase() === 'URGENT') return 'danger';
   return 'warning'; // OPEN / anything else
 }
 
 function urgencyLabel(recovery: RecoveryDto): string {
   if (recovery.status?.toUpperCase() === 'RESOLVED') return 'Resolved';
+  if (recovery.atWorkshop) return 'Workshop';
   if (recovery.urgency?.toUpperCase() === 'URGENT') return 'URGENT';
   return 'Open';
 }
@@ -267,6 +273,7 @@ const URGENCY_TONE_CLASSES: Record<UrgencyTone, string> = {
   warning: 'bg-amber-100 text-amber-700',
   success: 'bg-emerald-100 text-emerald-700',
   neutral: 'bg-neutral-100 text-neutral-500',
+  info: 'bg-sky-100 text-sky-700',
 };
 
 function UrgencyChip({ recovery, tone }: { recovery: RecoveryDto; tone: UrgencyTone }) {

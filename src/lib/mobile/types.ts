@@ -198,6 +198,9 @@ export interface RecoveryDto {
   /** Replacement plate once the CCE assigns one — flips the pend-replacement
    *  banner to "Replacement issued". */
   replacementVehicle?: string | null;
+  /** SRT part is done but the case is not resolved — the vehicle sits at the
+   *  workshop. Lists under Completed with a "Workshop" chip. */
+  atWorkshop?: boolean;
 }
 
 export interface RecoveryPhoto {

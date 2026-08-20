@@ -243,7 +243,7 @@ export default function RecoveriesPage() {
               title={tab === 'completed' ? 'No completed recoveries' : 'No open recoveries'}
               description={
                 tab === 'completed'
-                  ? 'Resolved recoveries from the last 60 days appear here.'
+                  ? 'Recoveries you finished (at workshop or resolved) from the last 60 days appear here.'
                   : 'No open recoveries right now. Tap refresh to check again.'
               }
               action={

@@ -62,6 +62,10 @@ interface RecoveryDto {
   /** Replacement plate once the CCE assigns one — flips the pend-replacement
    *  banner to "Replacement issued". */
   replacementVehicle: string | null;
+  /** SRT part is done but the case is not resolved yet — the vehicle sits at
+   *  the workshop (source job COMPLETED / WORKSHOP / READY_RETURN). The card
+   *  lists under Completed with a "Workshop" chip instead of "Resolved". */
+  atWorkshop: boolean;
 }
 
 export async function GET(request: NextRequest) {
@@ -77,11 +81,16 @@ export async function GET(request: NextRequest) {
     // Shared pool — every CCR/SRT sees every open breakdown/accident case.
     // Ownership rides along: the latest active dispatch names the holder
     // (falling back to assigned_to), and `mine` marks the caller's own cases.
-    // ?completed=1 flips to the archive: RESOLVED cases from the last 60 days.
+    // ?completed=1 flips to the archive (last 60 days): RESOLVED cases plus
+    // open cases whose SRT part is done — the source job reached COMPLETED /
+    // WORKSHOP / READY_RETURN, so the vehicle waits at the workshop and the
+    // Active list must not keep showing the job as the SRT's work.
     const completedOnly = new URL(request.url).searchParams.get('completed') === '1';
+    const srtDone = `dj.status IN ('COMPLETED', 'WORKSHOP', 'READY_RETURN')`;
     const statusWhere = completedOnly
-      ? `bc.status = 'RESOLVED' AND bc.reported_at >= DATEADD(day, -60, GETDATE())`
-      : `bc.status NOT IN ('RESOLVED', 'CANCELLED')`;
+      ? `bc.reported_at >= DATEADD(day, -60, GETDATE())
+         AND (bc.status = 'RESOLVED' OR (bc.status NOT IN ('RESOLVED', 'CANCELLED') AND ${srtDone}))`
+      : `bc.status NOT IN ('RESOLVED', 'CANCELLED') AND (dj.status IS NULL OR NOT ${srtDone})`;
     await ensureHoldColumns();
     const pool = await getReadPool();
     const result = await pool
@@ -94,7 +103,7 @@ export async function GET(request: NextRequest) {
         bc.customer_name, bc.customer_phone, bc.recovery_status,
         bc.hold_status, bc.hold_reason,
         v.vehicle_number, v.model AS vehicle_model,
-        dj.detail_id, dj.id AS source_job_id,
+        dj.detail_id, dj.id AS source_job_id, dj.status AS source_job_status,
         dj.replacement_decision, dj.replacement_vehicle,
         holder.holder_name, holder.holder_mobile_user_id,
         assignedWeb.full_name AS assigned_web_name,
@@ -145,6 +154,9 @@ export async function GET(request: NextRequest) {
         String(r.replacement_decision ?? '').toUpperCase() === 'NEEDED' &&
         String(r.replacement_vehicle ?? '').trim() === '',
       replacementVehicle: String(r.replacement_vehicle ?? '').trim() || null,
+      atWorkshop:
+        r.status !== 'RESOLVED' &&
+        ['COMPLETED', 'WORKSHOP', 'READY_RETURN'].includes(String(r.source_job_status ?? '')),
       assigneeName: r.holder_name ?? r.assigned_web_name ?? null,
       // Mine via the dispatch row, or (dispatch-less legacy assignment) via
       // the assigned web user's email matching the caller's.
