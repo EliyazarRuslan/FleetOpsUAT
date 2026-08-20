@@ -56,6 +56,12 @@ interface RecoveryDto {
   holdStatus: string | null;
   /** Reason keyed in when the hold was placed. */
   holdReason: string | null;
+  /** CCE flagged the job as needing a replacement vehicle and none is
+   *  assigned yet — the SRT-facing "replacement required" indicator. */
+  replacementNeeded: boolean;
+  /** Replacement plate once the CCE assigns one — flips the pend-replacement
+   *  banner to "Replacement issued". */
+  replacementVehicle: string | null;
 }
 
 export async function GET(request: NextRequest) {
@@ -89,6 +95,7 @@ export async function GET(request: NextRequest) {
         bc.hold_status, bc.hold_reason,
         v.vehicle_number, v.model AS vehicle_model,
         dj.detail_id, dj.id AS source_job_id,
+        dj.replacement_decision, dj.replacement_vehicle,
         holder.holder_name, holder.holder_mobile_user_id,
         assignedWeb.full_name AS assigned_web_name,
         assignedWeb.email AS assigned_web_email
@@ -132,6 +139,12 @@ export async function GET(request: NextRequest) {
       recoveryStatus: r.recovery_status ?? null,
       holdStatus: r.hold_status ?? null,
       holdReason: r.hold_reason ?? null,
+      // NEEDED with no plate on the planner job = the CCE still owes the
+      // replacement; an assigned plate (or NONE / undecided) clears the flag.
+      replacementNeeded:
+        String(r.replacement_decision ?? '').toUpperCase() === 'NEEDED' &&
+        String(r.replacement_vehicle ?? '').trim() === '',
+      replacementVehicle: String(r.replacement_vehicle ?? '').trim() || null,
       assigneeName: r.holder_name ?? r.assigned_web_name ?? null,
       // Mine via the dispatch row, or (dispatch-less legacy assignment) via
       // the assigned web user's email matching the caller's.

@@ -192,6 +192,12 @@ export interface RecoveryDto {
   holdStatus?: string | null;
   /** Reason keyed in when the hold (or a cancel) was placed. */
   holdReason?: string | null;
+  /** CCE flagged the job as needing a replacement vehicle and none is
+   *  assigned yet — renders the "replacement required" indicator. */
+  replacementNeeded?: boolean;
+  /** Replacement plate once the CCE assigns one — flips the pend-replacement
+   *  banner to "Replacement issued". */
+  replacementVehicle?: string | null;
 }
 
 export interface RecoveryPhoto {

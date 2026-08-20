@@ -103,6 +103,12 @@ export default function LeadActionsSheet({
             />
           )}
           <DetailLine label="Reported" value={formatRelative(recovery.reportedAt)} />
+          {recovery.replacementNeeded && (
+            <DetailLine label="Replacement" value="Required — not assigned yet" />
+          )}
+          {recovery.replacementVehicle && (
+            <DetailLine label="Replacement" value={`Issued — ${recovery.replacementVehicle}`} />
+          )}
           {recovery.assigneeName && <DetailLine label="Held by" value={recovery.assigneeName} />}
           {recovery.holdStatus && (
             <DetailLine

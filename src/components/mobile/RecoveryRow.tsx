@@ -120,6 +120,13 @@ export default function RecoveryRow({ recovery, onClick, onAccept, accepting, cl
             TOW
           </span>
         )}
+        {/* Replacement required — the CCE flagged the job as needing a
+            replacement vehicle but hasn't assigned one yet. */}
+        {recovery.replacementNeeded && (
+          <span className="shrink-0 rounded bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-white">
+            REPL REQUIRED
+          </span>
+        )}
         {recovery.location && (
           <span className="flex min-w-0 items-center gap-1 truncate">
             <PinIcon className="size-3 shrink-0" aria-hidden />
@@ -130,17 +137,44 @@ export default function RecoveryRow({ recovery, onClick, onAccept, accepting, cl
       </div>
       </div>
 
-      {/* Week-lead hold banner — PENDED / PEND_REPLACEMENT with the reason. */}
-      {recovery.holdStatus && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5">
-          <span className="text-[10px] font-bold tracking-wide text-amber-800 uppercase">
-            {recovery.holdStatus === 'PEND_REPLACEMENT' ? 'Pending replacement' : 'Pended'}
-          </span>
-          {recovery.holdReason && (
-            <p className="mt-0.5 line-clamp-2 text-[11px] text-amber-700">{recovery.holdReason}</p>
-          )}
-        </div>
-      )}
+      {/* Week-lead hold banner — PENDED / PEND_REPLACEMENT with the reason.
+          Once the CCE assigns the replacement plate, the pend-replacement
+          wait flips to a light-blue "Replacement issued" state. */}
+      {recovery.holdStatus && (() => {
+        const issued =
+          recovery.holdStatus === 'PEND_REPLACEMENT' && Boolean(recovery.replacementVehicle);
+        return (
+          <div
+            className={cn(
+              'rounded-lg border px-2.5 py-1.5',
+              issued ? 'border-sky-200 bg-sky-50' : 'border-amber-200 bg-amber-50',
+            )}
+          >
+            <span
+              className={cn(
+                'text-[10px] font-bold tracking-wide uppercase',
+                issued ? 'text-sky-800' : 'text-amber-800',
+              )}
+            >
+              {issued
+                ? 'Replacement issued'
+                : recovery.holdStatus === 'PEND_REPLACEMENT'
+                  ? 'Pending replacement'
+                  : 'Pended'}
+            </span>
+            {issued ? (
+              <p className="mt-0.5 text-[11px] text-sky-700">
+                {recovery.replacementVehicle}
+                {recovery.holdReason ? ` — ${recovery.holdReason}` : ''}
+              </p>
+            ) : (
+              recovery.holdReason && (
+                <p className="mt-0.5 line-clamp-2 text-[11px] text-amber-700">{recovery.holdReason}</p>
+              )
+            )}
+          </div>
+        );
+      })()}
 
       {/* Ownership strip: unclaimed pool / mine + lifecycle / taken by other */}
       <div className="-mx-4 -mb-4 mt-1 flex items-center gap-2 border-t border-[var(--color-warm-border)] px-4 py-2">
