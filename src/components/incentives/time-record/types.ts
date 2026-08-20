@@ -64,6 +64,9 @@ export interface IncentiveRow {
 export interface MobileClaimAmounts {
   otTripAmount: number;
   detailingAmount: number;
+  dailyWdAmount: number;
+  saturdayAmount: number;
+  kpiAmount: number;
 }
 
 export interface Timesheet {

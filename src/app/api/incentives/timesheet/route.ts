@@ -7,6 +7,7 @@ import {
   listIncentiveRows,
   isValidMonth,
 } from '@/server/timesheet/timesheet';
+import { computeAutoIncentives } from '@/server/timesheet/autoIncentives';
 import type { Role } from '@/types/auth';
 
 const READ_ROLES: Role[] = ['super_admin', 'branch_manager', 'cce', 'finance'];
@@ -36,10 +37,14 @@ export async function GET(request: NextRequest) {
     if (!data) {
       return NextResponse.json({ success: false, error: 'Employee not found' }, { status: 404 });
     }
-    const [incentiveRows, mobileAmounts] = await Promise.all([
+    const [incentiveRows, mobileClaims] = await Promise.all([
       listIncentiveRows(data.employee.email, month),
       getMobileClaimAmounts(mobileUserId, data.employee.email, month),
     ]);
+    // Auto amounts derive from the timesheet's own day aggregates (Detailing
+    // ×$2, Daily WD, Saturday, KPI) so they always match the grid columns;
+    // only the OT-trip figure still comes from the mobile claim rows.
+    const mobileAmounts = computeAutoIncentives(data.days, mobileClaims.otTripAmount);
     return NextResponse.json({ success: true, data: { ...data, incentiveRows, mobileAmounts } });
   } catch (error) {
     if (error instanceof AuthError) {

@@ -44,8 +44,9 @@ const fmt = (n: number | null): string => (n == null ? '' : n.toFixed(2));
  * Works like the planner's Workshop & Job Scope pairs: the CCE picks the
  * incentive type, keys the amounts, adds/removes rows, saves the set.
  *
- * Amount $ (CCR) auto-suggests from the month's mobile claims for the two
- * mobile-fed types (OT Trip = major-job claims, Detailing $2 = details × $2);
+ * Amount $ (CCR) auto-suggests for the stock auto-fed types (OT Trip =
+ * major-job claims, Detailing $2 = details × $2, $10 Daily WD = weekdays
+ * worked, $20 Saturday = Saturdays worked, KPI $50 = 90+ jobs in the month);
  * a keyed value always wins over the suggestion.
  */
 export default function IncentiveTable({
@@ -115,11 +116,15 @@ export default function IncentiveTable({
   const setCell = (i: number, key: keyof DraftRow, value: string) =>
     setDraft((prev) => prev.map((r, idx) => (idx === i ? { ...r, [key]: value } : r)));
 
-  /** Mobile-derived CCR suggestion for the stock mobile-fed types. */
+  /** Auto-calculated CCR suggestion for the stock auto-fed types — derived
+   *  server-side from the month's reports (see autoIncentives.ts). */
   const autoCcr = (type: string): number | null => {
     const t = type.toLowerCase();
     if (t.includes('ot trip')) return mobileAmounts.otTripAmount || null;
     if (t.includes('detailing')) return mobileAmounts.detailingAmount || null;
+    if (t.includes('daily wd')) return mobileAmounts.dailyWdAmount || null;
+    if (t.includes('saturday')) return mobileAmounts.saturdayAmount || null;
+    if (t.includes('kpi')) return mobileAmounts.kpiAmount || null;
     return null;
   };
 
@@ -173,8 +178,8 @@ export default function IncentiveTable({
                   <td className={`${cellCls} font-medium text-charcoal`}>{r.incentiveType}</td>
                   <td className={`${cellCls} text-right tabular-nums`}>
                     {suggested && (
-                      <span className="mr-1 rounded bg-[var(--color-primary)]/15 px-1 py-px text-[9px] font-bold text-[var(--color-primary-dark,#b47500)]" title="From mobile claims">
-                        MOBILE
+                      <span className="mr-1 rounded bg-[var(--color-primary)]/15 px-1 py-px text-[9px] font-bold text-[var(--color-primary-dark,#b47500)]" title="Auto-calculated from the month's reports">
+                        AUTO
                       </span>
                     )}
                     {fmt(ccr)}
