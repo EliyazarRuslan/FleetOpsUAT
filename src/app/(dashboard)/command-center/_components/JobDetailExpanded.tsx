@@ -28,6 +28,7 @@ function fmtFailedAt(iso: string | undefined): string {
   });
 }
 import WorkshopScopeEditor from './WorkshopScopeEditor';
+import ClaimAllowanceCard from './ClaimAllowanceCard';
 import JobAttachments from './JobAttachments';
 import JobJourneyTimeline from './JobJourneyTimeline';
 import JobHistoryModal from './JobHistoryModal';
@@ -405,6 +406,10 @@ export default function JobDetailExpanded({
           </div>
         )}
       </div>
+
+      {/* Claim / Allowance — read-only mirror of the mobile form's claim
+          section, so Finance can review the claimed amounts on the job. */}
+      <ClaimAllowanceCard jobId={j.id} />
 
       {/* Job Journey — full movement history: created,
           carried-forward hops, reschedules, return. */}
