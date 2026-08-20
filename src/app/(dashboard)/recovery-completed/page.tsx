@@ -7,6 +7,9 @@ import Input from '@/components/ui/Input';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
+import ScopeProgress from '@/components/command-center/ScopeProgress';
+import JobJourneyTimeline from '@/app/(dashboard)/command-center/_components/JobJourneyTimeline';
+import ClaimAllowanceCard from '@/app/(dashboard)/command-center/_components/ClaimAllowanceCard';
 import { toast } from '@/components/ui/Toast';
 import { activateOnKey } from '@/lib/a11y';
 
@@ -27,6 +30,7 @@ interface CompletedRecovery {
   remarks: string | null;
   replacement_vehicle: string | null;
   replacement_vehicle_model: string | null;
+  workshop_scopes: string | null;
   job_date: string | null;
   completed_at: string | null;
   case_summary: string | null;
@@ -286,6 +290,35 @@ function ExpandedDetail({
         <Field label="Incident" value={r.case_summary} />
         <Field label="Remarks" value={r.remarks} />
       </div>
+
+      {/* Same detail sections the Command Center's expanded job shows — the
+          SRT handoff trail, the movement history and the filed claims stay
+          reviewable after the job leaves the board. */}
+      <div className="rounded-lg border border-neutral-200 bg-white overflow-hidden">
+        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
+          <h4 className="text-xs font-semibold text-charcoal">
+            CCR/SRT Progress
+            {r.detail_id && (
+              <span className="ml-2 font-mono text-[11px] font-semibold tracking-wider text-neutral-500">· {r.detail_id}</span>
+            )}
+          </h4>
+        </div>
+        <div className="px-4 py-3">
+          <ScopeProgress jobId={r.id} workshopScopes={r.workshop_scopes} />
+        </div>
+      </div>
+
+      <ClaimAllowanceCard jobId={r.id} className="bg-white" />
+
+      <div className="rounded-lg border border-neutral-200 bg-white overflow-hidden">
+        <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
+          <h4 className="text-xs font-semibold text-charcoal">Job Journey</h4>
+        </div>
+        <div className="px-4 py-3">
+          <JobJourneyTimeline jobId={r.id} />
+        </div>
+      </div>
+
       <div className="flex justify-end">
         <Button size="sm" variant="secondary" onClick={onReopen} disabled={reopening}>
           {reopening ? 'Reopening…' : 'Reopen Job'}

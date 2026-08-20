@@ -56,7 +56,14 @@ function ClaimCell({ label, children }: { label: string; children: React.ReactNo
  * job without leaving the Command Center. Approval stays in Incentives →
  * Runner Claims; this card only reports.
  */
-export default function ClaimAllowanceCard({ jobId }: { jobId: string }) {
+export default function ClaimAllowanceCard({
+  jobId,
+  className = 'mt-4',
+}: {
+  jobId: string;
+  /** Outer spacing — defaults to the Command Center card stack's mt-4. */
+  className?: string;
+}) {
   // Collapsed by default, same as CCR/SRT Progress; the query only fires
   // once the CCE actually opens the section.
   const [collapsed, setCollapsed] = useState(true);
@@ -74,7 +81,7 @@ export default function ClaimAllowanceCard({ jobId }: { jobId: string }) {
   const subs = data?.data ?? [];
 
   return (
-    <div className="mt-4 rounded-lg border border-neutral-200 overflow-hidden">
+    <div className={`${className} rounded-lg border border-neutral-200 overflow-hidden`.trim()}>
       <div className={`bg-neutral-50 px-4 py-2 flex items-center justify-between gap-2 ${collapsed ? '' : 'border-b border-neutral-200'}`}>
         <button
           type="button"

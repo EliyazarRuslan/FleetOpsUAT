@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
         SELECT j.id, j.detail_id, j.vehicle_number, j.vehicle_model, j.company,
           j.username, j.contact_number, j.address, j.job_pic, j.completed_by,
           j.attended_by, j.job_scope, j.send_to_workshop, j.remarks,
-          j.replacement_vehicle, j.replacement_vehicle_model,
+          j.replacement_vehicle, j.replacement_vehicle_model, j.workshop_scopes,
           CONVERT(varchar(10), j.job_date, 23) AS job_date,
           j.updated_at AS completed_at,
           bc.summary AS case_summary, bc.location AS case_location,
