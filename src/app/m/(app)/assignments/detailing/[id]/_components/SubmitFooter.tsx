@@ -38,6 +38,10 @@ interface SubmitFooterProps {
   /** When set, Start Job is disabled with this reason (e.g. the CCE hasn't
    *  decided Replacement Yes/No yet). */
   startBlockedReason?: string | null;
+  /** Auto-start is suppressed for this caller (No. 1 SRT reviewing a recovery
+   *  job) — show the manual Start Job button instead of the "Starting…"
+   *  in-flight state that assumes the page is starting itself. */
+  manualStart?: boolean;
   /** Collected — the CCR physically collected the vehicle for this visit.
    *  Hidden for legacy jobs without workshop pairs. */
   showCollected: boolean;
@@ -213,6 +217,7 @@ export default function SubmitFooter({
   starting,
   onStart,
   startBlockedReason,
+  manualStart,
   showCollected,
   collecting,
   collected,
@@ -275,10 +280,11 @@ export default function SubmitFooter({
         <output className="chip-success flex min-h-[48px] w-full items-center justify-center rounded-lg px-3 py-2 text-center text-sm font-medium">
           Your job scope is completed — this form is read-only.
         </output>
-      ) : notStarted && !submitError && !startBlockedReason ? (
+      ) : notStarted && !submitError && !startBlockedReason && !manualStart ? (
         // The job starts itself when the page opens; show the in-flight state
         // instead of a Start button. If auto-start fails (or the replacement
-        // decision blocks it), the manual Start branch below takes over.
+        // decision blocks it), the manual Start branch below takes over —
+        // as does manualStart (No. 1 SRT), whose open never starts the job.
         <Button type="button" size="lg" loading disabled className="w-full">
           Starting…
         </Button>

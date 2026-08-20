@@ -1417,6 +1417,10 @@ export default function DetailingFormPage() {
             ? 'Waiting for the CCE to decide Replacement Yes/No'
             : null
         }
+        // The week lead's open never auto-starts (review must stay passive),
+        // so the footer offers the manual Start Job button instead of the
+        // perpetual "Starting…" in-flight state.
+        manualStart={leadCheckPending || suppressAutoStart}
       />
     </div>
   );
