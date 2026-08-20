@@ -431,6 +431,15 @@ export default function DetailingFormPage() {
         // are fleet-sourced read-only fields — excluded from hydrateDraft so
         // the fleet master always wins.)
         ...draftPatch,
+        // The planner's replacement assignment is authoritative: a draft saved
+        // BEFORE the CCE assigned the plate carries '' and would blank it out.
+        // When the job has a plate, it wins; the draft only fills a blank job.
+        ...(card.replacementVehicle
+          ? {
+              replacementVehicle: card.replacementVehicle,
+              replacementVehicleModel: card.replacementVehicleModel ?? '',
+            }
+          : {}),
         // Detail No. is the CRSVC running number from the dispatch/job ref.
         // Keep it stable even if an older draft had a blank manual value.
         detailNo,
