@@ -83,11 +83,22 @@ export function deriveDetailingLock(
     };
   }
 
-  // Filing the report IS this CCR's completion, whatever the job's own status
-  // says (a multi-CCR job stays open for the others). Checked before the
-  // READY_RETURN carve-out below so the collect-back leg closes for them the
-  // moment their report lands.
-  if (row.callerFiledReport) {
+  const name = (caller.fullName ?? '').trim().toLowerCase();
+  const email = (caller.email ?? '').trim().toLowerCase();
+  const mine = normalizeWorkshopScopes(row.workshopScopes).filter((p) =>
+    pairIsMine(p, name, email),
+  );
+  const mineOutstanding = mine.filter(
+    (p) => p.completed !== true && p.unsuccessful !== true,
+  );
+
+  // Filing the report closes the visit it was filed for — but the same
+  // CCR/SRT can be handed ANOTHER visit on the job afterwards (a later-added
+  // scope, or the Ready-To-Return collect-back leg), and that visit must stay
+  // writable. Only when no visit of theirs remains open does the filed
+  // report seal the form (legacy jobs without pairs have no visits, so a
+  // filed report always seals those).
+  if (row.callerFiledReport && mineOutstanding.length === 0) {
     return {
       locked: true,
       reason:
@@ -100,12 +111,6 @@ export function deriveDetailingLock(
   // Job on mobile). Their earlier visits already being completed must not lock
   // them out of that, so only the checks above close a job in this state.
   if (status === 'READY_RETURN') return { locked: false };
-
-  const name = (caller.fullName ?? '').trim().toLowerCase();
-  const email = (caller.email ?? '').trim().toLowerCase();
-  const mine = normalizeWorkshopScopes(row.workshopScopes).filter((p) =>
-    pairIsMine(p, name, email),
-  );
   // Same rule the assignment card uses for `assignedScopeCompleted`: every
   // visit assigned to this CCR is done. An unsuccessful visit is not done, so
   // it leaves the form open (the CCR still has to return the vehicle).

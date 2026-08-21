@@ -155,6 +155,55 @@ describe('deriveDetailingLock', () => {
     expect(lock.locked).toBe(true);
   });
 
+  it('stays writable after a filed report when the caller holds a NEW open visit', () => {
+    // Multi-visit flow: the SRT filed the recovery report, then the CCE hands
+    // them a later-added scope (or the collect-back leg) — that visit must
+    // not be sealed by the earlier report.
+    const lock = deriveDetailingLock(
+      row({
+        status: 'IN_PROGRESS',
+        callerFiledReport: true,
+        workshopScopes: scopes(
+          { ccrEmail: CALLER.email, completed: true },
+          { ccrEmail: CALLER.email, scope: 'City Auto', completed: false },
+        ),
+      }),
+      CALLER,
+    );
+    expect(lock).toEqual({ locked: false });
+  });
+
+  it('keeps the collect-back leg open for the report-filer holding the return visit', () => {
+    const lock = deriveDetailingLock(
+      row({
+        status: 'READY_RETURN',
+        callerFiledReport: true,
+        workshopScopes: scopes(
+          { ccrEmail: CALLER.email, completed: true },
+          { ccrEmail: CALLER.email, scope: 'Returning of Vehicle', completed: false },
+        ),
+      }),
+      CALLER,
+    );
+    expect(lock).toEqual({ locked: false });
+  });
+
+  it('seals the form again once the post-report visit completes', () => {
+    const lock = deriveDetailingLock(
+      row({
+        status: 'IN_PROGRESS',
+        callerFiledReport: true,
+        workshopScopes: scopes(
+          { ccrEmail: CALLER.email, completed: true },
+          { ccrEmail: CALLER.email, scope: 'City Auto', completed: true },
+        ),
+      }),
+      CALLER,
+    );
+    expect(lock.locked).toBe(true);
+    expect(lock.locked && lock.reason).toContain('already submitted your report');
+  });
+
   it('lets an approved reopen back in even though the report was filed', () => {
     const lock = deriveDetailingLock(
       row({
