@@ -12,6 +12,7 @@
     "build": "next build",
     "start": "next start -p 4010",
     "start:https": "node scripts/start-https.js",
+    "start:https:detached": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-uat-detached.ps1",
     "start:http": "node scripts/start-http.js",
     "start:iis": "node scripts/start-iis-backend.js",
     "lint": "eslint",
