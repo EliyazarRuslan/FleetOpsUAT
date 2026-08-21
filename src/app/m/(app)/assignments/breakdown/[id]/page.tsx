@@ -182,7 +182,11 @@ export default function BreakdownFormPage({
         // the queued report POST lands — closing the offline unlinking gap.
         if (photos.length > 0) {
           const token = getMobileToken();
-          await uploadOrQueuePhotos(photos, token ?? '', { clientReportId });
+          const plate = state.vehicleNumber.trim().toUpperCase();
+          await uploadOrQueuePhotos(photos, token ?? '', {
+            clientReportId,
+            ...(plate ? { vehicleNumber: plate } : {}),
+          });
         }
         return {
           id: clientReportId,
@@ -198,7 +202,15 @@ export default function BreakdownFormPage({
       // a mid-flight drop queues the photo instead of losing it.
       if (photos.length > 0) {
         const token = getMobileToken();
-        if (token) await uploadBreakdownPhotos(photos, report.id, token);
+        if (token) {
+          const plate = state.vehicleNumber.trim().toUpperCase();
+          await uploadBreakdownPhotos(
+            photos,
+            report.id,
+            token,
+            plate ? { vehicleNumber: plate } : undefined,
+          );
+        }
       }
       return report;
     },

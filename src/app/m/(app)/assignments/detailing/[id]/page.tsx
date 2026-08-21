@@ -120,18 +120,20 @@ function hydrateDraft(draft: Record<string, unknown> | null | undefined): Partia
 }
 
 /**
- * Upload detailing photos without a report id — POST multipart to
- * /api/mobile/photos with only the `photo` field, collect public URLs.
- *
- * Offline-tolerant: when offline (or on a mid-flight network error) photos are
- * queued and replayed on reconnect instead of being lost — see
- * {@link uploadOrQueuePhotos}. Returns only the URLs uploaded online this call.
+ * Upload detailing/recovery photos. Sends the job plate so SharePoint stores
+ * them under FleetOps/{plate}/mobile-photos/ (not _unlinked).
  */
 async function uploadDetailingPhotos(
   photos: PickedPhoto[],
   token: string,
+  vehicleNumber: string,
+  jobId: string,
 ): Promise<string[]> {
-  return uploadOrQueuePhotos(photos, token);
+  const fields: Record<string, string> = {};
+  const plate = vehicleNumber.trim().toUpperCase();
+  if (plate) fields.vehicleNumber = plate;
+  if (jobId.trim()) fields.jobId = jobId.trim();
+  return uploadOrQueuePhotos(photos, token, fields);
 }
 
 // ── Form state ───────────────────────────────────────────────────────────────
@@ -626,7 +628,7 @@ export default function DetailingFormPage() {
     const uploaded = await Promise.all(
       CHECKLIST_CATEGORIES.map(async (cat) => {
         if (checklist[cat].length === 0) return [cat, [] as string[]] as const;
-        return [cat, await uploadDetailingPhotos(checklist[cat], token)] as const;
+        return [cat, await uploadDetailingPhotos(checklist[cat], token, form.vehicleNumber, assignmentId)] as const;
       }),
     );
     for (const [cat, urls] of uploaded) {
@@ -663,7 +665,7 @@ export default function DetailingFormPage() {
       form.expenses.map(async (row, i) => {
         const picked = expensePhotos[i] ?? [];
         if (picked.length === 0) return row;
-        const urls = await uploadDetailingPhotos(picked, token);
+        const urls = await uploadDetailingPhotos(picked, token, form.vehicleNumber, assignmentId);
         return urls.length > 0
           ? { ...row, photoUrls: [...new Set([...row.photoUrls, ...urls])] }
           : row;
@@ -768,7 +770,7 @@ export default function DetailingFormPage() {
       const token = getMobileToken();
       let photoUrls: string[] = [];
       if (photos.length > 0 && token) {
-        photoUrls = await uploadDetailingPhotos(photos, token);
+        photoUrls = await uploadDetailingPhotos(photos, token, form.vehicleNumber, assignmentId);
       }
       const res = await mobileApi.post<{ delivered: boolean; visitCompleted?: boolean }>(
         `/api/mobile/assignments/${assignmentId}/delivered`,
@@ -946,7 +948,7 @@ export default function DetailingFormPage() {
       const token = getMobileToken();
       let photoUrls: string[] = [];
       if (photos.length > 0 && token) {
-        photoUrls = await uploadDetailingPhotos(photos, token);
+        photoUrls = await uploadDetailingPhotos(photos, token, form.vehicleNumber, assignmentId);
       }
       const checklistUploaded = token ? await uploadChecklistPhotos(token) : {};
       const hasChecklist = Object.keys(checklistUploaded).length > 0;
@@ -1001,7 +1003,7 @@ export default function DetailingFormPage() {
       // Upload any pending photos so a mid-job save persists them too.
       let photoUrls: string[] = [];
       if (photos.length > 0 && token) {
-        photoUrls = await uploadDetailingPhotos(photos, token);
+        photoUrls = await uploadDetailingPhotos(photos, token, form.vehicleNumber, assignmentId);
       }
       const checklistUploaded = token ? await uploadChecklistPhotos(token) : {};
       const hasChecklist = Object.keys(checklistUploaded).length > 0;
@@ -1138,7 +1140,7 @@ export default function DetailingFormPage() {
       // Upload photos before posting the report.
       let photoUrls: string[] = [];
       if (photos.length > 0 && token) {
-        photoUrls = await uploadDetailingPhotos(photos, token);
+        photoUrls = await uploadDetailingPhotos(photos, token, form.vehicleNumber, assignmentId);
       }
       const checklistUploaded = token ? await uploadChecklistPhotos(token) : {};
       const hasChecklist = Object.keys(checklistUploaded).length > 0;

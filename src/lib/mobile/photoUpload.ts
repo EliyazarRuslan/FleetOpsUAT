@@ -103,6 +103,7 @@ export async function uploadBreakdownPhotos(
   photos: PickedPhoto[],
   reportId: string,
   token: string,
+  extra?: Record<string, string>,
 ): Promise<string[]> {
-  return uploadOrQueuePhotos(photos, token, { reportId });
+  return uploadOrQueuePhotos(photos, token, { reportId, ...extra });
 }

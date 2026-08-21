@@ -40,6 +40,14 @@ export function sanitizeCategory(category: string): string {
   return cleaned || 'misc';
 }
 
+/** SharePoint folder under the document library root. Creates on upload. */
+export function sharePointFolderSegments(
+  vehicleNumber: string | null | undefined,
+  category: string,
+): string[] {
+  return [sharePointRootFolder(), sanitizeVehicleFolder(vehicleNumber), sanitizeCategory(category)];
+}
+
 function uploadsRoot(): string {
   if (process.env.UPLOADS_ROOT) return path.resolve(process.env.UPLOADS_ROOT);
   return path.join(process.cwd(), 'public', 'uploads');
@@ -94,23 +102,10 @@ export async function putUpload(args: PutUploadArgs): Promise<PutUploadResult> {
   const appUrl = normalizeAppUrl(args.appUrl ?? `/uploads/${relativeKey}`);
 
   if (isSharePointEnabled()) {
-    const folderSegments = [
-      sharePointRootFolder(),
-      vehicleFolder,
-      category,
-    ];
-    // Prefer the leaf folder from relativeKey when it nests deeper
-    // (e.g. claim-photos/<claimId>/file → category claim-photos, subfolder claimId).
-    const relParts = relativeKey.split('/').filter(Boolean);
-    // Drop filename; keep intermediate segments after category when present.
-    const withoutFile = relParts.slice(0, -1);
-    const spFolder =
-      withoutFile.length > 0
-        ? [sharePointRootFolder(), vehicleFolder, ...withoutFile]
-        : folderSegments;
-
+    // Always FleetOps/{plate|_unlinked}/{category}/ — relativeKey is the
+    // app URL only (it still uses breakdown-photos/unlinked/ for allowlists).
     const uploaded = await uploadFile(
-      spFolder,
+      sharePointFolderSegments(args.vehicleNumber, category),
       path.basename(relativeKey) || filename,
       args.buffer,
       args.mimeType,
@@ -236,7 +231,7 @@ export async function putStorageFile(args: {
 
   if (isSharePointEnabled()) {
     const uploaded = await uploadFile(
-      [sharePointRootFolder(), vehicleFolder, category],
+      sharePointFolderSegments(args.vehicleNumber, category),
       filename,
       args.buffer,
       args.mimeType,

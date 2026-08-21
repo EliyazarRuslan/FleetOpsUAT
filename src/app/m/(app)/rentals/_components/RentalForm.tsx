@@ -53,11 +53,17 @@ const EMPTY_CHECKLIST: ChecklistState = {
 
 // ── Photo upload (no report id — generic /uploads/ endpoint) ───────────────────
 
-async function uploadRentalPhotos(photos: PickedPhoto[], token: string): Promise<string[]> {
+async function uploadRentalPhotos(
+  photos: PickedPhoto[],
+  token: string,
+  vehicleNumber: string,
+): Promise<string[]> {
   const results = await Promise.all(
     photos.map(async (p) => {
       const form = new FormData();
       form.append('photo', p.file);
+      const plate = vehicleNumber.trim().toUpperCase();
+      if (plate) form.append('vehicleNumber', plate);
       const res = await fetch('/api/mobile/photos', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
@@ -138,7 +144,7 @@ export default function RentalForm({ mode }: RentalFormProps) {
       const token = getMobileToken();
       let photoUrls: string[] = [];
       if (photos.length > 0 && token) {
-        photoUrls = await uploadRentalPhotos(photos, token);
+        photoUrls = await uploadRentalPhotos(photos, token, vehicleNumber);
       }
 
       const parsedMileage = mileage.trim() ? parseInt(mileage, 10) : undefined;

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
-import { getPool, sql } from '@/lib/db';
+import { getPool, getReadPool, sql } from '@/lib/db';
 import { attachClaimPhotos } from '@/server/customerClaims';
 import { putUpload } from '@/server/sharepoint/store';
 
@@ -18,8 +18,11 @@ import { putUpload } from '@/server/sharepoint/store';
  *     report id exists: if the report already landed we attach immediately;
  *     otherwise we store the photo tagged with this id (unattached) so the
  *     report-create reconcile can link it once the report lands.
- *   - `vehicleNumber`  (optional) plate for SharePoint folder; otherwise
- *     `_unlinked` (or resolved from a linked report when available).
+ *   - `vehicleNumber`  (optional) plate for SharePoint folder
+ *     `FleetOps/{plate}/…`. When omitted, resolved from `jobId` (detailing
+ *     job) or a linked report; otherwise `_unlinked`.
+ *   - `jobId`          (optional) fc_detailing_jobs.id — used to look up
+ *     the plate when `vehicleNumber` is not sent.
  *
  * Returns { success, data: "<publicUrl>" } — the worker stores `data` as the
  * remote photo reference. Bytes go to SharePoint when SHAREPOINT_ENABLED=true.
@@ -45,6 +48,18 @@ function extensionFor(mime: string): string {
     case 'image/heif': return 'heif';
     default: return 'jpg';
   }
+}
+
+async function plateFromDetailingJob(jobId: string): Promise<string | null> {
+  const pool = await getReadPool();
+  const vr = await pool
+    .request()
+    .input('id', sql.NVarChar(100), jobId)
+    .query<{ vehicle_number: string | null }>(
+      `SELECT TOP 1 vehicle_number FROM fc_detailing_jobs WHERE id = @id`,
+    );
+  const plate = vr.recordset[0]?.vehicle_number?.trim();
+  return plate ? plate.toUpperCase() : null;
 }
 
 export async function POST(request: NextRequest) {
@@ -81,6 +96,11 @@ export async function POST(request: NextRequest) {
     const vehicleRaw = form.get('vehicleNumber');
     const vehicleFromForm =
       typeof vehicleRaw === 'string' && vehicleRaw.trim() ? vehicleRaw.trim().toUpperCase() : null;
+    const jobIdRaw = form.get('jobId');
+    const jobId =
+      typeof jobIdRaw === 'string' && jobIdRaw.trim() && isSafeId(jobIdRaw.trim())
+        ? jobIdRaw.trim()
+        : null;
 
     const claimIdRaw = form.get('claimId');
     const claimId =
@@ -101,6 +121,15 @@ export async function POST(request: NextRequest) {
     const buffer = Buffer.from(await file.arrayBuffer());
     const ext = extensionFor(mime);
 
+    let vehicleNumber = vehicleFromForm;
+    if (!vehicleNumber && jobId) {
+      try {
+        vehicleNumber = await plateFromDetailingJob(jobId);
+      } catch (err) {
+        console.error('[mobile-photos] job plate lookup failed:', err);
+      }
+    }
+
     if (claimId || clientClaimId) {
       const folder = claimId ?? 'unlinked';
       const filename = `${randomUUID()}.${ext}`;
@@ -109,7 +138,7 @@ export async function POST(request: NextRequest) {
         buffer,
         mimeType: mime,
         category: 'claim-photos',
-        vehicleNumber: vehicleFromForm,
+        vehicleNumber,
         extension: ext,
         relativeKey,
       });
@@ -148,7 +177,6 @@ export async function POST(request: NextRequest) {
     }
 
     let linkedReportId: string | null = null;
-    let vehicleNumber = vehicleFromForm;
     if (reportId) {
       const report = await db.breakdownReport.findUnique({
         where: { id: reportId },
