@@ -12,7 +12,7 @@ import { TRAFFIC_VIEW_ROLES } from '../access';
  *   - Traffic camera snapshots
  *
  * The AccountKey stays server-side. Responses are cached in-process for
- * 60s (incidents/cameras) and 120s (speed bands — ~12 paginated calls).
+ * 60s (incidents/cameras) and 120s (speed bands — paginated v4 calls).
  */
 
 const BASE = 'https://datamall2.mytransport.sg/ltaodataservice';
@@ -106,7 +106,7 @@ async function fetchSpeedBands(): Promise<SpeedBand[]> {
   // Paginated 500/page; hard stop at 30 pages (~15k links) as a safety net.
   for (let skip = 0; skip < 15_000; skip += 500) {
     const json = await lta<LtaList<Record<string, unknown>>>(
-      `/v3/TrafficSpeedBands?$skip=${skip}`,
+      `/v4/TrafficSpeedBands?$skip=${skip}`,
     );
     const page = json.value ?? [];
     for (const v of page) {
@@ -135,11 +135,23 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: true, data: cache.payload });
     }
 
-    const [incidents, cameras, speedBands] = await Promise.all([
+    // Fetch independently so one LTA outage doesn't blank the whole map.
+    const settled = await Promise.allSettled([
       fetchIncidents(),
       fetchCameras(),
       fetchSpeedBands(),
     ]);
+    const incidents = settled[0].status === 'fulfilled' ? settled[0].value : [];
+    const cameras = settled[1].status === 'fulfilled' ? settled[1].value : [];
+    const speedBands = settled[2].status === 'fulfilled' ? settled[2].value : [];
+    for (const r of settled) {
+      if (r.status === 'rejected') {
+        console.error('[traffic live-map] partial feed failure:', r.reason);
+      }
+    }
+    if (settled.every((r) => r.status === 'rejected')) {
+      throw new Error('All LTA live-map feeds failed');
+    }
 
     const payload: LivePayload = {
       incidents,
