@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { AuthError, getUserFromRequest } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { CHAT_TOOLS, runChatTool } from '@/server/chatTools';
+import { configuredChatProvider, runAssistantChat } from '@/server/chatLlm';
 
 const messageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -62,8 +61,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) {
+    if (!configuredChatProvider()) {
       return NextResponse.json(
         { success: false, error: 'Chat service not configured' },
         { status: 503 },
@@ -79,65 +77,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const client = new Anthropic({ apiKey });
-    const system = buildSystemPrompt();
-
-    // Agentic tool loop: let the model call read-only data tools until it
-    // produces a final text answer (bounded, so a confused model can't spin).
-    const MAX_TOOL_ROUNDS = 8;
-    const convo: Anthropic.MessageParam[] = parsed.data.messages.map((m) => ({
-      role: m.role,
-      content: m.content,
-    }));
-
-    let response = await client.messages.create({
-      model: 'claude-sonnet-5',
-      max_tokens: 1024,
-      system,
-      tools: CHAT_TOOLS,
-      messages: convo,
+    const { reply, usage } = await runAssistantChat({
+      system: buildSystemPrompt(),
+      messages: parsed.data.messages,
     });
-    let totalIn = response.usage.input_tokens;
-    let totalOut = response.usage.output_tokens;
-
-    for (let round = 0; response.stop_reason === 'tool_use' && round < MAX_TOOL_ROUNDS; round++) {
-      const toolUses = response.content.filter(
-        (b): b is Anthropic.ToolUseBlock => b.type === 'tool_use',
-      );
-      const results = await Promise.all(
-        toolUses.map(async (tu) => ({
-          type: 'tool_result' as const,
-          tool_use_id: tu.id,
-          content: await runChatTool(tu.name, (tu.input ?? {}) as Record<string, unknown>),
-        })),
-      );
-      convo.push({ role: 'assistant', content: response.content });
-      convo.push({ role: 'user', content: results });
-
-      response = await client.messages.create({
-        model: 'claude-sonnet-5',
-        max_tokens: 1024,
-        system,
-        tools: CHAT_TOOLS,
-        messages: convo,
-      });
-      totalIn += response.usage.input_tokens;
-      totalOut += response.usage.output_tokens;
-    }
-
-    const text = response.content
-      .reduce<string[]>((acc, block) => {
-        if (block.type === 'text') acc.push(block.text);
-        return acc;
-      }, [])
-      .join('\n');
 
     return NextResponse.json({
       success: true,
-      data: {
-        reply: text || 'Could not produce an answer — try rephrasing.',
-        usage: { input_tokens: totalIn, output_tokens: totalOut },
-      },
+      data: { reply, usage },
     });
   } catch (error) {
     if (error instanceof AuthError) {

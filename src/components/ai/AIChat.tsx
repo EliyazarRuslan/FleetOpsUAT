@@ -116,7 +116,7 @@ export default function AIChat() {
       }
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
-        setMessages(prev => [...prev, { id: makeMessageId(), role: 'assistant', content: 'Sorry, AI service is currently unavailable. Please check your OpenAI API key.' }]);
+        setMessages(prev => [...prev, { id: makeMessageId(), role: 'assistant', content: 'Sorry, the AI assistant is currently unavailable. Try again in a moment.' }]);
       }
     } finally {
       setStreaming(false);

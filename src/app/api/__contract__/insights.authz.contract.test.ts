@@ -85,12 +85,17 @@ vi.mock('@/server/utilization', () => ({ buildUtilizationReport: vi.fn(async () 
 vi.mock('@/lib/fleet-stats', () => ({ fetchGbcrFleetSummary: vi.fn(async () => ({})) }));
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: vi.fn(async () => ({ allowed: true, resetIn: 0 })) }));
 vi.mock('@/server/chatTools', () => ({ CHAT_TOOLS: [], runChatTool: vi.fn(async () => ({})) }));
-// The authenticated pass-case would otherwise reach the real Anthropic client
-// (and time out when ANTHROPIC_API_KEY is present in the local env).
-vi.mock('@anthropic-ai/sdk', () => ({
-  default: class AnthropicMock {
-    messages = { create: vi.fn(async () => ({ content: [], stop_reason: 'end_turn' })) };
-  },
+// Authenticated pass-cases would otherwise call the live LLM (Anthropic or
+// OpenAI fallback) and time out / spend tokens when a key is in local env.
+vi.mock('@/server/chatLlm', () => ({
+  configuredChatProvider: vi.fn(() => 'openai'),
+  runAssistantChat: vi.fn(async () => ({
+    reply: 'ok',
+    usage: { input_tokens: 1, output_tokens: 1 },
+  })),
+  streamInsightDeltas: vi.fn(async function* () {
+    yield 'ok';
+  }),
 }));
 vi.mock('xlsx', () => ({
   utils: {

@@ -192,7 +192,7 @@ export default function ChatBubble() {
                 </div>
                 <p className="text-sm font-medium text-charcoal">Ask me anything</p>
                 <p className="text-xs text-neutral-500 max-w-[240px]">
-                  General fleet operations, dispatch workflows, how to use the app. I don&apos;t see live data.
+                  Live jobs, breakdowns, plates, and how to use the app.
                 </p>
               </div>
             )}

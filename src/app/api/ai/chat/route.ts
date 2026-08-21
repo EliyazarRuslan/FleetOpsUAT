@@ -7,16 +7,7 @@ import { requireModuleAction } from '@/server/accessControl';
 import { checkRateLimit } from '@/lib/rate-limit';
 import type { Role } from '@/types/auth';
 import { z } from 'zod';
-import Anthropic from '@anthropic-ai/sdk';
-
-let anthropicClient: Anthropic | null = null;
-
-function getAnthropic(): Anthropic {
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
-  if (!apiKey) throw new Error('ANTHROPIC_API_KEY not configured');
-  if (!anthropicClient) anthropicClient = new Anthropic({ apiKey });
-  return anthropicClient;
-}
+import { configuredChatProvider, streamInsightDeltas } from '@/server/chatLlm';
 
 const messageSchema = z.object({
   role: z.enum(['user', 'assistant', 'system']),
@@ -68,9 +59,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!process.env.ANTHROPIC_API_KEY?.trim()) {
+    if (!configuredChatProvider()) {
       return NextResponse.json(
-        { success: false, error: 'AI chat is not configured (missing ANTHROPIC_API_KEY)' },
+        { success: false, error: 'AI chat is not configured (missing ANTHROPIC_API_KEY or OPENAI_API_KEY)' },
         { status: 503 },
       );
     }
@@ -98,21 +89,15 @@ Provide concise, actionable insights. Use numbers and data when possible. Format
       .filter((m): m is { role: 'user' | 'assistant'; content: string } => m.role !== 'system')
       .map((m) => ({ role: m.role, content: m.content }));
 
-    const stream = getAnthropic().messages.stream({
-      model: 'claude-sonnet-5',
-      max_tokens: 1000,
-      system: [systemPrompt, ...extraSystem].join('\n\n'),
-      messages: turns,
-    });
-
     const encoder = new TextEncoder();
     const readable = new ReadableStream({
       async start(controller) {
         try {
-          for await (const event of stream) {
-            if (event.type === 'content_block_delta' && event.delta.type === 'text_delta' && event.delta.text) {
-              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content: event.delta.text })}\n\n`));
-            }
+          for await (const text of streamInsightDeltas({
+            system: [systemPrompt, ...extraSystem].join('\n\n'),
+            turns,
+          })) {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content: text })}\n\n`));
           }
         } catch (streamErr) {
           console.error('[ai chat] stream failed mid-flight:', streamErr);
