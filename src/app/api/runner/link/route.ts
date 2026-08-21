@@ -161,6 +161,24 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const jobRef = existingRef ?? (await nextJobRef(prefix));
 
+    // Re-send reuses the job's detail_id as job_ref. uq_runner_tokens_job_ref
+    // is unique, so prior token rows still holding that ref must release it
+    // (and be revoked) before we mint a new one.
+    await pool
+      .request()
+      .input('job_id', sql.NVarChar(100), jobId)
+      .input('job_ref', sql.VarChar(20), jobRef)
+      .query(`
+        UPDATE fc_runner_tokens
+        SET revoked_at = COALESCE(revoked_at, GETDATE()),
+            job_ref = NULL
+        WHERE revoked_at IS NULL
+          AND (
+            job_id = @job_id
+            OR job_ref = @job_ref
+          )
+      `);
+
     await pool
       .request()
       .input('token', sql.VarChar(100), token)
