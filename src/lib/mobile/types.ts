@@ -135,6 +135,10 @@ export interface DetailingCard {
 export interface MobileWorkshopPair {
   workshop: string;
   scope: string;
+  /** Stable visit number (1-based). On a recovery-lane job, seq 1 is the
+   *  original recovery scope — later-added pairs (seq > 1) are detailing
+   *  work and surface on the Jobs tab instead of the Recovery flow. */
+  seq: number;
   ccr: string | null;
   completed: boolean;
   unsuccessful: boolean;

@@ -86,11 +86,71 @@ describe('showsOnAssignmentsTab', () => {
       ),
     ).toBe(false);
   });
+
+  it('shows a recovery job when the caller holds an open LATER-added scope', () => {
+    // Only the original scope (seq 1) is recovery work — a scope the CCE adds
+    // afterwards is detailing and belongs on the Jobs tab for its CCR.
+    expect(
+      showsOnAssignmentsTab(
+        card({
+          timeSlot: 'BREAKDOWN',
+          detailNo: 'CRSR0000023',
+          status: 'IN_PROGRESS',
+          workshopPairs: [
+            pair({ scope: 'Engine light on', seq: 1, ccr: 'Effendy', completed: true }),
+            pair({ scope: 'City Auto', seq: 2, mine: true }),
+          ],
+        } as Partial<AssignmentCard>),
+      ),
+    ).toBe(true);
+  });
+
+  it('hides a recovery job whose only mine pair is the ORIGINAL scope', () => {
+    expect(
+      showsOnAssignmentsTab(
+        card({
+          timeSlot: 'BREAKDOWN',
+          status: 'IN_PROGRESS',
+          workshopPairs: [
+            pair({ scope: 'Engine light on', seq: 1, mine: true }),
+            pair({ scope: 'City Auto', seq: 2, ccr: 'Someone Else' }),
+          ],
+        } as Partial<AssignmentCard>),
+      ),
+    ).toBe(false);
+  });
+
+  it('hides a recovery job once the caller finished their later-added scope', () => {
+    expect(
+      showsOnAssignmentsTab(
+        card({
+          timeSlot: 'BREAKDOWN',
+          status: 'IN_PROGRESS',
+          workshopPairs: [pair({ scope: 'City Auto', seq: 2, mine: true, completed: true })],
+        } as Partial<AssignmentCard>),
+      ),
+    ).toBe(false);
+  });
+
+  it('later-added RETURN pair still waits for READY_RETURN', () => {
+    // The return leg keeps its own gate — being seq > 1 must not surface it
+    // before Traffic presses Ready to Return.
+    expect(
+      showsOnAssignmentsTab(
+        card({
+          timeSlot: 'BREAKDOWN',
+          status: 'IN_PROGRESS',
+          workshopPairs: [pair({ scope: 'Returning of Vehicle', seq: 3, mine: true })],
+        } as Partial<AssignmentCard>),
+      ),
+    ).toBe(false);
+  });
 });
 
 const pair = (over: Partial<MobileWorkshopPair>): MobileWorkshopPair => ({
   workshop: 'W',
   scope: 'S',
+  seq: 1,
   ccr: null,
   completed: false,
   unsuccessful: false,

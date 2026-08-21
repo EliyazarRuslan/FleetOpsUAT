@@ -4,6 +4,7 @@ import { pushJobUpdated } from '@/server/events';
 import { recordJobAction, type JobActionKind } from '@/server/detailing/jobActions';
 import {
   normalizeWorkshopScopes,
+  withPairSeqs,
   type WorkshopScopePair,
 } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 
@@ -68,10 +69,11 @@ export async function recordRecoveryAction(
 }
 
 /**
- * Stamp the accepting/assigned SRT onto the source job's workshop pairs so
- * the planner's CCR/SRT Progress panel shows who has it. Only pairs not yet
- * completed are stamped (a finished visit's attribution must not change);
- * recovery-lane jobs normally carry exactly one pair.
+ * Stamp the accepting/assigned SRT onto the source job's ORIGINAL workshop
+ * pair (lowest visit seq — the recovery scope the SRT starts) so the
+ * planner's CCR/SRT Progress panel shows who has it. Later-added pairs are
+ * detailing work owned by their own CCRs and a completed visit's attribution
+ * must not change — neither is touched.
  */
 export async function stampRecoveryPair(
   caseId: string,
@@ -89,15 +91,16 @@ export async function stampRecoveryPair(
     );
   if (jobRow.recordset.length === 0) return;
 
-  const pairs: WorkshopScopePair[] = normalizeWorkshopScopes(
-    jobRow.recordset[0].workshop_scopes,
+  const pairs: WorkshopScopePair[] = withPairSeqs(
+    normalizeWorkshopScopes(jobRow.recordset[0].workshop_scopes),
   );
   if (pairs.length === 0) return;
 
+  const originalSeq = Math.min(...pairs.map((p) => p.seq ?? Infinity));
   const now = new Date().toISOString();
   let changed = false;
   const next = pairs.map((p) => {
-    if (p.completed) return p;
+    if (p.completed || (p.seq ?? Infinity) !== originalSeq) return p;
     changed = true;
     return {
       ...p,

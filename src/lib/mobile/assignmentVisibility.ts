@@ -11,17 +11,31 @@ import { isReturnVehicleScope } from '@/app/(dashboard)/command-center/_lib/work
  *     ref (some lane jobs lose their slot when moved/edited, so the slot
  *     alone is not a reliable marker).
  *
- * EXCEPTION — the return leg: once Traffic presses Ready to Return and assigns
- * the "Returning of Vehicle" visit, that visit is CCR work, so the job
- * surfaces on the Jobs tab for the assigned CCR (the Recovery tab shows the
- * case under Completed by then). Only the CCR holding an open return visit
- * sees it.
+ * EXCEPTION 1 — later-added scopes: only the ORIGINAL recovery scope (visit
+ * seq 1, the pair the SRT starts) belongs to the Recovery flow. Any scope the
+ * CCE adds afterwards (seq > 1) is detailing work, so the job surfaces on the
+ * Jobs tab for whoever holds such an open pair.
+ *
+ * EXCEPTION 2 — the return leg: once Traffic presses Ready to Return and
+ * assigns the "Returning of Vehicle" visit, that visit is CCR work, so the
+ * job surfaces on the Jobs tab for the assigned CCR (the Recovery tab shows
+ * the case under Completed by then). Only the CCR holding an open return
+ * visit sees it.
  */
 export function showsOnAssignmentsTab(a: AssignmentCard): boolean {
   if (a.type === 'BREAKDOWN') return false;
   const ref = (a.detailNo ?? a.jobRef ?? '').toUpperCase();
   const recoveryLane = a.timeSlot === 'BREAKDOWN' || ref.startsWith('CRSR');
   if (!recoveryLane) return true;
+  const laterScopeMine = (a.workshopPairs ?? []).some(
+    (p) =>
+      p.mine &&
+      !p.completed &&
+      !p.unsuccessful &&
+      (p.seq ?? 1) > 1 &&
+      !isReturnVehicleScope(p.scope),
+  );
+  if (laterScopeMine) return true;
   return (
     (a.status ?? '').toUpperCase() === 'READY_RETURN' &&
     (a.workshopPairs ?? []).some(

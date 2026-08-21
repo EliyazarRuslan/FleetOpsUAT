@@ -25,7 +25,7 @@ import type { CancelledJob, DetailingResponse, PlannerView, SendTarget, Waitlist
 import { isPlannerView } from './_lib/types';
 import { EXTRA_BACKLOG_SLOT_META, SLOT_META, TIMED_SLOT_META } from './_lib/constants';
 import { useSlotCapacities } from './_lib/useSlotCapacities';
-import { normalizeWorkshopScopes } from './_lib/workshopScopes';
+import { normalizeWorkshopScopes, withPairSeqs } from './_lib/workshopScopes';
 import PlannerHeader from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
 import SlotTablePanel from './_components/SlotTablePanel';
@@ -653,10 +653,22 @@ function CommandCenterPageInner() {
       {sendTarget && (() => {
         const { job: sj, timeSlot: ts, scope, pairIndex, currentCcr } = sendTarget;
         const slotLabel = TIMED_SLOT_META.find((m) => m.key === ts)?.label ?? ts;
+        // Only a recovery job's ORIGINAL scope (visit seq 1) hands off as a
+        // BREAKDOWN (SRT roster + case dispatch). Later-added scopes are
+        // detailing work — DETAILING link + job-keyed dispatch, so the case's
+        // Recovery-tab ownership stays with the recovery SRT.
+        const sendPairSeq =
+          pairIndex != null
+            ? withPairSeqs(normalizeWorkshopScopes(sj.workshopScopes))[pairIndex]?.seq ?? null
+            : null;
+        const sendJobType =
+          ts === 'BREAKDOWN' && (sendPairSeq == null || sendPairSeq <= 1)
+            ? 'BREAKDOWN'
+            : 'DETAILING';
         return (
           <SendToRunnerModal
             jobId={sj.id}
-            jobType={ts === 'BREAKDOWN' ? 'BREAKDOWN' : 'DETAILING'}
+            jobType={sendJobType}
             vehicleNumber={sj.vehicleNumber}
             defaultName={currentCcr || sj.pickUpBy || sj.jobPic}
             defaultPhone={sj.contactNumber}

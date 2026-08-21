@@ -3,7 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import SendToRunnerModal from '@/components/command-center/SendToRunnerModal';
 import { slotLabelOf } from '../_lib/constants';
-import { normalizeWorkshopScopes } from '../_lib/workshopScopes';
+import { normalizeWorkshopScopes, withPairSeqs } from '../_lib/workshopScopes';
 import type { JobDetailResponse, SendTarget } from '../_lib/types';
 
 interface JobSendToRunnerModalProps {
@@ -21,10 +21,23 @@ export default function JobSendToRunnerModal({ target, handleSave, onClose }: Jo
   const queryClient = useQueryClient();
   const { job, timeSlot, scope, pairIndex, currentCcr } = target;
 
+  // Only a recovery job's ORIGINAL scope (visit seq 1) hands off as a
+  // BREAKDOWN (SRT roster + case dispatch). Later-added scopes are detailing
+  // work — DETAILING link + job-keyed dispatch, so the case's Recovery-tab
+  // ownership stays with the recovery SRT.
+  const pairSeq =
+    pairIndex != null
+      ? withPairSeqs(normalizeWorkshopScopes(job.workshopScopes))[pairIndex]?.seq ?? null
+      : null;
+  const jobType =
+    timeSlot === 'BREAKDOWN' && (pairSeq == null || pairSeq <= 1)
+      ? 'BREAKDOWN'
+      : 'DETAILING';
+
   return (
     <SendToRunnerModal
       jobId={job.id}
-      jobType={timeSlot === 'BREAKDOWN' ? 'BREAKDOWN' : 'DETAILING'}
+      jobType={jobType}
       vehicleNumber={job.vehicleNumber}
       defaultName={currentCcr || job.pickUpBy || job.jobPic}
       defaultPhone={job.contactNumber}

@@ -68,6 +68,20 @@ interface RecoveryDto {
   atWorkshop: boolean;
 }
 
+/**
+ * The SRT part of a recovery is its ORIGINAL workshop pair (lowest visit
+ * seq). Once that visit completes, the case is done for the Recovery flow
+ * even when a later-added detailing scope keeps the source job open.
+ */
+function originalScopeDone(raw: unknown): boolean {
+  const pairs = withPairSeqs(
+    normalizeWorkshopScopes(typeof raw === 'string' ? raw : null),
+  ).filter((p) => (p.workshop ?? '').trim() || (p.scope ?? '').trim());
+  if (pairs.length === 0) return false;
+  const originalSeq = Math.min(...pairs.map((p) => p.seq ?? Infinity));
+  return pairs.some((p) => (p.seq ?? Infinity) === originalSeq && p.completed === true);
+}
+
 export async function GET(request: NextRequest) {
   try {
     const mobileUser = await getMobileUserFromRequest(request);
@@ -87,9 +101,13 @@ export async function GET(request: NextRequest) {
     // Active list must not keep showing the job as the SRT's work.
     const completedOnly = new URL(request.url).searchParams.get('completed') === '1';
     const srtDone = `dj.status IN ('COMPLETED', 'WORKSHOP', 'READY_RETURN')`;
+    // The completed branch over-selects (any case with source-job pairs) so
+    // the JS filter below can also archive cases whose ORIGINAL recovery
+    // scope is done while a later-added detailing scope keeps the job
+    // IN_PROGRESS — those must not resurface on Active.
     const statusWhere = completedOnly
       ? `bc.reported_at >= DATEADD(day, -60, GETDATE())
-         AND (bc.status = 'RESOLVED' OR (bc.status NOT IN ('RESOLVED', 'CANCELLED') AND ${srtDone}))`
+         AND (bc.status = 'RESOLVED' OR (bc.status NOT IN ('RESOLVED', 'CANCELLED') AND (${srtDone} OR dj.workshop_scopes IS NOT NULL)))`
       : `bc.status NOT IN ('RESOLVED', 'CANCELLED') AND (dj.status IS NULL OR NOT ${srtDone})`;
     await ensureHoldColumns();
     const pool = await getReadPool();
@@ -104,6 +122,7 @@ export async function GET(request: NextRequest) {
         bc.hold_status, bc.hold_reason,
         v.vehicle_number, v.model AS vehicle_model,
         dj.detail_id, dj.id AS source_job_id, dj.status AS source_job_status,
+        dj.workshop_scopes AS source_workshop_scopes,
         dj.replacement_decision, dj.replacement_vehicle,
         holder.holder_name, holder.holder_mobile_user_id,
         assignedWeb.full_name AS assigned_web_name,
@@ -133,7 +152,19 @@ export async function GET(request: NextRequest) {
       ORDER BY bc.reported_at DESC
     `);
 
-    const data: RecoveryDto[] = result.recordset.map((r) => ({
+    const rows = result.recordset.filter((r) => {
+      const scopeDone = originalScopeDone(r.source_workshop_scopes);
+      if (completedOnly) {
+        return (
+          r.status === 'RESOLVED' ||
+          ['COMPLETED', 'WORKSHOP', 'READY_RETURN'].includes(String(r.source_job_status ?? '')) ||
+          scopeDone
+        );
+      }
+      return !scopeDone;
+    });
+
+    const data: RecoveryDto[] = rows.map((r) => ({
       id: String(r.id),
       detailId: r.detail_id ?? null,
       sourceJobId: r.source_job_id ?? null,
@@ -163,7 +194,8 @@ export async function GET(request: NextRequest) {
       replacementVehicle: String(r.replacement_vehicle ?? '').trim() || null,
       atWorkshop:
         r.status !== 'RESOLVED' &&
-        ['COMPLETED', 'WORKSHOP', 'READY_RETURN'].includes(String(r.source_job_status ?? '')),
+        (['COMPLETED', 'WORKSHOP', 'READY_RETURN'].includes(String(r.source_job_status ?? '')) ||
+          originalScopeDone(r.source_workshop_scopes)),
       assigneeName: r.holder_name ?? r.assigned_web_name ?? null,
       // Mine via the dispatch row, or (dispatch-less legacy assignment) via
       // the assigned web user's email matching the caller's.

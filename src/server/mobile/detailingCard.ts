@@ -240,13 +240,16 @@ export function mapDetailingRow(
   const visitSeq = scopeList[0]?.seq ?? null;
   // Full pair list for the mobile form — same rows the planner shows, with
   // blank drafts dropped and each pair flagged when it belongs to the caller.
-  const workshopPairs: MobileWorkshopPair[] = pairs.flatMap((p) => {
+  // Iterates withSeq so the stable visit number rides along: the client needs
+  // it to tell a recovery job's original scope (seq 1) from later-added ones.
+  const workshopPairs: MobileWorkshopPair[] = withSeq.flatMap((p) => {
     const workshop = (p.workshop ?? '').trim();
     const scope = (p.scope ?? '').trim();
     if (!workshop && !scope) return [];
     return [{
       workshop,
       scope,
+      seq: p.seq ?? 0,
       ccr: (p.ccr ?? '').trim() || null,
       completed: p.completed === true,
       unsuccessful: p.unsuccessful === true,

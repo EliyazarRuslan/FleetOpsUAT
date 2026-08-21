@@ -110,8 +110,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
       const jobRow = jobResult.recordset[0];
       // Minting a link IS assigning the CCR/SRT — a job still waiting on its
-      // replacement vehicle cannot hand off yet.
-      if (needsReplacementBeforeCcr(jobRow.replacement_decision, jobRow.replacement_vehicle)) {
+      // replacement vehicle cannot hand off yet. BREAKDOWN-slot jobs are
+      // exempt (matches the breakdown branch below): a later-added detailing
+      // scope on a recovery job hands off while the replacement is decided
+      // in parallel.
+      if (
+        jobRow.time_slot !== 'BREAKDOWN' &&
+        needsReplacementBeforeCcr(jobRow.replacement_decision, jobRow.replacement_vehicle)
+      ) {
         return NextResponse.json(
           { success: false, error: REPLACEMENT_REQUIRED_ERROR },
           { status: 409 },

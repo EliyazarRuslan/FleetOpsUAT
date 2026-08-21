@@ -17,6 +17,7 @@ import {
   isOpenCloseRentalScopePair,
   isOpenRentalScopePair,
 } from '@/lib/openRental';
+import { isReturnVehicleScope } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import type { AssignmentCard, DetailingCard, MobileWorkshopPair } from '@/lib/mobile/types';
 import { JOB_TYPE_OPTIONS } from './_components/constants';
 import { deriveTripAllowance, PER_DETAIL_ALLOWANCE } from './_components/tripAllowance';
@@ -347,6 +348,17 @@ export default function DetailingFormPage() {
   // by the gates below and the form title further down.
   const isRecoveryLane =
     form.timeSlot === 'BREAKDOWN' || form.detailNo.toUpperCase().startsWith('CRSR');
+  // The current visit's nature on a recovery job: the ORIGINAL scope (visit
+  // seq 1) and the Ready-To-Return leg are recovery work (Recovery Form, SRT
+  // tier, recovery OT). A later-added scope (seq > 1) is detailing work and
+  // presents as a plain Detailing Form even though the job sits in the
+  // BREAKDOWN lane.
+  const currentVisitPair = currentVisitIdx >= 0 ? workshopPairs[currentVisitIdx] : null;
+  const isRecoveryVisit =
+    isRecoveryLane &&
+    (currentVisitPair == null ||
+      (currentVisitPair.seq || 1) <= 1 ||
+      isReturnVehicleScope(currentVisitPair.scope));
   // Start is gated on the CCE's replacement Yes/No decision — the server
   // rejects Start (409) until replacement_decision is NEEDED/NONE. An
   // assigned replacement vehicle IS the decision (the assign flow clears
@@ -1101,7 +1113,7 @@ export default function DetailingFormPage() {
   // end starts overtime at 17:30 automatically — the SRT sees the start time
   // pre-filled; the end time stamps itself at completion (handleSubmit).
   const recoveryOtDue =
-    isRecoveryLane && !jobLockedForMe && nowSgClock() > '17:30';
+    isRecoveryVisit && !jobLockedForMe && nowSgClock() > '17:30';
   if (recoveryOtDue && form.overtimeStart === '' && form.overtimeEnd === '') {
     setForm((prev) =>
       prev.overtimeStart === '' && prev.overtimeEnd === ''
@@ -1118,7 +1130,7 @@ export default function DetailingFormPage() {
     // auto-opened (or hand-opened) overtime block without an end time gets
     // the completion clock.
     let autoOvertimeEnd: string | undefined;
-    if (isRecoveryLane && form.overtimeStart && !form.overtimeEnd) {
+    if (isRecoveryVisit && form.overtimeStart && !form.overtimeEnd) {
       const now = nowSgClock();
       if (now > form.overtimeStart) {
         autoOvertimeEnd = now;
@@ -1272,8 +1284,9 @@ export default function DetailingFormPage() {
   const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
 
   // Recovery/Breakdown jobs (CRSR refs, planner BREAKDOWN slot) share this form
-  // but present as the Recovery Form — same fields, different banner.
-  const isRecoveryJob = isRecoveryLane;
+  // but present as the Recovery Form — same fields, different banner. A
+  // later-added scope's visit presents as a plain Detailing Form instead.
+  const isRecoveryJob = isRecoveryVisit;
   const formTitle = isRecoveryJob ? 'Recovery Form' : 'Detailing Form';
 
   // ── Loading skeleton ──────────────────────────────────────────────────────
