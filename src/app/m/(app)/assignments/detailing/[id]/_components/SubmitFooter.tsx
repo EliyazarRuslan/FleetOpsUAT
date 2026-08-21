@@ -193,6 +193,126 @@ function OpenRentalActions({
   );
 }
 
+/** Ready To Return action set — the collect-back leg. The CCR collects the
+ *  vehicle from the workshop, completes the visit, returns the vehicle, then
+ *  files the report. Save keeps mid-leg edits (photos, expenses, notes)
+ *  without submitting. */
+function ReadyReturnActions({
+  busy,
+  showCollected,
+  collecting,
+  collected,
+  onCollected,
+  showScopeCompleted,
+  scopeCompleting,
+  scopeCompleted,
+  onScopeCompleted,
+  showReturn,
+  returning,
+  returned,
+  onReturn,
+  saving,
+  savedFlash,
+  onSave,
+  submitting,
+  onSubmit,
+}: Pick<
+  SubmitFooterProps,
+  | 'showCollected'
+  | 'collecting'
+  | 'collected'
+  | 'onCollected'
+  | 'showScopeCompleted'
+  | 'scopeCompleting'
+  | 'scopeCompleted'
+  | 'onScopeCompleted'
+  | 'showReturn'
+  | 'returning'
+  | 'returned'
+  | 'onReturn'
+  | 'saving'
+  | 'savedFlash'
+  | 'onSave'
+  | 'submitting'
+  | 'onSubmit'
+> & {
+  busy: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex gap-2">
+        {showCollected && (
+          <Button
+            type="button"
+            variant="secondary"
+            loading={collecting}
+            disabled={busy || collected}
+            title={collected ? 'Vehicle collected for this visit' : 'Mark the vehicle as collected'}
+            className="chip-info h-auto min-h-[44px] flex-1 whitespace-normal px-2 py-2 text-xs leading-tight"
+            onClick={onCollected}
+          >
+            {collecting ? 'Marking…' : collected ? 'Collected ✓' : 'Collected'}
+          </Button>
+        )}
+        {showScopeCompleted && (
+          <Button
+            type="button"
+            variant="secondary"
+            loading={scopeCompleting}
+            disabled={busy || scopeCompleted}
+            className="chip-success h-auto min-h-[44px] flex-1 whitespace-normal px-2 py-2 text-xs leading-tight"
+            onClick={onScopeCompleted}
+          >
+            {scopeCompleting ? 'Marking…' : scopeCompleted ? 'Completed ✓' : 'Completed Job'}
+          </Button>
+        )}
+        {showReturn && (
+          <Button
+            type="button"
+            variant="secondary"
+            loading={returning}
+            disabled={busy || returned || !collected}
+            title={
+              returned
+                ? 'Vehicle returned on this visit'
+                : collected
+                  ? 'Mark the vehicle as returned to the customer'
+                  : 'Mark the vehicle collected before returning it'
+            }
+            className="chip-info h-auto min-h-[44px] flex-1 whitespace-normal px-2 py-2 text-xs leading-tight"
+            onClick={onReturn}
+          >
+            {returning ? 'Returning…' : returned ? 'Returned ✓' : 'Return'}
+          </Button>
+        )}
+      </div>
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          size="lg"
+          variant="secondary"
+          loading={saving}
+          disabled={busy}
+          className="flex-1"
+          onClick={onSave}
+        >
+          {saving ? 'Saving…' : savedFlash ? 'Saved ✓' : 'Save'}
+        </Button>
+        <Button
+          type="submit"
+          size="lg"
+          loading={submitting}
+          disabled={busy}
+          className="flex-[2]"
+          onClick={onSubmit}
+        >
+          {submitting ? 'Submitting…' : 'Submit Job'}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 // react-doctor-disable-next-line react-doctor/no-many-boolean-props -- the flags mirror mutually exclusive server-driven job states (completed / not-started / ready-return) plus per-action busy bits; the footer is the single sticky action bar and a variant split would re-thread the same props through a coordinator
 export default function SubmitFooter({
   submitError,
@@ -316,67 +436,26 @@ export default function SubmitFooter({
           </Button>
         </div>
       ) : isReadyReturn ? (
-        // Ready To Return — the collect-back leg. The CCR collects the vehicle
-        // from the workshop, completes the visit, returns the vehicle, then
-        // files the report. Save is gone: the job is past working state.
-        <div className="flex flex-col gap-2">
-          <div className="flex gap-2">
-            {showCollected && (
-              <Button
-                type="button"
-                variant="secondary"
-                loading={collecting}
-                disabled={busy || collected}
-                title={collected ? 'Vehicle collected for this visit' : 'Mark the vehicle as collected'}
-                className="chip-info h-auto min-h-[44px] flex-1 whitespace-normal px-2 py-2 text-xs leading-tight"
-                onClick={onCollected}
-              >
-                {collecting ? 'Marking…' : collected ? 'Collected ✓' : 'Collected'}
-              </Button>
-            )}
-            {showScopeCompleted && (
-              <Button
-                type="button"
-                variant="secondary"
-                loading={scopeCompleting}
-                disabled={busy || scopeCompleted}
-                className="chip-success h-auto min-h-[44px] flex-1 whitespace-normal px-2 py-2 text-xs leading-tight"
-                onClick={onScopeCompleted}
-              >
-                {scopeCompleting ? 'Marking…' : scopeCompleted ? 'Completed ✓' : 'Completed Job'}
-              </Button>
-            )}
-            {showReturn && (
-              <Button
-                type="button"
-                variant="secondary"
-                loading={returning}
-                disabled={busy || returned || !collected}
-                title={
-                  returned
-                    ? 'Vehicle returned on this visit'
-                    : collected
-                      ? 'Mark the vehicle as returned to the customer'
-                      : 'Mark the vehicle collected before returning it'
-                }
-                className="chip-info h-auto min-h-[44px] flex-1 whitespace-normal px-2 py-2 text-xs leading-tight"
-                onClick={onReturn}
-              >
-                {returning ? 'Returning…' : returned ? 'Returned ✓' : 'Return'}
-              </Button>
-            )}
-          </div>
-          <Button
-            type="submit"
-            size="lg"
-            loading={submitting}
-            disabled={busy}
-            className="w-full"
-            onClick={onSubmit}
-          >
-            {submitting ? 'Submitting…' : 'Submit Job'}
-          </Button>
-        </div>
+        <ReadyReturnActions
+          busy={busy}
+          showCollected={showCollected}
+          collecting={collecting}
+          collected={collected}
+          onCollected={onCollected}
+          showScopeCompleted={showScopeCompleted}
+          scopeCompleting={scopeCompleting}
+          scopeCompleted={scopeCompleted}
+          onScopeCompleted={onScopeCompleted}
+          showReturn={showReturn}
+          returning={returning}
+          returned={returned}
+          onReturn={onReturn}
+          saving={saving}
+          savedFlash={savedFlash}
+          onSave={onSave}
+          submitting={submitting}
+          onSubmit={onSubmit}
+        />
       ) : openRental ? (
         // Open Rental — delivering the vehicle IS the job, with Failed Job as
         // the escape hatch when the handover can't happen. The Open-Close leg
