@@ -8,8 +8,14 @@ import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import ScopeProgress from '@/components/command-center/ScopeProgress';
+import AttachmentGrid from '@/components/command-center/AttachmentGrid';
 import JobJourneyTimeline from '@/app/(dashboard)/command-center/_components/JobJourneyTimeline';
 import ClaimAllowanceCard from '@/app/(dashboard)/command-center/_components/ClaimAllowanceCard';
+import {
+  photoCaptionMap,
+  withChecklistCaptions,
+} from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import type { ChecklistPhotos } from '@/lib/detailingChecklist';
 import { toast } from '@/components/ui/Toast';
 import { activateOnKey } from '@/lib/a11y';
 
@@ -31,6 +37,16 @@ interface CompletedRecovery {
   replacement_vehicle: string | null;
   replacement_vehicle_model: string | null;
   workshop_scopes: string | null;
+  job_time: string | null;
+  ret_by: string | null;
+  back_to_back: string | null;
+  rpl_veh_location: string | null;
+  user_email: string | null;
+  veh_repl_remarks: string | null;
+  /** Parsed server-side from the photo_urls JSON column. */
+  photo_urls: string[];
+  /** Parsed server-side from the checklist_photos JSON column. */
+  checklist_photos: ChecklistPhotos;
   job_date: string | null;
   completed_at: string | null;
   case_summary: string | null;
@@ -280,16 +296,39 @@ function ExpandedDetail({
     <div className="space-y-3 pt-2">
       <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-4">
         <Field label="Job Date" value={r.job_date} />
+        <Field label="Job Time" value={r.job_time} />
         <Field label="Job PIC" value={r.job_pic} />
+        <Field label="Company" value={r.company} />
         <Field label="Attended By" value={r.attended_by} />
         <Field label="Customer" value={r.username} />
         <Field label="Contact" value={r.contact_number} />
+        <Field label="User Email" value={r.user_email} />
         <Field label="Address" value={r.address ?? r.case_location} />
+        <Field label="Return By" value={r.ret_by} />
         <Field label="Replacement" value={r.replacement_vehicle ? `${r.replacement_vehicle}${r.replacement_vehicle_model ? ` (${r.replacement_vehicle_model})` : ''}` : null} />
+        <Field label="Repl. Location" value={r.rpl_veh_location} />
+        <Field label="Back to Back" value={r.back_to_back} />
         <Field label="Recovery Status" value={r.recovery_status} />
         <Field label="Incident" value={r.case_summary} />
         <Field label="Remarks" value={r.remarks} />
+        <Field label="Veh Repl Remarks" value={r.veh_repl_remarks} />
       </div>
+
+      {/* Attachments — the same photo trail the live card's Vehicle & Notes
+          panel shows (visit photos + Front/Back/OBU checklist shots). */}
+      {r.photo_urls.length > 0 && (
+        <div className="rounded-lg border border-neutral-200 bg-white overflow-hidden">
+          <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
+            <h4 className="text-xs font-semibold text-charcoal">Attachments · {r.photo_urls.length}</h4>
+          </div>
+          <div className="px-4 py-3">
+            <AttachmentGrid
+              urls={r.photo_urls}
+              captions={withChecklistCaptions(photoCaptionMap(r.workshop_scopes), r.checklist_photos)}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Same detail sections the Command Center's expanded job shows — the
           SRT handoff trail, the movement history and the filed claims stay

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
 import { getReadPool, sql } from '@/lib/db';
+import { parsePhotoUrls } from '@/server/detailingPhotos';
+import { parseChecklistPhotos } from '@/lib/detailingChecklist';
 import type { Role } from '@/types/auth';
 
 const READ_ROLES: Role[] = [
@@ -50,6 +52,8 @@ export async function GET(request: NextRequest) {
           j.username, j.contact_number, j.address, j.job_pic, j.completed_by,
           j.attended_by, j.job_scope, j.send_to_workshop, j.remarks,
           j.replacement_vehicle, j.replacement_vehicle_model, j.workshop_scopes,
+          j.job_time, j.ret_by, j.back_to_back, j.rpl_veh_location,
+          j.user_email, j.veh_repl_remarks, j.photo_urls, j.checklist_photos,
           CONVERT(varchar(10), j.job_date, 23) AS job_date,
           j.updated_at AS completed_at,
           bc.summary AS case_summary, bc.location AS case_location,
@@ -77,7 +81,13 @@ export async function GET(request: NextRequest) {
     const total = Number(count.recordset[0]?.total ?? 0);
     return NextResponse.json({
       success: true,
-      data: rows.recordset,
+      // photo_urls / checklist_photos are stored as JSON strings — hand the
+      // client parsed values so the attachment grid renders them directly.
+      data: rows.recordset.map((r: Record<string, unknown>) => ({
+        ...r,
+        photo_urls: parsePhotoUrls(r.photo_urls),
+        checklist_photos: parseChecklistPhotos(r.checklist_photos),
+      })),
       meta: { total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) },
     });
   } catch (error) {
