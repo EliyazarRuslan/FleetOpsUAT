@@ -267,68 +267,11 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // ── 1. All OPEN breakdown / accident cases ───────────────────────────
-    const cases = await db.breakdownCase.findMany({
-      where: { status: 'OPEN', ...(breakdownIds === null ? {} : { id: { in: breakdownIds } }) },
-      orderBy: { reportedAt: 'desc' },
-      take: 200,
-      include: {
-        vehicle: { select: { vehicleNumber: true, model: true, cceOwner: true } },
-      },
-    });
-    // CCE-entered SRT form payloads (fc_breakdown_prefills) — served with each
-    // breakdown card so the mobile form opens pre-completed with what the CCE
-    // keyed in on the Recoveries page before sending the runner link.
-    const prefillByCase = new Map<string, Record<string, unknown>>();
-    if (cases.length > 0) {
-      const prefillPool = await getReadPool();
-      const prefillReq = prefillPool.request();
-      const inList = cases.map((c, i) => {
-        prefillReq.input(`pc${i}`, sql.NVarChar(100), c.id);
-        return `@pc${i}`;
-      });
-      const prefillRows = await prefillReq.query(
-        `SELECT breakdown_case_id, payload FROM fc_breakdown_prefills WHERE breakdown_case_id IN (${inList.join(', ')})`,
-      );
-      for (const r of prefillRows.recordset as { breakdown_case_id: string; payload: string }[]) {
-        try {
-          prefillByCase.set(r.breakdown_case_id, JSON.parse(r.payload));
-        } catch {
-          // Corrupt payload — skip; the runner still gets the case-level prefill.
-        }
-      }
-    }
+    // Breakdown/accident cases belong on the Recovery tab (GET /api/mobile/recoveries)
+    // and the SRT form falls back to GET /api/mobile/recoveries/:id. Shipping them
+    // here doubled SQL work on every Jobs poll and the client discarded them.
 
-    for (const c of cases) {
-      // category: ACCIDENT if incident_type is ACCIDENT, otherwise BREAKDOWN
-      // (covers BREAKDOWN explicit + legacy NULL incidentType rows).
-      const category: 'ACCIDENT' | 'BREAKDOWN' =
-        c.incidentType === 'ACCIDENT' ? 'ACCIDENT' : 'BREAKDOWN';
-      out.push({
-        type: 'BREAKDOWN',
-        category,
-        id: c.id,
-        vehicleNumber: c.vehicle?.vehicleNumber ?? '—',
-        vehicleModel: c.vehicle?.model ?? '',
-        status: c.status,
-        severity: c.severity,
-        urgency: c.urgency,
-        summary: c.summary,
-        // No fallback — cceOwner is a staff name, not a place; leave blank
-        // until someone records the actual location.
-        location: c.location ?? '',
-        customerName: c.customerName,
-        customerPhone: c.customerPhone,
-        incidentType: c.incidentType,
-        towRequired: c.towRequired,
-        reportedAt: c.reportedAt.toISOString(),
-        appointmentAt: c.appointmentAt ? c.appointmentAt.toISOString() : null,
-        jobRef: null,
-        prefill: prefillByCase.get(c.id) ?? null,
-      });
-    }
-
-    // ── 2. All OPEN detailing jobs (anything not COMPLETED) ──────────────
+    // ── OPEN detailing jobs (anything not COMPLETED / CANCELLED / FAILED) ─
     // Read fc_detailing_jobs directly — the dispatch link is irrelevant now
     // that runners share one queue. Both detailingJobId and dispatchId are
     // optional on the report endpoint, so dispatchId can be left blank.

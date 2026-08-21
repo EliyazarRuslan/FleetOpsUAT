@@ -64,7 +64,10 @@ export default function RecoveriesPage() {
   const { pending } = useOfflineQueue();
 
   const activeQuery = useQuery<RecoveryListItem[], Error>(listQuery(false));
-  const completedQuery = useQuery<RecoveryListItem[], Error>(listQuery(true));
+  const completedQuery = useQuery<RecoveryListItem[], Error>({
+    ...listQuery(true),
+    enabled: tab === 'completed',
+  });
   const current = tab === 'active' ? activeQuery : completedQuery;
 
   // "Nombor 1 SRT" — the CCE-nominated week lead may distribute pool jobs.

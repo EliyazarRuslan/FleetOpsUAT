@@ -112,16 +112,23 @@ export async function GET(request: NextRequest) {
       LEFT JOIN vehicles v ON v.id = bc.vehicle_id
       LEFT JOIN fc_detailing_jobs dj ON dj.id = bc.source_detailing_job_id
       LEFT JOIN users assignedWeb ON assignedWeb.id = bc.assigned_to
-      OUTER APPLY (
-        SELECT TOP 1
+      LEFT JOIN (
+        SELECT
+          ranked.case_id,
           COALESCE(NULLIF(LTRIM(RTRIM(mu.full_name)), ''), mu.email) AS holder_name,
           mu.id AS holder_mobile_user_id
-        FROM fc_mobile_dispatches md
-        INNER JOIN mobile_users mu ON mu.id = md.mobile_user_id
-        WHERE md.case_type = 'BREAKDOWN' AND md.case_id = bc.id
-          AND md.status NOT IN ('CANCELLED', 'COMPLETED')
-        ORDER BY md.dispatched_at DESC
-      ) holder
+        FROM (
+          SELECT
+            case_id,
+            mobile_user_id,
+            ROW_NUMBER() OVER (PARTITION BY case_id ORDER BY dispatched_at DESC) AS rn
+          FROM fc_mobile_dispatches
+          WHERE case_type = 'BREAKDOWN'
+            AND status NOT IN ('CANCELLED', 'COMPLETED')
+        ) ranked
+        INNER JOIN mobile_users mu ON mu.id = ranked.mobile_user_id
+        WHERE ranked.rn = 1
+      ) holder ON holder.case_id = bc.id
       WHERE ${statusWhere}
       ORDER BY bc.reported_at DESC
     `);

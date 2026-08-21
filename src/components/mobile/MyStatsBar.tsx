@@ -12,17 +12,20 @@ import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
  * Shows active + completed assignment counts plus the offline-queue pending
  * count, so field staff get an at-a-glance personal status without opening
  * each tab. Shares React Query cache keys with the assignments list, so the
- * active count is free and only the completed count adds a (cached) fetch.
+ * active count is free. The completed count reads the same cache the
+ * Completed tab fills, so opening Jobs does not fire a second heavy query.
  */
 function useCount(
   queryKey: readonly unknown[],
   path: string,
   counts: (a: AssignmentCardType) => boolean = () => true,
+  enabled = true,
 ): number | null {
   const { data } = useQuery<AssignmentCardType[], Error>({
     queryKey,
     queryFn: ({ signal }) => mobileApi.get<AssignmentCardType[]>(path, signal),
     staleTime: 30_000,
+    enabled,
     retry: (count, err) => !(err instanceof MobileApiError && err.status === 401) && count < 2,
   });
   return data ? data.filter(counts).length : null;
@@ -43,7 +46,15 @@ export default function MyStatsBar() {
   // Same visibility rule as the list below — recovery-lane jobs count on the
   // Recovery tab, not here, or the stat reads higher than the visible cards.
   const active = useCount(['mobile-assignments'], '/api/mobile/assignments', showsOnAssignmentsTab);
-  const completed = useCount(['mobile-assignments', 'completed'], '/api/mobile/assignments?completed=1');
+  // Completed history is a heavier query — only read it from cache (filled
+  // when the driver opens the Completed tab) so the Jobs screen's first paint
+  // is a single assignments fetch.
+  const completed = useCount(
+    ['mobile-assignments', 'completed'],
+    '/api/mobile/assignments?completed=1',
+    () => true,
+    false,
+  );
   const { pending } = useOfflineQueue();
 
   return (
