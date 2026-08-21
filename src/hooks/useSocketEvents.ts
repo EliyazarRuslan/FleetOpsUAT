@@ -100,6 +100,11 @@ export function useSocketEvents() {
       queryClient.invalidateQueries({ queryKey: ['command-center'] });
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
       queryClient.invalidateQueries({ queryKey: ['slots'] });
+      // Mobile recovery actions (accept / assign / return / pend) mirror onto
+      // the planner job — refresh its card, detail editor and Journey timeline.
+      queryClient.invalidateQueries({ queryKey: ['detailing'] });
+      queryClient.invalidateQueries({ queryKey: ['detailing-job'] });
+      queryClient.invalidateQueries({ queryKey: ['job-journey'] });
     });
 
     s.on('workshop:updated', () => {

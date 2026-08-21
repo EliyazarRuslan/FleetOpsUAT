@@ -24,6 +24,7 @@ const KIND_DOT: Record<string, string> = {
   RENTAL_STATE_CHANGED: 'bg-sky-400',
   RECOVERY_ACCEPTED: 'bg-emerald-500',
   RECOVERY_ASSIGNED: 'bg-sky-500',
+  RECOVERY_RETURNED: 'bg-amber-600',
   RECOVERY_PENDED: 'bg-amber-500',
   RECOVERY_PEND_REPLACEMENT: 'bg-amber-600',
   RECOVERY_CANCELLED: 'bg-red-500',

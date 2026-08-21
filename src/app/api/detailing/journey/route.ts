@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
           FROM fc_detailing_job_actions
           WHERE job_id = @id AND action IN (
             'JOB_CREATED', 'RENTAL_STATE_CHANGED',
-            'RECOVERY_ACCEPTED', 'RECOVERY_ASSIGNED', 'RECOVERY_PENDED',
+            'RECOVERY_ACCEPTED', 'RECOVERY_ASSIGNED', 'RECOVERY_RETURNED', 'RECOVERY_PENDED',
             'RECOVERY_PEND_REPLACEMENT', 'RECOVERY_CANCELLED', 'RECOVERY_STATUS'
           )
           ORDER BY created_at

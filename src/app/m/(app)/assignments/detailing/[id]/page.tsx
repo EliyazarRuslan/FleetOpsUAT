@@ -200,6 +200,17 @@ export default function DetailingFormPage() {
   const isWeekLead = srtLeadQuery.data?.isMe === true;
   const srtLeadPending = srtLeadQuery.isPending;
 
+  // Review mode (?review=1) — the No. 1 SRT opened the job from "Review job"
+  // to read it before deciding: every section is read-only and the footer
+  // offers no Save/Start (the tappable contact number is the one action).
+  // Read once from the URL on mount — window keeps this off the
+  // useSearchParams Suspense requirement.
+  const [reviewMode] = useState<boolean>(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('review') === '1',
+  );
+
   // Stable client report id for idempotent retry — generated once on mount.
   const [clientReportId] = useState<string>(() => genId());
 
@@ -347,8 +358,8 @@ export default function DetailingFormPage() {
     replacementDecision !== 'NONE' &&
     form.replacementVehicle.trim() === '';
   // Fields lock until Start Job is pressed (photo attachments stay allowed);
-  // a finished job stays read-only throughout.
-  const fieldsLocked = jobLockedForMe || notStarted;
+  // a finished job stays read-only throughout. Review mode locks everything.
+  const fieldsLocked = jobLockedForMe || notStarted || reviewMode;
 
   // Passive location sharing while the job is actively being worked
   // (loaded, not finished, and Start pressed → attendedBy set).
@@ -733,7 +744,7 @@ export default function DetailingFormPage() {
   // (or the lead does, via the manual Start button, when proceeding).
   const autoStartAttempted = useRef(false);
   const leadCheckPending = isRecoveryLane && srtLeadPending;
-  const suppressAutoStart = isRecoveryLane && isWeekLead;
+  const suppressAutoStart = (isRecoveryLane && isWeekLead) || reviewMode;
   // react-doctor-disable-next-line react-doctor/no-set-state-after-await-in-effect -- handleStart's post-await setState calls are shared with the manual Start button; the once-per-load ref guard plus handleStart's own `starting` guard make the effect fire exactly once, and a post-unmount setState is a React no-op here
   useEffect(() => {
     if (prefillLoading || !notStarted || replDecisionPending || autoStartAttempted.current) return;
@@ -1369,7 +1380,7 @@ export default function DetailingFormPage() {
             savedChecklist={savedChecklist}
             checklist={checklist}
             onChecklistChange={(cat, next) => setChecklist((prev) => ({ ...prev, [cat]: next }))}
-            locked={jobLockedForMe}
+            locked={jobLockedForMe || reviewMode}
             submitting={submitting}
             saving={saving}
           />
@@ -1380,6 +1391,16 @@ export default function DetailingFormPage() {
       </form>
 
       {/* ── Sticky submit footer ──────────────────────────────────── */}
+      {reviewMode ? (
+        // Review only — no Save / Start Job. The lead reads the job and calls
+        // the customer from the tappable contact number; work starts from the
+        // job card's Proceeding (or after assigning it).
+        <div className="sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur">
+          <output className="chip-info flex min-h-[48px] w-full items-center justify-center rounded-lg px-3 py-2 text-center text-sm font-medium">
+            Review only — nothing starts. Tap the contact number to call the customer.
+          </output>
+        </div>
+      ) : (
       <SubmitFooter
         submitError={submitError}
         offlineFlash={offlineFlash}
@@ -1431,6 +1452,7 @@ export default function DetailingFormPage() {
         // perpetual "Starting…" in-flight state.
         manualStart={leadCheckPending || suppressAutoStart}
       />
+      )}
     </div>
   );
 }

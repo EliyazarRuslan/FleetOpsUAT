@@ -97,10 +97,25 @@ export default function LeadActionsSheet({
           {recovery.summary && <DetailLine label="Job" value={recovery.summary} />}
           {recovery.location && <DetailLine label="Location" value={recovery.location} />}
           {recovery.customerName && (
-            <DetailLine
-              label="Customer"
-              value={`${recovery.customerName}${recovery.customerPhone ? ` · ${recovery.customerPhone}` : ''}`}
-            />
+            <p className="flex gap-2 py-0.5">
+              <span className="w-20 shrink-0 font-semibold uppercase tracking-[0.08em] text-neutral-400">
+                Customer
+              </span>
+              <span className="min-w-0 text-neutral-700">
+                {recovery.customerName}
+                {recovery.customerPhone && (
+                  <>
+                    {' · '}
+                    <a
+                      href={`tel:${recovery.customerPhone.replace(/[^+\d]/g, '')}`}
+                      className="font-semibold text-[var(--color-primary-dark)] underline underline-offset-2"
+                    >
+                      {recovery.customerPhone}
+                    </a>
+                  </>
+                )}
+              </span>
+            </p>
           )}
           <DetailLine label="Reported" value={formatRelative(recovery.reportedAt)} />
           {recovery.replacementNeeded && (

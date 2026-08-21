@@ -17,6 +17,8 @@ export type JobActionKind =
   // source planner job (src/server/recoveries/recoveryJourney.ts).
   | 'RECOVERY_ACCEPTED'
   | 'RECOVERY_ASSIGNED'
+  /** No. 2/3 SRT could not perform — handed back to the week lead with a reason. */
+  | 'RECOVERY_RETURNED'
   | 'RECOVERY_PENDED'
   | 'RECOVERY_PEND_REPLACEMENT'
   | 'RECOVERY_CANCELLED'

@@ -17,6 +17,10 @@ export function pushJobCreated(data: { id: string; title: string; jobType: strin
   emitEvent('job:created', data);
 }
 
+export function pushJobUpdated(data: { id: string }) {
+  emitEvent('job:updated', data);
+}
+
 export function pushDetailingAdded(data: {
   id: string;
   vehicleNumber: string | null;

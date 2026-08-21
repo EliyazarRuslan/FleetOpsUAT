@@ -7,6 +7,7 @@ import MobileHeader from '@/components/mobile/MobileHeader';
 import RecoveryRow, { type RecoveryListItem } from '@/components/mobile/RecoveryRow';
 import AssignSrtSheet from '@/components/mobile/AssignSrtSheet';
 import LeadActionsSheet from '@/components/mobile/LeadActionsSheet';
+import MemberActionsSheet from '@/components/mobile/MemberActionsSheet';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
@@ -73,8 +74,10 @@ export default function RecoveriesPage() {
     staleTime: 5 * 60 * 1000,
   });
   const isLead = srtLeadQuery.data?.isMe === true;
+  const weekLead = srtLeadQuery.data?.lead ?? null;
   const [assignTarget, setAssignTarget] = useState<RecoveryListItem | null>(null);
   const [leadTarget, setLeadTarget] = useState<RecoveryListItem | null>(null);
+  const [memberTarget, setMemberTarget] = useState<RecoveryListItem | null>(null);
 
   const acceptMutation = useMutation({
     mutationFn: (caseId: string) =>
@@ -98,10 +101,10 @@ export default function RecoveriesPage() {
   }, [logout, router]);
 
   const navigateToRecovery = useCallback(
-    (r: RecoveryListItem) => {
+    (r: RecoveryListItem, opts?: { review?: boolean }) => {
       router.push(
         r.sourceJobId
-          ? `/m/recoveries/job/${r.sourceJobId}`
+          ? `/m/recoveries/job/${r.sourceJobId}${opts?.review ? '?review=1' : ''}`
           : `/m/recoveries/${r.id}`,
       );
     },
@@ -111,12 +114,20 @@ export default function RecoveriesPage() {
   // No. 1 SRT: tapping a breakdown card opens the decision sheet (read the
   // details, then assign / proceed / pend / cancel) instead of the form —
   // opening the form would be a working action, not a dispatching one.
+  // No. 2/3 SRT holding a job get their own sheet: open it, or hand it back
+  // to the No. 1 with the reason they cannot perform it.
   const openRecovery = useCallback(
     (r: RecoveryListItem) => {
       const isBreakdown = (r.incidentType ?? 'BREAKDOWN').toUpperCase() !== 'ACCIDENT';
-      if (tab === 'active' && isLead && isBreakdown) {
-        setLeadTarget(r);
-        return;
+      if (tab === 'active' && isBreakdown) {
+        if (isLead) {
+          setLeadTarget(r);
+          return;
+        }
+        if (r.mine) {
+          setMemberTarget(r);
+          return;
+        }
       }
       navigateToRecovery(r);
     },
@@ -279,7 +290,7 @@ export default function RecoveriesPage() {
         onClose={() => setLeadTarget(null)}
         onAssign={() => setAssignTarget(leadTarget)}
         onReview={() => {
-          if (leadTarget) navigateToRecovery(leadTarget);
+          if (leadTarget) navigateToRecovery(leadTarget, { review: true });
         }}
         proceeding={leadTarget != null && acceptingId === leadTarget.id}
         onProceed={() => {
@@ -306,6 +317,21 @@ export default function RecoveriesPage() {
                 ? 'Job pended'
                 : 'Job marked pending replacement',
           );
+          void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
+          void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] });
+        }}
+      />
+
+      {/* No. 2/3 SRT sheet — open the job, or hand it back with a reason */}
+      <MemberActionsSheet
+        recovery={memberTarget}
+        lead={weekLead}
+        onClose={() => setMemberTarget(null)}
+        onOpenJob={() => {
+          if (memberTarget) navigateToRecovery(memberTarget);
+        }}
+        onReturned={(leadName) => {
+          toast.success(`Job returned to ${leadName}`);
           void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
           void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] });
         }}

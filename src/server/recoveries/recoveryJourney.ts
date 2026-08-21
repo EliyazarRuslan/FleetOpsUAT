@@ -1,5 +1,6 @@
 import { db } from '@/server/db';
 import { getPool, sql } from '@/lib/db';
+import { pushJobUpdated } from '@/server/events';
 import { recordJobAction, type JobActionKind } from '@/server/detailing/jobActions';
 import {
   normalizeWorkshopScopes,
@@ -24,6 +25,7 @@ export type RecoveryActionKind = Extract<
   JobActionKind,
   | 'RECOVERY_ACCEPTED'
   | 'RECOVERY_ASSIGNED'
+  | 'RECOVERY_RETURNED'
   | 'RECOVERY_PENDED'
   | 'RECOVERY_PEND_REPLACEMENT'
   | 'RECOVERY_CANCELLED'
@@ -60,6 +62,9 @@ export async function recordRecoveryAction(
     actorName: entry.actorName ?? null,
     actorEmail: entry.actorEmail ?? null,
   });
+
+  // Live-refresh the Command Center's job card + Journey timeline.
+  pushJobUpdated({ id: jobId });
 }
 
 /**
@@ -110,4 +115,8 @@ export async function stampRecoveryPair(
     .query(
       'UPDATE fc_detailing_jobs SET workshop_scopes = @ws, updated_at = GETDATE() WHERE id = @id',
     );
+
+  // Live-refresh the Command Center — the SRT pill on the Workshop & Job
+  // Scope row just changed hands.
+  pushJobUpdated({ id: jobId });
 }

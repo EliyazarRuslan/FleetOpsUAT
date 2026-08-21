@@ -28,6 +28,10 @@ import { recordRecoveryAction, stampRecoveryPair } from '@/server/recoveries/rec
 
 const assignSchema = z.object({
   mobileUserId: z.string().min(1).max(100),
+  /** Present = a "cannot perform" hand-back: the holder returns the job (to
+   *  the week lead) with the reason they could not do it. Logged as
+   *  RECOVERY_RETURNED on the source job's Journey instead of a plain assign. */
+  reason: z.string().trim().min(1).max(500).optional(),
 });
 
 interface WebUserRow {
@@ -234,9 +238,13 @@ export async function POST(
     // Mirror onto the source planner job (Journey line + SRT on the pair) —
     // best-effort, the assignment already landed.
     const assignerName = callerWebUser?.full_name || caller.fullName || caller.email;
+    const returnReason = parsed.data.reason;
     recordRecoveryAction(id, {
-      action: 'RECOVERY_ASSIGNED',
-      reason: `Assigned to ${assignedToName} by ${assignerName}`,
+      action: returnReason ? 'RECOVERY_RETURNED' : 'RECOVERY_ASSIGNED',
+      reason: returnReason
+        ? `Returned to ${assignedToName} by ${assignerName} — cannot perform`
+        : `Assigned to ${assignedToName} by ${assignerName}`,
+      detail: returnReason ?? null,
       actorName: assignerName,
       actorEmail: caller.email,
     }).catch((e) => console.error('[mobile/recoveries/assign] journey write failed:', e));
@@ -256,7 +264,9 @@ export async function POST(
           module: 'recoveries',
           recordTable: 'BreakdownCase',
           recordId: id,
-          summary: `Assigned breakdown ${id} to ${assignedToName}`,
+          summary: returnReason
+            ? `Returned breakdown ${id} to ${assignedToName} — ${returnReason}`
+            : `Assigned breakdown ${id} to ${assignedToName}`,
         },
       ).catch((e) =>
         console.error('[mobile/recoveries/assign] audit failed:', e),
