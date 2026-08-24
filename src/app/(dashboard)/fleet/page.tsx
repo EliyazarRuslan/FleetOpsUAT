@@ -1,10 +1,16 @@
 'use client';
 
-import { useState, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import FleetTabBar from '@/components/fleet/tabs/FleetTabBar';
-import { FLEET_TABS } from '@/components/fleet/tabs/TabConfig';
+import {
+  DEFAULT_FLEET_TAB,
+  isFleetTabId,
+  readSavedFleetTab,
+  resolveFleetTab,
+  saveFleetTab,
+} from '@/components/fleet/tabs/tabPersistence';
 import FleetListingTab from '@/components/fleet/tabs/FleetListingTab';
 // LtaInspectionTab replaced by GenericFleetTab with inline editing
 import GenericFleetTab from '@/components/fleet/tabs/GenericFleetTab';
@@ -19,8 +25,19 @@ function FleetPageInner() {
   const tabParam = searchParams.get('tab');
   // Honor ?tab= deep links (dashboard KPI cards + worklist "View all") on entry.
   const [activeTab, setActiveTab] = useState(() =>
-    tabParam && FLEET_TABS.some((x) => x.id === tabParam) ? tabParam : 'overdue-summary',
+    isFleetTabId(tabParam) ? tabParam : DEFAULT_FLEET_TAB,
   );
+
+  // Restore the last tab after a remount (e.g. leaving for Data Load and
+  // coming back) — sessionStorage can't be read during SSR/hydration, so this
+  // runs post-mount. Also keeps ?tab= deep links working within the page.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- SSR-safe sessionStorage restore + ?tab= sync; no-op when already on the resolved tab
+    setActiveTab((current) => {
+      const resolved = resolveFleetTab(tabParam, readSavedFleetTab());
+      return resolved === current ? current : resolved;
+    });
+  }, [tabParam]);
 
   // Switching tabs unmounts the active tab, which would silently drop staged
   // edits — confirm first when the current tab has unsaved changes.
@@ -30,6 +47,10 @@ function FleetPageInner() {
       return;
     }
     setActiveTab(id);
+    saveFleetTab(id);
+    // Keep the URL shareable and refresh-proof; replaceState integrates with
+    // the Next router without triggering a navigation or remount.
+    window.history.replaceState(null, '', `/fleet?tab=${id}`);
   };
 
   return (
