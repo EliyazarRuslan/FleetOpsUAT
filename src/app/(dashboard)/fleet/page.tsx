@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import PageHeader from '@/components/ui/PageHeader';
 import FleetTabBar from '@/components/fleet/tabs/FleetTabBar';
 import {
@@ -20,6 +20,7 @@ import { fmtDate } from '@/lib/dateField';
 import { hasUnsavedStagedEdits } from '@/hooks/useStagedEdits';
 
 function FleetPageInner() {
+  const router = useRouter();
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
@@ -48,9 +49,10 @@ function FleetPageInner() {
     }
     setActiveTab(id);
     saveFleetTab(id);
-    // Keep the URL shareable and refresh-proof; replaceState integrates with
-    // the Next router without triggering a navigation or remount.
-    window.history.replaceState(null, '', `/fleet?tab=${id}`);
+    // App Router must own ?tab= — history.replaceState leaves useSearchParams
+    // stale, so deep links / remounts can restore the previous query over the
+    // saved tab (same pattern as accidents / replacements).
+    router.replace(`/fleet?tab=${id}`, { scroll: false });
   };
 
   return (
