@@ -183,9 +183,13 @@ export function parseWorkbook(buffer: Buffer): ParsedTab[] {
     }
     const raw: unknown[][] = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
     const header = raw[0] ?? [];
-    const drift = Object.entries(spec.headerChecks)
-      .filter(([idx, expected]) => !String(header[Number(idx)] ?? '').toLowerCase().includes(expected))
-      .map(([idx, expected]) => `col ${idx}: expected "${expected}", found "${String(header[Number(idx)] ?? '')}"`);
+    const drift: string[] = [];
+    for (const [idx, expected] of Object.entries(spec.headerChecks)) {
+      const found = String(header[Number(idx)] ?? '');
+      if (!found.toLowerCase().includes(expected)) {
+        drift.push(`col ${idx}: expected "${expected}", found "${found}"`);
+      }
+    }
     if (drift.length > 0) {
       throw new Error(
         `Sheet "${spec.sheet}" header layout changed — column mapping would be wrong. ${drift.join('; ')}`,
