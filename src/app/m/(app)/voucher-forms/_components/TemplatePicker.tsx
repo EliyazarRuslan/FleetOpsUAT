@@ -32,11 +32,11 @@ export default function TemplatePicker({ onPick }: TemplatePickerProps) {
         return (
           <section key={category}>
             <div className="mb-3 flex items-center gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
+              <span className="text-3xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
                 {CATEGORY_LABEL[category]}
               </span>
               <span className="h-px flex-1 bg-[var(--color-warm-border)]" aria-hidden />
-              <span className="text-[10px] font-medium tabular-nums text-neutral-400">
+              <span className="text-3xs font-medium tabular-nums text-neutral-400">
                 {templates.length}
               </span>
             </div>
@@ -60,7 +60,7 @@ export default function TemplatePicker({ onPick }: TemplatePickerProps) {
 
                     {template.vehicleClass && (
                       <span
-                        className={`shrink-0 rounded-sm px-2 py-0.5 text-[10px] font-bold uppercase tracking-label ${
+                        className={`shrink-0 rounded-sm px-2 py-0.5 text-3xs font-bold uppercase tracking-label ${
                           template.vehicleClass === 'COMMERCIAL'
                             ? 'bg-[var(--color-charcoal)] text-white'
                             : 'bg-[var(--color-primary)] text-[var(--color-charcoal)]'

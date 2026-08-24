@@ -65,21 +65,21 @@ const variantClasses: Record<CanonicalVariant, string> = {
     // rest
     'border border-[var(--color-primary)] text-[var(--color-charcoal)] shadow-sm',
     // hover (inline style handles the base gradient; hover swaps the gradient)
-    'hover:shadow-md hover:[background:linear-gradient(180deg,#F7BC5B_0%,#F6B243_100%)]',
+    'hover:shadow-md hover:[background:linear-gradient(180deg,var(--color-primary-lighter)_0%,var(--color-primary-light)_100%)]',
     // active
     'active:bg-[var(--color-primary-dark)] active:[background:var(--color-primary-dark)] active:shadow-[inset_0_1px_2px_rgba(0,0,0,0.15)]',
     // disabled
-    'disabled:bg-stone-200 disabled:[background:#e7e5e4] disabled:border-stone-300 disabled:text-slate-400 disabled:shadow-none',
+    'disabled:bg-neutral-200 disabled:[background:var(--color-neutral-200)] disabled:border-neutral-300 disabled:text-neutral-400 disabled:shadow-none',
   ),
   command: cn(
     // rest
-    'border border-[var(--color-warm-border)] bg-[#FDFBF8] text-[#4b4540] shadow-[0_1px_2px_rgba(0,0,0,0.03)]',
+    'border border-[var(--color-warm-border)] bg-[var(--color-command-bg)] text-[var(--color-command-fg)] shadow-[0_1px_2px_rgba(0,0,0,0.03)]',
     // hover — warm gold wash
-    'hover:border-[var(--color-primary)] hover:bg-[#FDF3E1] hover:text-[var(--color-primary-dark)] hover:shadow-[0_1px_3px_rgba(245,166,35,0.15)]',
+    'hover:border-[var(--color-primary)] hover:bg-[var(--color-command-hover-bg)] hover:text-[var(--color-primary-dark)] hover:shadow-[0_1px_3px_rgba(245,166,35,0.15)]',
     // active
-    'active:border-[var(--color-primary-dark)] active:bg-[#F9E8C8] active:text-[#B37A0E] active:shadow-[inset_0_1px_2px_rgba(180,122,14,0.2)]',
+    'active:border-[var(--color-primary-dark)] active:bg-[var(--color-command-active-bg)] active:text-[var(--color-command-active-fg)] active:shadow-[inset_0_1px_2px_rgba(180,122,14,0.2)]',
     // disabled
-    'disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400 disabled:shadow-none',
+    'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400 disabled:shadow-none',
   ),
   // Danger/warning stay deliberately tinted (never solid fills) per
   // DESIGN.md §3. The three-step ramp is derived from the --status-* tokens:
@@ -89,7 +89,7 @@ const variantClasses: Record<CanonicalVariant, string> = {
     'border border-[color-mix(in_srgb,var(--color-danger)_22%,white)] bg-[color-mix(in_srgb,var(--status-danger-bg)_40%,white)] text-[var(--color-danger)]',
     'hover:border-[color-mix(in_srgb,var(--color-danger)_42%,white)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger-fg)]',
     'active:border-[var(--color-danger)] active:bg-[color-mix(in_srgb,var(--status-danger-bg)_88%,var(--color-danger))] active:text-[var(--status-danger-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-danger-fg)_20%,transparent)]',
-    'disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400',
+    'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400',
   ),
   // Warning's fg token is amber-800 (a brown), so the amber chroma for the
   // border ramp comes from --color-primary, which is the palette's amber-500.
@@ -97,20 +97,20 @@ const variantClasses: Record<CanonicalVariant, string> = {
     'border border-[color-mix(in_srgb,var(--color-primary)_50%,white)] bg-[color-mix(in_srgb,var(--status-warning-bg)_35%,white)] text-[var(--color-warning)]',
     'hover:border-[color-mix(in_srgb,var(--color-primary)_70%,white)] hover:bg-[var(--status-warning-bg)] hover:text-[var(--status-warning-fg)]',
     'active:border-[var(--color-primary)] active:bg-[color-mix(in_srgb,var(--status-warning-bg)_60%,var(--color-primary))] active:text-[var(--status-warning-fg)] active:shadow-[inset_0_1px_2px_color-mix(in_srgb,var(--status-warning-fg)_20%,transparent)]',
-    'disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400',
+    'disabled:border-neutral-200 disabled:bg-neutral-100 disabled:text-neutral-400',
   ),
   // Ghost is command-styled text without the resting background/border — on
   // hover it adopts the command hover tint so it still feels interactive.
   ghost: cn(
-    'border border-transparent bg-transparent text-[#4b4540]',
+    'border border-transparent bg-transparent text-[var(--color-command-fg)]',
     'hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-dark)]',
-    'active:bg-[#F9E8C8] active:text-[#B37A0E]',
-    'disabled:bg-transparent disabled:text-stone-400',
+    'active:bg-[var(--color-command-active-bg)] active:text-[var(--color-command-active-fg)]',
+    'disabled:bg-transparent disabled:text-neutral-400',
   ),
   link: cn(
     'bg-transparent text-[var(--color-charcoal)] underline-offset-2',
     'hover:underline hover:text-[var(--color-primary-dark)]',
-    'disabled:text-stone-400 disabled:no-underline',
+    'disabled:text-neutral-400 disabled:no-underline',
   ),
 };
 
@@ -128,7 +128,8 @@ const sizeClasses: Record<Size, string> = {
 // Primary gets its gradient via inline style so the exact token from the
 // design spec stays authoritative; hover/active swaps are handled by
 // Tailwind arbitrary-property utilities above.
-const PRIMARY_GRADIENT = 'linear-gradient(180deg, #F6B243 0%, #F5A623 100%)';
+const PRIMARY_GRADIENT =
+  'linear-gradient(180deg, var(--color-primary-light) 0%, var(--color-primary) 100%)';
 
 function Button({
   variant = 'primary',

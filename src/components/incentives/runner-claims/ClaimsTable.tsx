@@ -92,7 +92,7 @@ export default function ClaimsTable({ rows, loading, onReview }: ClaimsTableProp
         <div>
           <p className="font-mono font-bold text-sm text-neutral-900">{r.vehicleNumber ?? '—'}</p>
           <p className="mt-0.5 text-xs text-neutral-500">{r.company ?? '—'}</p>
-          <p className="mt-0.5 text-[11px] text-neutral-400">
+          <p className="mt-0.5 text-2xs text-neutral-400">
             CCR: {r.runnerName ?? '—'} · {r.photoCount} photo{r.photoCount === 1 ? '' : 's'}
           </p>
         </div>

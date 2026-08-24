@@ -150,7 +150,7 @@ export default function IncentiveTable({
   return (
     <div className="max-w-3xl">
       <div className="mb-1 flex items-center justify-between">
-        <span className="text-[11px] font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">
+        <span className="text-2xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">
           CCR / SRT Incentives
         </span>
         {canEdit && !editing && (
@@ -161,7 +161,7 @@ export default function IncentiveTable({
       {!editing ? (
         <table className="w-full border-collapse">
           <thead>
-            <tr className="bg-charcoal text-[11px] font-semibold tracking-[var(--tracking-label)] text-white uppercase">
+            <tr className="bg-charcoal text-2xs font-semibold tracking-[var(--tracking-label)] text-white uppercase">
               <th className="w-10 rounded-tl-lg px-3 py-2">S/N</th>
               <th className="px-3 py-2 text-left">CCR Incentive Type</th>
               <th className="w-32 px-3 py-2 text-right">Amount $ (CCR)</th>

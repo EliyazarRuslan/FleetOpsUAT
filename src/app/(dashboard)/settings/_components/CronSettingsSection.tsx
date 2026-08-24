@@ -86,7 +86,7 @@ function CronJobCard({ job }: { job: CronJob }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-semibold text-charcoal">{job.label}</h3>
-            <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-section text-neutral-500">
+            <span className="rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-2xs font-semibold uppercase tracking-section text-neutral-500">
               {SOURCE_LABEL[job.source]}
             </span>
           </div>
@@ -120,7 +120,7 @@ function CronJobCard({ job }: { job: CronJob }) {
             spellCheck={false}
             className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 font-mono text-sm text-charcoal placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
           />
-          <p className="text-[11px] text-neutral-400">
+          <p className="text-2xs text-neutral-400">
             5-field cron • default <span className="font-mono">{job.defaultSchedule}</span>
           </p>
         </div>
@@ -140,7 +140,7 @@ function CronJobCard({ job }: { job: CronJob }) {
             spellCheck={false}
             className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-charcoal placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal"
           />
-          <p className="text-[11px] text-neutral-400">IANA name, e.g. Asia/Singapore</p>
+          <p className="text-2xs text-neutral-400">IANA name, e.g. Asia/Singapore</p>
         </div>
       </div>
 

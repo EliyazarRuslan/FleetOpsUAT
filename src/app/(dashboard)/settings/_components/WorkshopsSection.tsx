@@ -182,7 +182,7 @@ export default function WorkshopsSection() {
                     disabled={setStatus.isPending}
                     title={w.status === 'INACTIVE' ? `Reactivate ${w.label}` : `Deactivate ${w.label} — hides it from suggestions`}
                     aria-label={w.status === 'INACTIVE' ? `Reactivate ${w.label}` : `Deactivate ${w.label}`}
-                    className={`interactive shrink-0 rounded-lg border px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-label disabled:opacity-50 ${
+                    className={`interactive shrink-0 rounded-lg border px-2.5 py-1 text-3xs font-extrabold uppercase tracking-label disabled:opacity-50 ${
                       w.status === 'INACTIVE'
                         ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
                         : 'border-neutral-200 text-neutral-500 hover:bg-neutral-50 hover:text-charcoal'

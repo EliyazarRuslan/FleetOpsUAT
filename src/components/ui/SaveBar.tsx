@@ -20,7 +20,7 @@ export default function SaveBar({ count, saving }: SaveBarProps) {
 
   return (
     <div
-      className="animate-slide-up fixed right-4 z-40 flex items-center gap-2 rounded-full border border-[var(--color-primary)]/30 bg-white/95 px-4 py-2 shadow-[0_18px_45px_rgba(28,28,30,0.16)] backdrop-blur supports-[backdrop-filter]:bg-white/85 sm:right-20"
+      className="animate-slide-up fixed right-4 z-40 flex items-center gap-2 rounded-full border border-[var(--color-primary)]/30 bg-white/95 px-4 py-2 shadow-[var(--shadow-overlay)] backdrop-blur supports-[backdrop-filter]:bg-white/85 sm:right-20"
       style={{
         bottom: 'calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px))',
       }}

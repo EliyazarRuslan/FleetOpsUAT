@@ -90,7 +90,7 @@ export default function RentalsLandingPage() {
                 onClick={() => setSelected(vehicle)}
                 className="flex w-full items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-4 text-left transition hover:border-neutral-300 hover:shadow-sm active:scale-[0.99]"
               >
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-sm font-bold text-sky-700">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sm font-bold text-sky-700">
                   {vehicle.role === 'replacement' ? 'R' : 'V'}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -159,7 +159,7 @@ export default function RentalsLandingPage() {
         header={
           selected ? (
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-label text-neutral-400">
+              <p className="text-2xs font-semibold uppercase tracking-label text-neutral-400">
                 Choose action
               </p>
               <h2 className="font-display text-lg font-bold text-charcoal">{selected.vehicleNumber}</h2>
@@ -218,7 +218,7 @@ function ActionCard({
       onClick={onClick}
       className="group flex w-full items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-md active:translate-y-0"
     >
-      <span className={`flex size-14 shrink-0 items-center justify-center rounded-xl border ${accent}`} aria-hidden>
+      <span className={`flex size-14 shrink-0 items-center justify-center rounded-lg border ${accent}`} aria-hidden>
         {tone === 'out' ? '↗' : '↙'}
       </span>
       <span className="min-w-0 flex-1">

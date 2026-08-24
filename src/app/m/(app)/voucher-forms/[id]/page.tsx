@@ -203,7 +203,7 @@ export default function VoucherFormEditorPage() {
             ))}
           </div>
           {isDraft && (
-            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-label text-neutral-400">
+            <span className="shrink-0 text-3xs font-semibold uppercase tracking-label text-neutral-400">
               {saving ? 'Saving…' : savedFlash ? 'Saved ✓' : ''}
             </span>
           )}
@@ -231,7 +231,7 @@ export default function VoucherFormEditorPage() {
         {slots.length > 0 && (
           <section className="space-y-3 pt-2">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
+              <span className="text-3xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
                 Signatures
               </span>
               <span className="h-px flex-1 bg-[var(--color-warm-border)]" aria-hidden />
@@ -254,7 +254,7 @@ export default function VoucherFormEditorPage() {
         {template.footnotes.length > 0 && (
           <ul className="space-y-1 px-1 pt-2">
             {template.footnotes.map((note) => (
-              <li key={note} className="text-[11px] leading-relaxed text-neutral-500">
+              <li key={note} className="text-2xs leading-relaxed text-neutral-500">
                 {note}
               </li>
             ))}

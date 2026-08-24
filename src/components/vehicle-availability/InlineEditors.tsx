@@ -1,5 +1,6 @@
 'use client';
 
+import { SEMANTIC_TONE_CLASSES } from '@/components/ui/statusTones';
 import { useState } from 'react';
 import type { StatusTone } from '@/components/ui/StatusBadge';
 import { AVAILABILITY_STATUS_OPTIONS, availabilityStatusTone } from '@/lib/availabilityStatus';
@@ -12,10 +13,7 @@ interface EditorProps {
 
 /** Tone → tinted pill classes (same consolidation as the Replacement Pool select). */
 const TONE_SELECT_COLORS: Partial<Record<StatusTone, string>> = {
-  success: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
-  warning: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
-  danger: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
-  info: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
+  ...SEMANTIC_TONE_CLASSES,
   neutral: 'bg-neutral-100 text-neutral-600',
 };
 

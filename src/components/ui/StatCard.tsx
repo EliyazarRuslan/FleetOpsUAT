@@ -27,22 +27,22 @@ export interface StatCardProps {
  */
 const ICON_PILL_CLASSES: Record<NonNullable<StatCardProps['color']>, string> = {
   yellow: 'bg-[var(--color-primary-50)] text-[var(--color-primary-accessible)]',
-  green: 'bg-emerald-100 text-emerald-700',
-  orange: 'bg-amber-100 text-amber-800',
-  red: 'bg-red-100 text-red-700',
-  blue: 'bg-blue-100 text-blue-700',
-  purple: 'bg-violet-100 text-violet-700',
-  indigo: 'bg-indigo-100 text-indigo-700',
+  green: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
+  orange: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
+  red: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
+  blue: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
+  purple: 'bg-[var(--status-violet-bg)] text-[var(--status-violet-fg)]',
+  indigo: 'bg-[var(--status-indigo-bg)] text-[var(--status-indigo-fg)]',
 };
 
-// Card tones keep the warm border but layer a subtle status tint. Uses the
-// GBCR warm-border token for neutral to stay on-palette with the card shell.
+// Card tones keep the warm border but layer a subtle status tint — the
+// status-token washes diluted toward white so the card shell stays airy.
 const TONE_CLASSES: Record<string, string> = {
   neutral: '',
-  ready: 'bg-emerald-50/40',
-  warning: 'bg-amber-50/40',
-  critical: 'bg-red-50/40',
-  info: 'bg-sky-50/40',
+  ready: 'bg-[color-mix(in_srgb,var(--status-success-bg)_30%,white)]',
+  warning: 'bg-[color-mix(in_srgb,var(--status-warning-bg)_30%,white)]',
+  critical: 'bg-[color-mix(in_srgb,var(--status-danger-bg)_30%,white)]',
+  info: 'bg-[color-mix(in_srgb,var(--status-info-bg)_30%,white)]',
 };
 
 export default function StatCard({
@@ -76,7 +76,7 @@ export default function StatCard({
     const inner = (
       <dl className="contents">
         <div className="flex items-start justify-between gap-3">
-          <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500 leading-tight">
+          <dt className="crm-caption leading-tight">
             {heading}
           </dt>
           <div
@@ -96,7 +96,7 @@ export default function StatCard({
         </dd>
         {sub && <dd className="mt-2 text-sm text-neutral-600">{sub}</dd>}
         {trend && (
-          <dd className={cn('mt-2 text-sm font-semibold', trend.value >= 0 ? 'text-emerald-700' : 'text-red-700')}>
+          <dd className={cn('mt-2 text-sm font-semibold', trend.value >= 0 ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-danger-fg)]')}>
             {trend.value >= 0 ? '+' : ''}{trend.value}% {trend.label}
           </dd>
         )}
@@ -115,7 +115,7 @@ export default function StatCard({
   // Simple card (fleetops style — label + value + sub)
   const body = (
     <dl className="contents">
-      <dt className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">
+      <dt className="crm-caption">
         {heading}
       </dt>
       <div className="mt-2 flex items-end justify-between gap-2">
@@ -125,7 +125,7 @@ export default function StatCard({
         {sub && <dd className="text-right text-xs leading-tight text-neutral-500">{sub}</dd>}
       </div>
       {trend && (
-        <dd className={cn('mt-2 text-sm font-semibold', trend.value >= 0 ? 'text-emerald-700' : 'text-red-700')}>
+        <dd className={cn('mt-2 text-sm font-semibold', trend.value >= 0 ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-danger-fg)]')}>
           {trend.value >= 0 ? '+' : ''}{trend.value}% {trend.label}
         </dd>
       )}

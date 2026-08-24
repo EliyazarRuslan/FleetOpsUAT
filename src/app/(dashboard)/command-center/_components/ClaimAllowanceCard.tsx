@@ -44,7 +44,7 @@ function fmtMoney(n: number | null): string {
 function ClaimCell({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <span className="block text-[10px] font-semibold uppercase tracking-wider text-neutral-400">{label}</span>
+      <span className="block text-3xs font-semibold uppercase tracking-wider text-neutral-400">{label}</span>
       <span className="text-xs text-neutral-700 tabular-nums">{children}</span>
     </div>
   );
@@ -113,10 +113,10 @@ export default function ClaimAllowanceCard({
                   <div key={s.id} className="px-3 py-2">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="text-xs font-semibold text-charcoal">{s.submittedBy ?? 'Unknown'}</span>
-                      <span className="text-[11px] tabular-nums text-neutral-500">{fmtAt(s.submittedAt)}</span>
+                      <span className="text-2xs tabular-nums text-neutral-500">{fmtAt(s.submittedAt)}</span>
                       {s.approvalStatus && <StatusBadge status={s.approvalStatus} size="sm" />}
                       {s.approvedByName && (
-                        <span className="text-[11px] text-neutral-500">by {s.approvedByName}</span>
+                        <span className="text-2xs text-neutral-500">by {s.approvedByName}</span>
                       )}
                     </div>
                     <div className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4">
@@ -130,10 +130,10 @@ export default function ClaimAllowanceCard({
                       <ClaimCell label="Overtime">{overtime ?? '—'}</ClaimCell>
                     </div>
                     {s.overtimeReason && (
-                      <p className="mt-1 text-[11px] italic text-neutral-500">OT: “{s.overtimeReason}”</p>
+                      <p className="mt-1 text-2xs italic text-neutral-500">OT: “{s.overtimeReason}”</p>
                     )}
                     {s.rejectionReason && (
-                      <p className="mt-1 text-[11px] italic text-red-700/80">Rejected: “{s.rejectionReason}”</p>
+                      <p className="mt-1 text-2xs italic text-red-700/80">Rejected: “{s.rejectionReason}”</p>
                     )}
                   </div>
                 );

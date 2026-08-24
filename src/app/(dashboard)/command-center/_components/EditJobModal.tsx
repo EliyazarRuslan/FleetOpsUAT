@@ -1,6 +1,7 @@
 'use client';
 
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -42,6 +43,7 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const backdropRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, backdropRef, { onEscape: onClose });
 
   const set = (key: FieldKey, val: string) => setForm((f) => ({ ...f, [key]: val }));
 
@@ -101,7 +103,6 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
       ref={backdropRef}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 sm:p-4"
       onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- mirrors CreateJobModal's custom overlay (mobile bottom-sheet + sticky header/footer)
       role="dialog"
       aria-modal="true"
@@ -185,7 +186,7 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
                   <input id="ej-rplVehLocation" value={form.rplVehLocation} onChange={(e) => set('rplVehLocation', e.target.value)} className={inputCls} />
                 </div>
               </div>
-              <p className="mt-3 text-[11px] text-neutral-400">
+              <p className="mt-3 text-2xs text-neutral-400">
                 Replacement vehicle itself is managed with Assign / Remove on the job row. Workshop &amp; Job Scope are edited inline on the card.
               </p>
             </section>
@@ -261,7 +262,7 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
           </div>
           </div>
 
-          <div className="sticky bottom-0 border-t border-[#E8E0D8] bg-white px-5 py-3 flex justify-end gap-2 z-10">
+          <div className="sticky bottom-0 border-t border-[var(--color-warm-border)] bg-white px-5 py-3 flex justify-end gap-2 z-10">
             <Button type="button" variant="command" onClick={onClose}>Cancel</Button>
             <Button type="submit" variant="primary" disabled={submitting || !dirty} loading={submitting}>
               {submitting ? 'Saving…' : 'Save changes'}

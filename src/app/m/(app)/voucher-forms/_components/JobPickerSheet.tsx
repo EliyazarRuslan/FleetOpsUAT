@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useEffectEvent } from 'react';
+import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import Spinner from '@/components/ui/spinner';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import type { AssignmentCard, DetailingCard } from '@/lib/mobile/types';
@@ -35,33 +36,30 @@ export default function JobPickerSheet({
     staleTime: 30_000,
   });
 
-  // Effect event: reads the latest busy/onClose without re-subscribing the
-  // window listener every time either changes.
-  const onEscape = useEffectEvent(() => {
-    if (!busy) onClose();
+  // Trap scopes to the sheet panel (not the overlay) so initial focus lands on
+  // the first list action rather than the invisible backdrop button. Escape is
+  // ignored while the create request is in flight.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, sheetRef, {
+    onEscape: () => {
+      if (!busy) onClose();
+    },
   });
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onEscape();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
 
   const jobs = (data ?? []).filter((c): c is DetailingCard => c.type === 'DETAILING');
 
   return (
-    <div className="fixed inset-0 z-40">
+    <div className="fixed inset-0 z-50">
       <button
         type="button"
         aria-label="Close job picker"
         onClick={onClose}
         disabled={busy}
-        className="absolute inset-0 h-full w-full bg-black/30 backdrop-blur-[1px]"
+        className="absolute inset-0 h-full w-full bg-black/40 backdrop-blur-[1px]"
       />
 
       <div
+        ref={sheetRef}
         // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- dismissible bottom sheet matching BottomNav's More menu; the repo intentionally avoids native <dialog> (see components/ui/Dialog.tsx)
         role="dialog"
         aria-label="Select a job for this voucher"
@@ -70,7 +68,7 @@ export default function JobPickerSheet({
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-neutral-300" />
 
         <div className="px-5 pt-3 pb-2">
-          <p className="text-[10px] font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
+          <p className="text-3xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
             {template.shortTitle}
           </p>
           <h2 className="mt-1 text-base font-semibold text-[var(--color-charcoal)]">

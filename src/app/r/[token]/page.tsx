@@ -245,7 +245,7 @@ function CenteredStatus({ title, body, tone, cta, action }: CenteredStatusProps)
   return (
     <div className="flex min-h-[100dvh] items-center justify-center px-5 py-10 sm:px-8">
       <div className="w-full max-w-sm rounded-2xl border border-black/5 bg-white p-6 text-center shadow-sm sm:p-8">
-        <p className={`font-display text-[11px] font-bold uppercase tracking-eyebrow ${accentClass}`}>
+        <p className={`font-display text-2xs font-bold uppercase tracking-eyebrow ${accentClass}`}>
           Goldbell · Fleet Ops
         </p>
         <h1 className="font-display mt-3 text-2xl font-semibold tracking-tight text-[var(--color-neutral-800)] sm:text-3xl">

@@ -48,7 +48,7 @@ export default function DayEditor({
   });
 
   const field = 'w-full rounded border border-[var(--color-warm-border)] bg-white px-2 py-1.5 text-sm';
-  const label = 'mb-1 block text-[10px] font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase';
+  const label = 'mb-1 block text-3xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase';
 
   return (
     <tr>

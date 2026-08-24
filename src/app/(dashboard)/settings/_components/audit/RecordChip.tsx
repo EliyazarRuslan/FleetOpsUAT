@@ -33,7 +33,7 @@ export default function RecordChip({ recordId, table }: { recordId: string | nul
       aria-label={`Copy record id ${recordId}`}
       className="interactive group inline-flex max-w-full items-center gap-1.5 rounded-md border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-2 py-1 hover:border-[var(--color-primary)] hover:bg-white"
     >
-      <span className="truncate font-mono text-[11px] text-neutral-500 group-hover:text-charcoal">
+      <span className="truncate font-mono text-2xs text-neutral-500 group-hover:text-charcoal">
         {shortRecordId(recordId)}
       </span>
       {copied ? (

@@ -1,7 +1,8 @@
 'use client';
 
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
@@ -63,21 +64,19 @@ export default function SendToBreakdownRunnerModal({
   const [error, setError] = useState<string>('');
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
-
-  const onEscape = useEffectEvent(() => {
-    if (!submitting) onClose();
+  const overlayRef = useRef<HTMLDivElement>(null);
+  // Trap activates on `mounted` — the portal renders null until then. Escape
+  // is ignored while a send is in flight.
+  useFocusTrap(mounted, overlayRef, {
+    onEscape: () => {
+      if (!submitting) onClose();
+    },
   });
 
+  // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- SSR portal gate: first client render must match the server's null before the portal mounts
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
     setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; mounted IS read in render (`if (!mounted) return null`); a lazy useState initializer would evaluate true on the client but false on the server and mismatch hydration
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onEscape();
-    }
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-    };
   }, []);
 
   const { data: runnersData, isLoading: runnersLoading } = useQuery<PickupRunnersResponse>({
@@ -160,12 +159,10 @@ export default function SendToBreakdownRunnerModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
+      ref={overlayRef}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       onClick={() => (submitting ? undefined : onClose())}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && !submitting) onClose();
-      }}
-      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires toast.success/error (z-[70] portal) on link send that a top-layer native <dialog> shown via showModal() would occlude; preserves backdrop-click close, animate-fade-in/scale-in, and z-[60] overlay stacking per the documented Dialog primitive rationale
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires toast.success/error (z-[70] portal) on link send that a top-layer native <dialog> shown via showModal() would occlude; preserves backdrop-click close, animate-fade-in/scale-in, and z-50 overlay stacking per the documented Dialog primitive rationale
       role="dialog"
       aria-modal="true"
       aria-labelledby="send-breakdown-runner-title"
@@ -240,7 +237,7 @@ export default function SendToBreakdownRunnerModal({
               disabled={submitting}
             />
             {runnerPhone && !phoneValid && (
-              <p className="mt-1 text-[11px] text-[var(--color-gb-alert)]">
+              <p className="mt-1 text-2xs text-[var(--color-gb-alert)]">
                 Enter at least 8 digits (country code + number).
               </p>
             )}

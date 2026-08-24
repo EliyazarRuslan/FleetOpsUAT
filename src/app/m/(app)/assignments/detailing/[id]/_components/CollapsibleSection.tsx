@@ -30,7 +30,7 @@ export default function CollapsibleSection({
         aria-expanded={open}
         className="interactive mb-3 flex w-full items-center gap-2 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40"
       >
-        <span className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-primary-dark)]">
+        <span className="text-3xs font-semibold uppercase tracking-widest text-[var(--color-primary-dark)]">
           {title}
         </span>
         {badge}

@@ -131,9 +131,9 @@ function ErrorCard({ message, onRetry }: { message: string; onRetry?: () => void
   return (
     <div
       role="alert"
-      className="flex flex-col items-center justify-center gap-3 rounded-xl border border-red-100 bg-red-50/60 px-6 py-10 text-center"
+      className="flex flex-col items-center justify-center gap-3 rounded-xl border border-[color-mix(in_srgb,var(--status-danger-bg)_60%,white)] bg-[color-mix(in_srgb,var(--status-danger-bg)_35%,white)] px-6 py-10 text-center"
     >
-      <div className="flex size-10 items-center justify-center rounded-full bg-red-100 text-red-600">
+      <div className="flex size-10 items-center justify-center rounded-full bg-[var(--status-danger-bg)] text-[var(--color-danger)]">
         <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 3h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
         </svg>
@@ -357,7 +357,7 @@ export default function ResponsiveTable<T>({
                 className={cn(
                   'px-4 py-3',
                   clickable && 'cursor-pointer transition-colors active:bg-neutral-50',
-                  isExpanded && 'bg-amber-50/40',
+                  isExpanded && 'bg-[color-mix(in_srgb,var(--status-warning-bg)_28%,white)]',
                 )}
               >
                 <div className="flex items-start gap-3">
@@ -465,9 +465,9 @@ export default function ResponsiveTable<T>({
                       className={cn(
                         'transition-colors',
                         clickable && (variant === 'list'
-                          ? 'cursor-pointer hover:bg-amber-50/30'
+                          ? 'cursor-pointer hover:bg-[color-mix(in_srgb,var(--status-warning-bg)_20%,white)]'
                           : 'cursor-pointer hover:bg-neutral-50/60'),
-                        isExpanded && 'bg-amber-50/40',
+                        isExpanded && 'bg-[color-mix(in_srgb,var(--status-warning-bg)_28%,white)]',
                       )}
                     >
                       {expandable && (

@@ -122,7 +122,7 @@ function RowSummary({ event, expandable }: { event: VehicleTimelineEvent; expand
       <div className="flex items-baseline gap-2">
         <p className="min-w-0 flex-1 text-sm font-semibold leading-snug text-charcoal">{event.title}</p>
         {expandable && (
-          <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-400">
+          <span className="shrink-0 text-2xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-400">
             Details
           </span>
         )}

@@ -287,7 +287,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
         {jobTypeOptions.map((t) => <option key={t} value={t} />)}
       </datalist>
       {rows.map((r, i) => (
-        <div key={i} className={`flex items-start gap-1.5 ${r.unsuccessful ? '-mx-1.5 rounded-lg bg-amber-100/70 px-1.5 py-1' : r.completed ? '-mx-1.5 rounded-lg bg-emerald-100/70 px-1.5 py-1' : ''}`}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; commit reads live state, not keys */}
+        <div key={i} className={`flex items-start gap-1.5 ${r.unsuccessful ? '-mx-1.5 rounded-lg bg-[color-mix(in_srgb,var(--status-warning-bg)_70%,white)] px-1.5 py-1' : r.completed ? '-mx-1.5 rounded-lg bg-[color-mix(in_srgb,var(--status-success-bg)_70%,white)] px-1.5 py-1' : ''}`}> {/* react-doctor-disable-line react-doctor/no-array-index-as-key -- rows are positional drafts with no stable identity; commit reads live state, not keys */}
           <input
             aria-label={`Workshop ${i + 1}`}
             placeholder="Workshop"
@@ -350,7 +350,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                   onClick={() => setPending({ type: 'reassign', index: i })}
                   title={`Assigned to ${r.ccr.trim()} — click to reassign`}
                   aria-label={`Reassign workshop job ${i + 1} (currently ${r.ccr.trim()})`}
-                  className="interactive min-w-0 flex-1 truncate px-1 text-[10px] font-extrabold uppercase tracking-label text-charcoal hover:bg-[var(--color-primary)]/35"
+                  className="interactive min-w-0 flex-1 truncate px-1 text-3xs font-extrabold uppercase tracking-label text-charcoal hover:bg-[var(--color-primary)]/35"
                 >
                   {r.ccr.trim()}
                 </button>
@@ -361,7 +361,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 disabled
                 title={assignBlockedReason}
                 aria-label={`Assign workshop job ${i + 1} to a ${assignLabel} — ${assignBlockedReason}`}
-                className="inline-flex h-8 w-28 shrink-0 cursor-not-allowed items-center justify-center rounded-md bg-neutral-200 px-2.5 text-[10px] font-extrabold uppercase tracking-label text-neutral-400"
+                className="inline-flex h-8 w-28 shrink-0 cursor-not-allowed items-center justify-center rounded-md bg-neutral-200 px-2.5 text-3xs font-extrabold uppercase tracking-label text-neutral-400"
               >
                 {assignLabel}
               </button>
@@ -371,7 +371,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
                 onClick={() => onSendJob(r, i)}
                 title={`Assign this workshop job to a ${assignLabel}`}
                 aria-label={`Assign workshop job ${i + 1} to a ${assignLabel}`}
-                className="interactive inline-flex h-8 w-28 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] px-2.5 text-[10px] font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)]"
+                className="interactive inline-flex h-8 w-28 shrink-0 items-center justify-center rounded-md bg-[var(--color-primary)] px-2.5 text-3xs font-extrabold uppercase tracking-label text-black hover:bg-[var(--color-primary-dark)]"
               >
                 {assignLabel}
               </button>
@@ -383,7 +383,7 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
               onClick={() => handleReadyToReturn(r)}
               title="Ready to Return — vehicle ready, send the collect-back job to a CCR"
               aria-label={`Send ready-to-return for workshop entry ${i + 1} to a CCR`}
-              className="interactive inline-flex h-8 shrink-0 items-center rounded-md bg-emerald-100 px-2.5 text-[10px] font-extrabold uppercase tracking-label text-emerald-800 hover:bg-emerald-200"
+              className="interactive inline-flex h-8 shrink-0 items-center rounded-md bg-[var(--status-success-bg)] px-2.5 text-3xs font-extrabold uppercase tracking-label text-[var(--status-success-fg)] hover:bg-[color-mix(in_srgb,var(--status-success-bg)_80%,var(--status-success-fg))]"
             >
               RTR
             </button>

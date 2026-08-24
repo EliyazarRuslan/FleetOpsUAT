@@ -25,7 +25,7 @@ export default async function RunnerLayout({ children }: { children: React.React
     return (
       <div className="min-h-[100dvh] bg-[var(--color-surface)] flex items-center justify-center px-5 py-10">
         <div className="w-full max-w-sm rounded-2xl border border-black/5 bg-white p-6 text-center shadow-sm sm:p-8">
-          <p className="font-display text-[11px] font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
+          <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
             Goldbell · Fleet Ops
           </p>
           <h1 className="font-display mt-3 text-2xl font-semibold tracking-tight text-[var(--color-neutral-800)]">
@@ -34,7 +34,7 @@ export default async function RunnerLayout({ children }: { children: React.React
           <p className="mt-3 text-sm leading-relaxed text-neutral-500">
             This runner task is mobile-only. Open the WhatsApp link on the phone that received it.
           </p>
-          <p className="mt-4 text-[11px] uppercase tracking-section text-neutral-400">
+          <p className="mt-4 text-2xs uppercase tracking-section text-neutral-400">
             Connect VPN on your phone first.
           </p>
         </div>

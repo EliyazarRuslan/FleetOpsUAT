@@ -42,10 +42,13 @@ large fills, body text, or decorative blocks — it loses signal. Gold text on l
 
 ## 3. Typography
 
-Three tiers, no free-floating sizes. Letter-spacing utilities from tokens:
+Five tiers, no free-floating sizes. Dense surfaces get two sanctioned tiers below `text-xs`:
+`text-2xs` (11px — badge text, eyebrow captions) and `text-3xs` (10px — chips, table
+micro-labels; the absolute floor). Letter-spacing utilities from tokens:
 `--tracking-eyebrow` (`0.25em`, eyebrow tags/brand), `--tracking-label` (`0.08em`, form labels /
 table headers). Headings use the display font; body uses the system sans. Minimum chart text is
-clamped (`CHART_TEXT_MIN`). Don't introduce `text-[13px]`-style one-offs.
+clamped (`CHART_TEXT_MIN`). Don't introduce `text-[13px]`-style one-offs — every size goes
+through a `--text-*` token.
 
 ## 4. Spacing
 
@@ -61,11 +64,17 @@ class for consistent hover/focus/active + `focus-visible` ring. Disabled = `opac
 
 ## 6. Card / Panel Pattern
 
-`.card` shell = 16px radius (`--radius-lg`, equivalent to `rounded-2xl` — NOT `rounded-xl`, which
-maps to 24px here) + `border border-[var(--color-warm-border)] bg-white`. Prefer the `.card` class
-itself over hand-rolling these properties. Dark header bands
+`.card` shell = 16px radius + `border border-[var(--color-warm-border)] bg-white`. The 16px
+card radius is `rounded-lg` (canonical) — `rounded-2xl` is a legacy alias of the same 1rem;
+prefer `rounded-lg` in new code. `rounded-xl` maps to 24px and is reserved for hero surfaces,
+never ordinary panels. Bare `rounded` (4px) is off the 8/12/16/24 ladder — banned in new code;
+use `rounded-sm`. Prefer the `.card` class itself over hand-rolling these properties. Dark header bands
 use `bg-[var(--color-band-bg)]` with a gold bottom accent (`border-b-[3px]`) and an eyebrow label
 (`tracking-eyebrow`, gold) above an `h2` title. Command Center slot panels follow this exactly.
+
+Elevation: exactly three shadow tokens — `--shadow-card` (resting surface, what `.card` uses),
+`--shadow-raised` (hover / popover), `--shadow-overlay` (modals, drawers). No bespoke
+`shadow-[...]` values.
 
 ## 7. Tables / List Pages
 
@@ -113,4 +122,4 @@ Inline SVG (stroke icons, `strokeWidth` 2–2.5) sized with `size-*`. `leaflet` 
 7. No custom modal where a labelled dialog pattern fits (give every dialog an accessible name).
 8. No form field added just because a DB column exists.
 9. No control without a programmatic label (`aria-label` / associated `<label>`).
-10. No new font sizes outside the three tiers.
+10. No new font sizes outside the tokenized tiers (`text-3xs` … `text-2xl`).

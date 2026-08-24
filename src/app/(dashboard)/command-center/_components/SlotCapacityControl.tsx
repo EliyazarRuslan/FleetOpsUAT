@@ -145,7 +145,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: POPOVER_W }}
           className="z-[70] m-0 rounded-xl border border-[var(--color-warm-border)] bg-white p-3 text-left text-charcoal shadow-xl animate-fade-in"
         >
-          <p className="text-[11px] font-bold uppercase tracking-label text-neutral-500">Jobs per {slotLabel}</p>
+          <p className="text-2xs font-bold uppercase tracking-label text-neutral-500">Jobs per {slotLabel}</p>
           <div className="mt-2 flex items-center justify-between gap-2">
             <button
               type="button"
@@ -168,7 +168,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
             </button>
           </div>
           {draft < count && (
-            <p className="mt-2 text-[11px] font-semibold text-[var(--color-danger)]">
+            <p className="mt-2 text-2xs font-semibold text-[var(--color-danger)]">
               {count} jobs already booked — the lane will read over capacity.
             </p>
           )}
@@ -189,7 +189,7 @@ export default function SlotCapacityControl({ slotKey, slotLabel, count, max }: 
               {saving ? 'Saving…' : 'Save'}
             </button>
           </div>
-          <p className="mt-2 text-[11px] text-neutral-400">Allowed {MIN_CAPACITY}–{MAX_CAPACITY}. Applies to every day&apos;s board.</p>
+          <p className="mt-2 text-2xs text-neutral-400">Allowed {MIN_CAPACITY}–{MAX_CAPACITY}. Applies to every day&apos;s board.</p>
         </dialog>,
         document.body,
       )}

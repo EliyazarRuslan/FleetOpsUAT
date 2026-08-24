@@ -40,7 +40,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
         <div className="mr-auto flex items-center gap-3">
           <span className="font-display flex size-7 items-center justify-center rounded-sm bg-[var(--color-primary)] text-xs font-black text-black">GB</span>
           <div>
-            <p className="text-[10px] leading-tight uppercase tracking-eyebrow text-[var(--color-primary)]">Goldbell · Fleet Ops</p>
+            <p className="text-3xs leading-tight uppercase tracking-eyebrow text-[var(--color-primary)]">Goldbell · Fleet Ops</p>
             <h1 className="font-display text-lg leading-tight font-semibold tracking-tight">Detailing Planner</h1>
           </div>
         </div>

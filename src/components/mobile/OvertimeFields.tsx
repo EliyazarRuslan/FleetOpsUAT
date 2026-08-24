@@ -91,7 +91,7 @@ export default function OvertimeFields({
           placeholder="Why the overtime was needed"
         />
 
-        <p className="text-[11px] text-neutral-400">
+        <p className="text-2xs text-neutral-400">
           Leave blank when no overtime was worked.
         </p>
       </div>

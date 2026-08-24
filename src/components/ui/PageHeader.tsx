@@ -14,7 +14,7 @@ interface PageHeaderProps {
  * Page header — aligned with GBCR Industrial-Luxury design system.
  *
  * Typography follows DESIGN.md §4 (strict 3-tier scale):
- *   - Eyebrow  : text-[11px] uppercase tracking-[0.08em] text-neutral-500 (caption tier)
+ *   - Eyebrow  : text-2xs uppercase tracking-[0.08em] text-neutral-500 (caption tier)
  *   - Title    : text-2xl font-bold text-charcoal                        (page-title tier)
  *   - Desc     : text-sm text-neutral-600                                 (body tier)
  * Spacing per §5: label→title = mt-1, title→desc = mt-1.
@@ -24,7 +24,7 @@ export default function PageHeader({ eyebrow, title, description, actions, class
     <div className={cn('flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between', className)}>
       <div className="min-w-0">
         {eyebrow && (
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-500">
+          <p className="text-2xs font-semibold uppercase tracking-[0.08em] text-neutral-500">
             {eyebrow}
           </p>
         )}

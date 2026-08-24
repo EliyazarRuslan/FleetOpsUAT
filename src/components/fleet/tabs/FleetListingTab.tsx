@@ -7,11 +7,16 @@ import Spinner from '@/components/ui/spinner';
 import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import SaveBar from '@/components/ui/SaveBar';
 import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
+import SearchInput from '@/components/ui/SearchInput';
+import TablePager from '@/components/ui/TablePager';
 import DispatchCell from '@/components/fleet/DispatchCell';
 import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/CreateVehicleModal';
 import { displaySalesperson, normalizeSalesperson } from '@/lib/salesperson';
 import { toISODate } from '@/lib/dateField';
 import { fmtIsoDate } from '@/lib/sgTime';
+import { useDebounced } from '@/hooks/useDebounced';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useEditableFields } from '@/hooks/useEditableFields';
@@ -208,7 +213,7 @@ function SortableTh({ label, columnKey, sortKey, sortDir, onSort, className }: {
         aria-label={`Sort by ${label}`}
       >
         {label}
-        <span className={`text-[10px] leading-none ${active ? 'text-amber-600' : 'text-neutral-300'}`}>
+        <span className={`text-3xs leading-none ${active ? 'text-amber-600' : 'text-neutral-300'}`}>
           {active ? (sortDir === 'asc' ? '▲' : '▼') : '⇅'}
         </span>
       </button>
@@ -231,7 +236,7 @@ function KeysCard({ v, onSave, canEdit }: KeysCardProps) {
     <div className="rounded-lg border border-neutral-200 overflow-hidden">
       <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200 flex items-center justify-between">
         <h4 className="text-xs font-semibold text-charcoal">Keys</h4>
-        <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-label text-neutral-600">
+        <label className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-label text-neutral-600">
           <input
             type="checkbox"
             checked={Boolean(v.keysMissing)}
@@ -494,10 +499,14 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
   const canEdit = (f: string) => editableFields === null || editableFields.has(f);
   const { canCreate } = useModulePermissions('fleet-listing');
 
+  // Server-side text filters — debounced so typing doesn't refetch per keystroke.
+  const debouncedSearch = useDebounced(search, 350);
+  const debouncedCce = useDebounced(cceFilter, 350);
+
   const queryString = new URLSearchParams({
-    ...(search && { q: search }),
+    ...(debouncedSearch && { q: debouncedSearch }),
     ...(typeFilter && { type: typeFilter }),
-    ...(cceFilter && { cce: cceFilter }),
+    ...(debouncedCce && { cce: debouncedCce }),
     ...(customerFilter && { customer: customerFilter }),
     ...(excludeCustomer && { excludeCustomer }),
     ...(overdueFilter && { overdue: overdueFilter }),
@@ -506,7 +515,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
     limit: String(limit),
   }).toString();
 
-  const listKey = ['fleet-listing', search, typeFilter, cceFilter, customerFilter ?? '', excludeCustomer ?? '', overdueFilter, sortKey, sortDir, page];
+  const listKey = ['fleet-listing', debouncedSearch, typeFilter, debouncedCce, customerFilter ?? '', excludeCustomer ?? '', overdueFilter, sortKey, sortDir, page];
 
   const { data, isLoading, isError, refetch } = useQuery<FleetResponse>({
     queryKey: listKey,
@@ -548,26 +557,21 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
   return (
     <>
       <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
-      {/* Filters */}
-      <div className="border-b border-neutral-100 px-4 py-2">
-        <div className="grid gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center">
-          <input type="text" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} aria-label="Search vehicles" placeholder="Search plate, model, customer, CCE..." className="h-8 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none sm:col-span-2 lg:max-w-xs lg:flex-1" />
-          <select aria-label="Filter by vehicle type" value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }} className="h-8 rounded-lg border border-neutral-200 bg-white px-2 text-xs">
-            <option value="">All types</option>
-            <option value="PV">PV</option><option value="CV">CV</option><option value="BV">BV</option>
-          </select>
-          <select aria-label="Filter by servicing status" value={overdueFilter} onChange={(e) => { setOverdueFilter(e.target.value); setPage(1); }} className="h-8 rounded-lg border border-neutral-200 bg-white px-2 text-xs">
-            <option value="">All servicing</option>
-            <option value="servicing">Overdue / Due</option>
-          </select>
-          <input type="text" value={cceFilter} onChange={(e) => { setCceFilter(e.target.value); setPage(1); }} aria-label="Filter by CCE" placeholder="Filter CCE..." className="h-8 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none lg:w-28" />
-          {(search || typeFilter || cceFilter || overdueFilter) && (
-            <button type="button" onClick={() => { setSearch(''); setTypeFilter(''); setCceFilter(''); setOverdueFilter(''); setPage(1); }} className="interactive h-8 rounded-lg bg-neutral-100 px-3 text-xs font-medium text-neutral-600 hover:bg-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Clear</button>
-          )}
-          {canCreate && <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>+ New Vehicle</Button>}
-          <span className="text-xs text-neutral-500 ml-auto">{meta.total.toLocaleString()} vehicles{saving && ' • Saving...'}</span>
-        </div>
-      </div>
+      <FleetListingToolbar
+        search={search}
+        typeFilter={typeFilter}
+        overdueFilter={overdueFilter}
+        cceFilter={cceFilter}
+        onSearch={(v) => { setSearch(v); setPage(1); }}
+        onType={(v) => { setTypeFilter(v); setPage(1); }}
+        onOverdue={(v) => { setOverdueFilter(v); setPage(1); }}
+        onCce={(v) => { setCceFilter(v); setPage(1); }}
+        onClear={() => { setSearch(''); setTypeFilter(''); setCceFilter(''); setOverdueFilter(''); setPage(1); }}
+        canCreate={canCreate}
+        onCreate={() => setShowCreate(true)}
+        total={meta.total}
+        saving={saving}
+      />
 
       <CreateVehicleModal
         title="New Vehicle"
@@ -756,18 +760,98 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
             })}
           </div>
 
-          {meta.totalPages > 1 && (
-            <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-2">
-              <p className="text-xs text-neutral-500">{((page - 1) * limit) + 1}–{Math.min(page * limit, meta.total)} of {meta.total.toLocaleString()}</p>
-              <div className="flex items-center gap-2">
-                <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Prev</button>
-                <span className="text-xs text-neutral-500">{page}/{meta.totalPages}</span>
-                <button type="button" onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))} disabled={page >= meta.totalPages} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Next</button>
-              </div>
-            </div>
-          )}
+          <TablePager
+            page={page}
+            pageCount={meta.totalPages}
+            pageSize={limit}
+            total={meta.total}
+            onPage={setPage}
+          />
         </>
       )}
     </>
+  );
+}
+
+
+/** Filters — shared toolbar anatomy (matches GenericFleetTab). */
+function FleetListingToolbar({
+  search,
+  typeFilter,
+  overdueFilter,
+  cceFilter,
+  onSearch,
+  onType,
+  onOverdue,
+  onCce,
+  onClear,
+  canCreate,
+  onCreate,
+  total,
+  saving,
+}: {
+  search: string;
+  typeFilter: string;
+  overdueFilter: string;
+  cceFilter: string;
+  onSearch: (v: string) => void;
+  onType: (v: string) => void;
+  onOverdue: (v: string) => void;
+  onCce: (v: string) => void;
+  onClear: () => void;
+  canCreate: boolean;
+  onCreate: () => void;
+  total: number;
+  saving: boolean;
+}) {
+  return (
+    <div className="border-b border-neutral-100 px-4 py-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        <SearchInput
+          value={search}
+          onChange={(e) => onSearch(e.target.value)}
+          aria-label="Search vehicles"
+          placeholder="Search plate, model, customer, CCE..."
+          className="sm:max-w-xs sm:flex-1"
+        />
+        <Select
+          aria-label="Filter by vehicle type"
+          selectSize="sm"
+          value={typeFilter}
+          onChange={(e) => onType(e.target.value)}
+          options={[
+            { label: 'All types', value: '' },
+            { label: 'PV', value: 'PV' },
+            { label: 'CV', value: 'CV' },
+            { label: 'BV', value: 'BV' },
+          ]}
+          className="sm:w-32"
+        />
+        <Select
+          aria-label="Filter by servicing status"
+          selectSize="sm"
+          value={overdueFilter}
+          onChange={(e) => onOverdue(e.target.value)}
+          options={[
+            { label: 'All servicing', value: '' },
+            { label: 'Overdue / Due', value: 'servicing' },
+          ]}
+          className="sm:w-36"
+        />
+        <Input
+          inputSize="sm"
+          value={cceFilter}
+          onChange={(e) => onCce(e.target.value)}
+          aria-label="Filter by CCE"
+          placeholder="Filter CCE..."
+          className="sm:w-28"
+        />
+        {(search || typeFilter || cceFilter || overdueFilter) && (
+          <Button variant="ghost" size="sm" onClick={onClear}>Clear filters</Button>
+        )}
+        {canCreate && <Button variant="primary" size="sm" onClick={onCreate}>+ New Vehicle</Button>}
+        <span className="text-xs text-neutral-500 sm:ml-auto">{total.toLocaleString()} vehicles{saving && ' • Saving...'}</span>
+      </div>
+    </div>
   );
 }

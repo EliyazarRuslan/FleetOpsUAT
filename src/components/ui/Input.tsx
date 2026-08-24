@@ -40,7 +40,7 @@ export default function Input({
       {label && (
         <label htmlFor={inputId} className="label-th">
           {label}
-          {required && <span className="ml-1 text-red-500">*</span>}
+          {required && <span className="ml-1 text-[var(--color-danger)]">*</span>}
         </label>
       )}
       <input
@@ -54,11 +54,11 @@ export default function Input({
           sizeClasses[inputSize],
           // Muted, non-editable look — same pattern as the dashboard read-only fields.
           readOnly ? 'bg-neutral-50 text-neutral-600' : '',
-          error ? 'border-red-400' : '',
+          error ? 'border-[color-mix(in_srgb,var(--color-danger)_55%,white)]' : '',
         )}
         {...rest}
       />
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
       {hint && !error && <p className="text-xs text-neutral-400">{hint}</p>}
     </div>
   );

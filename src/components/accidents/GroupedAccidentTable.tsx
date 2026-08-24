@@ -184,7 +184,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction,
         </span>
         <span className="font-mono text-xs font-semibold tabular-nums text-neutral-200">{count}</span>
         {overdueCount > 0 && (
-          <span className="rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-300">
+          <span className="rounded-full bg-red-500/20 px-2 py-0.5 text-3xs font-bold uppercase tracking-wide text-red-300">
             {overdueCount} overdue
           </span>
         )}
@@ -289,7 +289,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction,
                               <span className="truncate font-bold text-charcoal">{r.vehicleNo}</span>
                             </span>
                             {r.vehicleModel?.trim() && r.vehicleModel.trim() !== r.vehicleNo && (
-                              <span className="block truncate pl-[18px] text-[11px] text-neutral-400">{r.vehicleModel}</span>
+                              <span className="block truncate pl-[18px] text-2xs text-neutral-400">{r.vehicleModel}</span>
                             )}
                           </td>
                           {cols.map((c) => {
@@ -344,7 +344,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction,
                             <StatusBadge tone={claimTypeTone(r.claimType)} size="sm">{r.claimType}</StatusBadge>
                           )}
                           {r.isOverdue && (
-                            <span className="text-[10px] font-bold uppercase text-[var(--color-danger)]">Overdue</span>
+                            <span className="text-3xs font-bold uppercase text-[var(--color-danger)]">Overdue</span>
                           )}
                         </span>
                         <span className="mt-0.5 block truncate text-xs text-neutral-500">

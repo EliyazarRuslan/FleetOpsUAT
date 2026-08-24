@@ -37,7 +37,7 @@ export default function ListPager({
 
   return (
     <div className="flex items-center justify-between gap-3 border-t border-neutral-100 px-3 py-2">
-      <p className="text-[11px] text-neutral-400 tabular-nums">
+      <p className="text-2xs text-neutral-400 tabular-nums">
         {rangeStart}–{rangeEnd} of {total}
       </p>
       <div className="flex items-center gap-1">
@@ -47,7 +47,7 @@ export default function ListPager({
           disabled={page === 0}
           onClick={() => onPage(page - 1)}
         />
-        <span className="px-1 text-[11px] font-semibold tabular-nums text-neutral-500">
+        <span className="px-1 text-2xs font-semibold tabular-nums text-neutral-500">
           {page + 1}/{pageCount}
         </span>
         <PagerButton
@@ -78,7 +78,7 @@ function PagerButton({
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel}
-      className="interactive rounded-md border border-neutral-200 px-2 py-1 text-[11px] font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-neutral-200 disabled:hover:text-neutral-600"
+      className="interactive rounded-md border border-neutral-200 px-2 py-1 text-2xs font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-neutral-200 disabled:hover:text-neutral-600"
     >
       {label}
     </button>

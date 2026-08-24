@@ -5,7 +5,7 @@
 export default function SectionHeader({ title }: { title: string }) {
   return (
     <div className="mb-3 mt-6 first:mt-0">
-      <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--color-primary-dark)]">
+      <p className="text-3xs font-semibold uppercase tracking-widest text-[var(--color-primary-dark)]">
         {title}
       </p>
       <div className="mt-1 h-px bg-[var(--color-warm-border)]" />

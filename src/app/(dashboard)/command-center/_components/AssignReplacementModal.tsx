@@ -1,7 +1,8 @@
 'use client';
 
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
-import { useEffect, useState } from 'react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import Spinner from '@/components/ui/spinner';
@@ -177,7 +178,7 @@ function ReasonPicker({
   return (
     <div className="border-b border-neutral-200 bg-white px-5 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <label htmlFor="assign-reason-code" className="text-[11px] font-bold uppercase tracking-label text-neutral-500">
+        <label htmlFor="assign-reason-code" className="text-2xs font-bold uppercase tracking-label text-neutral-500">
           Reason for replacement
         </label>
         <select
@@ -191,7 +192,7 @@ function ReasonPicker({
           ))}
         </select>
         {breakdownCaseId && (
-          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
+          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-2xs font-medium text-neutral-600">
             Linked to breakdown case
           </span>
         )}
@@ -214,7 +215,7 @@ function ReasonPicker({
             }`}
           />
           {noteMissing && (
-            <p className="mt-1 text-[11px] font-semibold text-[var(--color-danger)]">
+            <p className="mt-1 text-2xs font-semibold text-[var(--color-danger)]">
               Describe the reason before assigning.
             </p>
           )}
@@ -253,7 +254,7 @@ function SourceTabBar({
           >
             {t.label}
             <span
-              className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+              className={`ml-1.5 rounded-full px-1.5 py-0.5 text-3xs font-bold tabular-nums ${
                 active ? 'bg-[var(--color-primary)]/15 text-charcoal' : 'bg-neutral-100 text-neutral-500'
               }`}
             >
@@ -310,8 +311,8 @@ function CandidateList({
               <span
                 className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                   v.badge === 'Available'
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : 'bg-sky-100 text-sky-700'
+                    ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]'
+                    : 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]'
                 }`}
               >
                 {v.badge}
@@ -560,14 +561,8 @@ export default function AssignReplacementModal({
   useLockBodyScroll();
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<SourceTab>('pool');
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, overlayRef, { onEscape: onClose });
 
   const { rows: sourceRows, loading, error } = useCandidateSources();
   const chain = useCoverChain(sourceVehicleNumber);
@@ -608,11 +603,9 @@ export default function AssignReplacementModal({
 
   return (
     <div
+      ref={overlayRef}
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       onClick={onClose}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
-      }}
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires success/error toasts on assign that a top-layer native <dialog> would occlude; keeps the z-[60] custom-overlay stacking used elsewhere; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
       role="dialog"
       aria-modal="true"

@@ -22,7 +22,9 @@ import { cn } from '@/lib/utils';
  *   - `className`         merged onto the pill
  * -------------------------------------------------------------------------- */
 
-export type SemanticTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+import { SEMANTIC_TONE_CLASSES, type SemanticTone } from './statusTones';
+
+export type { SemanticTone };
 
 /**
  * Legacy color-named tones retained for backwards compatibility with older
@@ -53,13 +55,6 @@ const TONE_ALIAS: Record<StatusTone, SemanticTone> = {
   violet: 'info',
 };
 
-const SEMANTIC_TONE_CLASSES: Record<SemanticTone, string> = {
-  success: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
-  warning: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
-  danger: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
-  info: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
-  neutral: 'bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)]',
-};
 
 /* ----------------------------------------------------------------------------
  * Keyword-driven tone lookup.
@@ -201,13 +196,13 @@ function humanize(status: string): string {
 
 /* ----------------------------------------------------------------------------
  * Size scale — per DESIGN.md §9.
- *   md (default): text-[11px] px-2.5 py-1       (rounded-full pill)
- *   sm:           text-[10px] px-2   py-0.5
+ *   md (default): text-2xs px-2.5 py-1       (rounded-full pill)
+ *   sm:           text-3xs px-2   py-0.5
  * Both share uppercase + 0.06em tracking + font-semibold.
  * -------------------------------------------------------------------------- */
 const SIZE_CLASSES: Record<'sm' | 'md', string> = {
-  sm: 'text-[10px] px-2 py-0.5',
-  md: 'text-[11px] px-2.5 py-1',
+  sm: 'text-3xs px-2 py-0.5',
+  md: 'text-2xs px-2.5 py-1',
 };
 
 const DOT_SIZE: Record<'sm' | 'md', string> = {

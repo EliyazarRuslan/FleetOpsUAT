@@ -131,7 +131,7 @@ export default function ApprovalHistory({ instanceId, enabled }: ApprovalHistory
                 <span className="text-xs font-medium text-charcoal">
                   {rec.actorName ?? 'System'}
                 </span>
-                <span className="text-[11px] text-neutral-400">
+                <span className="text-2xs text-neutral-400">
                   {formatTimestamp(rec.createdAt)}
                 </span>
               </div>

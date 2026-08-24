@@ -154,7 +154,7 @@ export default function AccidentRowDetail({ row, onSave, onAction, canEdit = () 
       {error && <p className="text-xs font-medium text-[var(--color-danger)]">{error}</p>}
 
       {/* Lifecycle trail */}
-      <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-500">
+      <div className="flex flex-wrap items-center gap-2 text-2xs text-neutral-500">
         {meta && (
           <StatusBadge tone={meta.tone} size="sm">
             {meta.label}

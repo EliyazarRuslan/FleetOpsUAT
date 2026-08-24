@@ -268,7 +268,7 @@ function SrtPoolCell({
   }
   if (!holderName) {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-amber-700 uppercase">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-2xs font-semibold tracking-wide text-amber-700 uppercase">
         <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-amber-500" />
         Unclaimed
       </span>
@@ -284,7 +284,7 @@ function SrtPoolCell({
   return (
     <span className="inline-flex items-center gap-1.5">
       <span className="font-medium text-neutral-700">{holderName}</span>
-      <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${tone}`}>
+      <span className={`rounded px-1.5 py-0.5 text-3xs font-semibold uppercase ${tone}`}>
         {lifecycle === 'DISPATCHED' ? 'Dispatched' : lifecycle === 'ONSITE' ? 'On site' : 'Recovered'}
       </span>
     </span>

@@ -182,6 +182,26 @@ function durationDays(j: Pick<WorkshopJob, 'checkedInAt' | 'completedAt'>): numb
 /** 1 decimal under 10 days, whole days beyond. */
 const formatDuration = (days: number): string => (days >= 10 ? String(Math.round(days)) : days.toFixed(1));
 
+/** Column header shared by the skeleton table and the live table so a column
+ *  change happens in exactly one place. */
+function JobsTableHead() {
+  return (
+    <thead>
+      <tr className="border-b border-neutral-100">
+        <th className="px-4 py-3 text-left label-th">Vehicle</th>
+        <th className="px-4 py-3 text-left label-th">Workshop</th>
+        <th className="px-4 py-3 text-left label-th">Type</th>
+        <th className="px-4 py-3 text-left label-th">Status</th>
+        <th className="px-4 py-3 text-left label-th">Duration</th>
+        <th className="px-4 py-3 text-left label-th">Est. Ready</th>
+        <th className="px-4 py-3 text-left label-th">Next Job</th>
+        <th className="px-4 py-3 text-left label-th">Quote</th>
+        <th className="px-4 py-3 text-left label-th min-w-[140px]">Actions</th>
+      </tr>
+    </thead>
+  );
+}
+
 // react-doctor-disable-next-line react-doctor/no-giant-component -- workshop hub with create modal + filter chips + table; sub-components inline-rendered, parent owns shared state
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed modal/form/filter state; each slice has independent lifecycle
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
@@ -411,19 +431,7 @@ export default function WorkshopPage() {
           {/* Desktop skeleton table — gold list-page header band */}
           <div className="crm-list-table hidden md:block rt-scroll rt-sticky-last-auto">
             <table className="w-full text-sm" aria-hidden role="presentation">
-              <thead>
-                <tr className="border-b border-neutral-100">
-                  <th className="px-4 py-3 text-left label-th">Vehicle</th>
-                  <th className="px-4 py-3 text-left label-th">Workshop</th>
-                  <th className="px-4 py-3 text-left label-th">Type</th>
-                  <th className="px-4 py-3 text-left label-th">Status</th>
-                  <th className="px-4 py-3 text-left label-th">Duration</th>
-                  <th className="px-4 py-3 text-left label-th">Est. Ready</th>
-                  <th className="px-4 py-3 text-left label-th">Next Job</th>
-                  <th className="px-4 py-3 text-left label-th">Quote</th>
-                  <th className="px-4 py-3 text-left label-th min-w-[140px]">Actions</th>
-                </tr>
-              </thead>
+              <JobsTableHead />
               <tbody className="divide-y divide-neutral-100">
                 {Array.from({ length: 5 }).map((_, i) => (
                   <SkeletonRow key={i} cols={9} />
@@ -475,19 +483,7 @@ export default function WorkshopPage() {
                  band so the status Select never scrolls out of reach. */}
             <div className="crm-list-table hidden md:block rt-scroll rt-sticky-last-auto">
               <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-neutral-100">
-                    <th className="px-4 py-3 text-left label-th">Vehicle</th>
-                    <th className="px-4 py-3 text-left label-th">Workshop</th>
-                    <th className="px-4 py-3 text-left label-th">Type</th>
-                    <th className="px-4 py-3 text-left label-th">Status</th>
-                    <th className="px-4 py-3 text-left label-th">Duration</th>
-                    <th className="px-4 py-3 text-left label-th">Est. Ready</th>
-                    <th className="px-4 py-3 text-left label-th">Next Job</th>
-                    <th className="px-4 py-3 text-left label-th">Quote</th>
-                    <th className="px-4 py-3 text-left label-th min-w-[140px]">Actions</th>
-                  </tr>
-                </thead>
+                <JobsTableHead />
                 <tbody className="divide-y divide-neutral-100">
                   {displayGroups.map((g) => (
                     <Fragment key={g.key}>

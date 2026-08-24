@@ -84,7 +84,7 @@ export default function MemberActionsSheet({
         )}
 
         {/* ── Job details ── */}
-        <div className="rounded-xl border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]/60 px-3.5 py-3 text-xs">
+        <div className="rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]/60 px-3.5 py-3 text-xs">
           <DetailLine label="Vehicle" value={`${title}${recovery.vehicleModel ? ` · ${recovery.vehicleModel}` : ''}`} />
           {recovery.summary && <DetailLine label="Job" value={recovery.summary} />}
           {recovery.location && <DetailLine label="Location" value={recovery.location} />}
@@ -147,7 +147,7 @@ export default function MemberActionsSheet({
                 maxLength={500}
                 autoFocus
                 placeholder="e.g. currently on another recovery at Jurong"
-                className="mt-1.5 w-full rounded-xl border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-neutral-800 focus:border-[var(--color-primary)] focus:outline-none"
+                className="mt-1.5 w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-neutral-800 focus:border-[var(--color-primary)] focus:outline-none"
               />
             </label>
             <div className="flex gap-3">
@@ -218,7 +218,7 @@ function ActionRow({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'interactive flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2 text-left disabled:opacity-60',
+        'interactive flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-left disabled:opacity-60',
         tone === 'danger'
           ? 'border-red-200 bg-red-50/60 text-red-700 hover:bg-red-50'
           : 'border-neutral-200 bg-white text-neutral-800 hover:border-[var(--color-warm-border)] hover:bg-[var(--color-muted-bg)]',
@@ -226,7 +226,7 @@ function ActionRow({
     >
       <span className="min-w-0">
         <span className="block text-sm font-semibold">{label}</span>
-        <span className={cn('block text-[11px]', tone === 'danger' ? 'text-red-500' : 'text-neutral-400')}>
+        <span className={cn('block text-2xs', tone === 'danger' ? 'text-red-500' : 'text-neutral-400')}>
           {hint}
         </span>
       </span>

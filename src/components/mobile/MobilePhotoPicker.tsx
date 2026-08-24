@@ -104,7 +104,7 @@ export default function MobilePhotoPicker({
           </div>
         ))}
 
-        <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-neutral-300 bg-neutral-50 text-center text-[11px] text-neutral-500 transition-colors hover:border-[var(--color-primary)] hover:bg-white">
+        <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-neutral-300 bg-neutral-50 text-center text-2xs text-neutral-500 transition-colors hover:border-[var(--color-primary)] hover:bg-white">
           <input
             ref={inputRef}
             type="file"

@@ -40,14 +40,14 @@ export default function ClaimRow({ claim, className }: ClaimRowProps) {
     <div className={cn('card flex flex-col gap-1.5', className)}>
       {/* ── Row 1: ref + status badge ────────────────────────────────────── */}
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] tracking-[0.04em] text-neutral-400">
+        <span className="font-mono text-2xs tracking-[0.04em] text-neutral-400">
           {claim.claimRef}
         </span>
         <StatusBadge status={claim.status} size="sm" />
       </div>
 
       {/* ── Row 2: category label ────────────────────────────────────────── */}
-      <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-neutral-400">
+      <p className="text-3xs font-semibold uppercase tracking-[0.06em] text-neutral-400">
         {categoryLabel(claim.category)}
       </p>
 

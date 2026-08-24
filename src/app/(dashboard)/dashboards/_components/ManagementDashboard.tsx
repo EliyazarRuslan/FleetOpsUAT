@@ -146,7 +146,7 @@ export default function ManagementDashboard() {
           action={
             <div className="flex items-center gap-3">
               {isFetching && (
-                <span className="hidden text-[11px] font-medium text-neutral-400 sm:inline" aria-live="polite">
+                <span className="hidden text-2xs font-medium text-neutral-400 sm:inline" aria-live="polite">
                   Refreshing…
                 </span>
               )}
@@ -224,7 +224,7 @@ export default function ManagementDashboard() {
           <Panel tone="dark" className="lg:col-span-2">
             <p className="label-eyebrow mb-1 text-[var(--color-primary)]">Cost Breakdown</p>
             <p className="text-2xl font-bold leading-none tabular-nums">{formatCurrency(cost.total)}</p>
-            <p className="mt-0.5 text-[11px] text-white/50">total operational spend</p>
+            <p className="mt-0.5 text-2xs text-white/50">total operational spend</p>
             <ul className="mt-4 space-y-3">
               {COST_BANDS.map((band) => {
                 const amount = cost[band.key];
@@ -259,19 +259,19 @@ export default function ManagementDashboard() {
         <Panel>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4">
             <div>
-              <dt className="text-[11px] font-semibold uppercase tracking-label text-neutral-500">Total</dt>
+              <dt className="text-2xs font-semibold uppercase tracking-label text-neutral-500">Total</dt>
               <dd className="mt-1 text-2xl font-bold leading-none tabular-nums text-charcoal">{formatCurrency(incentives.total)}</dd>
             </div>
             <div>
-              <dt className="text-[11px] font-semibold uppercase tracking-label text-neutral-500">Pending</dt>
+              <dt className="text-2xs font-semibold uppercase tracking-label text-neutral-500">Pending</dt>
               <dd className="mt-1 text-2xl font-bold leading-none tabular-nums text-warning">{formatCurrency(incentives.pending)}</dd>
             </div>
             <div>
-              <dt className="text-[11px] font-semibold uppercase tracking-label text-neutral-500">Approved</dt>
+              <dt className="text-2xs font-semibold uppercase tracking-label text-neutral-500">Approved</dt>
               <dd className="mt-1 text-2xl font-bold leading-none tabular-nums text-charcoal">{formatCurrency(incentives.approved)}</dd>
             </div>
             <div>
-              <dt className="text-[11px] font-semibold uppercase tracking-label text-neutral-500">Paid</dt>
+              <dt className="text-2xs font-semibold uppercase tracking-label text-neutral-500">Paid</dt>
               <dd className="mt-1 text-2xl font-bold leading-none tabular-nums text-success">{formatCurrency(incentives.paid)}</dd>
             </div>
           </dl>

@@ -42,7 +42,7 @@ export default function VoucherSectionCard({
         className="interactive flex min-h-[56px] w-full items-center gap-3 px-4 text-left"
       >
         <span
-          className={`flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold tabular-nums ${
+          className={`flex size-7 shrink-0 items-center justify-center rounded-full text-2xs font-bold tabular-nums ${
             progress.complete
               ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]'
               : 'bg-[var(--color-muted-bg)] text-neutral-500'
@@ -55,7 +55,7 @@ export default function VoucherSectionCard({
             {section.title}
           </span>
           {progress.total > 0 && (
-            <span className="text-[10px] font-semibold uppercase tracking-label text-neutral-400">
+            <span className="text-3xs font-semibold uppercase tracking-label text-neutral-400">
               {progress.filled} of {progress.total} filled
             </span>
           )}

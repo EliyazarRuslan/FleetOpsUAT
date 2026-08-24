@@ -202,7 +202,7 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
                 Due soon
               </StatusBadge>
             )}
-            <span className="text-[11px] font-medium text-neutral-400" title={fullTimestamp(item.createdAt)}>
+            <span className="text-2xs font-medium text-neutral-400" title={fullTimestamp(item.createdAt)}>
               {formatAge(item.createdAt)}
             </span>
           </div>

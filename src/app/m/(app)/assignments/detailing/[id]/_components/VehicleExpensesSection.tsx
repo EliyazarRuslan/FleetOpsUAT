@@ -88,7 +88,7 @@ export default function VehicleExpensesSection({
           <div
             // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- positional draft rows with no stable identity; parallel pickedPhotos state is index-keyed too
             key={i}
-            className="rounded-xl border border-neutral-200 bg-white p-3"
+            className="rounded-lg border border-neutral-200 bg-white p-3"
           >
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">

@@ -338,7 +338,7 @@ function ExpandedDetail({
           <h4 className="text-xs font-semibold text-charcoal">
             CCR/SRT Progress
             {r.detail_id && (
-              <span className="ml-2 font-mono text-[11px] font-semibold tracking-wider text-neutral-500">· {r.detail_id}</span>
+              <span className="ml-2 font-mono text-2xs font-semibold tracking-wider text-neutral-500">· {r.detail_id}</span>
             )}
           </h4>
         </div>

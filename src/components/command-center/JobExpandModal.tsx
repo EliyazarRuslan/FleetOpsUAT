@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import AttachmentGrid from './AttachmentGrid';
 
 export interface JobExpandData {
@@ -45,21 +46,14 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
   const [closing, setClosing] = useState(false);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  // Trap activates on `mounted` — the portal renders null until then.
+  useFocusTrap(mounted, overlayRef, { onEscape: () => startClose() });
 
+  // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- SSR portal gate: first client render must match the server's null before the portal mounts
   useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
     setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; lazy init would mismatch hydration
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') startClose();
-    }
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-    };
-    // Mount-only by design: `startClose` is intentionally omitted — the Esc
-    // listener must register exactly once.
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- mount-only by design: the Esc listener must register exactly once
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function startClose() {
@@ -71,15 +65,13 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
 
   const modal = (
     <div
-      className={`fixed inset-0 z-[70] flex items-center justify-center p-4 transition-all duration-200 ${
+      ref={overlayRef}
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 transition-all duration-200 ${
         closing ? 'opacity-0' : 'opacity-100'
       }`}
-      style={{ backdropFilter: 'blur(8px) saturate(140%)', WebkitBackdropFilter: 'blur(8px) saturate(140%)', background: 'rgba(10,10,10,0.45)' }}
+      style={{ backdropFilter: 'blur(8px) saturate(140%)', WebkitBackdropFilter: 'blur(8px) saturate(140%)' }}
       onClick={startClose}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') startClose();
-      }}
-      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- custom folder-zoom entry + closing-state timed exit animation (setTimeout 220ms) with backdrop blur on a z-[70] overlay; a top-layer native <dialog> can't host the delayed-close animation gate and would change stacking; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- custom folder-zoom entry + closing-state timed exit animation (setTimeout 220ms) with backdrop blur; a top-layer native <dialog> can't host the delayed-close animation gate and would change stacking; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
       role="dialog"
       aria-modal="true"
       aria-labelledby="job-expand-title"
@@ -125,7 +117,7 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
               {job.status}
             </span>
             {job.taskStatus && (
-              <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-semibold text-neutral-600">
+              <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-2xs font-semibold text-neutral-600">
                 Task · {job.taskStatus === 'DONE' ? 'Done' : 'To Do'}
               </span>
             )}

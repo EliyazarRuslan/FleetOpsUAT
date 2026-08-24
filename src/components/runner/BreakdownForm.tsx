@@ -180,7 +180,7 @@ export default function BreakdownForm({
       {/* Readonly prefill header — breakdown case snapshot */}
       <section className="crm-card overflow-hidden rounded-2xl border border-red-200 bg-white shadow-sm">
         <div className="border-b-[3px] border-[var(--color-gb-alert,#c1272d)] bg-[var(--color-charcoal,#1a1a1a)] px-5 py-4 text-white">
-          <p className="font-display text-[11px] font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
+          <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
             Goldbell · Breakdown &amp; Recovery
           </p>
           <h2 className="font-display mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
@@ -397,7 +397,7 @@ export default function BreakdownForm({
         >
           {submitting ? 'Submitting…' : 'Submit breakdown report'}
         </Button>
-        <p className="mt-2 text-center text-[11px] text-neutral-400">
+        <p className="mt-2 text-center text-2xs text-neutral-400">
           Submit is final. Manager will review + approve.
         </p>
       </div>
@@ -441,7 +441,7 @@ function SubmittedBreakdownCard({
       <div
         className={`rounded-2xl border ${tone.border} ${tone.bg} p-6 text-center shadow-sm`}
       >
-        <p className="font-display text-[11px] font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
+        <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
           Goldbell · Breakdown submitted
         </p>
         <h1
@@ -463,14 +463,14 @@ function SubmittedBreakdownCard({
         )}
         {existing.submittedAt && (
           <p
-            className="mt-4 text-[11px] uppercase tracking-section text-neutral-400"
+            className="mt-4 text-2xs uppercase tracking-section text-neutral-400"
             suppressHydrationWarning
           >
             {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; parent already suppresses hydration warning */}
             Submitted {new Date(existing.submittedAt).toLocaleString('en-GB', { timeZone: 'Asia/Singapore' })}
           </p>
         )}
-        <p className="mt-2 text-[11px] text-neutral-400">
+        <p className="mt-2 text-2xs text-neutral-400">
           Submission is final; no edits.
         </p>
       </div>
@@ -515,7 +515,7 @@ function Field({
 }) {
   return (
     <div className={span === 2 ? 'col-span-2' : ''}>
-      <div className="text-[10px] font-semibold uppercase tracking-section text-neutral-400">
+      <div className="text-3xs font-semibold uppercase tracking-section text-neutral-400">
         {label}
       </div>
       <div className="text-sm text-[var(--color-neutral-700)]">

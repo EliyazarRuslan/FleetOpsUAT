@@ -47,7 +47,7 @@ function DueBadge({ iso, overdue }: { iso: string; overdue: boolean }) {
       suppressHydrationWarning
     >
       {formatDue(iso)}
-      {overdue && <span className="ml-1.5 uppercase tracking-wide text-[10px]">Overdue</span>}
+      {overdue && <span className="ml-1.5 uppercase tracking-wide text-3xs">Overdue</span>}
     </span>
   );
 }

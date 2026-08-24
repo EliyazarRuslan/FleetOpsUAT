@@ -71,7 +71,7 @@ function AgingRamp({ aging }: { aging: AdminPayload['aging'] }) {
           const pct = (r.value / total) * 100;
           if (pct === 0) return null;
           return (
-            <div key={r.key} className="flex items-center justify-center text-[10px] font-bold text-white"
+            <div key={r.key} className="flex items-center justify-center text-3xs font-bold text-white"
               style={{ width: `${pct}%`, backgroundColor: r.color, minWidth: r.value > 0 ? 22 : 0 }}
               title={`${r.label}: ${r.value}`}>
               {r.value}

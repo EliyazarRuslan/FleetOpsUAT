@@ -96,7 +96,7 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
           </span>
           <TypeBadge type={assignment.type} openRental={isOpenRental} />
           {(assignment.type === 'DETAILING' ? assignment.assignedDetailNo ?? assignment.jobRef : assignment.jobRef) && (
-            <span className="font-mono text-[10px] text-neutral-500">
+            <span className="font-mono text-3xs text-neutral-500">
               {assignment.type === 'DETAILING' ? assignment.assignedDetailNo ?? assignment.jobRef : assignment.jobRef}
             </span>
           )}
@@ -154,7 +154,7 @@ function TypeBadge({ type, openRental }: { type: 'BREAKDOWN' | 'DETAILING'; open
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em]',
+        'inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-[0.06em]',
         isBreakdown
           ? 'bg-red-50 text-red-600'
           : openRental

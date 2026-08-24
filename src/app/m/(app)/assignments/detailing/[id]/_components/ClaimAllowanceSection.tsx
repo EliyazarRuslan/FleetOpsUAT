@@ -123,7 +123,7 @@ export default function ClaimAllowanceSection({
               </label>
             ))}
           </div>
-          <p className="mt-1.5 text-[11px] text-neutral-400">
+          <p className="mt-1.5 text-2xs text-neutral-400">
             Pick one tier. Tap it again to clear.
           </p>
         </fieldset>

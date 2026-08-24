@@ -123,7 +123,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
           Today
         </button>
 
-        <dl className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-neutral-500">
+        <dl className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-neutral-500">
           <div className="flex items-center gap-1.5">
             <dt className="uppercase tracking-label">Jobs</dt>
             <dd className="font-semibold text-charcoal text-tabular">{summary.totalJobs}</dd>
@@ -171,7 +171,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
 
       <div className="grid grid-cols-7 gap-1 sm:gap-1.5" aria-hidden>
         {WEEKDAY_LABELS.map((label) => (
-          <span key={label} className="label-th px-1 pb-1 text-center text-[10px]">
+          <span key={label} className="label-th px-1 pb-1 text-center text-3xs">
             {label.slice(0, 1)}
             <span className="hidden sm:inline">{label.slice(1)}</span>
           </span>
@@ -207,7 +207,7 @@ export default function CalendarView({ selectedDate, onPickDate }: CalendarViewP
         </div>
       )}
 
-      <p className="text-[11px] text-neutral-500">
+      <p className="text-2xs text-neutral-500">
         Bars are {TIMED_SLOT_META.map((sm) => sm.label.slice(0, 4)).join(' · ')} fill against each
         lane’s capacity — gold while there is room, amber at capacity, red over it. Pick a day to
         open its board.

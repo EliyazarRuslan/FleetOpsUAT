@@ -1,6 +1,7 @@
 'use client';
 
 import { use, useEffect, useRef, useState } from 'react';
+import Spinner from '@/components/ui/spinner';
 
 interface JobContext {
   workshopName: string | null;
@@ -132,7 +133,7 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
         {loadErr ? (
           <div className="rounded-xl border border-[var(--color-warm-border)] bg-white p-6 text-sm text-red-600">{loadErr}</div>
         ) : !ctx ? (
-          <div className="rounded-xl border border-[var(--color-warm-border)] bg-white p-6 text-sm text-neutral-500">Loading…</div>
+          <div className="flex justify-center rounded-xl border border-[var(--color-warm-border)] bg-white p-8"><Spinner /></div>
         ) : done ? (
           <div className="rounded-xl border border-[var(--color-warm-border)] bg-white p-8 text-center">
             <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-emerald-100">

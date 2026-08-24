@@ -49,7 +49,7 @@ export default function MobileAppError({
                 : error.message || 'Unknown error'}
             </span>
             {error.digest && (
-              <span className="mt-1 block text-[11px] text-neutral-400">ref: {error.digest}</span>
+              <span className="mt-1 block text-2xs text-neutral-400">ref: {error.digest}</span>
             )}
           </>
         }

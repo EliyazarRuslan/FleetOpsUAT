@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -8,6 +8,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
 import SaveBar from '@/components/ui/SaveBar';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useDebounced } from '@/hooks/useDebounced';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useEditableFields } from '@/hooks/useEditableFields';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
@@ -59,15 +60,6 @@ const CREATE_FIELDS: CreateFieldDef[] = [
   { key: 'dateInWs', label: 'Date in Workshop', type: 'date' },
   { key: 'estReadyDate', label: 'Est Ready Date', type: 'date' },
 ];
-
-function useDebounced(value: string, delay = 350): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const h = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(h);
-  }, [value, delay]);
-  return debounced;
-}
 
 function countedOptions(record: Record<string, number> = {}): { label: string; value: string }[] {
   return Object.entries(record)

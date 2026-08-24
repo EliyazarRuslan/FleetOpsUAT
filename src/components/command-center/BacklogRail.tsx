@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import { useFreshRegistry, glowClass } from '@/hooks/useFreshJobs';
 import { sgDateString, todaySg, fmtSgDateTime } from '@/lib/sgTime';
-import { RENTAL_LANE_SLOT, RENTAL_STATE_LABEL, rentalStateOf } from '@/lib/rentalState';
+import { RENTAL_LANE_SLOT } from '@/lib/rentalState';
+import RentalStatePill from './RentalStatePill';
 import ListPager from './ListPager';
 
 /**
@@ -57,10 +58,10 @@ const AGE_BUCKET_META: Record<
   AgeBucket,
   { label: string; min: number; max: number; tone: string; pillTone: string }
 > = {
-  fresh:    { label: '0–1d',  min: 0,  max: 1,        tone: 'text-neutral-500',                pillTone: 'bg-neutral-100 text-neutral-600' },
-  aging:    { label: '2–3d',  min: 2,  max: 3,        tone: 'text-sky-700',                    pillTone: 'bg-sky-100 text-sky-700' },
-  stale:    { label: '4–7d',  min: 4,  max: 7,        tone: 'text-amber-700',                  pillTone: 'bg-amber-100 text-amber-800' },
-  critical: { label: '7+d',   min: 8,  max: Infinity, tone: 'text-red-700',                    pillTone: 'bg-red-100 text-red-800' },
+  fresh:    { label: '0–1d',  min: 0,  max: 1,        tone: 'text-neutral-500',                     pillTone: 'bg-neutral-100 text-neutral-600' },
+  aging:    { label: '2–3d',  min: 2,  max: 3,        tone: 'text-[var(--status-info-fg)]',         pillTone: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]' },
+  stale:    { label: '4–7d',  min: 4,  max: 7,        tone: 'text-[var(--status-warning-fg)]',      pillTone: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]' },
+  critical: { label: '7+d',   min: 8,  max: Infinity, tone: 'text-[var(--status-danger-fg)]',       pillTone: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]' },
 };
 
 function daysWaiting(iso: string | null | undefined): number | null {
@@ -199,28 +200,6 @@ export default function BacklogRail({
         openSignal={openSignal}
       />
     </aside>
-  );
-}
-
-/** Open Rental / Close Rental pill. State is derived from the job's
- *  replacement vehicle — see @/lib/rentalState for why there is no column. */
-function RentalStatePill({ job }: { job: BacklogJob }) {
-  const state = rentalStateOf({ timeSlot: RENTAL_LANE_SLOT, replacementVehicle: job.replacementVehicle });
-  if (!state) return null;
-  const closed = state === 'CLOSE_RENTAL';
-  return (
-    <span
-      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-label ${
-        closed ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800'
-      }`}
-      title={
-        closed
-          ? `Close Rental — replacement ${job.replacementVehicle} is on this job`
-          : 'Open Rental — no replacement assigned yet'
-      }
-    >
-      {RENTAL_STATE_LABEL[state]}
-    </span>
   );
 }
 
@@ -384,14 +363,14 @@ function CancelledJobRow({
             <p className="mt-0.5 truncate text-xs text-neutral-400">{job.jobScope}</p>
           )}
           {byLine && (
-            <p className="mt-0.5 truncate text-[11px] text-neutral-400" title={byLine}>
+            <p className="mt-0.5 truncate text-2xs text-neutral-400" title={byLine}>
               {byLine}
             </p>
           )}
           {/* No cancellation reason is captured today — the job's own remarks
               are the only note a CCE may have left behind. */}
           {job.remarks && (
-            <p className="mt-0.5 truncate text-[11px] italic text-neutral-400" title={job.remarks}>
+            <p className="mt-0.5 truncate text-2xs italic text-neutral-400" title={job.remarks}>
               Remarks: {job.remarks}
             </p>
           )}
@@ -528,7 +507,7 @@ function WaitListSection({
           </svg>
           <h3 className="font-display text-sm font-semibold tracking-tight leading-tight">Wait List</h3>
           {counts.critical > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-red-500/95 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white" title="Jobs waiting more than 7 days">
+            <span className="inline-flex items-center gap-1 rounded-full bg-red-500/95 px-2 py-0.5 text-3xs font-bold uppercase tracking-wide text-white" title="Jobs waiting more than 7 days">
               {counts.critical} critical
             </span>
           )}
@@ -573,7 +552,7 @@ function WaitListSection({
                       key={key}
                       type="button"
                       onClick={() => { setAgeFilter(key); setPage(0); }}
-                      className={`interactive inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors ${tone}`}
+                      className={`interactive inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs font-semibold transition-colors ${tone}`}
                       aria-pressed={active}
                     >
                       {label}
@@ -586,13 +565,13 @@ function WaitListSection({
               </div>
 
               {/* Sort */}
-              <div className="flex items-center gap-2 text-[11px] text-neutral-500">
+              <div className="flex items-center gap-2 text-2xs text-neutral-500">
                 <span className="uppercase tracking-wide">Sort:</span>
                 <select
                   value={sort}
                   onChange={(e) => { setSort(e.target.value as SortKey); setPage(0); }}
                   aria-label="Sort wait list"
-                  className="h-6 rounded-md border border-neutral-200 bg-white px-1.5 text-[11px] focus:border-charcoal focus:outline-none"
+                  className="h-6 rounded-md border border-neutral-200 bg-white px-1.5 text-2xs focus:border-charcoal focus:outline-none"
                 >
                   <option value="oldest">Oldest first</option>
                   <option value="newest">Newest first</option>
@@ -674,13 +653,13 @@ function CriticalGroup({
         aria-expanded={open}
         className="interactive flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left"
       >
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-red-800">
+        <span className="inline-flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wide text-red-800">
           <svg className={`size-3 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
           Critical · 7+ days
         </span>
-        <span className="rounded-full bg-red-200 px-1.5 text-[10px] font-bold tabular-nums text-red-900">
+        <span className="rounded-full bg-red-200 px-1.5 text-3xs font-bold tabular-nums text-red-900">
           {jobs.length}
         </span>
       </button>
@@ -737,7 +716,7 @@ function WaitJobRow({
               </p>
               {bucket && (
                 <span
-                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${AGE_BUCKET_META[bucket].pillTone}`}
+                  className={`shrink-0 rounded-full px-1.5 py-0.5 text-3xs font-bold tabular-nums ${AGE_BUCKET_META[bucket].pillTone}`}
                   title={`Waiting ${days} day${days === 1 ? '' : 's'}`}
                 >
                   {days}d
@@ -745,7 +724,7 @@ function WaitJobRow({
               )}
               {job.replRejected && (
                 <span
-                  className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-label text-amber-700"
+                  className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label text-amber-700"
                   title="Customer rejected the replacement vehicle — re-plan this job"
                 >
                   Repl. Rejected
@@ -901,7 +880,7 @@ function BacklogSection({
                         <p className="truncate text-sm font-semibold text-charcoal">
                           {j.vehicleNumber || '—'}
                         </p>
-                        {showRentalState && <RentalStatePill job={j} />}
+                        {showRentalState && <RentalStatePill timeSlot={RENTAL_LANE_SLOT} replacementVehicle={j.replacementVehicle} />}
                       </div>
                       <p className="truncate text-xs text-neutral-500">
                         {j.company || '—'}

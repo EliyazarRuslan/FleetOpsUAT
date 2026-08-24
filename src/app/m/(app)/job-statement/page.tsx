@@ -370,7 +370,7 @@ export default function JobStatementPage() {
                         </p>
                       </div>
                       <span
-                        className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-label ${STATUS_STYLES[row.approvalStatus] ?? STATUS_STYLES.PENDING}`}
+                        className={`shrink-0 rounded-sm px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label ${STATUS_STYLES[row.approvalStatus] ?? STATUS_STYLES.PENDING}`}
                       >
                         {row.approvalStatus}
                       </span>

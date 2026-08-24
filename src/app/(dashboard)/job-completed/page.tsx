@@ -73,7 +73,7 @@ const mobileCard = (r: CompletedJob) => (
       <div>
         <p className="font-mono text-sm font-bold text-neutral-900">{r.vehicleNumber ?? '—'}</p>
         <p className="mt-0.5 text-xs text-neutral-500">{r.company ?? '—'}</p>
-        <p className="mt-0.5 text-[11px] text-neutral-400">
+        <p className="mt-0.5 text-2xs text-neutral-400">
           {formatDate(r.jobDate)} · {r.timeSlot ? SLOT_LABEL[r.timeSlot] ?? r.timeSlot : ''}
         </p>
       </div>
@@ -183,7 +183,7 @@ export default function JobCompletedPage() {
           <div className="flex items-center gap-1.5">
             <span className="font-mono text-sm font-bold text-neutral-800">{r.vehicleNumber ?? '—'}</span>
             {r.source === 'RECOVERY' && (
-              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">Recovery</span>
+              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide text-amber-700">Recovery</span>
             )}
           </div>
           <div className="text-xs text-neutral-500">{r.vehicleModel ?? '—'}</div>
@@ -233,7 +233,7 @@ export default function JobCompletedPage() {
       header: 'Completed',
       cell: (r) => (
         <div className="flex items-center gap-1.5">
-          <span className="font-mono text-[11px] text-neutral-500">{formatDateTime(r.completedAt)}</span>
+          <span className="font-mono text-2xs text-neutral-500">{formatDateTime(r.completedAt)}</span>
           {r.reopenStatus === 'PENDING' && (
             <button
               type="button"
@@ -247,7 +247,7 @@ export default function JobCompletedPage() {
               }}
               disabled={!canApproveReopen}
               title={canApproveReopen ? undefined : 'Not permitted for your role'}
-              className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 transition-colors hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-amber-100"
+              className="rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide text-amber-700 transition-colors hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-amber-100"
             >
               Pending Approval
             </button>
@@ -275,7 +275,7 @@ export default function JobCompletedPage() {
             disabled={!canReopen}
             title={canReopen ? 'Reopen — job goes back to the planner’s Ready To Return section' : 'Not permitted for your role'}
             aria-label={`Reopen job ${r.vehicleNumber ?? ''}`}
-            className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
+            className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-3xs font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white"
           >
             Reopen
           </button>

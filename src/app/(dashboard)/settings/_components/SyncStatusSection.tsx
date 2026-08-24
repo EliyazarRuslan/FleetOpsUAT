@@ -137,7 +137,7 @@ export default function SyncStatusSection() {
                     >
                       <td className="px-3 py-2">
                         <p className="font-semibold text-charcoal">{label}</p>
-                        <p className="text-[11px] text-neutral-400 font-mono">{r.source}</p>
+                        <p className="text-2xs text-neutral-400 font-mono">{r.source}</p>
                       </td>
                       <td className="px-3 py-2">
                         <StatusBadge tone={statusTone(r.lastStatus)} size="sm">
@@ -146,12 +146,12 @@ export default function SyncStatusSection() {
                       </td>
                       <td className="px-3 py-2">
                         <p className="text-charcoal">{formatRelative(r.lastSyncedAt)}</p>
-                        <p className="text-[11px] text-neutral-400">{formatAbsolute(r.lastSyncedAt)}</p>
+                        <p className="text-2xs text-neutral-400">{formatAbsolute(r.lastSyncedAt)}</p>
                       </td>
                       <td className="px-3 py-2 text-right font-mono">
                         {r.lastCount ?? '—'}
                       </td>
-                      <td className="px-3 py-2 font-mono text-[11px] text-neutral-500">
+                      <td className="px-3 py-2 font-mono text-2xs text-neutral-500">
                         {r.lastMarker ?? '—'}
                       </td>
                       <td className="px-3 py-2">
@@ -170,13 +170,13 @@ export default function SyncStatusSection() {
                         <td colSpan={6} className="px-3 py-3">
                           {isError ? (
                             <div className="space-y-1">
-                              <p className="text-[11px] uppercase tracking-section text-red-700 font-semibold">
+                              <p className="text-2xs uppercase tracking-section text-red-700 font-semibold">
                                 Error
                               </p>
                               <pre className="whitespace-pre-wrap font-mono text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg p-3">
                                 {r.lastMessage ?? '(no message recorded)'}
                               </pre>
-                              <p className="text-[11px] text-neutral-500">
+                              <p className="text-2xs text-neutral-500">
                                 Common causes: Fabric SQL token expired (next pool refresh recovers
                                 automatically); column missing from Fabric mirror; transient network
                                 ECONNRESET. Hit <span className="font-semibold">Run Import</span> on

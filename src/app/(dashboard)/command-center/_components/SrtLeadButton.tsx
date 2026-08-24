@@ -48,7 +48,7 @@ export default function SrtLeadButton() {
         type="button"
         onClick={() => setOpen(true)}
         title="Nominate the No. 1 SRT for this week"
-        className="interactive flex shrink-0 items-center gap-1.5 rounded-lg border border-white/25 px-2.5 py-1 text-[11px] font-semibold text-[var(--color-band-fg)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition-colors"
+        className="interactive flex shrink-0 items-center gap-1.5 rounded-lg border border-white/25 px-2.5 py-1 text-2xs font-semibold text-[var(--color-band-fg)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition-colors"
       >
         <CrownIcon className="size-3.5 text-[var(--color-primary)]" />
         {data?.lead ? (
@@ -106,7 +106,7 @@ function SrtLeadModal({ data, onClose }: { data: SrtLeadData | undefined; onClos
           <p className="font-display text-sm font-semibold text-charcoal">
             No. 1 SRT — this week
           </p>
-          <p className="mt-0.5 text-[11px] text-neutral-500">
+          <p className="mt-0.5 text-2xs text-neutral-500">
             Week of {data?.weekStart ?? '…'} · the nominee can assign recovery jobs from the mobile app
           </p>
         </div>
@@ -176,7 +176,7 @@ function SrtLeadModal({ data, onClose }: { data: SrtLeadData | undefined; onClos
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold">{srt.name}</span>
-                      <span className="block truncate text-[11px] text-neutral-400">{srt.email}</span>
+                      <span className="block truncate text-2xs text-neutral-400">{srt.email}</span>
                     </span>
                   </button>
                 );

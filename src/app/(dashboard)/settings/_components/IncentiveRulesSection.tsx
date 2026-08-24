@@ -307,7 +307,7 @@ function RuleMobileRow({
         <div className="min-w-0">
           <p className="font-mono text-sm font-semibold text-charcoal">{rule.jobType}</p>
           <p className="mt-0.5 text-xs text-neutral-500">{roleLabel(rule.role)}</p>
-          <p className="text-[11px] text-neutral-400">Current: {formatCurrency(rule.amount)}</p>
+          <p className="text-2xs text-neutral-400">Current: {formatCurrency(rule.amount)}</p>
         </div>
         <ActiveToggle
           active={rule.active}

@@ -125,13 +125,13 @@ function ChainCard({ chain }: { chain: ReplacementChain }) {
                     <span className="text-xs text-neutral-500 truncate">· {ev.makeModel}</span>
                   )}
                   {ev.isActive && (
-                    <span className="inline-block rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5 text-[11px] font-semibold">
+                    <span className="inline-block rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5 text-2xs font-semibold">
                       Active
                     </span>
                   )}
                   {ev.isLegacy && (
                     <span
-                      className="inline-block rounded-full bg-neutral-100 text-neutral-600 px-2 py-0.5 text-[11px] font-semibold"
+                      className="inline-block rounded-full bg-neutral-100 text-neutral-600 px-2 py-0.5 text-2xs font-semibold"
                       title="Pre-audit record — timestamp derived from Date Out"
                     >
                       Legacy

@@ -172,7 +172,7 @@ export default function SelfCollectPage() {
       key: 'ready',
       header: 'Ready at',
       cell: (j) => (
-        <span className="font-mono text-[11px] text-neutral-500">
+        <span className="font-mono text-2xs text-neutral-500">
           {formatDateTime(j.selfCollectReadyAt)}
         </span>
       ),
@@ -182,7 +182,7 @@ export default function SelfCollectPage() {
       key: 'scheduled',
       header: 'Scheduled',
       cell: (j) => (
-        <span className="font-mono text-[11px] text-neutral-500">
+        <span className="font-mono text-2xs text-neutral-500">
           {formatDateTime(j.scheduledStartAt)}
         </span>
       ),
@@ -215,7 +215,7 @@ export default function SelfCollectPage() {
             {j.sourceVehicle?.vehicleNumber ?? j.replacementVehicle?.vehicleNumber ?? j.title}
           </p>
           <p className="mt-0.5 text-xs text-neutral-500 truncate">{j.title}</p>
-          <p className="mt-0.5 text-[11px] text-neutral-400">
+          <p className="mt-0.5 text-2xs text-neutral-400">
             Scheduled {formatDateTime(j.scheduledStartAt)}
           </p>
         </div>

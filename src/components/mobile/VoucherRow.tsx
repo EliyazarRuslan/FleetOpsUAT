@@ -93,7 +93,7 @@ export default function VoucherRow({ voucher, queryKey, onError }: VoucherRowPro
       <div className="card flex flex-col gap-2 p-4">
         {/* Row 1: ref + badges */}
         <div className="flex items-start justify-between gap-2">
-          <span className="font-mono text-[11px] tracking-wider text-neutral-500">
+          <span className="font-mono text-2xs tracking-wider text-neutral-500">
             {voucher.ref}
           </span>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -197,7 +197,7 @@ function ActionRow({
     // Show a terminal timestamp caption — mirrors native ActionRow terminal branch
     const ts = status === 'REDEEMED' ? redeemedAt : null;
     return (
-      <p className="text-[11px] text-neutral-400">
+      <p className="text-2xs text-neutral-400">
         {ts ? `Redeemed ${formatRelative(ts)}` : `Issued ${formatRelative(issuedAt)}`}
       </p>
     );

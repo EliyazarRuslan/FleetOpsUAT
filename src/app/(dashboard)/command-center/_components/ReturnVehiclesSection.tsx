@@ -173,7 +173,7 @@ export default function ReturnVehiclesSection({
                               const tone = day >= 4 ? 'bg-red-100 text-red-800' : 'bg-neutral-100 text-neutral-600';
                               return (
                                 <span
-                                  className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${tone}`}
+                                  className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-3xs font-bold tabular-nums ${tone}`}
                                   title={`Ready to Return since ${new Date(j.readyReturnAt!).toLocaleDateString('en-SG', { timeZone: 'Asia/Singapore' })} — removed from this list after 60 days`}
                                 >
                                   Day {day}
@@ -211,7 +211,7 @@ export default function ReturnVehiclesSection({
                                 {/* Collect-back leg only: how far the CCR has got on the return visit. */}
                                 {isReturnVehicleScope(p.scope) && <VisitDots pair={p} />}
                                 {p.ccr?.trim() ? (
-                                  <span className="truncate text-[10px] font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
+                                  <span className="truncate text-3xs font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
                                 ) : (
                                   <span className="text-neutral-300">—</span>
                                 )}
@@ -232,7 +232,7 @@ export default function ReturnVehiclesSection({
                         <button
                           type="button"
                           onClick={() => handleSave(j.id, 'status', 'PENDING')}
-                          className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50"
+                          className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-3xs font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50"
                           title="Reopen — job goes back to its slot"
                           aria-label={`Reopen job ${j.vehicleNumber ?? ''}`}
                         >

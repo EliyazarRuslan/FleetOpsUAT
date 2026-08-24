@@ -124,7 +124,7 @@ function CountChip({ value, total, noun }: { value: number; total: number; noun:
   const lit = value > 0;
   return (
     <span
-      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums ring-1 ${
+      className={`rounded-full px-2 py-0.5 text-3xs font-semibold tabular-nums ring-1 ${
         lit
           ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] ring-transparent'
           : 'bg-white text-neutral-400 ring-[var(--color-warm-border)]'
@@ -149,7 +149,7 @@ function StateToggle({ label, on, offLabel, onClick }: StateToggleProps) {
       onClick={onClick}
       role="switch"
       aria-checked={on}
-      className={`interactive flex h-9 items-center gap-1.5 rounded-lg px-2 text-[11px] font-semibold ring-1 sm:h-7 ${
+      className={`interactive flex h-9 items-center gap-1.5 rounded-lg px-2 text-2xs font-semibold ring-1 sm:h-7 ${
         on
           ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] ring-transparent'
           : 'bg-white text-neutral-500 ring-[var(--color-warm-border)]'
@@ -194,7 +194,7 @@ function GrantGrid({ title, noun, hint, allLabel, noneLabel, empty, partial, tot
     <div>
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <p className="label-th">{title}</p>
-        <p className="min-w-0 flex-1 text-[11px] text-neutral-400">
+        <p className="min-w-0 flex-1 text-2xs text-neutral-400">
           {gridHint({ noun, hint, empty, partial, total, shown: items.length })}
         </p>
         {total > 0 && (
@@ -220,7 +220,7 @@ function GrantGrid({ title, noun, hint, allLabel, noneLabel, empty, partial, tot
               }`}
             >
               <span
-                className={`flex size-4 shrink-0 items-center justify-center rounded text-[10px] font-bold ${
+                className={`flex size-4 shrink-0 items-center justify-center rounded text-3xs font-bold ${
                   item.granted
                     ? 'bg-[var(--status-success-fg)] text-white'
                     : 'bg-[var(--color-warm-border)] text-white'
@@ -266,7 +266,7 @@ function BulkButton({ label, onClick, tone }: { label: string; onClick: () => vo
     <button
       type="button"
       onClick={onClick}
-      className={`interactive h-8 rounded-lg bg-white px-2 text-[10px] font-semibold ring-1 sm:h-6 ${
+      className={`interactive h-8 rounded-lg bg-white px-2 text-3xs font-semibold ring-1 sm:h-6 ${
         tone === 'grant'
           ? 'text-[var(--status-success-fg)] ring-[var(--status-success-fg)]/30 hover:bg-[var(--status-success-bg)]'
           : 'text-[var(--status-danger-fg)] ring-[var(--status-danger-fg)]/30 hover:bg-[var(--status-danger-bg)]'

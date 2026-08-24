@@ -382,7 +382,7 @@ export default function GroupedAvailabilityTable({ rows, variant, onSave, canEdi
                               <span className="truncate font-bold text-charcoal">{r.vehicleNo}</span>
                             </span>
                             {r.colour?.trim() && (
-                              <span className={`block truncate text-[11px] text-neutral-400 ${expandable ? 'pl-[18px]' : ''}`}>
+                              <span className={`block truncate text-2xs text-neutral-400 ${expandable ? 'pl-[18px]' : ''}`}>
                                 {r.colour}
                               </span>
                             )}

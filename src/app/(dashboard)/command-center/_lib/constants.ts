@@ -1,5 +1,7 @@
 // Constants extracted from the command-center page.
 
+import { SEMANTIC_TONE_CLASSES } from '@/components/ui/statusTones';
+
 /** Every lane a job can sit in. Lanes without `maxSlots` are untimed and
  *  uncapped — they never appear in SLOT_LIMITS, so the board guard, the
  *  calendar fill bars and the utilisation report all skip them. */
@@ -58,19 +60,10 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   FAILED: 'danger',
 };
 
-/** Tone washes for status-tinted form controls — the same `--status-*` pairs
- *  StatusBadge paints, so a `<select>` and its pill can't drift apart. */
-const TONE_TINT: Record<StatusTone, string> = {
-  neutral: 'bg-[var(--status-neutral-bg)] text-[var(--status-neutral-fg)]',
-  warning: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
-  success: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
-  danger: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
-  info: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
-};
 
 /** Tint classes for a status control, resolved through STATUS_TONE. */
 export function statusTintClass(status: string): string {
-  return TONE_TINT[STATUS_TONE[status] ?? 'neutral'];
+  return SEMANTIC_TONE_CLASSES[STATUS_TONE[status] ?? 'neutral'];
 }
 
 export const TASK_ROW: Record<string, string> = {

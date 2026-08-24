@@ -56,7 +56,7 @@ export default function PhotosSection({
       title="Photos"
       badge={
         !locked && (savedPhotoUrls.length > 0 || photos.length > 0) ? (
-          <span className="rounded-sm px-1 text-[10px] font-bold text-emerald-600">✓</span>
+          <span className="rounded-sm px-1 text-3xs font-bold text-emerald-600">✓</span>
         ) : undefined
       }
     >

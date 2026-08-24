@@ -1,6 +1,7 @@
 'use client';
 
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -64,6 +65,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
   // API mirrors the legacy job_scope / send_to_workshop columns.
   const [scopePairs, setScopePairs] = useState<{ workshop: string; scope: string }[]>([{ workshop: '', scope: '' }]);
   const backdropRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, backdropRef, { onEscape: onClose });
 
   // Job PIC — who owns this job. The vehicle's Fleet CCE wins (filled by the
   // plate lookup into form.jobPic); the logged-in user is the fallback for
@@ -169,9 +171,6 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
       ref={backdropRef}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 sm:p-4 animate-fade-in backdrop-blur-sm"
       onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
-      }}
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- mobile bottom-sheet (items-end) + top-aligned desktop scroll container with sticky header/footer rely on this custom overlay; a native <dialog> would need UA-style resets that risk regressing the tuned layout; matches the suppressed Dialog primitive's rationale
       role="dialog"
       aria-modal="true"
@@ -206,7 +205,7 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
           className="flex flex-col min-h-0 flex-1"
         >
           {/* Scrollable body — sections scroll, sticky footer stays visible */}
-          <div className="max-h-[80dvh] overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 bg-[#FAF8F5]">
+          <div className="max-h-[80dvh] overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 sm:py-5 bg-[var(--color-muted-bg)]">
           <div className="flex items-start gap-4">
 
           {/* Contract & Recall — key fleet-record facts in a left rail,
@@ -232,9 +231,9 @@ export default function CreateJobModal({ date, onClose, onCreated, initialSlot, 
                     inputCls={inputCls}
                     required
                   />
-                  {lookupState === 'loading' && <p className="mt-1 text-[11px] text-neutral-400">Looking up fleet record…</p>}
-                  {lookupState === 'hit' && <p className="mt-1 text-[11px] text-emerald-600">Fleet record found — details filled in.</p>}
-                  {lookupState === 'miss' && <p className="mt-1 text-[11px] text-neutral-400">No fleet record for this plate.</p>}
+                  {lookupState === 'loading' && <p className="mt-1 text-2xs text-neutral-400">Looking up fleet record…</p>}
+                  {lookupState === 'hit' && <p className="mt-1 text-2xs text-emerald-600">Fleet record found — details filled in.</p>}
+                  {lookupState === 'miss' && <p className="mt-1 text-2xs text-neutral-400">No fleet record for this plate.</p>}
                 </div>
                 <div>
                   <label className={labelCls} htmlFor="cj-vehicleModel">Vehicle Model</label>

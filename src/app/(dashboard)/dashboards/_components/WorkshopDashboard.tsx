@@ -207,7 +207,7 @@ export default function WorkshopDashboard() {
           action={
             <span
               suppressHydrationWarning
-              className="rounded-full border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-label text-neutral-500"
+              className="rounded-full border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-2.5 py-1 text-3xs font-semibold uppercase tracking-label text-neutral-500"
             >
               {rangeCaption}
             </span>
@@ -258,13 +258,13 @@ export default function WorkshopDashboard() {
           <SectionHeader
             eyebrow="Backlog"
             title="Vehicles in Workshop"
-            action={<span className="text-[10px] text-neutral-400">longest waiting first</span>}
+            action={<span className="text-3xs text-neutral-400">longest waiting first</span>}
           />
           <div className="card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[680px] text-left text-sm">
               <thead>
-                <tr className="text-[10px] uppercase tracking-label text-neutral-400">
+                <tr className="text-3xs uppercase tracking-label text-neutral-400">
                   <th scope="col" className="px-5 py-2.5 font-semibold">Vehicle</th>
                   <th scope="col" className="px-3 py-2.5 font-semibold">Model</th>
                   <th scope="col" className="px-3 py-2.5 font-semibold">Status</th>

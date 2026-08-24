@@ -177,7 +177,7 @@ export default function VoucherFieldInput({
                   disabled={disabled}
                   aria-pressed={i === index}
                   aria-label={`Fuel level ${level}`}
-                  className={`interactive min-h-[44px] border-l border-[var(--color-warm-border)] text-[10px] font-semibold first:border-l-0 ${
+                  className={`interactive min-h-[44px] border-l border-[var(--color-warm-border)] text-3xs font-semibold first:border-l-0 ${
                     lit
                       ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]'
                       : 'bg-white text-neutral-400'

@@ -10,7 +10,7 @@ import type { DetailingJob, SendTarget } from '../_lib/types';
 import { SLOT_META, STATUS_OPTIONS, statusTintClass, s } from '../_lib/constants';
 import { normalizeWorkshopScopes, workshopScopesKey } from '../_lib/workshopScopes';
 import { ccrAssignBlockReason } from '@/lib/replacementGate';
-import { RENTAL_STATE_LABEL, rentalStateOf } from '@/lib/rentalState';
+import RentalStatePill from '@/components/command-center/RentalStatePill';
 import { useEditableFields } from '@/hooks/useEditableFields';
 
 /** dd MMM HH:mm (SGT) for the Failed History rows. */
@@ -110,23 +110,7 @@ export default function JobDetailExpanded({
         {/* Rental state — only for the merged Open / Close Rental lane. Derived
             from the replacement vehicle, so it follows assign/unassign with no
             second field to keep in step (@/lib/rentalState). */}
-        {(() => {
-          const rental = rentalStateOf({ timeSlot: slotKey, replacementVehicle: j.replacementVehicle });
-          if (!rental) return null;
-          const closed = rental === 'CLOSE_RENTAL';
-          return (
-            <span
-              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-label ${
-                closed ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800'
-              }`}
-              title={closed
-                ? `Close Rental — replacement ${s(j.replacementVehicle)} is on this job`
-                : 'Open Rental — assigning a replacement closes the rental'}
-            >
-              {RENTAL_STATE_LABEL[rental]}
-            </span>
-          );
-        })()}
+        <RentalStatePill timeSlot={slotKey} replacementVehicle={j.replacementVehicle} />
         {/* Lifecycle actions — moved up from the progress section header so
             they read as job-level actions. Ready to Return now lives only on
             the workshop rows (WorkshopScopeEditor). */}
@@ -135,7 +119,7 @@ export default function JobDetailExpanded({
             type="button"
             onClick={() => handleSave(j.id, 'status', 'PENDING')}
             disabled={j.status !== 'COMPLETED' && j.status !== 'CANCELLED' && j.status !== 'READY_RETURN'}
-            className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-[10px] font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
+            className="interactive inline-flex h-6 items-center rounded-md border border-neutral-200 bg-white px-2 text-3xs font-extrabold uppercase tracking-label text-neutral-700 hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
             title={j.status === 'COMPLETED' || j.status === 'CANCELLED' || j.status === 'READY_RETURN' ? 'Reopen this job — status back to Pending' : 'Only completed, cancelled or ready-to-return jobs can be reopened'}
             aria-label={`Reopen job ${s(j.vehicleNumber) || ''} (${slotLabel})`}
           >
@@ -145,7 +129,7 @@ export default function JobDetailExpanded({
             type="button"
             onClick={handleCancelJob}
             disabled={j.status === 'CANCELLED' || j.status === 'COMPLETED'}
-            className="interactive inline-flex h-6 items-center rounded-md border border-red-200 bg-red-50 px-2 text-[10px] font-extrabold uppercase tracking-label text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+            className="interactive inline-flex h-6 items-center rounded-md border border-red-200 bg-red-50 px-2 text-3xs font-extrabold uppercase tracking-label text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
             title={j.status === 'CANCELLED' ? 'Job already cancelled' : j.status === 'COMPLETED' ? 'Completed jobs cannot be cancelled — use Reopen Job first' : 'Cancel this job'}
             aria-label={`Cancel job ${s(j.vehicleNumber) || ''} (${slotLabel})`}
           >
@@ -182,7 +166,7 @@ export default function JobDetailExpanded({
               type="button"
               onClick={applyReschedule}
               disabled={!rescheduleDirty}
-              className="interactive ml-1 inline-flex h-6 items-center rounded-md bg-charcoal px-2 text-[10px] font-extrabold uppercase tracking-label text-white hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
+              className="interactive ml-1 inline-flex h-6 items-center rounded-md bg-charcoal px-2 text-3xs font-extrabold uppercase tracking-label text-white hover:bg-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
               title={rescheduleDirty ? 'Move this job to the picked date and slot' : 'Pick a different date or slot first'}
               aria-label={`Reschedule job ${s(j.vehicleNumber) || ''} to the picked date and slot`}
             >
@@ -219,7 +203,7 @@ export default function JobDetailExpanded({
               onClick={() => setShowHistory(true)}
               title="Job history — comments, status updates and actions"
               aria-label={`View history for ${s(j.vehicleNumber) || 'job'}`}
-              className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-[10px] font-extrabold uppercase tracking-label text-neutral-600 hover:border-charcoal hover:text-charcoal"
+              className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-3xs font-extrabold uppercase tracking-label text-neutral-600 hover:border-charcoal hover:text-charcoal"
             >
               <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -288,7 +272,7 @@ export default function JobDetailExpanded({
                       <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                     </svg>
                     Failed History
-                    <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">{failures.length}</span>
+                    <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-3xs font-bold text-red-700">{failures.length}</span>
                   </button>
                   {failedHistoryOpen && (
                   <div id={`failed-history-${j.id}`} className="mt-1.5 divide-y divide-red-100 rounded-lg border border-red-200 bg-red-50/50">
@@ -297,13 +281,13 @@ export default function JobDetailExpanded({
                         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                           <span className="font-semibold text-charcoal">{f.workshop || '—'}</span>
                           <span className="min-w-0 flex-1 truncate text-neutral-600" title={f.scope}>{f.scope || '—'}</span>
-                          <span className="text-[10px] font-extrabold uppercase tracking-label text-red-700">
+                          <span className="text-3xs font-extrabold uppercase tracking-label text-red-700">
                             {f.ccr || 'Unassigned'}
                           </span>
                           <span className="tabular-nums text-neutral-500">{fmtFailedAt(f.at)}</span>
                         </div>
                         {f.reason && (
-                          <p className="mt-0.5 text-[11px] italic text-red-800/80">“{f.reason}”</p>
+                          <p className="mt-0.5 text-2xs italic text-red-800/80">“{f.reason}”</p>
                         )}
                       </div>
                     ))}
@@ -325,7 +309,7 @@ export default function JobDetailExpanded({
               onClick={() => setShowReplHistory(true)}
               title="Replacement history — every unit that ever covered this vehicle, with assign/release dates"
               aria-label={`View replacement history for ${s(j.vehicleNumber) || 'job'}`}
-              className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-[10px] font-extrabold uppercase tracking-label text-neutral-600 hover:border-charcoal hover:text-charcoal"
+              className="interactive inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-white px-2 py-1 text-3xs font-extrabold uppercase tracking-label text-neutral-600 hover:border-charcoal hover:text-charcoal"
             >
               <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
@@ -340,7 +324,7 @@ export default function JobDetailExpanded({
               {s(j.replacementVehicle) ? (
                 <span className="text-xs text-neutral-700">{s(j.replacementVehicle)}</span>
               ) : j.replacementDecision === 'NEEDED' ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-label text-amber-800">
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-3xs font-bold uppercase tracking-label text-amber-800">
                   <span className="size-1.5 rounded-full bg-amber-500" aria-hidden />
                   Yes — needed
                 </span>
@@ -394,7 +378,7 @@ export default function JobDetailExpanded({
             </svg>
             <h4 className="text-xs font-semibold text-charcoal">CCR/SRT Progress</h4>
             {j.latestJobRef && (
-              <span className="font-mono text-[11px] font-semibold tracking-wider text-neutral-500 truncate">
+              <span className="font-mono text-2xs font-semibold tracking-wider text-neutral-500 truncate">
                 · {j.latestJobRef}
               </span>
             )}

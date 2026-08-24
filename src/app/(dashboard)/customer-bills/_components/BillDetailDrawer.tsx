@@ -573,13 +573,13 @@ function Timeline({ bill }: { bill: CustomerBillDto }) {
                 <p className={`text-sm font-semibold ${reached ? 'text-neutral-800' : 'text-neutral-400'}`}>{step.label}</p>
                 {stamp ? (
                   <p
-                    className="mt-0.5 text-[11px] uppercase tracking-section text-neutral-400"
+                    className="mt-0.5 text-2xs uppercase tracking-section text-neutral-400"
                     suppressHydrationWarning
                   >
                     {stamp}
                   </p>
                 ) : (
-                  isCurrent && <p className="mt-0.5 text-[11px] uppercase tracking-section text-[var(--color-primary-dark)]">current</p>
+                  isCurrent && <p className="mt-0.5 text-2xs uppercase tracking-section text-[var(--color-primary-dark)]">current</p>
                 )}
               </div>
             </li>

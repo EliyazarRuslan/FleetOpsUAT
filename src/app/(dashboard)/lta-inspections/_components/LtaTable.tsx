@@ -39,10 +39,11 @@ function fmtDate(value: string | null): string {
 export default function LtaTable({ rows, busy, onStatusChange, onRemarksSave, onOpenDocs }: LtaTableProps) {
   return (
     <div className="card overflow-hidden p-0">
-      <div className="overflow-x-auto">
+      {/* crm-list-table paints the gold list-page thead band (globals.css) */}
+      <div className="crm-list-table overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <thead>
-            <tr className="border-b border-neutral-200 bg-neutral-50/60">
+            <tr className="border-b border-neutral-200">
               <th className="label-th px-4 py-2.5 text-left">Vehicle</th>
               <th className="label-th px-4 py-2.5 text-left">Status</th>
               <th className="label-th px-4 py-2.5 text-left">Inspection Due</th>

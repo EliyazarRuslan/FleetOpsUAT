@@ -151,7 +151,7 @@ export default function DispatchTowSheet({
                     type="button"
                     onClick={() => setSelectedVendorId(vendor.id)}
                     className={cn(
-                      'flex w-full items-start justify-between rounded-xl border px-3 py-2.5 text-left transition-colors',
+                      'flex w-full items-start justify-between rounded-lg border px-3 py-2.5 text-left transition-colors',
                       selected
                         ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-neutral-900'
                         : 'border-neutral-200 bg-white text-neutral-700 hover:border-[var(--color-warm-border)] hover:bg-[var(--color-muted-bg)]',

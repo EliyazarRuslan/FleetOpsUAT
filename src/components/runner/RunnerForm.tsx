@@ -246,7 +246,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
       >
         <div className="industrial-pattern pointer-events-none absolute inset-0 opacity-80" aria-hidden />
         <div className="relative">
-          <p className="font-display text-[11px] font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
+          <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
             Goldbell · Runner Task
           </p>
           <h2
@@ -334,7 +334,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
             placeholder="Anything dispatch should know — late, blocked, damage, etc."
             className="mt-3 w-full resize-y rounded-lg border border-neutral-200 bg-white p-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus-visible:border-[var(--color-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
           />
-          <p className="mt-1 text-right text-[11px] tabular-nums text-neutral-400">{remarks.length} / 500</p>
+          <p className="mt-1 text-right text-2xs tabular-nums text-neutral-400">{remarks.length} / 500</p>
         </section>
 
         {/* Photo upload */}
@@ -374,7 +374,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z" />
               </svg>
               <span className="font-medium">Take or choose a photo</span>
-              <span className="text-[11px] uppercase tracking-section text-neutral-400">Opens camera on mobile</span>
+              <span className="text-2xs uppercase tracking-section text-neutral-400">Opens camera on mobile</span>
             </label>
           )}
 
@@ -429,7 +429,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
                 <div className="flex-1 text-sm">
                   <p className="font-medium text-[var(--color-neutral-700)]">{eventLabel(evt)}</p>
                   {evt.remarks && <p className="mt-0.5 text-xs text-neutral-500">“{evt.remarks}”</p>}
-                  <p className="mt-0.5 text-[11px] uppercase tracking-section text-neutral-400">
+                  <p className="mt-0.5 text-2xs uppercase tracking-section text-neutral-400">
                     {formatEventTime(evt.createdAt)}
                   </p>
                 </div>
@@ -440,7 +440,7 @@ export default function RunnerForm({ token, job, currentStatus, events, expiresA
       </section>
 
       {expiresLabel && (
-        <p className="mt-6 text-center text-[11px] uppercase tracking-section text-neutral-400">
+        <p className="mt-6 text-center text-2xs uppercase tracking-section text-neutral-400">
           {expiresLabel}
         </p>
       )}
@@ -457,7 +457,7 @@ interface DetailRowProps {
 function DetailRow({ label, value, emphasis }: DetailRowProps) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-[11px] font-semibold uppercase tracking-section text-neutral-400">{label}</dt>
+      <dt className="text-2xs font-semibold uppercase tracking-section text-neutral-400">{label}</dt>
       <dd className={emphasis ? 'text-base font-medium text-[var(--color-neutral-800)] sm:text-lg' : 'text-sm text-[var(--color-neutral-700)]'}>
         {value}
       </dd>
@@ -484,7 +484,7 @@ function SubmittedClaimCard({
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-10 sm:px-6">
       <div className={`rounded-2xl border ${tone.border} ${tone.bg} p-6 text-center shadow-sm`}>
-        <p className="font-display text-[11px] font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
+        <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
           Goldbell · Claim submitted
         </p>
         <h1 className={`font-display mt-3 text-2xl font-extrabold tracking-tight ${tone.text}`}>
@@ -505,18 +505,18 @@ function SubmittedClaimCard({
         )}
         {existing.submittedAt && (
           <p
-            className="mt-4 text-[11px] uppercase tracking-section text-neutral-400"
+            className="mt-4 text-2xs uppercase tracking-section text-neutral-400"
             suppressHydrationWarning
           >
             {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; parent already suppresses hydration warning */}
             Submitted {new Date(existing.submittedAt).toLocaleString('en-GB', { timeZone: 'Asia/Singapore' })}
           </p>
         )}
-        <p className="mt-2 text-[11px] text-neutral-400">Submission is final; no edits.</p>
+        <p className="mt-2 text-2xs text-neutral-400">Submission is final; no edits.</p>
       </div>
       {expiresAt && (
         <p
-          className="mt-4 text-center text-[11px] uppercase tracking-section text-neutral-400"
+          className="mt-4 text-center text-2xs uppercase tracking-section text-neutral-400"
           suppressHydrationWarning
         >
           {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; parent already suppresses hydration warning */}

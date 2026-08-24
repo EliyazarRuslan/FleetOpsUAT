@@ -59,7 +59,7 @@ export default function SignatureSlotCard({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-[var(--color-charcoal)]">{slot.label}</p>
-          <p className="text-[10px] font-semibold uppercase tracking-label text-neutral-400">
+          <p className="text-3xs font-semibold uppercase tracking-label text-neutral-400">
             {isCustomer ? 'Customer' : 'Goldbell staff'}
             {slot.required ? ' · Required' : ''}
           </p>
@@ -68,7 +68,7 @@ export default function SignatureSlotCard({
       </div>
 
       {acknowledgement && !signature && (
-        <p className="rounded-lg bg-[var(--color-muted-bg)] p-3 text-[11px] leading-relaxed text-neutral-600">
+        <p className="rounded-lg bg-[var(--color-muted-bg)] p-3 text-2xs leading-relaxed text-neutral-600">
           {acknowledgement}
         </p>
       )}

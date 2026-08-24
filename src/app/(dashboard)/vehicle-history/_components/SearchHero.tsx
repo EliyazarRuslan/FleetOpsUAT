@@ -9,7 +9,7 @@ import PlateSearchInput from './PlateSearchInput';
 export default function SearchHero({ onSelect }: { onSelect: (vehicleNumber: string) => void }) {
   return (
     <section className="animate-fade-in mx-auto flex min-h-[58vh] w-full max-w-xl flex-col justify-center py-12">
-      <p className="text-[11px] font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">
+      <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">
         Vehicle History
       </p>
 

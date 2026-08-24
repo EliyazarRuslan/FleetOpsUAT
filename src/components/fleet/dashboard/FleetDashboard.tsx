@@ -64,7 +64,7 @@ function SectionHeader({ eyebrow, title, action }: { eyebrow: string; title: str
   return (
     <div className="flex items-end justify-between gap-3">
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-600">{eyebrow}</p>
+        <p className="text-3xs font-bold uppercase tracking-[0.14em] text-amber-600">{eyebrow}</p>
         <h2 className="mt-0.5 text-lg font-bold text-charcoal">{title}</h2>
       </div>
       {action}
@@ -86,7 +86,7 @@ function HealthStat({ label, value, sub, accent = 'charcoal', href }: {
   const inner = (
     <>
       <span className={`absolute inset-y-0 left-0 w-1 ${accentMap.bar}`} aria-hidden />
-      <p className="text-[11px] font-semibold uppercase tracking-label text-neutral-500">{label}</p>
+      <p className="text-2xs font-semibold uppercase tracking-label text-neutral-500">{label}</p>
       <p className={`mt-1 text-3xl font-bold leading-none ${accentMap.v}`}>{value}</p>
       {sub && <p className="mt-1.5 text-xs text-neutral-500">{sub}</p>}
     </>
@@ -198,7 +198,7 @@ function CceWorkload({ rows }: { rows: DashboardData['charts']['cceWorkload'] })
             <span className="w-28 shrink-0 truncate text-xs font-semibold text-charcoal" title={String(r.cce)}>{r.cce}</span>
             <div className="relative h-5 flex-1 overflow-hidden rounded-md bg-neutral-100">
               <div className="h-full rounded-md bg-charcoal/80" style={{ width: `${(vehicles / maxVehicles) * 100}%` }} />
-              <span className="absolute inset-y-0 left-2 flex items-center text-[10px] font-bold text-white mix-blend-difference">{vehicles}</span>
+              <span className="absolute inset-y-0 left-2 flex items-center text-3xs font-bold text-white mix-blend-difference">{vehicles}</span>
             </div>
             <div className="flex w-24 shrink-0 justify-end gap-1.5">
               {critical > 0 && <StatusBadge tone="danger" size="sm" className="rounded-md">{critical} crit</StatusBadge>}
@@ -268,7 +268,7 @@ export default function FleetDashboard() {
   const utilPct = d.totalVehicles > 0 ? Math.round((assigned / d.totalVehicles) * 100) : 0;
 
   return (
-    <div className="space-y-8 bg-[var(--color-muted-bg,#fafaf9)] p-4 md:p-6">
+    <div className="space-y-8 bg-[var(--color-muted-bg)] p-4 md:p-6">
       {/* ── Fleet health hero band ── */}
       <section className="space-y-3">
         <SectionHeader eyebrow="Management Overview" title="Fleet Health" />
@@ -348,26 +348,26 @@ export default function FleetDashboard() {
             <AlertBar
               label="LTA Inspection Status"
               levels={[
-                { name: 'OK', value: kpis.lta.ok, color: '#22c55e' },
-                { name: 'Due Soon', value: kpis.lta.dueSoon, color: '#f59e0b' },
-                { name: 'Overdue', value: kpis.lta.overdue, color: '#ef4444' },
+                { name: 'OK', value: kpis.lta.ok, color: CHART.emerald },
+                { name: 'Due Soon', value: kpis.lta.dueSoon, color: CHART.amber },
+                { name: 'Overdue', value: kpis.lta.overdue, color: CHART.red },
               ]}
             />
             <AlertBar
               label="Servicing Alerts"
               levels={[
-                { name: 'Not Due', value: kpis.servicing.notDue, color: '#22c55e' },
-                { name: 'Due Soon', value: kpis.servicing.dueSoon, color: '#eab308' },
-                { name: 'Servicing Due', value: kpis.servicing.servicingDue, color: '#f97316' },
-                { name: 'Overdue', value: kpis.servicing.overdue, color: '#ef4444' },
+                { name: 'Not Due', value: kpis.servicing.notDue, color: CHART.emerald },
+                { name: 'Due Soon', value: kpis.servicing.dueSoon, color: CHART.amber },
+                { name: 'Servicing Due', value: kpis.servicing.servicingDue, color: CHART.orange },
+                { name: 'Overdue', value: kpis.servicing.overdue, color: CHART.red },
               ]}
             />
             <AlertBar
               label="VEP Installation"
               levels={[
-                { name: 'Completed', value: kpis.vep.completed, color: '#22c55e' },
-                { name: 'Need Install', value: kpis.vep.needInstall, color: '#f59e0b' },
-                { name: 'Other', value: Math.max(0, kpis.vep.total - kpis.vep.completed - kpis.vep.needInstall), color: '#d4d4d4' },
+                { name: 'Completed', value: kpis.vep.completed, color: CHART.emerald },
+                { name: 'Need Install', value: kpis.vep.needInstall, color: CHART.amber },
+                { name: 'Other', value: Math.max(0, kpis.vep.total - kpis.vep.completed - kpis.vep.needInstall), color: CHART.neutral },
               ]}
             />
           </div>
@@ -399,7 +399,7 @@ export default function FleetDashboard() {
                     const x = cx + radius * Math.cos(-midAngle * RADIAN);
                     const y = cy + radius * Math.sin(-midAngle * RADIAN);
                     return (
-                      <text x={x} y={y} textAnchor={x > cx ? 'start' : 'end'} dominantBaseline="central" fontSize={9} fill="#555">
+                      <text x={x} y={y} textAnchor={x > cx ? 'start' : 'end'} dominantBaseline="central" fontSize={9} fill={CHART.text}>
                         {name} ({value})
                       </text>
                     );
@@ -425,7 +425,7 @@ export default function FleetDashboard() {
                 <XAxis type="number" tick={{ fontSize: 10 }} />
                 <YAxis type="category" dataKey="name" tick={{ fontSize: 9 }} width={120} />
                 <Tooltip />
-                <Bar dataKey="count" fill="#1e293b" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="count" fill={CHART.charcoal} radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
             </figure>
@@ -442,8 +442,8 @@ export default function FleetDashboard() {
                   <YAxis tick={{ fontSize: 10 }} />
                   <Tooltip formatter={(v, name) => name === 'avgDaysOut' ? `${v} days` : v} />
                   <Legend wrapperStyle={{ fontSize: 10 }} />
-                  <Bar dataKey="count" fill="#f59e0b" name="Vehicles" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="avgDaysOut" fill="#ef4444" name="Avg Days Out" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="count" fill={CHART.amber} name="Vehicles" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="avgDaysOut" fill={CHART.red} name="Avg Days Out" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
               </figure>

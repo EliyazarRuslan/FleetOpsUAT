@@ -16,13 +16,27 @@ interface AvailabilityStatsStripProps {
   endingSoon?: number;
 }
 
+type ChipTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'violet' | 'muted' | 'primary';
+
 interface Chip {
   label: string;
   value: number;
-  color: string;
+  tone: ChipTone;
   onClick?: () => void;
   active?: boolean;
 }
+
+// Value color routed through the §9 status tokens — never raw palette classes.
+const TONE_VALUE_CLASS: Record<ChipTone, string> = {
+  neutral: 'text-charcoal',
+  success: 'text-[var(--status-success-fg)]',
+  warning: 'text-[var(--status-warning-fg)]',
+  danger: 'text-[var(--status-danger-fg)]',
+  info: 'text-[var(--status-info-fg)]',
+  violet: 'text-[var(--status-violet-fg)]',
+  muted: 'text-neutral-500',
+  primary: 'text-[var(--color-primary-accessible)]',
+};
 
 const DISPOSAL_KEYS = new Set(['confirmed to dispose', 'reserved for disposal', 'pending dealer collection']);
 
@@ -49,12 +63,12 @@ export default function AvailabilityStatsStrip({
   const byCategory = stats?.byCategory ?? {};
   const total = stats?.total ?? 0;
 
-  const statusChip = (label: string, normalized: string, color: string): Chip => {
+  const statusChip = (label: string, normalized: string, tone: ChipTone): Chip => {
     const rawKey = findRawKey(byStatus, normalized);
     return {
       label,
       value: rawKey ? byStatus[rawKey] : 0,
-      color,
+      tone,
       onClick: rawKey ? () => onStatusChip(rawKey) : undefined,
       active: rawKey != null && status === rawKey,
     };
@@ -62,40 +76,40 @@ export default function AvailabilityStatsStrip({
 
   let chips: Chip[];
   if (tab === 'available') {
-    const available = statusChip('Available', 'available', 'text-emerald-600');
-    const workshop = statusChip('Workshop', 'workshop', 'text-violet-600');
+    const available = statusChip('Available', 'available', 'success');
+    const workshop = statusChip('Workshop', 'workshop', 'violet');
     const reserved = sumWhere(byStatus, (k) => k.startsWith('reserved') && k !== 'reserved for disposal');
     const disposal = sumWhere(byStatus, (k) => DISPOSAL_KEYS.has(k));
     const other = Math.max(0, total - available.value - workshop.value - reserved - disposal);
     chips = [
-      { label: 'Total', value: total, color: 'text-charcoal', onClick: onClearFilters },
+      { label: 'Total', value: total, tone: 'neutral', onClick: onClearFilters },
       available,
       workshop,
-      { label: 'Reserved', value: reserved, color: 'text-amber-600' },
-      { label: 'Disposal', value: disposal, color: 'text-red-600' },
-      { label: 'Other', value: other, color: 'text-blue-600' },
+      { label: 'Reserved', value: reserved, tone: 'warning' },
+      { label: 'Disposal', value: disposal, tone: 'danger' },
+      { label: 'Other', value: other, tone: 'info' },
     ];
   } else if (tab === 'close-rental') {
-    const pending = statusChip('Pending Close', 'pending close rental', 'text-amber-600');
-    const workshop = statusChip('Workshop', 'workshop', 'text-violet-600');
-    const qc = statusChip('Pending QC', 'pending qc', 'text-blue-600');
+    const pending = statusChip('Pending Close', 'pending close rental', 'warning');
+    const workshop = statusChip('Workshop', 'workshop', 'violet');
+    const qc = statusChip('Pending QC', 'pending qc', 'info');
     const other = Math.max(0, total - pending.value - workshop.value - qc.value);
     chips = [
-      { label: 'Total', value: total, color: 'text-charcoal', onClick: onClearFilters },
+      { label: 'Total', value: total, tone: 'neutral', onClick: onClearFilters },
       pending,
       workshop,
       qc,
-      { label: 'Other', value: other, color: 'text-neutral-500' },
+      { label: 'Other', value: other, tone: 'muted' },
     ];
   } else if (tab === 'loust') {
     chips = [
-      { label: 'Total', value: total, color: 'text-[var(--color-primary-accessible)]', onClick: onClearFilters },
+      { label: 'Total', value: total, tone: 'primary', onClick: onClearFilters },
       ...Object.keys(byCategory)
         .sort()
-        .map((pool) => ({
+        .map((pool): Chip => ({
           label: pool,
           value: byCategory[pool],
-          color: 'text-charcoal',
+          tone: 'neutral',
           onClick: () => onCategoryChip(pool),
           active: category === pool,
         })),
@@ -103,26 +117,33 @@ export default function AvailabilityStatsStrip({
   } else {
     const onHire = findRawKey(byStatus, 'lt');
     chips = [
-      { label: 'Total', value: total, color: 'text-charcoal' },
-      { label: 'On Hire', value: onHire ? byStatus[onHire] : 0, color: 'text-emerald-600' },
-      { label: 'Ending ≤ 90d', value: endingSoon ?? 0, color: 'text-red-600' },
+      { label: 'Total', value: total, tone: 'neutral' },
+      { label: 'On Hire', value: onHire ? byStatus[onHire] : 0, tone: 'success' },
+      { label: 'Ending ≤ 90d', value: endingSoon ?? 0, tone: 'danger' },
     ];
   }
 
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
       {chips.map((chip) => {
+        // StatCard visual language: eyebrow caption + tabular value, left-aligned.
         const body = (
-          <>
-            <p className="label-section truncate text-neutral-400">{chip.label}</p>
-            <p className={`text-2xl font-bold ${loading ? 'text-neutral-300' : chip.color}`}>
+          <dl className="contents">
+            <dt className="crm-caption truncate" title={chip.label}>
+              {chip.label}
+            </dt>
+            <dd
+              className={`mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums ${
+                loading ? 'text-neutral-300' : TONE_VALUE_CLASS[chip.tone]
+              }`}
+            >
               {loading ? '—' : chip.value.toLocaleString()}
-            </p>
-          </>
+            </dd>
+          </dl>
         );
         if (!chip.onClick || loading) {
           return (
-            <div key={chip.label} className="card min-w-0 p-3 text-center">
+            <div key={chip.label} className="card min-w-0 p-4 text-left">
               {body}
             </div>
           );
@@ -134,7 +155,7 @@ export default function AvailabilityStatsStrip({
             onClick={chip.onClick}
             aria-pressed={chip.active ?? false}
             title={chip.active ? 'Click to clear this filter' : `Filter by ${chip.label}`}
-            className={`card interactive min-w-0 p-3 text-center ${chip.active ? 'ring-2 ring-[var(--color-primary)]' : ''}`}
+            className={`card interactive min-w-0 p-4 text-left ${chip.active ? 'ring-2 ring-[var(--color-primary)]' : ''}`}
           >
             {body}
           </button>

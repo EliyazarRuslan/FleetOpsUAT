@@ -75,7 +75,7 @@ export default function HistoryTimeline({
     <section className="card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">
+          <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">
             Timeline
           </p>
           <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-charcoal">Newest first</h2>
@@ -149,7 +149,7 @@ export default function HistoryTimeline({
           </div>
 
           {!canGoOlder && (
-            <p className="text-center text-[11px] font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-400">
+            <p className="text-center text-2xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-400">
               Beginning of history
             </p>
           )}

@@ -168,7 +168,7 @@ export default function MyApprovalsPage() {
                 >
                   {group.label}
                 </h2>
-                <span className="text-[11px] font-medium text-neutral-400">
+                <span className="text-2xs font-medium text-neutral-400">
                   {group.items.length}
                 </span>
               </div>

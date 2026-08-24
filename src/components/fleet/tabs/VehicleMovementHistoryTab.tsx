@@ -91,7 +91,7 @@ export default function VehicleMovementHistoryTab() {
                     >
                       {r.movement === 'RETURNED' ? 'Returned' : 'Rented Out'}
                     </span>
-                    {r.active && <span className="ml-1.5 text-[10px] font-medium uppercase text-neutral-400">active</span>}
+                    {r.active && <span className="ml-1.5 text-3xs font-medium uppercase text-neutral-400">active</span>}
                   </td>
                   <td className="px-4 py-3 text-neutral-700">{r.customer ?? '—'}</td>
                   <td className="px-4 py-3 text-xs text-neutral-600">{fmtDate(r.date)}</td>

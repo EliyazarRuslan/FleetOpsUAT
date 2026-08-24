@@ -36,7 +36,7 @@ export default function AuditEventRow({ event }: { event: AuditEvent }) {
           <time
             dateTime={event.at}
             suppressHydrationWarning
-            className="w-16 shrink-0 pt-0.5 font-mono text-[11px] text-tabular text-neutral-400 sm:w-20"
+            className="w-16 shrink-0 pt-0.5 font-mono text-2xs text-tabular text-neutral-400 sm:w-20"
           >
             {formatTime(event.at)}
           </time>
@@ -59,13 +59,13 @@ export default function AuditEventRow({ event }: { event: AuditEvent }) {
               {pills.map((change) => (
                 <span
                   key={change.rowId}
-                  className="rounded-md bg-[var(--color-primary-50)] px-1.5 py-0.5 text-[11px] text-[var(--color-primary-accessible)]"
+                  className="rounded-md bg-[var(--color-primary-50)] px-1.5 py-0.5 text-2xs text-[var(--color-primary-accessible)]"
                 >
                   {fieldLabel(event.module, change.fieldName as string)}
                 </span>
               ))}
               {overflow > 0 && (
-                <span className="text-[11px] text-neutral-400">+{overflow} more</span>
+                <span className="text-2xs text-neutral-400">+{overflow} more</span>
               )}
               {named.length === 0 && event.summary && (
                 <span className="truncate text-xs text-neutral-500">{event.summary}</span>

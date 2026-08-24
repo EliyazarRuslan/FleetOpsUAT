@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useCallback, useState, useEffectEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 type DialogVariant = 'modal' | 'drawer-right' | 'drawer-left' | 'sheet-bottom';
 type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
@@ -32,15 +33,6 @@ interface DialogProps {
   /** Standardized footer slot — rendered at the bottom with border-t */
   footer?: React.ReactNode;
 }
-
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'textarea:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',');
 
 /**
  * Accessible Dialog primitive.
@@ -72,9 +64,12 @@ export default function Dialog({
   footer,
 }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const previousActive = useRef<HTMLElement | null>(null);
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!isOpen || !mounted) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
+
+  // Focus trap + Escape close + focus restore (shared with the hand-rolled
+  // modal overlays via the hook).
+  useFocusTrap(isOpen, panelRef, { onEscape: onClose });
 
   // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- intentional SSR-safe portal mount gate; server renders null, client mounts via createPortal — flicker is unavoidable and correct
   useEffect(() => {
@@ -82,17 +77,6 @@ export default function Dialog({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- portal mount flag set once on mount; SSR-safe gate for this shared Dialog primitive
     setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate: server renders null, `mounted` flips after hydration so createPortal(document.body) runs client-side only; the extra mount render is intentional
   }, []);
-
-  // Capture previously focused element when opening
-  useEffect(() => {
-    if (!isOpen) return;
-    previousActive.current = document.activeElement as HTMLElement | null;
-
-    return () => {
-      // Restore focus to the trigger on close
-      previousActive.current?.focus?.();
-    };
-  }, [isOpen]);
 
   // Body scroll lock + inert background siblings
   useEffect(() => {
@@ -116,56 +100,6 @@ export default function Dialog({
       document.body.style.overflow = originalOverflow;
       for (const el of previouslyInert) el.removeAttribute('inert');
     };
-  }, [isOpen]);
-
-  // Initial focus on first focusable child
-  useEffect(() => {
-    if (!isOpen || !panelRef.current) return;
-    const first = panelRef.current.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-    first?.focus();
-  }, [isOpen]);
-
-  // Escape close + focus trap
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (!isOpen) return;
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-        return;
-      }
-      if (e.key !== 'Tab' || !panelRef.current) return;
-
-      const focusable = Array.from(
-        panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((el) => !el.hasAttribute('disabled'));
-      if (focusable.length === 0) return;
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-
-      if (e.shiftKey && active === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    },
-    [isOpen, onClose],
-  );
-
-  // Effect Event: the keydown subscription binds once per open, and the
-  // handler always sees the latest props/state without being a dependency
-  // (replaces the render-time handlerRef mutation).
-  const onDocumentKeyDown = useEffectEvent((e: KeyboardEvent) => handleKeyDown(e));
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const listener = (e: KeyboardEvent) => onDocumentKeyDown(e);
-    document.addEventListener('keydown', listener);
-    return () => document.removeEventListener('keydown', listener);
   }, [isOpen]);
 
   if (!isOpen || !mounted) return null;
@@ -199,7 +133,7 @@ export default function Dialog({
 
   return createPortal(
     <>
-      <div className="fixed inset-0 z-40 bg-black/30" onClick={handleBackdrop} aria-hidden />
+      <div className="fixed inset-0 z-40 bg-black/40" onClick={handleBackdrop} aria-hidden />
       <div className={containerCls}>
         <div
           ref={panelRef}

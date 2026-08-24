@@ -24,11 +24,11 @@ export default function UsersList({
 }: UsersListProps) {
   return (
     <div className="card overflow-hidden p-0">
-      {/* Desktop / Tablet table */}
-      <div className="hidden md:block overflow-x-auto">
+      {/* Desktop / Tablet table — crm-list-table paints the gold thead band */}
+      <div className="crm-list-table hidden md:block overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
-            <tr className="bg-neutral-50/80">
+            <tr>
               <th className="px-4 py-3 text-left label-th">Name</th>
               <th className="px-4 py-3 text-left label-th">Email</th>
               <th className="px-4 py-3 text-left label-th">Role</th>

@@ -16,6 +16,8 @@ import { toast } from '@/components/ui/Toast';
 import SaveBar from '@/components/ui/SaveBar';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ExportButton from '@/components/ui/ExportButton';
+import TablePager from '@/components/ui/TablePager';
+import { useDebounced } from '@/hooks/useDebounced';
 import ReplacementHistoryModal from '@/components/replacements/ReplacementHistoryModal';
 import CustodySearchModal from '@/components/replacements/CustodySearchModal';
 import PoolBoard from '@/components/replacements/PoolBoard';
@@ -503,32 +505,6 @@ function ExpandedDetail({ v, onSave, onSwap, canEdit, canAssign = true, chainSum
   );
 }
 
-/** Client-side pagination controls — mirrors the GenericFleetTab footer. */
-function PaginationBar({
-  page, totalPages, pageSize, totalCount, onPrev, onNext,
-}: {
-  page: number;
-  totalPages: number;
-  pageSize: number;
-  totalCount: number;
-  onPrev: () => void;
-  onNext: () => void;
-}) {
-  if (totalPages <= 1) return null;
-  return (
-    <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-2">
-      <p className="text-xs text-neutral-500">
-        {((page - 1) * pageSize) + 1}–{Math.min(page * pageSize, totalCount)} of {totalCount.toLocaleString()}
-      </p>
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={onPrev} disabled={page === 1} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Prev</button>
-        <span className="text-xs text-neutral-500">{page}/{totalPages}</span>
-        <button type="button" onClick={onNext} disabled={page >= totalPages} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Next</button>
-      </div>
-    </div>
-  );
-}
-
 /** Skeleton for the vehicles list — used across mobile/table viewports. */
 function LoadingSkeleton() {
   return (
@@ -593,12 +569,15 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
   const { canCreate, canDo } = useModulePermissions('vehicle-availability');
   const canAssign = canDo('assign-replacement');
 
+  // Server-side search — debounced so typing doesn't refetch per keystroke.
+  const debouncedSearch = useDebounced(search, 350);
+
   const { data, isLoading, isError, refetch } = useQuery<{ success: boolean; data: ReplacementVehicle[]; stats: Stats }>({
-    queryKey: ['replacements', statusFilter, search],
+    queryKey: ['replacements', statusFilter, debouncedSearch],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (statusFilter) params.set('status', statusFilter);
-      if (search) params.set('q', search);
+      if (debouncedSearch) params.set('q', debouncedSearch);
       const res = await fetch(`/api/fleet/replacements?${params}`);
       if (!res.ok) throw new Error(`Failed to load replacements (HTTP ${res.status})`);
       return res.json();
@@ -695,8 +674,6 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
     () => vehicles.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
     [vehicles, safePage],
   );
-  const goPrev = useCallback(() => setPage((p) => Math.max(1, p - 1)), []);
-  const goNext = useCallback(() => setPage((p) => p + 1), []);
 
   // Cover history for the contract vehicles this page covers — one batched
   // read, so every "Replacement For" cell can flag a repeat swap.
@@ -1067,7 +1044,7 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
                             </td>
                             <td className="px-3 py-2.5 min-w-0" title={`${s(v.makeModel)}${v.colour ? ` · ${s(v.colour)}` : ''}`}>
                               <span className="block truncate text-neutral-600">{s(v.makeModel) || '—'}</span>
-                              {v.colour && <span className="block truncate text-[11px] text-neutral-400">{s(v.colour)}</span>}
+                              {v.colour && <span className="block truncate text-2xs text-neutral-400">{s(v.colour)}</span>}
                             </td>
                             <td className="px-3 py-2.5 text-neutral-500 whitespace-nowrap">{v.ord ? formatDate(v.ord) : '—'}</td>
                             <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
@@ -1303,13 +1280,12 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
             })}
           </div>
 
-          <PaginationBar
+          <TablePager
             page={safePage}
-            totalPages={totalPages}
+            pageCount={totalPages}
             pageSize={PAGE_SIZE}
-            totalCount={vehicles.length}
-            onPrev={goPrev}
-            onNext={goNext}
+            total={vehicles.length}
+            onPage={setPage}
           />
         </div>
       )}

@@ -252,7 +252,7 @@ export default function ClaimForm({ token, job, ccrName, onSubmitted }: Props) {
               );
             })}
           </div>
-          <p className="mt-1 text-[11px] text-neutral-400">Tap again to clear.</p>
+          <p className="mt-1 text-2xs text-neutral-400">Tap again to clear.</p>
         </div>
         <div className="mt-4 rounded-xl border border-[var(--color-primary)]/30 bg-[var(--color-primary-50)] px-4 py-3">
           <div className="flex items-center justify-between">
@@ -416,7 +416,7 @@ export default function ClaimForm({ token, job, ccrName, onSubmitted }: Props) {
       >
         {submitting ? 'Submitting…' : 'Submit claim'}
       </Button>
-      <p className="text-center text-[11px] text-neutral-400">
+      <p className="text-center text-2xs text-neutral-400">
         Submit is final. Manager will review + approve.
       </p>
     </form>
@@ -440,7 +440,7 @@ function Grid2({ children }: { children: React.ReactNode }) {
 function Field({ label, value, span }: { label: string; value: string | null | undefined; span?: number }) {
   return (
     <div className={span === 2 ? 'col-span-2' : ''}>
-      <div className="text-[10px] font-semibold uppercase tracking-section text-neutral-400">{label}</div>
+      <div className="text-3xs font-semibold uppercase tracking-section text-neutral-400">{label}</div>
       <div className="text-sm text-[var(--color-neutral-700)]">{value || '—'}</div>
     </div>
   );

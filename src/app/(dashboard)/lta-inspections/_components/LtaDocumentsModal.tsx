@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { toast } from '@/components/ui/Toast';
 import type { LtaInspection } from './types';
 
@@ -44,6 +45,8 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
   const [uploading, setUploading] = useState(false);
   const [docType, setDocType] = useState('INSPECTION_CERT');
   const fileRef = useRef<HTMLInputElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, overlayRef, { onEscape: onClose });
 
   const base = `/api/lta-inspections/${inspection.id}/documents`;
 
@@ -110,6 +113,7 @@ export default function LtaDocumentsModal({ inspection, onClose }: LtaDocumentsM
 
   return (
     <div
+      ref={overlayRef}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       onClick={onClose}
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires success/error toasts on upload and delete that a top-layer native <dialog> would occlude; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale

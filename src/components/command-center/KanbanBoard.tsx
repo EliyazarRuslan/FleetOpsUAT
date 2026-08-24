@@ -38,8 +38,8 @@ const TONE_HEADER: Record<KanbanColumn['tone'], string> = {
 const STATUS_TONE_CLASS: Record<string, string> = {
   PENDING: 'bg-neutral-100 text-neutral-600',
   IN_PROGRESS: 'bg-[var(--color-primary-50)] text-[var(--color-primary-dark)]',
-  COMPLETED: 'bg-emerald-100 text-emerald-700',
-  CANCELLED: 'bg-red-100 text-red-700',
+  COMPLETED: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
+  CANCELLED: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]',
 };
 
 const DRAG_MIME = 'application/x-detailing-id';
@@ -173,7 +173,7 @@ export default function KanbanBoard({
                             <p className="font-mono text-sm font-bold text-charcoal truncate">
                               {j.vehicleNumber || '—'}
                             </p>
-                            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-label ${statusCls}`}>
+                            <span className={`shrink-0 rounded-full px-2 py-0.5 text-3xs font-semibold uppercase tracking-label ${statusCls}`}>
                               {j.status}
                             </span>
                           </div>
@@ -183,7 +183,7 @@ export default function KanbanBoard({
                           {j.jobScope && (
                             <p className="mt-0.5 truncate text-xs text-neutral-400">{j.jobScope}</p>
                           )}
-                          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-500">
+                          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-neutral-500">
                             {j.jobPic && (
                               <span className="inline-flex items-center gap-1">
                                 <span className="size-1.5 rounded-full bg-[var(--color-primary)]" />

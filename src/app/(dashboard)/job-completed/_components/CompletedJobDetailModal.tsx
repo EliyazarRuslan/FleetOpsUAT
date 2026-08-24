@@ -150,13 +150,13 @@ export default function CompletedJobDetailModal({ jobId, onClose }: Props) {
 
   const header = (
     <div>
-      <p className="text-[11px] font-semibold uppercase tracking-eyebrow text-neutral-400">
+      <p className="text-2xs font-semibold uppercase tracking-eyebrow text-neutral-400">
         Completed Job
       </p>
       <h2 className="font-display text-lg font-bold tracking-tight text-charcoal">
         {job?.vehicleNumber ?? 'Job detail'}
         {data?.source === 'RECOVERY' && (
-          <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 align-middle">
+          <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-3xs font-semibold uppercase tracking-wide text-amber-700 align-middle">
             Recovery
           </span>
         )}
@@ -187,7 +187,7 @@ export default function CompletedJobDetailModal({ jobId, onClose }: Props) {
             {/* History first — who completed it is the headline. */}
             <Section title="Completion">
               <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 px-4 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-label text-emerald-700">
+                <p className="text-2xs font-semibold uppercase tracking-label text-emerald-700">
                   Completed by
                 </p>
                 <p className="mt-0.5 font-display text-base font-bold text-charcoal">
@@ -299,7 +299,7 @@ function Wide({ children }: { children: React.ReactNode }) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="label-th text-[11px] text-neutral-400">{label}</p>
+      <p className="label-th text-2xs text-neutral-400">{label}</p>
       <div className="mt-0.5 text-sm text-neutral-800 break-words">{children}</div>
     </div>
   );
@@ -332,7 +332,7 @@ function Timeline({ events }: { events: TimelineEvent[] }) {
             <span className="text-sm font-semibold text-charcoal">{eventLabel(ev)}</span>
           </div>
           {ev.remarks && <p className="text-xs text-neutral-500">{ev.remarks}</p>}
-          <p className="font-mono text-[10px] uppercase tracking-label text-neutral-400">
+          <p className="font-mono text-3xs uppercase tracking-label text-neutral-400">
             {fmtDateTime(ev.createdAt)}
           </p>
         </li>

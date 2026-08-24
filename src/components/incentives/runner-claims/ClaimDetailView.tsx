@@ -120,7 +120,7 @@ export default function ClaimDetailView({
                 alt={p.kind}
                 className="aspect-square w-full rounded-lg border border-neutral-200 object-cover"
               />
-              <p className="mt-1 text-[11px] uppercase tracking-section text-neutral-500">{p.kind.replace(/_/g, ' ')}</p>
+              <p className="mt-1 text-2xs uppercase tracking-section text-neutral-500">{p.kind.replace(/_/g, ' ')}</p>
             </a>
           ))}
         </div>
@@ -174,7 +174,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Info({ label, value, span }: { label: string; value: string; span?: number }) {
   return (
     <div className={span === 2 ? 'col-span-2' : ''}>
-      <div className="text-[10px] font-semibold uppercase tracking-section text-neutral-400">{label}</div>
+      <div className="text-3xs font-semibold uppercase tracking-section text-neutral-400">{label}</div>
       <div className="text-sm text-neutral-700">{value}</div>
     </div>
   );

@@ -82,13 +82,13 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
                   title={isCurrent ? 'On the board below' : `Open ${fmtDate(h.jobDate)}`}
                 >
                   <span className="w-24 shrink-0 text-xs font-semibold tabular-nums text-charcoal">{fmtDate(h.jobDate)}</span>
-                  <span className="w-24 shrink-0 truncate font-mono text-[11px] text-neutral-500">{slotLabel}</span>
+                  <span className="w-24 shrink-0 truncate font-mono text-2xs text-neutral-500">{slotLabel}</span>
                   <span className="w-28 shrink-0 truncate text-sm font-semibold text-charcoal">{h.vehicleNumber || '—'}</span>
                   <span className="min-w-0 flex-1 truncate text-xs text-neutral-600">
                     {[h.company, h.jobScope].filter(Boolean).join(' · ') || '—'}
                   </span>
                   {isCurrent && (
-                    <span className="shrink-0 rounded-full bg-neutral-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-label text-neutral-500">
+                    <span className="shrink-0 rounded-full bg-neutral-100 px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label text-neutral-500">
                       This board
                     </span>
                   )}
@@ -102,7 +102,7 @@ export default function GlobalSearchResults({ query, currentDate, onGo }: Props)
         </ul>
       )}
       {otherDays.length > 0 && (
-        <p className="border-t border-neutral-100 px-4 py-1.5 text-[11px] text-neutral-400">
+        <p className="border-t border-neutral-100 px-4 py-1.5 text-2xs text-neutral-400">
           Click a row to jump to that day’s board.
         </p>
       )}

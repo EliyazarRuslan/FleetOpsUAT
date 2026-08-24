@@ -44,7 +44,7 @@ export default function Select({
       {label && (
         <label htmlFor={selectId} className="label-th">
           {label}
-          {required && <span className="ml-1 text-red-500">*</span>}
+          {required && <span className="ml-1 text-[var(--color-danger)]">*</span>}
         </label>
       )}
       <select
@@ -55,7 +55,7 @@ export default function Select({
           'transition-colors appearance-none',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
           sizeClasses[selectSize],
-          error ? 'border-red-400' : '',
+          error ? 'border-[color-mix(in_srgb,var(--color-danger)_55%,white)]' : '',
         )}
         {...rest}
       >
@@ -66,7 +66,7 @@ export default function Select({
           <option key={opt.value} value={opt.value}>{opt.label}</option>
         ))}
       </select>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
     </div>
   );
 }

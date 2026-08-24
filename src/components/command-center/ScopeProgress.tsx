@@ -67,15 +67,17 @@ function scopeStatus(p: WorkshopScopePair): ScopeStatus {
   return 'PENDING';
 }
 
-const STATUS_TONE: Record<ScopeStatus, string> = {
+// Named SCOPE_STATUS_TONE (not STATUS_TONE) so it cannot shadow the central
+// command-center STATUS_TONE map with conflicting values.
+const SCOPE_STATUS_TONE: Record<ScopeStatus, string> = {
   PENDING: 'bg-neutral-100 text-neutral-500',
-  DISPATCHED: 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark,#B37A0E)]',
-  STARTED: 'bg-sky-100 text-sky-700',
-  DELIVERED: 'bg-teal-100 text-teal-700',
-  COLLECTED: 'bg-indigo-100 text-indigo-700',
-  RETURNED: 'bg-violet-100 text-violet-700',
-  COMPLETED: 'bg-emerald-100 text-emerald-700',
-  FAILED: 'bg-amber-100 text-amber-800',
+  DISPATCHED: 'bg-[var(--color-primary)]/15 text-[var(--color-primary-dark)]',
+  STARTED: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)]',
+  DELIVERED: 'bg-[var(--status-teal-bg)] text-[var(--status-teal-fg)]',
+  COLLECTED: 'bg-[var(--status-indigo-bg)] text-[var(--status-indigo-fg)]',
+  RETURNED: 'bg-[var(--status-violet-bg)] text-[var(--status-violet-fg)]',
+  COMPLETED: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)]',
+  FAILED: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]',
 };
 
 const DOT_TONE: Record<ScopeStatus, string> = {
@@ -109,7 +111,7 @@ function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
           {pair.workshop.trim() && (
-            <span className="rounded-sm bg-neutral-100 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-label text-neutral-600">
+            <span className="rounded-sm bg-neutral-100 px-1.5 py-0.5 text-3xs font-extrabold uppercase tracking-label text-neutral-600">
               {pair.workshop.trim()}
             </span>
           )}
@@ -117,11 +119,11 @@ function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
             {pair.scope.trim() || '—'}
           </span>
           {pair.ccr?.trim() && (
-            <span className="text-[11px] text-neutral-500">— {pair.ccr.trim()}</span>
+            <span className="text-2xs text-neutral-500">— {pair.ccr.trim()}</span>
           )}
         </div>
         {milestones.length > 0 ? (
-          <p className="mt-0.5 font-mono text-[10px] uppercase tracking-label text-neutral-400">
+          <p className="mt-0.5 font-mono text-3xs uppercase tracking-label text-neutral-400">
             {milestones.map((m, i) => (
               <span key={m.label}>
                 {i > 0 && <span className="mx-1 text-neutral-300">→</span>}
@@ -130,13 +132,13 @@ function ScopeRow({ pair }: { pair: WorkshopScopePair }) {
             ))}
           </p>
         ) : (
-          <p className="mt-0.5 text-[10px] italic text-neutral-400">
+          <p className="mt-0.5 text-3xs italic text-neutral-400">
             {status === 'PENDING' ? 'Not dispatched yet' : 'Awaiting activity'}
           </p>
         )}
       </div>
       <span
-        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-label ${STATUS_TONE[status]}`}
+        className={`shrink-0 rounded-full px-2 py-0.5 text-3xs font-bold uppercase tracking-label ${SCOPE_STATUS_TONE[status]}`}
       >
         {status.charAt(0) + status.slice(1).toLowerCase()}
       </span>
@@ -153,7 +155,7 @@ function HistoryToggle({ jobId }: { jobId: string }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="interactive flex items-center gap-1.5 rounded px-1 py-0.5 text-[11px] font-semibold text-neutral-400 hover:text-neutral-600"
+        className="interactive flex items-center gap-1.5 rounded px-1 py-0.5 text-2xs font-semibold text-neutral-400 hover:text-neutral-600"
       >
         <svg
           aria-hidden

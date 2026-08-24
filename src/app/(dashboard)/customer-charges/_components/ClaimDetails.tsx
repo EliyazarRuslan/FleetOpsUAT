@@ -47,7 +47,7 @@ export default function ClaimDetails({ claim }: { claim: CustomerClaimDto }) {
 function Info({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div>
-      <div className="text-[10px] font-semibold uppercase tracking-section text-neutral-400">
+      <div className="text-3xs font-semibold uppercase tracking-section text-neutral-400">
         {label}
       </div>
       <div className={`text-sm text-neutral-700 ${mono ? 'font-mono' : ''}`}>{value}</div>

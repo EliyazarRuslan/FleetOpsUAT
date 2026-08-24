@@ -7,6 +7,7 @@ import Image from 'next/image';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
+import RefreshIcon from '@/components/mobile/RefreshIcon';
 import StatusBadge from '@/components/ui/StatusBadge';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
@@ -242,7 +243,7 @@ function HeaderCard({ detail }: { detail: RecoveryDetail }) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {detail.detailId && (
-            <p className="truncate font-mono text-[11px] text-neutral-400">{detail.detailId}</p>
+            <p className="truncate font-mono text-2xs text-neutral-400">{detail.detailId}</p>
           )}
           <p className="line-clamp-2 text-lg font-semibold text-neutral-900">{heading}</p>
           {vehicleLine && <p className="text-sm text-neutral-500">{vehicleLine}</p>}
@@ -342,7 +343,7 @@ function AssignmentCard({ detail }: { detail: RecoveryDetailDto }) {
       <div className="flex flex-col gap-3">
         {shown.map((cluster) => (
           <div key={cluster.title}>
-            <p className="mb-0.5 text-[11px] font-semibold text-neutral-500">{cluster.title}</p>
+            <p className="mb-0.5 text-2xs font-semibold text-neutral-500">{cluster.title}</p>
             {cluster.rows.map(([label, value]) => (
               <LabelValueRow key={label} label={label} value={value} />
             ))}
@@ -506,7 +507,7 @@ function LifecycleBar({
     <div className="mx-4 mt-3 rounded-2xl border border-[var(--color-warm-border)] bg-white p-4">
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold tracking-wide text-neutral-500 uppercase">Your recovery</p>
-        <span className="rounded bg-[var(--color-primary)]/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[var(--color-primary-dark,#b47500)] uppercase">
+        <span className="rounded bg-[var(--color-primary)]/15 px-1.5 py-0.5 text-3xs font-bold tracking-wide text-[var(--color-primary-dark,#b47500)] uppercase">
           Mine
         </span>
       </div>
@@ -524,7 +525,7 @@ function LifecycleBar({
               <span
                 aria-hidden
                 className={cn(
-                  'flex size-5 items-center justify-center rounded-full text-[10px] font-bold',
+                  'flex size-5 items-center justify-center rounded-full text-3xs font-bold',
                   i < idx
                     ? 'bg-emerald-500 text-white'
                     : i === idx
@@ -534,7 +535,7 @@ function LifecycleBar({
               >
                 {i < idx ? '✓' : i + 1}
               </span>
-              <span className={cn('text-[10px]', i === idx ? 'font-semibold text-charcoal' : 'text-neutral-400')}>
+              <span className={cn('text-3xs', i === idx ? 'font-semibold text-charcoal' : 'text-neutral-400')}>
                 {s.label}
               </span>
             </span>
@@ -640,21 +641,6 @@ function incidentTone(tag: string): Tone | undefined {
 }
 
 // ── Icon helpers ──────────────────────────────────────────────────────────────
-
-function RefreshIcon({ spinning }: { spinning: boolean }) {
-  return (
-    <svg
-      className={cn('size-5', spinning && 'animate-spin')}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      aria-hidden
-    >
-      <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-    </svg>
-  );
-}
 
 function LocationIcon() {
   return (

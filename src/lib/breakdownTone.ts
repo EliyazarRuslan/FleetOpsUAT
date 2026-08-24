@@ -6,14 +6,17 @@
 
 /** Red for urgent/critical, amber for high, neutral otherwise. */
 export function urgencyTone(urgency: string | null, severity: string): string {
-  if (urgency === 'URGENT' || severity === 'CRITICAL') return 'bg-red-100 text-red-700';
-  if (severity === 'HIGH') return 'bg-amber-100 text-amber-700';
+  if (urgency === 'URGENT' || severity === 'CRITICAL')
+    return 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]';
+  if (severity === 'HIGH') return 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]';
   return 'bg-neutral-100 text-neutral-600';
 }
 
 export function incidentTypeTone(type: string | null): string {
-  if (type === 'ACCIDENT') return 'bg-amber-100 text-amber-800 border border-amber-300';
-  if (type === 'BREAKDOWN') return 'bg-red-100 text-red-700 border border-red-300';
+  if (type === 'ACCIDENT')
+    return 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[color-mix(in_srgb,var(--status-warning-fg)_30%,transparent)]';
+  if (type === 'BREAKDOWN')
+    return 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border border-[color-mix(in_srgb,var(--status-danger-fg)_30%,transparent)]';
   return 'bg-neutral-100 text-neutral-500 border border-neutral-300';
 }
 

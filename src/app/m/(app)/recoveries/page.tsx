@@ -9,6 +9,7 @@ import AssignSrtSheet from '@/components/mobile/AssignSrtSheet';
 import LeadActionsSheet from '@/components/mobile/LeadActionsSheet';
 import MemberActionsSheet from '@/components/mobile/MemberActionsSheet';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
+import RefreshIcon from '@/components/mobile/RefreshIcon';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
@@ -288,7 +289,7 @@ function RecoveriesToolbar({
     <>
       {/* Week-lead banner — the nominee sees their assign powers spelled out */}
       {isLead && (
-        <div className="mx-4 mt-3 flex items-center gap-2 rounded-xl border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-3 py-2">
+        <div className="mx-4 mt-3 flex items-center gap-2 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-3 py-2">
           <span aria-hidden className="text-sm">👑</span>
           <p className="text-xs font-semibold text-[var(--color-primary-dark,#b47500)]">
             You are No. 1 SRT this week — tap a breakdown job to assign, pend or cancel it.
@@ -305,7 +306,7 @@ function RecoveriesToolbar({
 
       {/* Segmented control */}
       <div className="px-4 pt-3">
-        <div role="tablist" aria-label="Recovery tabs" className="flex rounded-xl border border-[var(--color-warm-border)] bg-white p-1">
+        <div role="tablist" aria-label="Recovery tabs" className="flex rounded-lg border border-[var(--color-warm-border)] bg-white p-1">
           {TABS.map(({ value, label }) => (
             <button
               key={value}
@@ -425,21 +426,3 @@ function Stat({ label, value, tone }: { label: string; value: string; tone: stri
   );
 }
 
-function RefreshIcon({ spinning }: { spinning: boolean }) {
-  return (
-    <svg
-      className={`size-5 ${spinning ? 'animate-spin' : ''}`}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      aria-hidden
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-      />
-    </svg>
-  );
-}

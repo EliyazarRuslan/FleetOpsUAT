@@ -2,6 +2,7 @@
 
 import { Fragment, useMemo, useState } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
+import TablePager from '@/components/ui/TablePager';
 import { availabilityStatusTone } from '@/lib/availabilityStatus';
 import AvailabilityRowDetail from './AvailabilityRowDetail';
 import { contractEndClass, displayDate, displayText } from './helpers';
@@ -259,29 +260,14 @@ export default function LongTermTable({ rows, onSave, canEdit = ALWAYS_EDITABLE 
       </div>
 
       {/* Pagination */}
-      <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-2">
-        <p className="text-xs text-neutral-500">
-          Page {safePage} of {totalPages} · {sorted.length.toLocaleString()} vehicles
-        </p>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setPage(safePage - 1)}
-            disabled={safePage <= 1}
-            className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40"
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            onClick={() => setPage(safePage + 1)}
-            disabled={safePage >= totalPages}
-            className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40"
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      <TablePager
+        page={safePage}
+        pageCount={totalPages}
+        pageSize={LONG_TERM_PAGE_SIZE}
+        total={sorted.length}
+        label="vehicles"
+        onPage={setPage}
+      />
     </div>
   );
 }

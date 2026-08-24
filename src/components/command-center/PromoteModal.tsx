@@ -1,8 +1,9 @@
 'use client';
 
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { todaySg, addDaysIso, fmtIsoDayLabel, sgMinutesOfDay } from '@/lib/sgTime';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 interface PromoteTarget {
@@ -61,19 +62,16 @@ export default function PromoteModal({
   const [slot, setSlot] = useState<string | null>(null);
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  // Trap activates on `mounted` — the portal renders null until then.
+  useFocusTrap(mounted, overlayRef, { onEscape: onClose });
 
+  // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- SSR portal gate: first client render must match the server's null before the portal mounts
   useEffect(() => {
     // SSR-safe portal mount flag.
     // react-doctor-disable-next-line react-doctor/no-adjust-state-on-prop-change -- `mounted` is a one-time client-mount flag for the createPortal gate, not state synced from a prop.
     setMounted(true); // eslint-disable-line react-hooks/set-state-in-effect -- one-time client-mount flag for the createPortal gate; pre-existing pattern, flagged after react-hooks plugin bump
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [onClose]);
+  }, []);
 
   const remainingBySlot = capacityByDate[date] ?? {};
 
@@ -84,12 +82,10 @@ export default function PromoteModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
+      ref={overlayRef}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       onClick={onClose}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
-      }}
-      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- hand-managed createPortal + body scroll lock + z-[60] stacking; a native <dialog> in the top layer would change stacking against concurrent z-index layers; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- hand-managed createPortal + body scroll lock + z-50 stacking; a native <dialog> in the top layer would change stacking against concurrent z-index layers; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
       role="dialog"
       aria-modal="true"
       aria-labelledby="promote-modal-title"
@@ -141,7 +137,7 @@ export default function PromoteModal({
                   className="flex-1 bg-transparent text-sm text-charcoal outline-none font-mono"
                 />
                 {date !== todayIso && date !== tomorrowIso && (
-                  <span className="rounded-sm bg-[var(--color-primary-50)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-label text-[var(--color-primary-dark)]">
+                  <span className="rounded-sm bg-[var(--color-primary-50)] px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label text-[var(--color-primary-dark)]">
                     Custom
                   </span>
                 )}

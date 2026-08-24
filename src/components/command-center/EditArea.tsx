@@ -19,7 +19,7 @@ export interface EditAreaProps {
  * Escape (Enter inserts a newline).
  *
  * Extracted from command-center/page.tsx (ISS-013). Token-aligned: all
- * `text-[10px]/[11px]` replaced with `text-xs`, `.interactive` applied for
+ * `text-3xs/[11px]` replaced with `text-xs`, `.interactive` applied for
  * consistent focus ring, and explicit `focus-visible:ring-2` on the textarea.
  */
 export default function EditArea({ value, jobId, field, onSave, variant = 'inline', disabled = false }: EditAreaProps) {

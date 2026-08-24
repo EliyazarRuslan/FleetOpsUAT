@@ -78,7 +78,7 @@ export default function TimelineSection({ t }: { t: ClaimTimeline }) {
                 )}
                 {it.when && (
                   <p
-                    className="mt-0.5 text-[11px] uppercase tracking-section text-neutral-400"
+                    className="mt-0.5 text-2xs uppercase tracking-section text-neutral-400"
                     suppressHydrationWarning
                   >
                     {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- locale formatting of a server-provided ISO string; parent already suppresses hydration warning */}

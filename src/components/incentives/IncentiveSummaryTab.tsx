@@ -183,7 +183,7 @@ export default function IncentiveSummaryTab() {
                         />
                         <div className="relative flex items-center gap-3">
                           <span
-                            className={`flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                            className={`flex size-7 shrink-0 items-center justify-center rounded-full text-2xs font-bold ${
                               isLeader
                                 ? 'bg-[var(--color-primary)] text-[var(--color-charcoal)]'
                                 : 'bg-neutral-200 text-neutral-600'
@@ -194,7 +194,7 @@ export default function IncentiveSummaryTab() {
                           </span>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold text-neutral-800">{p.name}</p>
-                            <p className="text-[11px] text-neutral-500">
+                            <p className="text-2xs text-neutral-500">
                               {p.count} entr{p.count === 1 ? 'y' : 'ies'}
                             </p>
                           </div>
@@ -239,7 +239,7 @@ export default function IncentiveSummaryTab() {
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          <span className="shrink-0 text-[11px] text-neutral-400">
+                          <span className="shrink-0 text-2xs text-neutral-400">
                             {t.count} entr{t.count === 1 ? 'y' : 'ies'}
                           </span>
                         </div>
@@ -288,7 +288,7 @@ function TotalCell({
         accent ? 'bg-[var(--color-primary-50)]' : 'bg-white'
       } ${span ? 'col-span-2 sm:col-span-1' : ''}`}
     >
-      <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-section text-neutral-500">
+      <span className="inline-flex items-center gap-1.5 text-3xs font-semibold uppercase tracking-section text-neutral-500">
         {dotClass && <span aria-hidden className={`size-2 rounded-full ${dotClass}`} />}
         {label}
       </span>

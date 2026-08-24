@@ -100,7 +100,7 @@ export default function CalendarDayCell({
       )}
 
       {total > 0 && (
-        <span className="hidden text-[10px] leading-tight text-neutral-500 text-tabular sm:block">
+        <span className="hidden text-3xs leading-tight text-neutral-500 text-tabular sm:block">
           {completed > 0 && `${completed} done`}
           {completed > 0 && outstanding > 0 && ' · '}
           {outstanding > 0 && `${outstanding} open`}

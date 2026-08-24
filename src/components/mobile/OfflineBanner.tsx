@@ -22,7 +22,7 @@ const BANNER_CLS =
 
 /** Inline action inside the banner — sized to stay tappable in the thin bar. */
 const BANNER_ACTION_CLS =
-  'inline-flex min-h-[44px] items-center rounded-full px-2.5 text-[11px] font-semibold disabled:opacity-40';
+  'inline-flex min-h-[44px] items-center rounded-full px-2.5 text-2xs font-semibold disabled:opacity-40';
 
 export default function OfflineBanner() {
   const { online, pending, flush, clear } = useOfflineQueue();

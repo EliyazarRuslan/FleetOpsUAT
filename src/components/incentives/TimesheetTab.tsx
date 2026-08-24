@@ -191,7 +191,7 @@ export default function TimesheetTab() {
 
           {/* Record title */}
           <div className="border-y border-[var(--color-warm-border)] py-4 text-center">
-            <p className="text-[11px] font-semibold tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-dark,#b47500)] uppercase">
+            <p className="text-2xs font-semibold tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-dark,#b47500)] uppercase">
               Employee Monthly Time Record
             </p>
             <p className="mt-1 text-xl font-extrabold tracking-wide text-charcoal">{monthYearLine(month)}</p>
@@ -205,7 +205,7 @@ export default function TimesheetTab() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1020px] border-collapse text-sm">
               <thead>
-                <tr className="bg-charcoal text-[11px] font-semibold tracking-[var(--tracking-label)] text-white uppercase">
+                <tr className="bg-charcoal text-2xs font-semibold tracking-[var(--tracking-label)] text-white uppercase">
                   <th className="rounded-tl-lg px-3 py-2 text-left" colSpan={2}>Date / Day</th>
                   <th className="w-20 px-2 py-2">Time In</th>
                   <th className="w-20 px-2 py-2">Time Out</th>
@@ -308,12 +308,12 @@ function DayRow({
         <td className={`${cell} ${hasOt ? 'font-semibold text-[var(--color-primary-dark,#b47500)]' : ''}`}>{d.otTimeIn}</td>
         <td className={`${cell} ${hasOt ? 'font-semibold text-[var(--color-primary-dark,#b47500)]' : ''}`}>
           {d.otTimeOut}
-          {d.otCapped && <span className="ml-0.5 text-[10px] text-[var(--color-warning)]" title="Past midnight — capped">†</span>}
+          {d.otCapped && <span className="ml-0.5 text-3xs text-[var(--color-warning)]" title="Past midnight — capped">†</span>}
         </td>
         <td className={`${cell} text-left`}>
           {d.otReasons.length > 0 && <span className="mr-1.5 text-neutral-700">{d.otReasons.join('; ')}</span>}
           {d.jobRefs.map((ref) => (
-            <span key={ref} className="mr-1 rounded bg-neutral-100 px-1.5 py-px font-mono text-[10px] text-neutral-500">
+            <span key={ref} className="mr-1 rounded bg-neutral-100 px-1.5 py-px font-mono text-3xs text-neutral-500">
               {ref}
             </span>
           ))}

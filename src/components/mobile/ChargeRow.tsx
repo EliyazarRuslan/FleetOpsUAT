@@ -145,7 +145,7 @@ export default function ChargeRow({ charge, queryKey, className }: ChargeRowProp
       >
         {/* ── Row 1: ref + status badge ────────────────────────────────── */}
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] tracking-[0.04em] text-neutral-400">
+          <span className="font-mono text-2xs tracking-[0.04em] text-neutral-400">
             {charge.ref}
           </span>
           <StatusBadge status={charge.status} size="sm" />
@@ -157,7 +157,7 @@ export default function ChargeRow({ charge, queryKey, className }: ChargeRowProp
         </p>
 
         {/* ── Row 3: category label ────────────────────────────────────── */}
-        <p className="text-[10px] font-semibold uppercase tracking-[0.06em] text-neutral-400">
+        <p className="text-3xs font-semibold uppercase tracking-[0.06em] text-neutral-400">
           {categoryLabel(charge.category)}
         </p>
 

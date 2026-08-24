@@ -8,7 +8,10 @@ import StatusBadge, { type StatusTone } from '@/components/ui/StatusBadge';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import SaveBar from '@/components/ui/SaveBar';
+import SearchInput from '@/components/ui/SearchInput';
+import TablePager from '@/components/ui/TablePager';
 import { toISODate } from '@/lib/dateField';
+import { useDebounced } from '@/hooks/useDebounced';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useEditableFields } from '@/hooks/useEditableFields';
@@ -334,6 +337,9 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
   const editableFields = useEditableFields(module);
   const canEdit = (f: string) => editableFields === null || editableFields.has(f);
   const [search, setSearch] = useState('');
+  // Client-side filter, but over up-to-thousands of rows with a follow-on
+  // sort — debounced so fast typing doesn't recompute per keystroke.
+  const debouncedSearch = useDebounced(search, 350);
   const [sortKey, setSortKey] = useState('');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const [page, setPage] = useState(1);
@@ -391,15 +397,15 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
   // Filter by search
   const filtered = useMemo(
     () =>
-      search.trim()
+      debouncedSearch.trim()
         ? allItems.filter((item) =>
             columns.some((col) => {
               const v = item[col.key];
-              return v && String(v).toLowerCase().includes(search.toLowerCase());
+              return v && String(v).toLowerCase().includes(debouncedSearch.toLowerCase());
             }),
           )
         : allItems,
-    [allItems, search, columns],
+    [allItems, debouncedSearch, columns],
   );
 
   // Client-side sort (numeric when both values parse as numbers, else locale string)
@@ -461,23 +467,24 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
   return (
     <>
       <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
-      {/* Search bar */}
-      <div className="flex items-center gap-2 border-b border-neutral-100 px-4 py-2">
-        <input
-          type="text"
-          aria-label="Search records"
-          placeholder="Search..."
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          className="flex-1 rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-xs outline-none focus:border-charcoal focus:ring-1 focus:ring-charcoal/20"
-        />
-        <span className="text-xs text-neutral-500 whitespace-nowrap">
-          {sorted.length}{search ? ` / ${allItems.length}` : ''} records
-          {saving && <span className="ml-2 text-amber-600">Saving…</span>}
-        </span>
-        {createFields && createFields.length > 0 && (
-          <Button variant="primary" onClick={() => setShowCreate(true)}>+ Create New</Button>
-        )}
+      {/* Search bar — shared toolbar anatomy (matches FleetListingTab) */}
+      <div className="border-b border-neutral-100 px-4 py-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <SearchInput
+            aria-label="Search records"
+            placeholder="Search..."
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            className="sm:max-w-xs sm:flex-1"
+          />
+          <span className="text-xs text-neutral-500 whitespace-nowrap sm:ml-auto">
+            {sorted.length}{debouncedSearch.trim() ? ` / ${allItems.length}` : ''} records
+            {saving && <span className="ml-2 text-amber-600">Saving…</span>}
+          </span>
+          {createFields && createFields.length > 0 && (
+            <Button variant="primary" size="sm" onClick={() => setShowCreate(true)}>+ Create New</Button>
+          )}
+        </div>
       </div>
 
       {/* Desktop table — gold list-page header band */}
@@ -497,7 +504,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
                     >
                       {col.label}
                       {col.editable && <span className="text-amber-500" title="Editable">*</span>}
-                      <span className={`text-[10px] leading-none ${active ? 'text-amber-600' : 'text-neutral-300'}`}>
+                      <span className={`text-3xs leading-none ${active ? 'text-amber-600' : 'text-neutral-300'}`}>
                         {active ? (sortDir === 'asc' ? '▲' : '▼') : '⇅'}
                       </span>
                     </button>
@@ -557,18 +564,13 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
         ))}
       </div>
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-2">
-          <p className="text-xs text-neutral-500">
-            {((safePage - 1) * PAGE_SIZE) + 1}–{Math.min(safePage * PAGE_SIZE, sorted.length)} of {sorted.length.toLocaleString()}
-          </p>
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setPage(() => Math.max(1, safePage - 1))} disabled={safePage === 1} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Prev</button>
-            <span className="text-xs text-neutral-500">{safePage}/{totalPages}</span>
-            <button type="button" onClick={() => setPage(() => Math.min(totalPages, safePage + 1))} disabled={safePage >= totalPages} className="interactive rounded-lg border border-neutral-200 px-3 py-1 text-xs font-medium disabled:opacity-40 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal">Next</button>
-          </div>
-        </div>
-      )}
+      <TablePager
+        page={safePage}
+        pageCount={totalPages}
+        pageSize={PAGE_SIZE}
+        total={sorted.length}
+        onPage={setPage}
+      />
 
       {createFields && createFields.length > 0 && (
         <Dialog isOpen={showCreate} onClose={() => setShowCreate(false)} variant="modal" ariaLabel={createTitle ?? 'Create new'}>

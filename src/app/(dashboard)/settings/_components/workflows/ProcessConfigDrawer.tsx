@@ -234,7 +234,7 @@ function StepEditor({ processId, step, steps }: StepEditorProps) {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-[10px] font-semibold text-neutral-600">
+            <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-3xs font-semibold text-neutral-600">
               {step.sequence}
             </span>
             <span className="truncate text-sm font-semibold text-charcoal">{step.name}</span>

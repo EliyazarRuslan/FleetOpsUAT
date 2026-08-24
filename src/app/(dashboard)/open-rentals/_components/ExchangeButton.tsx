@@ -1,7 +1,8 @@
 'use client';
 
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
-import { useEffect, useState } from 'react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
@@ -102,19 +103,19 @@ function ExchangeDialog({
   const [reason, setReason] = useState('');
   const [notes, setNotes] = useState('');
   const [issueVoucher, setIssueVoucher] = useState(false);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  // Trap activates on `mounted` — the portal renders null until then. Escape
+  // is ignored while a submit is in flight.
+  useFocusTrap(mounted, overlayRef, {
+    onEscape: () => {
+      if (!submitting) onClose();
+    },
+  });
 
+  // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- SSR portal gate: first client render must match the server's null before the portal mounts
   useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- portal mount gate (SSR-safe), pattern shared with SendToRunnerModal
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- portal mount gate (SSR-safe), pattern shared with SendToRunnerModal
     setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; lazy init would mismatch hydration
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !submitting) onClose();
-    }
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-    };
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- mount-only by design: the Esc listener must register exactly once
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only effect; handlers read latest via closure recreation is unnecessary here
   }, []);
 
   const outgoingValid = outgoing.trim().length > 0;
@@ -181,9 +182,10 @@ function ExchangeDialog({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
+      ref={overlayRef}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       onClick={() => (submitting ? undefined : onClose())}
-      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- hand-rolled modal matching the app's Dialog.tsx primitive (see Dialog.tsx:207): already provides Escape, backdrop-click close, body scroll lock, and portal + z-[60] layering; native <dialog> showModal() elevates to the top layer and conflicts with the app's z-index overlay stack
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- hand-rolled modal matching the app's Dialog.tsx primitive (see Dialog.tsx): already provides Escape, backdrop-click close, body scroll lock, and portal + z-50 layering; native <dialog> showModal() elevates to the top layer and conflicts with the app's z-index overlay stack
       role="dialog"
       aria-modal="true"
       aria-labelledby="exchange-title"
@@ -235,7 +237,7 @@ function ExchangeDialog({
           </div>
 
           {outgoingValid && incomingValid && !differ && (
-            <p className="text-[11px] text-[var(--color-gb-alert)]">
+            <p className="text-2xs text-[var(--color-gb-alert)]">
               Outgoing and incoming vehicles must differ.
             </p>
           )}

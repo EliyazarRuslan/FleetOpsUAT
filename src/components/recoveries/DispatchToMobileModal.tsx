@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 
@@ -62,21 +63,19 @@ export default function DispatchToMobileModal({
   const [selected, setSelected] = useState<string>('');
   const [mounted, setMounted] = useState(false);
   const queryClient = useQueryClient();
-
-  const onEscape = useEffectEvent(() => {
-    if (!dispatchMutation.isPending) onClose();
+  const overlayRef = useRef<HTMLDivElement>(null);
+  // Trap activates on `mounted` — the portal renders null until then. Escape
+  // is ignored while a dispatch is in flight.
+  useFocusTrap(mounted, overlayRef, {
+    onEscape: () => {
+      if (!dispatchMutation.isPending) onClose();
+    },
   });
 
+  // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- SSR portal gate: first client render must match the server's null before the portal mounts
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- mounted IS read in render via `if (!mounted) return null`; SSR-safe portal gate
     setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; a lazy useState initializer would evaluate true on the client but false on the server and mismatch hydration
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onEscape();
-    }
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-    };
   }, []);
 
   const { data, isLoading, error: loadError } = useQuery({
@@ -130,6 +129,7 @@ export default function DispatchToMobileModal({
 
   const modal = (
     <div
+      ref={overlayRef}
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires toast.success/error (z-[70] portal) on dispatch that a top-layer native <dialog> shown via showModal() would occlude; keeps the z-index custom-overlay stacking per the documented Dialog primitive + AssignReplacementModal rationale
       role="dialog"

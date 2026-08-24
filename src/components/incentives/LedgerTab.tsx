@@ -262,7 +262,7 @@ export default function LedgerTab() {
         const stamp = effectiveStamp(r);
         return (
           <div className="text-xs text-neutral-600">
-            <span className="text-[10px] font-semibold uppercase tracking-section text-neutral-400">
+            <span className="text-3xs font-semibold uppercase tracking-section text-neutral-400">
               {stamp.label}
             </span>
             <div>{formatStamp(stamp.value)}</div>
@@ -287,7 +287,7 @@ export default function LedgerTab() {
           <p className="mt-0.5 text-xs text-neutral-500">
             {humanizeJobType(r.jobType)} · {roleLabel(r.role)}
           </p>
-          {r.jobId && <p className="mt-0.5 font-mono text-[11px] text-neutral-400">{r.jobId}</p>}
+          {r.jobId && <p className="mt-0.5 font-mono text-2xs text-neutral-400">{r.jobId}</p>}
         </div>
         <StatusBadge status={r.status} />
       </div>

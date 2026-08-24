@@ -21,7 +21,7 @@ export interface EditCellProps {
  *
  * Extracted from command-center/page.tsx (ISS-013). Preserves previous
  * behavior — the only changes are:
- *   - `text-[10px]/[11px]` → `text-xs` (token-aligned)
+ *   - `text-3xs/[11px]` → `text-xs` (token-aligned)
  *   - `.interactive` utility for consistent focus ring
  *   - `focus-visible:ring-2` on the active input
  */

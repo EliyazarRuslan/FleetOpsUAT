@@ -43,7 +43,7 @@ export default function MobileFilterChip({
       {count != null && (
         <span
           className={cn(
-            'rounded-full px-1.5 py-px text-[10px] font-semibold leading-none tabular-nums',
+            'rounded-full px-1.5 py-px text-3xs font-semibold leading-none tabular-nums',
             selected ? 'bg-white/70' : 'bg-neutral-100 text-neutral-500',
           )}
         >

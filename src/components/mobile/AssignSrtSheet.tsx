@@ -156,7 +156,7 @@ export default function AssignSrtSheet({
                   aria-checked={selected}
                   onClick={() => setSelectedId(srt.mobileUserId)}
                   className={cn(
-                    'interactive flex min-h-11 w-full items-center gap-3 rounded-xl border px-3 text-left',
+                    'interactive flex min-h-11 w-full items-center gap-3 rounded-lg border px-3 text-left',
                     selected
                       ? 'border-[var(--color-primary)] bg-[var(--color-primary-50)] text-neutral-900'
                       : 'border-neutral-200 bg-white text-neutral-700 hover:border-[var(--color-warm-border)] hover:bg-[var(--color-muted-bg)]',
@@ -178,7 +178,7 @@ export default function AssignSrtSheet({
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold">{srt.name}</span>
                     {srt.email && (
-                      <span className="block truncate text-[11px] text-neutral-400">
+                      <span className="block truncate text-2xs text-neutral-400">
                         {srt.email}
                       </span>
                     )}

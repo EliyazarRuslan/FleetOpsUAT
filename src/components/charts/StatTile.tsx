@@ -26,7 +26,7 @@ export default function StatTile({ label, value, sub, accent = 'charcoal', href 
   const inner = (
     <>
       <span className={`absolute inset-y-0 left-0 w-1 ${accentMap.bar}`} aria-hidden />
-      <p className="text-[11px] font-semibold uppercase tracking-label text-neutral-500">{label}</p>
+      <p className="text-2xs font-semibold uppercase tracking-label text-neutral-500">{label}</p>
       <p className={`mt-1 text-3xl font-bold leading-none ${accentMap.v} tabular-nums`}>{displayValue}</p>
       {sub && <p className="mt-1.5 text-xs text-neutral-500">{sub}</p>}
     </>

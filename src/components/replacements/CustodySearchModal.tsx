@@ -191,7 +191,7 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
                         {r.inAt ? (
                           <span className="text-neutral-600 tabular-nums">{fmtTime(r.inAt)}</span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-label text-amber-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-3xs font-bold uppercase tracking-label text-amber-700">
                             Out now
                           </span>
                         )}
@@ -201,7 +201,7 @@ export default function CustodySearchModal({ isOpen, onClose }: Props) {
                         {r.job ? (
                           <span className="leading-tight">
                             {r.job.detailId && (
-                              <span className="block font-mono text-[11px] font-semibold text-neutral-600">{r.job.detailId}</span>
+                              <span className="block font-mono text-2xs font-semibold text-neutral-600">{r.job.detailId}</span>
                             )}
                             <span className="block">
                               {[r.job.vehicleNumber, r.job.jobDate].filter(Boolean).join(' · ') || (r.job.detailId ? '' : '—')}

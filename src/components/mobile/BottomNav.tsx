@@ -134,7 +134,7 @@ export default function BottomNav() {
             className="animate-slide-up absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-[var(--color-warm-border)] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.12)]"
           >
             <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-neutral-300" />
-            <p className="px-5 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-neutral-400">
+            <p className="px-5 pt-3 pb-1 text-2xs font-semibold uppercase tracking-wide text-neutral-400">
               More
             </p>
             <ul className="pb-3">
@@ -176,7 +176,7 @@ export default function BottomNav() {
               href={item.href}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors',
+                'flex min-h-[56px] flex-col items-center justify-center gap-1 text-2xs font-medium transition-colors',
                 active
                   ? 'text-[var(--color-primary-dark)]'
                   : 'text-neutral-500 hover:text-neutral-700',
@@ -194,7 +194,7 @@ export default function BottomNav() {
           aria-expanded={isSheetVisible}
           aria-label="More destinations"
           className={cn(
-            'flex min-h-[56px] flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors',
+            'flex min-h-[56px] flex-col items-center justify-center gap-1 text-2xs font-medium transition-colors',
             isSheetVisible || moreActive
               ? 'text-[var(--color-primary-dark)]'
               : 'text-neutral-500 hover:text-neutral-700',

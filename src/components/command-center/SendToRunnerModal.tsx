@@ -1,7 +1,8 @@
 'use client';
 
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
-import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { toast } from '@/components/ui/Toast';
@@ -73,21 +74,19 @@ export default function SendToRunnerModal({
   const [error, setError] = useState<string>('');
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
   const [mounted, setMounted] = useState(false);
-
-  const onEscape = useEffectEvent(() => {
-    if (!submitting) onClose();
+  const overlayRef = useRef<HTMLDivElement>(null);
+  // Trap activates on `mounted` — the portal renders null until then. Escape
+  // is ignored while a send is in flight.
+  useFocusTrap(mounted, overlayRef, {
+    onEscape: () => {
+      if (!submitting) onClose();
+    },
   });
 
+  // react-doctor-disable-next-line react-doctor/rendering-hydration-no-flicker -- SSR portal gate: first client render must match the server's null before the portal mounts
   useEffect(() => {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
     setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; lazy init would mismatch hydration
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onEscape();
-    }
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-    };
   }, []);
 
   // Breakdown handoffs go to the SRT crew only; detailing keeps the full
@@ -194,12 +193,10 @@ export default function SendToRunnerModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
+      ref={overlayRef}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       onClick={() => (submitting ? undefined : onClose())}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && !submitting) onClose();
-      }}
-      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires success/error toasts on send that a top-layer native <dialog> would occlude; keeps the z-[60] custom-overlay stacking and animate-fade-in/scale-in entry used elsewhere; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
+      // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- fires success/error toasts on send that a top-layer native <dialog> would occlude; keeps the z-50 custom-overlay stacking and animate-fade-in/scale-in entry used elsewhere; matches the suppressed Dialog primitive's top-layer vs z-index layering rationale
       role="dialog"
       aria-modal="true"
       aria-labelledby="send-runner-title"

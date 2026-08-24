@@ -468,8 +468,8 @@ export default function SlotTablePanel({
                                 )}
                                 {(j.carriedCount ?? 0) > 0 && (
                                   <span
-                                    className={`mt-0.5 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-label ${
-                                      (j.carriedCount ?? 0) >= 2 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
+                                    className={`mt-0.5 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-3xs font-bold uppercase tracking-label ${
+                                      (j.carriedCount ?? 0) >= 2 ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)]' : 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]'
                                     }`}
                                     title={`Not taken since ${j.carriedFromDate ?? 'its original day'} — carried forward ${j.carriedCount} time${(j.carriedCount ?? 0) > 1 ? 's' : ''}`}
                                   >
@@ -530,11 +530,11 @@ export default function SlotTablePanel({
                                         <>
                                           {/* Dispatch state dot: pulsing gold = in progress; green = visit done. */}
                                           <span
-                                            className={`size-1.5 shrink-0 rounded-full ${p.completed ? 'bg-emerald-500' : 'animate-pulse bg-[var(--color-primary)]'}`}
+                                            className={`size-1.5 shrink-0 rounded-full ${p.completed ? 'bg-[var(--color-success)]' : 'animate-pulse bg-[var(--color-primary)]'}`}
                                             title={p.completed ? 'Completed by the assigned CCR' : `Assigned to ${p.ccr.trim()} — in progress`}
                                             aria-label={p.completed ? 'Completed by the assigned CCR' : `Assigned to ${p.ccr.trim()} — in progress`}
                                           />
-                                          <span className="truncate text-[10px] font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
+                                          <span className="truncate text-3xs font-extrabold uppercase tracking-label text-charcoal">{p.ccr.trim()}</span>
                                         </>
                                       ) : (
                                         <span className="text-neutral-300">—</span>
@@ -709,7 +709,7 @@ export default function SlotTablePanel({
                       <td className="hidden px-3 py-2 xl:table-cell">—</td>
                       <td className="hidden px-3 py-2 xl:table-cell">—</td>
                       <td colSpan={2} className="px-3 py-2">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-label text-amber-700">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--status-warning-bg)] px-2 py-0.5 text-3xs font-bold uppercase tracking-label text-[var(--status-warning-fg)]">
                           Carried forward → {g.movedToDate ?? '—'}
                         </span>
                       </td>

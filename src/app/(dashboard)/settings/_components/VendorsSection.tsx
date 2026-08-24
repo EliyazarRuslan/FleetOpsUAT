@@ -171,10 +171,11 @@ export default function VendorsSection() {
         <ErrorBanner message={(error as Error)?.message ?? 'Failed to load vendors'} onRetry={refetch} />
       ) : (
         <div className="card overflow-hidden p-0">
-          <div className="overflow-x-auto">
+          {/* crm-list-table paints the gold list-page thead band (globals.css) */}
+          <div className="crm-list-table overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50/60">
+                <tr className="border-b border-neutral-200">
                   <th className="label-th px-4 py-2.5 text-left">Name</th>
                   <th className="label-th px-4 py-2.5 text-left">Contact</th>
                   <th className="label-th px-4 py-2.5 text-left">Phone</th>

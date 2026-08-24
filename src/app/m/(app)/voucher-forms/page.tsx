@@ -127,7 +127,7 @@ export default function VoucherFormsPage() {
 
         <section>
           <div className="mb-3 flex items-center gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
+            <span className="text-3xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
               Recent vouchers
             </span>
             <span className="h-px flex-1 bg-[var(--color-warm-border)]" aria-hidden />

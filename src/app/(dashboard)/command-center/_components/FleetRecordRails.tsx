@@ -43,7 +43,7 @@ function fmtMaybeDate(v: string | null): string {
 function InfoRow({ label, value, wrap = false }: { label: string; value: string; wrap?: boolean }) {
   return (
     <div>
-      <p className="text-[10px] font-semibold uppercase tracking-label text-neutral-400">{label}</p>
+      <p className="text-3xs font-semibold uppercase tracking-label text-neutral-400">{label}</p>
       <p className={`mt-0.5 text-xs font-semibold text-charcoal${wrap ? ' whitespace-pre-wrap break-words' : ''}`}>{value}</p>
     </div>
   );

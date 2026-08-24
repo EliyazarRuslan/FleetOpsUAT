@@ -132,7 +132,7 @@ export default function PhotoUploader({
           {label}
           {required && <span className="ml-1 text-[var(--color-gb-alert)]">*</span>}
         </span>
-        {hint && <span className="text-[11px] text-neutral-400">{hint}</span>}
+        {hint && <span className="text-2xs text-neutral-400">{hint}</span>}
       </div>
 
       {value ? (
@@ -143,7 +143,7 @@ export default function PhotoUploader({
             alt={`${kind} preview`}
             className="max-h-56 w-full rounded-xl border border-neutral-200 object-contain"
           />
-          <div className="flex items-center justify-between text-[11px] text-neutral-500">
+          <div className="flex items-center justify-between text-2xs text-neutral-500">
             <span>
               {value.mimeType} · {Math.round((value.sizeBytes ?? 0) / 1024)} KB
             </span>
@@ -176,7 +176,7 @@ export default function PhotoUploader({
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0zM18.75 10.5h.008v.008h-.008V10.5z" />
               </svg>
               <span className="font-medium">Take or choose a photo</span>
-              <span className="text-[11px] uppercase tracking-section text-neutral-400">Opens camera on mobile</span>
+              <span className="text-2xs uppercase tracking-section text-neutral-400">Opens camera on mobile</span>
             </>
           )}
         </label>

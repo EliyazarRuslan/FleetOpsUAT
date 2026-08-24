@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 
 interface HistoryEvent {
   at: string;
@@ -30,6 +31,7 @@ const PAGE_SIZE = 10;
 export default function JobHistoryModal({ jobId, vehicleNumber, onClose }: { jobId: string; vehicleNumber?: string | null; onClose: () => void }) {
   const backdropRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(0);
+  useFocusTrap(true, backdropRef, { onEscape: onClose });
 
   const { data, isLoading } = useQuery<{ success: boolean; data: HistoryEvent[] }>({
     queryKey: ['job-history', jobId],
@@ -50,9 +52,8 @@ export default function JobHistoryModal({ jobId, vehicleNumber, onClose }: { job
   return (
     <div
       ref={backdropRef}
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in backdrop-blur-sm"
       onClick={(e) => { if (e.target === backdropRef.current) onClose(); }}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
       // react-doctor-disable-next-line react-doctor/prefer-html-dialog -- mirrors the job modals' custom overlay (backdrop-click close + tuned scroll container); matches CreateJobModal's suppressed overlay rationale
       role="dialog"
       aria-modal="true"
@@ -89,7 +90,7 @@ export default function JobHistoryModal({ jobId, vehicleNumber, onClose }: { job
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-charcoal">{e.label}</p>
                   {e.detail && <p className="mt-0.5 text-xs text-neutral-600">{e.detail}</p>}
-                  <p className="mt-0.5 text-[11px] text-neutral-400">
+                  <p className="mt-0.5 text-2xs text-neutral-400">
                     {new Date(e.at).toLocaleString('en-SG', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' })}
                     {e.actor ? ` · ${e.actor}` : ''}
                   </p>
@@ -100,12 +101,12 @@ export default function JobHistoryModal({ jobId, vehicleNumber, onClose }: { job
         </div>
         {events.length > PAGE_SIZE && (
           <div className="flex items-center justify-between gap-3 border-t border-neutral-100 px-5 py-2.5">
-            <p className="text-[11px] text-neutral-400">
+            <p className="text-2xs text-neutral-400">
               {start + 1}–{start + visible.length} of {events.length} · newest first
             </p>
             <div className="flex items-center gap-1">
               <PagerButton label="Newer" disabled={current === 0} onClick={() => setPage(current - 1)} />
-              <span className="px-1 text-[11px] font-semibold tabular-nums text-neutral-500">
+              <span className="px-1 text-2xs font-semibold tabular-nums text-neutral-500">
                 {current + 1}/{pageCount}
               </span>
               <PagerButton label="Older" disabled={current >= pageCount - 1} onClick={() => setPage(current + 1)} />
@@ -123,7 +124,7 @@ function PagerButton({ label, disabled, onClick }: { label: string; disabled: bo
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="interactive rounded-md border border-neutral-200 px-2 py-1 text-[11px] font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-neutral-200 disabled:hover:text-neutral-600"
+      className="interactive rounded-md border border-neutral-200 px-2 py-1 text-2xs font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-neutral-200 disabled:hover:text-neutral-600"
     >
       {label}
     </button>

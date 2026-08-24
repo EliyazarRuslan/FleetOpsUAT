@@ -8,6 +8,7 @@ import AssignmentCard from '@/components/mobile/AssignmentCard';
 import CompletedFilterBar from '@/components/mobile/CompletedFilterBar';
 import MyStatsBar from '@/components/mobile/MyStatsBar';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
+import RefreshIcon from '@/components/mobile/RefreshIcon';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
@@ -139,7 +140,7 @@ export default function AssignmentsPage() {
         <div
           role="tablist"
           aria-label="Assignment status"
-          className="flex rounded-xl border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-1"
+          className="flex rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-1"
         >
           {TABS.map(({ value, label }) => {
             const active = tab === value;
@@ -231,7 +232,7 @@ export default function AssignmentsPage() {
                     <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-neutral-500">
                       {dayLabel(g.day)}
                     </h2>
-                    <span className="rounded-full bg-[var(--color-warm-border)]/60 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-neutral-600">
+                    <span className="rounded-full bg-[var(--color-warm-border)]/60 px-2 py-0.5 text-2xs font-semibold tabular-nums text-neutral-600">
                       {g.cards.length}
                     </span>
                   </div>
@@ -282,25 +283,6 @@ function firstNameOf(fullName: string, email: string): string {
 }
 
 // ── Icon helpers ──────────────────────────────────────────────────────────────
-
-function RefreshIcon({ spinning }: { spinning: boolean }) {
-  return (
-    <svg
-      className={`size-5 ${spinning ? 'animate-spin' : ''}`}
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      aria-hidden
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-      />
-    </svg>
-  );
-}
 
 function LogoutIcon() {
   return (

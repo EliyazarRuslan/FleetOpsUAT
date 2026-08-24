@@ -83,7 +83,7 @@ export default function JobJourneyTimeline({ jobId }: { jobId: string }) {
               aria-hidden
             />
             <p className="text-xs font-semibold leading-snug text-charcoal">{e.label}</p>
-            <p className="text-[11px] text-neutral-400">
+            <p className="text-2xs text-neutral-400">
               {fmtAt(e.at)}
               {e.detail ? ` · ${e.detail}` : ''}
             </p>
@@ -93,7 +93,7 @@ export default function JobJourneyTimeline({ jobId }: { jobId: string }) {
 
       {pageCount > 1 && (
         <div className="mt-3 flex items-center justify-between gap-3 border-t border-neutral-100 pt-2">
-          <p className="text-[11px] text-neutral-400">
+          <p className="text-2xs text-neutral-400">
             {start + 1}–{start + visible.length} of {events.length} · newest first
           </p>
           <div className="flex items-center gap-1">
@@ -102,7 +102,7 @@ export default function JobJourneyTimeline({ jobId }: { jobId: string }) {
               disabled={current === 0}
               onClick={() => setPage(current - 1)}
             />
-            <span className="px-1 text-[11px] font-semibold tabular-nums text-neutral-500">
+            <span className="px-1 text-2xs font-semibold tabular-nums text-neutral-500">
               {current + 1}/{pageCount}
             </span>
             <PagerButton
@@ -123,7 +123,7 @@ function PagerButton({ label, disabled, onClick }: { label: string; disabled: bo
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="interactive rounded-md border border-neutral-200 px-2 py-1 text-[11px] font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-neutral-200 disabled:hover:text-neutral-600"
+      className="interactive rounded-md border border-neutral-200 px-2 py-1 text-2xs font-medium text-neutral-600 hover:border-[var(--color-primary)] hover:text-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-neutral-200 disabled:hover:text-neutral-600"
     >
       {label}
     </button>

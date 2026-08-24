@@ -92,7 +92,7 @@ export default function RecoveryRow({ recovery, onClick, onAccept, accepting, cl
             )}
           </div>
           {recovery.detailId && (
-            <p className="truncate font-mono text-[11px] tracking-[0.04em] text-neutral-400">
+            <p className="truncate font-mono text-2xs tracking-[0.04em] text-neutral-400">
               {recovery.detailId}
             </p>
           )}
@@ -117,7 +117,7 @@ export default function RecoveryRow({ recovery, onClick, onAccept, accepting, cl
       )}
 
       {/* Footer: location + time */}
-      <div className="flex items-center gap-3 text-[11px] font-mono text-neutral-400">
+      <div className="flex items-center gap-3 text-2xs font-mono text-neutral-400">
         {recovery.towRequired && (
           <span className="shrink-0 rounded bg-charcoal px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-white">
             TOW
@@ -155,7 +155,7 @@ export default function RecoveryRow({ recovery, onClick, onAccept, accepting, cl
           >
             <span
               className={cn(
-                'text-[10px] font-bold tracking-wide uppercase',
+                'text-3xs font-bold tracking-wide uppercase',
                 issued ? 'text-sky-800' : 'text-amber-800',
               )}
             >
@@ -166,13 +166,13 @@ export default function RecoveryRow({ recovery, onClick, onAccept, accepting, cl
                   : 'Pended'}
             </span>
             {issued ? (
-              <p className="mt-0.5 text-[11px] text-sky-700">
+              <p className="mt-0.5 text-2xs text-sky-700">
                 {recovery.replacementVehicle}
                 {recovery.holdReason ? ` — ${recovery.holdReason}` : ''}
               </p>
             ) : (
               recovery.holdReason && (
-                <p className="mt-0.5 line-clamp-2 text-[11px] text-amber-700">{recovery.holdReason}</p>
+                <p className="mt-0.5 line-clamp-2 text-2xs text-amber-700">{recovery.holdReason}</p>
               )
             )}
           </div>
@@ -183,7 +183,7 @@ export default function RecoveryRow({ recovery, onClick, onAccept, accepting, cl
       <div className="-mx-4 -mb-4 mt-1 flex items-center gap-2 border-t border-[var(--color-warm-border)] px-4 py-2">
         {unclaimed ? (
           <>
-            <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-amber-700 uppercase">
+            <span className="flex items-center gap-1.5 text-2xs font-semibold tracking-wide text-amber-700 uppercase">
               <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-amber-500" />
               Open pool
             </span>
@@ -203,13 +203,13 @@ export default function RecoveryRow({ recovery, onClick, onAccept, accepting, cl
           </>
         ) : recovery.mine ? (
           <>
-            <span className="rounded bg-[var(--color-primary)]/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[var(--color-primary-dark,#b47500)] uppercase">
+            <span className="rounded bg-[var(--color-primary)]/15 px-1.5 py-0.5 text-3xs font-bold tracking-wide text-[var(--color-primary-dark,#b47500)] uppercase">
               Mine
             </span>
             <RecoveryStepper current={recovery.recoveryStatus ?? 'DISPATCHED'} />
           </>
         ) : (
-          <span className="truncate text-[11px] text-neutral-500">
+          <span className="truncate text-2xs text-neutral-500">
             Taken by <span className="font-semibold text-neutral-700">{recovery.assigneeName}</span>
           </span>
         )}
@@ -244,7 +244,7 @@ function RecoveryStepper({ current }: { current: string }) {
           />
         </span>
       ))}
-      <span className="ml-1 text-[10px] font-semibold text-neutral-500">{labels[steps[idx]]}</span>
+      <span className="ml-1 text-3xs font-semibold text-neutral-500">{labels[steps[idx]]}</span>
     </span>
   );
 }
@@ -281,7 +281,7 @@ function UrgencyChip({ recovery, tone }: { recovery: RecoveryDto; tone: UrgencyT
   return (
     <span
       className={cn(
-        'rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
+        'rounded-full px-2 py-0.5 text-3xs font-semibold uppercase tracking-wide',
         URGENCY_TONE_CLASSES[tone],
       )}
     >

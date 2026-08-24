@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import StatusBadge from '@/components/ui/StatusBadge';
+import Spinner from '@/components/ui/spinner';
 import { formatCurrency, formatDate } from '@/lib/utils';
 
 interface WorkshopHistoryRow {
@@ -51,7 +52,7 @@ export default function WorkshopHistoryPanel({ vehicleNumber }: { vehicleNumber:
       </div>
 
       {isLoading ? (
-        <p className="text-xs text-neutral-400">Loading…</p>
+        <div className="flex justify-center py-4"><Spinner size="sm" /></div>
       ) : isError ? (
         <p className="text-xs text-red-600">Failed to load history</p>
       ) : rows.length === 0 ? (

@@ -24,7 +24,7 @@ function fmtAsOf(iso: string): string {
 function Panel({ eyebrow, title, sub, children }: { eyebrow: string; title: string; sub?: string; children: React.ReactNode }) {
   return (
     <section className="card p-5">
-      <p className="font-display text-[11px] font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">{eyebrow}</p>
+      <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">{eyebrow}</p>
       <h2 className="font-display mt-0.5 text-base font-semibold text-charcoal">{title}</h2>
       {sub && <p className="mt-0.5 text-xs text-neutral-500">{sub}</p>}
       <div className="mt-4">{children}</div>
@@ -219,7 +219,7 @@ export default function UtilizationDashboard() {
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-neutral-200 text-left text-[11px] uppercase tracking-label text-neutral-500">
+                <tr className="border-b border-neutral-200 text-left text-2xs uppercase tracking-label text-neutral-500">
                   <th className="py-2 pr-3">Subgroup</th>
                   <th className="py-2 pr-3 text-right">Fleet</th>
                   <th className="py-2 pr-3 text-right">MX Hired</th>
@@ -295,7 +295,7 @@ export default function UtilizationDashboard() {
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-neutral-200 text-left text-[11px] uppercase tracking-label text-neutral-500">
+                <tr className="border-b border-neutral-200 text-left text-2xs uppercase tracking-label text-neutral-500">
                   <th className="py-2 pr-3">Vehicle</th>
                   <th className="py-2 pr-3">Category</th>
                   <th className="py-2 pr-3">Subgroup</th>

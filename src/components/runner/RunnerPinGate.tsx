@@ -191,7 +191,7 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
     return (
       <div className="flex min-h-[100dvh] items-center justify-center px-5 py-10 sm:px-8">
         <div className="text-center">
-          <p className="font-display text-[11px] font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
+          <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
             Goldbell · Fleet Ops
           </p>
           <p className="mt-3 text-sm text-neutral-500" role="status">
@@ -205,7 +205,7 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
   return (
     <div className="flex min-h-[100dvh] flex-col px-5 py-10 sm:px-8">
       <header className="mb-10 sm:mb-14">
-        <p className="font-display text-[11px] font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
+        <p className="font-display text-2xs font-bold uppercase tracking-eyebrow text-[var(--color-primary-dark)]">
           Goldbell · Fleet Ops
         </p>
         <h1 className="font-display mt-2 text-3xl font-semibold tracking-tight text-[var(--color-neutral-800)] sm:text-4xl">
@@ -276,7 +276,7 @@ export default function RunnerPinGate({ token, onVerified }: RunnerPinGateProps)
           {submitting ? 'Verifying…' : 'Unlock Task'}
         </Button>
 
-        <p className="mt-2 text-center text-[11px] uppercase tracking-section text-neutral-400">
+        <p className="mt-2 text-center text-2xs uppercase tracking-section text-neutral-400">
           Secure link · Single use
         </p>
       </form>

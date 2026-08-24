@@ -112,7 +112,7 @@ export default function AccessControlSection() {
             </button>
           )}
           <span className="ml-auto flex items-center gap-2">
-            {isSaving && <span className="text-[11px] font-medium text-neutral-400">Saving…</span>}
+            {isSaving && <span className="text-2xs font-medium text-neutral-400">Saving…</span>}
             <StatusBadge tone={mode === 'v2' ? 'success' : 'warning'} size="sm">
               {mode === 'v2'
                 ? 'Enforced (deny-by-default)'
@@ -164,7 +164,7 @@ export default function AccessControlSection() {
                 <section key={group} className="space-y-2">
                   <div className="flex items-center gap-3">
                     <p className="label-eyebrow text-[var(--color-primary-dark)]">{GROUP_LABEL[group]}</p>
-                    <span className="text-[11px] text-neutral-400">{groupMatches.length}</span>
+                    <span className="text-2xs text-neutral-400">{groupMatches.length}</span>
                     <span className="h-px flex-1 bg-[var(--color-warm-border)]" aria-hidden />
                   </div>
                   {groupMatches.map((match) => (
