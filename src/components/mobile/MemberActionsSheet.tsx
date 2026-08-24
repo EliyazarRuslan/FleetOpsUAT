@@ -37,6 +37,7 @@ export default function MemberActionsSheet({
   const [reason, setReason] = useState('');
   const [serverError, setServerError] = useState<string | null>(null);
 
+  // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- parent owns the cache: onReturned invalidates ['mobile-recoveries'] + ['mobile-assignments'] on the Recoveries page
   const { mutate: returnJob, isPending } = useMutation({
     mutationFn: (payload: { mobileUserId: string; reason: string }) =>
       mobileApi.post(`/api/mobile/recoveries/${recovery?.id}/assign`, payload),

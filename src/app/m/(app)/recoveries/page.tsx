@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import RecoveryRow, { type RecoveryListItem } from '@/components/mobile/RecoveryRow';
 import AssignSrtSheet from '@/components/mobile/AssignSrtSheet';
@@ -177,115 +177,24 @@ export default function RecoveriesPage() {
         </div>
       )}
 
-      {/* Week-lead banner — the nominee sees their assign powers spelled out */}
-      {isLead && (
-        <div className="mx-4 mt-3 flex items-center gap-2 rounded-xl border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-3 py-2">
-          <span aria-hidden className="text-sm">👑</span>
-          <p className="text-xs font-semibold text-[var(--color-primary-dark,#b47500)]">
-            You are No. 1 SRT this week — tap a breakdown job to assign, pend or cancel it.
-          </p>
-        </div>
-      )}
+      <RecoveriesToolbar
+        isLead={isLead}
+        activeCount={activeQuery.data?.length}
+        completedCount={completedQuery.data?.length}
+        pending={pending}
+        tab={tab}
+        onTab={setTab}
+        onReport={() => router.push('/m/recoveries/new')}
+      />
 
-      {/* Stats strip — same recipe as the Jobs screen */}
-      <div className="flex gap-2 px-4 pt-3">
-        <Stat label="Active" value={fmtCount(activeQuery.data?.length)} tone="text-[var(--color-primary-dark)]" />
-        <Stat label="Completed" value={fmtCount(completedQuery.data?.length)} tone="text-emerald-600" />
-        <Stat label="Queued" value={String(pending)} tone={pending > 0 ? 'text-amber-600' : 'text-neutral-500'} />
-      </div>
-
-      {/* Segmented control */}
-      <div className="px-4 pt-3">
-        <div role="tablist" aria-label="Recovery tabs" className="flex rounded-xl border border-[var(--color-warm-border)] bg-white p-1">
-          {TABS.map(({ value, label }) => (
-            <button
-              key={value}
-              role="tab"
-              type="button"
-              aria-selected={tab === value}
-              onClick={() => setTab(value)}
-              className={`interactive min-h-[44px] flex-1 rounded-lg text-sm font-semibold transition-colors ${
-                tab === value
-                  ? 'bg-[var(--color-primary-50,#fdf3e0)] text-[var(--color-primary-dark)] shadow-sm'
-                  : 'text-neutral-500'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Report Recovery / Breakdown CTA */}
-      <div className="px-4 pt-3 pb-1">
-        <Button
-          size="lg"
-          className="w-full font-semibold"
-          onClick={() => router.push('/m/recoveries/new')}
-          icon={
-            <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-          }
-        >
-          Report Recovery / Breakdown
-        </Button>
-      </div>
-
-      {/* Body */}
-      <div className="flex flex-1 flex-col overflow-y-auto">
-        {current.isLoading ? (
-          <div className="flex flex-1 items-center justify-center py-20">
-            <Spinner size="lg" />
-          </div>
-        ) : current.isError ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-            <EmptyState
-              tone="error"
-              title="Could not load recoveries"
-              description={current.error.message}
-              action={
-                <Button variant="command" size="sm" onClick={() => void current.refetch()}>
-                  Try again
-                </Button>
-              }
-            />
-          </div>
-        ) : displayed.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-            <EmptyState
-              title={tab === 'completed' ? 'No completed recoveries' : 'No open recoveries'}
-              description={
-                tab === 'completed'
-                  ? 'Recoveries you finished (at workshop or resolved) from the last 60 days appear here.'
-                  : 'No open recoveries right now. Tap refresh to check again.'
-              }
-              action={
-                <Button variant="command" size="sm" onClick={() => void current.refetch()}>
-                  Refresh
-                </Button>
-              }
-            />
-          </div>
-        ) : (
-          <ul className="flex flex-col gap-3 px-4 py-3">
-            {displayed.map((r) => (
-              <li key={r.id}>
-                <RecoveryRow
-                  recovery={r}
-                  onClick={() => openRecovery(r)}
-                  onAccept={
-                    tab === 'active' && !r.mine && !r.assigneeName
-                      ? () => acceptMutation.mutate(r.id)
-                      : undefined
-                  }
-                  accepting={acceptingId === r.id}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <RecoveryListSection
+        current={current}
+        displayed={displayed}
+        tab={tab}
+        acceptingId={acceptingId}
+        onOpen={openRecovery}
+        onAccept={(id) => acceptMutation.mutate(id)}
+      />
 
       {/* No. 1 SRT decision sheet — assign / proceed / pend / cancel */}
       <LeadActionsSheet
@@ -354,6 +263,155 @@ export default function RecoveriesPage() {
           void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] });
         }}
       />
+    </div>
+  );
+}
+
+function RecoveriesToolbar({
+  isLead,
+  activeCount,
+  completedCount,
+  pending,
+  tab,
+  onTab,
+  onReport,
+}: {
+  isLead: boolean;
+  activeCount: number | undefined;
+  completedCount: number | undefined;
+  pending: number;
+  tab: RecoveryTab;
+  onTab: (tab: RecoveryTab) => void;
+  onReport: () => void;
+}) {
+  return (
+    <>
+      {/* Week-lead banner — the nominee sees their assign powers spelled out */}
+      {isLead && (
+        <div className="mx-4 mt-3 flex items-center gap-2 rounded-xl border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-3 py-2">
+          <span aria-hidden className="text-sm">👑</span>
+          <p className="text-xs font-semibold text-[var(--color-primary-dark,#b47500)]">
+            You are No. 1 SRT this week — tap a breakdown job to assign, pend or cancel it.
+          </p>
+        </div>
+      )}
+
+      {/* Stats strip — same recipe as the Jobs screen */}
+      <div className="flex gap-2 px-4 pt-3">
+        <Stat label="Active" value={fmtCount(activeCount)} tone="text-[var(--color-primary-dark)]" />
+        <Stat label="Completed" value={fmtCount(completedCount)} tone="text-emerald-600" />
+        <Stat label="Queued" value={String(pending)} tone={pending > 0 ? 'text-amber-600' : 'text-neutral-500'} />
+      </div>
+
+      {/* Segmented control */}
+      <div className="px-4 pt-3">
+        <div role="tablist" aria-label="Recovery tabs" className="flex rounded-xl border border-[var(--color-warm-border)] bg-white p-1">
+          {TABS.map(({ value, label }) => (
+            <button
+              key={value}
+              role="tab"
+              type="button"
+              aria-selected={tab === value}
+              onClick={() => onTab(value)}
+              className={`interactive min-h-[44px] flex-1 rounded-lg text-sm font-semibold transition-colors ${
+                tab === value
+                  ? 'bg-[var(--color-primary-50,#fdf3e0)] text-[var(--color-primary-dark)] shadow-sm'
+                  : 'text-neutral-500'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Report Recovery / Breakdown CTA */}
+      <div className="px-4 pt-3 pb-1">
+        <Button
+          size="lg"
+          className="w-full font-semibold"
+          onClick={onReport}
+          icon={
+            <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+          }
+        >
+          Report Recovery / Breakdown
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function RecoveryListSection({
+  current,
+  displayed,
+  tab,
+  acceptingId,
+  onOpen,
+  onAccept,
+}: {
+  current: UseQueryResult<RecoveryListItem[], Error>;
+  displayed: RecoveryListItem[];
+  tab: RecoveryTab;
+  acceptingId: string | null;
+  onOpen: (r: RecoveryListItem) => void;
+  onAccept: (id: string) => void;
+}) {
+  return (
+    <div className="flex flex-1 flex-col overflow-y-auto">
+      {current.isLoading ? (
+        <div className="flex flex-1 items-center justify-center py-20">
+          <Spinner size="lg" />
+        </div>
+      ) : current.isError ? (
+        <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
+          <EmptyState
+            tone="error"
+            title="Could not load recoveries"
+            description={current.error.message}
+            action={
+              <Button variant="command" size="sm" onClick={() => void current.refetch()}>
+                Try again
+              </Button>
+            }
+          />
+        </div>
+      ) : displayed.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
+          <EmptyState
+            title={tab === 'completed' ? 'No completed recoveries' : 'No open recoveries'}
+            description={
+              tab === 'completed'
+                ? 'Recoveries you finished (at workshop or resolved) from the last 60 days appear here.'
+                : 'No open recoveries right now. Tap refresh to check again.'
+            }
+            action={
+              <Button variant="command" size="sm" onClick={() => void current.refetch()}>
+                Refresh
+              </Button>
+            }
+          />
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-3 px-4 py-3">
+          {displayed.map((r) => (
+            <li key={r.id}>
+              <RecoveryRow
+                recovery={r}
+                onClick={() => onOpen(r)}
+                onAccept={
+                  tab === 'active' && !r.mine && !r.assigneeName
+                    ? () => onAccept(r.id)
+                    : undefined
+                }
+                accepting={acceptingId === r.id}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
