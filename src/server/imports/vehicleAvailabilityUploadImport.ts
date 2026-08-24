@@ -67,6 +67,12 @@ interface TabSpec {
   plateIdx: number;
   skipRow?: (r: unknown[]) => boolean;
   fields: Record<string, { idx: number; coerce: Coerce }>;
+  /**
+   * Header-drift guard: expected substring (lowercased) at key column indices.
+   * The ops workbook once gained a "Parking" column mid-sheet and every field
+   * after it silently loaded one column off — fail loudly instead.
+   */
+  headerChecks: Record<number, string>;
 }
 
 const TABS: TabSpec[] = [
@@ -74,34 +80,38 @@ const TABS: TabSpec[] = [
     sheet: 'Available  ST  TD  Workshop',
     sourceTab: 'AVAILABLE',
     plateIdx: 2,
+    headerChecks: {
+      2: 'vehicle', 3: 'parking', 4: 'make', 10: 'contract end', 12: 'date out',
+      13: 'days out', 14: 'ready to return', 16: 'remarks', 26: 'customer',
+    },
     fields: {
       category: { idx: 0, coerce: clean },
       obu_unit: { idx: 1, coerce: clean },
-      make_model: { idx: 3, coerce: clean },
-      colour: { idx: 4, coerce: clean },
-      ord_date: { idx: 5, coerce: toDateText },
-      status: { idx: 6, coerce: clean },
-      age_years: { idx: 7, coerce: toAge },
-      mileage: { idx: 8, coerce: cleanNum },
-      contract_end_date: { idx: 9, coerce: toDateText },
-      vep_install: { idx: 10, coerce: toDateText },
-      date_out: { idx: 11, coerce: toDateText },
-      days_out: { idx: 12, coerce: cleanNum },
-      date_ready_to_return: { idx: 13, coerce: toDateText },
-      remarks: { idx: 15, coerce: clean },
-      cartrack: { idx: 16, coerce: clean },
-      car_park_location: { idx: 17, coerce: clean },
-      in_car_camera: { idx: 19, coerce: clean },
-      ownership: { idx: 20, coerce: clean },
-      location: { idx: 22, coerce: clean },
-      replacement_info: { idx: 23, coerce: clean },
-      le: { idx: 24, coerce: clean },
-      customer: { idx: 25, coerce: clean },
-      reservation_date: { idx: 26, coerce: toDateText },
-      test_drive_datetime: { idx: 27, coerce: toDateTimeText },
-      roll_out_date: { idx: 28, coerce: toDateText },
-      rental_period_st: { idx: 29, coerce: clean },
-      rental_period_lt: { idx: 30, coerce: clean },
+      make_model: { idx: 4, coerce: clean },
+      colour: { idx: 5, coerce: clean },
+      ord_date: { idx: 6, coerce: toDateText },
+      status: { idx: 7, coerce: clean },
+      age_years: { idx: 8, coerce: toAge },
+      mileage: { idx: 9, coerce: cleanNum },
+      contract_end_date: { idx: 10, coerce: toDateText },
+      vep_install: { idx: 11, coerce: toDateText },
+      date_out: { idx: 12, coerce: toDateText },
+      days_out: { idx: 13, coerce: cleanNum },
+      date_ready_to_return: { idx: 14, coerce: toDateText },
+      remarks: { idx: 16, coerce: clean },
+      cartrack: { idx: 17, coerce: clean },
+      car_park_location: { idx: 18, coerce: clean },
+      in_car_camera: { idx: 20, coerce: clean },
+      ownership: { idx: 21, coerce: clean },
+      location: { idx: 23, coerce: clean },
+      replacement_info: { idx: 24, coerce: clean },
+      le: { idx: 25, coerce: clean },
+      customer: { idx: 26, coerce: clean },
+      reservation_date: { idx: 27, coerce: toDateText },
+      test_drive_datetime: { idx: 28, coerce: toDateTimeText },
+      roll_out_date: { idx: 29, coerce: toDateText },
+      rental_period_st: { idx: 30, coerce: clean },
+      rental_period_lt: { idx: 31, coerce: clean },
     },
   },
   {
@@ -109,25 +119,30 @@ const TABS: TabSpec[] = [
     sourceTab: 'LOUST',
     plateIdx: 2,
     skipRow: (r) => /^\*/.test(clean(r[0]) ?? ''),
+    headerChecks: {
+      2: 'vehicle', 3: 'parking', 9: 'contract end', 10: 'date out',
+      11: 'days out', 12: 'ready to return', 14: 'remarks',
+    },
     fields: {
       category: { idx: 0, coerce: clean },
       obu_unit: { idx: 1, coerce: clean },
-      make_model: { idx: 3, coerce: clean },
-      colour: { idx: 4, coerce: clean },
-      ord_date: { idx: 5, coerce: toDateText },
-      status: { idx: 6, coerce: clean },
-      vep_install: { idx: 7, coerce: toDateText },
-      contract_end_date: { idx: 8, coerce: toDateText },
-      date_out: { idx: 9, coerce: toDateText },
-      days_out: { idx: 10, coerce: cleanNum },
-      date_ready_to_return: { idx: 11, coerce: toDateText },
-      remarks: { idx: 13, coerce: clean },
+      make_model: { idx: 4, coerce: clean },
+      colour: { idx: 5, coerce: clean },
+      ord_date: { idx: 6, coerce: toDateText },
+      status: { idx: 7, coerce: clean },
+      vep_install: { idx: 8, coerce: toDateText },
+      contract_end_date: { idx: 9, coerce: toDateText },
+      date_out: { idx: 10, coerce: toDateText },
+      days_out: { idx: 11, coerce: cleanNum },
+      date_ready_to_return: { idx: 12, coerce: toDateText },
+      remarks: { idx: 14, coerce: clean },
     },
   },
   {
     sheet: 'Long Term ',
     sourceTab: 'LONG_TERM',
     plateIdx: 1,
+    headerChecks: { 1: 'vehicle', 2: 'make', 6: 'date out', 9: 'contract end' },
     fields: {
       obu_unit: { idx: 0, coerce: clean },
       make_model: { idx: 2, coerce: clean },
@@ -157,7 +172,7 @@ const DATA_COLS = Object.keys(COL_SIZE);
 interface ParsedRow { plate: string; values: Record<string, string | null> }
 interface ParsedTab { spec: TabSpec; rows: ParsedRow[]; skipped: number }
 
-function parseWorkbook(buffer: Buffer): ParsedTab[] {
+export function parseWorkbook(buffer: Buffer): ParsedTab[] {
   const wb = XLSX.read(buffer, { raw: true });
   return TABS.map((spec) => {
     const ws = wb.Sheets[spec.sheet];
@@ -167,6 +182,15 @@ function parseWorkbook(buffer: Buffer): ParsedTab[] {
       );
     }
     const raw: unknown[][] = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+    const header = raw[0] ?? [];
+    const drift = Object.entries(spec.headerChecks)
+      .filter(([idx, expected]) => !String(header[Number(idx)] ?? '').toLowerCase().includes(expected))
+      .map(([idx, expected]) => `col ${idx}: expected "${expected}", found "${String(header[Number(idx)] ?? '')}"`);
+    if (drift.length > 0) {
+      throw new Error(
+        `Sheet "${spec.sheet}" header layout changed — column mapping would be wrong. ${drift.join('; ')}`,
+      );
+    }
     const rows: ParsedRow[] = [];
     let skipped = 0;
     for (const r of raw.slice(1)) { // index 0 = header row
