@@ -1,4 +1,7 @@
-import React from 'react';
+'use client';
+
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 
 type ControlSize = 'sm' | 'md' | 'lg' | 'compact';
@@ -8,14 +11,20 @@ interface SelectOption {
   value: string;
 }
 
-interface SelectProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'children' | 'size'> {
+interface SelectProps {
   label?: string;
   options: SelectOption[];
   error?: string;
   placeholder?: string;
   required?: boolean;
   className?: string;
+  id?: string;
   selectSize?: ControlSize;
+  value?: string | number;
+  disabled?: boolean;
+  'aria-label'?: string;
+  /** Same shape callers already use: read `e.target.value`. */
+  onChange?: (e: React.ChangeEvent<HTMLSelectElement>) => void;
 }
 
 // Unified height scale — matches Button/Input/Textarea.
@@ -26,6 +35,14 @@ const sizeClasses: Record<ControlSize, string> = {
   lg: 'h-10 px-3.5 text-sm',
 };
 
+const MENU_MAX_HEIGHT = 288;
+
+/**
+ * Custom listbox select (native <select> popups cannot be styled).
+ * Keeps the old native API: controlled `value` + `onChange` where callers
+ * read `e.target.value`. Keyboard: arrows/Home/End navigate, Enter/Space
+ * select, Escape closes.
+ */
 export default function Select({
   label,
   options,
@@ -35,9 +52,113 @@ export default function Select({
   className,
   id,
   selectSize = 'md',
-  ...rest
+  value,
+  disabled,
+  onChange,
+  'aria-label': ariaLabel,
 }: SelectProps) {
   const selectId = id ?? (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
+  const strValue = value === undefined || value === null ? '' : String(value);
+  const selectedIdx = options.findIndex((o) => o.value === strValue);
+  const selectedLabel = selectedIdx >= 0 ? options[selectedIdx].label : '';
+
+  const [open, setOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; up: boolean } | null>(null);
+  const [mounted, setMounted] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLUListElement>(null);
+
+  // SSR-safe portal mount flag.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- portal mount flag set once on mount; SSR-safe gate before createPortal
+  useEffect(() => { setMounted(true); }, []); // react-doctor-disable-line react-doctor/rendering-hydration-no-flicker react-doctor/no-initialize-state -- SSR-safe portal gate: server renders null, `mounted` flips after hydration so the listbox portals client-side only
+
+  // Position the portaled menu under the trigger (flip above when cramped).
+  useLayoutEffect(() => {
+    if (!open || !triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const margin = 8;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const up = spaceBelow < Math.min(MENU_MAX_HEIGHT, options.length * 44 + 16) && rect.top > spaceBelow;
+    setPos({
+      top: up ? rect.top - 6 : rect.bottom + 6,
+      left: Math.max(margin, Math.min(rect.left, window.innerWidth - rect.width - margin)),
+      width: rect.width,
+      up,
+    });
+  }, [open, options.length]);
+
+  // Close on viewport changes to avoid stale positioning.
+  useEffect(() => {
+    if (!open) return;
+    function close() { setOpen(false); }
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
+
+  // Close on outside click.
+  useEffect(() => {
+    if (!open) return;
+    function onDoc(e: MouseEvent) {
+      if (!menuRef.current?.contains(e.target as Node) && !triggerRef.current?.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [open]);
+
+  // Keep the active row visible while navigating.
+  useEffect(() => {
+    if (!open) return;
+    menuRef.current?.children[activeIdx]?.scrollIntoView({ block: 'nearest' });
+  }, [open, activeIdx]);
+
+  function openMenu() {
+    setActiveIdx(selectedIdx >= 0 ? selectedIdx : 0);
+    setOpen(true);
+  }
+
+  function commit(idx: number) {
+    const opt = options[idx];
+    if (!opt) return;
+    onChange?.({ target: { value: opt.value } } as React.ChangeEvent<HTMLSelectElement>);
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
+
+  function handleKey(e: React.KeyboardEvent) {
+    if (!open) {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        openMenu();
+      }
+      return;
+    }
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      setOpen(false);
+      if (e.key === 'Escape') { e.preventDefault(); triggerRef.current?.focus(); }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx((i) => Math.min(i + 1, options.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((i) => Math.max(i - 1, 0));
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setActiveIdx(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setActiveIdx(options.length - 1);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      commit(activeIdx);
+    }
+  }
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
@@ -47,25 +168,96 @@ export default function Select({
           {required && <span className="ml-1 text-[var(--color-danger)]">*</span>}
         </label>
       )}
-      <select
+      <button
+        ref={triggerRef}
+        type="button"
         id={selectId}
-        required={required}
+        disabled={disabled}
+        onClick={() => (open ? setOpen(false) : openMenu())}
+        onKeyDown={handleKey}
+        role="combobox"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? `${selectId ?? 'select'}-listbox` : undefined}
+        aria-label={ariaLabel ?? label}
         className={cn(
-          'w-full rounded-lg border border-neutral-200 bg-white text-neutral-900',
-          'transition-colors appearance-none',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
+          'w-full rounded-lg border bg-white text-left transition-colors',
+          'inline-flex items-center justify-between gap-2',
+          'focus-visible:outline-none focus-visible:border-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]',
+          'disabled:cursor-not-allowed disabled:bg-[var(--color-muted-bg)] disabled:text-neutral-400',
+          open
+            ? 'border-[var(--color-primary)] ring-2 ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]'
+            : error
+              ? 'border-[color-mix(in_srgb,var(--color-danger)_55%,white)]'
+              : 'border-neutral-200 hover:border-[var(--color-warm-border)]',
           sizeClasses[selectSize],
-          error ? 'border-[color-mix(in_srgb,var(--color-danger)_55%,white)]' : '',
         )}
-        {...rest}
       >
-        {placeholder && (
-          <option value="" disabled>{placeholder}</option>
-        )}
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>{opt.label}</option>
-        ))}
-      </select>
+        <span className={cn('truncate', selectedLabel ? 'text-neutral-900' : 'text-neutral-400')}>
+          {selectedLabel || placeholder || 'Select…'}
+        </span>
+        <svg
+          className={cn('size-3.5 shrink-0 text-neutral-400 transition-transform', open && 'rotate-180')}
+          fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      {open && mounted && pos && createPortal(
+        // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern; full keyboard support on trigger + options
+        <ul
+          ref={menuRef}
+          id={`${selectId ?? 'select'}-listbox`}
+          role="listbox"
+          aria-label={ariaLabel ?? label ?? 'Options'}
+          tabIndex={-1}
+          onKeyDown={handleKey}
+          style={{
+            position: 'fixed',
+            left: pos.left,
+            width: pos.width,
+            maxHeight: MENU_MAX_HEIGHT,
+            ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }),
+          }}
+          className={cn(
+            'z-[80] overflow-y-auto rounded-lg bg-white p-1.5',
+            'shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)]',
+            'ring-1 ring-black/[0.04]',
+          )}
+        >
+          {options.map((opt, i) => {
+            const selected = opt.value === strValue;
+            const active = i === activeIdx;
+            return (
+              // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- option within the APG listbox above
+              <li
+                key={opt.value}
+                role="option"
+                aria-selected={selected}
+                onClick={() => commit(i)}
+                onMouseEnter={() => setActiveIdx(i)}
+                className={cn(
+                  'flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                  selected
+                    ? 'bg-[var(--color-primary-50)] font-semibold text-charcoal'
+                    : active
+                      ? 'bg-[var(--color-muted-bg)] text-neutral-800'
+                      : 'text-neutral-700',
+                )}
+              >
+                <span className="truncate">{opt.label}</span>
+                {selected && (
+                  <svg className="size-4 shrink-0 text-[var(--color-primary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                )}
+              </li>
+            );
+          })}
+        </ul>,
+        document.body,
+      )}
       {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
     </div>
   );

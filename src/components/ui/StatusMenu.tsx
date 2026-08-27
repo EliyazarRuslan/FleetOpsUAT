@@ -162,7 +162,7 @@ export default function StatusMenu({
           tabIndex={-1}
           onKeyDown={handleKey}
           style={{ position: 'fixed', top: pos.top, left: pos.left, width: pos.width }}
-          className="z-[80] rounded-xl border border-neutral-200 bg-white py-1 shadow-lg"
+          className="z-[80] rounded-lg bg-white p-1.5 shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)] ring-1 ring-black/[0.04]"
         >
           {options.map((opt, i) => {
             const selected = opt.value === value;
@@ -188,18 +188,20 @@ export default function StatusMenu({
                 }}
                 onMouseEnter={() => setActiveIdx(i)}
                 className={cn(
-                  'cursor-pointer px-3 py-2 text-sm flex items-center gap-2',
-                  active && !selected && 'bg-neutral-50',
-                  selected && 'bg-neutral-100 font-medium text-charcoal',
-                  !active && !selected && 'text-neutral-600',
+                  'flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                  selected
+                    ? 'bg-[var(--color-primary-50)] font-semibold text-charcoal'
+                    : active
+                      ? 'bg-[var(--color-muted-bg)] text-neutral-800'
+                      : 'text-neutral-600',
                 )}
               >
+                <span className="truncate">{opt.label}</span>
                 {selected && (
-                  <svg className="size-3.5 shrink-0 text-charcoal" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                  <svg className="size-4 shrink-0 text-[var(--color-primary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                   </svg>
                 )}
-                <span className={cn(!selected && 'pl-[1.375rem]')}>{opt.label}</span>
               </li>
             );
           })}

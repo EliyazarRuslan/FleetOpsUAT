@@ -1,0 +1,265 @@
+'use client';
+
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { cn } from '@/lib/utils';
+
+interface MultiSelectOption {
+  label: string;
+  value: string;
+}
+
+interface MultiSelectProps {
+  options: MultiSelectOption[];
+  /** Selected values, in selection order. */
+  value: string[];
+  onChange: (values: string[]) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  /** Block deselecting the last remaining value (e.g. a user must keep one role). */
+  requireOne?: boolean;
+  className?: string;
+  'aria-label'?: string;
+}
+
+const MENU_MAX_HEIGHT = 288;
+
+/**
+ * GB CRM-style chip multi-select: selected values render as removable chips
+ * inside the control, a type-to-filter input sits after them, and options
+ * toggle from a floating listbox (gold check = selected). The panel stays
+ * open across toggles.
+ */
+export default function MultiSelect({
+  options,
+  value,
+  onChange,
+  placeholder = 'Search…',
+  disabled,
+  requireOne,
+  className,
+  'aria-label': ariaLabel,
+}: MultiSelectProps) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; up: boolean } | null>(null);
+  const [mounted, setMounted] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLUListElement>(null);
+
+  const selected = useMemo(() => new Set(value), [value]);
+  const labelOf = useMemo(() => new Map(options.map((o) => [o.value, o.label])), [options]);
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return options;
+    return options.filter((o) => o.label.toLowerCase().includes(needle));
+  }, [options, query]);
+
+  // SSR-safe portal mount flag.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- portal mount flag set once on mount; SSR-safe gate before createPortal
+  useEffect(() => { setMounted(true); }, []); // react-doctor-disable-line react-doctor/rendering-hydration-no-flicker react-doctor/no-initialize-state -- SSR-safe portal gate
+
+  // Position the portaled menu under the control (flip above when cramped).
+  useLayoutEffect(() => {
+    if (!open || !boxRef.current) return;
+    const rect = boxRef.current.getBoundingClientRect();
+    const margin = 8;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const up = spaceBelow < Math.min(MENU_MAX_HEIGHT, filtered.length * 40 + 16) && rect.top > spaceBelow;
+    setPos({
+      top: up ? rect.top - 6 : rect.bottom + 6,
+      left: Math.max(margin, Math.min(rect.left, window.innerWidth - rect.width - margin)),
+      width: rect.width,
+      up,
+    });
+  }, [open, filtered.length, value.length]);
+
+  // Close on viewport changes to avoid stale positioning.
+  useEffect(() => {
+    if (!open) return;
+    function close() { setOpen(false); }
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
+
+  // Close on outside click.
+  useEffect(() => {
+    if (!open) return;
+    function onDoc(e: MouseEvent) {
+      if (!menuRef.current?.contains(e.target as Node) && !boxRef.current?.contains(e.target as Node)) {
+        setOpen(false);
+        setQuery('');
+      }
+    }
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [open]);
+
+  // Keep the active row visible while navigating.
+  useEffect(() => {
+    if (!open) return;
+    menuRef.current?.children[activeIdx]?.scrollIntoView({ block: 'nearest' });
+  }, [open, activeIdx]);
+
+  function toggle(v: string) {
+    if (selected.has(v)) {
+      if (requireOne && value.length === 1) return;
+      onChange(value.filter((x) => x !== v));
+    } else {
+      onChange([...value, v]);
+    }
+    inputRef.current?.focus();
+  }
+
+  function handleKey(e: React.KeyboardEvent) {
+    if (e.key === 'Backspace' && query === '' && value.length > 0) {
+      if (!(requireOne && value.length === 1)) onChange(value.slice(0, -1));
+      return;
+    }
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); setActiveIdx(0); setOpen(true); }
+      return;
+    }
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      setOpen(false);
+      if (e.key === 'Escape') e.preventDefault();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx((i) => Math.min(i + 1, filtered.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((i) => Math.max(i - 1, 0));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const opt = filtered[activeIdx];
+      if (opt) toggle(opt.value);
+    }
+  }
+
+  return (
+    <div className={cn('relative', className)}>
+      {/* Control: chips + filter input. Click anywhere focuses the input and opens. */}
+      <div
+        ref={boxRef}
+        onClick={() => { if (!disabled) { inputRef.current?.focus(); setActiveIdx(0); setOpen(true); } }}
+        className={cn(
+          'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-lg border bg-white px-2 py-1.5 transition-colors',
+          disabled && 'cursor-not-allowed bg-[var(--color-muted-bg)]',
+          open
+            ? 'border-[var(--color-primary)] ring-2 ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]'
+            : 'border-neutral-200 hover:border-[var(--color-warm-border)]',
+        )}
+      >
+        {value.map((v) => {
+          const lockedOn = requireOne && value.length === 1;
+          return (
+            <span
+              key={v}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--color-warm-border)] bg-[color-mix(in_srgb,var(--color-cream)_60%,white)] px-2.5 py-1 text-xs font-medium text-charcoal"
+            >
+              {labelOf.get(v) ?? v}
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); toggle(v); }}
+                disabled={disabled || lockedOn}
+                aria-label={`Remove ${labelOf.get(v) ?? v}`}
+                title={lockedOn ? 'At least one is required' : undefined}
+                className="text-neutral-400 transition-colors hover:text-neutral-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </span>
+          );
+        })}
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          disabled={disabled}
+          onChange={(e) => { setQuery(e.target.value); setActiveIdx(0); setOpen(true); }}
+          onKeyDown={handleKey}
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={open ? 'multiselect-listbox' : undefined}
+          aria-label={ariaLabel ?? 'Filter options'}
+          placeholder={value.length === 0 ? placeholder : ''}
+          // Suppress the global unlayered *:focus-visible outline — the wrapper
+          // control already paints the gold focus ring.
+          style={{ outline: 'none' }}
+          className="min-w-16 flex-1 appearance-none border-none bg-transparent text-sm text-neutral-900 placeholder:text-neutral-400 focus:ring-0 disabled:cursor-not-allowed"
+        />
+        <svg className="mr-1 size-4 shrink-0 text-neutral-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+        </svg>
+      </div>
+
+      {open && mounted && pos && createPortal(
+        // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern; keyboard handled on the combobox input
+        <ul
+          ref={menuRef}
+          id="multiselect-listbox"
+          role="listbox"
+          aria-multiselectable="true"
+          aria-label={ariaLabel ?? 'Options'}
+          tabIndex={-1}
+          style={{
+            position: 'fixed',
+            left: pos.left,
+            width: pos.width,
+            maxHeight: MENU_MAX_HEIGHT,
+            ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }),
+          }}
+          className={cn(
+            'z-[80] overflow-y-auto rounded-lg bg-white p-1.5',
+            'shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)]',
+            'ring-1 ring-black/[0.04]',
+          )}
+        >
+          {filtered.length === 0 && (
+            <li className="px-3 py-2 text-sm text-neutral-400">No matches</li>
+          )}
+          {filtered.map((opt, i) => {
+            const isSel = selected.has(opt.value);
+            const active = i === activeIdx;
+            return (
+              // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- option within the APG listbox above
+              <li
+                key={opt.value}
+                role="option"
+                aria-selected={isSel}
+                // Keep focus in the input so the panel survives the toggle click.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => toggle(opt.value)}
+                onMouseEnter={() => setActiveIdx(i)}
+                className={cn(
+                  'flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                  isSel
+                    ? 'bg-[var(--color-primary-50)] font-semibold text-charcoal'
+                    : active
+                      ? 'bg-[var(--color-muted-bg)] text-neutral-800'
+                      : 'text-neutral-700',
+                )}
+              >
+                <span className="truncate">{opt.label}</span>
+                {isSel && (
+                  <svg className="size-4 shrink-0 text-[var(--color-primary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                )}
+              </li>
+            );
+          })}
+        </ul>,
+        document.body,
+      )}
+    </div>
+  );
+}

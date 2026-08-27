@@ -13,6 +13,7 @@ const PUBLIC_PATHS = new Set([
   '/api/auth/sso',
   '/api/auth/sso/callback',
   '/design-preview',
+  '/design-preview/ui',
 ]);
 
 // Belt-and-braces role enforcement for the two system surfaces that are
