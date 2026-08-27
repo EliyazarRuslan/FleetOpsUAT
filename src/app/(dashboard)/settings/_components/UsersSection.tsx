@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import EmptyState from '@/components/ui/EmptyState';
+import TablePager from '@/components/ui/TablePager';
 import SettingsSection from '@/components/settings/SettingsSection';
 
 import { humanizeRole, type UserRow, type MeResponse } from '../_lib/types';
@@ -20,9 +21,12 @@ import MobileUserSheet from './MobileUserSheet';
 
 /** Users list with create/edit/deactivate/reset-password flows. */
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed list/modal/form state; each modal flow is independent
+const PAGE_SIZE = 10;
+
 export default function UsersSection() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [showAddUser, setShowAddUser] = useState(false);
   // Modal targets
   const [statusTarget, setStatusTarget] = useState<UserRow | null>(null);
@@ -90,6 +94,14 @@ export default function UsersSection() {
     // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); memo recomputes when users/search change
   }, [users, search]);
 
+  const pageCount = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
+  const clampedPage = Math.min(page, pageCount);
+  const pagedUsers = useMemo(
+    () => filteredUsers.slice((clampedPage - 1) * PAGE_SIZE, clampedPage * PAGE_SIZE),
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified)
+    [filteredUsers, clampedPage],
+  );
+
   const openEdit = (u: UserRow) => { updateUser.reset(); setEditTarget(u); };
   const openReset = (u: UserRow) => { setResetDone(false); resetPassword.reset(); setResetTarget(u); };
 
@@ -113,7 +125,7 @@ export default function UsersSection() {
             inputSize="sm"
             placeholder="Search by name, email, or role"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             aria-label="Search users"
           />
         </div>
@@ -151,14 +163,24 @@ export default function UsersSection() {
           description="Try a different name, email, or role."
         />
       ) : (
-        <UsersList
-          users={filteredUsers}
-          currentUserId={currentUserId}
-          onEdit={openEdit}
-          onResetPassword={openReset}
-          onChangeStatus={setStatusTarget}
-          onMobileSelect={setMobileTarget}
-        />
+        <>
+          <UsersList
+            users={pagedUsers}
+            currentUserId={currentUserId}
+            onEdit={openEdit}
+            onResetPassword={openReset}
+            onChangeStatus={setStatusTarget}
+            onMobileSelect={setMobileTarget}
+          />
+          <TablePager
+            page={clampedPage}
+            pageCount={pageCount}
+            onPage={setPage}
+            total={filteredUsers.length}
+            pageSize={PAGE_SIZE}
+            label={filteredUsers.length === 1 ? 'user' : 'users'}
+          />
+        </>
       )}
 
       <MobileUserSheet

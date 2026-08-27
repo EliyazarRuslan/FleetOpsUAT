@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
+import Select from '@/components/ui/Select';
 import { type UserRow } from '../_lib/types';
 import RolePicker from './RolePicker';
 
@@ -104,17 +105,17 @@ export default function EditUserDialog({
           <RolePicker value={roles} onChange={setRoles} disabled={isPending} />
         </div>
         <div className="min-w-0 sm:col-span-2">
-          <label htmlFor="edit-status" className="label-th">Status</label>
-          <select
+          <Select
             id="edit-status"
+            label="Status"
+            options={[
+              { value: 'active', label: 'Active' },
+              { value: 'inactive', label: 'Inactive' },
+            ]}
             value={status}
             onChange={(e) => setStatus(e.target.value as 'active' | 'inactive')}
             disabled={selfEdit}
-            className={`${inputCls} disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400`}
-          >
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
+          />
           {selfEdit && <p className="mt-1 text-xs text-neutral-400">You cannot change your own status.</p>}
         </div>
 
