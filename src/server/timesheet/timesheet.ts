@@ -55,9 +55,18 @@ export interface TimesheetDay {
   detailingJobs: number;
   breakdownJobs: number;
   detailCount: number;
+  /** Detailing-stream reports that are Recovery/Breakdown jobs by identity
+   *  (CRSR job ref or BREAKDOWN planner slot) — the incentive split moves
+   *  these to the RECOVERY table. */
+  recoveryFormJobs: number;
+  /** No. of Detailing keyed on those recovery-form reports. */
+  recoveryFormDetails: number;
   declaredOtHours: number;
   otReasons: string[];
   remarks: string | null;
+  /** CCE-keyed $ deducted from the day's incentives (spoiled/disputed job). */
+  incentiveDeduction: number;
+  deductionRemarks: string | null;
   hasAdjustment: boolean;
 }
 
@@ -123,6 +132,8 @@ interface DailyAgg {
   detailingJobs: number;
   breakdownJobs: number;
   detailCount: number;
+  recoveryFormJobs: number;
+  recoveryFormDetails: number;
   tripsAmount: number;
   otReasons: string[];
   jobRefs: string[];
@@ -137,6 +148,8 @@ const emptyAgg = (): DailyAgg => ({
   detailingJobs: 0,
   breakdownJobs: 0,
   detailCount: 0,
+  recoveryFormJobs: 0,
+  recoveryFormDetails: 0,
   tripsAmount: 0,
   otReasons: [],
   jobRefs: [],
@@ -196,6 +209,15 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
           MIN(dr.start_time) AS reportStart,
           COUNT(*) AS jobs,
           SUM(COALESCE(dr.number_of_detail, 1)) AS detailCount,
+          -- Recovery/Breakdown jobs ride the detailing stream too (CRSR job
+          -- refs / BREAKDOWN planner slot) — split them out so the incentive
+          -- tables can attribute them to RECOVERY, not DETAILING.
+          SUM(CASE WHEN dr.time_slot = 'BREAKDOWN'
+                     OR UPPER(COALESCE(NULLIF(LTRIM(RTRIM(dr.detail_no)), ''), j.detail_id, '')) LIKE 'CRSR%'
+                   THEN 1 ELSE 0 END) AS recoveryFormJobs,
+          SUM(CASE WHEN dr.time_slot = 'BREAKDOWN'
+                     OR UPPER(COALESCE(NULLIF(LTRIM(RTRIM(dr.detail_no)), ''), j.detail_id, '')) LIKE 'CRSR%'
+                   THEN COALESCE(dr.number_of_detail, 1) ELSE 0 END) AS recoveryFormDetails,
           SUM(COALESCE(dr.total_trip_allowance, 0)) AS tripsAmount,
           MIN(dr.overtime_start) AS otStart,
           MAX(dr.overtime_end) AS otEnd,
@@ -250,7 +272,9 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
           less_standby_hours AS lessStandby,
           start_override AS startOverride,
           end_override AS endOverride,
-          remarks
+          remarks,
+          incentive_deduction AS incentiveDeduction,
+          deduction_remarks AS deductionRemarks
         FROM fc_timesheet_adjustments
         WHERE LOWER(email) = @email AND work_date >= @from AND work_date < @to
       `),
@@ -305,6 +329,8 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
     a.declaredOtHours += Number(r.otHours) || 0;
     a.detailingJobs += Number(r.jobs) || 0;
     a.detailCount += Number(r.detailCount) || 0;
+    a.recoveryFormJobs += Number(r.recoveryFormJobs) || 0;
+    a.recoveryFormDetails += Number(r.recoveryFormDetails) || 0;
     a.tripsAmount += Number(r.tripsAmount) || 0;
     if (r.jobRefs) a.jobRefs.push(...String(r.jobRefs).split(',').filter(Boolean));
   }
@@ -384,9 +410,13 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
       detailingJobs: a.detailingJobs,
       breakdownJobs: a.breakdownJobs,
       detailCount: a.detailCount,
+      recoveryFormJobs: a.recoveryFormJobs,
+      recoveryFormDetails: a.recoveryFormDetails,
       declaredOtHours: round2(a.declaredOtHours),
       otReasons: a.otReasons,
       remarks: adj?.remarks ?? null,
+      incentiveDeduction: Number(adj?.incentiveDeduction) || 0,
+      deductionRemarks: adj?.deductionRemarks ?? null,
       hasAdjustment: adj != null,
     });
   }
@@ -465,6 +495,8 @@ export interface AdjustmentInput {
   startOverride?: string | null;
   endOverride?: string | null;
   remarks?: string | null;
+  incentiveDeduction?: number | null;
+  deductionRemarks?: string | null;
   updatedByUserId?: number;
 }
 
@@ -507,6 +539,14 @@ export async function upsertAdjustment(input: AdjustmentInput): Promise<void> {
   if (input.remarks !== undefined) {
     sets.push('remarks = @remarks');
     request.input('remarks', sql.NVarChar(500), input.remarks);
+  }
+  if (input.incentiveDeduction !== undefined) {
+    sets.push('incentive_deduction = @deduction');
+    request.input('deduction', sql.Decimal(12, 2), input.incentiveDeduction);
+  }
+  if (input.deductionRemarks !== undefined) {
+    sets.push('deduction_remarks = @deductionRemarks');
+    request.input('deductionRemarks', sql.NVarChar(500), input.deductionRemarks);
   }
   if (!sets.length) return;
 
@@ -552,8 +592,13 @@ export async function upsertEmployeeProfile(input: ProfileInput): Promise<void> 
 
 /* ── Employee Monthly Time Record: incentive rows ─────────────────────────── */
 
+/** Which of the two side-by-side incentive tables a row belongs to —
+ *  DETAILING (CRSVC/CRRTL jobs) or RECOVERY (CRSR / breakdown jobs). */
+export type IncentiveCategory = 'DETAILING' | 'RECOVERY';
+
 export interface IncentiveRow {
   seq: number;
+  category: IncentiveCategory;
   incentiveType: string;
   amountCcr: number | null;
   amountAdmin: number | null;
@@ -577,26 +622,29 @@ export async function listIncentiveRows(email: string, month: string): Promise<I
     .input('email', sql.NVarChar(255), email.toLowerCase())
     .input('month', sql.VarChar(7), month)
     .query(`
-      SELECT seq, incentive_type AS incentiveType,
+      SELECT seq, category, incentive_type AS incentiveType,
              amount_ccr AS amountCcr, amount_admin AS amountAdmin
       FROM fc_timesheet_incentive_rows
       WHERE LOWER(email) = @email AND period_month = @month
-      ORDER BY seq ASC
+      ORDER BY category ASC, seq ASC
     `);
   return result.recordset.map((r) => ({
     seq: Number(r.seq),
+    category: String(r.category).toUpperCase() === 'RECOVERY' ? 'RECOVERY' : 'DETAILING',
     incentiveType: String(r.incentiveType),
     amountCcr: r.amountCcr == null ? null : Number(r.amountCcr),
     amountAdmin: r.amountAdmin == null ? null : Number(r.amountAdmin),
   }));
 }
 
-/** Replace the month's incentive rows wholesale — the editor submits the full
- *  list (workshop/job-scope pattern: rows are added, edited and removed as a
- *  set, so a diff-merge buys nothing). */
+/** Replace one table's incentive rows wholesale — the editor submits the full
+ *  list for its category (workshop/job-scope pattern: rows are added, edited
+ *  and removed as a set, so a diff-merge buys nothing). The other category's
+ *  rows are untouched. */
 export async function saveIncentiveRows(args: {
   email: string;
   month: string;
+  category: IncentiveCategory;
   rows: { incentiveType: string; amountCcr: number | null; amountAdmin: number | null }[];
   updatedByUserId?: number;
 }): Promise<void> {
@@ -606,9 +654,10 @@ export async function saveIncentiveRows(args: {
   const del = pool
     .request()
     .input('email', sql.NVarChar(255), email)
-    .input('month', sql.VarChar(7), args.month);
+    .input('month', sql.VarChar(7), args.month)
+    .input('cat', sql.NVarChar(20), args.category);
   await del.query(
-    'DELETE FROM fc_timesheet_incentive_rows WHERE LOWER(email) = @email AND period_month = @month',
+    'DELETE FROM fc_timesheet_incentive_rows WHERE LOWER(email) = @email AND period_month = @month AND category = @cat',
   );
 
   for (let i = 0; i < args.rows.length; i++) {
@@ -617,6 +666,7 @@ export async function saveIncentiveRows(args: {
       .request()
       .input('email', sql.NVarChar(255), email)
       .input('month', sql.VarChar(7), args.month)
+      .input('cat', sql.NVarChar(20), args.category)
       .input('seq', sql.Int, i + 1)
       .input('type', sql.NVarChar(100), row.incentiveType.slice(0, 100))
       .input('ccr', sql.Decimal(12, 2), row.amountCcr)
@@ -624,26 +674,27 @@ export async function saveIncentiveRows(args: {
       .input('uid', sql.Int, args.updatedByUserId ?? null)
       .query(`
         INSERT INTO fc_timesheet_incentive_rows (
-          email, period_month, seq, incentive_type, amount_ccr, amount_admin, updated_by_user_id
-        ) VALUES (@email, @month, @seq, @type, @ccr, @admin, @uid)
+          email, period_month, category, seq, incentive_type, amount_ccr, amount_admin, updated_by_user_id
+        ) VALUES (@email, @month, @cat, @seq, @type, @ccr, @admin, @uid)
       `);
   }
 }
 
-export interface MobileClaimAmounts {
-  /** Sum of major-job claim amounts on the month's mobile claims ($12/25/32/40 tiers). */
-  otTripAmount: number;
-  /** No. of details × $2 across the month's reports. */
-  detailingAmount: number;
+export interface MobileClaimOtTrips {
+  /** Major-job claim $ on DETAILING jobs (CRSVC/CRRTL refs) for the month. */
+  detailing: number;
+  /** Major-job claim $ on RECOVERY/BREAKDOWN jobs (CRSR refs) for the month. */
+  recovery: number;
 }
 
-/** Mobile-derived Amount $(CCR) suggestions — what the CCR/SRT actually keyed
- *  in the app for the month, so the record sheet reflects mobile claims. */
+/** Mobile-derived OT-trip claim totals ($12/25/32/40 tiers), split by the job
+ *  identity the claim rode on — CRSR refs are Recovery/Breakdown jobs, all
+ *  other refs are Detailing jobs. */
 export async function getMobileClaimAmounts(
   mobileUserId: string,
   email: string,
   month: string,
-): Promise<MobileClaimAmounts> {
+): Promise<MobileClaimOtTrips> {
   const pool = await getReadPool();
   const result = await pool
     .request()
@@ -652,8 +703,12 @@ export async function getMobileClaimAmounts(
     .input('month', sql.VarChar(7), month)
     .query(`
       SELECT
-        COALESCE(SUM(CASE WHEN s.approval_status <> 'REJECTED' THEN s.major_claim_amount END), 0) AS majorTotal,
-        COALESCE(SUM(CASE WHEN s.approval_status <> 'REJECTED' THEN s.num_details END), 0) AS detailTotal
+        COALESCE(SUM(CASE WHEN s.approval_status <> 'REJECTED'
+                            AND UPPER(COALESCE(j.detail_id, '')) NOT LIKE 'CRSR%'
+                          THEN s.major_claim_amount END), 0) AS majorDetailing,
+        COALESCE(SUM(CASE WHEN s.approval_status <> 'REJECTED'
+                            AND UPPER(COALESCE(j.detail_id, '')) LIKE 'CRSR%'
+                          THEN s.major_claim_amount END), 0) AS majorRecovery
       FROM fc_runner_submissions s
       LEFT JOIN fc_detailing_jobs j ON j.id = s.job_id
       WHERE (s.mobile_user_id = @id OR LOWER(s.ccr_email) = @email)
@@ -661,7 +716,7 @@ export async function getMobileClaimAmounts(
     `);
   const row = result.recordset[0];
   return {
-    otTripAmount: round2(Number(row?.majorTotal ?? 0)),
-    detailingAmount: round2(Number(row?.detailTotal ?? 0) * 2),
+    detailing: round2(Number(row?.majorDetailing ?? 0)),
+    recovery: round2(Number(row?.majorRecovery ?? 0)),
   };
 }

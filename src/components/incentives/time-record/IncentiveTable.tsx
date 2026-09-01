@@ -8,6 +8,7 @@ import {
   DEFAULT_INCENTIVE_TYPES,
   putAdjustment,
   type ApiResponse,
+  type IncentiveCategory,
   type IncentiveRow,
   type MobileClaimAmounts,
 } from './types';
@@ -41,23 +42,30 @@ const fmt = (n: number | null): string => (n == null ? '' : n.toFixed(2));
 
 /**
  * CCR Incentive Type table — top block of the Employee Monthly Time Record.
- * Works like the planner's Workshop & Job Scope pairs: the CCE picks the
- * incentive type, keys the amounts, adds/removes rows, saves the set.
+ * Rendered twice, side by side: DETAILING (CRSVC/CRRTL jobs) and RECOVERY
+ * (CRSR / breakdown jobs). Works like the planner's Workshop & Job Scope
+ * pairs: the CCE picks the incentive type, keys the amounts, adds/removes
+ * rows, saves the set — each table saves only its own category.
  *
  * Amount $ (CCR) auto-suggests for the stock auto-fed types (OT Trip =
  * major-job claims, Detailing $2 = details × $2, $10 Daily WD = weekdays
- * worked, $20 Saturday = Saturdays worked, KPI $50 = 90+ jobs in the month);
- * a keyed value always wins over the suggestion.
+ * worked, $20 Saturday = Saturdays worked, KPI $50 = 90+ jobs in the month),
+ * each computed from the category's own jobs; a keyed value always wins over
+ * the suggestion.
  */
 export default function IncentiveTable({
   email,
   month,
+  category,
+  title,
   rows,
   mobileAmounts,
   canEdit,
 }: {
   email: string;
   month: string;
+  category: IncentiveCategory;
+  title: string;
   rows: IncentiveRow[];
   mobileAmounts: MobileClaimAmounts;
   canEdit: boolean;
@@ -90,6 +98,7 @@ export default function IncentiveTable({
         kind: 'incentive-rows',
         email,
         month,
+        category,
         rows: payload.flatMap((r) =>
           r.incentiveType.trim() === ''
             ? []
@@ -135,7 +144,8 @@ export default function IncentiveTable({
   const display: IncentiveRow[] = [
     ...catalogue.map(
       (t) =>
-        savedByLabel.get(t.toLowerCase()) ?? { incentiveType: t, amountCcr: null, amountAdmin: null },
+        savedByLabel.get(t.toLowerCase()) ??
+        { category, incentiveType: t, amountCcr: null, amountAdmin: null },
     ),
     ...rows.filter((r) => !catalogueLower.has(r.incentiveType.toLowerCase())),
   ];
@@ -148,10 +158,15 @@ export default function IncentiveTable({
   const inputCls = 'h-11 rounded-full border border-[var(--color-warm-border)] bg-white px-4 text-sm focus:border-charcoal focus:outline-none';
 
   return (
-    <div className="max-w-3xl">
+    <div className="min-w-0">
       <div className="mb-1 flex items-center justify-between">
-        <span className="text-2xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">
-          CCR / SRT Incentives
+        <span className="flex items-baseline gap-2">
+          <span className="text-sm font-extrabold tracking-[var(--tracking-label)] text-charcoal uppercase">
+            {title}
+          </span>
+          <span className="text-2xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">
+            CCR / SRT Incentives
+          </span>
         </span>
         {canEdit && !editing && (
           <Button size="compact" variant="outline" onClick={startEdit}>Edit</Button>

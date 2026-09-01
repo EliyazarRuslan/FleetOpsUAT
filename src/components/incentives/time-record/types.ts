@@ -26,10 +26,47 @@ export interface TimesheetDay {
   detailingJobs: number;
   breakdownJobs: number;
   detailCount: number;
+  recoveryFormJobs: number;
+  recoveryFormDetails: number;
   declaredOtHours: number;
   otReasons: string[];
   remarks: string | null;
+  incentiveDeduction: number;
+  deductionRemarks: string | null;
   hasAdjustment: boolean;
+}
+
+/** One mobile report behind a day row (client mirror of daySubmissions.ts). */
+export interface DaySubmission {
+  id: string;
+  source: 'DETAILING_REPORT' | 'BREAKDOWN_REPORT';
+  category: IncentiveCategory;
+  jobRef: string | null;
+  vehicleNumber: string | null;
+  startTime: string | null;
+  otStart: string | null;
+  otEnd: string | null;
+  otHours: number;
+  otReason: string | null;
+  numDetails: number;
+  majorClaimTiers: string | null;
+  majorClaimAmount: number;
+  detailAmount: number;
+  incentiveAmount: number;
+  tripAllowance: number;
+  remarks: string | null;
+}
+
+export interface DaySubmissions {
+  date: string;
+  reports: DaySubmission[];
+  totals: {
+    jobs: number;
+    detailingJobs: number;
+    recoveryJobs: number;
+    incentiveAmount: number;
+    tripAllowance: number;
+  };
 }
 
 export interface TimesheetTotals {
@@ -55,7 +92,11 @@ export interface TimesheetEmployee {
   satGroup: string | null;
 }
 
+/** Which side-by-side incentive table a row belongs to. */
+export type IncentiveCategory = 'DETAILING' | 'RECOVERY';
+
 export interface IncentiveRow {
+  category: IncentiveCategory;
   incentiveType: string;
   amountCcr: number | null;
   amountAdmin: number | null;
@@ -75,7 +116,8 @@ export interface Timesheet {
   days: TimesheetDay[];
   totals: TimesheetTotals;
   incentiveRows: (IncentiveRow & { seq: number })[];
-  mobileAmounts: MobileClaimAmounts;
+  /** One set of auto Amount $(CCR) suggestions per incentive table. */
+  mobileAmounts: { detailing: MobileClaimAmounts; recovery: MobileClaimAmounts };
 }
 
 export interface EmployeeRow extends TimesheetEmployee {

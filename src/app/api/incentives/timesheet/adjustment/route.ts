@@ -32,6 +32,8 @@ const adjustmentSchema = z
     startOverride: clock.nullable().optional(),
     endOverride: clock.nullable().optional(),
     remarks: z.string().trim().max(500).nullable().optional(),
+    incentiveDeduction: z.number().min(0).max(100000).nullable().optional(),
+    deductionRemarks: z.string().trim().max(500).nullable().optional(),
   })
   .refine(
     (b) => !b.startOverride || !b.endOverride || b.startOverride < b.endOverride,
@@ -50,6 +52,7 @@ const incentiveRowsSchema = z.object({
   kind: z.literal('incentive-rows'),
   email: z.string().trim().toLowerCase().email().max(255),
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Expected YYYY-MM'),
+  category: z.enum(['DETAILING', 'RECOVERY']),
   rows: z
     .array(
       z.object({
@@ -97,6 +100,7 @@ export async function PUT(request: NextRequest) {
       await saveIncentiveRows({
         email: body.email,
         month: body.month,
+        category: body.category,
         rows: body.rows,
         updatedByUserId: user.userId,
       });
@@ -124,7 +128,7 @@ export async function PUT(request: NextRequest) {
         body.kind === 'profile'
           ? `Updated employee profile for ${body.email}`
           : body.kind === 'incentive-rows'
-            ? `Updated incentive rows for ${body.email} (${body.month})`
+            ? `Updated ${body.category.toLowerCase()} incentive rows for ${body.email} (${body.month})`
             : `Updated timesheet adjustment for ${body.email} on ${body.date}`,
     }).catch((e) => console.error('[timesheet adjustment] audit failed:', e));
 

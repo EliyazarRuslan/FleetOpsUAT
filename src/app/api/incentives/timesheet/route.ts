@@ -37,14 +37,15 @@ export async function GET(request: NextRequest) {
     if (!data) {
       return NextResponse.json({ success: false, error: 'Employee not found' }, { status: 404 });
     }
-    const [incentiveRows, mobileClaims] = await Promise.all([
+    const [incentiveRows, otTrips] = await Promise.all([
       listIncentiveRows(data.employee.email, month),
       getMobileClaimAmounts(mobileUserId, data.employee.email, month),
     ]);
     // Auto amounts derive from the timesheet's own day aggregates (Detailing
     // ×$2, Daily WD, Saturday, KPI) so they always match the grid columns;
-    // only the OT-trip figure still comes from the mobile claim rows.
-    const mobileAmounts = computeAutoIncentives(data.days, mobileClaims.otTripAmount);
+    // only the OT-trip figures still come from the mobile claim rows. One set
+    // per incentive table: DETAILING vs RECOVERY (CRSR/breakdown jobs).
+    const mobileAmounts = computeAutoIncentives(data.days, otTrips);
     return NextResponse.json({ success: true, data: { ...data, incentiveRows, mobileAmounts } });
   } catch (error) {
     if (error instanceof AuthError) {

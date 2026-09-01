@@ -14,7 +14,9 @@ function makeDay(date: string, weekday: number, overrides: Partial<TimesheetDay>
     lessStandbyHours: 0, standby: false, otCapped: false,
     tripsAmount: 0, tripsOverridden: false, attachOutAmount: 0, limoAmount: 0,
     allowanceTotal: 0, detailingJobs: 0, breakdownJobs: 0, detailCount: 0,
-    declaredOtHours: 0, otReasons: [], remarks: null, hasAdjustment: false,
+    recoveryFormJobs: 0, recoveryFormDetails: 0,
+    declaredOtHours: 0, otReasons: [], remarks: null,
+    incentiveDeduction: 0, deductionRemarks: null, hasAdjustment: false,
     ...overrides,
   };
 }

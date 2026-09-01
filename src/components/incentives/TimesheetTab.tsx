@@ -17,7 +17,7 @@ import {
   type TimesheetDay,
 } from './time-record/types';
 
-const DAY_COLUMNS = 9;
+const DAY_COLUMNS = 10;
 
 const MONTH_LONG = [
   'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
@@ -179,15 +179,30 @@ export default function TimesheetTab() {
 
       {ts && (
         <div className="card space-y-6 p-6">
-          {/* Incentive-type table (top block of the record sheet) */}
-          <IncentiveTable
-            key={`${ts.employee.email}-${month}`}
-            email={ts.employee.email}
-            month={month}
-            rows={ts.incentiveRows}
-            mobileAmounts={ts.mobileAmounts}
-            canEdit={canEdit}
-          />
+          {/* Incentive-type tables (top block of the record sheet) — DETAILING
+              jobs feed the left table, RECOVERY/BREAKDOWN jobs the right. */}
+          <div className="grid gap-8 min-[1400px]:grid-cols-2">
+            <IncentiveTable
+              key={`${ts.employee.email}-${month}-detailing`}
+              email={ts.employee.email}
+              month={month}
+              category="DETAILING"
+              title="Detailing"
+              rows={ts.incentiveRows.filter((r) => r.category === 'DETAILING')}
+              mobileAmounts={ts.mobileAmounts.detailing}
+              canEdit={canEdit}
+            />
+            <IncentiveTable
+              key={`${ts.employee.email}-${month}-recovery`}
+              email={ts.employee.email}
+              month={month}
+              category="RECOVERY"
+              title="Recovery"
+              rows={ts.incentiveRows.filter((r) => r.category === 'RECOVERY')}
+              mobileAmounts={ts.mobileAmounts.recovery}
+              canEdit={canEdit}
+            />
+          </div>
 
           {/* Record title */}
           <div className="border-y border-[var(--color-warm-border)] py-4 text-center">
@@ -213,6 +228,7 @@ export default function TimesheetTab() {
                   <th className="w-24 px-2 py-2 text-[var(--color-primary)]">OT Time Out</th>
                   <th className="px-2 py-2 text-left">Reason for OT / Job Number</th>
                   <th className="w-28 px-2 py-2">No. of Detailing</th>
+                  <th className="w-28 px-2 py-2">No. of Recovery</th>
                   <th className="rounded-tr-lg px-2 py-2 text-left">Remarks</th>
                 </tr>
               </thead>
@@ -224,6 +240,7 @@ export default function TimesheetTab() {
                     editing={editingDate === d.date}
                     canEdit={canEdit}
                     email={ts.employee.email}
+                    mobileUserId={ts.employee.mobileUserId}
                     onToggle={() => setEditingDate(editingDate === d.date ? null : d.date)}
                     onClose={() => setEditingDate(null)}
                   />
@@ -236,9 +253,10 @@ export default function TimesheetTab() {
       )}
 
       <p className="text-xs text-neutral-500">
-        Time In/Out, OT window, OT reason, job numbers and No. of Detailing flow from the mobile
-        detailing + recovery reports. Click a day to add remarks or overrides. The incentive table
-        auto-suggests Amount $ (CCR) from the month&apos;s mobile claims.
+        Time In/Out, OT window, OT reason, job numbers, No. of Detailing and No. of Recovery flow
+        from the mobile detailing + recovery reports. Click a day to see the jobs submitted that day
+        (with the day&apos;s job and incentive totals), add remarks, time overrides or an incentive
+        deduction. The incentive tables auto-suggest Amount $ (CCR) from the month&apos;s mobile claims.
       </p>
     </div>
   );
@@ -251,6 +269,7 @@ function DayRow({
   editing,
   canEdit,
   email,
+  mobileUserId,
   onToggle,
   onClose,
 }: {
@@ -258,6 +277,7 @@ function DayRow({
   editing: boolean;
   canEdit: boolean;
   email: string;
+  mobileUserId: string;
   onToggle: () => void;
   onClose: () => void;
 }) {
@@ -266,26 +286,24 @@ function DayRow({
   const worked = d.detailingJobs + d.breakdownJobs > 0;
   const remarks = d.remarks ?? (isSunday ? 'OFF' : '');
   const hasOt = d.otTimeIn !== '' || d.otTimeOut !== '';
+  const detailingCount = Math.max(d.detailCount - d.recoveryFormDetails, 0);
+  const recoveryCount = d.breakdownJobs + d.recoveryFormJobs;
   const cell = 'border-b border-[var(--color-warm-border)] px-2 py-1.5 text-center tabular-nums';
 
   return (
     <>
       <tr
-        onClick={canEdit ? onToggle : undefined}
-        onKeyDown={
-          canEdit
-            ? (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onToggle();
-                }
-              }
-            : undefined
-        }
-        tabIndex={canEdit ? 0 : undefined}
-        aria-expanded={canEdit ? editing : undefined}
+        onClick={onToggle}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onToggle();
+          }
+        }}
+        tabIndex={0}
+        aria-expanded={editing}
         className={[
-          canEdit ? 'interactive cursor-pointer hover:bg-[var(--color-primary)]/5' : '',
+          'interactive cursor-pointer hover:bg-[var(--color-primary)]/5',
           d.publicHoliday
             ? 'bg-amber-50'
             : isSunday
@@ -318,10 +336,27 @@ function DayRow({
             </span>
           ))}
         </td>
-        <td className={`${cell} font-semibold text-charcoal`}>{d.detailCount > 0 ? d.detailCount : ''}</td>
-        <td className={`${cell} text-left text-xs font-semibold text-neutral-600`}>{remarks}</td>
+        <td className={`${cell} font-semibold text-charcoal`}>{detailingCount > 0 ? detailingCount : ''}</td>
+        <td className={`${cell} font-semibold text-charcoal`}>{recoveryCount > 0 ? recoveryCount : ''}</td>
+        <td className={`${cell} text-left text-xs font-semibold text-neutral-600`}>
+          {remarks}
+          {d.incentiveDeduction > 0 && (
+            <span className="ml-1 rounded bg-red-50 px-1 py-px text-3xs font-bold text-[var(--color-danger)]" title={d.deductionRemarks ?? 'Incentive deduction'}>
+              −${d.incentiveDeduction.toFixed(2)}
+            </span>
+          )}
+        </td>
       </tr>
-      {editing && <DayEditor email={email} day={d} colSpan={DAY_COLUMNS} onClose={onClose} />}
+      {editing && (
+        <DayEditor
+          email={email}
+          mobileUserId={mobileUserId}
+          day={d}
+          colSpan={DAY_COLUMNS}
+          canEdit={canEdit}
+          onClose={onClose}
+        />
+      )}
     </>
   );
 }
