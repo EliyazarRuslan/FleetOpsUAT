@@ -43,6 +43,7 @@ async function run() {
         id INT IDENTITY(1,1) PRIMARY KEY,
         source_tab NVARCHAR(20) NOT NULL,
         category NVARCHAR(60) NULL,
+        parking NVARCHAR(60) NULL,
         obu_unit NVARCHAR(50) NULL,
         vehicle_no NVARCHAR(20) NOT NULL,
         make_model NVARCHAR(255) NULL,

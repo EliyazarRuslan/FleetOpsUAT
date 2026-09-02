@@ -7,6 +7,10 @@
  *   'LOUST'                       → LOUST       (~62 rows after '* Note' skip)
  *   'Long Term '                  → LONG_TERM   (~1397 rows)
  * (Sheet names carry double/trailing spaces — they are exact.)
+ * Column layout mirrors src/server/imports/vehicleAvailabilityUploadImport.ts —
+ * "Parking" is column B on the Available sheet, column D on LOUST; the
+ * fc_vehicle_availability.parking column comes from
+ * scripts/add-vehicle-availability-parking-column.ts.
  *
  * Cleaning: rows without a usable plate are skipped; plates trim+uppercase;
  * '#N/A'/'#NA'/'#REF!'/blank → NULL; Excel date serials → ISO yyyy-mm-dd via
@@ -85,10 +89,11 @@ const TABS: TabSpec[] = [
   {
     sheet: 'Available  ST  TD  Workshop',
     sourceTab: 'AVAILABLE',
-    plateIdx: 2,
+    plateIdx: 3,
     fields: {
       category: { idx: 0, coerce: clean },
-      obu_unit: { idx: 1, coerce: clean },
+      parking: { idx: 1, coerce: clean },
+      obu_unit: { idx: 2, coerce: clean },
       make_model: { idx: 4, coerce: clean },
       colour: { idx: 5, coerce: clean },
       ord_date: { idx: 6, coerce: toDateText },
@@ -124,6 +129,7 @@ const TABS: TabSpec[] = [
     fields: {
       category: { idx: 0, coerce: clean },
       obu_unit: { idx: 1, coerce: clean },
+      parking: { idx: 3, coerce: clean },
       make_model: { idx: 4, coerce: clean },
       colour: { idx: 5, coerce: clean },
       ord_date: { idx: 6, coerce: toDateText },
@@ -157,7 +163,7 @@ const TABS: TabSpec[] = [
 // Every insertable data column (besides source_tab/vehicle_no); tabs without a
 // mapping for a column insert NULL. Sizes mirror the fc_vehicle_availability DDL.
 const COL_SIZE: Record<string, number> = {
-  category: 60, obu_unit: 50, make_model: 255, colour: 50, ord_date: 20,
+  category: 60, parking: 60, obu_unit: 50, make_model: 255, colour: 50, ord_date: 20,
   status: 60, age_years: 20, mileage: 120, contract_end_date: 20, vep_install: 60,
   date_out: 20, days_out: 20, date_ready_to_return: 30, remarks: sql.MAX,
   cartrack: 60, car_park_location: 120, in_car_camera: 60, ownership: 120,

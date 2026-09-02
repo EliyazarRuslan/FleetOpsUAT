@@ -2,10 +2,11 @@ import { describe, it, expect } from 'vitest';
 import * as XLSX from 'xlsx';
 import { parseWorkbook } from './vehicleAvailabilityUploadImport';
 
-// Header rows mirror the live ops workbook ("Availability As Of 2024.xlsx"),
-// including the "Parking" column inserted at index 3 on the first two sheets.
+// Header rows mirror the live ops workbook ("Availability As Of 2024.xlsx"):
+// "Parking" sits at index 1 (column B) on the Available sheet and at index 3
+// (column D) on LOUST.
 const AVAILABLE_HEADER = [
-  ' ', 'OBU Unit ', 'Vehicle No.', 'Parking', 'Make & Model', 'Color', 'ORD', 'Status',
+  ' ', 'Parking', 'OBU Unit ', 'Vehicle No.', 'Make & Model', 'Color', 'ORD', 'Status',
   'Age Yr', 'Mileage', 'Contract End date', 'VEP Install', 'Date Out', 'No of Days Out',
   'Date Ready to Return', ' ', 'Remarks', 'Cartrack', 'Car Park Location', ' ',
   'In-Car Camera', 'Ownership', 'Mileage', 'Location',
@@ -39,11 +40,11 @@ function buildWorkbook(rows: {
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
 }
 
-describe('parseWorkbook — AVAILABLE sheet (Parking column at index 3)', () => {
+describe('parseWorkbook — AVAILABLE sheet (Parking column at index 1)', () => {
   it('maps every field to the right column', () => {
     // Excel serial 45000 = 2023-03-15
     const row = [
-      'Available', 1224486208, 'SNR2634Y', 'S', 'BMW 420I', 'Black', 45000, 'Short Term',
+      'Available', 'TPY Lv3', 1224486208, 'SNR2634Y', 'BMW 420I', 'Black', 45000, 'Short Term',
       1.969863014, 41030, 45001, 'Done', 45002, -24, 45003, null, 'remark text', 'Y',
       'B2-11', null, 'Cam', 'GBCR', 264320, 'Yard', 'Repl info', 'LE1', 'ACME PTE LTD',
       45004, 45005.5, 45006, 'ST period', 'LT period',
@@ -52,6 +53,9 @@ describe('parseWorkbook — AVAILABLE sheet (Parking column at index 3)', () => 
     expect(available.rows).toHaveLength(1);
     const v = available.rows[0].values;
     expect(available.rows[0].plate).toBe('SNR2634Y');
+    expect(v.category).toBe('Available');
+    expect(v.parking).toBe('TPY Lv3');
+    expect(v.obu_unit).toBe('1224486208');
     expect(v.make_model).toBe('BMW 420I');
     expect(v.colour).toBe('Black');
     expect(v.ord_date).toBe('2023-03-15');
@@ -83,12 +87,14 @@ describe('parseWorkbook — AVAILABLE sheet (Parking column at index 3)', () => 
 describe('parseWorkbook — LOUST sheet (Parking column at index 3)', () => {
   it('maps every field to the right column', () => {
     const row = [
-      'AIG Standby', 1225080504, 'SPC9289U', null, 'MAZDA3', 'White', 45000, 'Short Term',
+      'AIG Standby', 1225080504, 'SPC9289U', 'LV3', 'MAZDA3', 'White', 45000, 'Short Term',
       'Done', 45001, 45002, -5, 45003, null, 'loust remark',
     ];
     const [, loust] = parseWorkbook(buildWorkbook({ loust: [row] }));
     expect(loust.rows).toHaveLength(1);
     const v = loust.rows[0].values;
+    expect(loust.rows[0].plate).toBe('SPC9289U');
+    expect(v.parking).toBe('LV3');
     expect(v.make_model).toBe('MAZDA3');
     expect(v.colour).toBe('White');
     expect(v.ord_date).toBe('2023-03-15');
@@ -121,5 +127,10 @@ describe('parseWorkbook — header drift guard', () => {
     // Old pre-Parking layout: "Make & Model" sits at index 3.
     const oldHeader = AVAILABLE_HEADER.filter((h) => h !== 'Parking');
     expect(() => parseWorkbook(buildWorkbook({ availableHeader: oldHeader }))).toThrow(/header/i);
+  });
+
+  it('rejects the previous layout that had Parking at index 3', () => {
+    const midHeader = [' ', 'OBU Unit ', 'Vehicle No.', 'Parking', ...AVAILABLE_HEADER.slice(4)];
+    expect(() => parseWorkbook(buildWorkbook({ availableHeader: midHeader }))).toThrow(/parking/i);
   });
 });

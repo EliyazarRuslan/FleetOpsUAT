@@ -24,6 +24,8 @@ export interface AvailabilityRow {
   id: number;
   sourceTab: string;
   category: string | null;
+  /** Car-park level from the ops workbook ("TPY Lv3", "R", "S"…). null until the column migration runs. */
+  parking: string | null;
   obuUnit: string | null;
   vehicleNo: string;
   makeModel: string | null;

@@ -11,6 +11,11 @@
  *   'Long Term '                  → LONG_TERM
  * (Sheet names carry double/trailing spaces — they are exact.)
  *
+ * "Parking" (car-park level, e.g. "TPY Lv3" / "R" / "S") sits at column B on
+ * the Available sheet and column D on LOUST → fc_vehicle_availability.parking.
+ * Until scripts/add-vehicle-availability-parking-column.ts has run, commit
+ * still succeeds but skips the column and reports a warning.
+ *
  * Stateless: preview and commit both re-parse the uploaded buffer.
  */
 
@@ -69,8 +74,9 @@ interface TabSpec {
   fields: Record<string, { idx: number; coerce: Coerce }>;
   /**
    * Header-drift guard: expected substring (lowercased) at key column indices.
-   * The ops workbook once gained a "Parking" column mid-sheet and every field
-   * after it silently loaded one column off — fail loudly instead.
+   * The ops workbook gained a "Parking" column mid-sheet (first at index 3,
+   * since 2026-09 at index 1) and every field after it silently loaded one
+   * column off — fail loudly instead.
    */
   headerChecks: Record<number, string>;
 }
@@ -79,14 +85,15 @@ const TABS: TabSpec[] = [
   {
     sheet: 'Available  ST  TD  Workshop',
     sourceTab: 'AVAILABLE',
-    plateIdx: 2,
+    plateIdx: 3,
     headerChecks: {
-      2: 'vehicle', 3: 'parking', 4: 'make', 10: 'contract end', 12: 'date out',
+      1: 'parking', 2: 'obu', 3: 'vehicle', 4: 'make', 10: 'contract end', 12: 'date out',
       13: 'days out', 14: 'ready to return', 16: 'remarks', 26: 'customer',
     },
     fields: {
       category: { idx: 0, coerce: clean },
-      obu_unit: { idx: 1, coerce: clean },
+      parking: { idx: 1, coerce: clean },
+      obu_unit: { idx: 2, coerce: clean },
       make_model: { idx: 4, coerce: clean },
       colour: { idx: 5, coerce: clean },
       ord_date: { idx: 6, coerce: toDateText },
@@ -126,6 +133,7 @@ const TABS: TabSpec[] = [
     fields: {
       category: { idx: 0, coerce: clean },
       obu_unit: { idx: 1, coerce: clean },
+      parking: { idx: 3, coerce: clean },
       make_model: { idx: 4, coerce: clean },
       colour: { idx: 5, coerce: clean },
       ord_date: { idx: 6, coerce: toDateText },
@@ -159,7 +167,7 @@ const TABS: TabSpec[] = [
 
 // Sizes mirror the fc_vehicle_availability DDL.
 const COL_SIZE: Record<string, number> = {
-  category: 60, obu_unit: 50, make_model: 255, colour: 50, ord_date: 20,
+  category: 60, parking: 60, obu_unit: 50, make_model: 255, colour: 50, ord_date: 20,
   status: 60, age_years: 20, mileage: 120, contract_end_date: 20, vep_install: 60,
   date_out: 20, days_out: 20, date_ready_to_return: 30, remarks: sql.MAX,
   cartrack: 60, car_park_location: 120, in_car_camera: 60, ownership: 120,
@@ -168,6 +176,18 @@ const COL_SIZE: Record<string, number> = {
   rental_period_st: 120, rental_period_lt: 120, company: 255, sales: 100,
 };
 const DATA_COLS = Object.keys(COL_SIZE);
+
+/** Added by scripts/add-vehicle-availability-parking-column.ts — may lag the code. */
+const PARKING_COL = 'parking';
+const PARKING_MIGRATION = 'scripts/add-vehicle-availability-parking-column.ts';
+
+async function hasParkingColumn(pool: Awaited<ReturnType<typeof getPool>>): Promise<boolean> {
+  const r = await pool.request().query(`
+    SELECT 1 AS ok FROM sys.columns
+    WHERE object_id = OBJECT_ID('fc_vehicle_availability') AND name = '${PARKING_COL}'
+  `);
+  return r.recordset.length > 0;
+}
 
 interface ParsedRow { plate: string; values: Record<string, string | null> }
 interface ParsedTab { spec: TabSpec; rows: ParsedRow[]; skipped: number }
@@ -223,12 +243,13 @@ export async function previewVehicleAvailabilityUpload(buffer: Buffer): Promise<
     })),
     totalRows: parsed.reduce((n, p) => n + p.rows.length, 0),
     sample: {
-      headers: ['Vehicle No', 'Category', 'Make & Model', 'Status', 'Customer'],
+      headers: ['Vehicle No', 'Category', 'Parking', 'Make & Model', 'Status', 'Customer'],
       rows: first.rows
         .slice(0, 8)
         .map((r) => [
           r.plate,
           r.values.category ?? '',
+          r.values.parking ?? '',
           r.values.make_model ?? '',
           r.values.status ?? '',
           r.values.customer ?? '',
@@ -244,9 +265,26 @@ export async function commitVehicleAvailabilityUpload(buffer: Buffer): Promise<F
   const results: FixedUploadCommitResult['results'] = [];
   const errors: string[] = [];
 
+  // Graceful degrade: the parking column migration needs DBA sign-off, so the
+  // loader must keep working (minus Parking) until it has run.
+  const parkingReady = await hasParkingColumn(pool);
+  const cols = parkingReady ? DATA_COLS : DATA_COLS.filter((c) => c !== PARKING_COL);
+  if (!parkingReady) {
+    const skippedParking = parsed.reduce(
+      (n, p) => n + p.rows.filter((r) => r.values[PARKING_COL] != null).length,
+      0,
+    );
+    console.error(`[vehicle-availability upload] fc_vehicle_availability.${PARKING_COL} missing — run ${PARKING_MIGRATION}`);
+    results.push({
+      label: `Parking values skipped — column not migrated yet (run ${PARKING_MIGRATION})`,
+      value: skippedParking,
+      tone: 'warning',
+    });
+  }
+
   const insertSql = `
-    INSERT INTO fc_vehicle_availability (source_tab, vehicle_no, ${DATA_COLS.join(', ')})
-    VALUES (@source_tab, @vehicle_no, ${DATA_COLS.map((c) => `@${c}`).join(', ')})
+    INSERT INTO fc_vehicle_availability (source_tab, vehicle_no, ${cols.join(', ')})
+    VALUES (@source_tab, @vehicle_no, ${cols.map((c) => `@${c}`).join(', ')})
   `;
 
   for (const p of parsed) {
@@ -261,7 +299,7 @@ export async function commitVehicleAvailabilityUpload(buffer: Buffer): Promise<F
         const req = pool.request();
         req.input('source_tab', sql.NVarChar(20), sourceTab);
         req.input('vehicle_no', sql.NVarChar(20), row.plate);
-        for (const c of DATA_COLS) req.input(c, sql.NVarChar(COL_SIZE[c]), row.values[c] ?? null);
+        for (const c of cols) req.input(c, sql.NVarChar(COL_SIZE[c]), row.values[c] ?? null);
         await req.query(insertSql);
         inserted++;
       } catch (err) {

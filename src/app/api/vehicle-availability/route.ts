@@ -133,6 +133,7 @@ export async function GET(request: NextRequest) {
       id: r.id,
       sourceTab: r.source_tab,
       category: r.category,
+      parking: r.parking ?? null,
       obuUnit: r.obu_unit,
       vehicleNo: r.vehicle_no,
       makeModel: r.make_model,

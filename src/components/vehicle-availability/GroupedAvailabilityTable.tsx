@@ -94,6 +94,7 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, ca
   if (variant === 'available') {
     return [
       { key: 'makeModel', label: 'Model', className: 'w-44', sortField: 'makeModel', render: (r) => displayText(r.makeModel) },
+      { key: 'parking', label: 'Parking', className: 'w-20', sortField: 'parking', render: (r) => displayText(r.parking) },
       { key: 'status', label: 'Status', className: 'min-w-[8.5rem]', sortField: 'status', render: statusCell },
       { key: 'age', label: 'Age', className: 'w-12', sortField: 'ageYears', render: (r) => displayText(r.ageYears) },
       { key: 'mileage', label: 'Mileage', className: 'w-16', sortField: 'mileage', render: textCell('mileage') },
@@ -143,6 +144,7 @@ function buildColumns(variant: Variant, onSave: AvailabilitySave | undefined, ca
   }
   return [
     { key: 'makeModel', label: 'Model', sortField: 'makeModel', render: (r) => displayText(r.makeModel) },
+    { key: 'parking', label: 'Parking', className: 'w-20', sortField: 'parking', render: (r) => displayText(r.parking) },
     { key: 'status', label: 'Status', sortField: 'status', render: statusCell },
     { key: 'ordDate', label: 'ORD', className: 'hidden xl:table-cell', sortField: 'ordDate', render: dateCell('ordDate') },
     { key: 'vep', label: 'VEP', className: 'hidden xl:table-cell', sortField: 'vepInstall', render: textCell('vepInstall') },

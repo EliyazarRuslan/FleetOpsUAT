@@ -74,7 +74,7 @@ export default function DataLoadPage() {
         <FixedUploadSection
           eyebrow="Data Load"
           title="Vehicle Availability Load"
-          description='Upload the "Availability As Of" workbook. Three sheets are read: "Available  ST  TD  Workshop", "LOUST" and "Long Term " (exact names, fixed layouts).'
+          description='Upload the "Availability As Of" workbook. Three sheets are read: "Available  ST  TD  Workshop", "LOUST" and "Long Term " (exact names, fixed layouts; "Parking" is column B on the Available sheet and column D on LOUST).'
           endpointBase="/api/vehicle-availability/upload"
           commitNote="Full replace per tab: all existing rows in each tab (AVAILABLE / LOUST / LONG TERM) are deleted, then the sheet rows are loaded. Edits made in the app since the last load are overwritten."
         />

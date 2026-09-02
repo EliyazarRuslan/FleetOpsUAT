@@ -145,6 +145,7 @@ export default function AvailabilityRowDetail({ row, onSave, categoryOptions = N
                 value: displayDate(row.contractEndDate) === '—' ? null : displayDate(row.contractEndDate),
               },
               { label: 'Location', value: row.location },
+              { label: 'Parking', value: row.parking },
               { label: 'Car Park Location', value: row.carParkLocation },
             ]}
           />
