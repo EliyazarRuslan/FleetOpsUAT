@@ -5,11 +5,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
 import {
-  DEFAULT_INCENTIVE_TYPES,
+  DEFAULT_TYPES_BY_CATEGORY,
   putAdjustment,
   type ApiResponse,
   type IncentiveCategory,
   type IncentiveRow,
+  type IncentiveTypeRow,
   type MobileClaimAmounts,
 } from './types';
 
@@ -74,21 +75,24 @@ export default function IncentiveTable({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<DraftRow[]>([]);
 
-  // Admin-managed catalogue (Settings → Incentive Types); stock list fallback.
-  const typesQuery = useQuery<ApiResponse<{ label: string; active: boolean }[]>>({
+  // Admin-managed catalogue (Settings → Incentive Types), one list per table;
+  // this table's stock list is the fallback.
+  const typesQuery = useQuery<ApiResponse<IncentiveTypeRow[]>>({
     queryKey: ['incentive-types'],
     queryFn: async () => {
       const res = await fetch('/api/settings/incentive-types');
       if (!res.ok) throw new Error('Failed to load types');
-      const body = (await res.json().catch(() => ({}))) as ApiResponse<{ label: string; active: boolean }[]>;
+      const body = (await res.json().catch(() => ({}))) as ApiResponse<IncentiveTypeRow[]>;
       if (!body.success) throw new Error(body.error ?? 'Failed to load types');
       return body;
     },
     staleTime: 60_000,
   });
+  // Catalogue = this table's active Settings rows; the stock list is only a
+  // fallback while the catalogue request is unavailable.
   const catalogue: string[] =
-    typesQuery.data?.data?.flatMap((t) => (t.active ? [t.label] : [])) ??
-    [...DEFAULT_INCENTIVE_TYPES];
+    typesQuery.data?.data?.flatMap((t) => (t.active && t.category === category ? [t.label] : [])) ??
+    [...DEFAULT_TYPES_BY_CATEGORY[category]];
   // O(1) membership for the render loops below.
   const catalogueLower = new Set(catalogue.map((t) => t.toLowerCase()));
 

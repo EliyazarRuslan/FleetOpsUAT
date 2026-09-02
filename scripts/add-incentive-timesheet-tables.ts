@@ -135,28 +135,34 @@ async function main() {
   console.log('[migrate] fc_timesheet_incentive_rows ensured');
 
   // Admin-managed incentive-type catalogue behind the record sheet's type
-  // dropdown (Settings → Incentive Types). Seeded with the paper form's set.
+  // dropdowns (Settings → Incentive Types), one list per table (DETAILING /
+  // RECOVERY). Existing DBs get `category` via
+  // scripts/add-incentive-types-category.ts.
   await pool.request().query(`
     IF OBJECT_ID('fc_timesheet_incentive_types', 'U') IS NULL
     BEGIN
       CREATE TABLE fc_timesheet_incentive_types (
         id INT IDENTITY(1,1) PRIMARY KEY,
+        category NVARCHAR(20) NOT NULL CONSTRAINT DF_fc_ts_inc_type_category DEFAULT 'DETAILING',
         label NVARCHAR(100) NOT NULL,
         seq INT NOT NULL DEFAULT 0,
         active BIT NOT NULL DEFAULT 1,
         updated_by_user_id INT NULL,
         created_at DATETIME2 NOT NULL DEFAULT GETDATE(),
         updated_at DATETIME2 NOT NULL DEFAULT GETDATE(),
-        CONSTRAINT UQ_fc_ts_inc_type UNIQUE (label)
+        CONSTRAINT UQ_fc_ts_inc_type_cat_label UNIQUE (category, label)
       );
-      INSERT INTO fc_timesheet_incentive_types (label, seq) VALUES
-        (N'$12/25 OT Trip', 1),
-        (N'Detailing $2', 2),
-        (N'$10 Daily WD Incentive', 3),
-        (N'$20 Saturday Incentive', 4),
-        (N'$2 Mobile Allowance', 5),
-        (N'KPI Incentive $50', 6),
-        (N'Part-Timer $14/Hr', 7);
+      INSERT INTO fc_timesheet_incentive_types (category, label, seq) VALUES
+        (N'DETAILING', N'$12/25 OT Trip', 1),
+        (N'DETAILING', N'Detailing $2', 2),
+        (N'DETAILING', N'$10 Daily WD Incentive', 3),
+        (N'DETAILING', N'$20 Saturday Incentive', 4),
+        (N'DETAILING', N'$2 Mobile Allowance', 5),
+        (N'DETAILING', N'KPI Incentive $50', 6),
+        (N'DETAILING', N'Part-Timer $14/Hr', 7),
+        (N'RECOVERY', N'Breakdown incentives', 1),
+        (N'RECOVERY', N'Breakdown Job (Office Hour)', 2),
+        (N'RECOVERY', N'Breakdown Job (After Office)', 3);
       PRINT 'fc_timesheet_incentive_types created + seeded';
     END
     ELSE

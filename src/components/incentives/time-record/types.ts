@@ -130,7 +130,7 @@ export interface ApiResponse<T> {
   error?: string;
 }
 
-/** The record sheet's stock incentive types. */
+/** The record sheet's stock incentive types (DETAILING table). */
 export const DEFAULT_INCENTIVE_TYPES = [
   '$12/25 OT Trip',
   'Detailing $2',
@@ -140,6 +140,23 @@ export const DEFAULT_INCENTIVE_TYPES = [
   'KPI Incentive $50',
   'Part-Timer $14/Hr',
 ] as const;
+
+/** Fallback catalogue per table when Settings → Incentive Types is unreachable.
+ *  RECOVERY has no stock list — its types are managed entirely in Settings
+ *  (seeded by scripts/add-incentive-types-category.ts). */
+export const DEFAULT_TYPES_BY_CATEGORY: Record<IncentiveCategory, readonly string[]> = {
+  DETAILING: DEFAULT_INCENTIVE_TYPES,
+  RECOVERY: [],
+};
+
+/** One row of the admin-managed incentive-type catalogue. */
+export interface IncentiveTypeRow {
+  id: number;
+  category: IncentiveCategory;
+  label: string;
+  seq: number;
+  active: boolean;
+}
 
 export const DOW_LABELS = ['', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
 
