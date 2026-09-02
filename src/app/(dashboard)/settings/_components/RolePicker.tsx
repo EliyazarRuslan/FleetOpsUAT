@@ -20,9 +20,9 @@ export default function RolePicker({ value, onChange, disabled }: RolePickerProp
 
   // Hidden built-ins stay visible on users who already hold them so the
   // selection isn't silently unrepresentable.
-  const options = roles
-    .filter((r) => !r.hidden || held.has(r.key))
-    .map((r) => ({ value: r.key, label: roleLabel(r) }));
+  const options = roles.flatMap((r) =>
+    !r.hidden || held.has(r.key) ? [{ value: r.key, label: roleLabel(r) }] : [],
+  );
 
   return (
     <MultiSelect

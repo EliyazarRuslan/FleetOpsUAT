@@ -7,6 +7,14 @@ export const displayName = (u: UserRow): string =>
 /** Effective role list for a user (multi-role first, falling back to the single role). */
 export const userRoles = (u: UserRow): string[] => (u.roles.length > 0 ? u.roles : [u.role]);
 
+/** Up-to-two-letter initials for the avatar: first + last word, or first two letters of a lone word. */
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[words.length - 1][0]).toUpperCase();
+}
+
 /** Single-line, compact last-login label (en-SG); never wraps at column width. */
 export const formatLastLogin = (iso: string | null): string =>
   iso

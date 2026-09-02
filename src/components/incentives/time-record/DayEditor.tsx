@@ -51,8 +51,12 @@ export default function DayEditor({
       const res = await fetch(
         `/api/incentives/timesheet/day?mobileUserId=${encodeURIComponent(mobileUserId)}&date=${day.date}`,
       );
-      const body = (await res.json().catch(() => ({}))) as ApiResponse<DaySubmissions>;
-      if (!res.ok || !body.success) throw new Error(body.error ?? 'Failed to load day');
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as Partial<ApiResponse<DaySubmissions>>;
+        throw new Error(err.error ?? `Failed to load day (HTTP ${res.status})`);
+      }
+      const body = (await res.json()) as ApiResponse<DaySubmissions>;
+      if (!body.success) throw new Error(body.error ?? 'Failed to load day');
       return body;
     },
     staleTime: 30_000,

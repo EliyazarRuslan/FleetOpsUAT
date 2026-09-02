@@ -1,5 +1,6 @@
 import { cn } from '@/lib/utils';
 import { humanizeRole } from '../_lib/types';
+import { initialsOf } from './userDisplay.helpers';
 
 /* GB CRM-style outlined role chips + initials avatar (settings user lists). */
 
@@ -33,13 +34,6 @@ const AVATAR_TONES = [
   'bg-[var(--color-neutral-600)] text-white',
   'bg-[var(--color-neutral-400)] text-white',
 ] as const;
-
-export function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return '?';
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return (words[0][0] + words[words.length - 1][0]).toUpperCase();
-}
 
 export function UserAvatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' }) {
   let hash = 0;

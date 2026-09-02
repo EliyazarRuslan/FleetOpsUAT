@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 
@@ -45,7 +45,9 @@ export default function MultiSelect({
   const [activeIdx, setActiveIdx] = useState(0);
   const [pos, setPos] = useState<{ top: number; left: number; width: number; up: boolean } | null>(null);
   const [mounted, setMounted] = useState(false);
-  const boxRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLLabelElement>(null);
+  const inputId = useId();
+  const listboxId = `${inputId}-listbox`;
   const inputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
 
@@ -107,6 +109,12 @@ export default function MultiSelect({
     menuRef.current?.children[activeIdx]?.scrollIntoView({ block: 'nearest' });
   }, [open, activeIdx]);
 
+  function openPanel() {
+    if (disabled) return;
+    setActiveIdx(0);
+    setOpen(true);
+  }
+
   function toggle(v: string) {
     if (selected.has(v)) {
       if (requireOne && value.length === 1) return;
@@ -144,10 +152,11 @@ export default function MultiSelect({
 
   return (
     <div className={cn('relative', className)}>
-      {/* Control: chips + filter input. Click anywhere focuses the input and opens. */}
-      <div
+      {/* Control: chips + filter input. A <label htmlFor> makes a click anywhere
+          on the control focus the input natively; focusing opens the panel. */}
+      <label
         ref={boxRef}
-        onClick={() => { if (!disabled) { inputRef.current?.focus(); setActiveIdx(0); setOpen(true); } }}
+        htmlFor={inputId}
         className={cn(
           'flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-lg border bg-white px-2 py-1.5 transition-colors',
           disabled && 'cursor-not-allowed bg-[var(--color-muted-bg)]',
@@ -181,14 +190,17 @@ export default function MultiSelect({
         })}
         <input
           ref={inputRef}
+          id={inputId}
           type="text"
           value={query}
           disabled={disabled}
+          onFocus={openPanel}
+          onClick={openPanel}
           onChange={(e) => { setQuery(e.target.value); setActiveIdx(0); setOpen(true); }}
           onKeyDown={handleKey}
           role="combobox"
           aria-expanded={open}
-          aria-controls={open ? 'multiselect-listbox' : undefined}
+          aria-controls={open ? listboxId : undefined}
           aria-label={ariaLabel ?? 'Filter options'}
           placeholder={value.length === 0 ? placeholder : ''}
           // Suppress the global unlayered *:focus-visible outline — the wrapper
@@ -199,13 +211,13 @@ export default function MultiSelect({
         <svg className="mr-1 size-4 shrink-0 text-neutral-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
           <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
         </svg>
-      </div>
+      </label>
 
       {open && mounted && pos && createPortal(
         // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern; keyboard handled on the combobox input
         <ul
           ref={menuRef}
-          id="multiselect-listbox"
+          id={listboxId}
           role="listbox"
           aria-multiselectable="true"
           aria-label={ariaLabel ?? 'Options'}
