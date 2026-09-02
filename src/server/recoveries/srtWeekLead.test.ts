@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { weekStartSg } from './srtWeekLead';
+import { isNominatedLead, weekStartSg, type SrtWeekLead } from './srtWeekLead';
+
+const lead = (over: Partial<SrtWeekLead> = {}): SrtWeekLead => ({
+  weekStart: '2026-08-31',
+  mobileUserId: 'mu_lead',
+  webUserId: 15,
+  name: 'Ken',
+  email: 'ken@example.com',
+  assignedBy: 'cce@example.com',
+  ...over,
+});
 
 describe('weekStartSg', () => {
   it('returns the Monday of a mid-week SGT date', () => {
@@ -20,5 +30,21 @@ describe('weekStartSg', () => {
   it('rolls over at SGT midnight, not UTC midnight', () => {
     // 2026-08-23 17:00 UTC = 2026-08-24 01:00 SGT (Monday) → new week
     expect(weekStartSg(new Date('2026-08-23T17:00:00Z'))).toBe('2026-08-24');
+  });
+});
+
+describe('isNominatedLead', () => {
+  it('matches the nominated mobile user id', () => {
+    expect(isNominatedLead(lead(), { id: 'mu_lead', email: 'other@example.com' })).toBe(true);
+  });
+
+  it('matches the nominated email case-insensitively', () => {
+    expect(isNominatedLead(lead(), { id: 'someone-else', email: 'Ken@Example.com' })).toBe(true);
+  });
+
+  it('does not match a different crew login', () => {
+    expect(
+      isNominatedLead(lead(), { id: 'mu_team', email: 'gbcrgoldbell@gmail.com' }),
+    ).toBe(false);
   });
 });

@@ -115,11 +115,9 @@ export default function RecoveriesPage() {
     [router],
   );
 
-  // No. 1 SRT: tapping a breakdown card opens the decision sheet (read the
-  // details, then assign / proceed / pend / cancel) instead of the form —
-  // opening the form would be a working action, not a dispatching one.
-  // No. 2/3 SRT holding a job get their own sheet: open it, or hand it back
-  // to the No. 1 with the reason they cannot perform it.
+  // No. 1 SRT: tapping a breakdown card opens the decision sheet (assign /
+  // proceed / pend / cancel). The assigned SRT gets open-or-return. Anyone
+  // else opens the job in review — view only, the job must not start.
   const openRecovery = useCallback(
     (r: RecoveryListItem) => {
       const isBreakdown = (r.incidentType ?? 'BREAKDOWN').toUpperCase() !== 'ACCIDENT';
@@ -132,6 +130,8 @@ export default function RecoveriesPage() {
           setMemberTarget(r);
           return;
         }
+        navigateToRecovery(r, { review: true });
+        return;
       }
       navigateToRecovery(r);
     },
@@ -192,6 +192,7 @@ export default function RecoveriesPage() {
         current={current}
         displayed={displayed}
         tab={tab}
+        isLead={isLead}
         acceptingId={acceptingId}
         onOpen={openRecovery}
         onAccept={(id) => acceptMutation.mutate(id)}
@@ -287,7 +288,6 @@ function RecoveriesToolbar({
 }) {
   return (
     <>
-      {/* Week-lead banner — the nominee sees their assign powers spelled out */}
       {isLead && (
         <div className="mx-4 mt-3 flex items-center gap-2 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-3 py-2">
           <span aria-hidden className="text-sm">👑</span>
@@ -349,6 +349,7 @@ function RecoveryListSection({
   current,
   displayed,
   tab,
+  isLead,
   acceptingId,
   onOpen,
   onAccept,
@@ -356,6 +357,7 @@ function RecoveryListSection({
   current: UseQueryResult<RecoveryListItem[], Error>;
   displayed: RecoveryListItem[];
   tab: RecoveryTab;
+  isLead: boolean;
   acceptingId: string | null;
   onOpen: (r: RecoveryListItem) => void;
   onAccept: (id: string) => void;
@@ -403,7 +405,7 @@ function RecoveryListSection({
                 recovery={r}
                 onClick={() => onOpen(r)}
                 onAccept={
-                  tab === 'active' && !r.mine && !r.assigneeName
+                  isLead && tab === 'active' && !r.mine && !r.assigneeName
                     ? () => onAccept(r.id)
                     : undefined
                 }

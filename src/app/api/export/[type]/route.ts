@@ -612,6 +612,8 @@ async function exportJobCompleted() {
            updated_at, completed_by
     FROM fc_detailing_jobs
     WHERE status = 'COMPLETED'
+      AND (time_slot IS NULL OR (time_slot <> 'RETURNS' AND time_slot <> 'BREAKDOWN'))
+      AND (detail_id IS NULL OR detail_id NOT LIKE 'CRSR%')
     ORDER BY updated_at DESC
   `);
 

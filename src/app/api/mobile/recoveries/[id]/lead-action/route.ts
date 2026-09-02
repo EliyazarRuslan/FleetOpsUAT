@@ -4,7 +4,7 @@ import { db } from '@/server/db';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { logActionAudit } from '@/server/audit';
-import { getWeekLead } from '@/server/recoveries/srtWeekLead';
+import { resolveLeadAccess } from '@/server/recoveries/srtWeekLead';
 import { ensureHoldColumns } from '@/server/recoveries/breakdownHold';
 import { recordRecoveryAction, type RecoveryActionKind } from '@/server/recoveries/recoveryJourney';
 
@@ -58,19 +58,18 @@ export async function POST(
       );
     }
 
-    const weekLead = await getWeekLead();
-    if (weekLead == null || weekLead.mobileUserId !== caller.id) {
+    const access = await resolveLeadAccess(caller);
+    if (!access.canDispatch) {
       return NextResponse.json(
         {
           success: false,
-          error: weekLead
-            ? `Only ${weekLead.name} (No. 1 SRT this week) can do this`
+          error: access.lead
+            ? `Only ${access.lead.name} (No. 1 SRT this week) can do this`
             : 'No No. 1 SRT is nominated this week — ask the CCE to set one',
         },
         { status: 403 },
       );
     }
-
     const existing = await db.breakdownCase.findUnique({
       where: { id },
       select: { id: true, status: true, sourceDetailingJobId: true, summary: true },

@@ -10,7 +10,14 @@ import { todaySg } from '@/lib/sgTime';
  * /api/mobile/recoveries/[id]/assign gate reads this table).
  *
  * One row per week (week_start UNIQUE); re-nominating overwrites the week.
+ *
+ * Only the nominated No. 1 may assign / pend / cancel. Other SRTs may open a
+ * job to read it; that open must not start the job.
  */
+
+/** SQL fragment — role name is a constant, never user input. */
+export const SQL_HAS_SRT_ROLE =
+  `(u.role = 'srt' OR ',' + COALESCE(u.roles, '') + ',' LIKE '%,srt,%')`;
 
 export interface SrtWeekLead {
   weekStart: string;
@@ -19,6 +26,14 @@ export interface SrtWeekLead {
   name: string;
   email: string | null;
   assignedBy: string | null;
+}
+
+export interface LeadAccess {
+  lead: SrtWeekLead | null;
+  /** Caller is the CCE-nominated No. 1 this week. */
+  isMe: boolean;
+  /** Same as isMe — only No. 1 may assign / pend / cancel. */
+  canDispatch: boolean;
 }
 
 /** Monday of the current SGT week as YYYY-MM-DD. */
@@ -130,4 +145,24 @@ export async function setWeekLead(lead: {
     email: lead.email,
     assignedBy: lead.assignedBy,
   };
+}
+
+/** True when the caller is the nominated No. 1 (mobile id or email). */
+export function isNominatedLead(
+  lead: SrtWeekLead,
+  caller: { id: string; email: string },
+): boolean {
+  if (lead.mobileUserId.trim() === caller.id.trim()) return true;
+  const leadEmail = (lead.email ?? '').trim().toLowerCase();
+  return leadEmail.length > 0 && leadEmail === caller.email.trim().toLowerCase();
+}
+
+/** Who may assign / pend / cancel: only the nominated No. 1 (id or email). */
+export async function resolveLeadAccess(caller: {
+  id: string;
+  email: string;
+}): Promise<LeadAccess> {
+  const lead = await getWeekLead();
+  const isMe = lead != null && isNominatedLead(lead, caller);
+  return { lead, isMe, canDispatch: isMe };
 }

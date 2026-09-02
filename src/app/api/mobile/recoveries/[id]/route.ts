@@ -123,6 +123,9 @@ export async function GET(
         ru.full_name AS reported_by_name,
         au.full_name AS assigned_to_name,
         au.email AS assigned_to_email,
+        CASE WHEN au.id IS NOT NULL AND (
+          au.role = 'srt' OR ',' + COALESCE(au.roles, '') + ',' LIKE '%,srt,%'
+        ) THEN 1 ELSE 0 END AS assigned_to_is_srt,
         dj.detail_id,
         bc.source_detailing_job_id,
         holder.holder_name, holder.holder_mobile_user_id
@@ -252,10 +255,12 @@ export async function GET(
       vouchersIssued,
       photos,
       prefill,
-      assigneeName: row.holder_name ?? row.assigned_to_name ?? null,
+      assigneeName:
+        row.holder_name ?? (row.assigned_to_is_srt ? row.assigned_to_name : null) ?? null,
       mine:
         row.holder_mobile_user_id === mobileUser.id ||
         (row.holder_mobile_user_id == null &&
+          Boolean(row.assigned_to_is_srt) &&
           typeof row.assigned_to_email === 'string' &&
           row.assigned_to_email.toLowerCase() === mobileUser.email.toLowerCase()),
     };

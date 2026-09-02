@@ -4,7 +4,7 @@ import { db } from '@/server/db';
 import { getReadPool, sql } from '@/lib/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { logActionAudit } from '@/server/audit';
-import { getWeekLead } from '@/server/recoveries/srtWeekLead';
+import { resolveLeadAccess } from '@/server/recoveries/srtWeekLead';
 import { clearHold } from '@/server/recoveries/breakdownHold';
 import { recordRecoveryAction, stampRecoveryPair } from '@/server/recoveries/recoveryJourney';
 
@@ -98,12 +98,11 @@ export async function POST(
     // No replacement gate — recovery cases hand to the SRT immediately; the
     // replacement is decided in parallel by the CCE (2026-08-18).
 
-    // Who may assign: the week's "Nombor 1 SRT" (CCE-nominated lead) may
-    // distribute or reassign ANY open case; everyone else may only hand over
-    // a case they currently hold. Unclaimed pool jobs are taken via Accept.
-    const weekLead = await getWeekLead();
-    const callerIsLead = weekLead != null && weekLead.mobileUserId === caller.id;
-    if (!callerIsLead) {
+    // Who may assign: the week's No. 1 SRT, or any SRT-role login (shared
+    // crew phone), may distribute ANY open case. Everyone else may only hand
+    // over a case they currently hold. Unclaimed pool jobs are taken via Accept.
+    const access = await resolveLeadAccess(caller);
+    if (!access.canDispatch) {
       const pool0 = await getReadPool();
       const callerWeb = await findWebUserByEmail(pool0, caller.email);
       const ownsViaCase =
@@ -118,6 +117,7 @@ export async function POST(
         select: { id: true },
       });
       if (!ownsViaCase && !ownsViaDispatch) {
+        const weekLead = access.lead;
         return NextResponse.json(
           {
             success: false,

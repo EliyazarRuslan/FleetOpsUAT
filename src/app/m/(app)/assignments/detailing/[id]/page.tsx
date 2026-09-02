@@ -8,6 +8,7 @@ import MobileBackButton from '@/components/mobile/MobileBackButton';
 import Spinner from '@/components/ui/spinner';
 import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload';
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
+import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { enqueue } from '@/lib/offline/queue';
 import { todaySg } from '@/lib/sgTime';
 import { OVERTIME_PAIR_MESSAGE, overtimePairIncomplete } from '@/lib/overtime';
@@ -192,6 +193,7 @@ export default function DetailingFormPage() {
   // tab) and its /m/recoveries/job/[id] alias (Recovery tab). Leaving the
   // page must return to the tab it was opened from.
   const homePath = pathname.startsWith('/m/recoveries') ? '/m/recoveries' : '/m/assignments';
+  const { user: mobileUser } = useMobileAuth();
 
   // Week-lead ("No. 1 SRT") check — the lead opening a recovery-lane job is
   // reading it, not working it, so the auto-start below is suppressed.
@@ -237,6 +239,7 @@ export default function DetailingFormPage() {
   const [offlineFlash, setOfflineFlash] = useState(false);
   const [savedPhotoUrls, setSavedPhotoUrls] = useState<string[]>([]);
   const [attendedBy, setAttendedBy] = useState<string | null>(null);
+  const [pickUpBy, setPickUpBy] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   // Completed jobs render read-only — no check-in gate, no Save/Submit.
@@ -348,6 +351,18 @@ export default function DetailingFormPage() {
   // by the gates below and the form title further down.
   const isRecoveryLane =
     form.timeSlot === 'BREAKDOWN' || form.detailNo.toUpperCase().startsWith('CRSR');
+  // Assigned SRT: a pair stamped to them, or planner Pick Up By naming them.
+  // Anyone else on a recovery job is a viewer — open must not start the job.
+  const meName = (mobileUser?.fullName ?? '').trim().toLowerCase();
+  const assignedOnCard =
+    workshopPairs.some((p) => p.mine) ||
+    (Boolean(meName) && (pickUpBy ?? '').trim().toLowerCase() === meName);
+  // Assigned SRT opens from "Your job" without ?review=1. Treat that as
+  // holding even if the pair stamp has not landed yet — the start API
+  // still 403s a viewer who deep-links without a dispatch.
+  const openedToWork = isRecoveryLane && !reviewMode && !isWeekLead;
+  const iHoldThisJob = assignedOnCard || openedToWork;
+  const viewerOnly = isRecoveryLane && !iHoldThisJob;
   // The current visit's nature on a recovery job: the ORIGINAL scope (visit
   // seq 1) and the Ready-To-Return leg are recovery work (Recovery Form, SRT
   // tier, recovery OT). A later-added scope (seq > 1) is detailing work and
@@ -373,7 +388,7 @@ export default function DetailingFormPage() {
     form.replacementVehicle.trim() === '';
   // Fields lock until Start Job is pressed (photo attachments stay allowed);
   // a finished job stays read-only throughout. Review mode locks everything.
-  const fieldsLocked = jobLockedForMe || notStarted || reviewMode;
+  const fieldsLocked = jobLockedForMe || notStarted || reviewMode || viewerOnly;
 
   // Passive location sharing while the job is actively being worked
   // (loaded, not finished, and Start pressed → attendedBy set).
@@ -478,6 +493,7 @@ export default function DetailingFormPage() {
       setSavedPhotoUrls(card.photoUrls ?? []);
       setSavedChecklist(card.checklistPhotos ?? { ...EMPTY_CHECKLIST });
       setAttendedBy(card.attendedBy ?? null);
+      setPickUpBy(card.pickUpBy ?? null);
       setHasAssignedScope(card.assignedPairSeq != null);
       setScopeCompleted(card.assignedScopeCompleted ?? false);
       setWorkshopPairs(card.workshopPairs ?? []);
@@ -752,13 +768,15 @@ export default function DetailingFormPage() {
   // decision blocks Start (the server would 409) — the CCE's Yes/No landing
   // flips replDecisionPending and the effect fires then.
   //
-  // No. 1 SRT exception: on recovery-lane jobs the week lead opens jobs to
-  // READ them (assign / pend / cancel decisions) — their open must never
-  // stamp a start. Only the SRT the job is handed to starts it by opening
-  // (or the lead does, via the manual Start button, when proceeding).
+  // Recovery-lane start rules:
+  //  - No. 1 opens to read / assign — never auto-start (manual Start if they
+  //    take the job themselves via Proceed).
+  //  - Other SRTs who do not hold the job view only — never start.
+  //  - The assigned SRT opening to work it auto-starts.
   const autoStartAttempted = useRef(false);
   const leadCheckPending = isRecoveryLane && srtLeadPending;
-  const suppressAutoStart = (isRecoveryLane && isWeekLead) || reviewMode;
+  const suppressAutoStart =
+    reviewMode || viewerOnly || (isRecoveryLane && isWeekLead);
   // react-doctor-disable-next-line react-doctor/no-set-state-after-await-in-effect -- handleStart's post-await setState calls are shared with the manual Start button; the once-per-load ref guard plus handleStart's own `starting` guard make the effect fire exactly once, and a post-unmount setState is a React no-op here
   useEffect(() => {
     if (prefillLoading || !notStarted || replDecisionPending || autoStartAttempted.current) return;
@@ -1462,10 +1480,13 @@ export default function DetailingFormPage() {
             ? 'Waiting for the CCE to decide Replacement Yes/No'
             : null
         }
-        // The week lead's open never auto-starts (review must stay passive),
-        // so the footer offers the manual Start Job button instead of the
-        // perpetual "Starting…" in-flight state.
-        manualStart={leadCheckPending || suppressAutoStart}
+        // Manual Start only for the holder who did not auto-start (No. 1
+        // after Proceed). Viewers must not see Start.
+        manualStart={
+          !reviewMode &&
+          !viewerOnly &&
+          (leadCheckPending || (isRecoveryLane && isWeekLead))
+        }
       />
       )}
     </div>

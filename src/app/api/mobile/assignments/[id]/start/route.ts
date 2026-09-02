@@ -2,11 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { pushRunnerUpdate } from '@/server/events';
-import {
-  normalizeWorkshopScopes,
-  type WorkshopScopePair,
-} from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { normalizeWorkshopScopes } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRental';
+import { callerMayStartRecoveryJob, pairIsMine } from '@/server/recoveries/recoveryStartGate';
 
 /**
  * POST /api/mobile/assignments/[id]/start
@@ -29,15 +27,6 @@ import { isOpenCloseRentalScopePair, isOpenRentalScopePair } from '@/lib/openRen
  * the Start gate shipped) keeps its original date/time on a re-press.
  */
 
-/** Match a pair to the caller — email is the stable key; name is the legacy
- *  fallback (mirrors mapDetailingRow in ../route.ts). */
-function pairIsMine(p: WorkshopScopePair, name: string, email: string): boolean {
-  const pe = (p.ccrEmail ?? '').trim().toLowerCase();
-  return pe
-    ? email !== '' && pe === email
-    : name !== '' && (p.ccr ?? '').trim().toLowerCase() === name;
-}
-
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -54,6 +43,20 @@ export async function POST(
     const { id } = await params;
 
     const readPool = await getReadPool();
+    const startGate = await callerMayStartRecoveryJob(readPool, id, {
+      id: mobileUser.id,
+      email: mobileUser.email,
+      fullName: mobileUser.fullName,
+    });
+    if (startGate.isRecoveryLane && !startGate.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Only the assigned SRT can start this job — open it to view, or wait for No. 1 to assign you',
+        },
+        { status: 403 },
+      );
+    }
 
     // Gate: the CCE must decide the replacement Yes/No before any CCR can
     // start work on the job.

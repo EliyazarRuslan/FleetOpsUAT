@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
-import { getWeekLead, weekStartSg } from '@/server/recoveries/srtWeekLead';
+import { resolveLeadAccess, weekStartSg } from '@/server/recoveries/srtWeekLead';
 
 /**
  * GET /api/mobile/srt-lead
  *
  * The week's "Nombor 1 SRT" nomination (set by the CCE from the Command
- * Center Breakdown Jobs panel). `isMe` tells the app to unlock the assign
- * controls on the Recovery surface — the server-side gate lives in
- * /api/mobile/recoveries/[id]/assign either way.
+ * Center Breakdown Jobs panel). `isMe` / `canDispatch` are true only for
+ * the nominated No. 1 — they unlock assign / proceed / pend / cancel.
+ * Other SRTs may view a job; that open must not start it.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -19,15 +19,16 @@ export async function GET(request: NextRequest) {
         { status: 401 },
       );
     }
-    const lead = await getWeekLead();
+    const access = await resolveLeadAccess(caller);
     return NextResponse.json({
       success: true,
       data: {
         weekStart: weekStartSg(),
-        lead: lead
-          ? { name: lead.name, mobileUserId: lead.mobileUserId }
+        lead: access.lead
+          ? { name: access.lead.name, mobileUserId: access.lead.mobileUserId }
           : null,
-        isMe: lead != null && lead.mobileUserId === caller.id,
+        isMe: access.isMe,
+        canDispatch: access.canDispatch,
       },
     });
   } catch (error) {

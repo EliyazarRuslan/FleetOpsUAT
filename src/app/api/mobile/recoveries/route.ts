@@ -126,7 +126,10 @@ export async function GET(request: NextRequest) {
         dj.replacement_decision, dj.replacement_vehicle,
         holder.holder_name, holder.holder_mobile_user_id,
         assignedWeb.full_name AS assigned_web_name,
-        assignedWeb.email AS assigned_web_email
+        assignedWeb.email AS assigned_web_email,
+        CASE WHEN assignedWeb.id IS NOT NULL AND (
+          assignedWeb.role = 'srt' OR ',' + COALESCE(assignedWeb.roles, '') + ',' LIKE '%,srt,%'
+        ) THEN 1 ELSE 0 END AS assigned_web_is_srt
       FROM breakdown_cases bc
       LEFT JOIN vehicles v ON v.id = bc.vehicle_id
       LEFT JOIN fc_detailing_jobs dj ON dj.id = bc.source_detailing_job_id
@@ -196,12 +199,16 @@ export async function GET(request: NextRequest) {
         r.status !== 'RESOLVED' &&
         (['COMPLETED', 'WORKSHOP', 'READY_RETURN'].includes(String(r.source_job_status ?? '')) ||
           originalScopeDone(r.source_workshop_scopes)),
-      assigneeName: r.holder_name ?? r.assigned_web_name ?? null,
-      // Mine via the dispatch row, or (dispatch-less legacy assignment) via
+      // Holder is an active SRT dispatch, else assigned_to only when that
+      // web user is an SRT — a CCE/creator on assigned_to is not a claim.
+      assigneeName:
+        r.holder_name ?? (r.assigned_web_is_srt ? r.assigned_web_name : null) ?? null,
+      // Mine via the dispatch row, or (dispatch-less SRT assignment) via
       // the assigned web user's email matching the caller's.
       mine:
         r.holder_mobile_user_id === mobileUser.id ||
         (r.holder_mobile_user_id == null &&
+          Boolean(r.assigned_web_is_srt) &&
           typeof r.assigned_web_email === 'string' &&
           r.assigned_web_email.toLowerCase() === mobileUser.email.toLowerCase()),
     }));

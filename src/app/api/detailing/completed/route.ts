@@ -42,20 +42,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const reqList = pool.request();
     const reqCount = pool.request();
 
-    // Filters apply per-source (column names differ) but reuse the same bound
-    // params across both sub-selects of the UNION.
-    // Completed detailing jobs — but NOT Open Rental jobs (time_slot='RETURNS').
-    // Rentals live in the Open/Close Rentals pages, not Job Completed.
+    // Completed detailing/servicing jobs only. Open Rental (RETURNS) lives
+    // on the rentals pages; recovery/breakdown (BREAKDOWN / CRSR) lives on
+    // Recovery Completed.
     const dCond: string[] = [
       "j.status = 'COMPLETED'",
-      "(j.time_slot IS NULL OR j.time_slot <> 'RETURNS')",
-      // Jobs completed via Ready To Return belong here too. They also show in
-      // the planner's RTR section, but only for 60 days from the stamp and
-      // only on that board — this page is the archive across all dates, and
-      // excluding them used to strand older ones on no page at all. (The
-      // job-completed export never excluded them either.)
+      "(j.time_slot IS NULL OR (j.time_slot <> 'RETURNS' AND j.time_slot <> 'BREAKDOWN'))",
+      "(j.detail_id IS NULL OR j.detail_id NOT LIKE 'CRSR%')",
     ];
-    const rCond: string[] = ["b.status = 'RESOLVED'"];   // closed recovery cases
 
     const bind = (name: string, value: string) => {
       reqList.input(name, sql.VarChar(100), value);
@@ -65,26 +59,20 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (from) {
       bind('from', from);
       dCond.push('j.job_date >= @from');
-      rCond.push('CONVERT(date, b.resolved_at) >= @from');
     }
     if (to) {
       bind('to', to);
       dCond.push('j.job_date <= @to');
-      rCond.push('CONVERT(date, b.resolved_at) <= @to');
     }
     if (search) {
       bind('q', `%${search}%`);
       dCond.push('(j.vehicle_number LIKE @q OR j.company LIKE @q OR j.job_scope LIKE @q OR j.username LIKE @q OR j.detail_id LIKE @q)');
-      rCond.push('(v.vehicle_number LIKE @q OR b.customer_name LIKE @q OR b.summary LIKE @q)');
     }
     if (pic) {
       bind('pic', `%${pic}%`);
       dCond.push('j.job_pic LIKE @pic');
-      rCond.push('(COALESCE(u.full_name, b.assigned_cce) LIKE @pic)');
     }
 
-    // UNION ALL of completed detailing jobs + resolved recovery cases. Explicit
-    // CASTs keep column types aligned across both sub-selects.
     const unionSql = `
       SELECT
         j.id AS id,
@@ -109,31 +97,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       FROM fc_detailing_jobs j
       LEFT JOIN fc_runner_submissions s ON s.job_id = j.id
       WHERE ${dCond.join(' AND ')}
-      UNION ALL
-      SELECT
-        b.id AS id,
-        CONVERT(varchar(10), b.reported_at, 23) AS job_date,
-        CAST(NULL AS varchar(20)) AS time_slot,
-        v.vehicle_number AS vehicle_number,
-        v.model AS vehicle_model,
-        b.customer_name AS company,
-        COALESCE(u.full_name, b.assigned_cce) AS job_pic,
-        b.summary AS job_scope,
-        b.recovery_team AS pick_up_by,
-        CAST(NULL AS varchar(100)) AS detail_id,
-        CAST(NULL AS varchar(32)) AS task_status,
-        CAST(NULL AS varchar(32)) AS runner_status,
-        CAST(b.resolved_at AS datetime2) AS completed_at,
-        CAST(NULL AS int) AS submission_id,
-        CAST(NULL AS decimal(18,2)) AS trip_allowance_total,
-        CAST(NULL AS varchar(32)) AS approval_status,
-        CAST('RECOVERY' AS varchar(16)) AS source,
-        CAST(NULL AS nvarchar(20)) AS reopen_status,
-        CAST(NULL AS nvarchar(255)) AS reopen_requested_by
-      FROM breakdown_cases b
-      INNER JOIN vehicles v ON v.id = b.vehicle_id
-      LEFT JOIN users u ON u.id = b.assigned_to
-      WHERE ${rCond.join(' AND ')}
     `;
 
     reqList.input('offset', sql.Int, offset);

@@ -132,7 +132,7 @@ export default function RecoveryCompletedPage() {
       <PageHeader
         eyebrow="Recovery & Breakdown"
         title="Recovery Completed"
-        description={`${meta?.total ?? 0} jobs`}
+        description={isLoading ? 'Loading…' : `${meta?.total ?? 0} jobs`}
       />
 
       <div className="card flex items-center gap-3 p-3">

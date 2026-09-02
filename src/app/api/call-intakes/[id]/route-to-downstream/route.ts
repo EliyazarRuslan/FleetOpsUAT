@@ -110,7 +110,6 @@ export async function POST(
         .input('towRequired', sql.Bit, towRequired ? 1 : 0)
         .input('incidentType', sql.NVarChar(32), incidentType)
         .input('urgency', sql.NVarChar(32), urgency)
-        .input('assignedTo', sql.Int, user.userId)
         .input('assignedCce', sql.NVarChar(100), user.email)
         .query(`
           INSERT INTO breakdown_cases (
@@ -119,7 +118,7 @@ export async function POST(
             created_at, updated_at
           ) VALUES (
             @id, @vehicleId, @reportedBy, 'OPEN', @severity, @summary,
-            @towRequired, GETDATE(), @incidentType, @urgency, @assignedTo, @assignedCce,
+            @towRequired, GETDATE(), @incidentType, @urgency, NULL, @assignedCce,
             GETDATE(), GETDATE()
           )
         `);

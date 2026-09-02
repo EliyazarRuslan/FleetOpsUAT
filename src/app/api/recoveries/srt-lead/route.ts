@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getReadPool, sql } from '@/lib/db';
 import { getUserFromRequest } from '@/lib/auth';
 import { logActionAudit } from '@/server/audit';
-import { getWeekLead, setWeekLead, weekStartSg } from '@/server/recoveries/srtWeekLead';
+import { getWeekLead, setWeekLead, weekStartSg, SQL_HAS_SRT_ROLE } from '@/server/recoveries/srtWeekLead';
 
 /**
  * /api/recoveries/srt-lead — the week's "Nombor 1 SRT" nomination.
@@ -14,11 +14,6 @@ import { getWeekLead, setWeekLead, weekStartSg } from '@/server/recoveries/srtWe
  * POST → { mobileUserId } — CCE nominates the lead for the current SGT week.
  *        Re-posting overwrites the week's nomination.
  */
-
-// SQL predicate for "user holds role r" across the single `role` column and
-// the CSV `roles` column. Role name is a constant here, never user input.
-const HAS_SRT_ROLE =
-  `(u.role = 'srt' OR ',' + COALESCE(u.roles, '') + ',' LIKE '%,srt,%')`;
 
 interface RosterRow {
   mobileUserId: string;
@@ -43,7 +38,7 @@ async function loadRoster(): Promise<RosterRow[]> {
       ON LOWER(mu.email) = LOWER(u.email)
       AND mu.active = 1
     WHERE u.status = 'active'
-      AND ${HAS_SRT_ROLE}
+      AND ${SQL_HAS_SRT_ROLE}
     ORDER BY name ASC
   `);
   return result.recordset;

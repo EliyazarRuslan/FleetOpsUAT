@@ -55,20 +55,27 @@ export async function POST(
       );
     }
 
-    // First-wins: someone else already owns it (assigned_to or an active
-    // dispatch) → report who, never steal.
+    // First-wins: someone else already owns it (an SRT on assigned_to, or
+    // an active dispatch) → report who, never steal. A CCE/creator stamped
+    // on assigned_to is not a claim — the job stays in the pool.
     if (existing.assignedTo != null && existing.assignedTo !== callerWebUser.id) {
       const owner = await pool
         .request()
         .input('uid', sql.Int, existing.assignedTo)
-        .query<{ full_name: string | null; email: string }>(
-          'SELECT TOP 1 full_name, email FROM users WHERE id = @uid',
+        .query<{ full_name: string | null; email: string; is_srt: number }>(`
+          SELECT TOP 1 full_name, email,
+            CASE WHEN role = 'srt' OR ',' + COALESCE(roles, '') + ',' LIKE '%,srt,%'
+              THEN 1 ELSE 0 END AS is_srt
+          FROM users WHERE id = @uid
+        `);
+      const ownerRow = owner.recordset[0];
+      if (ownerRow?.is_srt) {
+        const takenBy = ownerRow.full_name || ownerRow.email || 'another SRT';
+        return NextResponse.json(
+          { success: false, error: `Already taken by ${takenBy}`, code: 'TAKEN', takenBy },
+          { status: 409 },
         );
-      const takenBy = owner.recordset[0]?.full_name || owner.recordset[0]?.email || 'another SRT';
-      return NextResponse.json(
-        { success: false, error: `Already taken by ${takenBy}`, code: 'TAKEN', takenBy },
-        { status: 409 },
-      );
+      }
     }
     const otherDispatch = await db.mobileDispatch.findFirst({
       where: {

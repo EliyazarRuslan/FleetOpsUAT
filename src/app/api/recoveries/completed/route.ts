@@ -13,15 +13,14 @@ const READ_ROLES: Role[] = [
 /**
  * GET /api/recoveries/completed?page&limit&q
  *
- * Completed recovery/breakdown jobs (planner BREAKDOWN lane, status
- * COMPLETED) — the archive behind the "Recovery Completed" page. These rows
- * used to linger in the Command Center Ready-To-Return section for the day;
- * they now move here instead. Joined to the replicated case for the incident
- * summary and customer identity.
+ * Completed recovery/breakdown jobs — planner BREAKDOWN lane (or a CRSR
+ * job ref) with status COMPLETED. This is the archive behind Recovery
+ * Completed; Job Completed is detailing/servicing only. Joined to the
+ * replicated case for the incident summary.
  */
 export async function GET(request: NextRequest) {
   try {
-    await requireModuleView(request, 'recoveries', { legacyRoles: READ_ROLES });
+    await requireModuleView(request, 'recovery-completed', { legacyRoles: READ_ROLES });
 
     const url = new URL(request.url);
     const page = Math.max(1, parseInt(url.searchParams.get('page') ?? '1', 10) || 1);
@@ -44,7 +43,8 @@ export async function GET(request: NextRequest) {
         )`;
     }
 
-    const where = `j.time_slot = 'BREAKDOWN' AND j.status = 'COMPLETED'${searchClause}`;
+    const recoveryJob = `(j.time_slot = 'BREAKDOWN' OR j.detail_id LIKE 'CRSR%') AND j.status = 'COMPLETED'`;
+    const where = `${recoveryJob}${searchClause}`;
 
     const [rows, count] = await Promise.all([
       req.query(`
@@ -53,7 +53,8 @@ export async function GET(request: NextRequest) {
           j.attended_by, j.job_scope, j.send_to_workshop, j.remarks,
           j.replacement_vehicle, j.replacement_vehicle_model, j.workshop_scopes,
           j.job_time, j.ret_by, j.back_to_back, j.rpl_veh_location,
-          j.user_email, j.veh_repl_remarks, j.photo_urls, j.checklist_photos,
+          j.user_email, CAST(NULL AS nvarchar(500)) AS veh_repl_remarks,
+          j.photo_urls, j.checklist_photos,
           CONVERT(varchar(10), j.job_date, 23) AS job_date,
           j.updated_at AS completed_at,
           bc.summary AS case_summary, bc.location AS case_location,
@@ -69,7 +70,7 @@ export async function GET(request: NextRequest) {
         .input('q', sql.NVarChar(102), q ? `%${q}%` : null)
         .query(`
           SELECT COUNT(*) AS total FROM fc_detailing_jobs j
-          WHERE j.time_slot = 'BREAKDOWN' AND j.status = 'COMPLETED'
+          WHERE (j.time_slot = 'BREAKDOWN' OR j.detail_id LIKE 'CRSR%') AND j.status = 'COMPLETED'
             ${q ? `AND (
               j.vehicle_number LIKE @q OR j.detail_id LIKE @q OR j.company LIKE @q
               OR j.username LIKE @q OR j.completed_by LIKE @q OR j.job_pic LIKE @q

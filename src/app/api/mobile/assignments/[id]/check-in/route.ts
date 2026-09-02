@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { pushRunnerUpdate } from '@/server/events';
+import { callerMayStartRecoveryJob } from '@/server/recoveries/recoveryStartGate';
 
 /**
  * POST /api/mobile/assignments/[id]/check-in
@@ -51,6 +52,20 @@ export async function POST(
 
     // Resolve the display name from the web user record.
     const readPool = await getReadPool();
+    const startGate = await callerMayStartRecoveryJob(readPool, id, {
+      id: mobileUser.id,
+      email: mobileUser.email,
+      fullName: mobileUser.fullName,
+    });
+    if (startGate.isRecoveryLane && !startGate.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Only the assigned SRT can start this job — open it to view, or wait for No. 1 to assign you',
+        },
+        { status: 403 },
+      );
+    }
     const userResult = await readPool
       .request()
       .input('email', sql.VarChar(256), mobileUser.email.toLowerCase())

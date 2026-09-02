@@ -237,7 +237,7 @@ export async function POST(request: NextRequest) {
           customerPhone,
           towVendor,
           claimType,
-          assignedTo: user.userId,
+          assignedTo: null,
           assignedCce,
         },
       }),
