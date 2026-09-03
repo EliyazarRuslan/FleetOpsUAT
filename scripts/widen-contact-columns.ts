@@ -4,7 +4,7 @@
  * src/lib/contacts.ts).
  *
  *   fc_detailing_jobs.contact_number    50 → 255
- *   fc_breakdown_cases.customer_phone   50 → 255  (replicated from the job)
+ *   breakdown_cases.customer_phone      50 → 255  (replicated from the job)
  *   detailing_reports.contact_number    50 → 255  (mobile report copy)
  *
  * Run: npx tsx scripts/widen-contact-columns.ts
@@ -17,7 +17,7 @@ import { getPool } from '../src/lib/db';
 
 const TARGETS: Array<[table: string, column: string]> = [
   ['fc_detailing_jobs', 'contact_number'],
-  ['fc_breakdown_cases', 'customer_phone'],
+  ['breakdown_cases', 'customer_phone'],
   ['detailing_reports', 'contact_number'],
 ];
 
