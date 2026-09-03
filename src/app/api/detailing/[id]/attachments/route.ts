@@ -22,7 +22,7 @@ import { requireModuleAction, requireModuleView } from '@/server/accessControl';
 import { getReadPool, getPool, sql } from '@/lib/db';
 import { db } from '@/server/db';
 import { logActionAudit } from '@/server/audit';
-import { mergeDetailingJobPhotoUrls, parsePhotoUrls } from '@/server/detailingPhotos';
+import { mergeDetailingJobPhotoUrls, parsePhotoUrls, removeDetailingJobPhoto } from '@/server/detailingPhotos';
 import {
   ATTACHMENT_EXT_BY_MIME,
   MAX_ATTACHMENTS_PER_REQUEST,
@@ -260,5 +260,62 @@ export async function POST(
     }
     console.error('[detailing-attachments POST]', error);
     return NextResponse.json({ success: false, error: 'Upload failed' }, { status: 500 });
+  }
+}
+
+const deleteSchema = z.object({
+  url: z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Attachment URL must be an /uploads/ path'),
+});
+
+/**
+ * DELETE /api/detailing/:id/attachments  { url }
+ *
+ * Detach one attachment (photo / video / PDF) from the job — wrong file
+ * uploaded, duplicate, etc. Reference-only removal across photo_urls, the
+ * Vehicle Checklist slots and the visit pairs; stored bytes are kept for the
+ * audit trail. Gated by the `delete-attachment` module action.
+ */
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const user = await requireModuleAction(request, 'detailing', 'delete-attachment', {
+      legacyRoles: [...UPLOAD_ROLES],
+    });
+    const { id } = await params;
+    const parsed = deleteSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid body' },
+        { status: 400 },
+      );
+    }
+
+    const result = await removeDetailingJobPhoto(id, parsed.data.url);
+    if (result === 'NOT_FOUND') {
+      return NextResponse.json({ success: false, error: 'Detailing job not found' }, { status: 404 });
+    }
+    if (!result.removed) {
+      return NextResponse.json({ success: false, error: 'Attachment is not on this job' }, { status: 404 });
+    }
+
+    await logActionAudit(user, {
+      action: 'DELETE',
+      module: 'detailing',
+      recordTable: 'fc_detailing_jobs',
+      recordId: id,
+      fieldName: result.from.join(','),
+      oldValue: parsed.data.url,
+      summary: 'Removed 1 attachment',
+    });
+
+    return NextResponse.json({ success: true, data: { url: parsed.data.url } });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    console.error('[detailing-attachments DELETE]', error);
+    return NextResponse.json({ success: false, error: 'Failed to remove attachment' }, { status: 500 });
   }
 }

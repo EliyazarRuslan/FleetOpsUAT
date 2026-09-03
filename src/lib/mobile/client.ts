@@ -129,4 +129,5 @@ export const mobileApi = {
   post: <T>(path: string, body?: unknown) => mobileRequest<T>(path, { method: 'POST', body }),
   upload: <T>(path: string, formData: FormData) =>
     mobileRequest<T>(path, { method: 'POST', formData }),
+  del: <T>(path: string, body?: unknown) => mobileRequest<T>(path, { method: 'DELETE', body }),
 };

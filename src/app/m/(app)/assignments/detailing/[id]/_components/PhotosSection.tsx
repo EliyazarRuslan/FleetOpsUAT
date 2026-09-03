@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
+import ReasonDialog from '@/components/mobile/ReasonDialog';
 import { MediaThumb } from '@/components/ui/MediaThumb';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import {
@@ -38,6 +40,9 @@ interface PhotosSectionProps {
   locked: boolean;
   submitting: boolean;
   saving: boolean;
+  /** Detach an already-uploaded photo/video (wrong file). Rejects with a
+   *  message on failure. Absent = read-only thumbnails. */
+  onRemoveSaved?: (url: string) => Promise<void>;
 }
 
 export default function PhotosSection({
@@ -51,7 +56,28 @@ export default function PhotosSection({
   locked,
   submitting,
   saving,
+  onRemoveSaved,
 }: PhotosSectionProps) {
+  const [pendingRemove, setPendingRemove] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState('');
+  const canRemove = !locked && !!onRemoveSaved;
+  const askRemove = canRemove ? (url: string) => { setRemoveError(''); setPendingRemove(url); } : undefined;
+
+  async function confirmRemove() {
+    if (!pendingRemove || !onRemoveSaved) return;
+    setRemoving(true);
+    try {
+      await onRemoveSaved(pendingRemove);
+      setPendingRemove(null);
+    } catch (err) {
+      setRemoveError(err instanceof Error ? err.message : 'Could not remove photo.');
+      setPendingRemove(null);
+    } finally {
+      setRemoving(false);
+    }
+  }
+
   return (
     <CollapsibleSection
       title="Photos"
@@ -77,9 +103,10 @@ export default function PhotosSection({
           <p className="mb-1.5 text-xs font-medium text-neutral-500">
             {previousVisits.length > 0 ? 'This visit' : 'Saved photos'} · {savedPhotoUrls.length}
           </p>
-          <PhotoGrid urls={savedPhotoUrls} labelPrefix="Saved" />
+          <PhotoGrid urls={savedPhotoUrls} labelPrefix="Saved" onRemove={askRemove} />
         </div>
       )}
+      {removeError && <p className="mb-2 text-xs font-medium text-red-600">{removeError}</p>}
 
       {!locked && (
         <>
@@ -105,7 +132,7 @@ export default function PhotosSection({
                     <p className="mb-1.5 text-xs font-medium text-neutral-500">
                       {CHECKLIST_LABELS[cat]} — saved · {saved.length}
                     </p>
-                    <PhotoGrid urls={saved} labelPrefix={CHECKLIST_LABELS[cat]} />
+                    <PhotoGrid urls={saved} labelPrefix={CHECKLIST_LABELS[cat]} onRemove={askRemove} />
                   </div>
                 )}
                 {!locked && (
@@ -128,24 +155,57 @@ export default function PhotosSection({
       {locked && savedPhotoUrls.length === 0 && previousVisits.length === 0 && (
         <p className="text-sm text-neutral-500">No photos attached.</p>
       )}
+
+      <ReasonDialog
+        isOpen={pendingRemove !== null}
+        title="Remove this photo?"
+        confirmLabel="Remove"
+        submitting={removing}
+        onConfirm={() => void confirmRemove()}
+        onClose={() => setPendingRemove(null)}
+      />
     </CollapsibleSection>
   );
 }
 
-function PhotoGrid({ urls, labelPrefix }: { urls: string[]; labelPrefix: string }) {
+function PhotoGrid({
+  urls,
+  labelPrefix,
+  onRemove,
+}: {
+  urls: string[];
+  labelPrefix: string;
+  onRemove?: (url: string) => void;
+}) {
   return (
     <div className="flex flex-wrap gap-2">
       {urls.map((url, i) => (
-        <a
-          key={url}
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-          className="block size-16 overflow-hidden rounded-lg border border-neutral-200"
-          aria-label={`Open ${labelPrefix} attachment ${i + 1}`}
-        >
-          <MediaThumb url={url} alt={`${labelPrefix} attachment ${i + 1}`} />
-        </a>
+        <span key={url} className="relative block size-16">
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="block size-16 overflow-hidden rounded-lg border border-neutral-200"
+            aria-label={`Open ${labelPrefix} attachment ${i + 1}`}
+          >
+            <MediaThumb url={url} alt={`${labelPrefix} attachment ${i + 1}`} />
+          </a>
+          {onRemove && (
+            <button
+              type="button"
+              onClick={() => onRemove(url)}
+              aria-label={`Remove ${labelPrefix} attachment ${i + 1}`}
+              // 44px hit area; the visible dot stays small via the inner span.
+              className="absolute -right-3 -top-3 flex size-11 items-center justify-center text-white"
+            >
+              <span className="flex size-6 items-center justify-center rounded-full bg-black/70 shadow">
+                <svg className="size-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </span>
+            </button>
+          )}
+        </span>
       ))}
     </div>
   );

@@ -13,6 +13,10 @@ interface AttachmentGridProps {
   /** Rendered as the last cell of the grid — the add-attachment tile. When
    *  present the grid stays visible even with no attachments yet. */
   trailing?: ReactNode;
+  /** When provided, each tile gets a remove control (permission-gated by the caller). */
+  onRemove?: (url: string) => void;
+  /** URL currently being removed — its tile dims and the control disables. */
+  removingUrl?: string | null;
 }
 
 /** Only app-relative upload paths may render as href/src — anything else
@@ -20,17 +24,29 @@ interface AttachmentGridProps {
  *  values originate from mobile-client POST bodies. */
 const isSafeUploadUrl = (url: string): boolean => /^\/(api\/)?uploads\//.test(url);
 
+const SGT = 'Asia/Singapore';
+
+/** Full stamp for tooltips: "3 Sep 2026, 10:42". */
 function fmtStamp(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleString('en-SG', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'Asia/Singapore',
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: SGT,
   });
+}
+
+/** "10:42" — the part the CCE actually scans for, so it gets its own line and never truncates. */
+function fmtTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: SGT });
+}
+
+/** "3 Sep" */
+function fmtDay(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: SGT });
 }
 
 /** PDFs have no thumbnail — they render as a document tile instead. */
@@ -45,7 +61,7 @@ function isPdf(url: string, cap: PhotoCaption | undefined): boolean {
  * upload time — render underneath. Renders a muted "-" when there is nothing
  * to show and no `trailing` tile, matching empty-field convention.
  */
-export default function AttachmentGrid({ urls, captions, trailing }: AttachmentGridProps) {
+export default function AttachmentGrid({ urls, captions, trailing, onRemove, removingUrl }: AttachmentGridProps) {
   const safeUrls = urls.filter(isSafeUploadUrl);
   if (safeUrls.length === 0 && !trailing) {
     return <span className="text-xs text-neutral-300">-</span>;
@@ -54,8 +70,23 @@ export default function AttachmentGrid({ urls, captions, trailing }: AttachmentG
     <div className="flex flex-wrap gap-2">
       {safeUrls.map((url, i) => {
         const cap = captions?.[url];
+        const removing = removingUrl === url;
         return (
-          <div key={url} className="w-16">
+          <div key={url} className={`relative w-16 ${removing ? 'opacity-50' : ''}`}>
+            {onRemove && (
+              <button
+                type="button"
+                onClick={() => onRemove(url)}
+                disabled={removing}
+                aria-label={`Remove attachment ${i + 1}`}
+                title="Remove attachment"
+                className="interactive absolute -right-1.5 -top-1.5 z-10 flex size-5 items-center justify-center rounded-full bg-charcoal text-white shadow hover:bg-[var(--color-danger)] disabled:cursor-default"
+              >
+                <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            )}
             <a
               href={url}
               target="_blank"
@@ -85,9 +116,14 @@ export default function AttachmentGrid({ urls, captions, trailing }: AttachmentG
               </p>
             )}
             {cap?.at && (
-              <p className="truncate font-mono text-[9px] leading-tight text-neutral-400">
-                {fmtStamp(cap.at)}
-              </p>
+              <>
+                <p className="font-mono text-[10px] font-semibold leading-tight text-neutral-600 tabular-nums" title={fmtStamp(cap.at)}>
+                  {fmtTime(cap.at)}
+                </p>
+                <p className="truncate font-mono text-[9px] leading-tight text-neutral-400" title={fmtStamp(cap.at)}>
+                  {fmtDay(cap.at)}
+                </p>
+              </>
             )}
           </div>
         );

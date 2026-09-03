@@ -181,3 +181,83 @@ export async function mergeChecklistPhotos(
     `);
   return true;
 }
+
+export interface RemovePhotoResult {
+  removed: boolean;
+  /** Where the URL was found — informational for audit summaries. */
+  from: Array<'photo_urls' | 'checklist_photos' | 'workshop_scopes'>;
+}
+
+/**
+ * Detach one attachment URL from a detailing job everywhere it is referenced:
+ * the flat photo_urls list, every Vehicle Checklist slot, and every workshop
+ * pair's per-visit photos (+ photosAt stamp). Reference-only — the stored
+ * bytes are left alone so the audit trail and any other record pointing at
+ * the file stay intact. Returns 'NOT_FOUND' when the job does not exist.
+ */
+export async function removeDetailingJobPhoto(
+  jobId: string,
+  url: string,
+): Promise<RemovePhotoResult | 'NOT_FOUND'> {
+  const pool = await getPool();
+  const row = await pool
+    .request()
+    .input('id', sql.NVarChar(100), jobId)
+    .query<{ photo_urls: string | null; checklist_photos: string | null; workshop_scopes: string | null }>(
+      'SELECT photo_urls, checklist_photos, workshop_scopes FROM fc_detailing_jobs WHERE id = @id',
+    );
+  if (row.recordset.length === 0) return 'NOT_FOUND';
+  const rec = row.recordset[0];
+  const from: RemovePhotoResult['from'] = [];
+
+  const photoUrls = parsePhotoUrls(rec.photo_urls);
+  const nextPhotoUrls = photoUrls.filter((u) => u !== url);
+  if (nextPhotoUrls.length !== photoUrls.length) from.push('photo_urls');
+
+  const checklist = parseChecklistPhotos(rec.checklist_photos);
+  const nextChecklist: ChecklistPhotos = { ...checklist };
+  let checklistTouched = false;
+  for (const cat of CHECKLIST_CATEGORIES) {
+    const filtered = checklist[cat].filter((u) => u !== url);
+    if (filtered.length !== checklist[cat].length) {
+      checklistTouched = true;
+      nextChecklist[cat] = filtered;
+    }
+  }
+  if (checklistTouched) from.push('checklist_photos');
+
+  const pairs = normalizeWorkshopScopes(rec.workshop_scopes);
+  let pairsTouched = false;
+  for (const p of pairs) {
+    if (p.photos?.includes(url)) {
+      p.photos = p.photos.filter((u) => u !== url);
+      pairsTouched = true;
+    }
+    if (p.photosAt && url in p.photosAt) {
+      const rest = { ...p.photosAt };
+      delete rest[url];
+      p.photosAt = rest;
+      pairsTouched = true;
+    }
+  }
+  if (pairsTouched) from.push('workshop_scopes');
+
+  if (from.length === 0) return { removed: false, from };
+
+  const req = pool.request().input('id', sql.NVarChar(100), jobId);
+  const sets: string[] = ['updated_at = GETDATE()'];
+  if (from.includes('photo_urls')) {
+    req.input('photo_urls', sql.NVarChar(sql.MAX), JSON.stringify(nextPhotoUrls));
+    sets.push('photo_urls = @photo_urls');
+  }
+  if (checklistTouched) {
+    req.input('checklist', sql.NVarChar(sql.MAX), JSON.stringify(nextChecklist));
+    sets.push('checklist_photos = @checklist');
+  }
+  if (pairsTouched) {
+    req.input('ws', sql.NVarChar(sql.MAX), JSON.stringify(pairs));
+    sets.push('workshop_scopes = @ws');
+  }
+  await req.query(`UPDATE fc_detailing_jobs SET ${sets.join(', ')} WHERE id = @id`);
+  return { removed: true, from };
+}

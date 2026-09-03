@@ -7,6 +7,7 @@ import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import Spinner from '@/components/ui/spinner';
 import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload';
+import { checklistWithoutUrl, pairsWithoutUrl, withoutUrl } from './_lib/removeSavedPhoto';
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { enqueue } from '@/lib/offline/queue';
@@ -688,6 +689,16 @@ export default function DetailingFormPage() {
 
   /** Upload each row's pending receipt photos and fold the URLs into the row.
    *  Returns the updated rows (also written into form state). */
+  /** Detach a saved photo/video from this job (wrong file). Server strips it
+   *  from photo_urls / checklist / visit pairs; mirror that locally so the
+   *  thumbnail vanishes without a refetch. */
+  async function removeSavedPhoto(url: string): Promise<void> {
+    await mobileApi.del(`/api/mobile/assignments/${encodeURIComponent(assignmentId)}/photos`, { url });
+    setSavedPhotoUrls((prev) => withoutUrl(prev, url));
+    setSavedChecklist((prev) => checklistWithoutUrl(prev, url));
+    setWorkshopPairs((prev) => pairsWithoutUrl(prev, url));
+  }
+
   async function uploadExpensePhotos(token: string): Promise<VehicleExpenseRow[]> {
     const updated = await Promise.all(
       form.expenses.map(async (row, i) => {
@@ -1416,6 +1427,7 @@ export default function DetailingFormPage() {
             locked={jobLockedForMe || reviewMode}
             submitting={submitting}
             saving={saving}
+            onRemoveSaved={removeSavedPhoto}
           />
 
           {/* Spacer so content isn't hidden under sticky footer */}

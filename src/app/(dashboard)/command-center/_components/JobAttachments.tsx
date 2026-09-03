@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AttachmentGrid from '@/components/command-center/AttachmentGrid';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { toast } from '@/components/ui/Toast';
 import Spinner from '@/components/ui/spinner';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
@@ -43,6 +44,8 @@ interface WebAttachment {
  */
 export default function JobAttachments({ jobId, urls, workshopScopes, checklistPhotos }: JobAttachmentsProps) {
   const [uploading, setUploading] = useState(false);
+  const [pendingRemove, setPendingRemove] = useState<string | null>(null);
+  const [removingUrl, setRemovingUrl] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const { canDo } = useModulePermissions('detailing');
@@ -115,6 +118,35 @@ export default function JobAttachments({ jobId, urls, workshopScopes, checklistP
     }
   }
 
+  async function confirmRemove() {
+    const url = pendingRemove;
+    if (!url) return;
+    setPendingRemove(null);
+    setRemovingUrl(url);
+    try {
+      const res = await fetch(`/api/detailing/${encodeURIComponent(jobId)}/attachments`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error ?? 'Remove failed');
+      }
+      const json = (await res.json()) as { success?: boolean; error?: string };
+      if (!json.success) throw new Error(json.error ?? 'Remove failed');
+      toast.success('Attachment removed');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['detailing'] }),
+        queryClient.invalidateQueries({ queryKey: ['detailing-attachments', jobId] }),
+      ]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Remove failed');
+    } finally {
+      setRemovingUrl(null);
+    }
+  }
+
   const addTile = canDo('upload-attachment') ? (
     <label className="w-16 cursor-pointer">
       <input
@@ -142,5 +174,24 @@ export default function JobAttachments({ jobId, urls, workshopScopes, checklistP
     </label>
   ) : null;
 
-  return <AttachmentGrid urls={urls} captions={captions} trailing={addTile} />;
+  return (
+    <>
+      <AttachmentGrid
+        urls={urls}
+        captions={captions}
+        trailing={addTile}
+        onRemove={canDo('delete-attachment') ? setPendingRemove : undefined}
+        removingUrl={removingUrl}
+      />
+      <ConfirmDialog
+        open={pendingRemove !== null}
+        onClose={() => setPendingRemove(null)}
+        onConfirm={confirmRemove}
+        title="Remove this attachment?"
+        description="It disappears from the job for everyone (web and mobile). The file itself is kept for the audit trail."
+        confirmLabel="Remove"
+        variant="danger"
+      />
+    </>
+  );
 }
