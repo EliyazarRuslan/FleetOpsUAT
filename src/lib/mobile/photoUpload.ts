@@ -2,10 +2,14 @@ import { enqueue } from '@/lib/offline/queue';
 import { genId } from '@/lib/mobile/client';
 
 export interface PickedPhoto {
-  /** Resized, ready-to-upload blob wrapped as a File. */
+  /** Resized image (JPEG) or the captured video as-is, wrapped as a File. */
   file: File;
   /** Object URL for preview — revoke on removal. */
   previewUrl: string;
+  /** Image (downsampled) or video (uploaded as captured). */
+  kind: 'image' | 'video';
+  /** Video length read at pick time; undefined for images or undecodable clips. */
+  durationSec?: number;
 }
 
 /**

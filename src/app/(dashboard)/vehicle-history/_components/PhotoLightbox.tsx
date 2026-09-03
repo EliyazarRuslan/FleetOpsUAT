@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent } from 'react';
 import Dialog from '@/components/ui/Dialog';
+import { MediaFull } from '@/components/ui/MediaThumb';
 
 interface PhotoLightboxProps {
   photos: readonly string[];
@@ -42,12 +43,7 @@ export default function PhotoLightbox({ photos, index, onIndexChange, onClose, l
     <Dialog isOpen={open} onClose={onClose} variant="modal" size="xl" ariaLabel={`${label} — photo viewer`}>
       {open && (
         <div className="relative flex items-center justify-center bg-neutral-900 p-2">
-          {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded field photo served from /uploads; next/image optimization does not apply */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded field photo from /uploads; next/image not applicable */}
-          <img
-            src={photos[index]}
-            alt={`${label} — attachment ${index + 1} of ${count}`}
-            className="max-h-[80dvh] w-auto max-w-full rounded-lg object-contain"
-          />
+          <MediaFull url={photos[index]} alt={`${label} — attachment ${index + 1} of ${count}`} />
 
           {count > 1 && (
             <>

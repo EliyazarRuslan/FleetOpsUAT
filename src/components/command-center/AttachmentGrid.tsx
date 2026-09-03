@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import type { PhotoCaption } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
+import { MediaThumb } from '@/components/ui/MediaThumb';
 
 interface AttachmentGridProps {
   urls: string[];
@@ -70,10 +71,7 @@ export default function AttachmentGrid({ urls, captions, trailing }: AttachmentG
                   <span className="text-[9px] font-semibold uppercase tracking-label">PDF</span>
                 </span>
               ) : (
-                <>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded photo served from /api/uploads; fixed-size thumbnail, next/image adds no value */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded photo thumbnail; fixed-size, no responsive srcset needed */}
-                  <img src={url} alt={`Attachment ${i + 1}`} className="size-full object-cover" loading="lazy" />
-                </>
+                <MediaThumb url={url} alt={`Attachment ${i + 1}`} />
               )}
             </a>
             {cap?.scope && (

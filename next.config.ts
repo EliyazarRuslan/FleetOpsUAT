@@ -12,8 +12,9 @@ const nextConfig: NextConfig = {
   experimental: {
     // Proxy buffers request bodies (10MB default) — CCE fleet listing Excel
     // uploads run ~13MB, which truncated the multipart body and broke
-    // FormData parsing on /api/fleet/upload/preview.
-    proxyClientMaxBodySize: '25mb',
+    // FormData parsing on /api/fleet/upload/preview. Mobile video evidence
+    // (/api/mobile/photos) is capped at 100MB per clip, hence the headroom.
+    proxyClientMaxBodySize: '110mb',
   },
   // Defense-in-depth for the public workshop quotation portal (exposed via the
   // DMZ reverse proxy). The proxy is the primary gate; these headers harden the

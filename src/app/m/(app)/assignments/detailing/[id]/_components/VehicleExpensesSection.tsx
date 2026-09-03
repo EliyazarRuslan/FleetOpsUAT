@@ -1,5 +1,6 @@
 import Input from '@/components/ui/Input';
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
+import { MediaThumb } from '@/components/ui/MediaThumb';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import { cn } from '@/lib/utils';
 import CollapsibleSection from './CollapsibleSection';
@@ -157,8 +158,7 @@ export default function VehicleExpensesSection({
                         className="block size-14 overflow-hidden rounded-lg border border-neutral-200"
                         aria-label={`Open receipt ${pi + 1}`}
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded photo; fixed-size thumbnail */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded receipt thumbnail */}
-                        <img src={url} alt={`Receipt ${pi + 1}`} className="size-full object-cover" loading="lazy" />
+                        <MediaThumb url={url} alt={`Receipt ${pi + 1}`} />
                       </a>
                     ))}
                   </div>

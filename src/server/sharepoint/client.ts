@@ -261,6 +261,24 @@ export async function uploadFile(
   };
 }
 
+/**
+ * Open a drive item's content as a streaming Response, forwarding an optional
+ * HTTP Range header. Graph answers the `/content` call with a 302 to a
+ * pre-authenticated download URL; fetch follows it and keeps `Range`, so the
+ * upstream reply is 206 for partial requests. Caller owns the body.
+ */
+export async function openDriveItemContent(driveItemId: string, range: string | null): Promise<Response> {
+  const driveId = await resolveDriveId();
+  const headers: Record<string, string> = {};
+  if (range) headers.Range = range;
+  const res = await graphFetch(`/drives/${driveId}/items/${driveItemId}/content`, { headers, redirect: 'follow' });
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    throw new Error(`Graph stream ${driveItemId} → ${res.status}: ${body.slice(0, 300)}`);
+  }
+  return res;
+}
+
 export async function downloadFile(driveItemId: string): Promise<{
   buffer: Buffer;
   contentType: string;

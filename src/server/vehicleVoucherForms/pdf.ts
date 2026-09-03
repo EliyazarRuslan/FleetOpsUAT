@@ -17,6 +17,7 @@
  * (see {@link defaultVoucherImageLoader}).
  */
 import fs from 'node:fs/promises';
+import { isVideoUrl } from '@/lib/mediaKind';
 import path from 'node:path';
 import {
   PDFDocument,
@@ -816,7 +817,7 @@ async function embedJobPhotos(
   loadImage: VoucherImageLoader,
 ): Promise<JobPhoto[]> {
   const settled = await Promise.all(
-    urls.slice(0, MAX_JOB_PHOTOS).map(async (url, index) => {
+    urls.filter((url) => !isVideoUrl(url)).slice(0, MAX_JOB_PHOTOS).map(async (url, index) => {
       const bytes = await loadImage(url).catch(() => null);
       if (!bytes) return null;
       const image = await embedImage(doc, bytes, `job photo ${index + 1}`);

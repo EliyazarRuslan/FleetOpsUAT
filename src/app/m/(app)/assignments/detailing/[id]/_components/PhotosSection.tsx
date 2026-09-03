@@ -1,4 +1,5 @@
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
+import { MediaThumb } from '@/components/ui/MediaThumb';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import {
   CHECKLIST_CATEGORIES,
@@ -143,8 +144,7 @@ function PhotoGrid({ urls, labelPrefix }: { urls: string[]; labelPrefix: string 
           className="block size-16 overflow-hidden rounded-lg border border-neutral-200"
           aria-label={`Open ${labelPrefix} attachment ${i + 1}`}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded photo; fixed-size thumbnail */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded photo thumbnail */}
-          <img src={url} alt={`${labelPrefix} attachment ${i + 1}`} className="size-full object-cover" loading="lazy" />
+          <MediaThumb url={url} alt={`${labelPrefix} attachment ${i + 1}`} />
         </a>
       ))}
     </div>

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import PhotoUpload from '@/components/ui/PhotoUpload';
+import { MediaThumb } from '@/components/ui/MediaThumb';
 import SrtFormModal from '@/components/recoveries/SrtFormModal';
 import JobDetailPanel from '@/app/(dashboard)/command-center/_components/JobDetailPanel';
 import type { SendTarget } from '@/app/(dashboard)/command-center/_lib/types';
@@ -67,8 +68,7 @@ function CaseEvidence({ breakdownCase: c }: { breakdownCase: BreakdownCase }) {
                 rel="noopener noreferrer"
                 className="block size-20 overflow-hidden rounded-lg border border-neutral-200 hover:ring-2 hover:ring-primary"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element -- user-uploaded evidence served from /public/uploads; next/image adds no value for thumbnails */}
-                <img src={p.url} alt="Mobile evidence" className="size-full object-cover" loading="lazy" /> {/* react-doctor-disable-line react-doctor/nextjs-no-img-element -- user-uploaded evidence thumbnail from /public/uploads; fixed-size, no responsive srcset needed */}
+                <MediaThumb url={p.url} alt="Mobile evidence" />
               </a>
             ))}
           </div>

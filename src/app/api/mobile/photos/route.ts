@@ -5,12 +5,21 @@ import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { attachClaimPhotos } from '@/server/customerClaims';
 import { putUpload } from '@/server/sharepoint/store';
+import {
+  IMAGE_MAX_BYTES,
+  IMAGE_MIME_TO_EXT,
+  VIDEO_MAX_BYTES,
+  VIDEO_MIME_TO_EXT,
+  extensionForMime,
+  isVideoMime,
+  mimeForExtension,
+} from '@/lib/mediaKind';
 
 /**
  * POST /api/mobile/photos  (multipart/form-data)
  *
- * Generic mobile photo upload used by PhotoUploadWorker. Fields:
- *   - `photo`          (required) the image file
+ * Generic mobile photo / video upload used by PhotoUploadWorker. Fields:
+ *   - `photo`          (required) the image (≤10MB) or video (≤100MB) file
  *   - `reportId`       (optional) remote breakdown_reports.id to attach to —
  *     when present the photo is linked so it surfaces on the web Recoveries card.
  *   - `clientReportId` (optional) device-minted id shared with the breakdown
@@ -27,10 +36,9 @@ import { putUpload } from '@/server/sharepoint/store';
  * Returns { success, data: "<publicUrl>" } — the worker stores `data` as the
  * remote photo reference. Bytes go to SharePoint when SHAREPOINT_ENABLED=true.
  */
-const MAX_BYTES = 10 * 1024 * 1024;
-const ALLOWED_MIME = new Set<string>([
-  'image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif',
-]);
+// Photos (downsampled client-side) and short videos (≤60s enforced
+// client-side — the server can only cap bytes without a decoder).
+const ALLOWED_MIME = new Set<string>([...Object.keys(IMAGE_MIME_TO_EXT), ...Object.keys(VIDEO_MIME_TO_EXT)]);
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,120}$/;
 
@@ -39,15 +47,17 @@ function isSafeId(value: string): boolean {
 }
 
 function extensionFor(mime: string): string {
-  switch (mime) {
-    case 'image/jpeg':
-    case 'image/jpg': return 'jpg';
-    case 'image/png': return 'png';
-    case 'image/webp': return 'webp';
-    case 'image/heic': return 'heic';
-    case 'image/heif': return 'heif';
-    default: return 'jpg';
-  }
+  return extensionForMime(mime) ?? 'jpg';
+}
+
+/** Browser-reported type, falling back to the filename extension — Android
+ *  sometimes hands over gallery videos with an empty `type`. */
+function resolveMime(file: File): string {
+  const reported = (file.type || '').toLowerCase();
+  if (reported) return reported;
+  const dot = (file.name || '').lastIndexOf('.');
+  const fromName = dot >= 0 ? mimeForExtension(file.name.slice(dot + 1)) : null;
+  return fromName ?? 'image/jpeg';
 }
 
 async function plateFromDetailingJob(jobId: string): Promise<string | null> {
@@ -84,13 +94,18 @@ export async function POST(request: NextRequest) {
     if (file.size <= 0) {
       return NextResponse.json({ success: false, error: 'Empty file' }, { status: 400 });
     }
-    if (file.size > MAX_BYTES) {
-      return NextResponse.json({ success: false, error: 'File exceeds 10MB limit' }, { status: 413 });
-    }
 
-    const mime = (file.type || '').toLowerCase() || 'image/jpeg';
+    const mime = resolveMime(file);
     if (!ALLOWED_MIME.has(mime)) {
       return NextResponse.json({ success: false, error: `Unsupported file type: ${mime}` }, { status: 415 });
+    }
+    const maxBytes = isVideoMime(mime) ? VIDEO_MAX_BYTES : IMAGE_MAX_BYTES;
+    if (file.size > maxBytes) {
+      const mb = Math.round(maxBytes / (1024 * 1024));
+      return NextResponse.json(
+        { success: false, error: `${isVideoMime(mime) ? 'Video' : 'File'} exceeds ${mb}MB limit` },
+        { status: 413 },
+      );
     }
 
     const vehicleRaw = form.get('vehicleNumber');

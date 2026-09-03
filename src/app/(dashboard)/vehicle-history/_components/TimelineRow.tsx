@@ -7,6 +7,7 @@ import { TYPE_DOT, TYPE_LABEL } from '../_lib/eventTypes';
 import { formatEventTime, humanizeKey, isRenderablePhoto } from '../_lib/format';
 import type { VehicleTimelineEvent } from '../_lib/types';
 import PhotoLightbox from './PhotoLightbox';
+import { MediaThumb } from '@/components/ui/MediaThumb';
 
 /**
  * One event on the thread. The row is quiet by default — title, who, when —
@@ -89,13 +90,9 @@ export default function TimelineRow({ event }: { event: VehicleTimelineEvent }) 
                       aria-label={`Enlarge photo ${index + 1} of ${photos.length}`}
                       className="group overflow-hidden rounded-lg border border-[var(--color-warm-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element -- runtime-uploaded field photo served from /uploads; next/image optimization does not apply */}{/* react-doctor-disable-next-line react-doctor/nextjs-no-img-element -- runtime-uploaded field photo from /uploads; next/image not applicable */}
-                      <img
-                        src={url}
-                        alt={`${event.title} attachment ${index + 1}`}
-                        loading="lazy"
-                        className="aspect-square w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
-                      />
+                      <span className="block aspect-square w-full transition-transform duration-200 group-hover:scale-[1.03]">
+                        <MediaThumb url={url} alt={`${event.title} attachment ${index + 1}`} />
+                      </span>
                     </button>
                   ))}
                 </div>

@@ -16,7 +16,7 @@ export async function uploadSignature(blob: Blob): Promise<string> {
   const file = new File([blob], 'signature.png', { type: 'image/png' });
   const previewUrl = URL.createObjectURL(blob);
   try {
-    const urls = await uploadOrQueuePhotos([{ file, previewUrl }], token);
+    const urls = await uploadOrQueuePhotos([{ file, previewUrl, kind: 'image' }], token);
     if (urls.length === 0) {
       throw new Error('Signature could not be uploaded — check your connection and sign again.');
     }

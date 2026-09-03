@@ -5,6 +5,9 @@ import { db } from '@/server/db';
 import path from 'path';
 import fs from 'fs/promises';
 import { resolveServedBytes, responseHeadersFor } from '@/server/sharepoint/serve';
+import { findSharePointByAppUrl } from '@/server/sharepoint/mapping';
+import { isVideoMime } from '@/lib/mediaKind';
+import { streamLocalFile, streamSharePointFile } from '@/server/media/rangeServe';
 
 const STORAGE_ROOT = process.env.FILE_STORAGE_ROOT || './storage';
 
@@ -21,6 +24,24 @@ export async function GET(
 
     const { id } = await params;
     const appUrl = `/api/uploads/${id}`;
+
+    // Video → Range-capable streaming; photos keep the buffered path.
+    const mapped = await findSharePointByAppUrl(appUrl);
+    if (mapped && isVideoMime(mapped.contentType)) {
+      return streamSharePointFile(mapped.driveItemId, mapped.contentType!, request.headers.get('range'), request.method);
+    }
+    if (!mapped) {
+      const videoRow = await db.photo.findUnique({ where: { id } });
+      if (videoRow && isVideoMime(videoRow.mimeType)) {
+        const streamed = await streamLocalFile(
+          path.join(STORAGE_ROOT, videoRow.filename),
+          videoRow.mimeType!,
+          request.headers.get('range'),
+          request.method,
+        );
+        if (streamed) return streamed;
+      }
+    }
 
     const fromSp = await resolveServedBytes({ appUrl });
     if (fromSp) {

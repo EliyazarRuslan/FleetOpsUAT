@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { resolveServedBytes, responseHeadersFor } from '@/server/sharepoint/serve';
+import { findSharePointByAppUrl } from '@/server/sharepoint/mapping';
+import { isVideoMime, isVideoUrl, mimeForExtension } from '@/lib/mediaKind';
+import { streamLocalFile, streamSharePointFile } from '@/server/media/rangeServe';
 
 /**
  * GET /api/media/[...path]
@@ -16,9 +19,9 @@ function uploadsRoot(): string {
 }
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ path: string[] }> },
-): Promise<NextResponse> {
+): Promise<Response> {
   try {
     const segments = (await params).path ?? [];
     if (segments.length === 0) {
@@ -29,6 +32,29 @@ export async function GET(
     }
 
     const appUrl = `/uploads/${segments.join('/')}`;
+
+    // Video → Range-capable streaming (Safari/iOS will not play otherwise).
+    // Images keep the buffered path below.
+    if (isVideoUrl(appUrl)) {
+      const rangeHeader = request.headers.get('range');
+      const mapped = await findSharePointByAppUrl(appUrl);
+      const contentType =
+        (isVideoMime(mapped?.contentType) ? mapped?.contentType : null) ??
+        mimeForExtension(path.extname(appUrl)) ??
+        'application/octet-stream';
+      if (mapped) {
+        return streamSharePointFile(mapped.driveItemId, contentType, rangeHeader, request.method);
+      }
+      const root = path.resolve(uploadsRoot());
+      const fullPath = path.resolve(root, ...segments);
+      if (fullPath !== root && !fullPath.startsWith(`${root}${path.sep}`)) {
+        return NextResponse.json({ success: false, error: 'Invalid path' }, { status: 400 });
+      }
+      const streamed = await streamLocalFile(fullPath, contentType, rangeHeader, request.method);
+      if (streamed) return streamed;
+      return NextResponse.json({ success: false, error: 'Not found' }, { status: 404 });
+    }
+
     const resolved = await resolveServedBytes({ appUrl });
     if (resolved) {
       return new NextResponse(new Uint8Array(resolved.buffer), {

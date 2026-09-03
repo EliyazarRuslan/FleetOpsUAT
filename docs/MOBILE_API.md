@@ -239,6 +239,11 @@ file: <binary, max 10 MB>
 
 Allowed mime types: `image/jpeg`, `image/jpg`, `image/png`, `image/webp`, `image/heic`, `image/heif`.
 
+> **Video (mobile web):** the generic `POST /api/mobile/photos` endpoint (field `photo`) also accepts
+> `video/mp4`, `video/quicktime`, `video/webm`, `video/3gpp`, `video/x-m4v` up to **100 MB** per clip
+> (the picker additionally caps clips at 60 s and 3 per section). Stored URLs keep the video extension
+> (`…/<uuid>.mp4`) and are served with HTTP `Range` support so `<video>` can seek.
+
 **Response 201**
 
 ```json
