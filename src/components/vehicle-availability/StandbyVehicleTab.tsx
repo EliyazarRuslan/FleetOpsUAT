@@ -110,7 +110,59 @@ function Band({ name, count, open, onToggle }: { name: string; count: number; op
  * band categories. Vehicles stay in their own register; "Clear" empties
  * the whole list so a fresh selection can start.
  */
-export default function StandbyVehicleTab() {
+/** Plate filter for the universal search — standby is a small pointer list, so client-side. */
+function matchesPlate(rows: StandbyRow[], q: string): StandbyRow[] {
+  const needle = q.trim().toUpperCase();
+  if (!needle) return rows;
+  return rows.filter((r) => r.vehicleNo.toUpperCase().includes(needle));
+}
+
+/** Empty-state copy: nothing on the list at all vs. a universal-search miss. */
+function standbyEmptyCopy(filteredOut: boolean, q: string): { title: string; description: string } {
+  if (filteredOut) {
+    return {
+      title: 'No standby vehicle matches',
+      description: `Nothing on the standby list matches "${q.trim()}". Check the "Found in" strip above for other tabs.`,
+    };
+  }
+  return {
+    title: 'No standby vehicles selected',
+    description: 'Use the "Standby Veh" dropdown on any vehicle in the other tabs to build today\u2019s list \u2014 the group you pick becomes its band here.',
+  };
+}
+
+function StandbyHeaderBar({
+  isLoading,
+  count,
+  allCollapsed,
+  onCollapseAll,
+  onExpandAll,
+  clearing,
+  onClear,
+}: {
+  isLoading: boolean;
+  count: number;
+  allCollapsed: boolean;
+  onCollapseAll: () => void;
+  onExpandAll: () => void;
+  clearing: boolean;
+  onClear: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <span className="mr-auto text-xs text-neutral-500">
+        {isLoading ? '—' : `${count} vehicle${count === 1 ? '' : 's'} on standby`} · vehicles stay in
+        their own tab; this is a shared view
+      </span>
+      <CollapseAllButton allCollapsed={allCollapsed} onCollapseAll={onCollapseAll} onExpandAll={onExpandAll} />
+      <Button variant="secondary" size="md" disabled={clearing || count === 0} onClick={onClear}>
+        {clearing ? 'Clearing…' : 'Clear'}
+      </Button>
+    </div>
+  );
+}
+
+export default function StandbyVehicleTab({ q = '' }: { q?: string }) {
   const queryClient = useQueryClient();
   // Per-user persisted collapse state (each login keeps its own layout).
   const { collapsed, toggle, collapseAll, expandAll } = useCollapsedGroups('standby');
@@ -147,7 +199,9 @@ export default function StandbyVehicleTab() {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const rows = useMemo(() => data?.data ?? [], [data]);
+  const allRows = useMemo(() => data?.data ?? [], [data]);
+  const rows = useMemo(() => matchesPlate(allRows, q), [allRows, q]);
+  const filteredOut = allRows.length > 0 && rows.length === 0;
 
   // Group into workbook band order; unknown categories after, Uncategorised last.
   const groups = useMemo(() => {
@@ -169,29 +223,19 @@ export default function StandbyVehicleTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <span className="mr-auto text-xs text-neutral-500">
-          {isLoading ? '—' : `${rows.length} vehicle${rows.length === 1 ? '' : 's'} on standby`} · vehicles stay in
-          their own tab; this is a shared view
-        </span>
-        <CollapseAllButton
-          allCollapsed={groups.length > 0 && groups.every(([name]) => collapsed.has(name))}
-          onCollapseAll={() => collapseAll(groups.map(([name]) => name))}
-          onExpandAll={expandAll}
-        />
-        <Button
-          variant="secondary"
-          size="md"
-          disabled={clear.isPending || rows.length === 0}
-          onClick={() => {
-            if (window.confirm('Clear the whole Standby Vehicle list? Vehicles stay in their own tabs.')) {
-              clear.mutate();
-            }
-          }}
-        >
-          {clear.isPending ? 'Clearing…' : 'Clear'}
-        </Button>
-      </div>
+      <StandbyHeaderBar
+        isLoading={isLoading}
+        count={rows.length}
+        allCollapsed={groups.length > 0 && groups.every(([name]) => collapsed.has(name))}
+        onCollapseAll={() => collapseAll(groups.map(([name]) => name))}
+        onExpandAll={expandAll}
+        clearing={clear.isPending}
+        onClear={() => {
+          if (window.confirm('Clear the whole Standby Vehicle list? Vehicles stay in their own tabs.')) {
+            clear.mutate();
+          }
+        }}
+      />
 
       {isError ? (
         <EmptyState
@@ -215,10 +259,7 @@ export default function StandbyVehicleTab() {
           ))}
         </output>
       ) : rows.length === 0 ? (
-        <EmptyState
-          title="No standby vehicles selected"
-          description='Use the "Standby Veh" dropdown on any vehicle in the other tabs to build today&apos;s list — the group you pick becomes its band here.'
-        />
+        <EmptyState {...standbyEmptyCopy(filteredOut, q)} />
       ) : (
         <div className="card overflow-hidden">
           {/* Desktop */}

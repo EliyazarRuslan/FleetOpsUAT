@@ -23,6 +23,8 @@ interface AvailabilityFiltersProps {
   categoryOptions: FilterOption[];
   hasActiveFilters: boolean;
   onClear: () => void;
+  /** False when the combined page supplies the search box (universal search). */
+  showSearch?: boolean;
 }
 
 export default function AvailabilityFilters({
@@ -37,19 +39,22 @@ export default function AvailabilityFilters({
   categoryOptions,
   hasActiveFilters,
   onClear,
+  showSearch = true,
 }: AvailabilityFiltersProps) {
   const isLongTerm = tab === 'long-term';
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-      <div className="min-w-0 flex-1 sm:min-w-[200px]">
-        <Input
-          placeholder={isLongTerm ? 'Search plate, replacement for, model, company…' : 'Search plate, replacement for, model, customer…'}
-          value={q}
-          onChange={(e) => onQChange(e.target.value)}
-          aria-label="Search vehicles"
-        />
-      </div>
+      {showSearch && (
+        <div className="min-w-0 flex-1 sm:min-w-[200px]">
+          <Input
+            placeholder={isLongTerm ? 'Search plate, replacement for, model, company…' : 'Search plate, replacement for, model, customer…'}
+            value={q}
+            onChange={(e) => onQChange(e.target.value)}
+            aria-label="Search vehicles"
+          />
+        </div>
+      )}
       {!isLongTerm && (
         <>
           <Select

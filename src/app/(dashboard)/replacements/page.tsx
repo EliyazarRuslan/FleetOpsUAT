@@ -4,7 +4,6 @@ import { useState, useCallback, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
-import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Button from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
@@ -19,6 +18,10 @@ import CreateVehicleModal, { type CreateFieldDef } from '@/components/fleet/Crea
 import AssignReplacementModal from '@/app/(dashboard)/command-center/_components/AssignReplacementModal';
 import AvailabilityRegister from '@/components/vehicle-availability/AvailabilityRegister';
 import StandbyVehicleTab from '@/components/vehicle-availability/StandbyVehicleTab';
+import UniversalVehicleSearch from '@/components/vehicle-availability/UniversalVehicleSearch';
+import type { LocateTab } from '@/lib/vehicleLocate';
+import { buildReplacementsUrl } from './_lib/replacementsUrl';
+import { useUniversalSearch } from './_lib/useUniversalSearch';
 import { useCollapsedGroups } from '@/hooks/useCollapsedGroups';
 import { usePoolCategories } from '@/hooks/usePoolCategories';
 import { usePoolCategoryOrder } from '@/hooks/usePoolCategoryOrder';
@@ -53,7 +56,7 @@ const CREATE_FIELDS: CreateFieldDef[] = [
 ];
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- replacement pool page; helper subcomponents (cards, EmptyState) already extracted, parent owns shared pool data + URL state
-function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
+function ReplacementPoolPageInner({ view, search }: { view: ModuleView; search: string }) {
   // Web API method bindings (URLSearchParams.get / router.replace) require `this`;
   // destructuring would throw "Illegal invocation" at runtime.
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
@@ -62,7 +65,6 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
   const router = useRouter();
   const assignVehicle = searchParams.get('assign');
   const [statusFilter, setStatusFilter] = useState('');
-  const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [custodyOpen, setCustodyOpen] = useState(false);
@@ -154,7 +156,12 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
   // 200/page: the pool is ~70 vehicles, so the allocation-grouped table stays a
   // single page (the bar hides itself) while a pathological pool still paginates.
   const PAGE_SIZE = 200;
-  const [page, setPage] = useState(1);
+  // Page is keyed to the search it was chosen for: a new universal-search
+  // value (a prop, so no handler runs here) derives back to page 1 without an
+  // effect or an adjust-state-on-prop-change.
+  const [pageState, setPageState] = useState<{ q: string; page: number }>({ q: search, page: 1 });
+  const page = pageState.q === search ? pageState.page : 1;
+  const setPage = useCallback((next: number) => setPageState({ q: search, page: next }), [search]);
   const handleSort = useCallback((key: SortKey) => {
     setSort((prev) =>
       prev?.key === key
@@ -162,15 +169,11 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
         : { key, dir: 1 },
     );
     setPage(1);
-  }, []);
-  const handleSearchChange = useCallback((value: string) => {
-    setSearch(value);
-    setPage(1);
-  }, []);
+  }, [setPage]);
   const handleStatusFilterChange = useCallback((value: string) => {
     setStatusFilter(value);
     setPage(1);
-  }, []);
+  }, [setPage]);
 
   const rawVehicles = data?.data;
   const vehicles = useMemo(() => {
@@ -304,16 +307,8 @@ function ReplacementPoolPageInner({ view }: { view: ModuleView }) {
 
       <PoolStatsCards stats={stats} statsLoading={statsLoading} statusFilter={statusFilter} onFilter={handleStatusFilterChange} />
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">
-        <div className="flex-1 min-w-0 sm:min-w-[200px]">
-          <Input
-            type="text"
-            placeholder="Search vehicle, replacement for, model, customer, remarks..."
-            value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
-          />
-        </div>
+      {/* Filters — the search box lives on the combined page (universal across tabs) */}
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-3">
         <Select
           value={statusFilter}
           onChange={(e) => handleStatusFilterChange(e.target.value)}
@@ -388,11 +383,18 @@ function CombinedPageInner() {
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- router.replace needs `this` bound
   const router = useRouter();
   const rawTab = searchParams.get('tab') ?? 'pool';
-  const tab = rawTab === 'pool' || rawTab === 'standby' || isTabKey(rawTab) ? rawTab : 'pool';
+  const tab: LocateTab = rawTab === 'pool' || rawTab === 'standby' || isTabKey(rawTab) ? rawTab : 'pool';
+  const assignParam = searchParams.get('assign');
+
+  // Universal search — one value for every tab, mirrored to ?q= so a jump to
+  // another tab (or a shared link) keeps the plate the user was looking for.
+  const { search, onChange: setSearch } = useUniversalSearch({
+    router, tab, assign: assignParam, initial: searchParams.get('q') ?? '',
+  });
 
   const handleTabChange = (next: string) => {
     if (next === tab) return;
-    router.replace(next === 'pool' ? '/replacements' : `/replacements?tab=${next}`);
+    router.replace(buildReplacementsUrl({ tab: next, q: search, assign: assignParam }));
   };
 
   const tabLabel = COMBINED_TABS.find((t) => t.key === tab)?.label ?? tab;
@@ -409,7 +411,7 @@ function CombinedPageInner() {
   // Board view applies to the pool + availability registers; Standby is table-only.
   // Assign mode forces the table (row-click assign flow), so hide the toggle
   // rather than show a "Board" selection that isn't rendering.
-  const assigning = tab === 'pool' && Boolean(searchParams.get('assign'));
+  const assigning = tab === 'pool' && Boolean(assignParam);
   const showToggle = (tab === 'pool' || isTabKey(tab)) && !assigning;
 
   return (
@@ -446,13 +448,15 @@ function CombinedPageInner() {
         )}
       </div>
 
+      <UniversalVehicleSearch value={search} onChange={setSearch} currentTab={tab} onJump={handleTabChange} />
+
       {tab === 'pool' ? (
-        <ReplacementPoolPageInner view={view} />
+        <ReplacementPoolPageInner view={view} search={search} />
       ) : tab === 'standby' ? (
-        <StandbyVehicleTab />
+        <StandbyVehicleTab q={search} />
       ) : (
         // key remounts the register per tab so filters reset naturally.
-        isTabKey(tab) && <AvailabilityRegister key={tab} tab={tab} view={view} />
+        isTabKey(tab) && <AvailabilityRegister key={tab} tab={tab} view={view} q={search} />
       )}
     </div>
   );

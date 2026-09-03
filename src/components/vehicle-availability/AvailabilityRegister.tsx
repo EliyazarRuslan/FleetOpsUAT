@@ -96,6 +96,9 @@ interface AvailabilityRegisterProps {
   tab: TabKey;
   /** Table (default) or read-only kanban Board presentation of the same rows. */
   view?: ModuleView;
+  /** Controlled search from the combined page's universal bar. When set, the
+   *  register hides its own search box and filters by this value. */
+  q?: string;
 }
 
 /**
@@ -105,15 +108,17 @@ interface AvailabilityRegisterProps {
  * Replacement" page can host it next to the Replacement Pool tab.
  * Mount with key={tab} so filters reset naturally on tab switches.
  */
-export default function AvailabilityRegister({ tab, view = 'table' }: AvailabilityRegisterProps) {
-  const [q, setQ] = useState('');
+export default function AvailabilityRegister({ tab, view = 'table', q: externalQ }: AvailabilityRegisterProps) {
+  const [localQ, setLocalQ] = useState('');
+  const controlledSearch = externalQ !== undefined;
+  const q = controlledSearch ? externalQ : localQ;
   const [status, setStatus] = useState('');
   const [category, setCategory] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const debouncedQ = useDebounced(q, 350);
 
   const clearFilters = () => {
-    setQ('');
+    setLocalQ('');
     setStatus('');
     setCategory('');
   };
@@ -218,7 +223,8 @@ export default function AvailabilityRegister({ tab, view = 'table' }: Availabili
           <AvailabilityFilters
             tab={tab}
             q={q}
-            onQChange={setQ}
+            onQChange={setLocalQ}
+            showSearch={!controlledSearch}
             status={status}
             onStatusChange={setStatus}
             category={category}
