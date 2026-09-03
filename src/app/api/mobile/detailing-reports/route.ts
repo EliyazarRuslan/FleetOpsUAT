@@ -65,7 +65,7 @@ const reportSchema = z.object({
   // People
   reference: z.string().max(255).optional(),
   userName: z.string().max(255).optional(),
-  contactNumber: z.string().max(50).optional(),
+  contactNumber: z.string().max(255).optional(),
 
   // Vehicle metadata
   obuNumber: z.string().max(100).optional(),

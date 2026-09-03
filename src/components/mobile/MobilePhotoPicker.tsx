@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
+import InAppCamera, { canUseInAppCamera } from './InAppCamera';
 import { downsampleImage } from '@/lib/mobile/image';
 import { readVideoDuration, validateVideoPick } from '@/lib/mobile/video';
 import { formatDuration, mediaKindOf, VIDEO_MAX_SECONDS } from '@/lib/mediaKind';
@@ -18,7 +19,10 @@ interface MobilePhotoPickerProps {
   allowVideo?: boolean;
 }
 
-type Source = 'photo' | 'video' | 'gallery';
+type Source = 'photo' | 'video' | 'gallery' | 'burst';
+
+/** Shots per in-app camera session — keeps a burst from swamping one upload batch. */
+const BURST_MAX_SHOTS = 20;
 
 /** One picked file after the async prep step (decode / downsample), before validation. */
 type Prepared =
@@ -58,6 +62,8 @@ export default function MobilePhotoPicker({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const burstAvailable = canUseInAppCamera();
 
   // Object URLs this component created. `remove` revokes on explicit removal;
   // this set catches the rest so unmount can free any still-live previews.
@@ -75,14 +81,23 @@ export default function MobilePhotoPicker({
 
   const open = (source: Source) => {
     setSheetOpen(false);
+    if (source === 'burst') {
+      setCameraOpen(true);
+      return;
+    }
     const ref = source === 'photo' ? photoInputRef : source === 'video' ? videoInputRef : galleryInputRef;
     ref.current?.click();
   };
 
   async function handlePick(e: React.ChangeEvent<HTMLInputElement>) {
-    setError('');
     const input = e.target;
-    const files = Array.from(input.files ?? []);
+    await addFiles(Array.from(input.files ?? []));
+    input.value = '';
+  }
+
+  /** Shared intake for native picks and in-app camera shots. */
+  async function addFiles(files: File[]) {
+    setError('');
     if (files.length === 0) return;
     setBusy(true);
     try {
@@ -128,7 +143,6 @@ export default function MobilePhotoPicker({
       if (problems.length > 0) setError(problems.join(' '));
     } finally {
       setBusy(false);
-      input.value = '';
     }
   }
 
@@ -214,7 +228,10 @@ export default function MobilePhotoPicker({
       <Dialog isOpen={sheetOpen} onClose={() => setSheetOpen(false)} variant="sheet-bottom" size="sm" ariaLabel={`Add to ${label}`}>
         <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <p className="label-section px-2 pb-2 text-neutral-500">Add to {label}</p>
-            <SheetAction icon="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316zM16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" label="Take Photo" hint="Camera" onClick={() => open('photo')} />
+            {burstAvailable && (
+              <SheetAction icon="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316zM16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" label="Take Photos" hint="Several shots, one go" onClick={() => open('burst')} />
+            )}
+            <SheetAction icon="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316zM16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" label="Take Photo" hint="One shot, phone camera" onClick={() => open('photo')} />
             {allowVideo && (
               <SheetAction icon="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" label="Record Video" hint={`Up to ${VIDEO_MAX_SECONDS}s`} onClick={() => open('video')} />
             )}
@@ -224,6 +241,17 @@ export default function MobilePhotoPicker({
             </button>
         </div>
       </Dialog>
+
+      {cameraOpen && (
+        <InAppCamera
+          maxShots={BURST_MAX_SHOTS}
+          onCancel={() => setCameraOpen(false)}
+          onDone={(files) => {
+            setCameraOpen(false);
+            void addFiles(files);
+          }}
+        />
+      )}
 
       {error && <p className="mt-2 text-xs font-medium text-red-600">{error}</p>}
     </div>

@@ -284,7 +284,7 @@ model BreakdownCase {
   recoveryStatus   String?   @map("recovery_status") @db.NVarChar(32) // DISPATCHED / ONSITE / RECOVERED / CANCELLED
   appointmentAt    DateTime? @map("appointment_at") @db.DateTime2
   customerName     String?   @map("customer_name") @db.NVarChar(255)
-  customerPhone    String?   @map("customer_phone") @db.NVarChar(50)
+  customerPhone    String?   @map("customer_phone") @db.NVarChar(255) // several numbers, " / "-joined (lib/contacts.ts)
   claimType        String?   @map("claim_type") @db.NVarChar(32) // OWN_DAMAGE / THIRD_PARTY
   /// fc_detailing_jobs.id this case was replicated FROM (FAILED → Accident
   /// flow). Recoveries renders the source job read-only with an editable
@@ -844,7 +844,7 @@ model DetailingReport {
   // People
   reference     String? @db.NVarChar(255)
   userName      String? @map("user_name") @db.NVarChar(255)
-  contactNumber String? @map("contact_number") @db.NVarChar(50)
+  contactNumber String? @map("contact_number") @db.NVarChar(255) // several numbers, " / "-joined (lib/contacts.ts)
 
   // Vehicle metadata
   obuNumber String? @map("obu_number") @db.NVarChar(100)

@@ -9,6 +9,7 @@ import type { DetailingJob } from '../_lib/types';
 import { s, JOB_TIME_OPTIONS } from '../_lib/constants';
 import { ContractRecallRail, FleetSnapshotRail, type FleetInfo } from './FleetRecordRails';
 import AddressFields from './AddressFields';
+import ContactListInput from '@/components/ui/ContactListInput';
 import VehicleNumberField from './VehicleNumberField';
 
 interface EditJobModalProps {
@@ -204,10 +205,13 @@ export default function EditJobModal({ job, onClose, onSaved }: EditJobModalProp
                   <label className={labelCls} htmlFor="ej-username">Customer Name (Driver)</label>
                   <input id="ej-username" value={form.username} onChange={(e) => set('username', e.target.value)} className={inputCls} />
                 </div>
-                <div>
-                  <label className={labelCls} htmlFor="ej-contactNumber">Contact Number</label>
-                  <input id="ej-contactNumber" value={form.contactNumber} onChange={(e) => set('contactNumber', e.target.value)} className={inputCls} />
-                </div>
+                <ContactListInput
+                  idPrefix="ej"
+                  value={form.contactNumber}
+                  onChange={(v) => set('contactNumber', v)}
+                  inputClassName={inputCls}
+                  labelClassName={labelCls}
+                />
                 <AddressFields
                   idPrefix="ej"
                   address={form.address}

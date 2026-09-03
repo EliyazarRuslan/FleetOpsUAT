@@ -1,6 +1,7 @@
 'use client';
 
 import AddressFields from '../AddressFields';
+import ContactListInput from '@/components/ui/ContactListInput';
 import { CARD_CLS, INPUT_CLS, LABEL_CLS, type FormSectionProps } from './formStyles';
 
 /** Customer card: company, driver, contact, address, email. */
@@ -18,10 +19,13 @@ export default function CustomerSection({ form, set }: FormSectionProps) {
           <label className={LABEL_CLS} htmlFor="cj-username">Customer Name (Driver)</label>
           <input id="cj-username" value={form.username || ''} onChange={(e) => set('username', e.target.value)} className={INPUT_CLS} />
         </div>
-        <div>
-          <label className={LABEL_CLS} htmlFor="cj-contactNumber">Contact Number</label>
-          <input id="cj-contactNumber" value={form.contactNumber || ''} onChange={(e) => set('contactNumber', e.target.value)} className={INPUT_CLS} />
-        </div>
+        <ContactListInput
+          idPrefix="cj"
+          value={form.contactNumber || ''}
+          onChange={(v) => set('contactNumber', v)}
+          inputClassName={INPUT_CLS}
+          labelClassName={LABEL_CLS}
+        />
         <AddressFields
           idPrefix="cj"
           address={form.address || ''}

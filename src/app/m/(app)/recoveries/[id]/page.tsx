@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback } from 'react';
+import { splitContacts, telHref } from '@/lib/contacts';
 import { useRouter, useParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
@@ -307,22 +308,19 @@ function HeaderCard({ detail }: { detail: RecoveryDetail }) {
 
 function CustomerCard({ detail }: { detail: RecoveryDetailDto }) {
   // The name now heads the card above — this card is the contact affordance.
-  if (!detail.customerPhone) return null;
+  const numbers = splitContacts(detail.customerPhone);
+  if (numbers.length === 0) return null;
   return (
     <SectionCard>
       <SectionLabel text="Customer" />
-      {detail.customerPhone && (
-        <a
-          href={`tel:${detail.customerPhone}`}
-          className="inline-flex flex-col py-1"
-          aria-label={`Call ${detail.customerPhone}`}
-        >
-          <span className="font-mono text-sm text-[var(--color-primary-dark)]">
-            {detail.customerPhone}
-          </span>
-          <span className="text-xs text-[var(--color-primary-dark)]">Tap to call</span>
-        </a>
-      )}
+      <div className="flex flex-col gap-1">
+        {numbers.map((n) => (
+          <a key={n} href={telHref(n)} className="inline-flex flex-col py-1" aria-label={`Call ${n}`}>
+            <span className="font-mono text-sm text-[var(--color-primary-dark)]">{n}</span>
+            <span className="text-xs text-[var(--color-primary-dark)]">Tap to call</span>
+          </a>
+        ))}
+      </div>
     </SectionCard>
   );
 }

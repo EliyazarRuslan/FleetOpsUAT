@@ -1,4 +1,5 @@
 import SectionHeader from '@/components/mobile/SectionHeader';
+import ContactListInput from '@/components/ui/ContactListInput';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
 import type { FormState, SetField } from './types';
@@ -23,25 +24,21 @@ export default function CustomerSection({ form, set }: CustomerSectionProps) {
           placeholder="Company name"
         />
 
-        <div className="grid grid-cols-2 gap-3">
-          <Input
-            label="Customer Name"
-            inputSize="lg"
-            value={form.customerName}
-            onChange={(e) => set('customerName', e.target.value)}
-            placeholder="Customer name"
-          />
+        <Input
+          label="Customer Name"
+          inputSize="lg"
+          value={form.customerName}
+          onChange={(e) => set('customerName', e.target.value)}
+          placeholder="Customer name"
+        />
 
-          <Input
-            label="Contact Number"
-            inputSize="lg"
-            type="tel"
-            inputMode="tel"
-            value={form.customerPhone}
-            onChange={(e) => set('customerPhone', e.target.value)}
-            placeholder="Optional"
-          />
-        </div>
+        <ContactListInput
+          idPrefix="rec"
+          variant="mobile"
+          value={form.customerPhone}
+          onChange={(v) => set('customerPhone', v)}
+          labelClassName="label-th mb-1.5 block"
+        />
 
         <Textarea
           label="Location / Address"

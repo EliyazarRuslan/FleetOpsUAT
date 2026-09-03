@@ -272,7 +272,7 @@ const createSchema = z.object({
     .optional(),
   company: z.string().trim().max(200, 'Company too long').optional(),
   customerName: z.string().trim().max(200, 'Customer name too long').optional(),
-  customerPhone: z.string().trim().max(20, 'Customer phone too long').optional(),
+  customerPhone: z.string().trim().max(255, 'Customer phone too long').optional(),
   location: z.string().trim().max(500, 'Location too long').optional(),
   workshop: z.string().trim().max(255, 'Workshop too long').optional(),
   scope: z.string().trim().min(2, 'Job scope is required').max(500, 'Job scope too long'),
@@ -434,7 +434,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       .input('replModel', sql.NVarChar(255), body.replacementVehicleModel || null)
       .input('company', sql.NVarChar(200), body.company || null)
       .input('username', sql.NVarChar(200), body.customerName || null)
-      .input('contact', sql.NVarChar(50), body.customerPhone || null)
+      .input('contact', sql.NVarChar(255), body.customerPhone || null)
       .input('address', sql.NVarChar(500), body.location || null)
       .input('pic', sql.NVarChar(100), jobPic)
       .input('remarks', sql.NVarChar(1000), body.remarks || null)
