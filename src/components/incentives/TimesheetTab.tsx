@@ -10,7 +10,13 @@ import { useModulePermissions } from '@/hooks/useModulePermissions';
 import IncentiveTable from './time-record/IncentiveTable';
 import DayEditor from './time-record/DayEditor';
 import {
-  DOW_LABELS,
+  DayDateCells,
+  DayOtReasonCell,
+  DayRemarksCell,
+  DayTimeCells,
+} from './time-record/DayRowCells';
+import { CELL, dayRowFlags } from './time-record/dayRow.helpers';
+import {
   type ApiResponse,
   type EmployeeRow,
   type Timesheet,
@@ -281,14 +287,7 @@ function DayRow({
   onToggle: () => void;
   onClose: () => void;
 }) {
-  const isSunday = d.weekday === 7;
-  const isSaturday = d.weekday === 6;
-  const worked = d.detailingJobs + d.breakdownJobs > 0;
-  const remarks = d.remarks ?? (isSunday ? 'OFF' : '');
-  const hasOt = d.otTimeIn !== '' || d.otTimeOut !== '';
-  const detailingCount = Math.max(d.detailCount - d.recoveryFormDetails, 0);
-  const recoveryCount = d.breakdownJobs + d.recoveryFormJobs;
-  const cell = 'border-b border-[var(--color-warm-border)] px-2 py-1.5 text-center tabular-nums';
+  const { isSunday, worked, hasOt, remarks, detailingCount, recoveryCount, rowBg } = dayRowFlags(d);
 
   return (
     <>
@@ -302,50 +301,15 @@ function DayRow({
         }}
         tabIndex={0}
         aria-expanded={editing}
-        className={[
-          'interactive cursor-pointer hover:bg-[var(--color-primary)]/5',
-          d.publicHoliday
-            ? 'bg-amber-50'
-            : isSunday
-              ? 'bg-neutral-50'
-              : isSaturday
-                ? 'bg-[var(--color-cream)]/60'
-                : 'bg-white',
-        ].join(' ')}
+        className={['interactive cursor-pointer hover:bg-[var(--color-primary)]/5', rowBg].join(' ')}
         title={d.publicHoliday ?? undefined}
       >
-        <td className={`${cell} w-16 pl-3 text-left font-semibold text-charcoal`}>{dateCell(d.date)}</td>
-        <td className={`${cell} w-14 text-left text-xs font-semibold ${isSunday ? 'text-[var(--color-danger)]' : 'text-neutral-500'}`}>
-          {DOW_LABELS[d.weekday]}
-          {d.publicHoliday && (
-            <span className="ml-1 rounded bg-[var(--color-warning)]/15 px-1 py-px text-[9px] font-bold text-[var(--color-warning)]">PH</span>
-          )}
-        </td>
-        <td className={cell}>{worked ? d.timeIn : ''}</td>
-        <td className={cell}>{worked ? d.timeOut : ''}</td>
-        <td className={`${cell} ${hasOt ? 'font-semibold text-[var(--color-primary-dark,#b47500)]' : ''}`}>{d.otTimeIn}</td>
-        <td className={`${cell} ${hasOt ? 'font-semibold text-[var(--color-primary-dark,#b47500)]' : ''}`}>
-          {d.otTimeOut}
-          {d.otCapped && <span className="ml-0.5 text-3xs text-[var(--color-warning)]" title="Past midnight — capped">†</span>}
-        </td>
-        <td className={`${cell} text-left`}>
-          {d.otReasons.length > 0 && <span className="mr-1.5 text-neutral-700">{d.otReasons.join('; ')}</span>}
-          {d.jobRefs.map((ref) => (
-            <span key={ref} className="mr-1 rounded bg-neutral-100 px-1.5 py-px font-mono text-3xs text-neutral-500">
-              {ref}
-            </span>
-          ))}
-        </td>
-        <td className={`${cell} font-semibold text-charcoal`}>{detailingCount > 0 ? detailingCount : ''}</td>
-        <td className={`${cell} font-semibold text-charcoal`}>{recoveryCount > 0 ? recoveryCount : ''}</td>
-        <td className={`${cell} text-left text-xs font-semibold text-neutral-600`}>
-          {remarks}
-          {d.incentiveDeduction > 0 && (
-            <span className="ml-1 rounded bg-red-50 px-1 py-px text-3xs font-bold text-[var(--color-danger)]" title={d.deductionRemarks ?? 'Incentive deduction'}>
-              −${d.incentiveDeduction.toFixed(2)}
-            </span>
-          )}
-        </td>
+        <DayDateCells d={d} isSunday={isSunday} dateLabel={dateCell(d.date)} />
+        <DayTimeCells d={d} worked={worked} hasOt={hasOt} />
+        <DayOtReasonCell d={d} />
+        <td className={`${CELL} font-semibold text-charcoal`}>{detailingCount > 0 ? detailingCount : ''}</td>
+        <td className={`${CELL} font-semibold text-charcoal`}>{recoveryCount > 0 ? recoveryCount : ''}</td>
+        <DayRemarksCell d={d} remarks={remarks} />
       </tr>
       {editing && (
         <DayEditor

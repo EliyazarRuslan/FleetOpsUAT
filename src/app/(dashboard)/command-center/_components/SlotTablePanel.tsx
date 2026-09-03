@@ -24,6 +24,8 @@ import { ccrAssignBlockReason } from '@/lib/replacementGate';
 import { nextSort, sortJobs, type SortColumn, type SortState } from '../_lib/sortJobs';
 import SortableTh from './SortableTh';
 import SlotCapacityControl from './SlotCapacityControl';
+import SlotPanelFallback from './SlotPanelFallback';
+import { slotPanelState } from '../_lib/slotPanelState';
 import TimeCell from '@/components/command-center/TimeCell';
 import WorkshopScopeEditor from './WorkshopScopeEditor';
 import JobDetailExpanded from './JobDetailExpanded';
@@ -112,6 +114,15 @@ export default function SlotTablePanel({
   // Cover history for every job's contract vehicle — one batched read per
   // panel, so the REPL. VEHICLE cell can flag "3rd replacement" without an N+1.
   const chains = useChainSummaries(jobs.map((j) => s(j.vehicleNumber)));
+  // First-load skeleton / error, empty lane, or the real table.
+  const panelState = slotPanelState({
+    hasDetail: Boolean(detail),
+    isLoading,
+    isError,
+    jobCount: jobs.length,
+    ghostCount: ghosts.length,
+    adding: addingSlot === sm.key,
+  });
 
   return (
     <div id={`slot-section-${sm.key}`} className="scroll-mt-20">
@@ -141,28 +152,13 @@ export default function SlotTablePanel({
 
       {!collapsed && (
         <div id={`slot-panel-${sm.key}`}>
-          {!detail && isLoading ? (
-            <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white px-4 py-3 space-y-2">
-              <div className="skeleton h-4 w-3/4" />
-              <div className="skeleton h-4 w-1/2" />
-            </div>
-          ) : !detail && isError ? (
-            <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white p-4 text-center text-sm text-neutral-500">
-              <span className="text-red-600">Failed to load</span>
-              <button
-                type="button"
-                onClick={() => refetch()}
-                disabled={isFetching}
-                className="ml-2 font-semibold text-charcoal underline underline-offset-2 hover:text-neutral-700 disabled:opacity-60"
-              >
-                {isFetching ? 'Retrying…' : 'Retry'}
-              </button>
-            </div>
-          ) : jobs.length === 0 && ghosts.length === 0 && addingSlot !== sm.key ? (
-            <div className="border border-t-0 border-neutral-200 rounded-b-xl bg-white px-4 py-6 text-center text-sm italic text-neutral-400">
-              No jobs in this slot. Click + to add
-              <button type="button" onClick={() => setAddingSlot(sm.key)} className="ml-2 not-italic text-charcoal font-semibold hover:underline">+ Add</button>
-            </div>
+          {panelState !== 'table' ? (
+            <SlotPanelFallback
+              state={panelState}
+              isFetching={isFetching}
+              refetch={refetch}
+              onAdd={() => setAddingSlot(sm.key)}
+            />
           ) : (
             <WideTableScroller
               className="border border-t-0 border-neutral-200 rounded-b-xl bg-white"

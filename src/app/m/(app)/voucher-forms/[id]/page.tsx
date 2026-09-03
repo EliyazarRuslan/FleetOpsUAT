@@ -1,32 +1,60 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import Button from '@/components/ui/Button';
 import Spinner from '@/components/ui/spinner';
-import StatusBadge from '@/components/ui/StatusBadge';
-import { mobileApi, mobileRequest, MobileApiError } from '@/lib/mobile/client';
+import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import type {
   VehicleVoucherForm,
-  VoucherFieldValue,
-  VoucherFormData,
+  VoucherSignature,
+  VoucherTemplate,
 } from '@/lib/vehicleVouchers/types';
 import VoucherSectionCard from '../_components/VoucherSectionCard';
 import SignatureSlotCard from '../_components/SignatureSlotCard';
+import VoucherEditorHeader from '../_components/VoucherEditorHeader';
+import VoucherEditorFooter from '../_components/VoucherEditorFooter';
+import { useVoucherDraft } from '../_components/useVoucherDraft';
 import {
   findVoucherTemplate,
-  sectionProgress,
   templateSignatureSlots,
   visibleSignatureSlots,
 } from '../_components/formHelpers';
 import { uploadSignature } from '../_components/signatureUpload';
 import { openVoucherPdf } from '../_components/openPdf';
 
-const AUTOSAVE_DELAY_MS = 800;
+type SlotEntry = ReturnType<typeof visibleSignatureSlots>[number];
+
+/** Why the editor can't render — API failure, unknown template, or nothing. */
+function loadErrorMessage(
+  error: unknown,
+  form: VehicleVoucherForm | undefined,
+  template: VoucherTemplate | null,
+): string {
+  if (error instanceof MobileApiError) return error.message;
+  if (!template && form) return `Unknown voucher template "${form.voucherType}".`;
+  return 'Could not load this voucher.';
+}
+
+/**
+ * Signature gating for Generate. Only the active leg's pair renders (rental
+ * vouchers stage open → close), but Generate still checks EVERY required slot
+ * on the template, so a rental PDF keeps waiting for both legs. Templates that
+ * mark nothing required still need someone to have signed before a PDF is
+ * worth issuing.
+ */
+function signatureGate(template: VoucherTemplate, signatures: VoucherSignature[]) {
+  const slots = visibleSignatureSlots(template, signatures);
+  const signatureBySlot = new Map(signatures.map((s) => [s.slotKey, s]));
+  const requiredSlots = templateSignatureSlots(template).filter((entry) => entry.slot.required);
+  const missingRequired = requiredSlots.some((entry) => !signatureBySlot.has(entry.slot.key));
+  const canGenerate = requiredSlots.length > 0 ? !missingRequired : signatures.length > 0;
+  return { slots, signatureBySlot, hasRequiredSlots: requiredSlots.length > 0, canGenerate };
+}
 
 /**
  * Voucher editor — the field surface that replaces the paper pad.
@@ -46,63 +74,13 @@ export default function VoucherFormEditorPage() {
     queryFn: () => mobileApi.get<VehicleVoucherForm>(`/api/mobile/voucher-forms/${voucherId}`),
   });
 
-  const [formData, setFormData] = useState<VoucherFormData>({});
-  // Which loaded voucher the local edits belong to — re-seeds if the route
-  // swaps to another voucher without unmounting.
-  const [seededFor, setSeededFor] = useState<number | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [savedFlash, setSavedFlash] = useState(false);
-  const [saveError, setSaveError] = useState('');
+  const draft = useVoucherDraft(form, voucherId);
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState('');
   const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
 
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-    },
-    [],
-  );
-
-  // Seed local edits from the server copy on first load (render-phase sync —
-  // no effect round-trip, so the first paint already shows the prefilled job
-  // details).
-  if (form && seededFor !== form.id) {
-    setSeededFor(form.id);
-    setFormData(form.formData ?? {});
-  }
-
   const template = form ? findVoucherTemplate(form.voucherType) : null;
-  const isDraft = form?.status === 'DRAFT';
-  const readOnly = !isDraft;
-
-  async function save(next: VoucherFormData) {
-    setSaving(true);
-    setSaveError('');
-    try {
-      await mobileRequest<VehicleVoucherForm>(`/api/mobile/voucher-forms/${voucherId}`, {
-        method: 'PATCH',
-        body: { formData: next },
-      });
-      setSavedFlash(true);
-    } catch (err) {
-      setSaveError(err instanceof MobileApiError ? err.message : 'Could not save your changes.');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function handleChange(key: string, value: VoucherFieldValue) {
-    const next = { ...formData, [key]: value };
-    setFormData(next);
-    if (!isDraft) return;
-    // Debounced — a checklist run is dozens of taps, and one PATCH per tap
-    // would fight the CCR's connection.
-    setSavedFlash(false);
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => void save(next), AUTOSAVE_DELAY_MS);
-  }
+  const readOnly = !draft.isDraft;
 
   async function confirmSignature(slotKey: string, name: string, blob: Blob) {
     const url = await uploadSignature(blob);
@@ -128,6 +106,15 @@ export default function VoucherFormEditorPage() {
     }
   }
 
+  function viewPdf(id: number) {
+    setGenerateError('');
+    openVoucherPdf(id).catch((err: unknown) => {
+      setGenerateError(
+        err instanceof MobileApiError ? err.message : 'Could not open the PDF.',
+      );
+    });
+  }
+
   if (isLoading) {
     return (
       <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
@@ -144,11 +131,7 @@ export default function VoucherFormEditorPage() {
       <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
         <MobileHeader title="Voucher" leading={<MobileBackButton onClick={() => router.back()} />} />
         <p role="alert" className="p-6 text-center text-sm text-[var(--color-danger)]">
-          {error instanceof MobileApiError
-            ? error.message
-            : !template && form
-              ? `Unknown voucher template "${form.voucherType}".`
-              : 'Could not load this voucher.'}
+          {loadErrorMessage(error, form, template)}
         </p>
       </div>
     );
@@ -164,56 +147,24 @@ export default function VoucherFormEditorPage() {
     );
   }
 
-  // Render only the active leg's pair (rental vouchers stage open → close);
-  // Generate still checks EVERY required slot on the template, so a rental
-  // PDF keeps waiting for both legs.
-  const slots = visibleSignatureSlots(template, form.signatures);
-  const signatureBySlot = new Map(form.signatures.map((s) => [s.slotKey, s]));
-  const requiredSlots = templateSignatureSlots(template).filter((entry) => entry.slot.required);
-  const missingRequired = requiredSlots.some((entry) => !signatureBySlot.has(entry.slot.key));
-  // Templates that mark nothing required still need someone to have signed
-  // before a PDF is worth issuing.
-  const canGenerate = requiredSlots.length > 0 ? !missingRequired : form.signatures.length > 0;
+  const gate = signatureGate(template, form.signatures);
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--color-surface)]">
-      {/* Header + progress rail travel together — wrapping them in one sticky
-          box avoids pinning the rail to a hardcoded header height. */}
-      <div className="sticky top-0 z-30">
-        <MobileHeader
-          title={template.shortTitle}
-          subtitle={[form.voucherNo, form.vehicleNumber].filter(Boolean).join(' · ')}
-          leading={<MobileBackButton onClick={() => router.push('/m/voucher-forms')} label="Back to vouchers" />}
-          actions={<StatusBadge tone={form.status === 'SIGNED' ? 'success' : 'warning'} size="sm">{form.status}</StatusBadge>}
-        />
-
-        {/* One bar per section, filled as that section completes. */}
-        <div className="flex items-center gap-2 border-b border-[var(--color-warm-border)] bg-white/95 px-4 py-2 backdrop-blur">
-          <div className="flex flex-1 gap-1.5">
-            {template.sections.map((section) => (
-              <span
-                key={section.key}
-                title={section.title}
-                className={`h-1.5 flex-1 rounded-full ${
-                  sectionProgress(section, formData).complete
-                    ? 'bg-[var(--color-primary)]'
-                    : 'bg-[var(--color-warm-border)]'
-                }`}
-              />
-            ))}
-          </div>
-          {isDraft && (
-            <span className="shrink-0 text-3xs font-semibold uppercase tracking-label text-neutral-400">
-              {saving ? 'Saving…' : savedFlash ? 'Saved ✓' : ''}
-            </span>
-          )}
-        </div>
-      </div>
+      <VoucherEditorHeader
+        template={template}
+        form={form}
+        formData={draft.formData}
+        isDraft={draft.isDraft}
+        saving={draft.saving}
+        savedFlash={draft.savedFlash}
+        onBack={() => router.push('/m/voucher-forms')}
+      />
 
       <div className="flex-1 space-y-3 p-4 pb-8">
-        {saveError && (
+        {draft.saveError && (
           <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            {saveError}
+            {draft.saveError}
           </p>
         )}
 
@@ -222,92 +173,87 @@ export default function VoucherFormEditorPage() {
             key={section.key}
             section={section}
             index={i + 1}
-            data={formData}
-            onChange={handleChange}
+            data={draft.formData}
+            onChange={draft.handleChange}
             readOnly={readOnly}
           />
         ))}
 
-        {slots.length > 0 && (
-          <section className="space-y-3 pt-2">
-            <div className="flex items-center gap-2">
-              <span className="text-3xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
-                Signatures
-              </span>
-              <span className="h-px flex-1 bg-[var(--color-warm-border)]" aria-hidden />
-            </div>
+        <SignaturesSection
+          slots={gate.slots}
+          signatureBySlot={gate.signatureBySlot}
+          staffName={user?.fullName ?? ''}
+          disabled={readOnly}
+          onConfirm={confirmSignature}
+        />
 
-            {slots.map((entry) => (
-              <SignatureSlotCard
-                key={entry.slot.key}
-                slot={entry.slot}
-                acknowledgement={entry.acknowledgement}
-                signature={signatureBySlot.get(entry.slot.key)}
-                defaultName={entry.slot.signer === 'STAFF' ? (user?.fullName ?? '') : ''}
-                disabled={readOnly}
-                onConfirm={(name, blob) => confirmSignature(entry.slot.key, name, blob)}
-              />
-            ))}
-          </section>
-        )}
-
-        {template.footnotes.length > 0 && (
-          <ul className="space-y-1 px-1 pt-2">
-            {template.footnotes.map((note) => (
-              <li key={note} className="text-2xs leading-relaxed text-neutral-500">
-                {note}
-              </li>
-            ))}
-          </ul>
-        )}
+        <Footnotes notes={template.footnotes} />
       </div>
 
-      <div className="sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur">
-        {generateError && (
-          <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            {generateError}
-          </p>
-        )}
-        {readOnly ? (
-          <Button
-            type="button"
-            size="lg"
-            className="w-full"
-            disabled={!form.pdfUrl}
-            onClick={() => {
-              setGenerateError('');
-              openVoucherPdf(form.id).catch((err: unknown) => {
-                setGenerateError(
-                  err instanceof MobileApiError ? err.message : 'Could not open the PDF.',
-                );
-              });
-            }}
-          >
-            View PDF
-          </Button>
-        ) : (
-          <>
-            {!canGenerate && (
-              <p className="mb-2 text-center text-xs text-neutral-500">
-                {requiredSlots.length > 0
-                  ? 'Capture the required signatures to generate the voucher.'
-                  : 'Capture a signature to generate the voucher.'}
-              </p>
-            )}
-            <Button
-              type="button"
-              size="lg"
-              className="w-full"
-              loading={generating}
-              disabled={!canGenerate || generating || saving}
-              onClick={generate}
-            >
-              Generate voucher
-            </Button>
-          </>
-        )}
-      </div>
+      <VoucherEditorFooter
+        readOnly={readOnly}
+        hasPdf={Boolean(form.pdfUrl)}
+        canGenerate={gate.canGenerate}
+        hasRequiredSlots={gate.hasRequiredSlots}
+        generating={generating}
+        saving={draft.saving}
+        generateError={generateError}
+        onViewPdf={() => viewPdf(form.id)}
+        onGenerate={generate}
+      />
     </div>
+  );
+}
+
+/** The active leg's signature slots, or nothing when none are due. */
+function SignaturesSection({
+  slots,
+  signatureBySlot,
+  staffName,
+  disabled,
+  onConfirm,
+}: {
+  slots: SlotEntry[];
+  signatureBySlot: Map<string, VoucherSignature>;
+  staffName: string;
+  disabled: boolean;
+  onConfirm: (slotKey: string, name: string, blob: Blob) => Promise<void>;
+}) {
+  if (slots.length === 0) return null;
+  return (
+    <section className="space-y-3 pt-2">
+      <div className="flex items-center gap-2">
+        <span className="text-3xs font-semibold uppercase tracking-eyebrow text-[var(--color-primary-accessible)]">
+          Signatures
+        </span>
+        <span className="h-px flex-1 bg-[var(--color-warm-border)]" aria-hidden />
+      </div>
+
+      {slots.map((entry) => (
+        <SignatureSlotCard
+          key={entry.slot.key}
+          slot={entry.slot}
+          acknowledgement={entry.acknowledgement}
+          signature={signatureBySlot.get(entry.slot.key)}
+          defaultName={entry.slot.signer === 'STAFF' ? staffName : ''}
+          disabled={disabled}
+          onConfirm={(name, blob) => onConfirm(entry.slot.key, name, blob)}
+        />
+      ))}
+    </section>
+  );
+}
+
+function Footnotes({ notes }: { notes: string[] }) {
+  if (notes.length === 0) return null;
+  return (
+    <ul className="space-y-1 px-1 pt-2">
+      {notes.map((note) => (
+        <li key={note} className="text-2xs leading-relaxed text-neutral-500">
+          {note}
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -74,60 +74,110 @@ export default function SignatureSlotCard({
       )}
 
       {signature ? (
-        <div className="space-y-2">
-          <div className="relative h-24 w-full overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
-            <Image
-              src={signature.url}
-              alt={`Signature of ${signature.name || slot.label}`}
-              fill
-              sizes="(max-width: 768px) 100vw, 640px"
-              className="object-contain"
-            />
-          </div>
-          <p className="text-xs text-neutral-500">
-            {signature.name || '—'} · {fmtSgDateTime(signature.signedAt)}
-          </p>
-        </div>
+        <SignedView signature={signature} slotLabel={slot.label} />
       ) : (
-        <>
-          <div>
-            <label
-              htmlFor={`sig-name-${slot.key}`}
-              className="label-section mb-1.5 block"
-            >
-              Name in full
-            </label>
-            <input
-              id={`sig-name-${slot.key}`}
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={disabled || busy}
-              placeholder={isCustomer ? 'Customer name' : 'Your name'}
-              className="interactive min-h-[44px] w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-400 focus:border-[var(--color-primary)] focus:outline-none"
-            />
-          </div>
-
-          <SignaturePad onChange={setBlob} disabled={disabled || busy} />
-
-          {error && (
-            <p role="alert" className="text-xs font-medium text-[var(--color-danger)]">
-              {error}
-            </p>
-          )}
-
-          <Button
-            type="button"
-            size="lg"
-            className="w-full"
-            loading={busy}
-            disabled={disabled || busy || !blob || name.trim() === ''}
-            onClick={confirm}
-          >
-            Confirm signature
-          </Button>
-        </>
+        <SignatureCapture
+          slotKey={slot.key}
+          isCustomer={isCustomer}
+          name={name}
+          onNameChange={setName}
+          blob={blob}
+          onBlobChange={setBlob}
+          busy={busy}
+          disabled={disabled}
+          error={error}
+          onConfirm={confirm}
+        />
       )}
     </div>
+  );
+}
+
+/** Captured image + who/when — the collapsed, final state of the slot. */
+function SignedView({ signature, slotLabel }: { signature: VoucherSignature; slotLabel: string }) {
+  return (
+    <div className="space-y-2">
+      <div className="relative h-24 w-full overflow-hidden rounded-lg border border-[var(--color-warm-border)] bg-white">
+        <Image
+          src={signature.url}
+          alt={`Signature of ${signature.name || slotLabel}`}
+          fill
+          sizes="(max-width: 768px) 100vw, 640px"
+          className="object-contain"
+        />
+      </div>
+      <p className="text-xs text-neutral-500">
+        {signature.name || '—'} · {fmtSgDateTime(signature.signedAt)}
+      </p>
+    </div>
+  );
+}
+
+interface SignatureCaptureProps {
+  slotKey: string;
+  isCustomer: boolean;
+  name: string;
+  onNameChange: (name: string) => void;
+  blob: Blob | null;
+  onBlobChange: (blob: Blob | null) => void;
+  busy: boolean;
+  disabled: boolean;
+  error: string;
+  onConfirm: () => void;
+}
+
+/** Printed-name box, the pad, and Confirm — state lives in the card. */
+function SignatureCapture({
+  slotKey,
+  isCustomer,
+  name,
+  onNameChange,
+  blob,
+  onBlobChange,
+  busy,
+  disabled,
+  error,
+  onConfirm,
+}: SignatureCaptureProps) {
+  const locked = disabled || busy;
+  return (
+    <>
+      <div>
+        <label
+          htmlFor={`sig-name-${slotKey}`}
+          className="label-section mb-1.5 block"
+        >
+          Name in full
+        </label>
+        <input
+          id={`sig-name-${slotKey}`}
+          type="text"
+          value={name}
+          onChange={(e) => onNameChange(e.target.value)}
+          disabled={locked}
+          placeholder={isCustomer ? 'Customer name' : 'Your name'}
+          className="interactive min-h-[44px] w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 text-sm text-[var(--color-charcoal)] placeholder:text-neutral-400 focus:border-[var(--color-primary)] focus:outline-none"
+        />
+      </div>
+
+      <SignaturePad onChange={onBlobChange} disabled={locked} />
+
+      {error && (
+        <p role="alert" className="text-xs font-medium text-[var(--color-danger)]">
+          {error}
+        </p>
+      )}
+
+      <Button
+        type="button"
+        size="lg"
+        className="w-full"
+        loading={busy}
+        disabled={locked || !blob || name.trim() === ''}
+        onClick={onConfirm}
+      >
+        Confirm signature
+      </Button>
+    </>
   );
 }

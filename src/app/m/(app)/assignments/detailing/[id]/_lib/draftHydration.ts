@@ -1,0 +1,81 @@
+import type { FormState, VehicleExpenseRow } from '../_components/types';
+
+/**
+ * Hydrate job types from the persisted value. Existing rows store a single
+ * value ("Servicing"); multi-select rows store a CSV ("Servicing,Other").
+ * Always returns at least one entry so the first select row renders.
+ */
+export function splitJobTypes(raw: string | null | undefined): string[] {
+  const parts = (raw ?? '')
+    .split(',')
+    .flatMap((s) => {
+      const t = s.trim();
+      return t ? [t] : [];
+    });
+  return parts.length > 0 ? parts : [''];
+}
+
+/**
+ * Restore a saved mid-job draft onto the form. Only known FormState keys with
+ * the right runtime type are applied — anything else in the stored JSON is
+ * ignored. Linkage keys are excluded so a draft can never repoint the form at
+ * a different job.
+ */
+export function hydrateDraft(draft: Record<string, unknown> | null | undefined): Partial<FormState> {
+  if (!draft) return {};
+  const out: Partial<FormState> = {};
+  // obuNumber + fuelType are deliberately absent — they flow read-only from
+  // the fleet master, never from a saved draft.
+  const stringKeys: (keyof FormState)[] = [
+    'detailNo', 'jobPic', 'reference', 'vehicleNumber', 'vehicleModel',
+    'replacementVehicle', 'replacementVehicleModel',
+    'company', 'userName', 'contactNumber', 'detailDate', 'startTime',
+    'timeSlot', 'addressOfDetail', 'numberOfDetail', 'totalTripAllowance',
+    'overtimeStart', 'overtimeEnd', 'overtimeReason',
+    'remarks',
+  ];
+  for (const key of stringKeys) {
+    const v = draft[key];
+    if (typeof v === 'string') (out as Record<string, unknown>)[key] = v;
+  }
+  const boolKeys: (keyof FormState)[] = ['claim12', 'claim25', 'claim32', 'claim40'];
+  for (const key of boolKeys) {
+    const v = draft[key];
+    if (typeof v === 'boolean') (out as Record<string, unknown>)[key] = v;
+  }
+  const jobTypes = draft.purposeOfDetail;
+  if (Array.isArray(jobTypes) && jobTypes.every((v) => typeof v === 'string')) {
+    const cleaned = (jobTypes as string[]).flatMap((s) => {
+      const t = s.trim();
+      return t ? [t] : [];
+    });
+    out.purposeOfDetail = cleaned.length > 0 ? cleaned : [''];
+  }
+  // Vehicle expenses are serialized as a JSON string in the draft (the save
+  // schema only allows primitive values). Validate each row's shape.
+  if (typeof draft.expensesJson === 'string') {
+    try {
+      const parsed = JSON.parse(draft.expensesJson);
+      if (Array.isArray(parsed)) {
+        out.expenses = parsed.flatMap((r): VehicleExpenseRow[] => {
+          if (typeof r !== 'object' || r === null) return [];
+          const rec = r as Record<string, unknown>;
+          const billable = rec.billable === 'YES' || rec.billable === 'NO' ? rec.billable : '';
+          const ccrClaim = rec.ccrClaim === 'YES' || rec.ccrClaim === 'NO' ? rec.ccrClaim : '';
+          return [{
+            type: typeof rec.type === 'string' ? rec.type : '',
+            amount: typeof rec.amount === 'string' ? rec.amount : '',
+            billable,
+            ccrClaim,
+            photoUrls: Array.isArray(rec.photoUrls)
+              ? (rec.photoUrls as unknown[]).filter((u): u is string => typeof u === 'string')
+              : [],
+          }];
+        });
+      }
+    } catch {
+      // Corrupt draft JSON — start with no expense rows.
+    }
+  }
+  return out;
+}

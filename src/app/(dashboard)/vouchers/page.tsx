@@ -5,17 +5,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
-import Textarea from '@/components/ui/textarea';
-import Dialog from '@/components/ui/Dialog';
 import StatCard from '@/components/ui/StatCard';
-import EmptyState from '@/components/ui/EmptyState';
-import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
-import { SkeletonTable } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/Toast';
 import ExportButton from '@/components/ui/ExportButton';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import IssueVoucherModal from './_components/IssueVoucherModal';
-import { VoucherRow, VoucherCard } from './_components/VoucherRow';
+import VoucherListSection from './_components/VoucherListSection';
+import { listPhase } from './_components/listPhase';
+import VoidVoucherDialog, { type VoidTarget } from './_components/VoidVoucherDialog';
 import type { Voucher } from './_components/types';
 
 interface ListResponse {
@@ -39,6 +36,8 @@ const STATUS_OPTIONS = [
   { label: 'Void', value: 'VOID' },
 ];
 
+const ACTION_LABEL = { send: 'sent', redeem: 'redeemed', void: 'voided' } as const;
+
 // react-doctor-disable-next-line react-doctor/no-giant-component -- page orchestrator: filters + table + issue/void modals share query state; sections are already extracted components
 export default function VouchersPage() {
   const queryClient = useQueryClient();
@@ -46,10 +45,11 @@ export default function VouchersPage() {
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [showIssue, setShowIssue] = useState(false);
-  const [voidTarget, setVoidTarget] = useState<{ id: string; ref: string } | null>(null);
+  const [voidTarget, setVoidTarget] = useState<VoidTarget | null>(null);
   const [voidReason, setVoidReason] = useState('');
 
   const userCanIssue = canDo('issue');
+  const userCanExport = canDo('export');
 
   const filters = useMemo(
     () => ({ type: typeFilter, status: statusFilter }),
@@ -119,9 +119,7 @@ export default function VouchersPage() {
       return json;
     },
     onSuccess: (_data, vars) => {
-      const label =
-        vars.action === 'send' ? 'sent' : vars.action === 'redeem' ? 'redeemed' : 'voided';
-      toast.success(`Voucher ${label}`);
+      toast.success(`Voucher ${ACTION_LABEL[vars.action]}`);
       queryClient.invalidateQueries({ queryKey: ['vouchers'] });
     },
     onError: (err: Error) => {
@@ -129,16 +127,16 @@ export default function VouchersPage() {
     },
   });
 
+  function closeVoid() {
+    setVoidTarget(null);
+    setVoidReason('');
+  }
+
   function confirmVoid() {
     if (!voidTarget || !voidReason.trim()) return;
     actionMutation.mutate(
       { id: voidTarget.id, action: 'void', body: { reason: voidReason.trim() } },
-      {
-        onSettled: () => {
-          setVoidTarget(null);
-          setVoidReason('');
-        },
-      },
+      { onSettled: closeVoid },
     );
   }
 
@@ -166,8 +164,8 @@ export default function VouchersPage() {
           <>
             <ExportButton
               items={[{ type: 'vouchers', label: 'Vouchers' }]}
-              disabled={!canDo('export')}
-              title={canDo('export') ? undefined : 'Not permitted for your role'}
+              disabled={!userCanExport}
+              title={userCanExport ? undefined : 'Not permitted for your role'}
             />
             {userCanIssue && (
               <Button onClick={() => setShowIssue(true)}>+ Issue Voucher</Button>
@@ -200,84 +198,21 @@ export default function VouchersPage() {
         />
       </div>
 
-      {listIsLoading ? (
-        <SkeletonTable rows={8} cols={7} />
-      ) : listIsError ? (
-        <ErrorInlineAlert
-          message={listError instanceof Error ? listError.message : 'Failed to load vouchers'}
-          action={
-            <Button variant="ghost" size="sm" onClick={() => listRefetch()}>
-              Retry
-            </Button>
-          }
-        />
-      ) : vouchers.length === 0 ? (
-        <EmptyState
-          title="No vouchers yet"
-          description={
-            typeFilter || statusFilter
-              ? 'No vouchers match the current filters.'
-              : 'Issue a recovery or exchange voucher to get started.'
-          }
-          action={
-            userCanIssue ? (
-              <Button onClick={() => setShowIssue(true)}>+ Issue Voucher</Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <>
-          {/* Desktop */}
-          <div className="crm-list-table hidden md:block bg-white rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03]">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-neutral-100">
-                    <th className="label-th px-4 py-3 text-left">Voucher</th>
-                    <th className="label-th px-4 py-3 text-left">Type</th>
-                    <th className="label-th px-4 py-3 text-left">Status</th>
-                    <th className="label-th px-4 py-3 text-left">Customer</th>
-                    <th className="label-th px-4 py-3 text-left">Vehicle</th>
-                    <th className="label-th px-4 py-3 text-left">Amount</th>
-                    <th className="label-th px-4 py-3 text-left">Issued</th>
-                    <th className="label-th px-4 py-3 text-left">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {vouchers.map((v) => (
-                    <VoucherRow
-                      key={v.id}
-                      voucher={v}
-                      busy={actionMutation.isPending}
-                      canDo={canDo}
-                      onSend={() => handleSend(v)}
-                      onRedeem={() => handleRedeem(v)}
-                      onVoid={() => openVoid(v)}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Mobile */}
-          <div className="md:hidden space-y-3">
-            {vouchers.map((v) => (
-              <VoucherCard
-                key={v.id}
-                voucher={v}
-                busy={actionMutation.isPending}
-                canDo={canDo}
-                onSend={() => handleSend(v)}
-                onRedeem={() => handleRedeem(v)}
-                onVoid={() => openVoid(v)}
-              />
-            ))}
-          </div>
-
-          <p className="text-xs text-neutral-400 px-1">{total} voucher{total === 1 ? '' : 's'}</p>
-        </>
-      )}
+      <VoucherListSection
+        phase={listPhase(listIsLoading, listIsError)}
+        error={listError}
+        onRetry={() => listRefetch()}
+        vouchers={vouchers}
+        total={total}
+        hasFilters={Boolean(typeFilter || statusFilter)}
+        canIssue={userCanIssue}
+        onIssue={() => setShowIssue(true)}
+        busy={actionMutation.isPending}
+        canDo={canDo}
+        onSend={handleSend}
+        onRedeem={handleRedeem}
+        onVoid={openVoid}
+      />
 
       <IssueVoucherModal
         open={showIssue}
@@ -288,52 +223,15 @@ export default function VouchersPage() {
         }}
       />
 
-      <Dialog
-        isOpen={!!voidTarget}
-        onClose={() => {
-          if (actionMutation.isPending) return;
-          setVoidTarget(null);
-          setVoidReason('');
-        }}
-        size="sm"
-      >
-        <div className="p-5 space-y-4">
-          <div>
-            <h3 className="text-base font-semibold text-charcoal">Void voucher {voidTarget?.ref}</h3>
-            <p className="mt-1 text-sm text-neutral-500">Provide a reason for voiding this voucher.</p>
-          </div>
-          <Textarea
-            id="void-reason"
-            label="Reason"
-            required
-            value={voidReason}
-            onChange={(e) => setVoidReason(e.target.value)}
-            placeholder="Why is this voucher being voided?"
-            rows={3}
-          />
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setVoidTarget(null);
-                setVoidReason('');
-              }}
-              disabled={actionMutation.isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={confirmVoid}
-              disabled={!voidReason.trim() || actionMutation.isPending || !canDo('void')}
-              title={canDo('void') ? undefined : 'Not permitted for your role'}
-              loading={actionMutation.isPending}
-            >
-              Void Voucher
-            </Button>
-          </div>
-        </div>
-      </Dialog>
+      <VoidVoucherDialog
+        target={voidTarget}
+        reason={voidReason}
+        onReasonChange={setVoidReason}
+        pending={actionMutation.isPending}
+        canVoid={canDo('void')}
+        onDismiss={closeVoid}
+        onConfirm={confirmVoid}
+      />
     </div>
   );
 }

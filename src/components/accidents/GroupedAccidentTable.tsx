@@ -2,6 +2,7 @@
 
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
+import SortableTableHead from '@/components/ui/SortableTableHead';
 import {
   claimTypeTone,
   REGISTER_SECTIONS,
@@ -207,49 +208,7 @@ export default function GroupedAccidentTable({ rows, register, onSave, onAction,
       {/* Desktop */}
       <div className="crm-list-table rt-scroll hidden md:block">
         <table className="w-full text-xs">
-          <thead>
-            <tr>
-              <th
-                className="label-th p-3 text-left"
-                aria-sort={sort?.field === 'vehicleNo' ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
-              >
-                <button
-                  type="button"
-                  onClick={() => handleSort('vehicleNo')}
-                  className={`group inline-flex items-center gap-1 uppercase transition-colors hover:text-charcoal ${sort?.field === 'vehicleNo' ? 'text-charcoal' : ''}`}
-                  title="Sort by Vehicle"
-                >
-                  Vehicle
-                  <span aria-hidden className={`text-[9px] leading-none transition-opacity ${sort?.field === 'vehicleNo' ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}>
-                    {sort?.field === 'vehicleNo' && sort.dir === -1 ? '▼' : '▲'}
-                  </span>
-                </button>
-              </th>
-              {cols.map((c) => (
-                <th
-                  key={c.key}
-                  className={`label-th p-3 text-left ${c.className ?? ''}`}
-                  aria-sort={c.sortField && sort?.field === c.sortField ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}
-                >
-                  {c.sortField ? (
-                    <button
-                      type="button"
-                      onClick={() => handleSort(c.sortField!)}
-                      className={`group inline-flex items-center gap-1 uppercase transition-colors hover:text-charcoal ${sort?.field === c.sortField ? 'text-charcoal' : ''}`}
-                      title={`Sort by ${c.label}`}
-                    >
-                      {c.label}
-                      <span aria-hidden className={`text-[9px] leading-none transition-opacity ${sort?.field === c.sortField ? 'opacity-100' : 'opacity-0 group-hover:opacity-40'}`}>
-                        {sort?.field === c.sortField && sort.dir === -1 ? '▼' : '▲'}
-                      </span>
-                    </button>
-                  ) : (
-                    c.label
-                  )}
-                </th>
-              ))}
-            </tr>
-          </thead>
+          <SortableTableHead sort={sort} columns={cols} onSort={handleSort} lead={{ label: 'Vehicle', field: 'vehicleNo' }} />
           <tbody className="divide-y divide-neutral-100">
             {groups.map(([sectionKey, groupRows]) => (
               <Fragment key={sectionKey}>

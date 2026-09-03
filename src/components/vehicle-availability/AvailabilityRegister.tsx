@@ -234,45 +234,76 @@ export default function AvailabilityRegister({ tab, view = 'table' }: Availabili
         </Button>
       </div>
 
-      {isError ? (
-        <EmptyState
-          tone="error"
-          title="Couldn't load vehicle availability"
-          description="Something went wrong while fetching the availability register."
-          action={
-            <Button variant="secondary" onClick={() => refetch()}>
-              Retry
-            </Button>
-          }
-        />
-      ) : statsLoading ? (
-        <LoadingSkeleton />
-      ) : rows.length === 0 ? (
-        hasActiveFilters ? (
-          <EmptyState
-            title="No vehicles match your filters"
-            description="Try a different search or clear the active filters."
-            action={
-              <Button variant="secondary" onClick={clearFilters}>
-                Clear filters
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState
-            title="No vehicles in this tab yet"
-            description="Run the availability import to populate this register."
-          />
-        )
-      ) : view === 'board' ? (
-        <AvailabilityBoard rows={rows} />
-      ) : tab === 'long-term' ? (
-        <LongTermTable rows={rows} onSave={handleSave} canEdit={canEdit} />
-      ) : (
-        <GroupedAvailabilityTable rows={rows} variant={tab as Exclude<TabKey, 'long-term'>} onSave={handleSave} canEdit={canEdit} />
-      )}
+      <RegisterContent
+        tab={tab}
+        view={view}
+        rows={rows}
+        isError={isError}
+        statsLoading={statsLoading}
+        hasActiveFilters={hasActiveFilters}
+        onRetry={() => refetch()}
+        onClearFilters={clearFilters}
+        onSave={handleSave}
+        canEdit={canEdit}
+      />
 
       <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
     </div>
   );
+}
+
+interface RegisterContentProps {
+  tab: TabKey;
+  view: ModuleView;
+  rows: AvailabilityRow[];
+  isError: boolean;
+  statsLoading: boolean;
+  hasActiveFilters: boolean;
+  onRetry: () => void;
+  onClearFilters: () => void;
+  onSave: AvailabilitySave;
+  canEdit: (field: string) => boolean;
+}
+
+/** Error → skeleton → empty → board / long-term / grouped table, in that priority. */
+function RegisterContent({ tab, view, rows, isError, statsLoading, hasActiveFilters, onRetry, onClearFilters, onSave, canEdit }: RegisterContentProps) {
+  if (isError) {
+    return (
+      <EmptyState
+        tone="error"
+        title="Couldn't load vehicle availability"
+        description="Something went wrong while fetching the availability register."
+        action={
+          <Button variant="secondary" onClick={onRetry}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
+  if (statsLoading) return <LoadingSkeleton />;
+  if (rows.length === 0) {
+    if (hasActiveFilters) {
+      return (
+        <EmptyState
+          title="No vehicles match your filters"
+          description="Try a different search or clear the active filters."
+          action={
+            <Button variant="secondary" onClick={onClearFilters}>
+              Clear filters
+            </Button>
+          }
+        />
+      );
+    }
+    return (
+      <EmptyState
+        title="No vehicles in this tab yet"
+        description="Run the availability import to populate this register."
+      />
+    );
+  }
+  if (view === 'board') return <AvailabilityBoard rows={rows} />;
+  if (tab === 'long-term') return <LongTermTable rows={rows} onSave={onSave} canEdit={canEdit} />;
+  return <GroupedAvailabilityTable rows={rows} variant={tab as Exclude<TabKey, 'long-term'>} onSave={onSave} canEdit={canEdit} />;
 }

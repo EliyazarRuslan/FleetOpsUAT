@@ -22,8 +22,12 @@ export default function IncentiveTypesSection() {
     queryKey: ['incentive-types'],
     queryFn: async () => {
       const res = await fetch('/api/settings/incentive-types');
-      const body = (await res.json().catch(() => ({}))) as ApiResponse<IncentiveTypeRow[]>;
-      if (!res.ok || !body.success) throw new Error(body.error ?? 'Failed to load');
+      if (!res.ok) {
+        const failed = (await res.json().catch(() => ({}))) as ApiResponse<IncentiveTypeRow[]>;
+        throw new Error(failed.error ?? 'Failed to load');
+      }
+      const body = (await res.json()) as ApiResponse<IncentiveTypeRow[]>;
+      if (!body.success) throw new Error(body.error ?? 'Failed to load');
       return body;
     },
   });

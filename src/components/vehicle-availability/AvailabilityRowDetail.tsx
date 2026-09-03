@@ -4,6 +4,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import ChainChip from '@/components/replacements/ChainChip';
 import { useChainSummaries } from '@/hooks/useChainSummaries';
 import { availabilityStatusTone } from '@/lib/availabilityStatus';
+import type { ChainSummary } from '@/lib/replacementChain';
 import { displayDate } from './helpers';
 import { CategorySelect, RemarksArea, StatusSelect, TextInput } from './InlineEditors';
 import { MoveMenu, StandbyVehButton } from './MoveAndStandby';
@@ -72,6 +73,131 @@ function replacementInfoRoot(info: string | null): string | null {
 }
 const ALWAYS_EDITABLE = (): boolean => true;
 
+/** Formatted date, or null when `displayDate` has nothing to show (so the cell hides). */
+function dateOrNull(raw: string | null): string | null {
+  return displayDate(raw) === '—' ? null : displayDate(raw);
+}
+
+interface EditorContext {
+  row: AvailabilityRow;
+  onSave?: AvailabilitySave;
+  canEdit: (field: string) => boolean;
+}
+
+function vehicleFields({ row, onSave, canEdit }: EditorContext): DetailField[] {
+  return [
+    { label: 'OBU / IU', value: row.obuUnit },
+    { label: 'ORD', value: dateOrNull(row.ordDate) },
+    { label: 'Age (Years)', value: row.ageYears },
+    {
+      label: 'Mileage',
+      value: row.mileage,
+      editor: onSave ? (
+        <TextInput row={row} field="mileage" value={row.mileage} onSave={onSave} ariaLabel="Edit mileage" disabled={!canEdit('mileage')} />
+      ) : undefined,
+    },
+    { label: 'Ownership', value: row.ownership },
+    { label: 'LE', value: row.le },
+    { label: 'Cartrack', value: row.cartrack },
+    { label: 'VEP Install', value: row.vepInstall },
+    { label: 'In-Car Camera', value: row.inCarCamera },
+  ];
+}
+
+function movementFields(row: AvailabilityRow): DetailField[] {
+  return [
+    { label: 'Date Out', value: dateOrNull(row.dateOut) },
+    { label: 'Days Out', value: row.daysOut },
+    { label: 'Ready to Return', value: row.dateReadyToReturn },
+    { label: 'Contract End', value: dateOrNull(row.contractEndDate) },
+    { label: 'Location', value: row.location },
+    { label: 'Parking', value: row.parking },
+    { label: 'Car Park Location', value: row.carParkLocation },
+  ];
+}
+
+function rentalFields(row: AvailabilityRow, chainRoot: string | null, chainSummary: ChainSummary | undefined): DetailField[] {
+  return [
+    { label: 'Customer', value: row.customer },
+    { label: 'Reservation Date', value: row.reservationDate },
+    { label: 'Test Drive', value: row.testDriveDatetime },
+    { label: 'Roll Out Date', value: row.rollOutDate },
+    { label: 'Rental Period (ST)', value: row.rentalPeriodSt },
+    { label: 'Rental Period (LT)', value: row.rentalPeriodLt },
+    {
+      label: 'Replacement Info',
+      value: row.replacementInfo,
+      editor: chainSummary && (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs text-neutral-700">{row.replacementInfo}</span>
+          <ChainChip root={chainRoot ?? ''} summary={chainSummary} />
+        </span>
+      ),
+    },
+  ];
+}
+
+/** Top strip — plate, model, editors / status pill, days out. */
+function DetailHeader({ row, onSave, categoryOptions, canEdit }: EditorContext & { categoryOptions: string[] }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-center gap-3 border-b border-neutral-100 pb-4">
+      <span className="text-sm font-bold text-charcoal">{row.vehicleNo}</span>
+      <span className="text-xs text-neutral-500">
+        {[row.makeModel, row.colour].filter(Boolean).join(' · ') || '—'}
+      </span>
+      <span className="ml-auto flex items-center gap-3">
+        {onSave && <StandbyVehButton vehicleNo={row.vehicleNo} source={row.sourceTab} />}
+        {onSave && (
+          <MoveMenu context={{ kind: 'availability', id: row.id, vehicleNo: row.vehicleNo, sourceTab: row.sourceTab }} />
+        )}
+        {onSave && (
+          <span className="flex items-center gap-1.5">
+            <span className="label-th text-neutral-400">Category</span>
+            <CategorySelect row={row} value={row.category} options={categoryOptions} onSave={onSave} disabled={!canEdit('category')} />
+          </span>
+        )}
+        {onSave ? (
+          <StatusSelect row={row} value={row.status} onSave={onSave} disabled={!canEdit('status')} />
+        ) : (
+          row.status && (
+            <StatusBadge tone={availabilityStatusTone(row.status)} size="sm">
+              {row.status}
+            </StatusBadge>
+          )
+        )}
+        {row.daysOut?.trim() && (
+          <span className="font-mono text-xs tabular-nums text-neutral-500">{row.daysOut} days out</span>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** Remarks — editable box when saving is wired, otherwise read-only (hidden when empty). */
+function RemarksCard({ row, onSave, canEdit }: EditorContext) {
+  if (onSave) {
+    return (
+      <div className="overflow-hidden rounded-lg border border-neutral-200">
+        <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-2">
+          <h4 className="text-xs font-semibold text-charcoal">Remarks</h4>
+        </div>
+        <div className="px-4 py-3">
+          <RemarksArea row={row} value={row.remarks} onSave={onSave} disabled={!canEdit('remarks')} variant="box" />
+        </div>
+      </div>
+    );
+  }
+  if (!row.remarks?.trim()) return null;
+  return (
+    <div className="overflow-hidden rounded-lg border border-neutral-200">
+      <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-2">
+        <h4 className="text-xs font-semibold text-charcoal">Remarks</h4>
+      </div>
+      <p className="whitespace-pre-wrap break-words px-4 py-3 text-xs text-neutral-700">{row.remarks}</p>
+    </div>
+  );
+}
+
 /** Expanded detail — renders plain divs (no table assumptions) so mobile can reuse it. */
 export default function AvailabilityRowDetail({ row, onSave, categoryOptions = NO_OPTIONS, canEdit = ALWAYS_EDITABLE }: AvailabilityRowDetailProps) {
   // Only the expanded row asks, so this is a single lookup, not a per-row fan-out.
@@ -82,115 +208,15 @@ export default function AvailabilityRowDetail({ row, onSave, categoryOptions = N
 
   return (
     <div className="border-b-2 border-t border-neutral-200 bg-white px-6 py-5">
-      <div className="mb-5 flex flex-wrap items-center gap-3 border-b border-neutral-100 pb-4">
-        <span className="text-sm font-bold text-charcoal">{row.vehicleNo}</span>
-        <span className="text-xs text-neutral-500">
-          {[row.makeModel, row.colour].filter(Boolean).join(' · ') || '—'}
-        </span>
-        <span className="ml-auto flex items-center gap-3">
-          {onSave && <StandbyVehButton vehicleNo={row.vehicleNo} source={row.sourceTab} />}
-          {onSave && (
-            <MoveMenu context={{ kind: 'availability', id: row.id, vehicleNo: row.vehicleNo, sourceTab: row.sourceTab }} />
-          )}
-          {onSave && (
-            <span className="flex items-center gap-1.5">
-              <span className="label-th text-neutral-400">Category</span>
-              <CategorySelect row={row} value={row.category} options={categoryOptions} onSave={onSave} disabled={!canEdit('category')} />
-            </span>
-          )}
-          {onSave ? (
-            <StatusSelect row={row} value={row.status} onSave={onSave} disabled={!canEdit('status')} />
-          ) : (
-            row.status && (
-              <StatusBadge tone={availabilityStatusTone(row.status)} size="sm">
-                {row.status}
-              </StatusBadge>
-            )
-          )}
-          {row.daysOut?.trim() && (
-            <span className="font-mono text-xs tabular-nums text-neutral-500">{row.daysOut} days out</span>
-          )}
-        </span>
-      </div>
+      <DetailHeader row={row} onSave={onSave} categoryOptions={categoryOptions} canEdit={canEdit} />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-4">
-          <DetailCard
-            title="Vehicle"
-            fields={[
-              { label: 'OBU / IU', value: row.obuUnit },
-              { label: 'ORD', value: displayDate(row.ordDate) === '—' ? null : displayDate(row.ordDate) },
-              { label: 'Age (Years)', value: row.ageYears },
-              {
-                label: 'Mileage',
-                value: row.mileage,
-                editor: onSave ? (
-                  <TextInput row={row} field="mileage" value={row.mileage} onSave={onSave} ariaLabel="Edit mileage" disabled={!canEdit('mileage')} />
-                ) : undefined,
-              },
-              { label: 'Ownership', value: row.ownership },
-              { label: 'LE', value: row.le },
-              { label: 'Cartrack', value: row.cartrack },
-              { label: 'VEP Install', value: row.vepInstall },
-              { label: 'In-Car Camera', value: row.inCarCamera },
-            ]}
-          />
-          <DetailCard
-            title="Movement"
-            fields={[
-              { label: 'Date Out', value: displayDate(row.dateOut) === '—' ? null : displayDate(row.dateOut) },
-              { label: 'Days Out', value: row.daysOut },
-              { label: 'Ready to Return', value: row.dateReadyToReturn },
-              {
-                label: 'Contract End',
-                value: displayDate(row.contractEndDate) === '—' ? null : displayDate(row.contractEndDate),
-              },
-              { label: 'Location', value: row.location },
-              { label: 'Parking', value: row.parking },
-              { label: 'Car Park Location', value: row.carParkLocation },
-            ]}
-          />
+          <DetailCard title="Vehicle" fields={vehicleFields({ row, onSave, canEdit })} />
+          <DetailCard title="Movement" fields={movementFields(row)} />
         </div>
         <div className="space-y-4">
-          <DetailCard
-            title="Rental / Reservation"
-            fields={[
-              { label: 'Customer', value: row.customer },
-              { label: 'Reservation Date', value: row.reservationDate },
-              { label: 'Test Drive', value: row.testDriveDatetime },
-              { label: 'Roll Out Date', value: row.rollOutDate },
-              { label: 'Rental Period (ST)', value: row.rentalPeriodSt },
-              { label: 'Rental Period (LT)', value: row.rentalPeriodLt },
-              {
-                label: 'Replacement Info',
-                value: row.replacementInfo,
-                editor: chainSummary && (
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs text-neutral-700">{row.replacementInfo}</span>
-                    <ChainChip root={chainRoot ?? ''} summary={chainSummary} />
-                  </span>
-                ),
-              },
-            ]}
-          />
-          {onSave ? (
-            <div className="overflow-hidden rounded-lg border border-neutral-200">
-              <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-2">
-                <h4 className="text-xs font-semibold text-charcoal">Remarks</h4>
-              </div>
-              <div className="px-4 py-3">
-                <RemarksArea row={row} value={row.remarks} onSave={onSave} disabled={!canEdit('remarks')} variant="box" />
-              </div>
-            </div>
-          ) : (
-            row.remarks?.trim() && (
-              <div className="overflow-hidden rounded-lg border border-neutral-200">
-                <div className="border-b border-neutral-200 bg-neutral-50 px-4 py-2">
-                  <h4 className="text-xs font-semibold text-charcoal">Remarks</h4>
-                </div>
-                <p className="whitespace-pre-wrap break-words px-4 py-3 text-xs text-neutral-700">{row.remarks}</p>
-              </div>
-            )
-          )}
+          <DetailCard title="Rental / Reservation" fields={rentalFields(row, chainRoot, chainSummary)} />
+          <RemarksCard row={row} onSave={onSave} canEdit={canEdit} />
         </div>
       </div>
     </div>

@@ -10,6 +10,12 @@ import { toast } from '@/components/ui/Toast';
 import { formatCurrency } from '@/lib/utils';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import type { BillStatus, CustomerBillDto } from '../page';
+import {
+  AddClaimsCollapsed,
+  AddClaimsFooter,
+  ClaimsPickList,
+  type PickableClaim,
+} from './AddClaimsPicker';
 
 interface BillResponse {
   success: boolean;
@@ -17,19 +23,9 @@ interface BillResponse {
   error?: string;
 }
 
-interface CustomerClaimDto {
-  id: string;
-  claimRef: string;
-  category: string;
-  amount: number;
-  description: string;
-  customerCode: string;
-  customerName: string;
-}
-
 interface ClaimsResponse {
   success: boolean;
-  data?: CustomerClaimDto[];
+  data?: PickableClaim[];
   error?: string;
 }
 
@@ -399,7 +395,6 @@ interface AddClaimsSectionProps {
 }
 
 function AddClaimsSection({ bill, adding, canDo = () => true, onAddClaims }: AddClaimsSectionProps) {
-  const notPermittedTitle = 'Not permitted for your role';
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
@@ -449,6 +444,8 @@ function AddClaimsSection({ bill, adding, canDo = () => true, onAddClaims }: Add
 
   const claims = (claimsData?.data ?? []).filter((c) => !alreadyLinked.has(c.id));
 
+  const close = () => { setOpen(false); setSelected(new Set()); };
+
   const confirm = () => {
     if (selected.size === 0) return;
     onAddClaims(Array.from(selected));
@@ -457,84 +454,32 @@ function AddClaimsSection({ bill, adding, canDo = () => true, onAddClaims }: Add
   };
 
   if (!open) {
-    return (
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-neutral-500">Pull in more approved claims, then submit for approval.</p>
-        <Button
-          variant="command"
-          size="sm"
-          onClick={() => setOpen(true)}
-          disabled={!canDo('add-lines')}
-          title={canDo('add-lines') ? undefined : notPermittedTitle}
-        >
-          + Add approved claims
-        </Button>
-      </div>
-    );
+    return <AddClaimsCollapsed canDo={canDo} onOpen={() => setOpen(true)} />;
   }
 
   return (
     <div className="rounded-xl border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-3">
       <div className="flex items-center justify-between gap-2 mb-2">
         <p className="label-th">Select approved claims</p>
-        <Button variant="ghost" size="compact" onClick={() => { setOpen(false); setSelected(new Set()); }}>Close</Button>
+        <Button variant="ghost" size="compact" onClick={close}>Close</Button>
       </div>
-      {claimsPending ? (
-        <div className="space-y-2">
-          <Skeleton className="h-10 w-full rounded-lg" />
-          <Skeleton className="h-10 w-full rounded-lg" />
-        </div>
-      ) : claimsIsError ? (
-        <div className="flex items-center justify-between gap-2 text-sm text-red-700">
-          <span>{claimsError instanceof Error ? claimsError.message : 'Failed to load claims'}</span>
-          <Button variant="ghost" size="compact" onClick={() => claimsRefetch()}>Retry</Button>
-        </div>
-      ) : claims.length === 0 ? (
-        <p className="text-sm text-neutral-400 py-1">No further approved claims available.</p>
-      ) : (
-        <>
-          <ul className="max-h-56 space-y-1.5 overflow-y-auto">
-            {claims.map((claim) => {
-              const checked = selected.has(claim.id);
-              return (
-                <li key={claim.id}>
-                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-neutral-200/70 bg-white px-3 py-2 hover:border-[var(--color-primary)] hover:bg-[#FDF3E1] transition-colors">
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggle(claim.id)}
-                        className="size-4 shrink-0 rounded border-neutral-300 text-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
-                        aria-label={`Select claim ${claim.claimRef}`}
-                      />
-                      <span className="min-w-0">
-                        <span className="flex items-center gap-2">
-                          <span className="font-bold text-primary text-sm">{claim.claimRef}</span>
-                          <StatusBadge tone="neutral" size="sm">{claim.category}</StatusBadge>
-                        </span>
-                        <span className="block truncate text-xs text-neutral-500 mt-0.5">{claim.description || '—'}</span>
-                      </span>
-                    </span>
-                    <span className="shrink-0 font-semibold text-neutral-800 tabular-nums text-sm">{formatCurrency(claim.amount)}</span>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="mt-3 flex items-center justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={() => { setOpen(false); setSelected(new Set()); }}>Cancel</Button>
-            <Button
-              size="sm"
-              onClick={confirm}
-              loading={adding}
-              disabled={selected.size === 0 || !canDo('add-lines')}
-              title={canDo('add-lines') ? undefined : notPermittedTitle}
-            >
-              Add {selected.size > 0 ? `${selected.size} ` : ''}claim{selected.size === 1 ? '' : 's'}
-            </Button>
-          </div>
-        </>
-      )}
+      <ClaimsPickList
+        pending={claimsPending}
+        isError={claimsIsError}
+        error={claimsError}
+        refetch={claimsRefetch}
+        claims={claims}
+        selected={selected}
+        onToggle={toggle}
+      >
+        <AddClaimsFooter
+          count={selected.size}
+          adding={adding}
+          canDo={canDo}
+          onCancel={close}
+          onConfirm={confirm}
+        />
+      </ClaimsPickList>
     </div>
   );
 }

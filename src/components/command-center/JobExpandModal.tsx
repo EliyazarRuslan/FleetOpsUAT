@@ -99,68 +99,11 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
-          <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-            Detailing Job
-            {job.timeSlotLabel ? ` · ${job.timeSlotLabel}` : ''}
-          </p>
-          <h2
-            id="job-expand-title"
-            className="font-display mt-1 text-3xl font-semibold tracking-tight"
-          >
-            {job.vehicleNumber || '—'}
-          </h2>
-          {job.vehicleModel && (
-            <p className="mt-0.5 text-sm text-neutral-500">{job.vehicleModel}</p>
-          )}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold">
-              {job.status}
-            </span>
-            {job.taskStatus && (
-              <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-2xs font-semibold text-neutral-600">
-                Task · {job.taskStatus === 'DONE' ? 'Done' : 'To Do'}
-              </span>
-            )}
-          </div>
+          <JobExpandTitle job={job} />
         </div>
 
         {/* Body grid */}
-        <div className="grid grid-cols-2 gap-x-6 gap-y-4 px-6 py-5 sm:grid-cols-3">
-          <Field label="Company" value={job.company} />
-          <Field label="Job PIC" value={job.jobPic} />
-          <Field label="Customer Contact" value={job.contactNumber} mono />
-          <Field label="Customer Name" value={job.username} />
-          <Field label="Pick-up by" value={job.pickUpBy} />
-          <Field label="Return by" value={job.retBy} />
-          <Field label="Replacement" value={job.replacementVehicle} />
-          <Field label="Replacement model" value={job.replacementVehicleModel} />
-          <Field label="Repl. location" value={job.rplVehLocation} />
-          <Field label="Send to workshop" value={job.sendToWorkshop} />
-          <Field label="Job time" value={job.jobTime} mono />
-          <div className="col-span-2 sm:col-span-3">
-            <Field label="Job scope" value={job.jobScope} multiline />
-          </div>
-          {job.address && (
-            <div className="col-span-2 sm:col-span-3">
-              <Field label="Address" value={job.address} multiline />
-            </div>
-          )}
-          {job.remarks && (
-            <div className="col-span-2 sm:col-span-3">
-              <Field label="Remarks" value={job.remarks} multiline />
-            </div>
-          )}
-          {(job.photoUrls ?? []).length > 0 && (
-            <div className="col-span-2 sm:col-span-3">
-              <p className="label-section text-[var(--color-gb-ink-soft)]">
-                Attachment · {(job.photoUrls ?? []).length}
-              </p>
-              <div className="mt-1">
-                <AttachmentGrid urls={job.photoUrls ?? []} />
-              </div>
-            </div>
-          )}
-        </div>
+        <JobExpandFields job={job} />
 
         {/* Footer */}
         <div className="flex items-center justify-end gap-2 border-t border-neutral-100 bg-[var(--color-surface)]/60 px-6 py-3">
@@ -201,6 +144,80 @@ export default function JobExpandModal({ job, onClose, onEdit }: Props) {
   );
 
   return createPortal(modal, document.body);
+}
+
+/** Eyebrow, plate, model and status pills inside the dark header band. */
+function JobExpandTitle({ job }: { job: JobExpandData }) {
+  return (
+    <>
+      <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
+        Detailing Job
+        {job.timeSlotLabel ? ` · ${job.timeSlotLabel}` : ''}
+      </p>
+      <h2
+        id="job-expand-title"
+        className="font-display mt-1 text-3xl font-semibold tracking-tight"
+      >
+        {job.vehicleNumber || '—'}
+      </h2>
+      {job.vehicleModel && (
+        <p className="mt-0.5 text-sm text-neutral-500">{job.vehicleModel}</p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold">
+          {job.status}
+        </span>
+        {job.taskStatus && (
+          <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-2xs font-semibold text-neutral-600">
+            Task · {job.taskStatus === 'DONE' ? 'Done' : 'To Do'}
+          </span>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Read-only field grid — the blown-up job card body. */
+function JobExpandFields({ job }: { job: JobExpandData }) {
+  const photoUrls = job.photoUrls ?? [];
+  return (
+    <div className="grid grid-cols-2 gap-x-6 gap-y-4 px-6 py-5 sm:grid-cols-3">
+      <Field label="Company" value={job.company} />
+      <Field label="Job PIC" value={job.jobPic} />
+      <Field label="Customer Contact" value={job.contactNumber} mono />
+      <Field label="Customer Name" value={job.username} />
+      <Field label="Pick-up by" value={job.pickUpBy} />
+      <Field label="Return by" value={job.retBy} />
+      <Field label="Replacement" value={job.replacementVehicle} />
+      <Field label="Replacement model" value={job.replacementVehicleModel} />
+      <Field label="Repl. location" value={job.rplVehLocation} />
+      <Field label="Send to workshop" value={job.sendToWorkshop} />
+      <Field label="Job time" value={job.jobTime} mono />
+      <div className="col-span-2 sm:col-span-3">
+        <Field label="Job scope" value={job.jobScope} multiline />
+      </div>
+      {job.address && (
+        <div className="col-span-2 sm:col-span-3">
+          <Field label="Address" value={job.address} multiline />
+        </div>
+      )}
+      {job.remarks && (
+        <div className="col-span-2 sm:col-span-3">
+          <Field label="Remarks" value={job.remarks} multiline />
+        </div>
+      )}
+      {photoUrls.length > 0 && (
+        <div className="col-span-2 sm:col-span-3">
+          <p className="label-section text-[var(--color-gb-ink-soft)]">
+            Attachment · {photoUrls.length}
+          </p>
+          <div className="mt-1">
+            <AttachmentGrid urls={photoUrls} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Field({

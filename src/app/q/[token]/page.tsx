@@ -80,6 +80,14 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
     setItems((prev) => prev.map((it, idx) => (idx === i ? { ...it, [key]: value } : it)));
   }
 
+  function removeItem(i: number) {
+    setItems((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== i) : prev));
+  }
+
+  function addItem() {
+    setItems((prev) => [...prev, blankItem()]);
+  }
+
   const validItems = items.filter((it) => it.description.trim() && Number(it.quantity) > 0 && it.unitPrice !== '');
 
   async function submit() {
@@ -135,75 +143,20 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
         ) : !ctx ? (
           <div className="flex justify-center rounded-xl border border-[var(--color-warm-border)] bg-white p-8"><Spinner /></div>
         ) : done ? (
-          <div className="rounded-xl border border-[var(--color-warm-border)] bg-white p-8 text-center">
-            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-emerald-100">
-              <svg className="size-6 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
-            </div>
-            <h2 className="font-display text-xl font-semibold text-charcoal">Quotation submitted</h2>
-            <p className="mt-1 text-sm text-neutral-600">Ref <span className="font-semibold">{done.ref}</span> · {money(done.total)}</p>
-            <p className="mt-3 text-sm text-neutral-500">Goldbell will review and approve it. You can close this page.</p>
-          </div>
+          <SubmittedCard done={done} />
         ) : (
           <div className="space-y-5">
-            {/* Job context */}
-            <div className="rounded-xl border border-[var(--color-warm-border)] bg-white p-5">
-              <p className="text-xs font-bold uppercase tracking-label text-neutral-400">Quote for</p>
-              <p className="font-display mt-1 text-lg font-semibold text-charcoal">{ctx.vehicleNumber ?? '—'}</p>
-              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-neutral-500">
-                {ctx.vehicleModel && <span>{ctx.vehicleModel}</span>}
-                {ctx.customerName && <span>{ctx.customerName}</span>}
-                {ctx.woNum && <span>WO #{ctx.woNum}</span>}
-                {ctx.workshopName && <span>{ctx.workshopName}</span>}
-              </div>
-              {ctx.closed && <p className="mt-2 text-sm font-semibold text-red-600">This job is closed — submission disabled.</p>}
-            </div>
+            <JobContextCard ctx={ctx} />
 
-            {/* Line items */}
-            <div className="rounded-xl border border-[var(--color-warm-border)] bg-white p-5">
-              <p className="mb-3 text-xs font-bold uppercase tracking-label text-neutral-400">Line items</p>
-              <div className="space-y-2">
-                {items.map((it, i) => (
-                  <div key={it.uid} className="grid grid-cols-12 gap-2">
-                    <input
-                      aria-label="Description"
-                      placeholder="Description (e.g. brake pads)"
-                      value={it.description}
-                      onChange={(e) => updateItem(i, 'description', e.target.value)}
-                      className="col-span-6 rounded-lg border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
-                    />
-                    <input
-                      aria-label="Quantity" type="number" min="0" step="1" placeholder="Qty"
-                      value={it.quantity}
-                      onChange={(e) => updateItem(i, 'quantity', e.target.value)}
-                      className="col-span-2 rounded-lg border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
-                    />
-                    <input
-                      aria-label="Unit price" type="number" min="0" step="0.01" placeholder="Unit $"
-                      value={it.unitPrice}
-                      onChange={(e) => updateItem(i, 'unitPrice', e.target.value)}
-                      className="col-span-3 rounded-lg border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setItems((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== i) : prev))}
-                      aria-label="Remove line"
-                      className="col-span-1 rounded-lg text-neutral-400 hover:text-red-600"
-                    >×</button>
-                  </div>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => setItems((prev) => [...prev, blankItem()])}
-                className="mt-2 text-sm font-semibold text-[var(--color-primary-accessible)] hover:underline"
-              >+ Add line</button>
-
-              <div className="mt-4 space-y-1 border-t border-neutral-100 pt-3 text-sm">
-                <div className="flex justify-between text-neutral-500"><span>Subtotal</span><span className="tabular-nums">{money(subtotal)}</span></div>
-                <div className="flex justify-between text-neutral-500"><span>GST 9%</span><span className="tabular-nums">{money(tax)}</span></div>
-                <div className="flex justify-between font-semibold text-charcoal"><span>Total</span><span className="tabular-nums">{money(total)}</span></div>
-              </div>
-            </div>
+            <LineItemsCard
+              items={items}
+              subtotal={subtotal}
+              tax={tax}
+              total={total}
+              onUpdate={updateItem}
+              onRemove={removeItem}
+              onAdd={addItem}
+            />
 
             {/* PDF + notes */}
             <div className="rounded-xl border border-[var(--color-warm-border)] bg-white p-5 space-y-3">
@@ -242,5 +195,103 @@ export default function QuotationPortalPage({ params }: { params: Promise<{ toke
         )}
       </div>
     </main>
+  );
+}
+
+/** Post-submit confirmation — the workshop's proof the quote went through. */
+function SubmittedCard({ done }: { done: { ref: string; total: number } }) {
+  return (
+    <div className="rounded-xl border border-[var(--color-warm-border)] bg-white p-8 text-center">
+      <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-emerald-100">
+        <svg className="size-6 text-emerald-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+      </div>
+      <h2 className="font-display text-xl font-semibold text-charcoal">Quotation submitted</h2>
+      <p className="mt-1 text-sm text-neutral-600">Ref <span className="font-semibold">{done.ref}</span> · {money(done.total)}</p>
+      <p className="mt-3 text-sm text-neutral-500">Goldbell will review and approve it. You can close this page.</p>
+    </div>
+  );
+}
+
+/** Job context the quote is for — read-only, straight from the token lookup. */
+function JobContextCard({ ctx }: { ctx: JobContext }) {
+  return (
+    <div className="rounded-xl border border-[var(--color-warm-border)] bg-white p-5">
+      <p className="text-xs font-bold uppercase tracking-label text-neutral-400">Quote for</p>
+      <p className="font-display mt-1 text-lg font-semibold text-charcoal">{ctx.vehicleNumber ?? '—'}</p>
+      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-neutral-500">
+        {ctx.vehicleModel && <span>{ctx.vehicleModel}</span>}
+        {ctx.customerName && <span>{ctx.customerName}</span>}
+        {ctx.woNum && <span>WO #{ctx.woNum}</span>}
+        {ctx.workshopName && <span>{ctx.workshopName}</span>}
+      </div>
+      {ctx.closed && <p className="mt-2 text-sm font-semibold text-red-600">This job is closed — submission disabled.</p>}
+    </div>
+  );
+}
+
+/** Editable line items + GST totals. State stays in the page. */
+function LineItemsCard({
+  items,
+  subtotal,
+  tax,
+  total,
+  onUpdate,
+  onRemove,
+  onAdd,
+}: {
+  items: LineItem[];
+  subtotal: number;
+  tax: number;
+  total: number;
+  onUpdate: (i: number, key: keyof LineItem, value: string) => void;
+  onRemove: (i: number) => void;
+  onAdd: () => void;
+}) {
+  return (
+    <div className="rounded-xl border border-[var(--color-warm-border)] bg-white p-5">
+      <p className="mb-3 text-xs font-bold uppercase tracking-label text-neutral-400">Line items</p>
+      <div className="space-y-2">
+        {items.map((it, i) => (
+          <div key={it.uid} className="grid grid-cols-12 gap-2">
+            <input
+              aria-label="Description"
+              placeholder="Description (e.g. brake pads)"
+              value={it.description}
+              onChange={(e) => onUpdate(i, 'description', e.target.value)}
+              className="col-span-6 rounded-lg border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
+            />
+            <input
+              aria-label="Quantity" type="number" min="0" step="1" placeholder="Qty"
+              value={it.quantity}
+              onChange={(e) => onUpdate(i, 'quantity', e.target.value)}
+              className="col-span-2 rounded-lg border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
+            />
+            <input
+              aria-label="Unit price" type="number" min="0" step="0.01" placeholder="Unit $"
+              value={it.unitPrice}
+              onChange={(e) => onUpdate(i, 'unitPrice', e.target.value)}
+              className="col-span-3 rounded-lg border border-neutral-200 px-2.5 py-2 text-sm focus:border-charcoal focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => onRemove(i)}
+              aria-label="Remove line"
+              className="col-span-1 rounded-lg text-neutral-400 hover:text-red-600"
+            >×</button>
+          </div>
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={onAdd}
+        className="mt-2 text-sm font-semibold text-[var(--color-primary-accessible)] hover:underline"
+      >+ Add line</button>
+
+      <div className="mt-4 space-y-1 border-t border-neutral-100 pt-3 text-sm">
+        <div className="flex justify-between text-neutral-500"><span>Subtotal</span><span className="tabular-nums">{money(subtotal)}</span></div>
+        <div className="flex justify-between text-neutral-500"><span>GST 9%</span><span className="tabular-nums">{money(tax)}</span></div>
+        <div className="flex justify-between font-semibold text-charcoal"><span>Total</span><span className="tabular-nums">{money(total)}</span></div>
+      </div>
+    </div>
   );
 }

@@ -41,6 +41,12 @@ const FILTER_TABS: { value: DueFilter; label: string }[] = [
 
 const DUE_WINDOW_DAYS = 14;
 
+const EMPTY_COPY: Record<DueFilter, string> = {
+  OVERDUE: 'No overdue inspections.',
+  SOON: `No inspections due within ${DUE_WINDOW_DAYS} days.`,
+  ALL: 'No LTA inspections to show.',
+};
+
 function fmtDate(value: string | null): string {
   if (!value) return '—';
   const d = new Date(value);
@@ -137,6 +143,8 @@ export default function MobileLtaPage() {
     return null;
   }
 
+  const revalidating = isFetching && !isLoading;
+
   return (
     <div className="flex flex-1 flex-col">
       <MobileHeader
@@ -149,7 +157,7 @@ export default function MobileLtaPage() {
               disabled={isFetching}
               label="Refresh inspections"
             >
-              <RefreshIcon spinning={isFetching && !isLoading} />
+              <RefreshIcon spinning={revalidating} />
             </MobileHeaderAction>
             <MobileHeaderAction onClick={handleLogout} label="Sign out">
               <LogoutIcon />
@@ -158,7 +166,7 @@ export default function MobileLtaPage() {
         }
       />
 
-      {isFetching && !isLoading && (
+      {revalidating && (
         <div aria-hidden className="h-0.5 w-full overflow-hidden bg-[var(--color-warm-border)]">
           <div className="h-full animate-[progress_1.2s_ease-in-out_infinite] bg-[var(--color-primary)]" />
         </div>
@@ -183,47 +191,13 @@ export default function MobileLtaPage() {
             />
           </div>
         ) : (
-          <>
-            <div className="scrollbar-none flex gap-2 overflow-x-auto px-4 py-2">
-              {FILTER_TABS.map(({ value, label }) => (
-                <MobileFilterChip
-                  key={value}
-                  label={label}
-                  count={counts[value]}
-                  selected={filter === value}
-                  onClick={() => setFilter(value)}
-                />
-              ))}
-            </div>
-
-            {visible.length === 0 ? (
-              <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-                <EmptyState
-                  title="Nothing here"
-                  description={
-                    filter === 'OVERDUE'
-                      ? 'No overdue inspections.'
-                      : filter === 'SOON'
-                        ? `No inspections due within ${DUE_WINDOW_DAYS} days.`
-                        : 'No LTA inspections to show.'
-                  }
-                  action={
-                    <Button variant="command" size="sm" onClick={handleRefresh}>
-                      Refresh
-                    </Button>
-                  }
-                />
-              </div>
-            ) : (
-              <ul className="flex flex-col gap-3 px-4 pb-4 pt-1">
-                {visible.map((row) => (
-                  <li key={row.id}>
-                    <InspectionCard row={row} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
+          <InspectionList
+            visible={visible}
+            filter={filter}
+            counts={counts}
+            onFilter={setFilter}
+            onRefresh={handleRefresh}
+          />
         )}
       </div>
     </div>
@@ -231,6 +205,59 @@ export default function MobileLtaPage() {
 }
 
 // ── Sub-components ──────────────────────────────────────────────────────────────
+
+/** Filter chips + the filtered list (or its empty state). */
+function InspectionList({
+  visible,
+  filter,
+  counts,
+  onFilter,
+  onRefresh,
+}: {
+  visible: LtaInspection[];
+  filter: DueFilter;
+  counts: Record<DueFilter, number>;
+  onFilter: (filter: DueFilter) => void;
+  onRefresh: () => void;
+}) {
+  return (
+    <>
+      <div className="scrollbar-none flex gap-2 overflow-x-auto px-4 py-2">
+        {FILTER_TABS.map(({ value, label }) => (
+          <MobileFilterChip
+            key={value}
+            label={label}
+            count={counts[value]}
+            selected={filter === value}
+            onClick={() => onFilter(value)}
+          />
+        ))}
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
+          <EmptyState
+            title="Nothing here"
+            description={EMPTY_COPY[filter]}
+            action={
+              <Button variant="command" size="sm" onClick={onRefresh}>
+                Refresh
+              </Button>
+            }
+          />
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-3 px-4 pb-4 pt-1">
+          {visible.map((row) => (
+            <li key={row.id}>
+              <InspectionCard row={row} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
 
 function InspectionCard({ row }: { row: LtaInspection }) {
   return (

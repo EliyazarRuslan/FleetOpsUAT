@@ -1,0 +1,143 @@
+/* ----------------------------------------------------------------------------
+ * Workshop job tracker — shared types, constants and pure helpers used by the
+ * page and its `_components/`. No React in here.
+ * -------------------------------------------------------------------------- */
+
+export interface WorkshopJob {
+  id: string;
+  vehicleId: string;
+  workshopName: string;
+  workOrderNumber: string | null;
+  repairType: string;
+  status: string;
+  mileageIn: number | null;
+  quotationAmount: number | null;
+  quotationStatus: string | null;
+  estimatedReadyAt: string | null;
+  nextWorkshopJob: string | null;
+  checkedInAt: string;
+  completedAt: string | null;
+  notes: string | null;
+  daysInWorkshop: number;
+  vehicle: { vehicleNumber: string; model: string; vehicleType: string | null; cceOwner: string | null };
+  createdBy: { fullName: string } | null;
+}
+
+export interface StatusTransition {
+  value: string;
+  label: string;
+}
+
+const STATUS_TRANSITIONS: Record<string, StatusTransition[]> = {
+  CHECK_IN: [{ value: 'PENDING', label: 'Pending Parts' }, { value: 'ONGOING', label: 'Start Repair' }],
+  PENDING: [{ value: 'ONGOING', label: 'Start Repair' }],
+  ONGOING: [{ value: 'COMPLETED', label: 'Mark Complete' }, { value: 'ADDITIONAL_QUOTE', label: 'Additional Quote' }],
+  ADDITIONAL_QUOTE: [{ value: 'ONGOING', label: 'Resume Repair' }],
+};
+
+// For ACCIDENT_REPAIR jobs, expose a direct "Repair Completed" action at any
+// active status — on transition to COMPLETED the workshop PATCH also flips the
+// matching accident case section to 'Repair Completed'.
+export function transitionsFor(job: WorkshopJob): StatusTransition[] {
+  const base = STATUS_TRANSITIONS[job.status] ?? [];
+  if (job.repairType === 'ACCIDENT_REPAIR' && ['CHECK_IN', 'PENDING', 'ONGOING', 'ADDITIONAL_QUOTE'].includes(job.status)) {
+    const hasCompleted = base.some((t) => t.value === 'COMPLETED');
+    const extra = hasCompleted ? [] : [{ value: 'COMPLETED', label: 'Repair Completed' }];
+    // Also rename the default 'Mark Complete' → 'Repair Completed' for accident repairs
+    const relabeled = base.map((t) => t.value === 'COMPLETED' ? { ...t, label: 'Repair Completed' } : t);
+    return [...relabeled, ...extra];
+  }
+  return base;
+}
+
+export const REPAIR_TYPES = [
+  { value: 'SERVICING', label: 'Servicing' },
+  { value: 'ACCIDENT_REPAIR', label: 'Accident Repair' },
+  { value: 'LTA_INSPECTION', label: 'LTA Inspection' },
+  { value: 'GENERAL_REPAIR', label: 'General Repair' },
+  { value: 'BODY_WORK', label: 'Body Work' },
+];
+
+export const AVAILABLE_STATUSES = ['CHECK_IN', 'PENDING', 'ONGOING', 'ADDITIONAL_QUOTE', 'COMPLETED', 'CANCELLED'];
+
+export type GroupBy = '' | 'workshop' | 'cce';
+
+export const GROUP_OPTIONS: { value: GroupBy; label: string }[] = [
+  { value: '', label: 'None' },
+  { value: 'workshop', label: 'Workshop' },
+  { value: 'cce', label: 'CCE' },
+];
+
+/** Days in workshop: check-in → completion for completed jobs, check-in → now for active ones. */
+export function durationDays(j: Pick<WorkshopJob, 'checkedInAt' | 'completedAt'>): number {
+  const end = j.completedAt ? new Date(j.completedAt).getTime() : Date.now();
+  return Math.max(0, (end - new Date(j.checkedInAt).getTime()) / 86_400_000);
+}
+
+/** 1 decimal under 10 days, whole days beyond. */
+export const formatDuration = (days: number): string => (days >= 10 ? String(Math.round(days)) : days.toFixed(1));
+
+/** Sectioned rendering: label === null means a single flat (ungrouped) list. */
+export interface DisplayGroup {
+  key: string;
+  label: string | null;
+  items: WorkshopJob[];
+}
+
+export function groupJobs(jobs: WorkshopJob[], groupBy: GroupBy): DisplayGroup[] {
+  if (!groupBy) return [{ key: '__all', label: null, items: jobs }];
+  const map = new Map<string, WorkshopJob[]>();
+  for (const j of jobs) {
+    const key = groupBy === 'workshop' ? j.workshopName : (j.vehicle.cceOwner || 'Unassigned');
+    const list = map.get(key);
+    if (list) list.push(j);
+    else map.set(key, [j]);
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([label, items]) => ({ key: label, label, items }));
+}
+
+/** Draft values for the "Check-in Vehicle to Workshop" form (state lives in the page). */
+export interface CheckInDraft {
+  vehicleNumber: string;
+  workshopName: string;
+  repairType: string;
+  mileageIn: string;
+  wsNotes: string;
+}
+
+export type WorkshopListPhase = 'error' | 'loading' | 'empty' | 'ready';
+
+export function workshopListPhase(args: {
+  isError: boolean;
+  isLoading: boolean;
+  hasData: boolean;
+  count: number;
+}): WorkshopListPhase {
+  if (args.isError) return 'error';
+  if (args.isLoading && !args.hasData) return 'loading';
+  if (args.count === 0) return 'empty';
+  return 'ready';
+}
+
+export function workshopDescription(args: {
+  isError: boolean;
+  isLoading: boolean;
+  hasData: boolean;
+  isFiltering: boolean;
+  count: number;
+}): string {
+  if (args.isLoading && !args.hasData) return '— jobs';
+  if (args.isError) return 'Unable to load jobs';
+  if (args.isFiltering) return `${args.count} job${args.count === 1 ? '' : 's'} match filter`;
+  return `${args.count} active jobs`;
+}
+
+/** Tooltip shown on actions the current role may not perform. */
+export const notPermitted = (allowed: boolean): string | undefined =>
+  (allowed ? undefined : 'Not permitted for your role');
+
+export function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}

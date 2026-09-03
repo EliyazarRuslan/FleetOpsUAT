@@ -6,16 +6,13 @@ import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
 import ExportButton from '@/components/ui/ExportButton';
 import Select from '@/components/ui/Select';
-import Dialog from '@/components/ui/Dialog';
-import Textarea from '@/components/ui/textarea';
-import EmptyState from '@/components/ui/EmptyState';
-import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
 import FAB from '@/components/ui/fab';
-import { SkeletonTable } from '@/components/ui/Skeleton';
 import { toast } from '@/components/ui/Toast';
 import CreateFollowUpModal from './_components/CreateFollowUpModal';
 import EditFollowUpModal from './_components/EditFollowUpModal';
-import { FollowUpRow, FollowUpCard } from './_components/FollowUpRow';
+import CancelFollowUpDialog from './_components/CancelFollowUpDialog';
+import FollowUpListSection from './_components/FollowUpListSection';
+import { listPhase } from './_components/listPhase';
 import type { FollowUp, Reason } from './_components/types';
 
 interface ListResponse {
@@ -132,16 +129,21 @@ export default function CceFollowUpsPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  function closeCancel() {
+    setCancelTarget(null);
+    setCancelReason('');
+  }
+
+  function openCancel(f: FollowUp) {
+    setCancelTarget(f);
+    setCancelReason('');
+  }
+
   function confirmCancel() {
     if (!cancelTarget) return;
     cancelMutation.mutate(
       { id: cancelTarget.id, reason: cancelReason.trim() },
-      {
-        onSettled: () => {
-          setCancelTarget(null);
-          setCancelReason('');
-        },
-      },
+      { onSettled: closeCancel },
     );
   }
 
@@ -181,83 +183,19 @@ export default function CceFollowUpsPage() {
         />
       </div>
 
-      {listIsLoading ? (
-        <SkeletonTable rows={8} cols={7} />
-      ) : listIsError ? (
-        <ErrorInlineAlert
-          message={listError instanceof Error ? listError.message : 'Failed to load follow-ups'}
-          action={
-            <Button variant="ghost" size="sm" onClick={() => listRefetch()}>
-              Retry
-            </Button>
-          }
-        />
-      ) : followUps.length === 0 ? (
-        <EmptyState
-          title="No follow-ups"
-          description={
-            scope === 'done'
-              ? 'No completed follow-ups match the current filters.'
-              : 'You have no open follow-ups right now.'
-          }
-          action={<Button onClick={() => setShowCreate(true)}>+ New Follow-up</Button>}
-        />
-      ) : (
-        <>
-          {/* Desktop */}
-          <div className="crm-list-table hidden md:block bg-white rounded-2xl border border-neutral-200/80 overflow-visible shadow-sm shadow-neutral-900/[0.03]">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-neutral-100">
-                    <th className="label-th px-4 py-3 text-left">Due</th>
-                    <th className="label-th px-4 py-3 text-left">Reason</th>
-                    <th className="label-th px-4 py-3 text-left">Customer / Code</th>
-                    <th className="label-th px-4 py-3 text-left">Linked</th>
-                    <th className="label-th px-4 py-3 text-left">Assigned</th>
-                    <th className="label-th px-4 py-3 text-left">Notes</th>
-                    <th className="label-th px-4 py-3 text-left">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {followUps.map((f) => (
-                    <FollowUpRow
-                      key={f.id}
-                      followUp={f}
-                      busy={isBusy}
-                      onEdit={() => setEditTarget(f)}
-                      onDone={() => doneMutation.mutate(f.id)}
-                      onCancel={() => {
-                        setCancelTarget(f);
-                        setCancelReason('');
-                      }}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Mobile */}
-          <div className="md:hidden space-y-3">
-            {followUps.map((f) => (
-              <FollowUpCard
-                key={f.id}
-                followUp={f}
-                busy={isBusy}
-                onEdit={() => setEditTarget(f)}
-                onDone={() => doneMutation.mutate(f.id)}
-                onCancel={() => {
-                  setCancelTarget(f);
-                  setCancelReason('');
-                }}
-              />
-            ))}
-          </div>
-
-          <p className="text-xs text-neutral-400 px-1">{total} follow-up{total === 1 ? '' : 's'}</p>
-        </>
-      )}
+      <FollowUpListSection
+        phase={listPhase(listIsLoading, listIsError)}
+        error={listError}
+        onRetry={() => listRefetch()}
+        followUps={followUps}
+        total={total}
+        showingDone={scope === 'done'}
+        onCreate={() => setShowCreate(true)}
+        busy={isBusy}
+        onEdit={setEditTarget}
+        onDone={(f) => doneMutation.mutate(f.id)}
+        onCancel={openCancel}
+      />
 
       <FAB label="New Follow-up" onClick={() => setShowCreate(true)} />
 
@@ -282,51 +220,14 @@ export default function CceFollowUpsPage() {
         />
       )}
 
-      <Dialog
-        isOpen={!!cancelTarget}
-        onClose={() => {
-          if (cancelMutation.isPending) return;
-          setCancelTarget(null);
-          setCancelReason('');
-        }}
-        size="sm"
-      >
-        <div className="p-5 space-y-4">
-          <div>
-            <h3 className="text-base font-semibold text-charcoal">Cancel follow-up</h3>
-            <p className="mt-1 text-sm text-neutral-500">
-              Optionally provide a reason. This will be prepended to the notes.
-            </p>
-          </div>
-          <Textarea
-            id="cancel-reason"
-            label="Reason"
-            value={cancelReason}
-            onChange={(e) => setCancelReason(e.target.value)}
-            placeholder="Optional reason"
-            rows={3}
-          />
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setCancelTarget(null);
-                setCancelReason('');
-              }}
-              disabled={cancelMutation.isPending}
-            >
-              Keep open
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={confirmCancel}
-              loading={cancelMutation.isPending}
-            >
-              Cancel Follow-up
-            </Button>
-          </div>
-        </div>
-      </Dialog>
+      <CancelFollowUpDialog
+        open={!!cancelTarget}
+        reason={cancelReason}
+        onReasonChange={setCancelReason}
+        pending={cancelMutation.isPending}
+        onDismiss={closeCancel}
+        onConfirm={confirmCancel}
+      />
     </div>
   );
 }

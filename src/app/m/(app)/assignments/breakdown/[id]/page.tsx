@@ -7,13 +7,12 @@ import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobileCheckInGate from '@/components/mobile/MobileCheckInGate';
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
 import { type PickedPhoto } from '@/lib/mobile/photoUpload';
-import Button from '@/components/ui/Button';
-import Spinner from '@/components/ui/spinner';
 import { genId } from '@/lib/mobile/client';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import { useBreakdownCard } from './useBreakdownCard';
 import { useBreakdownReport } from './useBreakdownReport';
-import { cn } from '@/lib/utils';
+import { isFormLocked } from './formLock';
+import { FormTopNotices, SubmitErrorNotice, SubmitFooter } from './_components/FormChrome';
 import BreakdownSection from '@/components/mobile/breakdown/BreakdownSection';
 import WorkshopSection from '@/components/mobile/breakdown/WorkshopSection';
 import ServiceInfoSection from '@/components/mobile/breakdown/ServiceInfoSection';
@@ -69,28 +68,20 @@ export default function BreakdownFormPage({
   // ── Prefill from the matching assignment card ─────────────────────────
   // Card source: dispatch queue first, shared-pool case fallback second — see
   // useBreakdownCard for the pool rule.
-  const { assignments, loadingAssignment, dispatchedCard, breakdownCard, fallbackFetched } =
-    useBreakdownCard(id);
+  const cardState = useBreakdownCard(id);
+  const { loadingAssignment, breakdownCard } = cardState;
+  const vehicleNumber = breakdownCard?.vehicleNumber;
 
-  // Once the report is filed the job is done and the form closes to this
-  // runner. Two ways we learn that:
-  //  - the queue loaded and this job is no longer on it (submitting the report
-  //    completes the dispatch, which drops the card) — positive knowledge, so
-  //    an offline load with no queue data at all leaves the form open; and
-  //  - the server rejected a submit with 409 because a report already exists
-  //    (the case an offline replay hits).
+  // Set when the server rejected a submit with 409 (report already exists —
+  // the case an offline replay hits). See isFormLocked for the full rule.
   const [serverLocked, setServerLocked] = useState(false);
-  // Locked once we positively know the case is gone: not in the queue AND the
-  // pool fallback also came back empty/resolved. A pool case the caller was
-  // never dispatched stays open — any SRT may file the report.
-  const locked =
-    serverLocked || (assignments != null && !dispatchedCard && fallbackFetched && !breakdownCard);
+  const locked = isFormLocked(serverLocked, cardState);
 
   // Passive location sharing while the breakdown form is open (no Start
   // button here — stream for the page's lifetime; silently no-ops if denied).
   useLocationStream({
     enabled: true,
-    vehicle: breakdownCard?.vehicleNumber ?? null,
+    vehicle: vehicleNumber ?? null,
     jobId: id,
   });
 
@@ -173,43 +164,31 @@ export default function BreakdownFormPage({
       <div className="flex flex-1 flex-col bg-[var(--color-cream)]">
         <MobileHeader
           title="Report Breakdown"
-          subtitle={breakdownCard?.vehicleNumber}
+          subtitle={vehicleNumber}
           leading={backButton}
         />
         <MobileCheckInGate
           jobId={id}
-          jobLabel={breakdownCard?.vehicleNumber}
+          jobLabel={vehicleNumber}
           onCheckedIn={() => setCheckedIn(true)}
         />
       </div>
     );
   }
 
+  const showSpinner = loadingAssignment && !prefilled;
+
   return (
     <div className="flex flex-1 flex-col bg-[var(--color-cream)]">
       <MobileHeader
         title="Report Breakdown"
-        subtitle={breakdownCard?.vehicleNumber}
+        subtitle={vehicleNumber}
         leading={backButton}
       />
 
       {/* Body */}
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 pb-28">
-        {loadingAssignment && !prefilled ? (
-          <div className="flex items-center justify-center py-10">
-            <Spinner size="lg" />
-          </div>
-        ) : null}
-
-        {locked && (
-          <p
-            role="status"
-            className="chip-success rounded-lg px-3 py-2.5 text-sm font-medium"
-          >
-            This job is completed — the form is read-only. Ask the CCE to reopen it if
-            anything needs to change.
-          </p>
-        )}
+        <FormTopNotices showSpinner={showSpinner} locked={locked} />
 
         <section className="card flex flex-col gap-3 p-4">
           <h2 className="label-section text-neutral-600">Breakdown / Accident</h2>
@@ -244,36 +223,11 @@ export default function BreakdownFormPage({
           </section>
         )}
 
-        {submitError && (
-          <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
-            {submitError}
-          </p>
-        )}
+        <SubmitErrorNotice message={submitError} />
       </div>
 
       {/* Sticky submit footer */}
-      <div
-        className={cn(
-          'sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur',
-        )}
-      >
-        {locked ? (
-          <output className="chip-success flex min-h-[48px] w-full items-center justify-center rounded-lg px-3 text-sm font-medium">
-            Report submitted
-          </output>
-        ) : (
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            loading={submitting}
-            disabled={submitting}
-            onClick={handleSubmit}
-          >
-            Submit Report
-          </Button>
-        )}
-      </div>
+      <SubmitFooter locked={locked} submitting={submitting} onSubmit={handleSubmit} />
     </div>
   );
 }

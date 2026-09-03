@@ -4,10 +4,8 @@ import { Suspense, useCallback, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
-import EmptyState from '@/components/ui/EmptyState';
 import PageHeader from '@/components/ui/PageHeader';
 import SaveBar from '@/components/ui/SaveBar';
-import { Skeleton } from '@/components/ui/Skeleton';
 import { useDebounced } from '@/hooks/useDebounced';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useEditableFields } from '@/hooks/useEditableFields';
@@ -20,13 +18,15 @@ import {
   REGISTER_SECTIONS,
   REGISTER_TABS,
   type AccidentAction,
+  type AccidentRegister,
   type AccidentTabKey,
 } from '@/lib/accidentCases';
 import AccidentFilters from '@/components/accidents/AccidentFilters';
 import AccidentStatsStrip from '@/components/accidents/AccidentStatsStrip';
 import AccidentTabBar from '@/components/accidents/AccidentTabBar';
-import GroupedAccidentTable from '@/components/accidents/GroupedAccidentTable';
 import type { AccidentRow, AccidentSave, AccidentStats } from '@/components/accidents/types';
+import AccidentRegisterBody from './_components/AccidentRegisterBody';
+import { registerPhase } from './_components/registerPhase';
 
 interface ApiResponse {
   success: boolean;
@@ -67,38 +67,32 @@ function countedOptions(record: Record<string, number> = {}): { label: string; v
     .map(([k, count]) => ({ label: `${k} (${count})`, value: k }));
 }
 
-function LoadingSkeleton() {
-  return (
-    <output aria-busy className="card block overflow-hidden">
-      <div className="hidden space-y-3 p-4 md:block">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="flex items-center gap-4">
-            <Skeleton className="h-4 w-24 rounded" />
-            <Skeleton className="h-4 w-40 rounded" />
-            <Skeleton className="h-4 w-20 rounded" />
-            <Skeleton className="h-4 flex-1 rounded" />
-          </div>
-        ))}
-      </div>
-      <div className="space-y-3 p-4 md:hidden">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="space-y-2">
-            <Skeleton className="h-4 w-28 rounded" />
-            <Skeleton className="h-3 w-44 rounded" />
-          </div>
-        ))}
-      </div>
-    </output>
-  );
+interface RegisterView {
+  tab: AccidentTabKey;
+  register: AccidentRegister;
+  tabLabel: string;
+}
+
+/** Resolve the `?tab=` query value to a known register tab (falls back to Backlog). */
+function resolveRegisterView(rawTab: string | null): RegisterView {
+  const tab: AccidentTabKey = rawTab !== null && isAccidentTabKey(rawTab) ? rawTab : 'backlog';
+  const meta = REGISTER_TABS.find((t) => t.key === tab);
+  return { tab, register: meta?.db ?? 'BACKLOG', tabLabel: meta?.label ?? tab };
+}
+
+function headerDescription(statsLoading: boolean, total: number | undefined, tabLabel: string): string {
+  return statsLoading ? '—' : `${(total ?? 0).toLocaleString()} cases · ${tabLabel}`;
+}
+
+function hasAnyFilter(q: string, section: string, cce: string, claimType: string): boolean {
+  return Boolean(q.trim() || section || cce || claimType);
 }
 
 function AccidentsInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const rawTab = searchParams.get('tab') ?? 'backlog';
-  const tab: AccidentTabKey = isAccidentTabKey(rawTab) ? rawTab : 'backlog';
-  const register = REGISTER_TABS.find((t) => t.key === tab)?.db ?? 'BACKLOG';
+  const { tab, register, tabLabel } = resolveRegisterView(searchParams.get('tab'));
 
   const [q, setQ] = useState('');
   const [section, setSection] = useState('');
@@ -206,9 +200,9 @@ function AccidentsInner() {
   const rows = useMemo(() => data?.data ?? [], [data]);
   const stats = data?.stats;
   const statsLoading = isLoading && !data;
-  const hasActiveFilters = Boolean(q.trim() || section || cce || claimType);
+  const hasActiveFilters = hasAnyFilter(q, section, cce, claimType);
+  const activeCount = statsLoading ? null : stats?.total;
 
-  const tabLabel = REGISTER_TABS.find((t) => t.key === tab)?.label ?? tab;
   const cceOptions = useMemo(() => countedOptions(stats?.byCce), [stats]);
   const claimTypeOptions = useMemo(() => countedOptions(stats?.byClaimType), [stats]);
 
@@ -217,7 +211,7 @@ function AccidentsInner() {
       <PageHeader
         eyebrow="Operations"
         title="Accident"
-        description={statsLoading ? '—' : `${(stats?.total ?? 0).toLocaleString()} cases · ${tabLabel}`}
+        description={headerDescription(statsLoading, stats?.total, tabLabel)}
         actions={
           canCreate ? (
             <Button variant="primary" size="md" onClick={() => setCreateOpen(true)}>
@@ -246,7 +240,7 @@ function AccidentsInner() {
         onClearFilters={clearFilters}
       />
 
-      <AccidentTabBar activeTab={tab} onTabChange={handleTabChange} activeCount={statsLoading ? null : stats?.total} />
+      <AccidentTabBar activeTab={tab} onTabChange={handleTabChange} activeCount={activeCount} />
 
       <AccidentFilters
         register={register}
@@ -264,39 +258,18 @@ function AccidentsInner() {
         onClear={clearFilters}
       />
 
-      {isError ? (
-        <EmptyState
-          tone="error"
-          title="Couldn't load accident cases"
-          description="Something went wrong while fetching the accident register."
-          action={
-            <Button variant="secondary" onClick={() => refetch()}>
-              Retry
-            </Button>
-          }
-        />
-      ) : statsLoading ? (
-        <LoadingSkeleton />
-      ) : rows.length === 0 ? (
-        hasActiveFilters ? (
-          <EmptyState
-            title="No accident cases match your filters"
-            description="Try a different search or clear the active filters."
-            action={
-              <Button variant="secondary" onClick={clearFilters}>
-                Clear filters
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState
-            title="No accident cases in this register yet"
-            description="Log an accident or run the accident-cases import to populate it."
-          />
-        )
-      ) : (
-        <GroupedAccidentTable rows={rows} register={register} onSave={handleSave} onAction={handleAction} canEdit={canEdit} canDo={canDo} />
-      )}
+      <AccidentRegisterBody
+        phase={registerPhase(isError, statsLoading)}
+        rows={rows}
+        hasActiveFilters={hasActiveFilters}
+        onRetry={() => refetch()}
+        onClearFilters={clearFilters}
+        register={register}
+        onSave={handleSave}
+        onAction={handleAction}
+        canEdit={canEdit}
+        canDo={canDo}
+      />
 
       <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
     </div>

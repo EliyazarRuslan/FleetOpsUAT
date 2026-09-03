@@ -6,7 +6,16 @@ import { useParams, usePathname, useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import Spinner from '@/components/ui/spinner';
-import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload';
+import type { PickedPhoto } from '@/lib/mobile/photoUpload';
+import { uploadDetailingPhotos } from './_lib/uploadDetailingPhotos';
+import { hydrateDraft, splitJobTypes } from './_lib/draftHydration';
+import { EMPTY_FORM, nowSgClock } from './_lib/formDefaults';
+import {
+  canAddJobTypeRow,
+  deriveJobFlags,
+  deriveVisitFlags,
+  recoveryOtAutoStartDue,
+} from './_lib/detailingFormFlags';
 import { checklistWithoutUrl, pairsWithoutUrl, withoutUrl } from './_lib/removeSavedPhoto';
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
@@ -14,15 +23,9 @@ import { enqueue } from '@/lib/offline/queue';
 import { todaySg } from '@/lib/sgTime';
 import { OVERTIME_PAIR_MESSAGE, overtimePairIncomplete } from '@/lib/overtime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
-import {
-  isCloseRentalScopePair,
-  isOpenCloseRentalScopePair,
-  isOpenRentalScopePair,
-} from '@/lib/openRental';
-import { isReturnVehicleScope } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
 import type { AssignmentCard, DetailingCard, MobileWorkshopPair } from '@/lib/mobile/types';
 import { JOB_TYPE_OPTIONS } from './_components/constants';
-import { deriveTripAllowance, PER_DETAIL_ALLOWANCE } from './_components/tripAllowance';
+import { deriveTripAllowance } from './_components/tripAllowance';
 import type { FormState, VehicleExpenseRow } from './_components/types';
 import VehicleExpensesSection from './_components/VehicleExpensesSection';
 import JobSection from './_components/JobSection';
@@ -32,6 +35,8 @@ import ScheduleSection from './_components/ScheduleSection';
 import ClaimAllowanceSection from './_components/ClaimAllowanceSection';
 import NotesSection from './_components/NotesSection';
 import PhotosSection, { type PickedChecklist } from './_components/PhotosSection';
+import FormNotices from './_components/FormNotices';
+import ReviewOnlyFooter from './_components/ReviewOnlyFooter';
 import {
   CHECKLIST_CATEGORIES,
   EMPTY_CHECKLIST,
@@ -40,149 +45,7 @@ import {
 } from '@/lib/detailingChecklist';
 import SubmitFooter from './_components/SubmitFooter';
 
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-/**
- * Hydrate job types from the persisted value. Existing rows store a single
- * value ("Servicing"); multi-select rows store a CSV ("Servicing,Other").
- * Always returns at least one entry so the first select row renders.
- */
-function splitJobTypes(raw: string | null | undefined): string[] {
-  const parts = (raw ?? '')
-    .split(',')
-    .flatMap((s) => {
-      const t = s.trim();
-      return t ? [t] : [];
-    });
-  return parts.length > 0 ? parts : [''];
-}
-
-/**
- * Restore a saved mid-job draft onto the form. Only known FormState keys with
- * the right runtime type are applied — anything else in the stored JSON is
- * ignored. Linkage keys are excluded so a draft can never repoint the form at
- * a different job.
- */
-function hydrateDraft(draft: Record<string, unknown> | null | undefined): Partial<FormState> {
-  if (!draft) return {};
-  const out: Partial<FormState> = {};
-  // obuNumber + fuelType are deliberately absent — they flow read-only from
-  // the fleet master, never from a saved draft.
-  const stringKeys: (keyof FormState)[] = [
-    'detailNo', 'jobPic', 'reference', 'vehicleNumber', 'vehicleModel',
-    'replacementVehicle', 'replacementVehicleModel',
-    'company', 'userName', 'contactNumber', 'detailDate', 'startTime',
-    'timeSlot', 'addressOfDetail', 'numberOfDetail', 'totalTripAllowance',
-    'overtimeStart', 'overtimeEnd', 'overtimeReason',
-    'remarks',
-  ];
-  for (const key of stringKeys) {
-    const v = draft[key];
-    if (typeof v === 'string') (out as Record<string, unknown>)[key] = v;
-  }
-  const boolKeys: (keyof FormState)[] = ['claim12', 'claim25', 'claim32', 'claim40'];
-  for (const key of boolKeys) {
-    const v = draft[key];
-    if (typeof v === 'boolean') (out as Record<string, unknown>)[key] = v;
-  }
-  const jobTypes = draft.purposeOfDetail;
-  if (Array.isArray(jobTypes) && jobTypes.every((v) => typeof v === 'string')) {
-    const cleaned = (jobTypes as string[]).flatMap((s) => {
-      const t = s.trim();
-      return t ? [t] : [];
-    });
-    out.purposeOfDetail = cleaned.length > 0 ? cleaned : [''];
-  }
-  // Vehicle expenses are serialized as a JSON string in the draft (the save
-  // schema only allows primitive values). Validate each row's shape.
-  if (typeof draft.expensesJson === 'string') {
-    try {
-      const parsed = JSON.parse(draft.expensesJson);
-      if (Array.isArray(parsed)) {
-        out.expenses = parsed.flatMap((r): VehicleExpenseRow[] => {
-          if (typeof r !== 'object' || r === null) return [];
-          const rec = r as Record<string, unknown>;
-          const billable = rec.billable === 'YES' || rec.billable === 'NO' ? rec.billable : '';
-          const ccrClaim = rec.ccrClaim === 'YES' || rec.ccrClaim === 'NO' ? rec.ccrClaim : '';
-          return [{
-            type: typeof rec.type === 'string' ? rec.type : '',
-            amount: typeof rec.amount === 'string' ? rec.amount : '',
-            billable,
-            ccrClaim,
-            photoUrls: Array.isArray(rec.photoUrls)
-              ? (rec.photoUrls as unknown[]).filter((u): u is string => typeof u === 'string')
-              : [],
-          }];
-        });
-      }
-    } catch {
-      // Corrupt draft JSON — start with no expense rows.
-    }
-  }
-  return out;
-}
-
-/**
- * Upload detailing/recovery photos. Sends the job plate so SharePoint stores
- * them under FleetOps/{plate}/mobile-photos/ (not _unlinked).
- */
-async function uploadDetailingPhotos(
-  photos: PickedPhoto[],
-  token: string,
-  vehicleNumber: string,
-  jobId: string,
-): Promise<string[]> {
-  const fields: Record<string, string> = {};
-  const plate = vehicleNumber.trim().toUpperCase();
-  if (plate) fields.vehicleNumber = plate;
-  if (jobId.trim()) fields.jobId = jobId.trim();
-  return uploadOrQueuePhotos(photos, token, fields);
-}
-
-// ── Form state ───────────────────────────────────────────────────────────────
-
-const EMPTY_FORM: FormState = {
-  detailingJobId: '',
-  dispatchId: '',
-  detailNo: '',
-  purposeOfDetail: [''],
-  jobPic: '',
-  reference: '',
-  vehicleNumber: '',
-  vehicleModel: '',
-  replacementVehicle: '',
-  replacementVehicleModel: '',
-  obuNumber: '',
-  fuelType: '',
-  company: '',
-  userName: '',
-  contactNumber: '',
-  detailDate: todaySg(),
-  startTime: '',
-  timeSlot: '',
-  addressOfDetail: '',
-  numberOfDetail: '1',
-  claim12: false,
-  claim25: false,
-  claim32: false,
-  claim40: false,
-  totalTripAllowance: String(PER_DETAIL_ALLOWANCE),
-  overtimeStart: '',
-  overtimeEnd: '',
-  overtimeReason: '',
-  expenses: [],
-  remarks: '',
-};
-
 // ── Page component ────────────────────────────────────────────────────────────
-
-/** SGT wall clock as "HH:mm" — formatter built once at module scope. */
-const SG_CLOCK_FMT = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Singapore', hour: '2-digit', minute: '2-digit', hour12: false,
-});
-function nowSgClock(): string {
-  return SG_CLOCK_FMT.format(new Date());
-}
 
 // react-doctor-disable-next-line react-doctor/no-giant-component, react-doctor/prefer-useReducer -- every form section is already extracted to ./_components; the remaining bulk is the offline-idempotency / draft-save / photo-upload handlers (prefill, start, reopen, save, submit) and the job-type callbacks, which must stay in the parent that owns the form state; the useState pile mirrors the offline draft-save serialization shape
 export default function DetailingFormPage() {
@@ -283,113 +146,58 @@ export default function DetailingFormPage() {
   // already filed on an earlier visit to the page.
   const [serverLocked, setServerLocked] = useState(false);
 
-  // ── Per-visit photos ──────────────────────────────────────────────────────
-  // Current visit = first outstanding pair assigned to me. Its photos are
-  // "this visit"; every other pair with photos renders read-only as an
-  // earlier-visit group (so -02 sees what -01 captured).
-  const currentVisitIdx = workshopPairs.findIndex(
-    (p) => p.mine && !p.completed && !p.unsuccessful,
-  );
-  const currentVisitSaved =
-    currentVisitIdx >= 0 ? workshopPairs[currentVisitIdx].photos : savedPhotoUrls;
-  const previousVisitGroups = workshopPairs.flatMap((p, i) =>
-    i !== currentVisitIdx && p.photos.length > 0
-      ? [{
-          label: [p.workshop, p.scope].filter(Boolean).join(' · ') || 'Earlier visit',
-          ccr: p.ccr,
-          photos: p.photos,
-        }]
-      : [],
-  );
-  // Open-Close Rental — one trip that delivers the open-rental vehicle AND
-  // collects the close-rental one back. Tested FIRST: its text also satisfies
-  // the single-leg checks below (see isOpenCloseRentalScopePair).
-  const openCloseVisit =
-    currentVisitIdx >= 0 && isOpenCloseRentalScopePair(workshopPairs[currentVisitIdx]);
-  // Open Rental delivery leg — the current visit hands the vehicle to the
-  // customer. Different flow: the job auto-starts when the CCR opens it (no
-  // Start Job press) and the forward action is Delivered (photos mandatory).
-  // The Open-Close leg shares every one of those rules.
-  const openRentalVisit =
-    openCloseVisit ||
-    (currentVisitIdx >= 0 && isOpenRentalScopePair(workshopPairs[currentVisitIdx]));
-  // Close Rental collection leg — Collected is the only action, and it
-  // completes the visit (mirrors the open-rental Delivered flow).
-  const closeRentalVisit =
-    !openCloseVisit &&
-    currentVisitIdx >= 0 &&
-    isCloseRentalScopePair(workshopPairs[currentVisitIdx]);
+  // ── Per-visit photos + leg type ───────────────────────────────────────────
+  // Current visit = first outstanding pair assigned to me; earlier pairs
+  // render read-only; Open/Close Rental legs change the action set. See
+  // deriveVisitFlags for the rules.
+  const {
+    currentVisitPair,
+    currentVisitSaved,
+    previousVisitGroups,
+    openCloseVisit,
+    openRentalVisit,
+    closeRentalVisit,
+  } = deriveVisitFlags(workshopPairs, savedPhotoUrls);
   const [delivering, setDelivering] = useState(false);
   const [failing, setFailing] = useState(false);
 
-  // The single lock: this CCR/SRT is finished here, so the form is read-only.
-  // Two shapes, both reported by the assignment card — the whole job is
-  // COMPLETED, or every workshop visit assigned to THIS CCR is done while the
-  // job stays open for the others. Getting back in is a CCE-approved reopen,
-  // never a mobile edit. The server enforces the same rule (409) so an
-  // offline write queued mid-job can't land after completion.
-  //
-  // READY_RETURN is carved out of the scope half (not the COMPLETED half):
-  // on the collect-back leg the CCR still owes the report, so their earlier
-  // visits being done must not take Submit Job away — until they file it.
-  // Mirrors the server rule in deriveDetailingLock.
-  const jobLockedForMe =
-    isCompleted ||
-    scopeSubmitted ||
-    serverLocked ||
-    (scopeCompleted && !isReadyReturn);
-
-  // Not started = Start Job is the pending action. Per-VISIT when the caller
-  // has an outstanding workshop pair (each -01/-02 visit gets its own Start);
-  // job-level attendedBy gate for legacy jobs without pairs. A READY_RETURN
-  // job is exempt — the CCE flagged it past working state (Submit must stay
-  // reachable even when no CCR ever pressed Start on it).
-  const notStarted =
-    !jobLockedForMe &&
-    !isReadyReturn &&
-    (visitStarted != null ? !visitStarted : !attendedBy);
-  // Recovery/Breakdown lane jobs (CRSR refs, planner BREAKDOWN slot) — used
-  // by the gates below and the form title further down.
-  const isRecoveryLane =
-    form.timeSlot === 'BREAKDOWN' || form.detailNo.toUpperCase().startsWith('CRSR');
-  // Assigned SRT: a pair stamped to them, or planner Pick Up By naming them.
-  // Anyone else on a recovery job is a viewer — open must not start the job.
-  const meName = (mobileUser?.fullName ?? '').trim().toLowerCase();
-  const assignedOnCard =
-    workshopPairs.some((p) => p.mine) ||
-    (Boolean(meName) && (pickUpBy ?? '').trim().toLowerCase() === meName);
-  // Assigned SRT opens from "Your job" without ?review=1. Treat that as
-  // holding even if the pair stamp has not landed yet — the start API
-  // still 403s a viewer who deep-links without a dispatch.
-  const openedToWork = isRecoveryLane && !reviewMode && !isWeekLead;
-  const iHoldThisJob = assignedOnCard || openedToWork;
-  const viewerOnly = isRecoveryLane && !iHoldThisJob;
-  // The current visit's nature on a recovery job: the ORIGINAL scope (visit
-  // seq 1) and the Ready-To-Return leg are recovery work (Recovery Form, SRT
-  // tier, recovery OT). A later-added scope (seq > 1) is detailing work and
-  // presents as a plain Detailing Form even though the job sits in the
-  // BREAKDOWN lane.
-  const currentVisitPair = currentVisitIdx >= 0 ? workshopPairs[currentVisitIdx] : null;
-  const isRecoveryVisit =
-    isRecoveryLane &&
-    (currentVisitPair == null ||
-      (currentVisitPair.seq || 1) <= 1 ||
-      isReturnVehicleScope(currentVisitPair.scope));
-  // Start is gated on the CCE's replacement Yes/No decision — the server
-  // rejects Start (409) until replacement_decision is NEEDED/NONE. An
-  // assigned replacement vehicle IS the decision (the assign flow clears
-  // the decision field once a plate is picked). Recovery jobs are exempt —
-  // the SRT must move immediately, replacement is decided in parallel.
-  const replDecisionPending =
-    notStarted &&
-    !openRentalVisit &&
-    !isRecoveryLane &&
-    replacementDecision !== 'NEEDED' &&
-    replacementDecision !== 'NONE' &&
-    form.replacementVehicle.trim() === '';
-  // Fields lock until Start Job is pressed (photo attachments stay allowed);
-  // a finished job stays read-only throughout. Review mode locks everything.
-  const fieldsLocked = jobLockedForMe || notStarted || reviewMode || viewerOnly;
+  // ── Lock / start / recovery gates ─────────────────────────────────────────
+  // Read-only lock, Start gate, recovery-lane holder/viewer rules and the
+  // replacement-decision Start block — see deriveJobFlags for the rules
+  // (mirrors the server's deriveDetailingLock).
+  const {
+    jobLockedForMe,
+    notStarted,
+    isRecoveryVisit,
+    replDecisionPending,
+    fieldsLocked,
+    leadCheckPending,
+    suppressAutoStart,
+    scopeLocked,
+    showReturn,
+    startBlockedReason,
+    manualStart,
+    photosLocked,
+  } = deriveJobFlags({
+    form,
+    workshopPairs,
+    currentVisitPair,
+    openRentalVisit,
+    isCompleted,
+    scopeSubmitted,
+    serverLocked,
+    scopeCompleted,
+    isReadyReturn,
+    visitStarted,
+    visitReturned,
+    attendedBy,
+    pickUpBy,
+    meFullName: mobileUser?.fullName,
+    reviewMode,
+    isWeekLead,
+    srtLeadPending,
+    replacementDecision,
+  });
 
   // Passive location sharing while the job is actively being worked
   // (loaded, not finished, and Start pressed → attendedBy set).
@@ -578,9 +386,7 @@ export default function DetailingFormPage() {
     return options;
   }
 
-  const canAddJobType =
-    form.purposeOfDetail.length < JOB_TYPE_OPTIONS.length &&
-    form.purposeOfDetail.every((v) => v !== '');
+  const canAddJobType = canAddJobTypeRow(form.purposeOfDetail);
 
   // ── Vehicle expense rows ──────────────────────────────────────────────────
 
@@ -777,17 +583,10 @@ export default function DetailingFormPage() {
   // once per page load; on failure the footer falls back to a manual Start
   // button (submitError is set by handleStart). Held while the replacement
   // decision blocks Start (the server would 409) — the CCE's Yes/No landing
-  // flips replDecisionPending and the effect fires then.
-  //
-  // Recovery-lane start rules:
-  //  - No. 1 opens to read / assign — never auto-start (manual Start if they
-  //    take the job themselves via Proceed).
-  //  - Other SRTs who do not hold the job view only — never start.
-  //  - The assigned SRT opening to work it auto-starts.
+  // flips replDecisionPending and the effect fires then. Recovery-lane
+  // callers: leadCheckPending / suppressAutoStart (deriveJobFlags) hold the
+  // auto-start for No. 1 and for viewers who do not hold the job.
   const autoStartAttempted = useRef(false);
-  const leadCheckPending = isRecoveryLane && srtLeadPending;
-  const suppressAutoStart =
-    reviewMode || viewerOnly || (isRecoveryLane && isWeekLead);
   // react-doctor-disable-next-line react-doctor/no-set-state-after-await-in-effect -- handleStart's post-await setState calls are shared with the manual Start button; the once-per-load ref guard plus handleStart's own `starting` guard make the effect fire exactly once, and a post-unmount setState is a React no-op here
   useEffect(() => {
     if (prefillLoading || !notStarted || replDecisionPending || autoStartAttempted.current) return;
@@ -1141,9 +940,7 @@ export default function DetailingFormPage() {
   // Recovery OT auto-trigger: a recovery job still open past the 17:30 shift
   // end starts overtime at 17:30 automatically — the SRT sees the start time
   // pre-filled; the end time stamps itself at completion (handleSubmit).
-  const recoveryOtDue =
-    isRecoveryVisit && !jobLockedForMe && nowSgClock() > '17:30';
-  if (recoveryOtDue && form.overtimeStart === '' && form.overtimeEnd === '') {
+  if (recoveryOtAutoStartDue(form, isRecoveryVisit, jobLockedForMe, nowSgClock)) {
     setForm((prev) =>
       prev.overtimeStart === '' && prev.overtimeEnd === ''
         ? { ...prev, overtimeStart: '17:30' }
@@ -1348,22 +1145,7 @@ export default function DetailingFormPage() {
       >
         <div className="mx-auto max-w-lg px-4 py-5">
 
-          {/* Prefill notice */}
-          {prefillError && (
-            <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              {prefillError}
-            </div>
-          )}
-
-          {/* Scope-only submit — this CCR is done, job stays open for others. */}
-          {scopeSubmitted && (
-            <div
-              role="status"
-              className="chip-success mb-4 rounded-lg px-4 py-3 text-sm font-medium"
-            >
-              Your job scope is completed. The job stays open for the other assigned CCRs.
-            </div>
-          )}
+          <FormNotices prefillError={prefillError} scopeSubmitted={scopeSubmitted} />
 
           <JobSection
             form={form}
@@ -1424,7 +1206,7 @@ export default function DetailingFormPage() {
             savedChecklist={savedChecklist}
             checklist={checklist}
             onChecklistChange={(cat, next) => setChecklist((prev) => ({ ...prev, [cat]: next }))}
-            locked={jobLockedForMe || reviewMode}
+            locked={photosLocked}
             submitting={submitting}
             saving={saving}
             onRemoveSaved={removeSavedPhoto}
@@ -1437,14 +1219,7 @@ export default function DetailingFormPage() {
 
       {/* ── Sticky submit footer ──────────────────────────────────── */}
       {reviewMode ? (
-        // Review only — no Save / Start Job. The lead reads the job and calls
-        // the customer from the tappable contact number; work starts from the
-        // job card's Proceeding (or after assigning it).
-        <div className="sticky bottom-0 z-20 border-t border-[var(--color-warm-border)] bg-white/95 px-4 py-3 backdrop-blur">
-          <output className="chip-info flex min-h-[48px] w-full items-center justify-center rounded-lg px-3 py-2 text-center text-sm font-medium">
-            Review only — nothing starts. Tap the contact number to call the customer.
-          </output>
-        </div>
+        <ReviewOnlyFooter />
       ) : (
       <SubmitFooter
         submitError={submitError}
@@ -1462,7 +1237,7 @@ export default function DetailingFormPage() {
         scopeCompleting={scopeCompleting}
         scopeCompleted={scopeCompleted}
         onScopeCompleted={handleScopeCompleted}
-        scopeLocked={jobLockedForMe && !isCompleted}
+        scopeLocked={scopeLocked}
         isReadyReturn={isReadyReturn}
         anyPairOutstanding={anyPairOutstanding}
         notStarted={notStarted}
@@ -1481,24 +1256,12 @@ export default function DetailingFormPage() {
         collecting={collecting}
         collected={visitCollected === true}
         onCollected={handleCollected}
-        // Return belongs to the Ready-To-Return leg only, and needs a visit of
-        // the caller's to stamp (null = no outstanding pair on this job).
-        showReturn={isReadyReturn && visitReturned != null}
+        showReturn={showReturn}
         returning={returning}
         returned={visitReturned === true}
         onReturn={handleReturn}
-        startBlockedReason={
-          replDecisionPending
-            ? 'Waiting for the CCE to decide Replacement Yes/No'
-            : null
-        }
-        // Manual Start only for the holder who did not auto-start (No. 1
-        // after Proceed). Viewers must not see Start.
-        manualStart={
-          !reviewMode &&
-          !viewerOnly &&
-          (leadCheckPending || (isRecoveryLane && isWeekLead))
-        }
+        startBlockedReason={startBlockedReason}
+        manualStart={manualStart}
       />
       )}
     </div>

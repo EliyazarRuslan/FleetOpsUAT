@@ -8,7 +8,7 @@ import { useModulePermissions } from '@/hooks/useModulePermissions';
 import { downloadHistoryWorkbook, fetchEventPage, fetchSummary } from '../_lib/api';
 import { DEFAULT_RANGE, resolveRange, type RangeSelection } from '../_lib/range';
 import { serializeTypes, typeFilterReducer } from '../_lib/typeFilter';
-import type { VehicleEventType } from '../_lib/types';
+import type { VehicleEventType, VehicleHistorySummary } from '../_lib/types';
 import HistoryTimeline from './HistoryTimeline';
 import PlateSearchInput from './PlateSearchInput';
 import RangeChips from './RangeChips';
@@ -20,6 +20,14 @@ const NO_EXPORT_RIGHT = 'Your role cannot export vehicle history — ask an admi
 interface VehicleHistoryViewProps {
   vehicleNumber: string;
   onSelectVehicle: (vehicleNumber: string) => void;
+}
+
+/**
+ * Unknown plate with nothing recorded against it — most likely a typo, so the
+ * view offers the search again rather than an empty timeline scaffold.
+ */
+function isUnknownPlate(loaded: boolean, summary: VehicleHistorySummary | null): boolean {
+  return loaded && !summary?.vehicle && (summary?.totalEvents ?? 0) === 0;
 }
 
 /**
@@ -83,38 +91,11 @@ export default function VehicleHistoryView({ vehicleNumber, onSelectVehicle }: V
   }, [vehicleNumber, since, types]);
 
   if (summaryQuery.isError) {
-    return (
-      <EmptyState
-        tone="error"
-        title={`Couldn't look up ${vehicleNumber}`}
-        description={summaryQuery.error instanceof Error ? summaryQuery.error.message : 'The lookup did not respond.'}
-        action={
-          <button
-            type="button"
-            onClick={() => summaryQuery.refetch()}
-            className="interactive h-9 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-charcoal hover:bg-[var(--color-primary-dark)]"
-          >
-            Try again
-          </button>
-        }
-      />
-    );
+    return <SummaryError vehicleNumber={vehicleNumber} error={summaryQuery.error} onRetry={() => summaryQuery.refetch()} />;
   }
 
-  // Unknown plate with nothing recorded against it — most likely a typo, so
-  // offer the search again rather than an empty timeline scaffold.
-  if (summaryQuery.isSuccess && !summary?.vehicle && (summary?.totalEvents ?? 0) === 0) {
-    return (
-      <EmptyState
-        title={`Nothing on record for ${vehicleNumber}`}
-        description="This number isn't in the fleet register and no activity has been logged against it. Check the plate, or try another."
-        action={
-          <div className="w-full sm:w-80">
-            <PlateSearchInput variant="compact" onSelect={onSelectVehicle} placeholder="Try another vehicle number…" />
-          </div>
-        }
-      />
-    );
+  if (isUnknownPlate(summaryQuery.isSuccess, summary)) {
+    return <UnknownPlate vehicleNumber={vehicleNumber} onSelectVehicle={onSelectVehicle} />;
   }
 
   return (
@@ -153,30 +134,68 @@ export default function VehicleHistoryView({ vehicleNumber, onSelectVehicle }: V
         loadingMore={eventsQuery.isFetchingNextPage}
         onLoadMore={() => eventsQuery.fetchNextPage()}
         filtered={types.length > 0 || range.preset !== 'all'}
-        actions={
-          <button
-            type="button"
-            onClick={download}
-            disabled={!canExport || downloading}
-            title={canExport ? 'Download this timeline as Excel' : NO_EXPORT_RIGHT}
-            className="interactive inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--color-primary)] px-3 text-sm font-semibold text-charcoal hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {downloading ? (
-              <Spinner size="sm" />
-            ) : (
-              <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75} aria-hidden>
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
-                />
-              </svg>
-            )}
-            {downloading ? 'Preparing' : 'Export'}
-          </button>
-        }
+        actions={<HistoryExportButton canExport={canExport} downloading={downloading} onClick={download} />}
       />
     </div>
+  );
+}
+
+function SummaryError({ vehicleNumber, error, onRetry }: { vehicleNumber: string; error: unknown; onRetry: () => void }) {
+  return (
+    <EmptyState
+      tone="error"
+      title={`Couldn't look up ${vehicleNumber}`}
+      description={error instanceof Error ? error.message : 'The lookup did not respond.'}
+      action={
+        <button
+          type="button"
+          onClick={onRetry}
+          className="interactive h-9 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-charcoal hover:bg-[var(--color-primary-dark)]"
+        >
+          Try again
+        </button>
+      }
+    />
+  );
+}
+
+function UnknownPlate({ vehicleNumber, onSelectVehicle }: { vehicleNumber: string; onSelectVehicle: (vehicleNumber: string) => void }) {
+  return (
+    <EmptyState
+      title={`Nothing on record for ${vehicleNumber}`}
+      description="This number isn't in the fleet register and no activity has been logged against it. Check the plate, or try another."
+      action={
+        <div className="w-full sm:w-80">
+          <PlateSearchInput variant="compact" onSelect={onSelectVehicle} placeholder="Try another vehicle number…" />
+        </div>
+      }
+    />
+  );
+}
+
+/** Excel export — disabled without the export grant or while a download is in flight. */
+function HistoryExportButton({ canExport, downloading, onClick }: { canExport: boolean; downloading: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!canExport || downloading}
+      title={canExport ? 'Download this timeline as Excel' : NO_EXPORT_RIGHT}
+      className="interactive inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--color-primary)] px-3 text-sm font-semibold text-charcoal hover:bg-[var(--color-primary-dark)] disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      {downloading ? (
+        <Spinner size="sm" />
+      ) : (
+        <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75} aria-hidden>
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
+          />
+        </svg>
+      )}
+      {downloading ? 'Preparing' : 'Export'}
+    </button>
   );
 }
 

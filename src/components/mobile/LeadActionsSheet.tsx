@@ -5,11 +5,10 @@ import { useMutation } from '@tanstack/react-query';
 import Dialog from '@/components/ui/Dialog';
 import Button from '@/components/ui/Button';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
-import { formatRelative } from '@/lib/mobile/format';
 import type { RecoveryDto } from '@/lib/mobile/types';
-import { cn } from '@/lib/utils';
-
-type LeadAction = 'PEND' | 'PEND_REPLACEMENT' | 'CANCEL';
+import type { LeadAction } from './lead-actions/types';
+import LeadJobDetails from './lead-actions/LeadJobDetails';
+import LeadActionMenu from './lead-actions/LeadActionMenu';
 
 interface LeadActionsSheetProps {
   recovery: RecoveryDto | null;
@@ -25,6 +24,18 @@ interface LeadActionsSheetProps {
   /** Fired after a PEND / PEND_REPLACEMENT / CANCEL lands — parent refreshes. */
   onActionDone: (action: LeadAction) => void;
 }
+
+const REASON_LABEL: Record<LeadAction, string> = {
+  CANCEL: 'Cancel reason',
+  PEND: 'Pend reason',
+  PEND_REPLACEMENT: 'Note (optional)',
+};
+
+const REASON_PLACEHOLDER: Record<LeadAction, string> = {
+  CANCEL: 'Why?',
+  PEND: 'Why?',
+  PEND_REPLACEMENT: 'e.g. no replacement van available until Thursday',
+};
 
 /**
  * "Nombor 1 SRT" decision sheet — opens when the week lead taps a breakdown
@@ -58,15 +69,30 @@ export default function LeadActionsSheet({
     },
   });
 
-  function handleClose() {
+  function resetReasonStep() {
     setReasonFor(null);
     setReason('');
     setServerError(null);
+  }
+
+  function handleClose() {
+    resetReasonStep();
     onClose();
+  }
+
+  function confirmReason() {
+    if (reasonFor == null) return;
+    setServerError(null);
+    apply({
+      action: reasonFor,
+      ...(reason.trim() ? { reason: reason.trim() } : {}),
+    });
   }
 
   if (!recovery) return null;
   const title = recovery.vehiclePlate || recovery.vehicleNumber;
+  // Pend replacement takes an optional note; Pend / Cancel need a reason.
+  const reasonMissing = reasonFor !== 'PEND_REPLACEMENT' && reason.trim().length === 0;
 
   return (
     <Dialog
@@ -92,109 +118,35 @@ export default function LeadActionsSheet({
         )}
 
         {/* ── Job details ── */}
-        <div className="rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)]/60 px-3.5 py-3 text-xs">
-          <DetailLine label="Vehicle" value={`${title}${recovery.vehicleModel ? ` · ${recovery.vehicleModel}` : ''}`} />
-          {recovery.summary && <DetailLine label="Job" value={recovery.summary} />}
-          {recovery.location && <DetailLine label="Location" value={recovery.location} />}
-          {recovery.customerName && (
-            <p className="flex gap-2 py-0.5">
-              <span className="w-20 shrink-0 font-semibold uppercase tracking-[0.08em] text-neutral-400">
-                Customer
-              </span>
-              <span className="min-w-0 text-neutral-700">
-                {recovery.customerName}
-                {recovery.customerPhone && (
-                  <>
-                    {' · '}
-                    <a
-                      href={`tel:${recovery.customerPhone.replace(/[^+\d]/g, '')}`}
-                      className="font-semibold text-[var(--color-primary-dark)] underline underline-offset-2"
-                    >
-                      {recovery.customerPhone}
-                    </a>
-                  </>
-                )}
-              </span>
-            </p>
-          )}
-          <DetailLine label="Reported" value={formatRelative(recovery.reportedAt)} />
-          {recovery.replacementNeeded && (
-            <DetailLine label="Replacement" value="Required — not assigned yet" />
-          )}
-          {recovery.replacementVehicle && (
-            <DetailLine label="Replacement" value={`Issued — ${recovery.replacementVehicle}`} />
-          )}
-          {recovery.assigneeName && <DetailLine label="Held by" value={recovery.assigneeName} />}
-          {recovery.holdStatus && (
-            <DetailLine
-              label="On hold"
-              value={`${recovery.holdStatus === 'PEND_REPLACEMENT' ? 'Pending replacement' : 'Pended'}${recovery.holdReason ? ` — ${recovery.holdReason}` : ''}`}
-            />
-          )}
-        </div>
+        <LeadJobDetails recovery={recovery} title={title} />
 
         {reasonFor == null ? (
           /* ── Action menu ── */
-          <div className="flex flex-col gap-2">
-            <ActionRow
-              label="Review job"
-              hint="Open the full job details first — nothing starts"
-              onClick={() => {
-                handleClose();
-                onReview();
-              }}
-            />
-            <ActionRow
-              label="Assign job"
-              hint="Hand this job to another SRT"
-              onClick={() => {
-                handleClose();
-                onAssign();
-              }}
-            />
-            <ActionRow
-              label={proceeding ? 'Taking the job…' : 'Proceeding'}
-              hint="Take this job yourself and go"
-              disabled={proceeding}
-              onClick={onProceed}
-            />
-            <ActionRow
-              label="Pend job"
-              hint="Park the job with a reason"
-              onClick={() => setReasonFor('PEND')}
-            />
-            <ActionRow
-              label="Pend replacement"
-              hint="Waiting on a replacement vehicle"
-              onClick={() => setReasonFor('PEND_REPLACEMENT')}
-            />
-            <ActionRow
-              label="Cancel job"
-              hint="Cancel with a reason — removes it from the pool"
-              tone="danger"
-              onClick={() => setReasonFor('CANCEL')}
-            />
-          </div>
+          <LeadActionMenu
+            proceeding={proceeding}
+            onReview={() => {
+              handleClose();
+              onReview();
+            }}
+            onAssign={() => {
+              handleClose();
+              onAssign();
+            }}
+            onProceed={onProceed}
+            onChooseReason={setReasonFor}
+          />
         ) : (
           /* ── Reason step ── */
           <div className="flex flex-col gap-3">
             <label className="text-xs font-semibold uppercase tracking-[0.08em] text-neutral-500">
-              {reasonFor === 'CANCEL'
-                ? 'Cancel reason'
-                : reasonFor === 'PEND'
-                  ? 'Pend reason'
-                  : 'Note (optional)'}
+              {REASON_LABEL[reasonFor]}
               <textarea
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 rows={3}
                 maxLength={500}
                 autoFocus
-                placeholder={
-                  reasonFor === 'PEND_REPLACEMENT'
-                    ? 'e.g. no replacement van available until Thursday'
-                    : 'Why?'
-                }
+                placeholder={REASON_PLACEHOLDER[reasonFor]}
                 className="mt-1.5 w-full rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-2 text-sm font-normal normal-case tracking-normal text-neutral-800 focus:border-[var(--color-primary)] focus:outline-none"
               />
             </label>
@@ -205,11 +157,7 @@ export default function LeadActionsSheet({
                 className="flex-1"
                 type="button"
                 disabled={isPending}
-                onClick={() => {
-                  setReasonFor(null);
-                  setReason('');
-                  setServerError(null);
-                }}
+                onClick={resetReasonStep}
               >
                 Back
               </Button>
@@ -219,17 +167,8 @@ export default function LeadActionsSheet({
                 className="flex-1"
                 type="button"
                 loading={isPending}
-                disabled={
-                  isPending ||
-                  (reasonFor !== 'PEND_REPLACEMENT' && reason.trim().length === 0)
-                }
-                onClick={() => {
-                  setServerError(null);
-                  apply({
-                    action: reasonFor,
-                    ...(reason.trim() ? { reason: reason.trim() } : {}),
-                  });
-                }}
+                disabled={isPending || reasonMissing}
+                onClick={confirmReason}
               >
                 {reasonFor === 'CANCEL' ? 'Cancel Job' : 'Confirm'}
               </Button>
@@ -238,60 +177,5 @@ export default function LeadActionsSheet({
         )}
       </div>
     </Dialog>
-  );
-}
-
-function DetailLine({ label, value }: { label: string; value: string }) {
-  return (
-    <p className="flex gap-2 py-0.5">
-      <span className="w-20 shrink-0 font-semibold uppercase tracking-[0.08em] text-neutral-400">
-        {label}
-      </span>
-      <span className="min-w-0 text-neutral-700">{value}</span>
-    </p>
-  );
-}
-
-function ActionRow({
-  label,
-  hint,
-  onClick,
-  tone,
-  disabled,
-}: {
-  label: string;
-  hint: string;
-  onClick: () => void;
-  tone?: 'danger';
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        'interactive flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-left disabled:opacity-60',
-        tone === 'danger'
-          ? 'border-red-200 bg-red-50/60 text-red-700 hover:bg-red-50'
-          : 'border-neutral-200 bg-white text-neutral-800 hover:border-[var(--color-warm-border)] hover:bg-[var(--color-muted-bg)]',
-      )}
-    >
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold">{label}</span>
-        <span className={cn('block text-2xs', tone === 'danger' ? 'text-red-500' : 'text-neutral-400')}>
-          {hint}
-        </span>
-      </span>
-      <ChevronIcon className={cn('size-4 shrink-0', tone === 'danger' ? 'text-red-400' : 'text-neutral-300')} />
-    </button>
-  );
-}
-
-function ChevronIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-    </svg>
   );
 }

@@ -96,19 +96,42 @@ interface JobCardProps {
   canDo: (action: string) => boolean;
 }
 
-function JobCard({ job, tab, me, isCce, isElevated, onAssign, onAccept, onCheckOut, onCloseRental, accepting, canDo }: JobCardProps) {
-  const vehicle = job.sourceVehicle?.vehicleNumber || '—';
-  const model = job.sourceVehicle?.model;
-  const replacement = job.replacementVehicle?.vehicleNumber;
+interface JobCardFlags {
+  vehicle: string;
+  model: string | null | undefined;
+  replacement: string | undefined;
+  isMine: boolean;
+  canAccept: boolean;
+  canAssign: boolean;
+  canCheckOut: boolean;
+  canCloseRental: boolean;
+  urgent: boolean;
+}
+
+/** Derived display values + action gates for one card (pure; no hooks). */
+function jobCardFlags({ job, tab, me, isCce, isElevated, canDo }: Pick<JobCardProps, 'job' | 'tab' | 'me' | 'isCce' | 'isElevated' | 'canDo'>): JobCardFlags {
   const isMine = me ? job.assignedSalesExecId === me.id : false;
-  const canAccept = (isMine || isElevated) && tab === 'awaiting' && canDo('accept');
-  const canAssign = isCce && tab === 'unassigned' && canDo('assign-sales');
   const hasVehicle = Boolean(job.sourceVehicle?.vehicleNumber);
   // Once a handoff is accepted the sales exec (or an elevated viewer) can record
   // the customer check-out for the vehicle.
   const canCheckOut = tab === 'accepted' && hasVehicle && (isMine || isElevated || isCce) && canDo('check-out');
-  const canCloseRental = canCheckOut;
-  const urgent = job.priority === 'URGENT';
+  return {
+    vehicle: job.sourceVehicle?.vehicleNumber || '—',
+    model: job.sourceVehicle?.model,
+    replacement: job.replacementVehicle?.vehicleNumber,
+    isMine,
+    canAccept: (isMine || isElevated) && tab === 'awaiting' && canDo('accept'),
+    canAssign: isCce && tab === 'unassigned' && canDo('assign-sales'),
+    canCheckOut,
+    canCloseRental: canCheckOut,
+    urgent: job.priority === 'URGENT',
+  };
+}
+
+function JobCard(props: JobCardProps) {
+  const { job, tab, onAssign, onAccept, onCheckOut, onCloseRental, accepting } = props;
+  const flags = jobCardFlags(props);
+  const { urgent } = flags;
 
   return (
     <div className={`card p-5 ${urgent ? 'border-red-200 bg-red-50/20' : ''}`}>
@@ -120,58 +143,85 @@ function JobCard({ job, tab, me, isCce, isElevated, onAssign, onAccept, onCheckO
             {urgent && <StatusBadge tone="danger" size="sm">Urgent</StatusBadge>}
             {tab === 'accepted' && <StatusBadge tone="success" size="sm">Accepted</StatusBadge>}
           </div>
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500">
-            <span><span className="font-semibold text-charcoal">Vehicle:</span> {vehicle}{model ? ` · ${model}` : ''}</span>
-            {replacement && <span><span className="font-semibold">Replacement:</span> {replacement}</span>}
-            {job.branchCode && <span><span className="font-semibold">Branch:</span> {job.branchCode}</span>}
-            {job.coordinatorName && <span><span className="font-semibold">Customer:</span> {job.coordinatorName}</span>}
-          </div>
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500">
-            <span>Start: {formatTime(job.scheduledStartAt)}</span>
-            <span>End: {formatTime(job.scheduledEndAt)}</span>
-            <span>Created: {formatDate(job.createdAt)}</span>
-          </div>
-          {tab !== 'unassigned' && job.assignedSalesExecId != null && (
-            <p className="mt-2 text-xs text-neutral-600">
-              Assigned to user <span className="font-mono font-semibold">#{job.assignedSalesExecId}</span>
-              {isMine && <span className="ml-1 text-primary-accessible font-medium">(you)</span>}
-            </p>
-          )}
-          {tab === 'accepted' && job.openRentalAcceptedAt && (
-            <p className="mt-1 text-xs text-emerald-700">Accepted {formatTime(job.openRentalAcceptedAt)}</p>
-          )}
+          <JobCardDetails job={job} tab={tab} flags={flags} />
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-neutral-100 pt-3">
-        {canAssign && (
-          <Button size="sm" onClick={() => onAssign(job)}>
-            Assign Sales Exec
-          </Button>
-        )}
-        {canAccept && (
-          <Button size="sm" onClick={() => onAccept(job)} loading={accepting}>
-            Accept
-          </Button>
-        )}
-        {canCheckOut && (
-          <Button size="sm" onClick={() => onCheckOut(job)}>
-            Check Out
-          </Button>
-        )}
-        {canCloseRental && (
-          <Button size="sm" variant="outline" onClick={() => onCloseRental(job)}>
-            Close Rental
-          </Button>
-        )}
-        {!canAssign && !canAccept && tab !== 'accepted' && (
-          <span className="text-xs text-neutral-400">
-            {tab === 'awaiting'
-              ? 'Waiting on assigned sales exec to accept.'
-              : 'No actions available.'}
-          </span>
-        )}
+      <JobCardActions
+        job={job}
+        tab={tab}
+        flags={flags}
+        onAssign={onAssign}
+        onAccept={onAccept}
+        onCheckOut={onCheckOut}
+        onCloseRental={onCloseRental}
+        accepting={accepting}
+      />
+    </div>
+  );
+}
+
+function JobCardDetails({ job, tab, flags }: { job: OpenRentalJob; tab: OpenRentalTab; flags: JobCardFlags }) {
+  const { vehicle, model, replacement, isMine } = flags;
+  return (
+    <>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500">
+        <span><span className="font-semibold text-charcoal">Vehicle:</span> {vehicle}{model ? ` · ${model}` : ''}</span>
+        {replacement && <span><span className="font-semibold">Replacement:</span> {replacement}</span>}
+        {job.branchCode && <span><span className="font-semibold">Branch:</span> {job.branchCode}</span>}
+        {job.coordinatorName && <span><span className="font-semibold">Customer:</span> {job.coordinatorName}</span>}
       </div>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-500">
+        <span>Start: {formatTime(job.scheduledStartAt)}</span>
+        <span>End: {formatTime(job.scheduledEndAt)}</span>
+        <span>Created: {formatDate(job.createdAt)}</span>
+      </div>
+      {tab !== 'unassigned' && job.assignedSalesExecId != null && (
+        <p className="mt-2 text-xs text-neutral-600">
+          Assigned to user <span className="font-mono font-semibold">#{job.assignedSalesExecId}</span>
+          {isMine && <span className="ml-1 text-primary-accessible font-medium">(you)</span>}
+        </p>
+      )}
+      {tab === 'accepted' && job.openRentalAcceptedAt && (
+        <p className="mt-1 text-xs text-emerald-700">Accepted {formatTime(job.openRentalAcceptedAt)}</p>
+      )}
+    </>
+  );
+}
+
+type JobCardActionsProps = Pick<JobCardProps, 'job' | 'tab' | 'onAssign' | 'onAccept' | 'onCheckOut' | 'onCloseRental' | 'accepting'> & { flags: JobCardFlags };
+
+function JobCardActions({ job, tab, flags, onAssign, onAccept, onCheckOut, onCloseRental, accepting }: JobCardActionsProps) {
+  const { canAssign, canAccept, canCheckOut, canCloseRental } = flags;
+  return (
+    <div className="mt-4 flex flex-wrap gap-2 border-t border-neutral-100 pt-3">
+      {canAssign && (
+        <Button size="sm" onClick={() => onAssign(job)}>
+          Assign Sales Exec
+        </Button>
+      )}
+      {canAccept && (
+        <Button size="sm" onClick={() => onAccept(job)} loading={accepting}>
+          Accept
+        </Button>
+      )}
+      {canCheckOut && (
+        <Button size="sm" onClick={() => onCheckOut(job)}>
+          Check Out
+        </Button>
+      )}
+      {canCloseRental && (
+        <Button size="sm" variant="outline" onClick={() => onCloseRental(job)}>
+          Close Rental
+        </Button>
+      )}
+      {!canAssign && !canAccept && tab !== 'accepted' && (
+        <span className="text-xs text-neutral-400">
+          {tab === 'awaiting'
+            ? 'Waiting on assigned sales exec to accept.'
+            : 'No actions available.'}
+        </span>
+      )}
     </div>
   );
 }

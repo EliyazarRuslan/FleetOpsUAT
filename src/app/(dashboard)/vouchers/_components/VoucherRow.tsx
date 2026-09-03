@@ -33,15 +33,82 @@ function relativeTime(iso: string): string {
 }
 
 function actionFlags(status: Voucher['status']) {
-  return {
-    canSend: status === 'ISSUED',
-    canRedeem: status === 'ISSUED' || status === 'SENT',
-    canVoidNow: status !== 'REDEEMED' && status !== 'VOID',
-  };
+  const canSend = status === 'ISSUED';
+  const canRedeem = status === 'ISSUED' || status === 'SENT';
+  const canVoidNow = status !== 'REDEEMED' && status !== 'VOID';
+  return { canSend, canRedeem, canVoidNow, hasAny: canSend || canRedeem || canVoidNow };
+}
+
+function vehicleLabel(voucher: Voucher): string | null {
+  return voucher.vehicle_number || voucher.vehicle_id;
+}
+
+function amountLabel(amount: number | null): string {
+  return amount != null ? formatCurrency(amount) : '—';
+}
+
+type ActionLayout = 'row' | 'card';
+
+const ACTION_SIZE: Record<ActionLayout, 'compact' | 'sm'> = { row: 'compact', card: 'sm' };
+
+/** Row buttons carry only the tone class; card buttons stretch with `flex-1`. */
+const ACTION_CLASS: Record<ActionLayout, { send: string | undefined; redeem: string; void: string }> = {
+  row: { send: undefined, redeem: ROW_ACTION_CLASS.redeem, void: ROW_ACTION_CLASS.void },
+  card: {
+    send: 'flex-1',
+    redeem: `flex-1 ${ROW_ACTION_CLASS.redeem}`,
+    void: `flex-1 ${ROW_ACTION_CLASS.void}`,
+  },
+};
+
+interface ActionButtonProps {
+  layout: ActionLayout;
+  action: 'send' | 'redeem' | 'void';
+  label: string;
+  busy: boolean;
+  canDo: (action: string) => boolean;
+  onClick: () => void;
+}
+
+function ActionButton({ layout, action, label, busy, canDo, onClick }: ActionButtonProps) {
+  const permitted = canDo(action);
+  return (
+    <Button
+      variant="ghost"
+      size={ACTION_SIZE[layout]}
+      onClick={onClick}
+      disabled={busy || !permitted}
+      title={permitted ? undefined : NOT_PERMITTED_TITLE}
+      className={ACTION_CLASS[layout][action]}
+    >
+      {label}
+    </Button>
+  );
+}
+
+interface ActionsProps {
+  layout: ActionLayout;
+  flags: ReturnType<typeof actionFlags>;
+  busy: boolean;
+  canDo: (action: string) => boolean;
+  onSend: () => void;
+  onRedeem: () => void;
+  onVoid: () => void;
+}
+
+function VoucherActions({ layout, flags, busy, canDo, onSend, onRedeem, onVoid }: ActionsProps) {
+  const shared = { layout, busy, canDo };
+  return (
+    <>
+      {flags.canSend && <ActionButton {...shared} action="send" label="Send" onClick={onSend} />}
+      {flags.canRedeem && <ActionButton {...shared} action="redeem" label="Redeem" onClick={onRedeem} />}
+      {flags.canVoidNow && <ActionButton {...shared} action="void" label="Void" onClick={onVoid} />}
+    </>
+  );
 }
 
 export function VoucherRow({ voucher, busy, canDo = () => true, onSend, onRedeem, onVoid }: RowProps) {
-  const { canSend, canRedeem, canVoidNow } = actionFlags(voucher.status);
+  const flags = actionFlags(voucher.status);
 
   return (
     <tr className="border-b border-neutral-50 transition-colors hover:bg-[var(--color-muted-bg)]">
@@ -55,45 +122,25 @@ export function VoucherRow({ voucher, busy, canDo = () => true, onSend, onRedeem
         )}
       </td>
       <td className="px-4 py-3 text-neutral-600 font-mono text-xs">
-        {voucher.vehicle_number || voucher.vehicle_id || '—'}
+        {vehicleLabel(voucher) || '—'}
       </td>
       <td className="px-4 py-3 text-neutral-700 font-semibold">
-        {voucher.amount != null ? formatCurrency(voucher.amount) : '—'}
+        {amountLabel(voucher.amount)}
       </td>
       <td className="px-4 py-3 text-neutral-500 text-xs" suppressHydrationWarning>
         {relativeTime(voucher.issued_at)}
       </td>
       <td className="px-4 py-3">
         <div className="flex flex-wrap gap-1.5">
-          {canSend && (
-            <Button variant="ghost" size="compact" onClick={onSend} disabled={busy || !canDo('send')} title={canDo('send') ? undefined : NOT_PERMITTED_TITLE}>
-              Send
-            </Button>
-          )}
-          {canRedeem && (
-            <Button
-              variant="ghost"
-              size="compact"
-              onClick={onRedeem}
-              disabled={busy || !canDo('redeem')}
-              title={canDo('redeem') ? undefined : NOT_PERMITTED_TITLE}
-              className={ROW_ACTION_CLASS.redeem}
-            >
-              Redeem
-            </Button>
-          )}
-          {canVoidNow && (
-            <Button
-              variant="ghost"
-              size="compact"
-              onClick={onVoid}
-              disabled={busy || !canDo('void')}
-              title={canDo('void') ? undefined : NOT_PERMITTED_TITLE}
-              className={ROW_ACTION_CLASS.void}
-            >
-              Void
-            </Button>
-          )}
+          <VoucherActions
+            layout="row"
+            flags={flags}
+            busy={busy}
+            canDo={canDo}
+            onSend={onSend}
+            onRedeem={onRedeem}
+            onVoid={onVoid}
+          />
         </div>
       </td>
     </tr>
@@ -101,7 +148,8 @@ export function VoucherRow({ voucher, busy, canDo = () => true, onSend, onRedeem
 }
 
 export function VoucherCard({ voucher, busy, canDo = () => true, onSend, onRedeem, onVoid }: RowProps) {
-  const { canSend, canRedeem, canVoidNow } = actionFlags(voucher.status);
+  const flags = actionFlags(voucher.status);
+  const vehicle = vehicleLabel(voucher);
 
   return (
     <div className="card p-4">
@@ -116,49 +164,27 @@ export function VoucherCard({ voucher, busy, canDo = () => true, onSend, onRedee
       </div>
       <div className="mt-2 flex items-center gap-2 text-xs font-medium text-neutral-500">
         <StatusBadge status={voucher.type} size="sm" />
-        {(voucher.vehicle_number || voucher.vehicle_id) && (
-          <span>{voucher.vehicle_number || voucher.vehicle_id}</span>
-        )}
+        {vehicle && <span>{vehicle}</span>}
       </div>
       <div className="mt-2 flex items-center justify-between">
         <span className="text-sm font-bold text-neutral-900">
-          {voucher.amount != null ? formatCurrency(voucher.amount) : '—'}
+          {amountLabel(voucher.amount)}
         </span>
         <span className="text-xs text-neutral-400" suppressHydrationWarning>
           {relativeTime(voucher.issued_at)}
         </span>
       </div>
-      {(canSend || canRedeem || canVoidNow) && (
+      {flags.hasAny && (
         <div className="mt-3 flex flex-wrap gap-2 border-t border-neutral-100 pt-3">
-          {canSend && (
-            <Button variant="ghost" size="sm" onClick={onSend} disabled={busy || !canDo('send')} title={canDo('send') ? undefined : NOT_PERMITTED_TITLE} className="flex-1">
-              Send
-            </Button>
-          )}
-          {canRedeem && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onRedeem}
-              disabled={busy || !canDo('redeem')}
-              title={canDo('redeem') ? undefined : NOT_PERMITTED_TITLE}
-              className={`flex-1 ${ROW_ACTION_CLASS.redeem}`}
-            >
-              Redeem
-            </Button>
-          )}
-          {canVoidNow && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onVoid}
-              disabled={busy || !canDo('void')}
-              title={canDo('void') ? undefined : NOT_PERMITTED_TITLE}
-              className={`flex-1 ${ROW_ACTION_CLASS.void}`}
-            >
-              Void
-            </Button>
-          )}
+          <VoucherActions
+            layout="card"
+            flags={flags}
+            busy={busy}
+            canDo={canDo}
+            onSend={onSend}
+            onRedeem={onRedeem}
+            onVoid={onVoid}
+          />
         </div>
       )}
     </div>

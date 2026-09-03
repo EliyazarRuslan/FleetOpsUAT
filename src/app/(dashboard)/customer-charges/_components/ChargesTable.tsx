@@ -25,35 +25,59 @@ function sourceLabel(c: CustomerCharge): string {
   return c.source_type;
 }
 
-function RowActions({ c, busy, canDo = () => true, onEdit, onSend, onMarkPaid, onWaive, onDispute }: TableProps & { c: CustomerCharge }) {
-  const notPermittedTitle = 'Not permitted for your role';
-  if (c.status === 'DRAFT') {
-    return (
-      <div className="flex flex-wrap gap-1.5">
-        <Button variant="ghost" size="compact" disabled={busy} onClick={() => onEdit(c)}>Edit</Button>
-        <Button variant="ghost" size="compact" disabled={busy || !canDo('send')} title={canDo('send') ? undefined : notPermittedTitle} onClick={() => onSend(c)} className={ROW_ACTION_CLASS.send}>Send</Button>
-        <Button variant="ghost" size="compact" disabled={busy || !canDo('waive')} title={canDo('waive') ? undefined : notPermittedTitle} onClick={() => onWaive(c)} className={ROW_ACTION_CLASS.waive}>Waive</Button>
-      </div>
-    );
-  }
-  if (c.status === 'SENT') {
-    return (
-      <div className="flex flex-wrap gap-1.5">
-        <Button variant="ghost" size="compact" disabled={busy || !canDo('mark-paid')} title={canDo('mark-paid') ? undefined : notPermittedTitle} onClick={() => onMarkPaid(c)} className={ROW_ACTION_CLASS.markPaid}>Mark Paid</Button>
-        <Button variant="ghost" size="compact" disabled={busy || !canDo('waive')} title={canDo('waive') ? undefined : notPermittedTitle} onClick={() => onWaive(c)} className={ROW_ACTION_CLASS.waive}>Waive</Button>
-        <Button variant="ghost" size="compact" disabled={busy || !canDo('dispute')} title={canDo('dispute') ? undefined : notPermittedTitle} onClick={() => onDispute(c)} className={ROW_ACTION_CLASS.dispute}>Dispute</Button>
-      </div>
-    );
-  }
-  if (c.status === 'DISPUTED') {
-    return (
-      <div className="flex flex-wrap gap-1.5">
-        <Button variant="ghost" size="compact" disabled={busy || !canDo('send')} title={canDo('send') ? undefined : notPermittedTitle} onClick={() => onSend(c)} className={ROW_ACTION_CLASS.resend}>Resend</Button>
-        <Button variant="ghost" size="compact" disabled={busy || !canDo('waive')} title={canDo('waive') ? undefined : notPermittedTitle} onClick={() => onWaive(c)} className={ROW_ACTION_CLASS.waive}>Waive</Button>
-      </div>
-    );
-  }
-  return <span className="text-xs text-neutral-400">—</span>;
+/* ------------------------------------------------------------------ *
+ * Row actions — one descriptor list per actionable status.
+ * `perm` is the RBAC action key (none for Edit); `handler` names the
+ * TableProps callback; `className` is the row-action tone.
+ * ------------------------------------------------------------------ */
+
+type ActionHandler = 'onEdit' | 'onSend' | 'onMarkPaid' | 'onWaive' | 'onDispute';
+
+interface ActionSpec {
+  label: string;
+  handler: ActionHandler;
+  perm?: string;
+  className?: string;
+}
+
+const EDIT: ActionSpec = { label: 'Edit', handler: 'onEdit' };
+const SEND: ActionSpec = { label: 'Send', handler: 'onSend', perm: 'send', className: ROW_ACTION_CLASS.send };
+const RESEND: ActionSpec = { label: 'Resend', handler: 'onSend', perm: 'send', className: ROW_ACTION_CLASS.resend };
+const MARK_PAID: ActionSpec = { label: 'Mark Paid', handler: 'onMarkPaid', perm: 'mark-paid', className: ROW_ACTION_CLASS.markPaid };
+const WAIVE: ActionSpec = { label: 'Waive', handler: 'onWaive', perm: 'waive', className: ROW_ACTION_CLASS.waive };
+const DISPUTE: ActionSpec = { label: 'Dispute', handler: 'onDispute', perm: 'dispute', className: ROW_ACTION_CLASS.dispute };
+
+const ROW_ACTIONS: Partial<Record<CustomerCharge['status'], ActionSpec[]>> = {
+  DRAFT: [EDIT, SEND, WAIVE],
+  SENT: [MARK_PAID, WAIVE, DISPUTE],
+  DISPUTED: [RESEND, WAIVE],
+};
+
+const NOT_PERMITTED = 'Not permitted for your role';
+
+function RowActions({ c, busy, canDo = () => true, ...handlers }: TableProps & { c: CustomerCharge }) {
+  const specs = ROW_ACTIONS[c.status];
+  if (!specs) return <span className="text-xs text-neutral-400">—</span>;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {specs.map((spec) => {
+        const allowed = spec.perm ? canDo(spec.perm) : true;
+        return (
+          <Button
+            key={spec.label}
+            variant="ghost"
+            size="compact"
+            disabled={busy || !allowed}
+            title={allowed ? undefined : NOT_PERMITTED}
+            onClick={() => handlers[spec.handler](c)}
+            className={spec.className}
+          >
+            {spec.label}
+          </Button>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function ChargesTable(props: TableProps) {

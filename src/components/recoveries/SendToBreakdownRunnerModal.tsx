@@ -173,24 +173,7 @@ export default function SendToBreakdownRunnerModal({
         onKeyDown={(e) => e.stopPropagation()}
         role="document"
       >
-        {/* Red header — breakdown urgency (vs. the gold detailing header). */}
-        <div className="border-b-[3px] border-[var(--color-gb-alert,#c1272d)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
-          <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
-            Send to CCR/SRT · Breakdown
-          </p>
-          <h2
-            id="send-breakdown-runner-title"
-            className="font-display mt-1 text-xl font-semibold tracking-tight"
-          >
-            {vehicleNumber || 'Breakdown case'}
-          </h2>
-          {customerName && (
-            <p className="mt-0.5 text-xs text-neutral-300">
-              Customer: {customerName}
-              {severity ? ` · Severity: ${severity}` : ''}
-            </p>
-          )}
-        </div>
+        <BreakdownRunnerHeader vehicleNumber={vehicleNumber} customerName={customerName} severity={severity} />
 
         <div className="space-y-4 p-5">
           <div>
@@ -236,11 +219,7 @@ export default function SendToBreakdownRunnerModal({
               autoComplete="off"
               disabled={submitting}
             />
-            {runnerPhone && !phoneValid && (
-              <p className="mt-1 text-2xs text-[var(--color-gb-alert)]">
-                Enter at least 8 digits (country code + number).
-              </p>
-            )}
+            <PhoneValidityHint phone={runnerPhone} valid={phoneValid} />
           </div>
 
           {error && (
@@ -283,4 +262,41 @@ export default function SendToBreakdownRunnerModal({
   );
 
   return createPortal(modal, document.body);
+}
+
+/** Red header — breakdown urgency (vs. the gold detailing header). */
+function BreakdownRunnerHeader({
+  vehicleNumber,
+  customerName,
+  severity,
+}: Pick<Props, 'vehicleNumber' | 'customerName' | 'severity'>) {
+  return (
+    <div className="border-b-[3px] border-[var(--color-gb-alert,#c1272d)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
+      <p className="font-display text-xs font-bold uppercase tracking-eyebrow text-[var(--color-primary)]">
+        Send to CCR/SRT · Breakdown
+      </p>
+      <h2
+        id="send-breakdown-runner-title"
+        className="font-display mt-1 text-xl font-semibold tracking-tight"
+      >
+        {vehicleNumber || 'Breakdown case'}
+      </h2>
+      {customerName && (
+        <p className="mt-0.5 text-xs text-neutral-300">
+          Customer: {customerName}
+          {severity ? ` · Severity: ${severity}` : ''}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Inline validation line under the phone field — only once something is typed. */
+function PhoneValidityHint({ phone, valid }: { phone: string; valid: boolean }) {
+  if (!phone || valid) return null;
+  return (
+    <p className="mt-1 text-2xs text-[var(--color-gb-alert)]">
+      Enter at least 8 digits (country code + number).
+    </p>
+  );
 }

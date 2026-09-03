@@ -4,27 +4,22 @@ import { useCallback, useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
 import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
-import Select from '@/components/ui/Select';
 import { monthSg } from '@/lib/sgTime';
-import StatCard from '@/components/ui/StatCard';
-import EmptyState from '@/components/ui/EmptyState';
-import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
-import { SkeletonTable } from '@/components/ui/Skeleton';
 import FAB from '@/components/ui/fab';
 import { toast } from '@/components/ui/Toast';
 import ExportButton from '@/components/ui/ExportButton';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import ChargeFormModal from './_components/ChargeFormModal';
-import ReasonDialog from './_components/ReasonDialog';
-import ChargesTable from './_components/ChargesTable';
 import ClaimsTab from './_components/ClaimsTab';
 import {
-  CATEGORY_OPTIONS,
-  STATUS_OPTIONS,
-  type ChargeStatus,
-  type CustomerCharge,
-} from './_components/types';
+  ChargeFilterBar,
+  ChargeReasonDialog,
+  ChargeStatCards,
+  ChargesListSection,
+  type ReasonTarget,
+} from './_components/ChargesPageSections';
+import { useChargeFilters } from './_components/useChargeFilters';
+import type { CustomerCharge } from './_components/types';
 
 interface ChargesResponse {
   success: boolean;
@@ -33,23 +28,18 @@ interface ChargesResponse {
   error?: string;
 }
 
-type ReasonAction = 'WAIVE' | 'DISPUTE';
-
 export default function CustomerChargesPage() {
   const queryClient = useQueryClient();
   const { canCreate, canDo } = useModulePermissions('customer-charges');
 
-  const [status, setStatus] = useState<ChargeStatus | ''>('');
-  const [category, setCategory] = useState('');
-  const [customerCode, setCustomerCode] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const filters = useChargeFilters();
+  const { status, category, customerCode, from, to } = filters;
 
   const [activeTab, setActiveTab] = useState<'charges' | 'claims'>('charges');
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<CustomerCharge | null>(null);
-  const [reasonTarget, setReasonTarget] = useState<{ charge: CustomerCharge; action: ReasonAction } | null>(null);
+  const [reasonTarget, setReasonTarget] = useState<ReasonTarget | null>(null);
 
   const queryKey = ['customer-charges', { status, category, customerCode, from, to }] as const;
 
@@ -159,6 +149,8 @@ export default function CustomerChargesPage() {
     });
   }, [reasonTarget, transition]);
 
+  const openNew = () => { setEditing(null); setShowForm(true); };
+
   return (
     <div className="space-y-5 animate-fade-in page-container-fluid">
       <PageHeader
@@ -173,7 +165,7 @@ export default function CustomerChargesPage() {
               title={canDo('export') ? undefined : 'Not permitted for your role'}
             />
             {canCreate && (
-              <Button onClick={() => { setEditing(null); setShowForm(true); }} className="hidden md:inline-flex">
+              <Button onClick={openNew} className="hidden md:inline-flex">
                 + New Charge
               </Button>
             )}
@@ -194,119 +186,26 @@ export default function CustomerChargesPage() {
         <ClaimsTab />
       ) : (
         <>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <StatCard
-          title="Drafts"
-          value={stats.draft}
-          icon="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-          color="blue"
-        />
-        <StatCard
-          title="Sent"
-          value={stats.sent}
-          icon="M3 8l7.89 5.26a2 2 0 002.22 0L21 8m-9 13H5a2 2 0 01-2-2V5a2 2 0 012-2h14a2 2 0 012 2v14a2 2 0 01-2 2z"
-          color="orange"
-        />
-        <StatCard
-          title="Paid (this month)"
-          value={stats.paidThisMonth}
-          icon="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-          color="green"
-        />
-        <StatCard
-          title="Waived / Disputed"
-          value={stats.exceptionsThisMonth}
-          icon="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-          color="red"
-        />
-      </div>
+      <ChargeStatCards stats={stats} />
 
-      <div className="flex flex-wrap gap-2 items-end">
-        <Select
-          value={status}
-          onChange={(e) => setStatus(e.target.value as ChargeStatus | '')}
-          options={STATUS_OPTIONS.map((s) => ({ label: s.label, value: s.value }))}
-          className="w-40"
-        />
-        <Select
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          options={[
-            { label: 'All Categories', value: '' },
-            ...CATEGORY_OPTIONS.map((c) => ({ label: c.label, value: c.value })),
-          ]}
-          className="w-56"
-        />
-        <Input
-          value={customerCode}
-          onChange={(e) => setCustomerCode(e.target.value)}
-          placeholder="Customer code…"
-          className="w-44"
-          aria-label="Filter by customer code"
-        />
-        <Input
-          type="date"
-          value={from}
-          onChange={(e) => setFrom(e.target.value)}
-          className="w-40"
-          aria-label="From date"
-        />
-        <Input
-          type="date"
-          value={to}
-          onChange={(e) => setTo(e.target.value)}
-          className="w-40"
-          aria-label="To date"
-        />
-        {(status || category || customerCode || from || to) && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => { setStatus(''); setCategory(''); setCustomerCode(''); setFrom(''); setTo(''); }}
-          >
-            Clear filters
-          </Button>
-        )}
-      </div>
+      <ChargeFilterBar f={filters} />
 
-      {isError && (
-        <ErrorInlineAlert
-          message={error instanceof Error ? error.message : 'Failed to load customer charges'}
-          action={<Button variant="ghost" size="compact" onClick={() => refetch()}>Retry</Button>}
-        />
-      )}
-
-      {isPending ? (
-        <SkeletonTable rows={8} cols={9} />
-      ) : charges.length === 0 ? (
-        <EmptyState
-          title="No customer charges"
-          description={status || category || customerCode || from || to
-            ? 'No charges match the current filters.'
-            : 'Create the first charge to start billing customers for claims, passthroughs, or misc costs.'}
-          action={
-            canCreate ? (
-              <Button onClick={() => { setEditing(null); setShowForm(true); }}>
-                + New Charge
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : (
-        <ChargesTable
-          charges={charges}
-          busy={transition.isPending || isFetching}
-          canDo={canDo}
-          onEdit={(c) => { setEditing(c); setShowForm(true); }}
-          onSend={send}
-          onMarkPaid={markPaid}
-          onWaive={(c) => setReasonTarget({ charge: c, action: 'WAIVE' })}
-          onDispute={(c) => setReasonTarget({ charge: c, action: 'DISPUTE' })}
-        />
-      )}
+      <ChargesListSection
+        query={{ isPending, isError, error, refetch }}
+        charges={charges}
+        hasFilters={filters.hasFilters}
+        busy={transition.isPending || isFetching}
+        canDo={canDo}
+        onNew={canCreate ? openNew : undefined}
+        onEdit={(c) => { setEditing(c); setShowForm(true); }}
+        onSend={send}
+        onMarkPaid={markPaid}
+        onWaive={(c) => setReasonTarget({ charge: c, action: 'WAIVE' })}
+        onDispute={(c) => setReasonTarget({ charge: c, action: 'DISPUTE' })}
+      />
 
       {canCreate && (
-        <FAB label="New Charge" onClick={() => { setEditing(null); setShowForm(true); }} />
+        <FAB label="New Charge" onClick={openNew} />
       )}
 
       <ChargeFormModal
@@ -315,16 +214,8 @@ export default function CustomerChargesPage() {
         onClose={() => { setShowForm(false); setEditing(null); }}
       />
 
-      <ReasonDialog
-        open={reasonTarget !== null}
-        title={reasonTarget?.action === 'WAIVE' ? 'Waive charge' : 'Dispute charge'}
-        description={
-          reasonTarget?.action === 'WAIVE'
-            ? 'Provide a reason for waiving this charge. This is a terminal status.'
-            : 'Provide a reason for disputing this charge.'
-        }
-        submitLabel={reasonTarget?.action === 'WAIVE' ? 'Waive' : 'Dispute'}
-        destructive={reasonTarget?.action === 'WAIVE'}
+      <ChargeReasonDialog
+        target={reasonTarget}
         pending={transition.isPending}
         onClose={() => setReasonTarget(null)}
         onSubmit={submitReason}

@@ -18,7 +18,7 @@ import { YesNoRadioRow } from '@/components/mobile/breakdown/FormControls';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
-import { mobileApi, MobileApiError } from '@/lib/mobile/client';
+import { mobileApi } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import RecoveryCreatedPanel from './_components/RecoveryCreatedPanel';
 import CustomerSection from './_components/CustomerSection';
@@ -29,6 +29,12 @@ import VehicleSection from './_components/VehicleSection';
 import { todaySg } from '@/lib/sgTime';
 import { overtimePairIncomplete } from '@/lib/overtime';
 import { deriveTripAllowance } from '@/app/m/(app)/assignments/detailing/[id]/_components/tripAllowance';
+import {
+  canSubmitRecovery,
+  cleanScopePairs,
+  replacementToYesNo,
+  splitRecoveryError,
+} from './_components/submitHelpers';
 import {
   EMPTY_FORM,
   type ClaimState,
@@ -285,21 +291,17 @@ export default function NewRecoveryPage() {
     },
   });
 
-  const cleanPairs = pairs.flatMap((p) => {
-    const workshop = p.workshop.trim();
-    const scope = p.scope.trim();
-    return workshop || scope ? [{ workshop, scope }] : [];
-  });
-  const joinedScope = cleanPairs.flatMap((p) => (p.scope ? [p.scope] : [])).join(' · ');
+  const { cleanPairs, joinedScope } = cleanScopePairs(pairs);
   const otIncomplete = overtimePairIncomplete(claim.overtimeStart, claim.overtimeEnd);
 
-  const canSubmit =
-    Boolean(form.vehicleNumber.trim()) &&
-    Boolean(joinedScope) &&
-    replacement !== null &&
-    !otIncomplete &&
-    online &&
-    !isPending;
+  const canSubmit = canSubmitRecovery({
+    vehicleNumber: form.vehicleNumber,
+    joinedScope,
+    replacement,
+    otIncomplete,
+    online,
+    isPending,
+  });
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -334,11 +336,7 @@ export default function NewRecoveryPage() {
 
   // A rejected plate belongs beside the plate field; everything else (duplicate
   // job, auth, server) surfaces next to the submit button.
-  const apiError = error instanceof MobileApiError ? error : null;
-  const vehicleError = apiError?.status === 404 ? apiError.message : '';
-  const submitError = error && apiError?.status !== 404
-    ? (apiError?.message ?? 'Could not create the job. Please try again.')
-    : '';
+  const { vehicleError, submitError } = splitRecoveryError(error);
 
   const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
 
@@ -399,7 +397,7 @@ export default function NewRecoveryPage() {
           <SectionHeader title="Replacement" />
           <YesNoRadioRow
             label="Replacement vehicle needed?"
-            value={replacement === null ? null : replacement === 'NEEDED'}
+            value={replacementToYesNo(replacement)}
             onChange={(v) => setReplacement(v ? 'NEEDED' : 'NONE')}
             required
           />

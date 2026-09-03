@@ -1,30 +1,35 @@
 'use client';
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-import EmptyState from '@/components/ui/EmptyState';
-import TablePager from '@/components/ui/TablePager';
 import SettingsSection from '@/components/settings/SettingsSection';
 
-import { humanizeRole, type UserRow, type MeResponse } from '../_lib/types';
-import { useSettingsUsers } from '../_lib/useSettingsUsers';
-import { displayName, userRoles } from './userDisplay.helpers';
-import { ErrorBanner, TableRowSkeleton, MobileCardSkeleton } from './skeletons';
-import DeactivateUserDialog from './DeactivateUserDialog';
-import ResetPasswordDialog from './ResetPasswordDialog';
-import EditUserDialog, { type EditUserPayload } from './EditUserDialog';
+import type { UserRow } from '../_lib/types';
+import { ErrorBanner } from './skeletons';
 import AddUserForm from './AddUserForm';
-import UsersList from './UsersList';
-import MobileUserSheet from './MobileUserSheet';
+import UsersListBody from './UsersListBody';
+import UsersDialogs from './UsersDialogs';
+import { useUsersMutations } from './useUsersMutations';
+import { useUsersDirectory, type UsersDirectory } from './useUsersDirectory';
+
+const BASE_DESCRIPTION = 'Manage teammates who can sign in to the Command Center.';
+
+/** Header copy — plain description while loading/errored, with a live count otherwise. */
+function usersDescription(
+  { showSkeleton, errorMsg, users, filteredUsers }: UsersDirectory,
+  search: string,
+): string {
+  if (showSkeleton) return BASE_DESCRIPTION;
+  if (errorMsg) return BASE_DESCRIPTION;
+  return `Manage teammates who can sign in to the Command Center · ${
+    search.trim() ? `${filteredUsers.length} of ${users.length}` : users.length
+  } ${users.length === 1 ? 'user' : 'users'}`;
+}
 
 /** Users list with create/edit/deactivate/reset-password flows. */
 // react-doctor-disable-next-line react-doctor/prefer-useReducer -- mixed list/modal/form state; each modal flow is independent
-const PAGE_SIZE = 10;
-
 export default function UsersSection() {
-  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [showAddUser, setShowAddUser] = useState(false);
@@ -36,71 +41,11 @@ export default function UsersSection() {
   // Mobile action sheet
   const [mobileTarget, setMobileTarget] = useState<UserRow | null>(null);
 
-  const { data: meData } = useQuery<MeResponse>({
-    queryKey: ['auth-me'],
-    queryFn: async () => {
-      const res = await fetch('/api/auth/me');
-      if (!res.ok) throw new Error('Not authenticated');
-      return res.json();
-    },
-    staleTime: 5 * 60 * 1000,
+  const directory = useUsersDirectory(search, page);
+  const { createUser, updateUser, resetPassword } = useUsersMutations({
+    onCreated: () => setShowAddUser(false),
+    onPasswordReset: () => setResetDone(true),
   });
-  const currentUserId = meData?.data?.id;
-
-  const { data, isLoading, isError, error, refetch } = useSettingsUsers();
-
-  const createUser = useMutation({
-    mutationFn: async (payload: Record<string, unknown>) => {
-      const res = await fetch('/api/settings/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
-      return res.json();
-    },
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['settings-users'] }); setShowAddUser(false); },
-  });
-
-  const updateUser = useMutation({
-    mutationFn: async ({ id, payload }: { id: number; payload: Record<string, unknown> }) => {
-      const res = await fetch(`/api/settings/users/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
-      return res.json();
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['settings-users'] }),
-  });
-
-  const resetPassword = useMutation({
-    mutationFn: async ({ id, password, requireChange }: { id: number; password: string; requireChange: boolean }) => {
-      const res = await fetch(`/api/settings/users/${id}/reset-password`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password, requireChange }),
-      });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
-      return res.json();
-    },
-    onSuccess: () => { setResetDone(true); queryClient.invalidateQueries({ queryKey: ['settings-users'] }); },
-  });
-
-  const users = useMemo(() => data?.data ?? [], [data]);
-  const errorMsg = isError
-    ? (error instanceof Error ? error.message : 'Failed to load users')
-    : data?.error ?? null;
-
-  const filteredUsers = useMemo(() => {
-    const needle = search.trim().toUpperCase();
-    if (!needle) return users;
-    return users.filter((u) => {
-      const roleLabels = userRoles(u).map(humanizeRole).join(' ');
-      return `${displayName(u)} ${u.email} ${roleLabels}`.toUpperCase().includes(needle);
-    });
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); memo recomputes when users/search change
-  }, [users, search]);
-
-  const pageCount = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
-  const clampedPage = Math.min(page, pageCount);
-  const pagedUsers = useMemo(
-    () => filteredUsers.slice((clampedPage - 1) * PAGE_SIZE, clampedPage * PAGE_SIZE),
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified)
-    [filteredUsers, clampedPage],
-  );
 
   const openEdit = (u: UserRow) => { updateUser.reset(); setEditTarget(u); };
   const openReset = (u: UserRow) => { setResetDone(false); resetPassword.reset(); setResetTarget(u); };
@@ -109,15 +54,7 @@ export default function UsersSection() {
     <SettingsSection
       eyebrow="Team"
       title="Users"
-      description={
-        isLoading && !data
-          ? 'Manage teammates who can sign in to the Command Center.'
-          : errorMsg
-          ? 'Manage teammates who can sign in to the Command Center.'
-          : `Manage teammates who can sign in to the Command Center · ${
-              search.trim() ? `${filteredUsers.length} of ${users.length}` : users.length
-            } ${users.length === 1 ? 'user' : 'users'}`
-      }
+      description={usersDescription(directory, search)}
       actions={<Button onClick={() => setShowAddUser(true)} variant="primary">+ Add User</Button>}
       toolbar={
         <div className="w-full sm:max-w-xs">
@@ -131,7 +68,9 @@ export default function UsersSection() {
         </div>
       }
     >
-      {errorMsg && !isLoading && <ErrorBanner message={errorMsg} onRetry={() => refetch()} />}
+      {directory.errorMsg && !directory.isLoading && (
+        <ErrorBanner message={directory.errorMsg} onRetry={() => directory.refetch()} />
+      )}
 
       {showAddUser && (
         <AddUserForm
@@ -142,97 +81,33 @@ export default function UsersSection() {
         />
       )}
 
-      {errorMsg ? null : isLoading && !data ? (
-        <div className="card overflow-hidden p-0">
-          <div className="hidden md:block" aria-busy="true" aria-label="Loading users">
-            {Array.from({ length: 6 }).map((_, i) => <TableRowSkeleton key={i} cols={6} />)}
-          </div>
-          <div className="md:hidden" aria-busy="true" aria-label="Loading users">
-            {Array.from({ length: 5 }).map((_, i) => <MobileCardSkeleton key={i} />)}
-          </div>
-        </div>
-      ) : users.length === 0 ? (
-        <EmptyState
-          title="No users yet"
-          description="Add your first teammate to get started."
-          action={<Button onClick={() => setShowAddUser(true)}>+ Add User</Button>}
-        />
-      ) : filteredUsers.length === 0 ? (
-        <EmptyState
-          title={`No matches for “${search.trim()}”`}
-          description="Try a different name, email, or role."
-        />
-      ) : (
-        <>
-          <UsersList
-            users={pagedUsers}
-            currentUserId={currentUserId}
-            onEdit={openEdit}
-            onResetPassword={openReset}
-            onChangeStatus={setStatusTarget}
-            onMobileSelect={setMobileTarget}
-          />
-          <TablePager
-            page={clampedPage}
-            pageCount={pageCount}
-            onPage={setPage}
-            total={filteredUsers.length}
-            pageSize={PAGE_SIZE}
-            label={filteredUsers.length === 1 ? 'user' : 'users'}
-          />
-        </>
-      )}
-
-      <MobileUserSheet
-        target={mobileTarget}
-        onClose={() => setMobileTarget(null)}
-        currentUserId={currentUserId}
-        onEdit={(u) => { setMobileTarget(null); openEdit(u); }}
-        onResetPassword={(u) => { setMobileTarget(null); openReset(u); }}
-        onChangeStatus={(u) => { setStatusTarget(u); setMobileTarget(null); }}
+      <UsersListBody
+        directory={directory}
+        search={search}
+        onPage={setPage}
+        onAddUser={() => setShowAddUser(true)}
+        onEdit={openEdit}
+        onResetPassword={openReset}
+        onChangeStatus={setStatusTarget}
+        onMobileSelect={setMobileTarget}
       />
 
-      <EditUserDialog
-        key={editTarget?.id ?? 'edit-user-none'}
-        target={editTarget}
-        onClose={() => { setEditTarget(null); updateUser.reset(); }}
-        selfEdit={editTarget != null && currentUserId === editTarget.id}
-        onSubmit={(payload: EditUserPayload) => {
-          if (!editTarget) return;
-          updateUser.mutate(
-            { id: editTarget.id, payload: { ...payload } },
-            { onSuccess: () => setEditTarget(null) },
-          );
-        }}
-        isPending={updateUser.isPending}
-        error={updateUser.isError ? updateUser.error?.message : null}
-      />
-
-      <ResetPasswordDialog
-        key={resetTarget?.id ?? 'reset-pw-none'}
-        target={resetTarget}
-        onClose={() => { setResetTarget(null); resetPassword.reset(); setResetDone(false); }}
-        onSubmit={(password, requireChange) => {
-          if (!resetTarget) return;
-          resetPassword.mutate({ id: resetTarget.id, password, requireChange });
-        }}
-        isPending={resetPassword.isPending}
-        error={resetPassword.isError ? resetPassword.error?.message : null}
-        done={resetDone}
-      />
-
-      <DeactivateUserDialog
-        target={statusTarget}
-        onClose={() => setStatusTarget(null)}
-        onConfirm={(newStatus) => {
-          if (!statusTarget) return;
-          updateUser.mutate(
-            { id: statusTarget.id, payload: { status: newStatus } },
-            { onSuccess: () => setStatusTarget(null) },
-          );
-        }}
-        isPending={updateUser.isPending}
-        error={updateUser.isError ? updateUser.error?.message : null}
+      <UsersDialogs
+        currentUserId={directory.currentUserId}
+        mobileTarget={mobileTarget}
+        setMobileTarget={setMobileTarget}
+        editTarget={editTarget}
+        setEditTarget={setEditTarget}
+        resetTarget={resetTarget}
+        setResetTarget={setResetTarget}
+        resetDone={resetDone}
+        setResetDone={setResetDone}
+        statusTarget={statusTarget}
+        setStatusTarget={setStatusTarget}
+        openEdit={openEdit}
+        openReset={openReset}
+        updateUser={updateUser}
+        resetPassword={resetPassword}
       />
     </SettingsSection>
   );

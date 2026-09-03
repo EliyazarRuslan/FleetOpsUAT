@@ -37,6 +37,134 @@ const sizeClasses: Record<ControlSize, string> = {
 
 const MENU_MAX_HEIGHT = 288;
 
+interface MenuPos {
+  top: number;
+  left: number;
+  width: number;
+  up: boolean;
+}
+
+/** Render-only derived values, kept out of the component so its body stays flat. */
+function deriveSelection(
+  options: SelectOption[],
+  value: string | number | undefined,
+  label: string | undefined,
+  id: string | undefined,
+) {
+  const selectId = id ?? (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
+  const strValue = value === undefined || value === null ? '' : String(value);
+  const selectedIdx = options.findIndex((o) => o.value === strValue);
+  const selectedLabel = selectedIdx >= 0 ? options[selectedIdx].label : '';
+  return { selectId, strValue, selectedIdx, selectedLabel, listboxId: `${selectId ?? 'select'}-listbox` };
+}
+
+function triggerStateClass(open: boolean, error: string | undefined): string {
+  if (open) return 'border-[var(--color-primary)] ring-2 ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]';
+  if (error) return 'border-[color-mix(in_srgb,var(--color-danger)_55%,white)]';
+  return 'border-neutral-200 hover:border-[var(--color-warm-border)]';
+}
+
+function optionStateClass(selected: boolean, active: boolean): string {
+  if (selected) return 'bg-[var(--color-primary-50)] font-semibold text-charcoal';
+  if (active) return 'bg-[var(--color-muted-bg)] text-neutral-800';
+  return 'text-neutral-700';
+}
+
+function SelectLabel({ htmlFor, label, required }: { htmlFor?: string; label: string; required?: boolean }) {
+  return (
+    <label htmlFor={htmlFor} className="label-th">
+      {label}
+      {required && <span className="ml-1 text-[var(--color-danger)]">*</span>}
+    </label>
+  );
+}
+
+interface SelectMenuProps {
+  menuRef: React.RefObject<HTMLUListElement | null>;
+  listboxId: string;
+  ariaLabel?: string;
+  label?: string;
+  pos: MenuPos;
+  /** Portal target — read by the mounted parent so SSR never touches `document`. */
+  container: Element;
+  /** `window.innerHeight` at render time, for the flipped-up placement. */
+  viewportHeight: number;
+  options: SelectOption[];
+  strValue: string;
+  activeIdx: number;
+  onKeyDown: (e: React.KeyboardEvent) => void;
+  onCommit: (idx: number) => void;
+  onHover: (idx: number) => void;
+}
+
+/** The portaled listbox — positioned under (or above) the trigger. */
+function SelectMenu({
+  menuRef,
+  listboxId,
+  ariaLabel,
+  label,
+  pos,
+  container,
+  viewportHeight,
+  options,
+  strValue,
+  activeIdx,
+  onKeyDown,
+  onCommit,
+  onHover,
+}: SelectMenuProps) {
+  return createPortal(
+    // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern; full keyboard support on trigger + options
+    <ul
+      ref={menuRef}
+      id={listboxId}
+      role="listbox"
+      aria-label={ariaLabel ?? label ?? 'Options'}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      style={{
+        position: 'fixed',
+        left: pos.left,
+        width: pos.width,
+        maxHeight: MENU_MAX_HEIGHT,
+        ...(pos.up ? { bottom: viewportHeight - pos.top } : { top: pos.top }),
+      }}
+      className={cn(
+        'z-[80] overflow-y-auto rounded-lg bg-white p-1.5',
+        'shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)]',
+        'ring-1 ring-black/[0.04]',
+      )}
+    >
+      {options.map((opt, i) => {
+        const selected = opt.value === strValue;
+        const active = i === activeIdx;
+        return (
+          // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- option within the APG listbox above
+          <li
+            key={opt.value}
+            role="option"
+            aria-selected={selected}
+            onClick={() => onCommit(i)}
+            onMouseEnter={() => onHover(i)}
+            className={cn(
+              'flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+              optionStateClass(selected, active),
+            )}
+          >
+            <span className="truncate">{opt.label}</span>
+            {selected && (
+              <svg className="size-4 shrink-0 text-[var(--color-primary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            )}
+          </li>
+        );
+      })}
+    </ul>,
+    container,
+  );
+}
+
 /**
  * Custom listbox select (native <select> popups cannot be styled).
  * Keeps the old native API: controlled `value` + `onChange` where callers
@@ -57,14 +185,11 @@ export default function Select({
   onChange,
   'aria-label': ariaLabel,
 }: SelectProps) {
-  const selectId = id ?? (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
-  const strValue = value === undefined || value === null ? '' : String(value);
-  const selectedIdx = options.findIndex((o) => o.value === strValue);
-  const selectedLabel = selectedIdx >= 0 ? options[selectedIdx].label : '';
+  const { selectId, strValue, selectedIdx, selectedLabel, listboxId } = deriveSelection(options, value, label, id);
 
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
-  const [pos, setPos] = useState<{ top: number; left: number; width: number; up: boolean } | null>(null);
+  const [pos, setPos] = useState<MenuPos | null>(null);
   const [mounted, setMounted] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
@@ -162,12 +287,7 @@ export default function Select({
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      {label && (
-        <label htmlFor={selectId} className="label-th">
-          {label}
-          {required && <span className="ml-1 text-[var(--color-danger)]">*</span>}
-        </label>
-      )}
+      {label && <SelectLabel htmlFor={selectId} label={label} required={required} />}
       <button
         ref={triggerRef}
         type="button"
@@ -178,18 +298,14 @@ export default function Select({
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-controls={open ? `${selectId ?? 'select'}-listbox` : undefined}
+        aria-controls={open ? listboxId : undefined}
         aria-label={ariaLabel ?? label}
         className={cn(
           'w-full rounded-lg border bg-white text-left transition-colors',
           'inline-flex items-center justify-between gap-2',
           'focus-visible:outline-none focus-visible:border-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]',
           'disabled:cursor-not-allowed disabled:bg-[var(--color-muted-bg)] disabled:text-neutral-400',
-          open
-            ? 'border-[var(--color-primary)] ring-2 ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]'
-            : error
-              ? 'border-[color-mix(in_srgb,var(--color-danger)_55%,white)]'
-              : 'border-neutral-200 hover:border-[var(--color-warm-border)]',
+          triggerStateClass(open, error),
           sizeClasses[selectSize],
         )}
       >
@@ -204,59 +320,22 @@ export default function Select({
         </svg>
       </button>
 
-      {open && mounted && pos && createPortal(
-        // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- WAI-ARIA APG listbox pattern; full keyboard support on trigger + options
-        <ul
-          ref={menuRef}
-          id={`${selectId ?? 'select'}-listbox`}
-          role="listbox"
-          aria-label={ariaLabel ?? label ?? 'Options'}
-          tabIndex={-1}
+      {open && mounted && pos && (
+        <SelectMenu
+          menuRef={menuRef}
+          listboxId={listboxId}
+          ariaLabel={ariaLabel}
+          label={label}
+          pos={pos}
+          container={document.body}
+          viewportHeight={window.innerHeight}
+          options={options}
+          strValue={strValue}
+          activeIdx={activeIdx}
           onKeyDown={handleKey}
-          style={{
-            position: 'fixed',
-            left: pos.left,
-            width: pos.width,
-            maxHeight: MENU_MAX_HEIGHT,
-            ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }),
-          }}
-          className={cn(
-            'z-[80] overflow-y-auto rounded-lg bg-white p-1.5',
-            'shadow-[0_2px_8px_rgba(28,28,30,0.06),0_16px_40px_rgba(28,28,30,0.14)]',
-            'ring-1 ring-black/[0.04]',
-          )}
-        >
-          {options.map((opt, i) => {
-            const selected = opt.value === strValue;
-            const active = i === activeIdx;
-            return (
-              // react-doctor-disable-next-line react-doctor/no-noninteractive-element-to-interactive-role -- option within the APG listbox above
-              <li
-                key={opt.value}
-                role="option"
-                aria-selected={selected}
-                onClick={() => commit(i)}
-                onMouseEnter={() => setActiveIdx(i)}
-                className={cn(
-                  'flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm transition-colors',
-                  selected
-                    ? 'bg-[var(--color-primary-50)] font-semibold text-charcoal'
-                    : active
-                      ? 'bg-[var(--color-muted-bg)] text-neutral-800'
-                      : 'text-neutral-700',
-                )}
-              >
-                <span className="truncate">{opt.label}</span>
-                {selected && (
-                  <svg className="size-4 shrink-0 text-[var(--color-primary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
-                )}
-              </li>
-            );
-          })}
-        </ul>,
-        document.body,
+          onCommit={commit}
+          onHover={setActiveIdx}
+        />
       )}
       {error && <p className="text-xs text-[var(--color-danger)]">{error}</p>}
     </div>

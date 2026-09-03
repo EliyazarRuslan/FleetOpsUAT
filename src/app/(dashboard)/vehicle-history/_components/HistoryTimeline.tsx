@@ -85,35 +85,9 @@ export default function HistoryTimeline({
 
       {loading && <TimelineSkeleton />}
 
-      {!loading && error && (
-        <EmptyState
-          bare
-          tone="error"
-          title="Couldn't load this history"
-          description={error.message}
-          action={
-            <button
-              type="button"
-              onClick={onRetry}
-              className="interactive h-9 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-charcoal hover:bg-[var(--color-primary-dark)]"
-            >
-              Try again
-            </button>
-          }
-        />
-      )}
+      {!loading && error && <TimelineError error={error} onRetry={onRetry} />}
 
-      {!loading && !error && events.length === 0 && (
-        <EmptyState
-          bare
-          title={filtered ? 'Nothing matches these filters' : 'Nothing recorded yet'}
-          description={
-            filtered
-              ? 'Widen the range or switch a type chip back on.'
-              : 'No job, breakdown, workshop, rental or inspection activity has been logged against this vehicle.'
-          }
-        />
-      )}
+      {!loading && !error && events.length === 0 && <TimelineEmpty filtered={filtered} />}
 
       {!loading && !error && events.length > 0 && (
         <div className="mt-5 space-y-6">
@@ -128,25 +102,18 @@ export default function HistoryTimeline({
             </div>
           ))}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-warm-border)] pt-3">
-            <p className="text-xs text-neutral-500">
-              {start + 1}–{start + visible.length} of {events.length}
-              {hasMore ? '+' : ''} · newest first
-            </p>
-            <div className="flex items-center gap-1.5">
-              <PagerButton label="Newer" disabled={current === 0} onClick={() => setPage(current - 1)} />
-              <span className="px-1 text-xs font-semibold tabular-nums text-neutral-500">
-                Page {current + 1}
-                {hasMore ? '' : ` / ${loadedPages}`}
-              </span>
-              <PagerButton
-                label={loadingMore ? 'Loading' : 'Older'}
-                disabled={!canGoOlder || loadingMore}
-                loading={loadingMore}
-                onClick={goOlder}
-              />
-            </div>
-          </div>
+          <TimelinePager
+            start={start}
+            visibleCount={visible.length}
+            total={events.length}
+            hasMore={hasMore}
+            current={current}
+            loadedPages={loadedPages}
+            loadingMore={loadingMore}
+            canGoOlder={canGoOlder}
+            onNewer={() => setPage(current - 1)}
+            onOlder={goOlder}
+          />
 
           {!canGoOlder && (
             <p className="text-center text-2xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-400">
@@ -156,6 +123,88 @@ export default function HistoryTimeline({
         </div>
       )}
     </section>
+  );
+}
+
+function TimelineError({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  return (
+    <EmptyState
+      bare
+      tone="error"
+      title="Couldn't load this history"
+      description={error.message}
+      action={
+        <button
+          type="button"
+          onClick={onRetry}
+          className="interactive h-9 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-charcoal hover:bg-[var(--color-primary-dark)]"
+        >
+          Try again
+        </button>
+      }
+    />
+  );
+}
+
+function TimelineEmpty({ filtered }: { filtered: boolean }) {
+  return (
+    <EmptyState
+      bare
+      title={filtered ? 'Nothing matches these filters' : 'Nothing recorded yet'}
+      description={
+        filtered
+          ? 'Widen the range or switch a type chip back on.'
+          : 'No job, breakdown, workshop, rental or inspection activity has been logged against this vehicle.'
+      }
+    />
+  );
+}
+
+interface TimelinePagerProps {
+  start: number;
+  visibleCount: number;
+  total: number;
+  hasMore: boolean;
+  current: number;
+  loadedPages: number;
+  loadingMore: boolean;
+  canGoOlder: boolean;
+  onNewer: () => void;
+  onOlder: () => void;
+}
+
+function TimelinePager({
+  start,
+  visibleCount,
+  total,
+  hasMore,
+  current,
+  loadedPages,
+  loadingMore,
+  canGoOlder,
+  onNewer,
+  onOlder,
+}: TimelinePagerProps) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-warm-border)] pt-3">
+      <p className="text-xs text-neutral-500">
+        {start + 1}–{start + visibleCount} of {total}
+        {hasMore ? '+' : ''} · newest first
+      </p>
+      <div className="flex items-center gap-1.5">
+        <PagerButton label="Newer" disabled={current === 0} onClick={onNewer} />
+        <span className="px-1 text-xs font-semibold tabular-nums text-neutral-500">
+          Page {current + 1}
+          {hasMore ? '' : ` / ${loadedPages}`}
+        </span>
+        <PagerButton
+          label={loadingMore ? 'Loading' : 'Older'}
+          disabled={!canGoOlder || loadingMore}
+          loading={loadingMore}
+          onClick={onOlder}
+        />
+      </div>
+    </div>
   );
 }
 

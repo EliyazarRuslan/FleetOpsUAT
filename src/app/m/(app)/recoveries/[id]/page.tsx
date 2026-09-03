@@ -28,6 +28,20 @@ type RecoveryDetail = RecoveryDetailDto & {
   sourceJobId?: string | null;
 };
 
+/** Header title + the labels the bottom sheets show while data is still loading. */
+function sheetLabels(data: RecoveryDetail | undefined) {
+  return {
+    title: data?.vehiclePlate ?? data?.vehicleNumber ?? 'Recovery',
+    vehicleLabel: data?.vehiclePlate ?? data?.vehicleNumber ?? '',
+    customerLabel: data?.customerName ?? '',
+    assigneeName: data?.assignedToName,
+  };
+}
+
+function loadErrorDescription(error: unknown): string {
+  return error instanceof Error ? error.message : 'Recovery not found';
+}
+
 /**
  * Recovery Detail screen — mobile-web console.
  *
@@ -106,10 +120,12 @@ export default function RecoveryDetailPage() {
       toast.error(err instanceof Error ? err.message : 'Could not update status'),
   });
 
+  const labels = sheetLabels(data);
+
   return (
     <div className="flex flex-1 flex-col">
       <MobileHeader
-        title={data?.vehiclePlate ?? data?.vehicleNumber ?? 'Recovery'}
+        title={labels.title}
         leading={<MobileBackButton onClick={handleBack} />}
         actions={
           <MobileHeaderAction
@@ -133,9 +149,7 @@ export default function RecoveryDetailPage() {
             <EmptyState
               tone="error"
               title="Could not load recovery"
-              description={
-                error instanceof Error ? error.message : 'Recovery not found'
-              }
+              description={loadErrorDescription(error)}
               action={
                 <Button variant="command" size="sm" onClick={() => void refetch()}>
                   Try again
@@ -144,32 +158,17 @@ export default function RecoveryDetailPage() {
             />
           </div>
         ) : (
-          <div className="flex flex-col gap-0 pb-8">
-            <HeaderCard detail={data} />
-            <LifecycleBar
-              detail={data}
-              accepting={acceptMutation.isPending}
-              updating={statusMutation.isPending}
-              onAccept={() => acceptMutation.mutate()}
-              onStatus={(s) => statusMutation.mutate(s)}
-            />
-            <CustomerCard detail={data} />
-            <IncidentCard detail={data} />
-            <AssignmentCard detail={data} />
-            <TowCard detail={data} />
-            <VouchersBadge count={data.vouchersIssued} />
-            <PhotosRow photos={data.photos} />
-            <ActionsRow
-              onDispatchTow={() => setShowDispatchSheet(true)}
-              onIssueVoucher={() => setShowVoucherSheet(true)}
-              onAssignSrt={() => setShowAssignSheet(true)}
-              onOpenForm={
-                data.sourceJobId
-                  ? () => router.push(`/m/recoveries/job/${data.sourceJobId}`)
-                  : undefined
-              }
-            />
-          </div>
+          <DetailStack
+            detail={data}
+            accepting={acceptMutation.isPending}
+            updating={statusMutation.isPending}
+            onAccept={() => acceptMutation.mutate()}
+            onStatus={(s) => statusMutation.mutate(s)}
+            onDispatchTow={() => setShowDispatchSheet(true)}
+            onIssueVoucher={() => setShowVoucherSheet(true)}
+            onAssignSrt={() => setShowAssignSheet(true)}
+            onOpenForm={(sourceJobId) => router.push(`/m/recoveries/job/${sourceJobId}`)}
+          />
         )}
       </div>
 
@@ -178,25 +177,74 @@ export default function RecoveryDetailPage() {
         isOpen={showDispatchSheet}
         onClose={() => setShowDispatchSheet(false)}
         recoveryId={id}
-        vehicleLabel={data?.vehiclePlate ?? data?.vehicleNumber ?? ''}
-        customerLabel={data?.customerName ?? ''}
+        vehicleLabel={labels.vehicleLabel}
+        customerLabel={labels.customerLabel}
         onSuccess={handleSheetSuccess}
       />
       <IssueVoucherSheet
         isOpen={showVoucherSheet}
         onClose={() => setShowVoucherSheet(false)}
         recoveryId={id}
-        vehicleLabel={data?.vehiclePlate ?? data?.vehicleNumber ?? ''}
-        customerLabel={data?.customerName ?? ''}
+        vehicleLabel={labels.vehicleLabel}
+        customerLabel={labels.customerLabel}
         onSuccess={handleSheetSuccess}
       />
       <AssignSrtSheet
         isOpen={showAssignSheet}
         onClose={() => setShowAssignSheet(false)}
         recoveryId={id}
-        vehicleLabel={data?.vehiclePlate ?? data?.vehicleNumber ?? ''}
-        currentAssigneeName={data?.assignedToName}
+        vehicleLabel={labels.vehicleLabel}
+        currentAssigneeName={labels.assigneeName}
         onSuccess={handleSheetSuccess}
+      />
+    </div>
+  );
+}
+
+/** The loaded recovery: header, lifecycle strip, section cards, and actions. */
+function DetailStack({
+  detail,
+  accepting,
+  updating,
+  onAccept,
+  onStatus,
+  onDispatchTow,
+  onIssueVoucher,
+  onAssignSrt,
+  onOpenForm,
+}: {
+  detail: RecoveryDetail;
+  accepting: boolean;
+  updating: boolean;
+  onAccept: () => void;
+  onStatus: (s: 'ONSITE' | 'RECOVERED') => void;
+  onDispatchTow: () => void;
+  onIssueVoucher: () => void;
+  onAssignSrt: () => void;
+  onOpenForm: (sourceJobId: string) => void;
+}) {
+  const sourceJobId = detail.sourceJobId;
+  return (
+    <div className="flex flex-col gap-0 pb-8">
+      <HeaderCard detail={detail} />
+      <LifecycleBar
+        detail={detail}
+        accepting={accepting}
+        updating={updating}
+        onAccept={onAccept}
+        onStatus={onStatus}
+      />
+      <CustomerCard detail={detail} />
+      <IncidentCard detail={detail} />
+      <AssignmentCard detail={detail} />
+      <TowCard detail={detail} />
+      <VouchersBadge count={detail.vouchersIssued} />
+      <PhotosRow photos={detail.photos} />
+      <ActionsRow
+        onDispatchTow={onDispatchTow}
+        onIssueVoucher={onIssueVoucher}
+        onAssignSrt={onAssignSrt}
+        onOpenForm={sourceJobId ? () => onOpenForm(sourceJobId) : undefined}
       />
     </div>
   );

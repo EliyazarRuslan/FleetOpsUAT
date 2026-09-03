@@ -46,8 +46,12 @@ export default function IncentiveTypeCategoryEditor({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ category, types: rows.filter((r) => r.label.trim() !== '') }),
       });
-      const body = (await res.json().catch(() => ({}))) as ApiResponse<IncentiveTypeRow[]>;
-      if (!res.ok || !body.success) throw new Error(body.error ?? 'Save failed');
+      if (!res.ok) {
+        const failed = (await res.json().catch(() => ({}))) as ApiResponse<IncentiveTypeRow[]>;
+        throw new Error(failed.error ?? 'Save failed');
+      }
+      const body = (await res.json()) as ApiResponse<IncentiveTypeRow[]>;
+      if (!body.success) throw new Error(body.error ?? 'Save failed');
     },
     onSuccess: () => {
       toast.success(`${title} incentive types saved`);

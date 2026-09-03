@@ -11,7 +11,7 @@ export function readVideoDuration(file: Blob): Promise<number | null> {
   if (typeof document === 'undefined') return Promise.resolve(null);
   return new Promise((resolve) => {
     const video = document.createElement('video');
-    const url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(file); // react-doctor-disable-line react-doctor/no-create-object-url-without-revoke -- revoked in finish() on every exit path (metadata, error, timeout)
     let settled = false;
     const finish = (value: number | null) => {
       if (settled) return;

@@ -3,15 +3,14 @@
 import { Suspense, useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
-import EmptyState from '@/components/ui/EmptyState';
 import SettingsSection from '@/components/settings/SettingsSection';
-import { ErrorBanner, MobileCardSkeleton, TableRowSkeleton } from './skeletons';
+import { ErrorBanner } from './skeletons';
 import AuditFilterBar, {
   type AuditFilterState,
   type AuditModuleCount,
 } from './audit/AuditFilterBar';
-import AuditEventRow from './audit/AuditEventRow';
-import { dayKey, formatDayHeading } from './audit/auditLabels';
+import AuditLogList, { ListSkeleton } from './audit/AuditLogList';
+import AuditPager from './audit/AuditPager';
 import { groupAuditEvents, type AuditRow } from './audit/groupEvents';
 
 const PAGE_SIZE = 50;
@@ -134,59 +133,20 @@ function AuditLogBody() {
     >
       {errorMsg && <ErrorBanner message={errorMsg} onRetry={() => refetch()} />}
 
-      {errorMsg ? null : showSkeleton ? (
-        <ListSkeleton />
-      ) : events.length === 0 ? (
-        <EmptyState
-          title={hasFilters ? 'No activity matches these filters' : 'No activity recorded yet'}
-          description={
-            hasFilters
-              ? 'Widen the date range or clear a filter to see more.'
-              : 'Changes will appear here as users edit data.'
-          }
-        />
-      ) : (
-        <div className="card overflow-hidden p-0">
-          {events.map((event, i) => {
-            const previous = events[i - 1];
-            const newDay = !previous || dayKey(previous.at) !== dayKey(event.at);
-            return (
-              <div key={event.key}>
-                {newDay && (
-                  /* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- relative day heading from a server ISO string; element suppresses hydration warning */
-                  <h3
-                    suppressHydrationWarning
-                    className="label-th border-b border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] px-4 py-2 sm:px-5"
-                  >
-                    {formatDayHeading(event.at)}
-                  </h3>
-                )}
-                <AuditEventRow event={event} />
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <AuditLogList
+        errorMsg={errorMsg}
+        showSkeleton={showSkeleton}
+        events={events}
+        hasFilters={hasFilters}
+      />
 
-      {meta.totalPages > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-neutral-500">
-            {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, meta.total)} of {meta.total.toLocaleString()}
-          </p>
-          <div className="flex items-center gap-2">
-            <PageButton onClick={() => commit({ page: page - 1 })} disabled={page === 1}>
-              Prev
-            </PageButton>
-            <span className="text-xs text-neutral-500">{page}/{meta.totalPages}</span>
-            <PageButton
-              onClick={() => commit({ page: page + 1 })}
-              disabled={page >= meta.totalPages}
-            >
-              Next
-            </PageButton>
-          </div>
-        </div>
-      )}
+      <AuditPager
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={meta.total}
+        totalPages={meta.totalPages}
+        onPage={(next) => commit({ page: next })}
+      />
     </AuditLogShell>
   );
 }
@@ -214,43 +174,5 @@ function AuditLogShell({
       {filterBar}
       {children}
     </SettingsSection>
-  );
-}
-
-function PageButton({
-  onClick,
-  disabled,
-  children,
-}: {
-  onClick: () => void;
-  disabled: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="interactive rounded-lg border border-[var(--color-warm-border)] bg-white px-3 py-1 text-xs text-charcoal hover:bg-[var(--color-muted-bg)] disabled:opacity-40"
-    >
-      {children}
-    </button>
-  );
-}
-
-function ListSkeleton() {
-  return (
-    <div className="card overflow-hidden p-0">
-      <div className="hidden md:block" aria-busy="true" aria-label="Loading activity">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <TableRowSkeleton key={i} cols={5} />
-        ))}
-      </div>
-      <div className="md:hidden" aria-busy="true" aria-label="Loading activity">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <MobileCardSkeleton key={i} />
-        ))}
-      </div>
-    </div>
   );
 }

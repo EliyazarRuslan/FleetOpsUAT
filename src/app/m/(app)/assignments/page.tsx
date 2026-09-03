@@ -1,39 +1,17 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
-import AssignmentCard from '@/components/mobile/AssignmentCard';
 import CompletedFilterBar from '@/components/mobile/CompletedFilterBar';
 import MyStatsBar from '@/components/mobile/MyStatsBar';
 import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import RefreshIcon from '@/components/mobile/RefreshIcon';
-import Spinner from '@/components/ui/spinner';
-import EmptyState from '@/components/ui/EmptyState';
-import Button from '@/components/ui/Button';
-import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
-import {
-  EMPTY_COMPLETED_FILTER,
-  dayLabel,
-  filterCompleted,
-  groupByDay,
-  hasActiveFilter,
-  type CompletedFilter,
-} from '@/lib/mobile/completedFilter';
-import { showsOnAssignmentsTab } from '@/lib/mobile/assignmentVisibility';
-import { cn } from '@/lib/utils';
-import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
-
-// ── Tabs ──────────────────────────────────────────────────────────────────────
-
-type AssignmentTab = 'active' | 'completed';
-
-const TABS: { value: AssignmentTab; label: string }[] = [
-  { value: 'active', label: 'Active' },
-  { value: 'completed', label: 'Completed' },
-];
+import { EMPTY_COMPLETED_FILTER, type CompletedFilter } from '@/lib/mobile/completedFilter';
+import { useAssignmentsList, type AssignmentTab } from './useAssignmentsList';
+import AssignmentTabs from './_components/AssignmentTabs';
+import AssignmentsBody from './_components/AssignmentsBody';
 
 /**
  * Assignments list screen — mobile-web console.
@@ -56,50 +34,37 @@ export default function AssignmentsPage() {
   const [filter, setFilter] = useState<CompletedFilter>(EMPTY_COMPLETED_FILTER);
 
   const {
-    data: assignments,
+    assignments,
     isLoading,
     isFetching,
     isError,
-    error,
+    errorMessage,
     refetch,
-  } = useQuery<AssignmentCardType[], Error>({
-    queryKey: tab === 'active' ? ['mobile-assignments'] : ['mobile-assignments', 'completed'],
-    queryFn: ({ signal }) =>
-      mobileApi.get<AssignmentCardType[]>(
-        tab === 'active'
-          ? '/api/mobile/assignments'
-          : '/api/mobile/assignments?completed=1',
-        signal,
-      ),
-    staleTime: 30_000,
-    retry: (count, err) => {
-      // Don't retry 401 — the session is gone; redirect to login instead.
-      if (err instanceof MobileApiError && err.status === 401) return false;
-      return count < 2;
-    },
-  });
+    unauthorized,
+    completedGroups,
+    shownCount,
+    filtersActive,
+  } = useAssignmentsList(tab, filter);
 
   const handleRefresh = useCallback(() => { void refetch(); }, [refetch]);
-
-  // Completed tab: apply filters, then bucket into per-day groups with a
-  // sticky date header — the flat 20-card list was unscannable.
-  const completedGroups = useMemo(() => {
-    if (tab !== 'completed' || !assignments) return [];
-    return groupByDay(filterCompleted(assignments, filter));
-  }, [tab, assignments, filter]);
-  const shownCount = completedGroups.reduce((n, g) => n + g.cards.length, 0);
-  const filtersActive = hasActiveFilter(filter);
 
   const handleLogout = useCallback(() => {
     logout();
     router.replace('/m/login');
   }, [logout, router]);
 
+  const clearFilters = useCallback(() => setFilter(EMPTY_COMPLETED_FILTER), []);
+
   // 401 → bounce to login
-  if (isError && error instanceof MobileApiError && error.status === 401) {
+  if (unauthorized) {
     handleLogout();
     return null;
   }
+
+  // Revalidation stripe + spinning refresh icon (not on the very first load).
+  const revalidating = isFetching && !isLoading;
+  const total = assignments?.length ?? 0;
+  const showFilters = tab === 'completed' && !isLoading && !isError && total > 0;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -113,7 +78,7 @@ export default function AssignmentsPage() {
               disabled={isFetching}
               label="Refresh assignments"
             >
-              <RefreshIcon spinning={isFetching && !isLoading} />
+              <RefreshIcon spinning={revalidating} />
             </MobileHeaderAction>
             <MobileHeaderAction onClick={handleLogout} label="Sign out">
               <LogoutIcon />
@@ -123,7 +88,7 @@ export default function AssignmentsPage() {
       />
 
       {/* Revalidation stripe (not shown on the very first load) */}
-      {isFetching && !isLoading && (
+      {revalidating && (
         <div
           aria-hidden
           className="h-0.5 w-full overflow-hidden bg-[var(--color-warm-border)]"
@@ -136,131 +101,32 @@ export default function AssignmentsPage() {
       <MyStatsBar />
 
       {/* ── Active / Completed tabs (segmented control) ───────────────── */}
-      <div className="px-4 pt-3">
-        <div
-          role="tablist"
-          aria-label="Assignment status"
-          className="flex rounded-lg border border-[var(--color-warm-border)] bg-[var(--color-muted-bg)] p-1"
-        >
-          {TABS.map(({ value, label }) => {
-            const active = tab === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTab(value)}
-                className={cn(
-                  'min-h-[44px] flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1',
-                  active
-                    ? 'bg-[var(--color-primary-50)] text-[var(--color-primary-dark)] shadow-sm'
-                    : 'text-neutral-500 hover:text-[var(--color-primary-dark)]',
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <AssignmentTabs tab={tab} onChange={setTab} />
 
       {/* ── Completed filters — search + calendar day/month ───────────── */}
-      {tab === 'completed' && !isLoading && !isError && (assignments?.length ?? 0) > 0 && (
+      {showFilters && (
         <CompletedFilterBar
           filter={filter}
           onChange={setFilter}
           shown={shownCount}
-          total={assignments?.length ?? 0}
+          total={total}
         />
       )}
 
       {/* ── Body ─────────────────────────────────────────────────────── */}
       <div className="flex flex-1 flex-col overflow-y-auto">
-        {isLoading ? (
-          <div className="flex flex-1 items-center justify-center py-20">
-            <Spinner size="lg" />
-          </div>
-        ) : isError ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 py-12 text-center">
-            <EmptyState
-              tone="error"
-              title="Could not load assignments"
-              description={error.message}
-              action={
-                <Button variant="command" size="sm" onClick={handleRefresh}>
-                  Try again
-                </Button>
-              }
-            />
-          </div>
-        ) : !assignments || assignments.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-            <EmptyState
-              title={tab === 'completed' ? 'No completed jobs' : 'No assignments'}
-              description={
-                tab === 'completed'
-                  ? 'You have no completed jobs yet. Tap refresh to check again.'
-                  : 'You have no assignments right now. Tap refresh to check again.'
-              }
-              action={
-                <Button variant="command" size="sm" onClick={handleRefresh}>
-                  Refresh
-                </Button>
-              }
-            />
-          </div>
-        ) : tab === 'completed' ? (
-          shownCount === 0 && filtersActive ? (
-            <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-              <EmptyState
-                title="No jobs match"
-                description="No completed jobs match your search or date filter."
-                action={
-                  <Button variant="command" size="sm" onClick={() => setFilter(EMPTY_COMPLETED_FILTER)}>
-                    Clear filters
-                  </Button>
-                }
-              />
-            </div>
-          ) : (
-            <div className="flex flex-col gap-4 px-4 py-3">
-              {completedGroups.map((g) => (
-                <section key={g.day || 'undated'} aria-label={dayLabel(g.day)}>
-                  <div className="mb-2 flex items-baseline justify-between">
-                    <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-neutral-500">
-                      {dayLabel(g.day)}
-                    </h2>
-                    <span className="rounded-full bg-[var(--color-warm-border)]/60 px-2 py-0.5 text-2xs font-semibold tabular-nums text-neutral-600">
-                      {g.cards.length}
-                    </span>
-                  </div>
-                  <ul className="flex flex-col gap-3">
-                    {g.cards.map((a) => (
-                      // One card PER VISIT of the same job — suffix the visit
-                      // number so clone keys stay unique.
-                      <li key={a.type === 'DETAILING' ? `${a.id}-${a.assignedPairSeq ?? 0}` : a.id}>
-                        <AssignmentCard assignment={a} />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          )
-        ) : (
-          <ul className="flex flex-col gap-3 px-4 py-3">
-            {assignments.flatMap((a) =>
-              // Shared with the "Active" stat above — see assignmentVisibility.
-              showsOnAssignmentsTab(a) ? (
-                <li key={a.id}>
-                  <AssignmentCard assignment={a} />
-                </li>
-              ) : [],
-            )}
-          </ul>
-        )}
+        <AssignmentsBody
+          tab={tab}
+          isLoading={isLoading}
+          isError={isError}
+          errorMessage={errorMessage}
+          assignments={assignments}
+          completedGroups={completedGroups}
+          shownCount={shownCount}
+          filtersActive={filtersActive}
+          onRefresh={handleRefresh}
+          onClearFilters={clearFilters}
+        />
       </div>
     </div>
   );

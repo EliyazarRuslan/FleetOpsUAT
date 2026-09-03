@@ -12,16 +12,20 @@ import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import type { OpenRentalVehicle } from '@/lib/mobile/types';
 
-function buildFormUrl(
-  mode: 'check-out' | 'check-in',
-  vehicle: OpenRentalVehicle,
-): string {
+type RentalMode = 'check-out' | 'check-in';
+
+function buildFormUrl(mode: RentalMode, vehicle: OpenRentalVehicle): string {
   const params = new URLSearchParams({
     vehicle: vehicle.vehicleNumber,
     jobId: vehicle.jobId,
   });
   if (vehicle.detailNo) params.set('detailNo', vehicle.detailNo);
   return `/m/rentals/${mode}?${params.toString()}`;
+}
+
+function headerSubtitle(jobId: string | null, hasOpenRentalVehicles: boolean): string {
+  if (!hasOpenRentalVehicles) return 'Vehicle check-out & check-in';
+  return jobId ? 'Select a vehicle for this open rental' : 'Open rental vehicles assigned to you';
 }
 
 export default function RentalsLandingPage() {
@@ -54,83 +58,23 @@ export default function RentalsLandingPage() {
 
   // Plain computation — a useMemo here sat below the 401 early-return and
   // broke the Rules of Hooks (hook order changed across renders).
-  const subtitle =
-    jobId && hasOpenRentalVehicles
-      ? 'Select a vehicle for this open rental'
-      : hasOpenRentalVehicles
-        ? 'Open rental vehicles assigned to you'
-        : 'Vehicle check-out & check-in';
+  const subtitle = headerSubtitle(jobId, hasOpenRentalVehicles);
 
   return (
     <div className="flex flex-1 flex-col">
       <MobileHeader title="Rentals" subtitle={subtitle} />
 
       <div className="mx-auto w-full max-w-lg flex-1 px-4 py-6">
-        {isLoading ? (
-          <div className="flex justify-center py-16">
-            <Spinner size="lg" />
-          </div>
-        ) : isError ? (
-          <EmptyState
-            tone="error"
-            title="Could not load vehicles"
-            description={error instanceof Error ? error.message : undefined}
-            action={
-              <Button variant="outline" onClick={() => void refetch()} loading={isFetching}>
-                Try again
-              </Button>
-            }
-          />
-        ) : hasOpenRentalVehicles ? (
-          <div className="space-y-3">
-            {vehicles.map((vehicle) => (
-              <button
-                key={`${vehicle.jobId}-${vehicle.role}-${vehicle.vehicleNumber}`}
-                type="button"
-                onClick={() => setSelected(vehicle)}
-                className="flex w-full items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-4 text-left transition hover:border-neutral-300 hover:shadow-sm active:scale-[0.99]"
-              >
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sm font-bold text-sky-700">
-                  {vehicle.role === 'replacement' ? 'R' : 'V'}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-base font-semibold text-neutral-900">
-                    {vehicle.vehicleNumber}
-                  </span>
-                  {vehicle.vehicleModel && (
-                    <span className="mt-0.5 block truncate text-sm text-neutral-500">
-                      {vehicle.vehicleModel}
-                    </span>
-                  )}
-                  <span className="mt-1 block text-xs text-neutral-500">
-                    {vehicle.role === 'replacement' ? 'Replacement vehicle' : 'Primary vehicle'}
-                    {vehicle.detailNo ? (
-                      <> · Detail <span className="font-mono font-semibold">{vehicle.detailNo}</span></>
-                    ) : null}
-                  </span>
-                </span>
-                <svg className="size-5 shrink-0 text-neutral-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                </svg>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <ActionCard
-              title="Check Out"
-              description="Hand a vehicle to a customer"
-              tone="out"
-              onClick={() => router.push('/m/rentals/check-out')}
-            />
-            <ActionCard
-              title="Check In"
-              description="Receive a returned vehicle"
-              tone="in"
-              onClick={() => router.push('/m/rentals/check-in')}
-            />
-          </div>
-        )}
+        <RentalsContent
+          isLoading={isLoading}
+          isError={isError}
+          error={error}
+          isFetching={isFetching}
+          vehicles={vehicles}
+          onRetry={() => void refetch()}
+          onSelect={setSelected}
+          onOpenForm={(mode) => router.push(`/m/rentals/${mode}`)}
+        />
 
         <div className="mt-8 rounded-2xl border border-[var(--color-warm-border)] bg-white/60 p-4">
           <p className="crm-caption">What you&apos;ll record</p>
@@ -151,48 +95,173 @@ export default function RentalsLandingPage() {
         </div>
       </div>
 
-      <Dialog
-        isOpen={selected !== null}
+      <VehicleActionSheet
+        selected={selected}
         onClose={() => setSelected(null)}
-        variant="sheet-bottom"
-        ariaLabel="Rental action"
-        header={
-          selected ? (
-            <div>
-              <p className="text-2xs font-semibold uppercase tracking-label text-neutral-400">
-                Choose action
-              </p>
-              <h2 className="font-display text-lg font-bold text-charcoal">{selected.vehicleNumber}</h2>
-              {selected.detailNo && (
-                <p className="text-xs text-neutral-500">
-                  Detail No. <span className="font-mono font-semibold">{selected.detailNo}</span>
-                </p>
-              )}
-            </div>
-          ) : null
-        }
-      >
-        {selected && (
-          <div className="flex flex-col gap-3 px-1 pb-2">
-            <Button
-              size="lg"
-              className="w-full"
-              onClick={() => router.push(buildFormUrl('check-out', selected))}
-            >
-              Check Out
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              className="w-full"
-              onClick={() => router.push(buildFormUrl('check-in', selected))}
-            >
-              Check In
-            </Button>
-          </div>
-        )}
-      </Dialog>
+        onPick={(mode, vehicle) => router.push(buildFormUrl(mode, vehicle))}
+      />
     </div>
+  );
+}
+
+/** Loading / error / vehicle list / generic actions — the top slot of the page. */
+function RentalsContent({
+  isLoading,
+  isError,
+  error,
+  isFetching,
+  vehicles,
+  onRetry,
+  onSelect,
+  onOpenForm,
+}: {
+  isLoading: boolean;
+  isError: boolean;
+  error: unknown;
+  isFetching: boolean;
+  vehicles: OpenRentalVehicle[];
+  onRetry: () => void;
+  onSelect: (vehicle: OpenRentalVehicle) => void;
+  onOpenForm: (mode: RentalMode) => void;
+}) {
+  if (isLoading) {
+    return (
+      <div className="flex justify-center py-16">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+  if (isError) {
+    return (
+      <EmptyState
+        tone="error"
+        title="Could not load vehicles"
+        description={error instanceof Error ? error.message : undefined}
+        action={
+          <Button variant="outline" onClick={onRetry} loading={isFetching}>
+            Try again
+          </Button>
+        }
+      />
+    );
+  }
+  if (vehicles.length > 0) {
+    return <VehicleList vehicles={vehicles} onSelect={onSelect} />;
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <ActionCard
+        title="Check Out"
+        description="Hand a vehicle to a customer"
+        tone="out"
+        onClick={() => onOpenForm('check-out')}
+      />
+      <ActionCard
+        title="Check In"
+        description="Receive a returned vehicle"
+        tone="in"
+        onClick={() => onOpenForm('check-in')}
+      />
+    </div>
+  );
+}
+
+function VehicleList({
+  vehicles,
+  onSelect,
+}: {
+  vehicles: OpenRentalVehicle[];
+  onSelect: (vehicle: OpenRentalVehicle) => void;
+}) {
+  return (
+    <div className="space-y-3">
+      {vehicles.map((vehicle) => (
+        <button
+          key={`${vehicle.jobId}-${vehicle.role}-${vehicle.vehicleNumber}`}
+          type="button"
+          onClick={() => onSelect(vehicle)}
+          className="flex w-full items-center gap-4 rounded-2xl border border-neutral-200 bg-white p-4 text-left transition hover:border-neutral-300 hover:shadow-sm active:scale-[0.99]"
+        >
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sm font-bold text-sky-700">
+            {vehicle.role === 'replacement' ? 'R' : 'V'}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-semibold text-neutral-900">
+              {vehicle.vehicleNumber}
+            </span>
+            {vehicle.vehicleModel && (
+              <span className="mt-0.5 block truncate text-sm text-neutral-500">
+                {vehicle.vehicleModel}
+              </span>
+            )}
+            <span className="mt-1 block text-xs text-neutral-500">
+              {vehicle.role === 'replacement' ? 'Replacement vehicle' : 'Primary vehicle'}
+              {vehicle.detailNo ? (
+                <> · Detail <span className="font-mono font-semibold">{vehicle.detailNo}</span></>
+              ) : null}
+            </span>
+          </span>
+          <svg className="size-5 shrink-0 text-neutral-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Bottom sheet: Check Out / Check In for the tapped vehicle. */
+function VehicleActionSheet({
+  selected,
+  onClose,
+  onPick,
+}: {
+  selected: OpenRentalVehicle | null;
+  onClose: () => void;
+  onPick: (mode: RentalMode, vehicle: OpenRentalVehicle) => void;
+}) {
+  return (
+    <Dialog
+      isOpen={selected !== null}
+      onClose={onClose}
+      variant="sheet-bottom"
+      ariaLabel="Rental action"
+      header={
+        selected ? (
+          <div>
+            <p className="text-2xs font-semibold uppercase tracking-label text-neutral-400">
+              Choose action
+            </p>
+            <h2 className="font-display text-lg font-bold text-charcoal">{selected.vehicleNumber}</h2>
+            {selected.detailNo && (
+              <p className="text-xs text-neutral-500">
+                Detail No. <span className="font-mono font-semibold">{selected.detailNo}</span>
+              </p>
+            )}
+          </div>
+        ) : null
+      }
+    >
+      {selected && (
+        <div className="flex flex-col gap-3 px-1 pb-2">
+          <Button
+            size="lg"
+            className="w-full"
+            onClick={() => onPick('check-out', selected)}
+          >
+            Check Out
+          </Button>
+          <Button
+            size="lg"
+            variant="outline"
+            className="w-full"
+            onClick={() => onPick('check-in', selected)}
+          >
+            Check In
+          </Button>
+        </div>
+      )}
+    </Dialog>
   );
 }
 

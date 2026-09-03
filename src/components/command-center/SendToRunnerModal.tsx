@@ -2,10 +2,10 @@
 
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll';
 import { useFocusTrap } from '@/hooks/useFocusTrap';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from '@/components/ui/Toast';
+import { useRunnerPick } from './useRunnerPick';
 
 interface Props {
   jobId: string;
@@ -30,18 +30,6 @@ interface LinkResponse {
   error?: string;
 }
 
-interface PickupRunner {
-  id: number;
-  name: string;
-  phone: string | null;
-  email: string | null;
-}
-
-interface RunnersResponse {
-  success: boolean;
-  data?: PickupRunner[];
-}
-
 /**
  * Modal that creates a one-time runner link and opens a pre-filled
  * WhatsApp handoff message. Mirrors the portal/backdrop pattern used in
@@ -61,15 +49,18 @@ export default function SendToRunnerModal({
   onClose,
 }: Props) {
   useLockBodyScroll();
+  // Breakdown handoffs go to the SRT crew only; detailing keeps the full
+  // CCR/SRT roster. Drives the roster filter and every label below.
+  const isBreakdown = jobType === 'BREAKDOWN';
+  const crewLabel = isBreakdown ? 'SRT' : 'CCR/SRT';
+  // Roster + picked-runner fields (name, phone, users.id, email) and the
+  // one-shot autofill once the roster resolves.
+  const { runners, runnerName, runnerPhone, runnerUserId, runnerEmail, pickRunner } = useRunnerPick({
+    isBreakdown,
+    defaultName,
+    defaultPhone,
+  });
   // react-doctor-disable-next-line react-doctor/prefer-useReducer -- modal form with independent slices (runner fields, link gen, UI); reducer would not improve cohesion
-  const [runnerName, setRunnerName] = useState<string>(defaultName ?? '');
-  const [runnerPhone, setRunnerPhone] = useState<string>(defaultPhone ?? '');
-  // Web users.id of the picked CCR/SRT — sent so the server can scope the job
-  // to that person in the mobile webapp. null when the name is free-typed.
-  const [runnerUserId, setRunnerUserId] = useState<number | null>(null);
-  // Email of the picked CCR/SRT — the stable pair↔mobile-user identity key
-  // written back onto the workshop pair. null when the name is free-typed.
-  const [runnerEmail, setRunnerEmail] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
   // react-doctor-disable-next-line react-doctor/rerender-state-only-in-handlers -- mounted IS read in render: `if (!mounted) return null` SSR-safe portal gate
@@ -88,46 +79,6 @@ export default function SendToRunnerModal({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- pre-existing pattern; flagged after react-hooks plugin bump
     setMounted(true); // react-doctor-disable-line react-doctor/no-initialize-state -- SSR-safe portal gate; lazy init would mismatch hydration
   }, []);
-
-  // Breakdown handoffs go to the SRT crew only; detailing keeps the full
-  // CCR/SRT roster. Drives the roster filter and every label below.
-  const isBreakdown = jobType === 'BREAKDOWN';
-  const crewLabel = isBreakdown ? 'SRT' : 'CCR/SRT';
-
-  // Non-blocking roster fetch (mirrors SendToBreakdownRunnerModal): the
-  // dropdown simply stays empty if the list cannot load.
-  const { data: runnersData } = useQuery<RunnersResponse>({
-    queryKey: ['pickup-runners', isBreakdown ? 'srt' : 'all'],
-    queryFn: async () => {
-      const res = await fetch(`/api/settings/pickup-runners${isBreakdown ? '?role=srt' : ''}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json() as Promise<RunnersResponse>;
-    },
-    staleTime: 60_000,
-  });
-  const runners = useMemo<PickupRunner[]>(
-    () =>
-      runnersData?.success && Array.isArray(runnersData.data) ? runnersData.data : [],
-    [runnersData],
-  );
-
-  // One-shot autofill once the roster resolves (adjust-state-during-render,
-  // React's documented prefill pattern — see breakdown/[id]/page.tsx): if the
-  // prefilled runnerName matches a fetched runner (case-insensitive) and the
-  // phone field is still empty, auto-fill the phone from that runner.
-  const [autoFilled, setAutoFilled] = useState(false);
-  if (!autoFilled && runners.length > 0) {
-    setAutoFilled(true);
-    const trimmedName = runnerName.trim().toLowerCase();
-    if (trimmedName) {
-      const match = runners.find((r) => r.name.trim().toLowerCase() === trimmedName);
-      if (match) {
-        setRunnerUserId(match.id);
-        setRunnerEmail(match.email ?? null);
-        if (match.phone && !runnerPhone.trim()) setRunnerPhone(match.phone);
-      }
-    }
-  }
 
   const nameValid = runnerName.trim().length > 0;
   const canSubmit = nameValid && !submitting;
@@ -224,14 +175,7 @@ export default function SendToRunnerModal({
             <select
               id="runner-name"
               value={runnerName}
-              onChange={(e) => {
-                const name = e.target.value;
-                setRunnerName(name);
-                const match = runners.find((r) => r.name === name);
-                setRunnerUserId(match?.id ?? null);
-                setRunnerEmail(match?.email ?? null);
-                if (match?.phone) setRunnerPhone(match.phone);
-              }}
+              onChange={(e) => pickRunner(e.target.value)}
               className="interactive h-10 w-full rounded-md border border-neutral-200 bg-white px-3 text-sm text-charcoal outline-none focus:border-[var(--color-primary)]"
               disabled={submitting}
             >

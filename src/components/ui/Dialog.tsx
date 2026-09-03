@@ -16,6 +16,25 @@ const sizeClasses: Record<DialogSize, string> = {
   full: 'max-w-6xl',
 };
 
+// Variant → outer container placement.
+const CONTAINER_CLASSES: Record<DialogVariant, string> = {
+  modal: 'items-center justify-center p-4',
+  'drawer-right': 'justify-end',
+  'drawer-left': 'justify-start',
+  'sheet-bottom': 'sm:items-center sm:justify-center sm:p-4 items-end',
+};
+
+// Variant → panel shape. Modal-like variants take the width + overflow rules.
+function panelVariantClass(variant: DialogVariant, modalMaxW: string, panelOverflow: string): string {
+  const classes: Record<DialogVariant, string> = {
+    modal: `w-full ${modalMaxW} max-h-[90dvh] ${panelOverflow} rounded-2xl`,
+    'drawer-right': 'size-full sm:max-w-md overflow-y-auto',
+    'drawer-left': 'size-full sm:max-w-xs overflow-y-auto',
+    'sheet-bottom': `w-full sm:${modalMaxW} sm:max-h-[90dvh] ${panelOverflow} rounded-t-2xl sm:rounded-2xl mt-auto sm:mt-0`,
+  };
+  return classes[variant];
+}
+
 interface DialogProps {
   isOpen: boolean;
   onClose: () => void;
@@ -32,6 +51,25 @@ interface DialogProps {
   header?: React.ReactNode;
   /** Standardized footer slot — rendered at the bottom with border-t */
   footer?: React.ReactNode;
+}
+
+/** Standardized header band: slot content + close button. */
+function DialogHeader({ header, onClose }: { header: React.ReactNode; onClose: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-neutral-100 shrink-0">
+      <div className="min-w-0 flex-1">{header}</div>
+      <button
+        type="button"
+        onClick={onClose}
+        className="shrink-0 text-neutral-400 hover:text-neutral-600 transition-colors p-1 rounded-lg hover:bg-neutral-100"
+        aria-label="Close"
+      >
+        <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+  );
 }
 
 /**
@@ -109,13 +147,7 @@ export default function Dialog({
   };
 
   // Variant container + panel classes
-  const containerCls = cn(
-    'fixed inset-0 z-50 flex',
-    variant === 'modal' && 'items-center justify-center p-4',
-    variant === 'drawer-right' && 'justify-end',
-    variant === 'drawer-left' && 'justify-start',
-    variant === 'sheet-bottom' && 'sm:items-center sm:justify-center sm:p-4 items-end',
-  );
+  const containerCls = cn('fixed inset-0 z-50 flex', CONTAINER_CLASSES[variant]);
 
   const modalMaxW = size ? sizeClasses[size] : 'max-w-lg';
 
@@ -125,10 +157,7 @@ export default function Dialog({
   const panelOverflow = hasChrome ? 'overflow-hidden' : 'overflow-y-auto';
   const panelDefaultCls = cn(
     'relative bg-white shadow-2xl flex flex-col',
-    variant === 'modal' && `w-full ${modalMaxW} max-h-[90dvh] ${panelOverflow} rounded-2xl`,
-    variant === 'drawer-right' && 'size-full sm:max-w-md overflow-y-auto',
-    variant === 'drawer-left' && 'size-full sm:max-w-xs overflow-y-auto',
-    variant === 'sheet-bottom' && `w-full sm:${modalMaxW} sm:max-h-[90dvh] ${panelOverflow} rounded-t-2xl sm:rounded-2xl mt-auto sm:mt-0`,
+    panelVariantClass(variant, modalMaxW, panelOverflow),
   );
 
   return createPortal(
@@ -146,22 +175,8 @@ export default function Dialog({
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
-          {header && (
-            <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-neutral-100 shrink-0">
-              <div className="min-w-0 flex-1">{header}</div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="shrink-0 text-neutral-400 hover:text-neutral-600 transition-colors p-1 rounded-lg hover:bg-neutral-100"
-                aria-label="Close"
-              >
-                <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-          )}
-          {header || footer ? (
+          {header && <DialogHeader header={header} onClose={onClose} />}
+          {hasChrome ? (
             <div className="flex-1 overflow-y-auto">{children}</div>
           ) : (
             children

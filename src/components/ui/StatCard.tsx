@@ -18,6 +18,8 @@ export interface StatCardProps {
   onClick?: () => void;
 }
 
+type Trend = NonNullable<StatCardProps['trend']>;
+
 /**
  * Icon pill color map — GBCR Industrial-Luxury spec:
  *  - yellow → gold (cream bg + deep-gold accessible text)
@@ -45,6 +47,91 @@ const TONE_CLASSES: Record<string, string> = {
   info: 'bg-[color-mix(in_srgb,var(--status-info-bg)_30%,white)]',
 };
 
+/** Signed trend line shared by both card styles. */
+function TrendLine({ trend }: { trend: Trend }) {
+  const positive = trend.value >= 0;
+  return (
+    <dd className={cn('mt-2 text-sm font-semibold', positive ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-danger-fg)]')}>
+      {positive ? '+' : ''}{trend.value}% {trend.label}
+    </dd>
+  );
+}
+
+interface BodyProps {
+  heading: string;
+  displayValue: string;
+  sub?: string;
+  trend?: Trend;
+}
+
+/** Rich card (gbcr style) — icon pill beside the caption. */
+function RichStatBody({ heading, displayValue, sub, trend, icon, pillClass }: BodyProps & { icon: string; pillClass: string }) {
+  return (
+    <dl className="contents">
+      <div className="flex items-start justify-between gap-3">
+        <dt className="crm-caption leading-tight">
+          {heading}
+        </dt>
+        <div
+          className={cn(
+            'flex size-9 shrink-0 items-center justify-center rounded-lg',
+            pillClass,
+          )}
+          aria-hidden
+        >
+          <svg className="size-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={icon} />
+          </svg>
+        </div>
+      </div>
+      <dd className="mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums text-charcoal">
+        {displayValue}
+      </dd>
+      {sub && <dd className="mt-2 text-sm text-neutral-600">{sub}</dd>}
+      {trend && <TrendLine trend={trend} />}
+    </dl>
+  );
+}
+
+/** Simple card (fleetops style) — label + value + sub. */
+function SimpleStatBody({ heading, displayValue, sub, trend }: BodyProps) {
+  return (
+    <dl className="contents">
+      <dt className="crm-caption">
+        {heading}
+      </dt>
+      <div className="mt-2 flex items-end justify-between gap-2">
+        <dd className="text-3xl font-bold tracking-tight tabular-nums text-charcoal">
+          {displayValue}
+        </dd>
+        {sub && <dd className="text-right text-xs leading-tight text-neutral-500">{sub}</dd>}
+      </div>
+      {trend && <TrendLine trend={trend} />}
+    </dl>
+  );
+}
+
+/** Clickable cards become a button; static ones stay a div. */
+function StatShell({
+  shellClass,
+  heading,
+  onClick,
+  children,
+}: {
+  shellClass: string;
+  heading: string;
+  onClick?: () => void;
+  children: React.ReactNode;
+}) {
+  return onClick ? (
+    <button type="button" onClick={onClick} className={cn(shellClass, 'w-full text-left')} aria-label={heading}>
+      {children}
+    </button>
+  ) : (
+    <div className={shellClass}>{children}</div>
+  );
+}
+
 export default function StatCard({
   title,
   label,
@@ -71,72 +158,13 @@ export default function StatCard({
 
   const displayValue = typeof value === 'number' ? value.toLocaleString() : value;
 
-  // Rich card (gbcr style) — icon + color present
-  if (icon && color) {
-    const inner = (
-      <dl className="contents">
-        <div className="flex items-start justify-between gap-3">
-          <dt className="crm-caption leading-tight">
-            {heading}
-          </dt>
-          <div
-            className={cn(
-              'flex size-9 shrink-0 items-center justify-center rounded-lg',
-              pillClass,
-            )}
-            aria-hidden
-          >
-            <svg className="size-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={icon} />
-            </svg>
-          </div>
-        </div>
-        <dd className="mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums text-charcoal">
-          {displayValue}
-        </dd>
-        {sub && <dd className="mt-2 text-sm text-neutral-600">{sub}</dd>}
-        {trend && (
-          <dd className={cn('mt-2 text-sm font-semibold', trend.value >= 0 ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-danger-fg)]')}>
-            {trend.value >= 0 ? '+' : ''}{trend.value}% {trend.label}
-          </dd>
-        )}
-      </dl>
-    );
-
-    return onClick ? (
-      <button type="button" onClick={onClick} className={cn(shellClass, 'w-full text-left')} aria-label={heading}>
-        {inner}
-      </button>
-    ) : (
-      <div className={shellClass}>{inner}</div>
-    );
-  }
-
-  // Simple card (fleetops style — label + value + sub)
-  const body = (
-    <dl className="contents">
-      <dt className="crm-caption">
-        {heading}
-      </dt>
-      <div className="mt-2 flex items-end justify-between gap-2">
-        <dd className="text-3xl font-bold tracking-tight tabular-nums text-charcoal">
-          {displayValue}
-        </dd>
-        {sub && <dd className="text-right text-xs leading-tight text-neutral-500">{sub}</dd>}
-      </div>
-      {trend && (
-        <dd className={cn('mt-2 text-sm font-semibold', trend.value >= 0 ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-danger-fg)]')}>
-          {trend.value >= 0 ? '+' : ''}{trend.value}% {trend.label}
-        </dd>
+  return (
+    <StatShell shellClass={shellClass} heading={heading} onClick={onClick}>
+      {icon && color ? (
+        <RichStatBody heading={heading} displayValue={displayValue} sub={sub} trend={trend} icon={icon} pillClass={pillClass} />
+      ) : (
+        <SimpleStatBody heading={heading} displayValue={displayValue} sub={sub} trend={trend} />
       )}
-    </dl>
-  );
-
-  return onClick ? (
-    <button type="button" onClick={onClick} className={cn(shellClass, 'w-full text-left')} aria-label={heading}>
-      {body}
-    </button>
-  ) : (
-    <div className={shellClass}>{body}</div>
+    </StatShell>
   );
 }

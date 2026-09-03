@@ -1,5 +1,6 @@
 'use client';
 
+import StatChipGrid, { type ChipTone, type StatChip } from '@/components/ui/StatChipGrid';
 import type { AccidentRegister } from '@/lib/accidentCases';
 import type { AccidentStats } from './types';
 
@@ -11,27 +12,6 @@ interface AccidentStatsStripProps {
   onSectionChip: (section: string) => void;
   onClearFilters: () => void;
 }
-
-type ChipTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'violet' | 'muted';
-
-interface Chip {
-  label: string;
-  value: number;
-  tone: ChipTone;
-  onClick?: () => void;
-  active?: boolean;
-}
-
-// Value color routed through the §9 status tokens — never raw palette classes.
-const TONE_VALUE_CLASS: Record<ChipTone, string> = {
-  neutral: 'text-charcoal',
-  success: 'text-[var(--status-success-fg)]',
-  warning: 'text-[var(--status-warning-fg)]',
-  danger: 'text-[var(--status-danger-fg)]',
-  info: 'text-[var(--status-info-fg)]',
-  violet: 'text-[var(--status-violet-fg)]',
-  muted: 'text-neutral-500',
-};
 
 /**
  * KPI chips per register. Backlog leads with the numbers ops watch daily
@@ -49,7 +29,7 @@ export default function AccidentStatsStrip({
   const bySection = stats?.bySection ?? {};
   const total = stats?.total ?? 0;
 
-  const sectionChip = (key: string, label: string, tone: ChipTone): Chip => ({
+  const sectionChip = (key: string, label: string, tone: ChipTone): StatChip => ({
     label,
     value: bySection[key] ?? 0,
     tone,
@@ -57,7 +37,7 @@ export default function AccidentStatsStrip({
     active: section === key,
   });
 
-  let chips: Chip[];
+  let chips: StatChip[];
   if (register === 'BACKLOG') {
     const pendingArrange =
       (bySection['AETOS (PENDING FOR ARRANGEMENT)'] ?? 0) +
@@ -82,44 +62,5 @@ export default function AccidentStatsStrip({
     ];
   }
 
-  return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-      {chips.map((chip) => {
-        // StatCard visual language: eyebrow caption + tabular value, left-aligned.
-        const body = (
-          <dl className="contents">
-            <dt className="crm-caption truncate" title={chip.label}>
-              {chip.label}
-            </dt>
-            <dd
-              className={`mt-2 text-3xl font-bold leading-none tracking-tight tabular-nums ${
-                loading ? 'text-neutral-300' : TONE_VALUE_CLASS[chip.tone]
-              }`}
-            >
-              {loading ? '—' : chip.value.toLocaleString()}
-            </dd>
-          </dl>
-        );
-        if (!chip.onClick || loading) {
-          return (
-            <div key={chip.label} className="card min-w-0 p-4 text-left">
-              {body}
-            </div>
-          );
-        }
-        return (
-          <button
-            key={chip.label}
-            type="button"
-            onClick={chip.onClick}
-            aria-pressed={chip.active ?? false}
-            title={chip.active ? 'Click to clear this filter' : `Filter by ${chip.label}`}
-            className={`card interactive min-w-0 p-4 text-left ${chip.active ? 'ring-2 ring-[var(--color-primary)]' : ''}`}
-          >
-            {body}
-          </button>
-        );
-      })}
-    </div>
-  );
+  return <StatChipGrid chips={chips} loading={loading} />;
 }

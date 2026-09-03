@@ -37,6 +37,32 @@ function chargesQueryKey(status: StatusFilter) {
 // entry after an action succeeds.
 const ROW_QUERY_KEY: unknown[] = [...chargesQueryKey('ALL')];
 
+// ── Derived list state ────────────────────────────────────────────────────────
+
+interface ChargeBuckets {
+  sentCount: number;
+  visibleCharges: CustomerChargeDto[];
+  /** Count per filter tab for the chip label. */
+  countFor: (f: StatusFilter) => number;
+}
+
+/** Client-side filtering over the full list (same as the Android ViewModel). */
+function bucketCharges(
+  allCharges: CustomerChargeDto[] | undefined,
+  statusFilter: StatusFilter,
+): ChargeBuckets {
+  const charges = allCharges ?? [];
+  const sentCount = charges.filter((c) => c.status === 'SENT').length;
+  const visibleCharges =
+    statusFilter === 'ALL' ? charges : charges.filter((c) => c.status === statusFilter);
+  const countFor = (f: StatusFilter) => {
+    if (!allCharges) return 0;
+    if (f === 'ALL') return allCharges.length;
+    return allCharges.filter((c) => c.status === f).length;
+  };
+  return { sentCount, visibleCharges, countFor };
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 /**
@@ -93,24 +119,8 @@ export default function CustomerChargesPage() {
     return null;
   }
 
-  // ── Derived counts (computed from full list) ────────────────────────────
-
-  const sentCount = allCharges?.filter((c) => c.status === 'SENT').length ?? 0;
-  const totalCount = allCharges?.length ?? 0;
-
-  // ── Filtered list ───────────────────────────────────────────────────────
-
-  const visibleCharges =
-    statusFilter === 'ALL'
-      ? (allCharges ?? [])
-      : (allCharges ?? []).filter((c) => c.status === statusFilter);
-
-  // Count per filter tab for the chip label.
-  const countFor = (f: StatusFilter) => {
-    if (!allCharges) return 0;
-    if (f === 'ALL') return totalCount;
-    return allCharges.filter((c) => c.status === f).length;
-  };
+  const { sentCount, visibleCharges, countFor } = bucketCharges(allCharges, statusFilter);
+  const revalidating = isFetching && !isLoading;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -125,7 +135,7 @@ export default function CustomerChargesPage() {
               disabled={isFetching}
               label="Refresh charges"
             >
-              <RefreshIcon spinning={isFetching && !isLoading} />
+              <RefreshIcon spinning={revalidating} />
             </MobileHeaderAction>
             <MobileHeaderAction onClick={handleLogout} label="Sign out">
               <LogoutIcon />
@@ -135,7 +145,7 @@ export default function CustomerChargesPage() {
       />
 
       {/* ── Revalidation stripe ──────────────────────────────────────────── */}
-      {isFetching && !isLoading && (
+      {revalidating && (
         <div
           aria-hidden
           className="h-0.5 w-full overflow-hidden bg-[var(--color-warm-border)]"
@@ -164,54 +174,81 @@ export default function CustomerChargesPage() {
             />
           </div>
         ) : (
-          <>
-            {/* ── Filter chips — they already carry the per-bucket counts,
-                   so no separate stat grid above them. ─────────────────── */}
-            <div className="scrollbar-none flex gap-2 overflow-x-auto px-4 py-2">
-              {FILTER_TABS.map(({ value, label }) => (
-                <MobileFilterChip
-                  key={value}
-                  label={label}
-                  count={countFor(value)}
-                  selected={statusFilter === value}
-                  onClick={() => setStatusFilter(value)}
-                />
-              ))}
-            </div>
-
-            {/* ── List ─────────────────────────────────────────────────── */}
-            {visibleCharges.length === 0 ? (
-              <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
-                <EmptyState
-                  title="No charges"
-                  description={
-                    statusFilter === 'ALL'
-                      ? 'No customer charges yet.'
-                      : `No ${statusFilter.toLowerCase()} charges.`
-                  }
-                  action={
-                    <Button variant="command" size="sm" onClick={handleRefresh}>
-                      Refresh
-                    </Button>
-                  }
-                />
-              </div>
-            ) : (
-              <ul className="flex flex-col gap-3 px-4 pb-4 pt-1">
-                {visibleCharges.map((charge) => (
-                  <li key={charge.id}>
-                    <ChargeRow
-                      charge={charge}
-                      queryKey={ROW_QUERY_KEY}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
+          <ChargesList
+            visibleCharges={visibleCharges}
+            statusFilter={statusFilter}
+            countFor={countFor}
+            onFilter={setStatusFilter}
+            onRefresh={handleRefresh}
+          />
         )}
       </div>
     </div>
+  );
+}
+
+// ── Sub-components ────────────────────────────────────────────────────────────
+
+/** Filter chips (carrying per-bucket counts) + the filtered list or its empty state. */
+function ChargesList({
+  visibleCharges,
+  statusFilter,
+  countFor,
+  onFilter,
+  onRefresh,
+}: {
+  visibleCharges: CustomerChargeDto[];
+  statusFilter: StatusFilter;
+  countFor: (f: StatusFilter) => number;
+  onFilter: (f: StatusFilter) => void;
+  onRefresh: () => void;
+}) {
+  return (
+    <>
+      {/* ── Filter chips — they already carry the per-bucket counts,
+             so no separate stat grid above them. ─────────────────── */}
+      <div className="scrollbar-none flex gap-2 overflow-x-auto px-4 py-2">
+        {FILTER_TABS.map(({ value, label }) => (
+          <MobileFilterChip
+            key={value}
+            label={label}
+            count={countFor(value)}
+            selected={statusFilter === value}
+            onClick={() => onFilter(value)}
+          />
+        ))}
+      </div>
+
+      {/* ── List ─────────────────────────────────────────────────── */}
+      {visibleCharges.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
+          <EmptyState
+            title="No charges"
+            description={
+              statusFilter === 'ALL'
+                ? 'No customer charges yet.'
+                : `No ${statusFilter.toLowerCase()} charges.`
+            }
+            action={
+              <Button variant="command" size="sm" onClick={onRefresh}>
+                Refresh
+              </Button>
+            }
+          />
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-3 px-4 pb-4 pt-1">
+          {visibleCharges.map((charge) => (
+            <li key={charge.id}>
+              <ChargeRow
+                charge={charge}
+                queryKey={ROW_QUERY_KEY}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 

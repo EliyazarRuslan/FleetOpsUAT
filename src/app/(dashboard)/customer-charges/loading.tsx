@@ -1,19 +1,16 @@
+import PageSkeleton, { SkeletonBlock } from '@/components/ui/PageSkeleton';
+
+const STAT_CARDS = ['a', 'b', 'c', 'd'];
+
 export default function Loading() {
   return (
-    <div className="space-y-5 page-container-fluid">
-      <div className="space-y-2" aria-hidden>
-        <div className="h-3 w-24 animate-pulse rounded bg-[var(--color-warm-border)]" />
-        <div className="h-6 w-64 animate-pulse rounded bg-[var(--color-warm-border)]" />
-        <div className="h-3 w-80 animate-pulse rounded bg-[var(--color-warm-border)]" />
-      </div>
+    <PageSkeleton label="Loading customer charges">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4" aria-hidden>
-        <div className="animate-pulse rounded-2xl bg-white border border-[var(--color-warm-border)] h-24" />
-        <div className="animate-pulse rounded-2xl bg-white border border-[var(--color-warm-border)] h-24" />
-        <div className="animate-pulse rounded-2xl bg-white border border-[var(--color-warm-border)] h-24" />
-        <div className="animate-pulse rounded-2xl bg-white border border-[var(--color-warm-border)] h-24" />
+        {STAT_CARDS.map((k) => (
+          <SkeletonBlock key={k} className="h-24" />
+        ))}
       </div>
-      <div className="animate-pulse rounded-2xl bg-white border border-[var(--color-warm-border)] h-72" />
-      <span className="sr-only">Loading customer charges</span>
-    </div>
+      <SkeletonBlock className="h-72" />
+    </PageSkeleton>
   );
 }

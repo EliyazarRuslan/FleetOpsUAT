@@ -1,31 +1,26 @@
 'use client';
 
 import { useState, useSyncExternalStore, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { toast } from '@/components/ui/Toast';
-import ErrorInlineAlert from '@/components/ui/ErrorInlineAlert';
-import Spinner from '@/components/ui/spinner';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import SaveBar from '@/components/ui/SaveBar';
 import { useStagedEdits } from '@/hooks/useStagedEdits';
 import { useUnsavedGuard } from '@/hooks/useUnsavedGuard';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
-import { todaySg, addDaysIso } from '@/lib/sgTime';
 import NeedsYouStrip from '@/components/command-center/NeedsYouStrip';
 import type { NeedsYouCategory } from '@/components/command-center/needsYou';
-import BacklogRail from '@/components/command-center/BacklogRail';
 import SlaBreachBanner from '@/components/dashboard/SlaBreachBanner';
-import PromoteModal from '@/components/command-center/PromoteModal';
 import JobExpandModal, { type JobExpandData } from '@/components/command-center/JobExpandModal';
-import SendToRunnerModal from '@/components/command-center/SendToRunnerModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import ExportButton from '@/components/ui/ExportButton';
 
 import type { CancelledJob, DetailingResponse, PlannerView, SendTarget, WaitlistJob } from './_lib/types';
 import { isPlannerView } from './_lib/types';
-import { EXTRA_BACKLOG_SLOT_META, SLOT_META, TIMED_SLOT_META } from './_lib/constants';
+import { TIMED_SLOT_META } from './_lib/constants';
 import { useSlotCapacities } from './_lib/useSlotCapacities';
-import { normalizeWorkshopScopes, withPairSeqs } from './_lib/workshopScopes';
+import { useDateDeepLink } from './_lib/useDateDeepLink';
+import { useDetailingBoard } from './_lib/useDetailingBoard';
+import { useBoardSideData } from './_lib/useBoardSideData';
+import { useSearchAutoExpand } from './_lib/useSearchAutoExpand';
 import PlannerHeader from './_components/PlannerHeader';
 import SummaryStrip from './_components/SummaryStrip';
 import SlotTablePanel from './_components/SlotTablePanel';
@@ -33,14 +28,11 @@ import SrtLeadButton from './_components/SrtLeadButton';
 import KanbanView from './_components/KanbanView';
 import CalendarView from './_components/CalendarView';
 import ReturnVehiclesSection from './_components/ReturnVehiclesSection';
-import JobDetailExpanded from './_components/JobDetailExpanded';
-import GlobalSearchResults from './_components/GlobalSearchResults';
+import SearchToolbar from './_components/SearchToolbar';
+import BacklogRailSection from './_components/BacklogRailSection';
+import PromoteJobModal from './_components/PromoteJobModal';
+import BoardSendToRunnerModal from './_components/BoardSendToRunnerModal';
 import CreateJobModal from './_components/CreateJobModal';
-
-/** The uncapped, cross-day rail lanes — the merged Open / Close Rental lane
- *  and Test Drive. Jobs here can be promoted onto a timed slot, and their rows
- *  expand into the same detail panel a slot row does. */
-const UNTIMED_RAIL_SLOTS = ['RETURNS', 'TEST_DRIVE'] as const;
 
 // localStorage-backed view preference as an external store: the server
 // snapshot is always 'table', so server HTML and the hydration render match;
@@ -70,19 +62,26 @@ function setViewPersist(v: PlannerView) {
   notifyViewListeners();
 }
 
+/** Jobs sitting in one lane of the board — none until the first fetch lands. */
+function laneJobs(detail: DetailingResponse['data'] | undefined, key: string) {
+  return detail?.slots[key] ?? [];
+}
+
+function reopenTitle(target: CancelledJob | null): string {
+  return `Reopen ${target?.vehicleNumber || 'this job'}?`;
+}
+
 // react-doctor-disable-next-line react-doctor/no-giant-component -- dashboard orchestrator coordinating kanban/table/breakdown sections; sub-components already extracted, parent holds modal targets
-// react-doctor-disable-next-line react-doctor/prefer-useReducer -- 17 useStates are independent modal target slots (promote, send, revoke, reopen, etc.); each modal owns its own data shape
+// react-doctor-disable-next-line react-doctor/prefer-useReducer -- the useStates are independent modal target slots (promote, send, revoke, reopen, etc.); each modal owns its own data shape
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata defined in layout
 function CommandCenterPageInner() {
   const queryClient = useQueryClient();
-  // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
-  const searchParams = useSearchParams();
   const { canCreate, canDo } = useModulePermissions('detailing');
   // Capacities as Traffic has them set; the SLOT_META numbers are the fallback
   // until the first fetch lands.
   const slotCapacities = useSlotCapacities();
   const timedSlots = TIMED_SLOT_META.map((m) => ({ ...m, maxSlots: slotCapacities?.[m.key] ?? m.maxSlots }));
-  // TODO: refactor to useReducer (17 useState — large dashboard with mixed modal/view/filter/dnd concerns)
+  // TODO: refactor to useReducer (large dashboard with mixed modal/view/filter/dnd concerns)
   const [promoteJob, setPromoteJob] = useState<WaitlistJob | null>(null);
   const [sendTarget, setSendTarget] = useState<SendTarget | null>(null);
   const [expandedKanbanJob, setExpandedKanbanJob] = useState<JobExpandData | null>(null);
@@ -90,17 +89,8 @@ function CommandCenterPageInner() {
   // server (and first client render) always shows 'table' — no hydration
   // mismatch — then flips to the stored view once hydrated.
   const view = useSyncExternalStore(subscribeView, getViewSnapshot, getServerViewSnapshot);
-  // Deep-link support: /command-center?date=YYYY-MM-DD (e.g. from SLA breach banner).
-  const dateParam = searchParams.get('date');
-  const validDateParam = dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : null;
-  const [date, setDate] = useState(() => validDateParam ?? todaySg());
-  // Same-route navigation (banner rendered on this page) updates the param
-  // without remounting — adjust state during render to follow it.
-  const [seenDateParam, setSeenDateParam] = useState(validDateParam);
-  if (validDateParam !== seenDateParam) {
-    setSeenDateParam(validDateParam);
-    if (validDateParam) setDate(validDateParam);
-  }
+  // Board date, following the ?date= deep link.
+  const { date, setDate } = useDateDeepLink();
   const [picFilter, setPicFilter] = useState('');
   const [search, setSearch] = useState('');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -114,61 +104,9 @@ function CommandCenterPageInner() {
   const [reopenTarget, setReopenTarget] = useState<CancelledJob | null>(null);
   const [reopeningId, setReopeningId] = useState<string | null>(null);
 
-  const queryParams = new URLSearchParams({
-    date,
-    ...(picFilter && { pic: picFilter }),
-    ...(search && { q: search }),
-  }).toString();
-
-  const { data, isLoading, isError, isFetching, refetch } = useQuery<DetailingResponse>({
-    queryKey: ['detailing', date, picFilter, search],
-    queryFn: async () => {
-      const res = await fetch(`/api/detailing?${queryParams}`);
-      if (!res.ok) throw new Error('Failed to load');
-      return res.json();
-    },
-    refetchInterval: 15_000,
-    staleTime: 5_000,
-  });
-
-
-  // Wait List — date-less; holds rows across days until promoted.
-  const { data: waitlistData } = useQuery<{ success: boolean; data: WaitlistJob[] }>({
-    queryKey: ['detailing-waitlist'],
-    queryFn: async () => {
-      const res = await fetch('/api/detailing/waitlist');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
-    },
-    refetchInterval: 60_000,
-    staleTime: 10_000,
-  });
-
-  // Open breakdown count — surfaced in KPI strip.
-  const { data: breakdownsData } = useQuery<{ success: boolean; data: unknown[] }>({
-    queryKey: ['breakdowns-open'],
-    queryFn: async () => {
-      const res = await fetch('/api/breakdowns?status=OPEN');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
-    },
-    refetchInterval: 30_000,
-    staleTime: 10_000,
-  });
-  const waitlistCount = waitlistData?.data?.length ?? 0;
-  const breakdownCount = breakdownsData?.data?.length ?? 0;
-
-  // Tomorrow's slot occupancy — used by PromoteModal for capacity display.
-  const tomorrowIso = addDaysIso(todaySg(), 1);
-  const { data: tomorrowDetail } = useQuery<DetailingResponse>({
-    queryKey: ['detailing', tomorrowIso, '', ''],
-    queryFn: async () => {
-      const res = await fetch(`/api/detailing?date=${tomorrowIso}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
-    },
-    staleTime: 30_000,
-  });
+  const { isLoading, isError, isFetching, refetch, detail, summary, pics, returned } =
+    useDetailingBoard(date, picFilter, search);
+  const { waitlist, breakdowns, tomorrowIso, tomorrowBoard } = useBoardSideData();
 
   // ── Staged inline edits ──────────────────────────────────
   // Buffer field edits locally (shown optimistically) and persist on Save.
@@ -201,21 +139,11 @@ function CommandCenterPageInner() {
 
   useUnsavedGuard(isDirty);
 
-  const detail = data?.data;
-  const summary = detail?.summary;
-
   // Active search must actually SHOW its hits: force slot panels open
   // (ignoring the user's collapse state) and, when exactly one job matches,
-  // auto-expand its detail row. Adjust-state-during-render with a seen-guard
-  // (same pattern as the date deep-link above) so it fires once per result set.
-  const searchActive = search.trim() !== '';
-  const searchHits = searchActive && detail ? Object.values(detail.slots).flat() : [];
-  const soleHitId = searchHits.length === 1 ? searchHits[0].id : null;
-  const [seenSoleHit, setSeenSoleHit] = useState<string | null>(null);
-  if (soleHitId !== seenSoleHit) {
-    setSeenSoleHit(soleHitId);
-    if (soleHitId) setExpandedId(soleHitId);
-  }
+  // auto-expand its detail row.
+  const searchActive = useSearchAutoExpand(search, detail, setExpandedId);
+  const panelCollapsed = (key: string) => (searchActive ? false : !!collapsed[key]);
   const invalidateDetailing = () => queryClient.invalidateQueries({ queryKey: ['detailing'] });
   const toggleCollapse = (key: string) => setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
 
@@ -250,6 +178,9 @@ function CommandCenterPageInner() {
     jumpToSection('backlog-wait-list', () => setBacklogOpenSignal((n) => n + 1));
   const jumpToOpenRental = () =>
     jumpToSection('backlog-open-rental', () => setBacklogOpenSignal((n) => n + 1));
+  // Total Jobs → top of the job list (first slot panel), all slots open.
+  const jumpToTotal = () =>
+    jumpToSection(`slot-section-${TIMED_SLOT_META[0].key}`, () => setCollapsed({}));
 
   // Reopen a cancelled job → status back to PENDING on the Wait List, dated
   // today so its aging badge restarts. Confirmed first: it puts a job the CCE
@@ -282,9 +213,29 @@ function CommandCenterPageInner() {
       setReopeningId(null);
     }
   };
-  // Total Jobs → top of the job list (first slot panel), all slots open.
-  const jumpToTotal = () =>
-    jumpToSection(`slot-section-${TIMED_SLOT_META[0].key}`, () => setCollapsed({}));
+
+  // A cross-day search hit was picked — jump the board to that date and row.
+  const goToGlobalHit = (hit: { id: string; jobDate: string; timeSlot: string | null }) => {
+    setDate(hit.jobDate);
+    setSearch('');
+    if (hit.timeSlot === 'BREAKDOWN') {
+      // Breakdown-lane jobs render in their own slot table below
+      // the timed lanes — expand the row and scroll the panel in.
+      jumpToBreakdowns();
+    }
+    setExpandedId(hit.id);
+    // The expanded row only exists on the table — land the CCE there.
+    if (view !== 'table') setViewPersist('table');
+  };
+
+  const openCreateModal = (slot: string | undefined) => {
+    setCreateModalSlot(slot);
+    setShowCreateModal(true);
+  };
+  const closeCreateModal = () => {
+    setShowCreateModal(false);
+    setCreateModalSlot(undefined);
+  };
 
   return (
     <div className="page-container-fluid space-y-3 animate-fade-in">
@@ -296,12 +247,12 @@ function CommandCenterPageInner() {
         <PlannerHeader
           date={date}
           setDate={setDate}
-          pics={detail?.pics ?? []}
+          pics={pics}
           picFilter={picFilter}
           setPicFilter={setPicFilter}
           view={view}
           setView={setViewPersist}
-          onAddJob={() => { setCreateModalSlot(undefined); setShowCreateModal(true); }}
+          onAddJob={() => openCreateModal(undefined)}
           canCreate={canCreate}
         />
 
@@ -309,9 +260,9 @@ function CommandCenterPageInner() {
           <SummaryStrip
             summary={summary}
             detail={detail}
-            waitlistCount={waitlistCount}
-            breakdownCount={breakdownCount}
-            readyReturnCount={(detail?.returned ?? []).length}
+            waitlistCount={waitlist.length}
+            breakdownCount={breakdowns.length}
+            readyReturnCount={returned.length}
             isSaving={saving}
             onTotalClick={jumpToTotal}
             onSlotClick={jumpToSlot}
@@ -335,78 +286,15 @@ function CommandCenterPageInner() {
       )}
 
       {/* ── SEARCH BAR + INLINE STATUS ── */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[200px]">
-            <input
-              type="text"
-              aria-label="Search jobs by vehicle, company, scope, driver, or detail ID"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search vehicle, company, scope, driver, detail ID..."
-              className="h-9 w-full rounded-lg border border-neutral-200 bg-white px-3 pr-9 text-xs focus:border-charcoal focus:outline-none"
-            />
-            {isLoading && (
-              <span className="absolute inset-y-0 right-2 flex items-center">
-                <Spinner size="sm" />
-              </span>
-            )}
-          </div>
-
-          <ExportButton
-            items={[{ type: 'command-center', label: 'Command Center Jobs' }]}
-            disabled={!canDo('export')}
-            title={canDo('export') ? undefined : 'Not permitted for your role'}
-          />
-
-          {isError && (
-            <ErrorInlineAlert
-              tone="danger"
-              message="Couldn’t load detailing data."
-              action={
-                <button
-                  type="button"
-                  onClick={() => refetch()}
-                  disabled={isFetching}
-                  className="font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-60"
-                >
-                  {isFetching ? 'Retrying…' : 'Retry'}
-                </button>
-              }
-            />
-          )}
-        </div>
-
-        {isLoading && !detail && (
-          <output
-            aria-label="Loading detailing data"
-            className="block h-0.5 w-full overflow-hidden rounded-full bg-neutral-100"
-          >
-            <div className="h-full w-1/3 animate-pulse rounded-full bg-charcoal/60" />
-          </output>
-        )}
-
-        {/* Cross-day hits — the planner GET is date-scoped; this band finds
-            the vehicle on ANY date and jumps the board there. */}
-        {searchActive && (
-          <GlobalSearchResults
-            query={search}
-            currentDate={date}
-            onGo={(hit) => {
-              setDate(hit.jobDate);
-              setSearch('');
-              if (hit.timeSlot === 'BREAKDOWN') {
-                // Breakdown-lane jobs render in their own slot table below
-                // the timed lanes — expand the row and scroll the panel in.
-                jumpToBreakdowns();
-              }
-              setExpandedId(hit.id);
-              // The expanded row only exists on the table — land the CCE there.
-              if (view !== 'table') setViewPersist('table');
-            }}
-          />
-        )}
-      </div>
+      <SearchToolbar
+        search={search}
+        onSearchChange={setSearch}
+        load={{ isLoading, isError, isFetching, hasDetail: Boolean(detail), refetch }}
+        canExport={canDo('export')}
+        searchActive={searchActive}
+        date={date}
+        onGlobalHit={goToGlobalHit}
+      />
 
       {/* ── CALENDAR VIEW — month at a glance; picking a day opens its board ── */}
       {view === 'calendar' && (
@@ -421,8 +309,8 @@ function CommandCenterPageInner() {
         <KanbanView
           detail={detail}
           date={date}
-          waitlist={waitlistData?.data ?? []}
-          breakdowns={(breakdownsData?.data ?? []) as Parameters<typeof KanbanView>[0]['breakdowns']}
+          waitlist={waitlist}
+          breakdowns={breakdowns as Parameters<typeof KanbanView>[0]['breakdowns']}
           setExpandedKanbanJob={setExpandedKanbanJob}
           setExpandedId={setExpandedId}
           switchToTableView={() => setViewPersist('table')}
@@ -442,142 +330,99 @@ function CommandCenterPageInner() {
       )}
 
       {/* ── TABLE / LIST VIEW ── */}
-      {view === 'table' && timedSlots.map((sm, idx) => (
-        <SlotTablePanel
-          key={sm.key}
-          slot={sm}
-          slotIndex={idx}
-          date={date}
-          jobs={detail?.slots[sm.key] ?? []}
-          ghosts={(detail?.ghosts ?? []).filter((g) => g.slot === sm.key)}
-          detail={detail}
-          isLoading={isLoading}
-          isError={isError}
-          isFetching={isFetching}
-          refetch={refetch}
-          collapsed={searchActive ? false : !!collapsed[sm.key]}
-          onToggleCollapse={() => toggleCollapse(sm.key)}
-          expandedId={expandedId}
-          setExpandedId={setExpandedId}
-          addingSlot={addingSlot}
-          setAddingSlot={setAddingSlot}
-          setCreateModalSlot={setCreateModalSlot}
-          setShowCreateModal={setShowCreateModal}
-          needsYouFilter={needsYouFilter}
-          handleSave={handleSave}
-          setSendTarget={setSendTarget}
-          invalidateDetailing={invalidateDetailing}
-        />
-      ))}
+      {view === 'table' && (
+        <>
+          {timedSlots.map((sm, idx) => (
+            <SlotTablePanel
+              key={sm.key}
+              slot={sm}
+              slotIndex={idx}
+              date={date}
+              jobs={laneJobs(detail, sm.key)}
+              ghosts={(detail?.ghosts ?? []).filter((g) => g.slot === sm.key)}
+              detail={detail}
+              isLoading={isLoading}
+              isError={isError}
+              isFetching={isFetching}
+              refetch={refetch}
+              collapsed={panelCollapsed(sm.key)}
+              onToggleCollapse={() => toggleCollapse(sm.key)}
+              expandedId={expandedId}
+              setExpandedId={setExpandedId}
+              addingSlot={addingSlot}
+              setAddingSlot={setAddingSlot}
+              setCreateModalSlot={setCreateModalSlot}
+              setShowCreateModal={setShowCreateModal}
+              needsYouFilter={needsYouFilter}
+              handleSave={handleSave}
+              setSendTarget={setSendTarget}
+              invalidateDetailing={invalidateDetailing}
+            />
+          ))}
 
-      {/* ── RETURN VEHICLES — today's completed returns ── */}
-      {view === 'table' && detail && (
-        <div id="ready-return-vehicles" className="scroll-mt-20">
-          <ReturnVehiclesSection
-            jobs={detail.returned ?? []}
+          {/* ── RETURN VEHICLES — today's completed returns ── */}
+          {detail && (
+            <div id="ready-return-vehicles" className="scroll-mt-20">
+              <ReturnVehiclesSection
+                jobs={returned}
+                date={date}
+                handleSave={handleSave}
+                expandedId={expandedId}
+                setExpandedId={setExpandedId}
+                setSendTarget={setSendTarget}
+                openSignal={readyReturnOpenSignal}
+              />
+            </div>
+          )}
+
+          {/* ── BACKLOG: WAIT LIST / RENTAL (inline above Breakdown Jobs) ── */}
+          <BacklogRailSection
+            detail={detail}
             date={date}
-            handleSave={handleSave}
+            waitlist={waitlist}
             expandedId={expandedId}
             setExpandedId={setExpandedId}
+            handleSave={handleSave}
             setSendTarget={setSendTarget}
-            openSignal={readyReturnOpenSignal}
+            canReopen={canDo('reopen-cancelled')}
+            reopeningId={reopeningId}
+            onReopen={setReopenTarget}
+            openSignal={backlogOpenSignal}
+            onPromote={setPromoteJob}
           />
-        </div>
-      )}
 
-      {/* ── BACKLOG: WAIT LIST / RENTAL (inline above Breakdown Jobs) ── */}
-      {view === 'table' && detail && (
-        <BacklogRail
-          returns={detail.slots.RETURNS ?? []}
-          testDrive={detail.slots.TEST_DRIVE ?? []}
-          cancelled={detail.cancelled ?? []}
-          expandedId={expandedId}
-          // Rail rows open the SAME panel as a slot row. The renderer lives
-          // here because this page owns DetailingJob and the send/revoke/
-          // dispatch modal state the panel drives.
-          renderExpanded={(jobId) => {
-            // DetailingJob carries no timeSlot, so the lane is whichever
-            // array the row came out of.
-            const hit = UNTIMED_RAIL_SLOTS.flatMap((key) =>
-              (detail.slots[key] ?? []).map((job) => ({ job, key })),
-            ).find((entry) => entry.job.id === jobId);
-            if (!hit) return null;
-            return (
-              <JobDetailExpanded
-                job={hit.job}
-                date={date}
-                slotKey={hit.key}
-                slotLabel={SLOT_META.find((m) => m.key === hit.key)?.label ?? hit.key}
-                handleSave={handleSave}
-                setSendTarget={setSendTarget}
-              />
-            );
-          }}
-          canReopen={canDo('reopen-cancelled')}
-          reopeningId={reopeningId}
-          onReopen={(id) => {
-            const job = (detail.cancelled ?? []).find((c) => c.id === id);
-            if (job) setReopenTarget(job);
-          }}
-          waitlist={(waitlistData?.data ?? []).map((w) => ({
-            id: w.id,
-            vehicleNumber: w.vehicleNumber,
-            company: w.company,
-            jobScope: w.jobScope,
-            status: w.status,
-            jobPic: w.jobPic,
-            replacementVehicle: w.replacementVehicle,
-            waitingSince: w.jobDate,
-            replRejected: w.replRejected,
-          }))}
-          // Toggle, matching a slot row: a second click closes the panel.
-          onJobClick={(id) => setExpandedId(expandedId === id ? null : id)}
-          openSignal={backlogOpenSignal}
-          onCancel={async (id) => {
-            const job = (waitlistData?.data ?? []).find((w) => w.id === id);
-            const label = job?.vehicleNumber || 'this job';
-            if (!window.confirm(`Cancel ${label} and remove it from the Wait List?`)) return;
-            try {
-              const res = await fetch('/api/detailing', {
-                method: 'DELETE',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id }),
-              });
-              const json = await res.json();
-              if (!res.ok || !json.success) throw new Error(json.error || 'Cancel failed');
-              toast.success(`${label} removed from Wait List`);
-              queryClient.invalidateQueries({ queryKey: ['detailing-waitlist'] });
-              queryClient.invalidateQueries({ queryKey: ['detailing'] });
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : 'Cancel failed');
-            }
-          }}
-          onPromote={(id) => {
-            // Lookup in Wait List first, then across the untimed rail lanes.
-            const waitlistJob = (waitlistData?.data ?? []).find((w) => w.id === id);
-            if (waitlistJob) {
-              setPromoteJob(waitlistJob);
-              return;
-            }
-            const laneJob = UNTIMED_RAIL_SLOTS.flatMap((key) => detail.slots[key] ?? []).find(
-              (j) => j.id === id,
-            );
-            if (laneJob) {
-              setPromoteJob({
-                id: laneJob.id,
-                jobDate: date,
-                jobPic: laneJob.jobPic,
-                vehicleNumber: laneJob.vehicleNumber,
-                vehicleModel: laneJob.vehicleModel,
-                replacementVehicle: laneJob.replacementVehicle,
-                company: laneJob.company,
-                jobScope: laneJob.jobScope,
-                status: laneJob.status,
-                taskStatus: laneJob.taskStatus ?? '',
-              });
-            }
-          }}
-        />
+          {/* ── BREAKDOWN JOBS — same slot-table UI as the timed lanes. Open
+              breakdown jobs are cross-day (they stay on every board from their
+              job_date until completed/cancelled), and their expanded panel's
+              assign flow reads SRT + dispatches the Recovery mobile app. ── */}
+          <div id="breakdown-jobs" className="scroll-mt-20">
+            <SlotTablePanel
+              slot={{ key: 'BREAKDOWN', label: 'Breakdown Jobs' }}
+              slotIndex={timedSlots.length}
+              date={date}
+              jobs={laneJobs(detail, 'BREAKDOWN')}
+              ghosts={[]}
+              detail={detail}
+              isLoading={isLoading}
+              isError={isError}
+              isFetching={isFetching}
+              refetch={refetch}
+              collapsed={panelCollapsed('BREAKDOWNS')}
+              onToggleCollapse={() => toggleCollapse('BREAKDOWNS')}
+              expandedId={expandedId}
+              setExpandedId={setExpandedId}
+              addingSlot={addingSlot}
+              setAddingSlot={setAddingSlot}
+              setCreateModalSlot={setCreateModalSlot}
+              setShowCreateModal={setShowCreateModal}
+              needsYouFilter={needsYouFilter}
+              handleSave={handleSave}
+              setSendTarget={setSendTarget}
+              invalidateDetailing={invalidateDetailing}
+              headerAction={<SrtLeadButton />}
+            />
+          </div>
+        </>
       )}
 
       <ConfirmDialog
@@ -586,175 +431,42 @@ function CommandCenterPageInner() {
         onConfirm={reopenCancelled}
         loading={reopeningId !== null}
         variant="info"
-        title={`Reopen ${reopenTarget?.vehicleNumber || 'this job'}?`}
+        title={reopenTitle(reopenTarget)}
         description="The job returns to the Wait List as Pending, dated today, and its waiting time restarts. Promote it from there to put it back on a slot."
         confirmLabel="Reopen to Wait List"
       />
 
-      {promoteJob && (() => {
-        const capacityByDate: Record<string, Record<string, number>> = {};
-        for (const [iso, source] of [
-          [date, detail?.slots] as const,
-          [tomorrowIso, tomorrowDetail?.data?.slots] as const,
-        ]) {
-          if (!source) continue;
-          const remaining: Record<string, number> = {};
-          for (const m of timedSlots) {
-            const used = source[m.key]?.length ?? 0;
-            remaining[m.key] = (m.maxSlots ?? 0) - used;
-          }
-          capacityByDate[iso] = remaining;
-        }
-        return (
-          <PromoteModal
-            vehicleNumber={promoteJob.vehicleNumber}
-            currentDate={(promoteJob.jobDate ?? '').slice(0, 10)}
-            capacityByDate={capacityByDate}
-            // Capped timed slots first, then the uncapped rail lanes — those
-            // carry no maxSlots, so the modal renders them as always-available
-            // rather than computing a remaining count they don't have.
-            slotMeta={[
-              ...timedSlots.flatMap((m) =>
-                m.maxSlots == null ? [] : [{ key: m.key, label: m.label, maxSlots: m.maxSlots }],
-              ),
-              ...EXTRA_BACKLOG_SLOT_META.map((m) => ({ key: m.key, label: m.label })),
-            ]}
-            onClose={() => setPromoteJob(null)}
-            onConfirm={async (targetDate, targetSlot) => {
-              try {
-                const res = await fetch('/api/detailing', {
-                  method: 'PATCH',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    id: promoteJob.id,
-                    timeSlot: targetSlot,
-                    jobDate: targetDate,
-                  }),
-                });
-                if (!res.ok) {
-                  const errJson = await res.json().catch(() => ({}));
-                  throw new Error((errJson as { error?: string }).error || 'Promote failed');
-                }
-                const json = await res.json();
-                if (!res.ok || !json.success) throw new Error(json.error || 'Promote failed');
-                const label = SLOT_META.find((m) => m.key === targetSlot)?.label ?? targetSlot;
-                toast.success(`Promoted to ${label} · ${targetDate}`);
-                queryClient.invalidateQueries({ queryKey: ['detailing'] });
-                queryClient.invalidateQueries({ queryKey: ['detailing-waitlist'] });
-                setPromoteJob(null);
-              } catch (err) {
-                toast.error(err instanceof Error ? err.message : 'Promote failed');
-              }
-            }}
-          />
-        );
-      })()}
+      {promoteJob && (
+        <PromoteJobModal
+          job={promoteJob}
+          date={date}
+          todayBoard={detail}
+          tomorrowIso={tomorrowIso}
+          tomorrowBoard={tomorrowBoard}
+          timedSlots={timedSlots}
+          onClose={() => setPromoteJob(null)}
+        />
+      )}
 
-      {sendTarget && (() => {
-        const { job: sj, timeSlot: ts, scope, pairIndex, currentCcr } = sendTarget;
-        const slotLabel = TIMED_SLOT_META.find((m) => m.key === ts)?.label ?? ts;
-        // Only a recovery job's ORIGINAL scope (visit seq 1) hands off as a
-        // BREAKDOWN (SRT roster + case dispatch). Later-added scopes are
-        // detailing work — DETAILING link + job-keyed dispatch, so the case's
-        // Recovery-tab ownership stays with the recovery SRT.
-        const sendPairSeq =
-          pairIndex != null
-            ? withPairSeqs(normalizeWorkshopScopes(sj.workshopScopes))[pairIndex]?.seq ?? null
-            : null;
-        const sendJobType =
-          ts === 'BREAKDOWN' && (sendPairSeq == null || sendPairSeq <= 1)
-            ? 'BREAKDOWN'
-            : 'DETAILING';
-        return (
-          <SendToRunnerModal
-            jobId={sj.id}
-            jobType={sendJobType}
-            vehicleNumber={sj.vehicleNumber}
-            defaultName={currentCcr || sj.pickUpBy || sj.jobPic}
-            defaultPhone={sj.contactNumber}
-            defaultTimeSlot={slotLabel}
-            defaultAddress={sj.address}
-            company={sj.company}
-            jobScope={scope ?? sj.jobScope}
-            onClose={() => setSendTarget(null)}
-            onAssigned={(runnerName, runnerEmail) => {
-              if (pairIndex == null) return;
-              // Re-read the job from the live query cache — the modal can sit
-              // open past a background refetch, and writing back from the
-              // open-time snapshot would silently drop interim edits.
-              const live = queryClient.getQueryData<DetailingResponse>(['detailing', date, picFilter, search]);
-              const liveJob = live
-                ? [...Object.values(live.data.slots).flat(), ...(live.data.returned ?? [])].find((x) => x.id === sj.id)
-                : undefined;
-              const pairs = normalizeWorkshopScopes((liveJob ?? sj).workshopScopes).map((p) => ({ ...p }));
-              const base = pairs[pairIndex];
-              if (!base) return;
-              // Fresh assignment resets the pair's live state — a new CCR has
-              // neither failed nor completed anything yet. History (failures)
-              // is the only thing carried over.
-              pairs[pairIndex] = {
-                workshop: base.workshop,
-                scope: base.scope,
-                // Visit number stays with the pair — it moves to the front of
-                // the array below, and mobile numbers `{jobRef}-NN` from this,
-                // not from the position.
-                ...(base.seq ? { seq: base.seq } : {}),
-                ccr: runnerName,
-                ...(runnerEmail ? { ccrEmail: runnerEmail } : {}),
-                ...(base.failures?.length ? { failures: base.failures } : {}),
-                // Visit dispatch stamp — feeds the scope progress panel.
-                dispatchedAt: new Date().toISOString(),
-              };
-              const [assigned] = pairs.splice(pairIndex, 1);
-              pairs.unshift(assigned);
-              handleSave(sj.id, 'workshopScopes', JSON.stringify(pairs));
-            }}
-          />
-        );
-      })()}
-
-      {/* ── BREAKDOWN JOBS — same slot-table UI as the timed lanes. Open
-          breakdown jobs are cross-day (they stay on every board from their
-          job_date until completed/cancelled), and their expanded panel's
-          assign flow reads SRT + dispatches the Recovery mobile app. ── */}
-      {view === 'table' && (
-        <div id="breakdown-jobs" className="scroll-mt-20">
-          <SlotTablePanel
-            slot={{ key: 'BREAKDOWN', label: 'Breakdown Jobs' }}
-            slotIndex={timedSlots.length}
-            date={date}
-            jobs={detail?.slots.BREAKDOWN ?? []}
-            ghosts={[]}
-            detail={detail}
-            isLoading={isLoading}
-            isError={isError}
-            isFetching={isFetching}
-            refetch={refetch}
-            collapsed={searchActive ? false : !!collapsed['BREAKDOWNS']}
-            onToggleCollapse={() => toggleCollapse('BREAKDOWNS')}
-            expandedId={expandedId}
-            setExpandedId={setExpandedId}
-            addingSlot={addingSlot}
-            setAddingSlot={setAddingSlot}
-            setCreateModalSlot={setCreateModalSlot}
-            setShowCreateModal={setShowCreateModal}
-            needsYouFilter={needsYouFilter}
-            handleSave={handleSave}
-            setSendTarget={setSendTarget}
-            invalidateDetailing={invalidateDetailing}
-            headerAction={<SrtLeadButton />}
-          />
-        </div>
+      {sendTarget && (
+        <BoardSendToRunnerModal
+          target={sendTarget}
+          date={date}
+          picFilter={picFilter}
+          search={search}
+          handleSave={handleSave}
+          onClose={() => setSendTarget(null)}
+        />
       )}
 
       {/* ── CREATE JOB MODAL ── */}
       {showCreateModal && (
         <CreateJobModal
           date={date}
-          pics={detail?.pics ?? []}
+          pics={pics}
           initialSlot={createModalSlot}
-          onClose={() => { setShowCreateModal(false); setCreateModalSlot(undefined); }}
-          onCreated={() => { setShowCreateModal(false); setCreateModalSlot(undefined); queryClient.invalidateQueries({ queryKey: ['detailing'] }); }}
+          onClose={closeCreateModal}
+          onCreated={() => { closeCreateModal(); queryClient.invalidateQueries({ queryKey: ['detailing'] }); }}
         />
       )}
     </div>

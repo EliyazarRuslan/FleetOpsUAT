@@ -3,11 +3,11 @@
 import { useState, useId } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
-import Dialog from '@/components/ui/Dialog';
-import StatusBadge from '@/components/ui/StatusBadge';
 import Textarea from '@/components/ui/textarea';
 import { toast } from '@/components/ui/Toast';
+import ApprovalCardSummary from './ApprovalCardSummary';
 import ApprovalHistory from './ApprovalHistory';
+import RejectReasonDialog from './RejectReasonDialog';
 import { MY_APPROVALS_KEY } from '../_lib/query-keys';
 
 /** A pending approval item. Mirrors src/server/workflow/types.ts's PendingItem. */
@@ -35,54 +35,8 @@ export interface PendingItem {
   requestedBy?: string;
 }
 
-/** Fraction of the SLA window (counting back from dueAt) considered "due soon". */
-const DUE_SOON_WINDOW_FRACTION = 0.2;
-
-/** Derived (never persisted) overdue/due-soon state, computed at render time. */
-function slaIndicator(
-  dueAt: string | null,
-  slaMinutes: number | null,
-): 'overdue' | 'due-soon' | null {
-  if (!dueAt) return null;
-  const dueMs = Date.parse(dueAt);
-  if (Number.isNaN(dueMs)) return null;
-  const now = Date.now();
-  if (now > dueMs) return 'overdue';
-  if (slaMinutes != null && now >= dueMs - slaMinutes * 60_000 * DUE_SOON_WINDOW_FRACTION) {
-    return 'due-soon';
-  }
-  return null;
-}
-
 interface ApprovalQueueCardProps {
   item: PendingItem;
-}
-
-/** Compact relative age: "5m ago", "3h ago", "2d ago", else a short date. */
-function formatAge(iso: string | null): string {
-  if (!iso) return '—';
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return iso;
-  const diffMs = Date.now() - then;
-  const mins = Math.floor(diffMs / 60_000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString('en-SG', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'Asia/Singapore',
-  });
-}
-
-function fullTimestamp(iso: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('en-SG', { timeZone: 'Asia/Singapore' });
 }
 
 /**
@@ -183,46 +137,10 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
     setReasonError(null);
   };
 
-  // Derived at render time — never persisted (SLA-03).
-  const sla = slaIndicator(item.dueAt, item.slaMinutes);
-
   return (
     <article className="card group p-4 transition-shadow hover:shadow-md">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <StatusBadge status={item.currentStepKey ?? item.status} size="sm" />
-            {sla === 'overdue' && (
-              <StatusBadge tone="danger" size="sm">
-                Overdue
-              </StatusBadge>
-            )}
-            {sla === 'due-soon' && (
-              <StatusBadge tone="warning" size="sm">
-                Due soon
-              </StatusBadge>
-            )}
-            <span className="text-2xs font-medium text-neutral-400" title={fullTimestamp(item.createdAt)}>
-              {formatAge(item.createdAt)}
-            </span>
-          </div>
-          {/* Vehicle + job number when the object could be resolved; the raw
-              id is the fallback, and stays available as the tooltip. */}
-          <p className="mt-1.5 truncate text-sm font-semibold text-charcoal" title={item.objectId}>
-            {item.title ?? `#${item.objectId}`}
-          </p>
-          {item.subtitle && (
-            <p className="mt-0.5 truncate text-xs text-neutral-500">{item.subtitle}</p>
-          )}
-          <p className="mt-0.5 text-xs text-neutral-500">
-            {/* A mobile CCR request is raised by the system on their behalf, so
-                the object's own requester wins when it records one. */}
-            Requested by{' '}
-            <span className="font-medium text-neutral-700">
-              {item.requestedBy ?? item.initiatorName ?? `User ${item.initiatedBy}`}
-            </span>
-          </p>
-        </div>
+        <ApprovalCardSummary item={item} />
 
         <div className="flex shrink-0 items-center gap-2">
           <Button
@@ -295,59 +213,21 @@ export default function ApprovalQueueCard({ item }: ApprovalQueueCardProps) {
       </div>
 
       {/* Reject reason modal */}
-      <Dialog
-        isOpen={rejectOpen}
+      <RejectReasonDialog
+        item={item}
+        open={rejectOpen}
+        idPrefix={reasonId}
+        reasonFieldId={reasonFieldId}
+        reason={reason}
+        reasonError={reasonError}
+        pending={rejectMutation.isPending}
+        onReasonChange={(value) => {
+          setReason(value);
+          if (reasonError) setReasonError(null);
+        }}
+        onSubmit={handleRejectSubmit}
         onClose={closeReject}
-        size="sm"
-        ariaLabelledBy={`${reasonId}-title`}
-        blockBackdropClose
-        header={
-          <h2 id={`${reasonId}-title`} className="text-base font-semibold text-charcoal">
-            Reject request
-          </h2>
-        }
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="command" size="sm" onClick={closeReject} disabled={rejectMutation.isPending}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              type="submit"
-              form={`${reasonId}-form`}
-              loading={rejectMutation.isPending}
-            >
-              Confirm reject
-            </Button>
-          </div>
-        }
-      >
-        <form id={`${reasonId}-form`} onSubmit={handleRejectSubmit} className="px-6 py-4">
-          <p className="mb-3 text-sm text-neutral-600">
-            Rejecting <span className="font-medium text-charcoal">{item.title ?? `#${item.objectId}`}</span>. This
-            will be returned to{' '}
-            <span className="font-medium text-charcoal">
-              {item.initiatorName ?? `User ${item.initiatedBy}`}
-            </span>
-            .
-          </p>
-          <Textarea
-            id={reasonFieldId}
-            label="Reason"
-            required
-            value={reason}
-            onChange={(e) => {
-              setReason(e.target.value);
-              if (reasonError) setReasonError(null);
-            }}
-            rows={3}
-            placeholder="Explain why this is being rejected…"
-            error={reasonError ?? undefined}
-            aria-invalid={reasonError ? true : undefined}
-          />
-        </form>
-      </Dialog>
+      />
     </article>
   );
 }

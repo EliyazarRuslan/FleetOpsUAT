@@ -1,0 +1,44 @@
+import { todaySg } from '@/lib/sgTime';
+import { PER_DETAIL_ALLOWANCE } from '../_components/tripAllowance';
+import type { FormState } from '../_components/types';
+
+export const EMPTY_FORM: FormState = {
+  detailingJobId: '',
+  dispatchId: '',
+  detailNo: '',
+  purposeOfDetail: [''],
+  jobPic: '',
+  reference: '',
+  vehicleNumber: '',
+  vehicleModel: '',
+  replacementVehicle: '',
+  replacementVehicleModel: '',
+  obuNumber: '',
+  fuelType: '',
+  company: '',
+  userName: '',
+  contactNumber: '',
+  detailDate: todaySg(),
+  startTime: '',
+  timeSlot: '',
+  addressOfDetail: '',
+  numberOfDetail: '1',
+  claim12: false,
+  claim25: false,
+  claim32: false,
+  claim40: false,
+  totalTripAllowance: String(PER_DETAIL_ALLOWANCE),
+  overtimeStart: '',
+  overtimeEnd: '',
+  overtimeReason: '',
+  expenses: [],
+  remarks: '',
+};
+
+/** SGT wall clock as "HH:mm" — formatter built once at module scope. */
+const SG_CLOCK_FMT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Singapore', hour: '2-digit', minute: '2-digit', hour12: false,
+});
+export function nowSgClock(): string {
+  return SG_CLOCK_FMT.format(new Date());
+}

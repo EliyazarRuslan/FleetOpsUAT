@@ -51,6 +51,17 @@ function roleLabel(role: string): string {
   return humanizeRole(role);
 }
 
+/** Thrown/network errors win; otherwise a `success: false` envelope surfaces its own message. */
+function rulesErrorMessage(
+  isError: boolean,
+  error: unknown,
+  data: ApiResponse<IncentiveRule[]> | undefined,
+): string | null {
+  if (isError) return error instanceof Error ? error.message : 'Failed to load rules';
+  if (data && !data.success) return data.error ?? 'Failed to load rules';
+  return null;
+}
+
 /* ------------------------------------------------------------------ *
  * Section
  * ------------------------------------------------------------------ */
@@ -92,13 +103,7 @@ export default function IncentiveRulesSection() {
   });
 
   const rules = data?.data ?? [];
-  const errorMsg = isError
-    ? error instanceof Error
-      ? error.message
-      : 'Failed to load rules'
-    : data && !data.success
-      ? data.error ?? 'Failed to load rules'
-      : null;
+  const errorMsg = rulesErrorMessage(isError, error, data);
 
   const handleSaveRow = (rule: IncentiveRule, patch: Partial<RulePayload>) => {
     upsertRule.mutate(
@@ -166,44 +171,62 @@ export default function IncentiveRulesSection() {
           description="Add one above to start paying out incentives by job type and role."
         />
       ) : (
-        <div className="card overflow-hidden p-0">
-          {/* Mobile list (<md) */}
-          <ul className="divide-y divide-neutral-100 md:hidden">
-            {rules.map((rule) => (
-              <li key={String(rule.id)} className="px-4 py-3">
-                <RuleMobileRow rule={rule} onSave={handleSaveRow} pending={upsertRule.isPending} />
-              </li>
-            ))}
-          </ul>
-
-          {/* Desktop / tablet table */}
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="bg-neutral-50/80">
-                  <th className="label-th px-4 py-3 text-left">Job Type</th>
-                  <th className="label-th px-4 py-3 text-left">Role</th>
-                  <th className="label-th px-4 py-3 text-left">Label</th>
-                  <th className="label-th w-32 px-4 py-3 text-right">Amount</th>
-                  <th className="label-th w-28 px-4 py-3 text-right">Active</th>
-                  <th className="label-th w-24 px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100">
-                {rules.map((rule) => (
-                  <RuleRow
-                    key={String(rule.id)}
-                    rule={rule}
-                    onSave={handleSaveRow}
-                    pending={upsertRule.isPending}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <RulesList rules={rules} onSave={handleSaveRow} pending={upsertRule.isPending} />
       )}
     </SettingsSection>
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Rules list — mobile cards + desktop table
+ * ------------------------------------------------------------------ */
+
+function RulesList({
+  rules,
+  onSave,
+  pending,
+}: {
+  rules: IncentiveRule[];
+  onSave: (rule: IncentiveRule, patch: Partial<RulePayload>) => void;
+  pending: boolean;
+}) {
+  return (
+    <div className="card overflow-hidden p-0">
+      {/* Mobile list (<md) */}
+      <ul className="divide-y divide-neutral-100 md:hidden">
+        {rules.map((rule) => (
+          <li key={String(rule.id)} className="px-4 py-3">
+            <RuleMobileRow rule={rule} onSave={onSave} pending={pending} />
+          </li>
+        ))}
+      </ul>
+
+      {/* Desktop / tablet table */}
+      <div className="hidden overflow-x-auto md:block">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="bg-neutral-50/80">
+              <th className="label-th px-4 py-3 text-left">Job Type</th>
+              <th className="label-th px-4 py-3 text-left">Role</th>
+              <th className="label-th px-4 py-3 text-left">Label</th>
+              <th className="label-th w-32 px-4 py-3 text-right">Amount</th>
+              <th className="label-th w-28 px-4 py-3 text-right">Active</th>
+              <th className="label-th w-24 px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-100">
+            {rules.map((rule) => (
+              <RuleRow
+                key={String(rule.id)}
+                rule={rule}
+                onSave={onSave}
+                pending={pending}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 
