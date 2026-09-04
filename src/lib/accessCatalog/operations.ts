@@ -129,4 +129,19 @@ export const OPERATIONS_MODULES: AccessModule[] = [
     { key: 'complete', label: 'Complete' }, { key: 'cancel', label: 'Cancel', sensitive: true },
     { key: 'export', label: 'Export' },
   ]},
+  // Management Dashboard — one module per tab so Access Control can grant a
+  // single band (e.g. Daily Jobs to CCE) without opening the whole page.
+  // Replaces the retired dashboards-* modules (2026-09-04).
+  { module: 'mgmt-dash-jobs', label: 'Management Dashboard · Daily Jobs', group: 'operations', navHref: '/management-dashboard', fields: [], actions: [
+    { key: 'export', label: 'Export' },
+  ]},
+  { module: 'mgmt-dash-cce', label: 'Management Dashboard · CCE Productivity', group: 'operations', navHref: '/management-dashboard', fields: [], actions: [
+    { key: 'export', label: 'Export' },
+  ]},
+  { module: 'mgmt-dash-incentives', label: 'Management Dashboard · Incentives', group: 'operations', navHref: '/management-dashboard', fields: [], actions: [
+    { key: 'export', label: 'Export' },
+  ]},
+  { module: 'mgmt-dash-crew', label: 'Management Dashboard · Crew Performance', group: 'operations', navHref: '/management-dashboard', fields: [], actions: [
+    { key: 'export', label: 'Export' },
+  ]},
 ];

@@ -84,8 +84,9 @@ gates; the 17 primary-role-only checks move to `rolesOf` union.
   of non-granted modules (APIs enforce server-side regardless).
 - `proxy.ts` keeps: auth, security headers, mobile-only bounce (adds nothing hardcoded
   beyond `/settings` + `/data-load` super_admin belt-and-braces).
-- Dashboards sub-tabs become modules (`dashboards-management`, `dashboards-traffic`,
-  `dashboards-workshop`, `dashboards-admin`) so custom roles can be granted tabs.
+- Management Dashboard tabs are modules (`mgmt-dash-jobs`, `mgmt-dash-cce`,
+  `mgmt-dash-incentives`, `mgmt-dash-crew`) so custom roles can be granted tabs.
+  (They replaced the `dashboards-*` sub-tab modules on 2026-09-04.)
 
 ## UI
 

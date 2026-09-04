@@ -12,6 +12,15 @@ import { listDays } from '@/server/breakdownRoster/days';
 import { loadCrew } from '@/server/breakdownRoster/crew';
 import { loadHolidaySet } from '@/server/breakdownRoster/holidays';
 import { payoutSheetRows, rosterSheetRows } from '@/server/breakdownRoster/payoutExport';
+import { parseWindow, WindowError } from '@/server/managementDashboard/filters';
+import { cached } from '@/server/managementDashboard/cache';
+import { loadDailyJobs } from '@/server/managementDashboard/jobs';
+import { loadCce } from '@/server/managementDashboard/cce';
+import { loadCrew as loadDashCrew } from '@/server/managementDashboard/crew';
+import { loadIncentives } from '@/server/managementDashboard/incentives';
+import { cceSheets, crewSheets, incentivesSheets, jobsSheets } from '@/lib/managementDashboard/exportSheets';
+import type { ExportSheet } from '@/lib/managementDashboard/exportSheets';
+import type { Window } from '@/lib/managementDashboard/types';
 import * as XLSX from 'xlsx';
 
 type ExportType =
@@ -25,7 +34,6 @@ type ExportType =
   | 'customer-claims'
   | 'recovery'
   | 'traffic-productivity'
-  | 'management'
   | 'open-rentals'
   | 'close-rentals'
   | 'vouchers'
@@ -42,10 +50,24 @@ type ExportType =
   | 'cce-followups'
   | 'inspections'
   | 'command-center'
-  | 'breakdown-roster-payout';
+  | 'breakdown-roster-payout'
+  | 'mgmt-dash-jobs'
+  | 'mgmt-dash-cce'
+  | 'mgmt-dash-incentives'
+  | 'mgmt-dash-crew';
 
 /** Parameterised export types — dispatched by hand in GET, not via EXPORTERS. */
-type ParamExportType = 'management' | 'breakdown-roster-payout';
+type ParamExportType =
+  | 'breakdown-roster-payout'
+  | 'mgmt-dash-jobs'
+  | 'mgmt-dash-cce'
+  | 'mgmt-dash-incentives'
+  | 'mgmt-dash-crew';
+
+/** The four Management Dashboard exports share one window-parsing branch. */
+const MGMT_DASH_TYPES = ['mgmt-dash-jobs', 'mgmt-dash-cce', 'mgmt-dash-incentives', 'mgmt-dash-crew'] as const;
+type MgmtDashType = (typeof MGMT_DASH_TYPES)[number];
+const isMgmtDash = (t: ExportType): t is MgmtDashType => (MGMT_DASH_TYPES as readonly string[]).includes(t);
 
 const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -313,72 +335,6 @@ async function exportTrafficProductivity() {
       'Incentive Earned': Number(r.incentive_earned ?? 0),
     };
   });
-}
-
-async function exportManagement(): Promise<{ name: string; rows: Record<string, unknown>[] }[]> {
-  const pool = await getReadPool();
-
-  const [runRateResult, costResult, jobStatusResult, vehicleStatusResult] = await Promise.all([
-    pool.request().query(`
-      SELECT FORMAT(created_at, 'yyyy-MM') AS month, COUNT(*) AS jobs
-      FROM jobs
-      WHERE created_at >= DATEADD(month, -12, GETDATE())
-      GROUP BY FORMAT(created_at, 'yyyy-MM')
-      ORDER BY month ASC
-    `),
-    pool.request().query(`
-      SELECT
-        (SELECT ISNULL(SUM(amount), 0) FROM fc_customer_charges) AS charges_total,
-        (SELECT ISNULL(SUM(cost_amount), 0) FROM fc_tow_dispatches) AS tow_total,
-        (SELECT ISNULL(SUM(quotation_amount), 0) FROM workshop_jobs) AS workshop_total
-    `),
-    pool.request().query(`
-      SELECT status, COUNT(*) AS count
-      FROM jobs
-      GROUP BY status
-      ORDER BY count DESC
-    `),
-    pool.request().query(`
-      SELECT code AS status, COUNT(*) AS count
-      FROM vehicle_statuses
-      WHERE is_current = 1
-      GROUP BY code
-      ORDER BY count DESC
-    `),
-  ]);
-
-  const runRate = runRateResult.recordset.map((r: Record<string, unknown>) => ({
-    'Month': r.month ? String(r.month) : '',
-    'Jobs': Number(r.jobs ?? 0),
-  }));
-
-  const cost = (() => {
-    const c = costResult.recordset[0] ?? {};
-    return [
-      { 'Category': 'Customer Charges', 'Total': Number(c.charges_total ?? 0) },
-      { 'Category': 'Tow Dispatches', 'Total': Number(c.tow_total ?? 0) },
-      { 'Category': 'Workshop Quotations', 'Total': Number(c.workshop_total ?? 0) },
-    ];
-  })();
-
-  const status = [
-    ...jobStatusResult.recordset.map((r: Record<string, unknown>) => ({
-      'Domain': 'Job',
-      'Status': r.status ? String(r.status) : '',
-      'Count': Number(r.count ?? 0),
-    })),
-    ...vehicleStatusResult.recordset.map((r: Record<string, unknown>) => ({
-      'Domain': 'Vehicle',
-      'Status': r.status ? String(r.status) : '',
-      'Count': Number(r.count ?? 0),
-    })),
-  ];
-
-  return [
-    { name: 'RunRate', rows: runRate },
-    { name: 'Cost', rows: cost },
-    { name: 'Status', rows: status },
-  ];
 }
 
 async function exportOpenRentals() {
@@ -754,6 +710,16 @@ async function exportBreakdownRosterPayout(month: string): Promise<Array<{ name:
   ];
 }
 
+/** One Management Dashboard tab for a resolved window: two sheets per tab. */
+/** Same memo keys as the /api/management-dashboard routes, so an export reuses a fresh dashboard load. */
+async function exportMgmtDash(type: MgmtDashType, window: Window): Promise<ExportSheet[]> {
+  const key = JSON.stringify(window);
+  if (type === 'mgmt-dash-jobs') return jobsSheets(await cached(`jobs:${key}`, () => loadDailyJobs(window)));
+  if (type === 'mgmt-dash-cce') return cceSheets(await cached(`cce:${key}`, () => loadCce(window)));
+  if (type === 'mgmt-dash-incentives') return incentivesSheets(await cached(`incentives:${window.month}`, () => loadIncentives(window)));
+  return crewSheets(await cached(`crew:${key}`, () => loadDashCrew(window)));
+}
+
 const EXPORTERS: Record<
   Exclude<ExportType, ParamExportType>,
   () => Promise<Record<string, unknown>[]>
@@ -800,7 +766,6 @@ const TYPE_ROLES: Record<ExportType, Role[]> = {
   incentives: FINANCE_ROLES,
   'customer-bills': FINANCE_ROLES,
   'customer-claims': FINANCE_ROLES,
-  management: FINANCE_ROLES,
   'open-rentals': ['super_admin', 'branch_manager', 'cce', 'customer_service'],
   'close-rentals': ['super_admin', 'branch_manager', 'cce', 'customer_service'],
   vouchers: ['super_admin', 'branch_manager', 'cce', 'customer_service', 'finance'],
@@ -818,6 +783,10 @@ const TYPE_ROLES: Record<ExportType, Role[]> = {
   inspections: ['super_admin', 'branch_manager', 'rental_officer', 'inspector'],
   'command-center': ['super_admin', 'branch_manager', 'cce', 'customer_service', 'traffic_controller'],
   'breakdown-roster-payout': ['super_admin', 'branch_manager', 'cce', 'finance'],
+  'mgmt-dash-jobs': FINANCE_ROLES,
+  'mgmt-dash-cce': FINANCE_ROLES,
+  'mgmt-dash-incentives': FINANCE_ROLES,
+  'mgmt-dash-crew': FINANCE_ROLES,
 };
 
 /** Access-control module owning each export, so the `export` action is
@@ -829,12 +798,11 @@ const TYPE_MODULES: Record<ExportType, string> = {
   workshop: 'workshop',
   breakdowns: 'recoveries',
   recovery: 'recoveries',
-  'traffic-productivity': 'dashboards-traffic',
+  'traffic-productivity': 'traffic',
   incentives: 'incentives',
   'customer-bills': 'customer-bills',
   'customer-claims': 'customer-charges',
   'customer-charges': 'customer-charges',
-  management: 'dashboards-management',
   'open-rentals': 'open-rentals',
   'close-rentals': 'close-rentals',
   'job-completed': 'job-completed',
@@ -851,6 +819,10 @@ const TYPE_MODULES: Record<ExportType, string> = {
   inspections: 'inspections',
   'command-center': 'detailing',
   'breakdown-roster-payout': 'breakdown-roster',
+  'mgmt-dash-jobs': 'mgmt-dash-jobs',
+  'mgmt-dash-cce': 'mgmt-dash-cce',
+  'mgmt-dash-incentives': 'mgmt-dash-incentives',
+  'mgmt-dash-crew': 'mgmt-dash-crew',
 };
 
 function sheetName(name: string): string {
@@ -877,10 +849,12 @@ export async function GET(
     const wb = XLSX.utils.book_new();
     let filename = `fleetops_${type}_${todaySg()}.xlsx`;
 
-    if (exportType === 'management' || exportType === 'breakdown-roster-payout') {
-      let sheets: Array<{ name: string; rows: Record<string, unknown>[] }>;
-      if (exportType === 'management') {
-        sheets = await exportManagement();
+    if (isMgmtDash(exportType) || exportType === 'breakdown-roster-payout') {
+      let sheets: ExportSheet[];
+      if (isMgmtDash(exportType)) {
+        const window = parseWindow(request.nextUrl.searchParams, todaySg());
+        sheets = await exportMgmtDash(exportType, window);
+        filename = `fleetops_${exportType}_${window.from}_${window.to}.xlsx`;
       } else {
         const month = request.nextUrl.searchParams.get('month') ?? '';
         if (!MONTH_PARAM.test(month)) {
@@ -915,6 +889,10 @@ export async function GET(
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
     }
+    if (error instanceof WindowError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+    }
+    console.error('[export]', error);
     return NextResponse.json({ success: false, error: 'Export failed' }, { status: 500 });
   }
 }

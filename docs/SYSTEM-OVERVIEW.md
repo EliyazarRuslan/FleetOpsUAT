@@ -118,7 +118,7 @@ Roles seen: `super_admin`, `branch_manager`, `finance`, `traffic_controller`, `r
 | G | Mobile & Field Capability | `/m/*`, offline queue | ~90% |
 | H | Master Data | `settings` (fleet upload, vendors), `customers` | ~90% |
 | I | Integrations (read-only) | Fabric MX/AX | 100% |
-| J | Dashboards & Reporting | `dashboards`, `analytics`, `command-center`, `/api/export` | ~95% |
+| J | Dashboards & Reporting | `management-dashboard`, `analytics`, `command-center`, `/api/export` | ~95% |
 
 ---
 
@@ -328,20 +328,23 @@ WorkManager + Room offline queue, Retrofit → `/api/mobile/*`.
 
 ## 10. Dashboards & Reporting (Module J)
 
-In-process cache keyed by filter combo (60s; 30s for traffic-recovery). Period buckets
-(day/week/month) built from constant SQL fragments (never user input).
+`/management-dashboard` (OPERATIONS) replaced the legacy `/dashboards` page on 2026-09-04;
+`/dashboards` now redirects there. Four tabs, each its own access-control module
+(`mgmt-dash-jobs|cce|incentives|crew`), fed by `fc_detailing_jobs` / dispatch / ledger data.
+In-process cache keyed by the resolved filter window (60s). Period buckets (day/week/month)
+built from constant SQL fragments (never user input). Fullscreen TV mode cycles the tabs.
 
 | Dashboard | Endpoint | Highlights |
 |-----------|----------|-----------|
-| Management | `/api/dashboards/management` | run-rate, cost (charges+tow+workshop), vehicle/job status, incentives, bills value |
-| Traffic/Recovery | `/api/dashboards/traffic-recovery` | volume trend, per-driver productivity+incentive, recovery by status/type, avg recovery hrs, movement trend, pending/new |
-| Workshop | `/api/dashboards/workshop` (summary) | repair status, days-in-workshop, est ready, next job |
-| Admin | `/api/dashboards/admin` | bills by status, aging buckets, claims/charges by status, avg approve hrs |
+| Daily Jobs | `/api/management-dashboard/jobs` | created/completed/cancelled/failed per bucket, completion %, weekday × slot heat, job drill-down |
+| CCE Productivity | `/api/management-dashboard/cce` | active CCE headcount vs avg jobs per CCE, leaderboard with sparkline, CCE × bucket matrix |
+| Incentives | `/api/management-dashboard/incentives` | per-crew detailing/recovery/roster-duty payout, 6-month trend, projected month end |
+| Crew Performance | `/api/management-dashboard/crew` | assigned vs completed per crew, completion %, failed, OT hours, completion trend |
 | Analytics | `/api/analytics` | fleet/customer/job/event/accident counts, status & type breakdowns |
 
 **Excel export** — `GET /api/export/[type]` (xlsx), 26+ types, role-gated, row caps (1k–5k):
 `fleet, jobs, workshop, servicing, breakdowns, incentives, customer-bills, customer-claims,
-recovery, traffic-productivity, management (multi-sheet), open-rentals, close-rentals, vouchers,
+recovery, traffic-productivity, mgmt-dash-jobs/cce/incentives/crew (multi-sheet), open-rentals, close-rentals, vouchers,
 customer-charges, quotations, replacements, lta-inspections, customers, bookings, self-collect,
 wash-jobs, job-completed, repair-completed, cce-followups, inspections, command-center`.
 

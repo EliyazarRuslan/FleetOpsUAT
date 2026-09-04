@@ -1,21 +1,9 @@
-// Admin-group modules. Dashboards sub-tabs are their own modules so a role
-// (incl. custom roles) can be granted individual tabs — previously the tabs
-// were hardcoded role arrays in DashboardsShell.
+// Admin-group modules. The four dashboards-* sub-tab modules were retired on
+// 2026-09-04 when /dashboards was replaced by /management-dashboard — their
+// replacements (mgmt-dash-*) live in operations.ts.
 import type { AccessModule } from './types';
 
 export const ADMIN_MODULES: AccessModule[] = [
-  { module: 'dashboards-management', label: 'Dashboards · Management', group: 'admin', navHref: '/dashboards', fields: [], actions: [
-    { key: 'export', label: 'Export' },
-  ]},
-  { module: 'dashboards-traffic', label: 'Dashboards · Traffic & Recovery', group: 'admin', navHref: '/dashboards', fields: [], actions: [
-    { key: 'export', label: 'Export' },
-  ]},
-  { module: 'dashboards-workshop', label: 'Dashboards · Workshop', group: 'admin', navHref: '/dashboards', fields: [], actions: [
-    { key: 'export', label: 'Export' },
-  ]},
-  { module: 'dashboards-admin', label: 'Dashboards · Admin', group: 'admin', navHref: '/dashboards', fields: [], actions: [
-    { key: 'export', label: 'Export' },
-  ]},
   { module: 'analytics', label: 'Analytics', group: 'admin', navHref: '/analytics', fields: [], actions: [
     { key: 'export', label: 'Export' },
   ]},

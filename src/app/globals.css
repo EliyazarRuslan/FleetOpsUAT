@@ -28,6 +28,9 @@
 
   /* Neutral ramp — slate-leaning per DESIGN.md */
   --color-neutral-50:  #FCFAF7;        /* muted bg alias */
+  --color-white: #FFFFFF;
+  --color-rank-silver: #C7C9CC;        /* podium 2nd */
+  --color-rank-bronze: #C08552;        /* podium 3rd */
   --color-neutral-100: #F5F0EB;        /* cream alias */
   --color-neutral-200: #E8E0D8;        /* warm border alias */
   --color-neutral-300: #CBD5E1;        /* slate-300 */
@@ -574,3 +577,37 @@ body {
 /* Scrollbar hide */
 .scrollbar-none::-webkit-scrollbar { display: none; }
 .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* ── TV / wallboard mode ─────────────────────────────────────────────────
+   Applied by src/app/(dashboard)/management-dashboard/_components/TvMode.tsx,
+   which stamps `data-kiosk` on the fullscreen wrapper. Cards invert onto the
+   charcoal ground and the type scale grows with the viewport so the numbers
+   stay readable from across a workshop floor. Charts are unaffected: they
+   colour from CSS variables, which keep their values here. */
+[data-kiosk] {
+  --color-neutral-200: rgba(255, 255, 255, 0.14);
+  font-size: clamp(14px, 1.1vw, 20px);
+}
+[data-kiosk] .card {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--color-white);
+}
+[data-kiosk] .text-charcoal {
+  color: var(--color-white);
+}
+[data-kiosk] .text-neutral-500,
+[data-kiosk] .text-neutral-400 {
+  color: rgba(255, 255, 255, 0.6);
+}
+/* Leaderboard chrome: light by default, transparent/tinted on the kiosk ground. */
+.dash-sticky-head { background: var(--color-white); }
+.dash-rank-1 { background: var(--color-neutral-50); }
+[data-kiosk] .dash-sticky-head { background: var(--color-charcoal); }
+[data-kiosk] .dash-rank-1 { background: color-mix(in srgb, var(--color-primary) 12%, transparent); }
+[data-kiosk] .bg-white { background: transparent; }
+/* Wallboard: honour reduced motion — no pulsing dot, no sliding progress bar. */
+@media (prefers-reduced-motion: reduce) {
+  [data-kiosk] .animate-pulse { animation: none; }
+  [data-kiosk] [role="progressbar"] > div { transition: none; }
+}

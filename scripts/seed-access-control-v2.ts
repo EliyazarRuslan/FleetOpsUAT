@@ -103,10 +103,11 @@ const LEGACY_NAV_ROLES: Record<string, string[] | null> = {
  *   ships with.
  */
 const MODULE_VIEW_OVERRIDES: Record<string, string[]> = {
-  'dashboards-management': ['super_admin', 'branch_manager', 'finance'],
-  'dashboards-admin': ['super_admin', 'branch_manager', 'finance'],
-  'dashboards-traffic': ['super_admin', 'branch_manager', 'traffic_controller', 'rental_officer', 'recovery_team'],
-  'dashboards-workshop': ['super_admin', 'branch_manager', 'workshop_staff', 'rental_officer', 'inspector'],
+  // Management Dashboard (2026-09-04) — one module per tab.
+  'mgmt-dash-jobs': ['super_admin', 'branch_manager', 'finance'],
+  'mgmt-dash-cce': ['super_admin', 'branch_manager', 'finance'],
+  'mgmt-dash-incentives': ['super_admin', 'branch_manager', 'finance'],
+  'mgmt-dash-crew': ['super_admin', 'branch_manager', 'finance'],
   'self-collect': ['super_admin', 'branch_manager', 'cce', 'customer_service'],
   reports: ['super_admin', 'branch_manager', 'finance'],
 };
@@ -247,8 +248,8 @@ const FLEET_TAB_MODULES = [
 
 /** Managers see the reporting surfaces and the command centre, read-only. */
 const MANAGER_VIEW_MODULES = [
-  'dashboards-management', 'dashboards-traffic', 'dashboards-workshop',
-  'dashboards-admin', 'analytics', 'utilization', 'detailing', 'reports',
+  'mgmt-dash-jobs', 'mgmt-dash-cce', 'mgmt-dash-incentives', 'mgmt-dash-crew',
+  'analytics', 'utilization', 'detailing', 'reports',
 ];
 
 // 'vehicle-history' is not a /fleet tab (it has its own nav route), so it sits

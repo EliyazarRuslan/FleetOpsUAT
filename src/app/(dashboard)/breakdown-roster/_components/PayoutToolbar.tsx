@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Button from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
 import { downloadErrorMessage, downloadFile } from '../_lib/download';
-import MonthPicker from './MonthPicker';
+import MonthPicker from '@/components/ui/MonthPicker';
 
 interface Props {
   month: string;

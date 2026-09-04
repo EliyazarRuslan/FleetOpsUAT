@@ -1,7 +1,7 @@
 'use client';
 
 import Button from '@/components/ui/Button';
-import MonthPicker from './MonthPicker';
+import MonthPicker from '@/components/ui/MonthPicker';
 
 interface Props {
   month: string;

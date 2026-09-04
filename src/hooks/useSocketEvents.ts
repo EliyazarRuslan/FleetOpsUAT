@@ -18,6 +18,21 @@ interface DetailingAddedPayload {
   date: string;
 }
 
+/**
+ * The Management Dashboard listens to six busy events; one trailing-edge timer
+ * collapses a burst (a CCE filing ten jobs, a roster regenerate) into a single
+ * refetch of the `['management-dashboard']` prefix.
+ */
+const DASH_INVALIDATE_DEBOUNCE_MS = 2_000;
+let dashTimer: ReturnType<typeof setTimeout> | null = null;
+function invalidateDashboard(queryClient: ReturnType<typeof useQueryClient>): void {
+  if (dashTimer) clearTimeout(dashTimer);
+  dashTimer = setTimeout(() => {
+    dashTimer = null;
+    queryClient.invalidateQueries({ queryKey: ['management-dashboard'] });
+  }, DASH_INVALIDATE_DEBOUNCE_MS);
+}
+
 const SLOT_LABEL: Record<string, string> = {
   '0930': '0930 - 1000',
   '1130': '1130 - 1200',
@@ -72,6 +87,7 @@ export function useSocketEvents() {
     const s = getSocket();
 
     s.on('breakdown:new', (payload: { id?: string }) => {
+      invalidateDashboard(queryClient);
       if (payload?.id) markFresh('breakdown', payload.id, 'breakdown');
       queryClient.invalidateQueries({ queryKey: ['command-center'] });
       queryClient.invalidateQueries({ queryKey: ['breakdowns'] });
@@ -79,6 +95,7 @@ export function useSocketEvents() {
     });
 
     s.on('breakdown:updated', () => {
+      invalidateDashboard(queryClient);
       queryClient.invalidateQueries({ queryKey: ['command-center'] });
       queryClient.invalidateQueries({ queryKey: ['breakdowns'] });
       queryClient.invalidateQueries({ queryKey: ['fleet'] });
@@ -91,12 +108,14 @@ export function useSocketEvents() {
     });
 
     s.on('job:created', () => {
+      invalidateDashboard(queryClient);
       queryClient.invalidateQueries({ queryKey: ['command-center'] });
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
       queryClient.invalidateQueries({ queryKey: ['slots'] });
     });
 
     s.on('job:updated', () => {
+      invalidateDashboard(queryClient);
       queryClient.invalidateQueries({ queryKey: ['command-center'] });
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
       queryClient.invalidateQueries({ queryKey: ['slots'] });
@@ -118,6 +137,7 @@ export function useSocketEvents() {
     });
 
     s.on('detailing:added', (payload: DetailingAddedPayload) => {
+      invalidateDashboard(queryClient);
       if (payload?.id) {
         const tone = payload.effectiveSlot === 'WAITLIST' ? 'waitlist' : 'slot';
         markFresh('detailing', payload.id, tone);
@@ -164,6 +184,7 @@ export function useSocketEvents() {
     // Breakdown Roster writes for a month. Keys are keyed by mobileUserId,
     // the payload by email, so refresh every open time record + day receipt.
     s.on('timesheet:updated', () => {
+      invalidateDashboard(queryClient);
       queryClient.invalidateQueries({ queryKey: ['timesheet'] });
       queryClient.invalidateQueries({ queryKey: ['timesheet-day'] });
     });

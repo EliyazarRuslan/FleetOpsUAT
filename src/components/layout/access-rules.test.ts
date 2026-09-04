@@ -56,7 +56,9 @@ describe('isRouteDenied — v2 mode', () => {
 
   it('gates every href the policy can grant', () => {
     expect(GUARDED_HREFS.has('/command-center')).toBe(true);
-    expect(GUARDED_HREFS.has('/dashboards')).toBe(true);
+    expect(GUARDED_HREFS.has('/management-dashboard')).toBe(true);
+    // /dashboards is only a redirect now — the page it lands on is the gated one.
+    expect(GUARDED_HREFS.has('/dashboards')).toBe(false);
     expect(GUARDED_HREFS.has('/settings')).toBe(true);
   });
 });

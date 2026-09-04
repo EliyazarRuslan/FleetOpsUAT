@@ -1,25 +1,9 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import { Suspense } from 'react';
-import PageHeader from '@/components/ui/PageHeader';
-import DashboardsShell from './_components/DashboardsShell';
-
-export default function DashboardsPage() {
-  return (
-    <div className="page-container-fluid animate-fade-in">
-      <PageHeader
-        eyebrow="Insights"
-        title="Dashboards"
-        description="Role-aware analytics across management, traffic, workshop, and admin views."
-      />
-
-      <div className="pt-4">
-        {/* DashboardsShell reads ?tab= / filter params via useSearchParams,
-            which must sit under a Suspense boundary in the App Router. */}
-        <Suspense fallback={null}>
-          <DashboardsShell />
-        </Suspense>
-      </div>
-    </div>
-  );
+/**
+ * The legacy Dashboards page was retired on 2026-09-04 and replaced by
+ * /management-dashboard. Bookmarks and any stale nav cache land here.
+ */
+export default function DashboardsRedirectPage() {
+  redirect('/management-dashboard');
 }
