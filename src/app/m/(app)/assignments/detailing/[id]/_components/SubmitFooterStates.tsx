@@ -176,24 +176,34 @@ export function ReadyReturnActions({
   );
 }
 
-/** Close Rental — receiving the vehicle back IS the job. One action. */
+/** Close Rental — receiving the vehicle back IS the job. Save still
+ *  persists mid-job photos and remarks before Collected. */
 export function CloseRentalAction({
   busy,
   collecting,
   collected,
   onCollected,
-}: Pick<FooterBodyProps, 'busy' | 'collecting' | 'collected' | 'onCollected'>) {
+  saving,
+  savedFlash,
+  onSave,
+}: Pick<
+  FooterBodyProps,
+  'busy' | 'collecting' | 'collected' | 'onCollected' | 'saving' | 'savedFlash' | 'onSave'
+>) {
   return (
-    <Button
-      type="button"
-      size="lg"
-      loading={collecting}
-      disabled={busy || collected}
-      className="w-full font-semibold uppercase tracking-[0.06em]"
-      onClick={onCollected}
-    >
-      {collecting ? 'Marking…' : collected ? 'Collected ✓' : 'Collected'}
-    </Button>
+    <div className="flex flex-col gap-2">
+      <SaveButton busy={busy} saving={saving} savedFlash={savedFlash} onSave={onSave} />
+      <Button
+        type="button"
+        size="lg"
+        loading={collecting}
+        disabled={busy || collected}
+        className="w-full font-semibold uppercase tracking-[0.06em]"
+        onClick={onCollected}
+      >
+        {collecting ? 'Marking…' : collected ? 'Collected ✓' : 'Collected'}
+      </Button>
+    </div>
   );
 }
 

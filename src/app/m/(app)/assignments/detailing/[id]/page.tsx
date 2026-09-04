@@ -617,6 +617,16 @@ export default function DetailingFormPage() {
         `/api/mobile/assignments/${assignmentId}/delivered`,
         photoUrls.length > 0 ? { photoUrls } : {},
       );
+      // Delivered used to be the only Open Rental action — persist remarks
+      // here so notes are not lost when the CCR never sees a Save button.
+      try {
+        await mobileApi.post(`/api/mobile/assignments/${assignmentId}/save`, {
+          remarks: form.remarks,
+          ...(photoUrls.length > 0 ? { photoUrls } : {}),
+        });
+      } catch (saveErr) {
+        console.error('[mobile delivered] remarks save failed:', saveErr);
+      }
       if (photos.length > 0 && photoUrls.length > 0) setPhotos([]);
       setVisitDelivered(true);
       if (openCloseVisit) setVisitCollected(true);

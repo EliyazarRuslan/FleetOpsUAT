@@ -15,6 +15,9 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const INTERNAL_PORT = parseInt(process.env.INTERNAL_PORT || '4011', 10);
+const ROOT_DIR = path.join(__dirname, '..');
+const ROOT_ENV = path.join(ROOT_DIR, '.env');
+const STANDALONE_ENV = path.join(ROOT_DIR, '.next', 'standalone', '.env');
 const STANDALONE_SERVER = path.join(
   __dirname,
   '..',
@@ -51,9 +54,46 @@ function copyDir(source, target) {
   fs.cpSync(source, target, { recursive: true });
 }
 
+/**
+ * `copyDir(public → standalone)` wipes standalone/public. Junction the
+ * persistent repo stores so rebuilds do not delete uploaded photos.
+ */
+function linkPersistent(source, target, label) {
+  fs.mkdirSync(source, { recursive: true });
+  try {
+    fs.rmSync(target, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+  try {
+    fs.symlinkSync(source, target, 'junction');
+    log(`linked ${label} → standalone (persistent)`);
+  } catch (err) {
+    fs.mkdirSync(target, { recursive: true });
+    fs.cpSync(source, target, { recursive: true });
+    log(
+      `${label} junction failed (${err && err.message ? err.message : err}); copied instead`,
+    );
+  }
+}
+
 function ensureStandaloneAssets() {
   copyDir(NEXT_STATIC_SOURCE, NEXT_STATIC_TARGET);
   copyDir(PUBLIC_SOURCE, PUBLIC_TARGET);
+  linkPersistent(
+    path.join(PUBLIC_SOURCE, 'uploads'),
+    path.join(PUBLIC_TARGET, 'uploads'),
+    'public/uploads',
+  );
+  linkPersistent(
+    path.join(ROOT_DIR, 'storage'),
+    path.join(ROOT_DIR, '.next', 'standalone', 'storage'),
+    'storage',
+  );
+  if (fs.existsSync(ROOT_ENV)) {
+    fs.copyFileSync(ROOT_ENV, STANDALONE_ENV);
+    log('synced .env → .next/standalone/.env');
+  }
 }
 
 function startNext() {
@@ -64,6 +104,8 @@ function startNext() {
     process.exit(1);
   }
   log(`spawning Next standalone on 127.0.0.1:${INTERNAL_PORT}`);
+  // IMPORTANT: do NOT use stdio:'inherit'. A full stdout pipe freezes Next.js
+  // (same fix as scripts/start-https.js).
   const child = spawn(process.execPath, [STANDALONE_SERVER], {
     cwd: path.dirname(STANDALONE_SERVER),
     env: {
@@ -71,9 +113,26 @@ function startNext() {
       PORT: String(INTERNAL_PORT),
       HOSTNAME: '127.0.0.1',
       NODE_ENV: 'production',
+      FILE_STORAGE_ROOT: path.join(ROOT_DIR, 'storage'),
+      UPLOADS_ROOT: path.join(PUBLIC_SOURCE, 'uploads'),
     },
-    stdio: 'inherit',
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
+
+  const logDir = path.join(ROOT_DIR, 'logs');
+  fs.mkdirSync(logDir, { recursive: true });
+  const logFile = path.join(logDir, 'iis-backend.log');
+  const logStream = fs.createWriteStream(logFile, { flags: 'a' });
+  log(`standalone logs → ${logFile}`);
+
+  const drain = (stream) => {
+    stream.on('data', (chunk) => {
+      logStream.write(chunk);
+      process.stdout.write(chunk);
+    });
+  };
+  drain(child.stdout);
+  drain(child.stderr);
 
   child.on('exit', (code, signal) => {
     console.error(

@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
+import { bindViewportClose, scrollOptionIntoMenu } from './listboxMenu';
 
 interface MultiSelectOption {
   label: string;
@@ -78,16 +79,19 @@ export default function MultiSelect({
     });
   }, [open, filtered.length, value.length]);
 
-  // Close on viewport changes to avoid stale positioning.
+  function closePanel() {
+    setOpen(false);
+    setPos(null);
+    setQuery('');
+  }
+
   useEffect(() => {
     if (!open) return;
-    function close() { setOpen(false); }
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    return () => {
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
-    };
+    return bindViewportClose({
+      getTrigger: () => boxRef.current,
+      getMenu: () => menuRef.current,
+      onClose: closePanel,
+    });
   }, [open]);
 
   // Close on outside click.
@@ -95,8 +99,7 @@ export default function MultiSelect({
     if (!open) return;
     function onDoc(e: MouseEvent) {
       if (!menuRef.current?.contains(e.target as Node) && !boxRef.current?.contains(e.target as Node)) {
-        setOpen(false);
-        setQuery('');
+        closePanel();
       }
     }
     document.addEventListener('mousedown', onDoc);
@@ -106,7 +109,7 @@ export default function MultiSelect({
   // Keep the active row visible while navigating.
   useEffect(() => {
     if (!open) return;
-    menuRef.current?.children[activeIdx]?.scrollIntoView({ block: 'nearest' });
+    scrollOptionIntoMenu(menuRef.current, activeIdx);
   }, [open, activeIdx]);
 
   function openPanel() {

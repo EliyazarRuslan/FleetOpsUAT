@@ -19,6 +19,7 @@
 import fs from 'node:fs/promises';
 import { isVideoUrl } from '@/lib/mediaKind';
 import path from 'node:path';
+import { fileStorageRoot, runtimeRoot } from '@/lib/runtimeRoots';
 import {
   PDFDocument,
   StandardFonts,
@@ -922,10 +923,8 @@ function renderPageNumbers(pages: PDFPage[], fonts: Fonts): void {
 
 /* ── Default signature loader ──────────────────────────────────────────── */
 
-const PUBLIC_UPLOADS = path.join(process.cwd(), 'public');
-const STORAGE_ROOT = process.env.FILE_STORAGE_ROOT
-  ? path.resolve(process.cwd(), process.env.FILE_STORAGE_ROOT)
-  : path.join(process.cwd(), 'storage');
+const PUBLIC_UPLOADS = path.join(runtimeRoot(), 'public');
+const STORAGE_ROOT = fileStorageRoot();
 
 /**
  * Resolve an app-relative `/uploads/…` path to bytes on disk. Only handles the

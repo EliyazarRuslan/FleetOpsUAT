@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import Spinner from './spinner';
+import { bindViewportClose } from './listboxMenu';
 
 interface MenuOption {
   value: string;
@@ -60,16 +61,13 @@ export default function StatusMenu({
     setPos({ top: rect.bottom + 4, left, width: menuWidth });
   }, [open]);
 
-  // Close on viewport changes to avoid stale positioning.
   useEffect(() => {
     if (!open) return;
-    function close() { setOpen(false); }
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    return () => {
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
-    };
+    return bindViewportClose({
+      getTrigger: () => triggerRef.current,
+      getMenu: () => menuRef.current,
+      onClose: () => setOpen(false),
+    });
   }, [open]);
 
   // Close on outside click

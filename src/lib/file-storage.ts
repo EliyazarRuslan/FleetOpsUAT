@@ -1,11 +1,8 @@
 import fs from 'fs/promises';
 import path from 'path';
+import { fileStorageRoot } from './runtimeRoots';
 
-const STORAGE_ROOT = process.env.FILE_STORAGE_ROOT
-  ? path.resolve(process.cwd(), process.env.FILE_STORAGE_ROOT)
-  : path.join(process.cwd(), 'storage');
-
-const RESOLVED_STORAGE_ROOT = path.resolve(STORAGE_ROOT);
+const RESOLVED_STORAGE_ROOT = path.resolve(fileStorageRoot());
 
 function resolvePath(subPath: string): string {
   const resolved = path.resolve(RESOLVED_STORAGE_ROOT, subPath);

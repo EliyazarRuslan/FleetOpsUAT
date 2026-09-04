@@ -100,6 +100,21 @@ function ensureStandaloneAssets() {
   copyDir(NEXT_STATIC_SOURCE, NEXT_STATIC_TARGET);
   copyDir(PUBLIC_SOURCE, PUBLIC_TARGET);
   linkPersistentUploads();
+  const persistentStorage = path.join(ROOT_DIR, 'storage');
+  const standaloneStorage = path.join(ROOT_DIR, '.next', 'standalone', 'storage');
+  fs.mkdirSync(persistentStorage, { recursive: true });
+  try {
+    fs.rmSync(standaloneStorage, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+  try {
+    fs.symlinkSync(persistentStorage, standaloneStorage, 'junction');
+    log('linked storage → standalone (persistent)');
+  } catch (err) {
+    fs.mkdirSync(standaloneStorage, { recursive: true });
+    log(`storage junction failed (${err && err.message ? err.message : err}); mkdir only`);
+  }
   if (fs.existsSync(ROOT_ENV)) {
     fs.copyFileSync(ROOT_ENV, STANDALONE_ENV);
     log('synced .env → .next/standalone/.env');
@@ -121,6 +136,8 @@ function startNext() {
       PORT: String(INTERNAL_PORT),
       HOSTNAME: '127.0.0.1',
       NODE_ENV: 'production',
+      FILE_STORAGE_ROOT: path.join(ROOT_DIR, 'storage'),
+      UPLOADS_ROOT: path.join(PUBLIC_SOURCE, 'uploads'),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

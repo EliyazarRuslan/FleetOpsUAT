@@ -3,6 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
+import { bindViewportClose, scrollOptionIntoMenu } from './listboxMenu';
 
 type ControlSize = 'sm' | 'md' | 'lg' | 'compact';
 
@@ -213,16 +214,20 @@ export default function Select({
     });
   }, [open, options.length]);
 
-  // Close on viewport changes to avoid stale positioning.
+  function closeMenu() {
+    setOpen(false);
+    setPos(null);
+  }
+
+  // Close only when the trigger actually moves (dashboard scrolls in <main>)
+  // or the viewport resizes — not on every capture-phase scroll.
   useEffect(() => {
     if (!open) return;
-    function close() { setOpen(false); }
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    return () => {
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
-    };
+    return bindViewportClose({
+      getTrigger: () => triggerRef.current,
+      getMenu: () => menuRef.current,
+      onClose: closeMenu,
+    });
   }, [open]);
 
   // Close on outside click.
@@ -230,7 +235,7 @@ export default function Select({
     if (!open) return;
     function onDoc(e: MouseEvent) {
       if (!menuRef.current?.contains(e.target as Node) && !triggerRef.current?.contains(e.target as Node)) {
-        setOpen(false);
+        closeMenu();
       }
     }
     document.addEventListener('mousedown', onDoc);
@@ -240,7 +245,7 @@ export default function Select({
   // Keep the active row visible while navigating.
   useEffect(() => {
     if (!open) return;
-    menuRef.current?.children[activeIdx]?.scrollIntoView({ block: 'nearest' });
+    scrollOptionIntoMenu(menuRef.current, activeIdx);
   }, [open, activeIdx]);
 
   function openMenu() {
@@ -252,7 +257,7 @@ export default function Select({
     const opt = options[idx];
     if (!opt) return;
     onChange?.({ target: { value: opt.value } } as React.ChangeEvent<HTMLSelectElement>);
-    setOpen(false);
+    closeMenu();
     triggerRef.current?.focus();
   }
 
@@ -265,7 +270,7 @@ export default function Select({
       return;
     }
     if (e.key === 'Escape' || e.key === 'Tab') {
-      setOpen(false);
+      closeMenu();
       if (e.key === 'Escape') { e.preventDefault(); triggerRef.current?.focus(); }
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -293,7 +298,7 @@ export default function Select({
         type="button"
         id={selectId}
         disabled={disabled}
-        onClick={() => (open ? setOpen(false) : openMenu())}
+        onClick={() => (open ? closeMenu() : openMenu())}
         onKeyDown={handleKey}
         role="combobox"
         aria-haspopup="listbox"

@@ -66,14 +66,6 @@ export function NavList({ userRoles, onItemClick, variant = 'sidebar', collapsed
     setCollapsedGroups(readCollapsedGroups()); // react-doctor-disable-line react-doctor/no-initialize-state -- nav collapse state from localStorage must flip post-hydration to avoid an SSR mismatch; server has no access to the persisted set
   }, []);
 
-  // Group holding the active route is force-expanded so the current page is reachable.
-  const activeGroup = useMemo<NavGroup | null>(() => {
-    for (const group of GROUP_ORDER) {
-      if (grouped[group]?.some(isItemActive)) return group;
-    }
-    return null;
-  }, [grouped, isItemActive]);
-
   const toggleGroup = useCallback((group: NavGroup) => {
     const next = new Set(collapsedGroups);
     if (next.has(group)) next.delete(group);
@@ -94,8 +86,9 @@ export function NavList({ userRoles, onItemClick, variant = 'sidebar', collapsed
         if (!groupItems?.length) return null;
 
         const isCollapsibleGroup = !collapsed && COLLAPSIBLE_GROUPS.includes(group);
-        const isGroupCollapsed =
-          isCollapsibleGroup && collapsedGroups.has(group) && group !== activeGroup;
+        // Active group can still collapse — the current page stays open; the
+        // header chevron is how you hide Quotations / Incentives / etc.
+        const isGroupCollapsed = isCollapsibleGroup && collapsedGroups.has(group);
 
         return (
           <div key={group} className="mb-1">

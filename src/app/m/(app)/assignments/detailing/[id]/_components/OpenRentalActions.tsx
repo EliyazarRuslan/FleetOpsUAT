@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
+import { SaveButton } from './FooterActionButtons';
 import type { FooterBodyProps } from './submitFooterProps';
 
 type OpenRentalActionsProps = Pick<
@@ -14,6 +15,9 @@ type OpenRentalActionsProps = Pick<
   | 'onScopeCompleted'
   | 'failing'
   | 'onFailed'
+  | 'saving'
+  | 'savedFlash'
+  | 'onSave'
 >;
 
 /** Open Rental action set — Delivered records the milestone, Submit Job
@@ -31,12 +35,16 @@ export default function OpenRentalActions({
   onScopeCompleted,
   failing,
   onFailed,
+  saving,
+  savedFlash,
+  onSave,
 }: OpenRentalActionsProps) {
   const [confirmingFail, setConfirmingFail] = useState(false);
   const [failReason, setFailReason] = useState('');
   const actionLabel = openClose ? 'Delivered/Collected' : 'Delivered';
   return (
     <div className="flex flex-col gap-2">
+      <SaveButton busy={busy} saving={saving} savedFlash={savedFlash} onSave={onSave} />
       <Button
         type="button"
         size="lg"

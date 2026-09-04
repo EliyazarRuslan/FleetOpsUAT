@@ -32,6 +32,23 @@ export function needsReplacementBeforeCcr(
 }
 
 /**
+ * SLA "no replacement" owed: only when someone marked replacement needed
+ * and a plate still isn't on the job. Undecided / NONE never alerts.
+ * Standalone breakdowns (no Command Center job) use the field report flag.
+ */
+export function slaReplacementOwed(args: {
+  hasSourceJob: boolean;
+  replacementDecision: string | null | undefined;
+  replacementVehicle: string | null | undefined;
+  reportSaysNeeded: boolean;
+}): boolean {
+  if (args.hasSourceJob) {
+    return needsReplacementBeforeCcr(args.replacementDecision, args.replacementVehicle);
+  }
+  return args.reportSaysNeeded;
+}
+
+/**
  * Why the CCR assign control is disabled, or null when it is usable.
  * Undecided keeps its existing "decide first" block; NO is unrestricted.
  */

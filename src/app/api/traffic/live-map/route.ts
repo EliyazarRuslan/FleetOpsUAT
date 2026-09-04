@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AuthError } from '@/lib/auth';
 import { requireModuleView } from '@/server/accessControl';
+import { fetchDataGovCameras } from '@/server/traffic/dataGovCameras';
 import { TRAFFIC_VIEW_ROLES } from '../access';
 
 /**
@@ -11,7 +12,9 @@ import { TRAFFIC_VIEW_ROLES } from '../access';
  *   - Traffic speed bands (road-link congestion, 1=jammed → 4+=smooth)
  *   - Traffic camera snapshots
  *
- * The AccountKey stays server-side. Responses are cached in-process for
+ * The AccountKey stays server-side. When LTA_DATAMALL_KEY is unset, incidents
+ * and speed bands stay empty and cameras fall back to public data.gov.sg
+ * traffic-images so the map still loads. Responses are cached in-process for
  * 60s (incidents/cameras) and 120s (speed bands — paginated v4 calls).
  */
 
@@ -45,6 +48,7 @@ interface LivePayload {
   cameras: Camera[];
   speedBands: SpeedBand[];
   fetchedAt: string;
+  datamallConfigured: boolean;
 }
 
 let cache: { payload: LivePayload; at: number } | null = null;
@@ -52,15 +56,16 @@ let bandsCache: { bands: SpeedBand[]; at: number } | null = null;
 const CACHE_MS = 60_000;
 const BANDS_CACHE_MS = 120_000;
 
-function getKey(): string {
-  const key = process.env.LTA_DATAMALL_KEY;
-  if (!key) throw new Error('LTA_DATAMALL_KEY not configured');
-  return key;
+function getKey(): string | null {
+  const key = process.env.LTA_DATAMALL_KEY?.trim();
+  return key || null;
 }
 
 async function lta<T>(path: string): Promise<T> {
+  const key = getKey();
+  if (!key) throw new Error('LTA_DATAMALL_KEY not configured');
   const res = await fetch(`${BASE}${path}`, {
-    headers: { AccountKey: getKey(), accept: 'application/json' },
+    headers: { AccountKey: key, accept: 'application/json' },
     // Avoid Next's fetch cache — we cache in-process with TTLs above.
     cache: 'no-store',
   });
@@ -71,6 +76,7 @@ async function lta<T>(path: string): Promise<T> {
 type LtaList<T> = { value: T[] };
 
 async function fetchIncidents(): Promise<Incident[]> {
+  if (!getKey()) return [];
   const json = await lta<LtaList<Record<string, unknown>>>('/TrafficIncidents');
   return (json.value ?? []).flatMap((v) =>
     typeof v.Latitude === 'number' && typeof v.Longitude === 'number'
@@ -84,7 +90,7 @@ async function fetchIncidents(): Promise<Incident[]> {
   );
 }
 
-async function fetchCameras(): Promise<Camera[]> {
+async function fetchCamerasFromDataMall(): Promise<Camera[]> {
   const json = await lta<LtaList<Record<string, unknown>>>('/Traffic-Imagesv2');
   return (json.value ?? []).flatMap((v) =>
     typeof v.Latitude === 'number' && typeof v.Longitude === 'number'
@@ -98,7 +104,24 @@ async function fetchCameras(): Promise<Camera[]> {
   );
 }
 
+async function fetchCameras(): Promise<Camera[]> {
+  try {
+    if (getKey()) {
+      try {
+        return await fetchCamerasFromDataMall();
+      } catch (err) {
+        console.error('[traffic live-map] DataMall cameras failed, falling back to data.gov.sg:', err);
+      }
+    }
+    return await fetchDataGovCameras();
+  } catch (err) {
+    console.error('[traffic live-map] camera feeds failed:', err);
+    return [];
+  }
+}
+
 async function fetchSpeedBands(): Promise<SpeedBand[]> {
+  if (!getKey()) return [];
   if (bandsCache && Date.now() - bandsCache.at < BANDS_CACHE_MS) {
     return bandsCache.bands;
   }
@@ -149,15 +172,12 @@ export async function GET(request: NextRequest) {
         console.error('[traffic live-map] partial feed failure:', r.reason);
       }
     }
-    if (settled.every((r) => r.status === 'rejected')) {
-      throw new Error('All LTA live-map feeds failed');
-    }
-
     const payload: LivePayload = {
       incidents,
       cameras,
       speedBands,
       fetchedAt: new Date().toISOString(),
+      datamallConfigured: Boolean(getKey()),
     };
     cache = { payload, at: Date.now() };
 

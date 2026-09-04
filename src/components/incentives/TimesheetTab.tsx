@@ -169,18 +169,19 @@ export default function TimesheetTab() {
     <div className="space-y-4">
       {/* Controls */}
       <div className="card flex flex-wrap items-end gap-3 p-4">
-        <label className="block">
+        <div className="block">
           <span className="mb-1 block text-xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">Employee</span>
           <Select
             value={effectiveUserId}
             onChange={(e) => setMobileUserId(e.target.value)}
             className="min-w-[240px]"
+            aria-label="Employee"
             options={employees.map((e) => ({
               value: e.mobileUserId,
               label: `${e.name}${e.monthJobs > 0 ? ` · ${e.monthJobs} job${e.monthJobs === 1 ? '' : 's'}` : ''}`,
             }))}
           />
-        </label>
+        </div>
         <label className="block">
           <span className="mb-1 block text-xs font-semibold tracking-[var(--tracking-label)] text-neutral-500 uppercase">Month</span>
           <span className="flex items-center gap-1">

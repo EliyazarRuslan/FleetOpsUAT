@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getReadPool } from '@/lib/db';
+import { RECOVERY_IDLE_MINUTES_SQL } from '@/server/sla/recoveryIdle';
 
 /**
  * SLA Breach detector — v0.
@@ -16,8 +17,9 @@ import { getReadPool } from '@/lib/db';
  *                             dispatched yet. Severity escalates at 60min.
  *   2. WAITLIST_AGED        — detailing job parked on WAITLIST for >7
  *                             calendar days. Severity escalates at 14d.
- *   3. BREAKDOWN_NO_REPL    — open breakdown for a vehicle that has no
- *                             active fc_replacement_pool assignment.
+ *   3. BREAKDOWN_NO_REPL    — replacement was marked NEEDED and no plate /
+ *                             pool cover exists yet. Undecided or NONE is
+ *                             not a breach.
  *   4. RTR_AGED             — vehicle flagged Ready To Return still not
  *                             returned after >3 days. Severity escalates at 7d.
  *
@@ -54,18 +56,19 @@ export async function GET(request: NextRequest) {
     const pool = await getReadPool();
 
     const [recoveryRes, waitlistRes, noReplRes, rtrRes] = await Promise.all([
-      // Rule 1: Recovery idle
+      // Rule 1: Recovery idle — see RECOVERY_IDLE_MINUTES_SQL (Prisma UTC vs GETDATE SGT)
       pool.request().query(`
         SELECT
           bc.id,
           v.vehicle_number AS vehicle_no,
           bc.customer_name AS customer,
-          DATEDIFF(MINUTE, bc.reported_at, GETDATE()) AS actual_minutes
+          idle.actual_minutes
         FROM breakdown_cases bc
         LEFT JOIN vehicles v ON v.id = bc.vehicle_id
+        CROSS APPLY (SELECT ${RECOVERY_IDLE_MINUTES_SQL} AS actual_minutes) idle
         WHERE bc.status = 'OPEN'
           AND bc.recovery_status IS NULL
-          AND DATEDIFF(MINUTE, bc.reported_at, GETDATE()) >= ${RECOVERY_WARN_MIN}
+          AND idle.actual_minutes >= ${RECOVERY_WARN_MIN}
         ORDER BY bc.reported_at ASC
       `),
 
@@ -84,23 +87,40 @@ export async function GET(request: NextRequest) {
         ORDER BY dj.job_date ASC
       `),
 
-      // Rule 3: Open breakdown without replacement coverage
+      // Rule 3: Replacement marked NEEDED, still no plate / pool cover
       pool.request().query(`
         SELECT
           bc.id,
           v.vehicle_number AS vehicle_no,
           bc.customer_name AS customer,
-          DATEDIFF(MINUTE, bc.reported_at, GETDATE()) AS actual_minutes
+          idle.actual_minutes
         FROM breakdown_cases bc
         LEFT JOIN vehicles v ON v.id = bc.vehicle_id
+        LEFT JOIN fc_detailing_jobs dj ON dj.id = bc.source_detailing_job_id
+        CROSS APPLY (SELECT ${RECOVERY_IDLE_MINUTES_SQL} AS actual_minutes) idle
         WHERE bc.status = 'OPEN'
           AND v.vehicle_number IS NOT NULL
+          AND idle.actual_minutes >= ${RECOVERY_WARN_MIN}
+          AND (
+            (
+              dj.id IS NOT NULL
+              AND UPPER(LTRIM(RTRIM(ISNULL(dj.replacement_decision, '')))) = 'NEEDED'
+              AND LTRIM(RTRIM(ISNULL(dj.replacement_vehicle, ''))) = ''
+            )
+            OR (
+              dj.id IS NULL
+              AND EXISTS (
+                SELECT 1 FROM breakdown_reports br
+                WHERE br.breakdown_case_id = bc.id
+                  AND br.replacement_needed = 1
+              )
+            )
+          )
           AND NOT EXISTS (
             SELECT 1 FROM fc_replacement_pool rp
             WHERE rp.replacement_for = v.vehicle_number
               AND rp.status IN ('Replacement', 'Reserved For Replacement')
           )
-          AND DATEDIFF(MINUTE, bc.reported_at, GETDATE()) >= ${RECOVERY_WARN_MIN}
         ORDER BY bc.reported_at ASC
       `),
 
@@ -180,7 +200,7 @@ export async function GET(request: NextRequest) {
         customer: r.customer,
         thresholdMinutes: RECOVERY_WARN_MIN,
         actualMinutes: r.actual_minutes,
-        message: 'Open breakdown · no replacement assigned',
+        message: 'Replacement needed · none assigned',
         href: `/replacements?assign=${encodeURIComponent(r.vehicle_no ?? '')}`,
       });
     }

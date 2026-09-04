@@ -22,5 +22,15 @@ module.exports = {
       max_restarts: 10,
       env: { NODE_ENV: 'development' },
     },
+    {
+      // IIS reverse-proxies https://fleetops.goldbell.com.sg → 127.0.0.1:4011
+      name: 'fleetops-iis-4011',
+      cwd: __dirname,
+      script: 'scripts/start-iis-backend.js',
+      autorestart: true,
+      watch: false,
+      max_restarts: 10,
+      env: { NODE_ENV: 'production' },
+    },
   ],
 };

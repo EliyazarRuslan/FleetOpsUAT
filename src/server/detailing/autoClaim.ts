@@ -101,8 +101,9 @@ export async function autoClaimScopeVisit(args: {
       `);
   }
 
-  // Claim for finance approval — one per job (uq_rs_job). An AUTO claim keeps
-  // its totals in step with the auto report; a form-filed claim is left alone.
+  // Claim for finance approval — one AUTO row per (job, CCR). A second CCR
+  // on the same job must not overwrite the first (the old uq_rs_job unique
+  // on job_id alone dropped Hussin-style HQ-return claims).
   const totals = await pool
     .request()
     .input('job', sql.NVarChar(100), jobId)
@@ -119,8 +120,10 @@ export async function autoClaimScopeVisit(args: {
   const claim = await pool
     .request()
     .input('job', sql.NVarChar(100), jobId)
+    .input('user', sql.NVarChar(100), mobileUserId)
     .query<{ id: number; source: string }>(
-      'SELECT TOP 1 id, source FROM fc_runner_submissions WHERE job_id = @job',
+      `SELECT TOP 1 id, source FROM fc_runner_submissions
+       WHERE job_id = @job AND mobile_user_id = @user`,
     );
   const existingClaim = claim.recordset[0];
   if (!existingClaim) {

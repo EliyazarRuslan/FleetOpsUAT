@@ -1,15 +1,14 @@
+import path from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { db } from '@/server/db';
-import path from 'path';
-import fs from 'fs/promises';
+import { readFile as readStorageFile } from '@/lib/file-storage';
+import { fileStorageRoot } from '@/lib/runtimeRoots';
 import { resolveServedBytes, responseHeadersFor } from '@/server/sharepoint/serve';
 import { findSharePointByAppUrl } from '@/server/sharepoint/mapping';
 import { isVideoMime } from '@/lib/mediaKind';
 import { streamLocalFile, streamSharePointFile } from '@/server/media/rangeServe';
-
-const STORAGE_ROOT = process.env.FILE_STORAGE_ROOT || './storage';
 
 export async function GET(
   request: NextRequest,
@@ -34,7 +33,7 @@ export async function GET(
       const videoRow = await db.photo.findUnique({ where: { id } });
       if (videoRow && isVideoMime(videoRow.mimeType)) {
         const streamed = await streamLocalFile(
-          path.join(STORAGE_ROOT, videoRow.filename),
+          path.join(fileStorageRoot(), videoRow.filename),
           videoRow.mimeType!,
           request.headers.get('range'),
           request.method,
@@ -63,10 +62,9 @@ export async function GET(
       });
     }
 
-    const fullPath = path.join(STORAGE_ROOT, photo.filename);
     try {
-      const buffer = await fs.readFile(fullPath);
-      return new NextResponse(buffer, {
+      const buffer = await readStorageFile(photo.filename);
+      return new NextResponse(new Uint8Array(buffer), {
         headers: responseHeadersFor(photo.mimeType, buffer.length),
       });
     } catch {

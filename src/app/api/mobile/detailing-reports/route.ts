@@ -140,8 +140,8 @@ const OVERTIME_INSERT_VALUES = ', @ot_start, @ot_end, @ot_hours, @ot_reason';
 /**
  * Insert a PENDING fc_runner_submissions row for a mobile-origin detailing
  * report. Rates pulled from fc_runner_rates so amounts stay in sync with
- * runner-link submissions. Idempotent on the (job_id) unique constraint —
- * if a claim already exists for this job, this is a no-op.
+ * runner-link submissions. Idempotent per (job, CCR) — a second CCR on the
+ * same job still gets their own claim.
  */
 async function insertMobileClaim(args: {
   jobId: string;
@@ -154,11 +154,14 @@ async function insertMobileClaim(args: {
 }) {
   const pool = await getPool();
 
-  // Skip if a submission already exists (uq_rs_job unique constraint).
   const dup = await pool
     .request()
     .input('job_id', sql.NVarChar(100), args.jobId)
-    .query('SELECT TOP 1 id FROM fc_runner_submissions WHERE job_id = @job_id');
+    .input('mobile_user_id', sql.NVarChar(100), args.mobileUserId)
+    .query(
+      `SELECT TOP 1 id FROM fc_runner_submissions
+       WHERE job_id = @job_id AND mobile_user_id = @mobile_user_id`,
+    );
   if (dup.recordset[0]) return;
 
   const rates: Record<string, number> = {};
@@ -370,7 +373,8 @@ export async function POST(request: NextRequest) {
             DELETE FROM detailing_reports
             WHERE detailing_job_id = @job AND mobile_user_id = @user AND auto_claimed = 1;
             DELETE FROM fc_runner_submissions
-            WHERE job_id = @job AND source = 'AUTO' AND approval_status = 'PENDING';
+            WHERE job_id = @job AND mobile_user_id = @user
+              AND source = 'AUTO' AND approval_status = 'PENDING';
             -- Recovery-lane jobs: the RECOVERED press may have auto-claimed the
             -- linked case for this SRT — the filed Recoveries Form replaces it.
             DELETE br FROM breakdown_reports br

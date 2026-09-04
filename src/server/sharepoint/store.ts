@@ -11,6 +11,7 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
+import { uploadsRoot } from '@/lib/runtimeRoots';
 import {
   isSharePointEnabled,
   sharePointRootFolder,
@@ -46,11 +47,6 @@ export function sharePointFolderSegments(
   category: string,
 ): string[] {
   return [sharePointRootFolder(), sanitizeVehicleFolder(vehicleNumber), sanitizeCategory(category)];
-}
-
-function uploadsRoot(): string {
-  if (process.env.UPLOADS_ROOT) return path.resolve(process.env.UPLOADS_ROOT);
-  return path.join(process.cwd(), 'public', 'uploads');
 }
 
 export interface PutUploadArgs {

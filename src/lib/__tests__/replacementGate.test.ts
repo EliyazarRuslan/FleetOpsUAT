@@ -3,6 +3,7 @@ import {
   addsCcrAssignment,
   ccrAssignBlockReason,
   needsReplacementBeforeCcr,
+  slaReplacementOwed,
   REPLACEMENT_REQUIRED_MESSAGE,
 } from '../replacementGate';
 
@@ -21,6 +22,32 @@ describe('needsReplacementBeforeCcr', () => {
     expect(needsReplacementBeforeCcr('NONE', null)).toBe(false);
     expect(needsReplacementBeforeCcr(null, null)).toBe(false);
     expect(needsReplacementBeforeCcr('', '')).toBe(false);
+  });
+});
+
+describe('slaReplacementOwed', () => {
+  it('alerts a Command Center job only when the CCE marked NEEDED and no plate', () => {
+    expect(slaReplacementOwed({
+      hasSourceJob: true, replacementDecision: 'NEEDED', replacementVehicle: null, reportSaysNeeded: false,
+    })).toBe(true);
+    expect(slaReplacementOwed({
+      hasSourceJob: true, replacementDecision: 'NEEDED', replacementVehicle: 'SBA1', reportSaysNeeded: false,
+    })).toBe(false);
+    expect(slaReplacementOwed({
+      hasSourceJob: true, replacementDecision: 'NONE', replacementVehicle: null, reportSaysNeeded: true,
+    })).toBe(false);
+    expect(slaReplacementOwed({
+      hasSourceJob: true, replacementDecision: null, replacementVehicle: null, reportSaysNeeded: true,
+    })).toBe(false);
+  });
+
+  it('alerts a standalone breakdown only when a report said replacement needed', () => {
+    expect(slaReplacementOwed({
+      hasSourceJob: false, replacementDecision: null, replacementVehicle: null, reportSaysNeeded: true,
+    })).toBe(true);
+    expect(slaReplacementOwed({
+      hasSourceJob: false, replacementDecision: null, replacementVehicle: null, reportSaysNeeded: false,
+    })).toBe(false);
   });
 });
 

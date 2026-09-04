@@ -228,8 +228,13 @@ async function run() {
       try {
         const req = pool.request();
         req.input('source_tab', sql.NVarChar(20), p.spec.sourceTab);
-        req.input('vehicle_no', sql.NVarChar(20), row.plate);
-        for (const c of DATA_COLS) req.input(c, sql.NVarChar(COL_SIZE[c]), row.values[c] ?? null);
+        req.input('vehicle_no', sql.NVarChar(20), row.plate.slice(0, 20));
+        for (const c of DATA_COLS) {
+          const size = COL_SIZE[c];
+          const raw = row.values[c];
+          const v = raw == null || raw === '' ? null : size < 0 ? raw : raw.slice(0, size);
+          req.input(c, sql.NVarChar(size), v);
+        }
         await req.query(insertSql);
         inserted++;
       } catch (err) {

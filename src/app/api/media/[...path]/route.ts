@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import { uploadsRoot } from '@/lib/runtimeRoots';
 import { resolveServedBytes, responseHeadersFor } from '@/server/sharepoint/serve';
 import { findSharePointByAppUrl } from '@/server/sharepoint/mapping';
 import { isVideoMime, isVideoUrl, mimeForExtension } from '@/lib/mediaKind';
@@ -12,11 +13,6 @@ import { streamLocalFile, streamSharePointFile } from '@/server/media/rangeServe
  * Serves runtime-uploaded photos. Prefer SharePoint mapping when present;
  * fall back to public/uploads on disk (legacy).
  */
-
-function uploadsRoot(): string {
-  if (process.env.UPLOADS_ROOT) return path.resolve(process.env.UPLOADS_ROOT);
-  return path.join(process.cwd(), 'public', 'uploads');
-}
 
 export async function GET(
   request: NextRequest,

@@ -189,6 +189,21 @@ async function hasParkingColumn(pool: Awaited<ReturnType<typeof getPool>>): Prom
   return r.recordset.length > 0;
 }
 
+/**
+ * Tedious/mssql sends NVARCHAR (TDS 0xE7) with the value's UTF-16 length in
+ * the packet. If that exceeds the declared `NVarChar(n)` metadata — or the
+ * value is `""` (length 0) — SQL Server rejects the RPC:
+ *   Parameter N ("@col"): Data type 0xE7 has an invalid data length or metadata length.
+ * Clamp to the column size and treat empty as NULL.
+ */
+export function clampNVarChar(size: number, value: string | null | undefined): string | null {
+  if (value == null) return null;
+  const s = String(value);
+  if (s.length === 0) return null;
+  if (size < 0) return s; // sql.MAX
+  return s.length > size ? s.slice(0, size) : s;
+}
+
 interface ParsedRow { plate: string; values: Record<string, string | null> }
 interface ParsedTab { spec: TabSpec; rows: ParsedRow[]; skipped: number }
 
@@ -298,8 +313,11 @@ export async function commitVehicleAvailabilityUpload(buffer: Buffer): Promise<F
       try {
         const req = pool.request();
         req.input('source_tab', sql.NVarChar(20), sourceTab);
-        req.input('vehicle_no', sql.NVarChar(20), row.plate);
-        for (const c of cols) req.input(c, sql.NVarChar(COL_SIZE[c]), row.values[c] ?? null);
+        req.input('vehicle_no', sql.NVarChar(20), clampNVarChar(20, row.plate));
+        for (const c of cols) {
+          const size = COL_SIZE[c];
+          req.input(c, sql.NVarChar(size), clampNVarChar(size, row.values[c]));
+        }
         await req.query(insertSql);
         inserted++;
       } catch (err) {

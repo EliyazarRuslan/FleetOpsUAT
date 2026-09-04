@@ -96,8 +96,8 @@ function addSecurityHeaders(response: NextResponse): void {
       "default-src 'self'",
       scriptSrc,
       "style-src 'self' 'unsafe-inline'",
-      // cartocdn = live-traffic basemap tiles · amazonaws = LTA camera snapshots
-      "img-src 'self' data: blob: https://*.basemaps.cartocdn.com https://dm-traffic-camera-itsc.s3.ap-southeast-1.amazonaws.com",
+      // OSM tiles = live-traffic basemap · amazonaws / data.gov.sg = camera snapshots
+      "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://dm-traffic-camera-itsc.s3.ap-southeast-1.amazonaws.com https://*.data.gov.sg",
       "font-src 'self'",
       [
         "connect-src 'self'",
@@ -184,7 +184,9 @@ export async function proxy(request: NextRequest) {
   // Mobile-only roles (CCR / SRT) may use the mobile app + its API only, never
   // the web dashboard. A user is mobile-only when EVERY role they hold is a
   // mobile-only role — having any dashboard role keeps dashboard access.
-  if (heldRoles.every((r) => MOBILE_ONLY_ROLES.has(r))) {
+  // [].every(...) is true in JS — an empty roles claim must not lock the
+  // dashboard (that was surfacing as "Mobile-only account" on /api/traffic).
+  if (heldRoles.length > 0 && heldRoles.every((r) => MOBILE_ONLY_ROLES.has(r))) {
     if (pathname.startsWith('/api/')) {
       const response = NextResponse.json(
         { success: false, error: 'Mobile-only account' },

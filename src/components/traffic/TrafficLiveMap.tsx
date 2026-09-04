@@ -19,7 +19,13 @@ import 'leaflet.heat';
 interface Incident { type: string; latitude: number; longitude: number; message: string }
 interface Camera { id: string; latitude: number; longitude: number; imageUrl: string }
 interface SpeedBand { roadName: string; band: number; startLat: number; startLon: number; endLat: number; endLon: number }
-interface LivePayload { incidents: Incident[]; cameras: Camera[]; speedBands: SpeedBand[]; fetchedAt: string }
+interface LivePayload {
+  incidents: Incident[];
+  cameras: Camera[];
+  speedBands: SpeedBand[];
+  fetchedAt: string;
+  datamallConfigured?: boolean;
+}
 interface FleetLive { userName: string; vehicle: string | null; jobId: string | null; lat: number; lon: number; accuracy: number | null; at: string }
 interface FleetPayload { live: FleetLive[]; heat: [number, number][] }
 
@@ -225,8 +231,22 @@ export default function TrafficLiveMap() {
               {label}
             </button>
           ))}
-          <span className="ml-2 hidden text-3xs uppercase tracking-wider text-neutral-400 sm:inline">
-            {isLoading ? 'Loading…' : isError ? 'Feed error' : `Updated ${new Date(dataUpdatedAt).toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' })}`}
+          <span
+            className={`ml-2 hidden text-3xs uppercase tracking-wider sm:inline ${
+              isError
+                ? 'text-[var(--color-danger)]'
+                : data && data.datamallConfigured === false
+                  ? 'text-[var(--color-warning)]'
+                  : 'text-neutral-400'
+            }`}
+          >
+            {isLoading
+              ? 'Loading…'
+              : isError
+                ? 'Feed error'
+                : data && data.datamallConfigured === false
+                  ? 'Cameras only · set LTA_DATAMALL_KEY for congestion'
+                  : `Updated ${new Date(dataUpdatedAt).toLocaleTimeString('en-SG', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Singapore' })}`}
           </span>
         </div>
       </div>
@@ -241,7 +261,7 @@ export default function TrafficLiveMap() {
         >
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Traffic data © <a href="https://datamall.lta.gov.sg">LTA DataMall</a>'
-            url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
 
           {layers.bands && sortedBands.map((b) => (
