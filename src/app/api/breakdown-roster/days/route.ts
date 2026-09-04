@@ -8,6 +8,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireModuleAction } from '@/server/accessControl';
 import { logActionAudit } from '@/server/audit';
+import { pushTimesheetUpdated } from '@/server/events';
 import { loadCrew } from '@/server/breakdownRoster/crew';
 import { upsertDays } from '@/server/breakdownRoster/days';
 import type { RosterDayInput } from '@/lib/breakdownRoster/types';
@@ -55,6 +56,10 @@ export async function PUT(request: NextRequest) {
       newValue: JSON.stringify(days),
       summary: `Roster edited: ${written} day(s)`,
     });
+    // A hand-planned range may straddle a month boundary — refresh each.
+    for (const month of new Set(dates.map((d) => d.slice(0, 7)))) {
+      pushTimesheetUpdated({ email: null, month });
+    }
     return ok({ written });
   } catch (err) {
     return fail('days PUT', err);

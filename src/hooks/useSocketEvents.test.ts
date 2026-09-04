@@ -1,0 +1,61 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { createElement, type ReactNode } from 'react';
+import { renderHook } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+type Handler = (payload: unknown) => void;
+const handlers = new Map<string, Handler>();
+const fakeSocket = {
+  on: vi.fn((event: string, handler: Handler) => {
+    handlers.set(event, handler);
+  }),
+  off: vi.fn((event: string) => {
+    handlers.delete(event);
+  }),
+};
+
+vi.mock('socket.io-client', () => ({ io: vi.fn(() => fakeSocket) }));
+vi.mock('@/components/ui/Toast', () => ({ toast: { info: vi.fn() } }));
+vi.mock('@/hooks/useFreshJobs', () => ({ markFresh: vi.fn() }));
+
+import { useSocketEvents } from './useSocketEvents';
+
+function renderWithClient() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const spy = vi.spyOn(queryClient, 'invalidateQueries');
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: queryClient }, children);
+  const rendered = renderHook(() => useSocketEvents(), { wrapper });
+  return { spy, rendered };
+}
+
+describe('useSocketEvents — timesheet:updated', () => {
+  beforeEach(() => {
+    handlers.clear();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: { id: 1 } }) })),
+    );
+  });
+
+  it('invalidates the time record and day receipt queries on receipt', () => {
+    const { spy } = renderWithClient();
+    const handler = handlers.get('timesheet:updated');
+    expect(handler).toBeTypeOf('function');
+
+    spy.mockClear();
+    handler?.({ email: null, month: '2026-09' });
+
+    const keys = spy.mock.calls.map((c) => JSON.stringify(c[0]?.queryKey));
+    expect(keys).toContain(JSON.stringify(['timesheet']));
+    expect(keys).toContain(JSON.stringify(['timesheet-day']));
+  });
+
+  it('unsubscribes on unmount', () => {
+    const { rendered } = renderWithClient();
+    rendered.unmount();
+    expect(fakeSocket.off).toHaveBeenCalledWith('timesheet:updated');
+    expect(handlers.has('timesheet:updated')).toBe(false);
+  });
+});

@@ -13,6 +13,9 @@ import crypto from 'crypto';
  *   job:updated         — job status changed
  *   workshop:updated    — workshop job status changed
  *   fleet:updated       — vehicle override changed
+ *   timesheet:updated   — an employee's monthly time record changed
+ *                         ({ email: string | null, month: 'yyyy-mm' }; email
+ *                         null = roster write touching every rostered sheet)
  *
  * Internal bridge:
  *   POST /internal/emit — cross-process bridge used by src/server/workflow/notify.ts

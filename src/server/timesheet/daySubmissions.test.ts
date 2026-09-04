@@ -1,0 +1,174 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+import type { LedgerDeduction } from '@/lib/earningsLedger/types';
+
+const m = vi.hoisted(() => ({
+  getReadPool: vi.fn(),
+  loadAssignedJobsByDay: vi.fn(),
+  loadRosterDutyByDay: vi.fn(),
+  listDeductions: vi.fn(),
+}));
+
+vi.mock('@/lib/db', () => ({
+  getReadPool: m.getReadPool,
+  getPool: vi.fn(),
+  sql: { NVarChar: () => 'NVarChar', Date: 'Date' },
+}));
+vi.mock('./assignments', () => ({ loadAssignedJobsByDay: m.loadAssignedJobsByDay }));
+vi.mock('./rosterDuty', () => ({ loadRosterDutyByDay: m.loadRosterDutyByDay }));
+vi.mock('./deductions', () => ({ listDeductions: m.listDeductions }));
+
+import { buildDayReceipt, getDayReceipt, sumTierCsv, type JobReport } from './daySubmissions';
+
+const DATE = '2026-09-04'; // Friday
+const SAT = '2026-09-05';
+
+const ded = (over: Partial<LedgerDeduction>): LedgerDeduction => ({
+  id: 1, date: DATE, targetKind: 'JOB', targetRef: 'r1', amount: 5, remarks: 'spoiled', byName: 'CCE', at: '2026-09-04T10:00:00.000Z',
+  ...over,
+});
+
+const report = (over: Partial<JobReport>): JobReport => ({
+  id: 'r1', category: 'DETAILING', jobRef: 'CRSVC-1', vehicleNumber: 'GBA1', startTime: '09:00', otStart: null, otEnd: null,
+  numDetails: 2, majorClaimAmount: 12, detailAmount: 4, tripAllowance: 15, amount: 16,
+  ...over,
+});
+
+const assignments = (refs: string[], recovery: string[] = []) => ({
+  jobIds: new Set(refs), recoveryJobIds: new Set(recovery), jobRefs: refs, recoveryJobRefs: recovery,
+});
+
+describe('buildDayReceipt', () => {
+  it('2 jobs + Daily WD + Main duty, one deduction on a job (fixture from the plan)', () => {
+    const r = buildDayReceipt({
+      date: DATE,
+      reports: [report({}), report({ id: 'r2', jobRef: 'CRSR-9', category: 'RECOVERY', numDetails: 0, detailAmount: 0, majorClaimAmount: 25, amount: 25, tripAllowance: 0 })],
+      assignments: assignments(['CRSVC-1', 'CRSR-9'], ['CRSR-9']),
+      duty: { slot: 1, dayType: 'WEEKDAY', amount: 30 },
+      deductions: [ded({ amount: 5 })],
+      legacy: null,
+    });
+    const kinds = r.lines.map((l) => `${l.kind}:${l.category}`);
+    expect(kinds).toEqual([
+      'JOB:DETAILING', 'JOB:RECOVERY', 'DAILY_WD:DETAILING', 'DAILY_WD:RECOVERY', 'ROSTER_DUTY:RECOVERY',
+    ]);
+    const job = r.lines[0];
+    expect(job.deductions).toHaveLength(1);
+    const wd = r.lines[2];
+    expect(wd.kind === 'DAILY_WD' && wd.evidence.jobRefs).toEqual(['CRSVC-1']);
+    const roster = r.lines[4];
+    expect(roster.kind === 'ROSTER_DUTY' && roster.slot).toBe(1);
+    expect(roster.kind === 'ROSTER_DUTY' && roster.evidence.note).toBe('Main duty · Mon–Fri');
+    // gross 16 + 25 + 10 + 10 + 30 = 91; net 86
+    expect(r.totals).toEqual({
+      jobs: 2, detailingJobs: 1, recoveryJobs: 1, gross: 91, deductions: 5, net: 86, tripAllowance: 15,
+    });
+    expect(r.dayDeduction).toBeNull();
+  });
+
+  it('Saturday with one assignment earns the $20 line, not Daily WD; no roster line when not rostered', () => {
+    const r = buildDayReceipt({
+      date: SAT, reports: [], assignments: assignments(['CRSVC-2']), duty: undefined, deductions: [], legacy: null,
+    });
+    expect(r.lines.map((l) => l.kind)).toEqual(['SATURDAY']);
+    expect(r.totals.gross).toBe(20);
+  });
+
+  it('a submitted report without an assignment earns no Daily WD line', () => {
+    const r = buildDayReceipt({ date: DATE, reports: [report({})], assignments: undefined, duty: undefined, deductions: [], legacy: null });
+    expect(r.lines.map((l) => l.kind)).toEqual(['JOB']);
+  });
+
+  it('attaches DAILY_WD / SATURDAY deductions by category and ROSTER_DUTY to the roster line', () => {
+    const r = buildDayReceipt({
+      date: DATE, reports: [], assignments: assignments(['A', 'B'], ['B']), duty: { slot: 2, dayType: 'WEEKDAY', amount: 20 },
+      deductions: [
+        ded({ id: 1, targetKind: 'DAILY_WD', targetRef: 'RECOVERY', amount: 10 }),
+        ded({ id: 2, targetKind: 'ROSTER_DUTY', targetRef: null, amount: 2.5 }),
+      ],
+      legacy: null,
+    });
+    const recWd = r.lines.find((l) => l.kind === 'DAILY_WD' && l.category === 'RECOVERY');
+    expect(recWd?.deductions.map((d) => d.id)).toEqual([1]);
+    const detWd = r.lines.find((l) => l.kind === 'DAILY_WD' && l.category === 'DETAILING');
+    expect(detWd?.deductions).toEqual([]);
+    expect(r.lines.find((l) => l.kind === 'ROSTER_DUTY')?.deductions.map((d) => d.id)).toEqual([2]);
+    expect(r.totals.deductions).toBe(12.5);
+    expect(r.totals.net).toBe(27.5);
+  });
+
+  it('keeps an orphaned deduction on a zero-amount line so it still counts', () => {
+    const r = buildDayReceipt({
+      date: DATE, reports: [], assignments: undefined, duty: undefined,
+      deductions: [ded({ targetKind: 'JOB', targetRef: 'gone', amount: 7 })],
+      legacy: null,
+    });
+    expect(r.lines).toHaveLength(1);
+    expect(r.lines[0].kind).toBe('JOB');
+    expect(r.lines[0].amount).toBe(0);
+    expect(r.lines[0].deductions[0].amount).toBe(7);
+    expect(r.totals).toMatchObject({ gross: 0, deductions: 7, net: 0 });
+  });
+
+  it('legacy whole-day deduction surfaces as dayDeduction until a DAY row supersedes it', () => {
+    const legacy = { amount: 3, remarks: 'late', at: '2026-09-04T01:00:00.000Z' };
+    const withLegacy = buildDayReceipt({ date: DATE, reports: [report({})], assignments: undefined, duty: undefined, deductions: [], legacy });
+    expect(withLegacy.dayDeduction).toMatchObject({ id: 0, targetKind: 'DAY', amount: 3, remarks: 'late' });
+    expect(withLegacy.totals.net).toBe(13);
+
+    const migrated = buildDayReceipt({
+      date: DATE, reports: [report({})], assignments: undefined, duty: undefined,
+      deductions: [ded({ id: 9, targetKind: 'DAY', targetRef: null, amount: 3, remarks: 'Migrated' })],
+      legacy,
+    });
+    expect(migrated.dayDeduction?.id).toBe(9);
+    expect(migrated.totals.deductions).toBe(3); // not 6
+  });
+});
+
+describe('sumTierCsv', () => {
+  it('sums tier CSVs and ignores junk', () => {
+    expect(sumTierCsv('12,25')).toBe(37);
+    expect(sumTierCsv('$12 / 25;x')).toBe(37);
+    expect(sumTierCsv(null)).toBe(0);
+  });
+});
+
+describe('getDayReceipt (mocked pool)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    m.getReadPool.mockResolvedValue({
+      request: () => ({
+        input() { return this; },
+        query: (text: string) => {
+          if (text.includes('FROM detailing_reports')) {
+            return Promise.resolve({ recordset: [
+              { id: 101, jobRef: 'CRSVC-7', vehicleNumber: 'GBB2', startTime: '08:30', timeSlot: 'AM', numDetails: 3, majorClaimTiers: '12', tripAllowance: 10, otStart: null, otEnd: null },
+              { id: 102, jobRef: 'CRSR-3', vehicleNumber: 'GBC3', startTime: '14:00', timeSlot: 'BREAKDOWN', numDetails: 1, majorClaimTiers: null, tripAllowance: 0, otStart: null, otEnd: null },
+            ] });
+          }
+          if (text.includes('FROM breakdown_reports')) return Promise.resolve({ recordset: [] });
+          if (text.includes('fc_timesheet_adjustments')) return Promise.resolve({ recordset: [] });
+          return Promise.resolve({ recordset: [] });
+        },
+      }),
+    });
+    m.loadAssignedJobsByDay.mockResolvedValue(new Map([[DATE, assignments(['CRSVC-7', 'CRSR-3'], ['CRSR-3'])]]));
+    m.loadRosterDutyByDay.mockResolvedValue(new Map([[DATE, { slot: 1, dayType: 'WEEKDAY', amount: 30 }]]));
+    m.listDeductions.mockResolvedValue([ded({ targetRef: '101', amount: 4 })]);
+  });
+
+  it('parses both report streams, classifies CRSR/BREAKDOWN as RECOVERY and totals the day', async () => {
+    const r = await getDayReceipt('mu-1', 'ccr@gb.com', DATE);
+    expect(m.loadAssignedJobsByDay).toHaveBeenCalledWith('mu-1', 'ccr@gb.com', DATE, DATE);
+    expect(m.listDeductions).toHaveBeenCalledWith('ccr@gb.com', DATE, DATE);
+    const jobs = r.lines.filter((l) => l.kind === 'JOB');
+    expect(jobs.map((l) => [l.id, l.category, l.amount])).toEqual([
+      ['101', 'DETAILING', 18], // 12 + 3×2
+      ['102', 'RECOVERY', 2],
+    ]);
+    expect(jobs[0].deductions[0].amount).toBe(4);
+    expect(r.lines.map((l) => l.kind)).toEqual(['JOB', 'JOB', 'DAILY_WD', 'DAILY_WD', 'ROSTER_DUTY']);
+    // 18 + 2 + 10 + 10 + 30 = 70 gross, −4
+    expect(r.totals).toMatchObject({ jobs: 2, detailingJobs: 1, recoveryJobs: 1, gross: 70, deductions: 4, net: 66, tripAllowance: 10 });
+  });
+});

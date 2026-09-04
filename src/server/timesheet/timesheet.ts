@@ -14,12 +14,18 @@
  */
 import sql from 'mssql';
 import { getReadPool, getPool } from '@/lib/db';
+import type { DayType, RosterSlot } from '@/lib/breakdownRoster/types';
+import type { LedgerDeduction } from '@/lib/earningsLedger/types';
 import {
   clockToMin,
   minToClock,
   computeDay,
   resolveDayClocks,
 } from './calc';
+import { loadAssignedJobsByDay } from './assignments';
+import { loadRosterDutyByDay, rosterAdjustmentsTotal } from './rosterDuty';
+import { listDeductions, splitDeductionsByCategory, groupDeductionsByKind, type DeductionsByKind } from './deductions';
+import { loadReportCategories } from './reportCategories';
 
 export interface TimesheetDay {
   date: string; // YYYY-MM-DD
@@ -64,10 +70,27 @@ export interface TimesheetDay {
   declaredOtHours: number;
   otReasons: string[];
   remarks: string | null;
-  /** CCE-keyed $ deducted from the day's incentives (spoiled/disputed job). */
+  /** Legacy CCE-keyed whole-day $ deducted from the day's incentives. Reported
+   *  as 0 once a migrated 'DAY' row exists in fc_timesheet_deductions for the
+   *  day (that row supersedes it), so the two never double count. */
   incentiveDeduction: number;
   deductionRemarks: string | null;
   hasAdjustment: boolean;
+  /* ── Earnings Ledger ─────────────────────────────────────────────────── */
+  /** Distinct jobs the CCE assigned that day (non-cancelled dispatch, or a
+   *  workshop pair carrying the employee's ccrEmail). Qualifies Daily WD / Saturday. */
+  assignedJobs: number;
+  /** Subset of assignedJobs that are Recovery/Breakdown jobs by identity. */
+  assignedRecoveryJobs: number;
+  /** Refs (detail_id, falling back to id) of the assigned jobs. */
+  assignedJobRefs: string[];
+  /** Breakdown Roster slot held that day (1 = Main, 2/3 = Standby), else null. */
+  rosterSlot: RosterSlot | null;
+  rosterDayType: DayType | null;
+  /** Roster duty allowance for the day at the rate in force (RECOVERY only). */
+  rosterDutyAmount: number;
+  /** Σ fc_timesheet_deductions rows dated that day, every target kind. */
+  lineDeductions: number;
 }
 
 export interface TimesheetTotals {
@@ -83,6 +106,10 @@ export interface TimesheetTotals {
   detailingJobs: number;
   breakdownJobs: number;
   workedDays: number;
+  /** Σ lineDeductions + surviving legacy incentiveDeduction across the month. */
+  deductions: number;
+  /** Σ rosterDutyAmount across the month (roster adjustments NOT included). */
+  rosterDuty: number;
 }
 
 export interface TimesheetEmployee {
@@ -100,6 +127,12 @@ export interface Timesheet {
   month: string; // YYYY-MM
   days: TimesheetDay[];
   totals: TimesheetTotals;
+  /** Σ line deductions attributed to each incentive table (feeds AutoAmounts.deductionsAmount). */
+  deductionsByCategory: { detailing: number; recovery: number };
+  /** The same split, per line kind (JOB / DAILY_WD / SATURDAY / ROSTER_DUTY / DAY). */
+  deductionsByKind: { detailing: DeductionsByKind; recovery: DeductionsByKind };
+  /** Signed Σ of the employee's Breakdown Roster adjustments for the month (RECOVERY). */
+  rosterAdjustments: number;
 }
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -108,13 +141,28 @@ export function isValidMonth(month: string): boolean {
   return MONTH_RE.test(month);
 }
 
-function monthBounds(month: string): { from: string; to: string; days: number } {
+/** `to` is EXCLUSIVE (first day of the next month); `last` is the inclusive last date. */
+function monthBounds(month: string): { from: string; to: string; last: string; days: number } {
   const [y, m] = month.split('-').map(Number);
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const from = `${month}-01`;
   const toDate = new Date(Date.UTC(y, m, 1)); // first day of next month
   const to = toDate.toISOString().slice(0, 10);
-  return { from, to, days };
+  const last = `${month}-${String(days).padStart(2, '0')}`;
+  return { from, to, last, days };
+}
+
+/** Per-day deduction rows grouped by date, plus whether a migrated DAY row exists. */
+function groupDeductions(rows: readonly LedgerDeduction[]): Map<string, { total: number; hasDayRow: boolean }> {
+  const out = new Map<string, { total: number; hasDayRow: boolean }>();
+  for (const r of rows) {
+    const cur = out.get(r.date) ?? { total: 0, hasDayRow: false };
+    out.set(r.date, {
+      total: round2(cur.total + r.amount),
+      hasDayRow: cur.hasDayRow || r.targetKind === 'DAY',
+    });
+  }
+  return out;
 }
 
 /** ISO weekday Mon=1..Sun=7 for a YYYY-MM-DD string. */
@@ -195,10 +243,11 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
   const employee = await getTimesheetEmployee(mobileUserId);
   if (!employee) return null;
 
-  const { from, to, days } = monthBounds(month);
+  const { from, to, last, days } = monthBounds(month);
   const pool = await getReadPool();
 
-  const [detailing, breakdown, adjustments, holidays, reasons] = await Promise.all([
+  const [detailing, breakdown, adjustments, holidays, reasons, assigned, rosterDuty, deductionRows, rosterAdjustments] =
+    await Promise.all([
     pool
       .request()
       .input('id', sql.NVarChar(100), mobileUserId)
@@ -308,7 +357,21 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
         AND COALESCE(activation_date, CAST(submitted_at AS DATE)) >= @from
         AND COALESCE(activation_date, CAST(submitted_at AS DATE)) < @to
       `),
+    // Earnings Ledger: CCE assignments (Daily WD / Saturday qualifier),
+    // Breakdown Roster duty (RECOVERY only) and per-line deductions.
+    loadAssignedJobsByDay(mobileUserId, employee.email, from, last),
+    loadRosterDutyByDay(mobileUserId, from, last),
+    listDeductions(employee.email, from, last),
+    rosterAdjustmentsTotal(mobileUserId, month),
   ]);
+
+  // JOB deductions name a report id — resolve each to its incentive table.
+  const jobDeductionIds = deductionRows.flatMap((d) => (d.targetKind === 'JOB' && d.targetRef ? [d.targetRef] : []));
+  const reportCategories = await loadReportCategories(mobileUserId, from, last, jobDeductionIds);
+  const categoryOf = (id: string) => reportCategories.get(id);
+  const deductionsByCategory = splitDeductionsByCategory(deductionRows, categoryOf);
+  const deductionsByKind = groupDeductionsByKind(deductionRows, categoryOf);
+  const deductionsByDay = groupDeductions(deductionRows);
 
   const byDay = new Map<string, DailyAgg>();
   const agg = (d: string) => {
@@ -383,6 +446,12 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
     const attachOutAmount = Number(adj?.attachOut) || 0;
     const limoAmount = Number(adj?.limo) || 0;
 
+    const asg = assigned.get(date);
+    const duty = rosterDuty.get(date);
+    const ded = deductionsByDay.get(date);
+    // A migrated DAY row supersedes the legacy whole-day figure for that date.
+    const legacyDeduction = ded?.hasDayRow ? 0 : Number(adj?.incentiveDeduction) || 0;
+
     daysOut.push({
       date,
       weekday,
@@ -415,9 +484,16 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
       declaredOtHours: round2(a.declaredOtHours),
       otReasons: a.otReasons,
       remarks: adj?.remarks ?? null,
-      incentiveDeduction: Number(adj?.incentiveDeduction) || 0,
+      incentiveDeduction: legacyDeduction,
       deductionRemarks: adj?.deductionRemarks ?? null,
       hasAdjustment: adj != null,
+      assignedJobs: asg?.jobIds.size ?? 0,
+      assignedRecoveryJobs: asg?.recoveryJobIds.size ?? 0,
+      assignedJobRefs: asg?.jobRefs ?? [],
+      rosterSlot: duty?.slot ?? null,
+      rosterDayType: duty?.dayType ?? null,
+      rosterDutyAmount: duty ? round2(duty.amount) : 0,
+      lineDeductions: ded?.total ?? 0,
     });
   }
 
@@ -434,9 +510,11 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
     detailingJobs: daysOut.reduce((s, d) => s + d.detailingJobs, 0),
     breakdownJobs: daysOut.reduce((s, d) => s + d.breakdownJobs, 0),
     workedDays: daysOut.filter((d) => d.start !== '').length,
+    deductions: round2(daysOut.reduce((s, d) => s + d.lineDeductions + d.incentiveDeduction, 0)),
+    rosterDuty: round2(daysOut.reduce((s, d) => s + d.rosterDutyAmount, 0)),
   };
 
-  return { employee, month, days: daysOut, totals };
+  return { employee, month, days: daysOut, totals, deductionsByCategory, deductionsByKind, rosterAdjustments };
 }
 
 export interface TimesheetEmployeeListRow extends TimesheetEmployee {

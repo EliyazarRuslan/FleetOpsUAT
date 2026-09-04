@@ -1,4 +1,5 @@
 import { emitEvent } from './socket';
+import { notifyWorkflow } from './workflow/notify';
 
 /**
  * Push real-time events to all connected clients.
@@ -41,4 +42,20 @@ export function pushRunnerUpdate(data: {
   createdAt: string;
 }) {
   emitEvent('runner:update', data);
+}
+
+/**
+ * Earnings Ledger — an employee's monthly time record changed (adjustment,
+ * deduction, incentive-row save, or a Breakdown Roster day/rate/adjustment
+ * write for that month). `email` is null for roster writes, which touch every
+ * rostered employee's sheet for `month` (yyyy-mm). Clients invalidate the
+ * ['timesheet'] and ['timesheet-day'] queries.
+ *
+ * API routes run in the Next.js process where the socket `io` singleton is
+ * null (see workflow/notify.ts), so this also posts through the cross-process
+ * bridge; the in-process emit is kept for parity with the other push helpers.
+ */
+export function pushTimesheetUpdated(data: { email: string | null; month: string }) {
+  emitEvent('timesheet:updated', data);
+  notifyWorkflow('timesheet:updated', data);
 }

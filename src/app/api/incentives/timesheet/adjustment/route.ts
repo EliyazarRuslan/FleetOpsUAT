@@ -7,24 +7,33 @@ import {
   upsertEmployeeProfile,
   saveIncentiveRows,
 } from '@/server/timesheet/timesheet';
+import {
+  addDeduction,
+  deleteDeduction,
+  DeductionInputError,
+  LEDGER_TARGET_KINDS,
+} from '@/server/timesheet/deductions';
+import { pushTimesheetUpdated } from '@/server/events';
 import { logActionAudit } from '@/server/audit';
 import type { Role } from '@/types/auth';
 
 const MUTATE_ROLES: Role[] = ['super_admin', 'branch_manager', 'finance'];
 
 const clock = z.string().regex(/^\d{2}:\d{2}$/, 'Expected HH:mm');
+const email = z.string().trim().toLowerCase().email().max(255);
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD')
+  .refine((d) => {
+    const parsed = new Date(`${d}T00:00:00Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === d;
+  }, 'Not a real calendar date');
 
 const adjustmentSchema = z
   .object({
     kind: z.literal('adjustment'),
-    email: z.string().trim().toLowerCase().email().max(255),
-    date: z
-      .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD')
-      .refine((d) => {
-        const parsed = new Date(`${d}T00:00:00Z`);
-        return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === d;
-      }, 'Not a real calendar date'),
+    email,
+    date: isoDate,
     attachOutAmount: z.number().min(0).max(10000).optional(),
     limoAmount: z.number().min(0).max(10000).optional(),
     tripsAmountOverride: z.number().min(0).max(100000).nullable().optional(),
@@ -42,7 +51,7 @@ const adjustmentSchema = z
 
 const profileSchema = z.object({
   kind: z.literal('profile'),
-  email: z.string().trim().toLowerCase().email().max(255),
+  email,
   employeeCode: z.string().trim().max(50).nullable().optional(),
   department: z.string().trim().max(100).nullable().optional(),
   satGroup: z.string().trim().max(10).nullable().optional(),
@@ -50,7 +59,7 @@ const profileSchema = z.object({
 
 const incentiveRowsSchema = z.object({
   kind: z.literal('incentive-rows'),
-  email: z.string().trim().toLowerCase().email().max(255),
+  email,
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Expected YYYY-MM'),
   category: z.enum(['DETAILING', 'RECOVERY']),
   rows: z
@@ -64,14 +73,116 @@ const incentiveRowsSchema = z.object({
     .max(30),
 });
 
-const bodySchema = z.discriminatedUnion('kind', [adjustmentSchema, profileSchema, incentiveRowsSchema]);
+/** Add a deduction against one receipt line (Earnings Ledger). */
+const deductionSchema = z.object({
+  kind: z.literal('deduction'),
+  email,
+  date: isoDate,
+  // 'DAY' rows only come from the legacy migration — new deductions must name a line.
+  targetKind: z.enum(LEDGER_TARGET_KINDS.filter((k) => k !== 'DAY') as [string, ...string[]]),
+  /** report id for JOB, DETAILING/RECOVERY for DAILY_WD/SATURDAY, omitted otherwise. */
+  targetRef: z.string().trim().min(1).max(120).nullable().optional(),
+  amount: z.number().positive().max(100000),
+  remarks: z.string().trim().min(1, 'A reason is required').max(500),
+});
+
+const deductionDeleteSchema = z.object({
+  kind: z.literal('deduction-delete'),
+  email,
+  id: z.number().int().positive(),
+});
+
+const bodySchema = z.discriminatedUnion('kind', [
+  adjustmentSchema,
+  profileSchema,
+  incentiveRowsSchema,
+  deductionSchema,
+  deductionDeleteSchema,
+]);
+
+type Body = z.infer<typeof bodySchema>;
+type Actor = { userId: number; email: string; fullName?: string };
+
+/** What the audit log and the socket event need to know about one mutation. */
+interface Outcome {
+  action: 'CREATE' | 'UPDATE' | 'DELETE';
+  table: string;
+  recordId: string;
+  summary: string;
+  month: string;
+  fieldName?: string;
+  oldValue?: string;
+  newValue?: string;
+}
+
+class NotFound extends Error {}
+
+async function applyMutation(body: Body, user: Actor): Promise<Outcome> {
+  switch (body.kind) {
+    case 'profile':
+      await upsertEmployeeProfile({
+        email: body.email,
+        employeeCode: body.employeeCode ?? null,
+        department: body.department ?? null,
+        satGroup: body.satGroup ?? null,
+        updatedByUserId: user.userId,
+      });
+      return {
+        action: 'UPDATE', table: 'fc_employee_profiles', recordId: body.email, month: '',
+        summary: `Updated employee profile for ${body.email}`,
+      };
+    case 'incentive-rows':
+      await saveIncentiveRows({ ...body, updatedByUserId: user.userId });
+      return {
+        action: 'UPDATE', table: 'fc_timesheet_incentive_rows', recordId: `${body.email}:${body.month}`,
+        month: body.month,
+        summary: `Updated ${body.category.toLowerCase()} incentive rows for ${body.email} (${body.month})`,
+      };
+    case 'deduction': {
+      const row = await addDeduction({
+        email: body.email,
+        date: body.date,
+        targetKind: body.targetKind as (typeof LEDGER_TARGET_KINDS)[number],
+        targetRef: body.targetRef ?? null,
+        amount: body.amount,
+        remarks: body.remarks,
+        byUserId: user.userId,
+        byName: user.fullName || user.email,
+      });
+      return {
+        action: 'CREATE', table: 'fc_timesheet_deductions', recordId: String(row.id), month: body.date.slice(0, 7),
+        fieldName: 'deduction',
+        newValue: `${row.amount.toFixed(2)} ${row.remarks}`,
+        summary: `Deducted $${row.amount.toFixed(2)} from ${row.targetKind}${row.targetRef ? ` ${row.targetRef}` : ''} for ${body.email} on ${body.date}`,
+      };
+    }
+    case 'deduction-delete': {
+      const removed = await deleteDeduction(body.id, body.email);
+      if (!removed) throw new NotFound('Deduction not found');
+      return {
+        action: 'DELETE', table: 'fc_timesheet_deductions', recordId: String(removed.id), month: removed.date.slice(0, 7),
+        fieldName: 'deduction',
+        oldValue: `${removed.amount.toFixed(2)} ${removed.remarks}`,
+        summary: `Removed $${removed.amount.toFixed(2)} deduction (${removed.targetKind}) for ${body.email} on ${removed.date}`,
+      };
+    }
+    default:
+      await upsertAdjustment({ ...body, updatedByUserId: user.userId });
+      return {
+        action: 'UPDATE', table: 'fc_timesheet_adjustments', recordId: `${body.email}:${body.date}`,
+        month: body.date.slice(0, 7),
+        summary: `Updated timesheet adjustment for ${body.email} on ${body.date}`,
+      };
+  }
+}
 
 /**
  * PUT /api/incentives/timesheet/adjustment
  *
- * Upserts either a per-day manual adjustment (attach-out, limo, overrides) or
- * an employee payroll profile (code + department) — the figures the mobile
- * reports cannot supply.
+ * Upserts a per-day manual adjustment (attach-out, limo, overrides), an
+ * employee payroll profile, one table's incentive rows, or adds / removes a
+ * per-line deduction. Every mutation is audited and pushes
+ * `timesheet:updated` so an open time record refreshes.
  */
 export async function PUT(request: NextRequest) {
   try {
@@ -87,55 +198,31 @@ export async function PUT(request: NextRequest) {
       );
     }
     const body = parsed.data;
+    const outcome = await applyMutation(body, user);
 
-    if (body.kind === 'profile') {
-      await upsertEmployeeProfile({
-        email: body.email,
-        employeeCode: body.employeeCode ?? null,
-        department: body.department ?? null,
-        satGroup: body.satGroup ?? null,
-        updatedByUserId: user.userId,
-      });
-    } else if (body.kind === 'incentive-rows') {
-      await saveIncentiveRows({
-        email: body.email,
-        month: body.month,
-        category: body.category,
-        rows: body.rows,
-        updatedByUserId: user.userId,
-      });
-    } else {
-      await upsertAdjustment({ ...body, updatedByUserId: user.userId });
-    }
-
-    const auditTable =
-      body.kind === 'profile'
-        ? 'fc_employee_profiles'
-        : body.kind === 'incentive-rows'
-          ? 'fc_timesheet_incentive_rows'
-          : 'fc_timesheet_adjustments';
     logActionAudit(user, {
-      action: 'UPDATE',
+      action: outcome.action,
       module: 'incentives',
-      recordTable: auditTable,
-      recordId:
-        body.kind === 'profile'
-          ? body.email
-          : body.kind === 'incentive-rows'
-            ? `${body.email}:${body.month}`
-            : `${body.email}:${body.date}`,
-      summary:
-        body.kind === 'profile'
-          ? `Updated employee profile for ${body.email}`
-          : body.kind === 'incentive-rows'
-            ? `Updated ${body.category.toLowerCase()} incentive rows for ${body.email} (${body.month})`
-            : `Updated timesheet adjustment for ${body.email} on ${body.date}`,
+      recordTable: outcome.table,
+      recordId: outcome.recordId,
+      fieldName: outcome.fieldName,
+      oldValue: outcome.oldValue,
+      newValue: outcome.newValue,
+      summary: outcome.summary,
     }).catch((e) => console.error('[timesheet adjustment] audit failed:', e));
+
+    if (outcome.month) pushTimesheetUpdated({ email: body.email, month: outcome.month });
 
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
+    if (error instanceof DeductionInputError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+    }
+    if (error instanceof NotFound) {
+      return NextResponse.json({ success: false, error: error.message }, { status: 404 });
     }
     console.error('[incentives/timesheet/adjustment]', error);
     return NextResponse.json({ success: false, error: 'Failed to save adjustment' }, { status: 500 });

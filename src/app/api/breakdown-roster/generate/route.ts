@@ -9,6 +9,7 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireModuleAction } from '@/server/accessControl';
 import { logActionAudit } from '@/server/audit';
+import { pushTimesheetUpdated } from '@/server/events';
 import { loadCrew } from '@/server/breakdownRoster/crew';
 import { generateMonth } from '@/server/breakdownRoster/days';
 import { dayOfWeek } from '@/lib/breakdownRoster/rotation';
@@ -43,6 +44,7 @@ export async function POST(request: NextRequest) {
       newValue: JSON.stringify({ startWednesday, order, overwrite: overwrite === true }),
       summary: `Roster generated: ${month}, ${written} day(s) written${overwrite ? ' (overwrite)' : ''}`,
     });
+    pushTimesheetUpdated({ email: null, month });
     return ok({ written });
   } catch (err) {
     return fail('generate POST', err);

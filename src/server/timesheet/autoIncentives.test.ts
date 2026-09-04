@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeAutoIncentives } from './autoIncentives';
+import { autoGross, autoNet, computeAutoIncentives } from './autoIncentives';
 import type { TimesheetDay } from './timesheet';
 
 /** Minimal day — only the fields computeAutoIncentives reads. */
@@ -39,6 +39,13 @@ function day(overrides: Partial<TimesheetDay>): TimesheetDay {
     incentiveDeduction: 0,
     deductionRemarks: null,
     hasAdjustment: false,
+    assignedJobs: 0,
+    assignedRecoveryJobs: 0,
+    assignedJobRefs: [],
+    rosterSlot: null,
+    rosterDayType: null,
+    rosterDutyAmount: 0,
+    lineDeductions: 0,
     ...overrides,
   };
 }
@@ -58,14 +65,14 @@ describe('computeAutoIncentives', () => {
     expect(out.recovery.detailingAmount).toBe(0);
   });
 
-  it('$10 Daily WD — once per weekday with at least one job in the category', () => {
+  it('$10 Daily WD — once per weekday with ≥1 job ASSIGNED in the category', () => {
     const out = computeAutoIncentives(
       [
-        day({ weekday: 1, detailingJobs: 3 }), // Mon, 3 detailing jobs → one $10 (detailing)
-        day({ weekday: 2, breakdownJobs: 1 }), // Tue via breakdown report → recovery table
-        day({ weekday: 3 }), // Wed, no work → nothing
-        day({ weekday: 6, detailingJobs: 1 }), // Sat → not a WD
-        day({ weekday: 7, detailingJobs: 1 }), // Sun → not a WD
+        day({ weekday: 1, assignedJobs: 3 }), // Mon, 3 detailing assignments → one $10 (detailing)
+        day({ weekday: 2, assignedJobs: 1, assignedRecoveryJobs: 1 }), // Tue breakdown dispatch → recovery
+        day({ weekday: 3 }), // Wed, nothing assigned → nothing
+        day({ weekday: 6, assignedJobs: 1 }), // Sat → not a WD
+        day({ weekday: 7, assignedJobs: 1 }), // Sun → not a WD
       ],
       NO_TRIPS,
     );
@@ -73,13 +80,25 @@ describe('computeAutoIncentives', () => {
     expect(out.recovery.dailyWdAmount).toBe(10);
   });
 
-  it('$20 Saturday — per Saturday actually worked in the category', () => {
+  it('assigned-but-unsubmitted weekday pays; submitted-but-unassigned does not', () => {
     const out = computeAutoIncentives(
       [
-        day({ weekday: 6, detailingJobs: 1 }),
-        day({ weekday: 6, breakdownJobs: 2 }),
+        day({ weekday: 1, assignedJobs: 1 }), // assigned, no report yet → pays
+        day({ weekday: 2, detailingJobs: 2, detailCount: 2 }), // report with no assignment → no WD
+      ],
+      NO_TRIPS,
+    );
+    expect(out.detailing.dailyWdAmount).toBe(10);
+    expect(out.detailing.detailingAmount).toBe(4); // submissions still drive Detailing $2
+  });
+
+  it('$20 Saturday — per Saturday with ≥1 job assigned in the category', () => {
+    const out = computeAutoIncentives(
+      [
+        day({ weekday: 6, assignedJobs: 1 }),
+        day({ weekday: 6, assignedJobs: 2, assignedRecoveryJobs: 2 }),
         day({ weekday: 6 }), // idle Saturday → nothing
-        day({ weekday: 1, detailingJobs: 1 }),
+        day({ weekday: 1, assignedJobs: 1 }),
       ],
       NO_TRIPS,
     );
@@ -87,7 +106,13 @@ describe('computeAutoIncentives', () => {
     expect(out.recovery.saturdayAmount).toBe(20);
   });
 
-  it('KPI $50 only from 90 jobs in the category', () => {
+  it('a mixed day (detailing + recovery assignments) pays both tables once', () => {
+    const out = computeAutoIncentives([day({ weekday: 4, assignedJobs: 3, assignedRecoveryJobs: 1 })], NO_TRIPS);
+    expect(out.detailing.dailyWdAmount).toBe(10);
+    expect(out.recovery.dailyWdAmount).toBe(10);
+  });
+
+  it('KPI $50 only from 90 submitted jobs in the category', () => {
     const at89 = computeAutoIncentives(
       [day({ weekday: 1, detailingJobs: 89, breakdownJobs: 90 })],
       NO_TRIPS,
@@ -109,13 +134,40 @@ describe('computeAutoIncentives', () => {
     );
     expect(out.detailing.detailingAmount).toBe(6); // (5-2) × $2
     expect(out.recovery.detailingAmount).toBe(4); // 2 × $2
-    expect(out.detailing.dailyWdAmount).toBe(10);
-    expect(out.recovery.dailyWdAmount).toBe(10);
   });
 
   it('passes the OT-trip claim totals through per category', () => {
     const out = computeAutoIncentives([], { detailing: 37, recovery: 25 });
     expect(out.detailing.otTripAmount).toBe(37);
     expect(out.recovery.otTripAmount).toBe(25);
+  });
+
+  it('roster duty lands on RECOVERY only; deductions per category', () => {
+    const out = computeAutoIncentives([], NO_TRIPS, {
+      recoveryRosterAmount: 180.5,
+      deductions: { detailing: 5, recovery: 12.25 },
+    });
+    expect(out.recovery.breakdownRosterAmount).toBe(180.5);
+    expect(out.detailing.breakdownRosterAmount).toBe(0);
+    expect(out.detailing.deductionsAmount).toBe(5);
+    expect(out.recovery.deductionsAmount).toBe(12.25);
+  });
+
+  it('defaults roster and deductions to 0 when no extras are given', () => {
+    const out = computeAutoIncentives([], NO_TRIPS);
+    expect(out.recovery.breakdownRosterAmount).toBe(0);
+    expect(out.detailing.deductionsAmount).toBe(0);
+  });
+});
+
+describe('autoGross / autoNet', () => {
+  it('nets deductions off the gross, never below zero', () => {
+    const a = {
+      otTripAmount: 12, detailingAmount: 4, dailyWdAmount: 10, saturdayAmount: 0, kpiAmount: 0,
+      breakdownRosterAmount: 30, deductionsAmount: 5,
+    };
+    expect(autoGross(a)).toBe(56);
+    expect(autoNet(a)).toBe(51);
+    expect(autoNet({ ...a, deductionsAmount: 999 })).toBe(0);
   });
 });

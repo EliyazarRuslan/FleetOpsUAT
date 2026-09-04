@@ -1,0 +1,120 @@
+/**
+ * Earnings Ledger — shared DTOs for the Employee Monthly Time Record upgrade.
+ * Every day is an itemised receipt of lines (jobs, daily incentives, roster
+ * duty) with deductions attached to a specific line. Money is DECIMAL(12,2) SGD.
+ * Spec: docs/superpowers/specs/2026-09-04-earnings-ledger-design.md
+ */
+import type { RosterSlot, DayType } from '@/lib/breakdownRoster/types';
+
+export type IncentiveCategory = 'DETAILING' | 'RECOVERY';
+
+/** What a deduction (or a ledger line) refers to. */
+export type LedgerTargetKind =
+  | 'JOB' // a submitted report — targetRef = report id
+  | 'DAILY_WD' // $10 weekday incentive line for the day (per category)
+  | 'SATURDAY' // $20 Saturday incentive line for the day (per category)
+  | 'ROSTER_DUTY' // breakdown roster duty allowance for the day
+  | 'DAY'; // legacy whole-day deduction (fc_timesheet_adjustments.incentive_deduction)
+
+export interface LedgerDeduction {
+  id: number;
+  date: string; // yyyy-mm-dd
+  targetKind: LedgerTargetKind;
+  /** report id for JOB, category for DAILY_WD/SATURDAY, null otherwise. */
+  targetRef: string | null;
+  amount: number; // positive $ deducted
+  remarks: string;
+  byName: string | null;
+  at: string; // ISO
+}
+
+/** Evidence shown in the "why this amount" popover / receipt sub-line. */
+export interface LedgerEvidence {
+  /** Job refs that qualified the line (assigned jobs for DAILY_WD/SATURDAY). */
+  jobRefs: string[];
+  /** Human sentence, e.g. "3 jobs assigned by CCE" or "Main duty · Fri". */
+  note: string;
+}
+
+export type LedgerLine =
+  | {
+      kind: 'JOB';
+      id: string; // report id — also the deduction targetRef
+      category: IncentiveCategory;
+      jobRef: string | null;
+      vehicleNumber: string | null;
+      startTime: string | null;
+      otStart: string | null;
+      otEnd: string | null;
+      numDetails: number;
+      majorClaimAmount: number;
+      detailAmount: number;
+      tripAllowance: number;
+      /** major + details×$2 (trip allowance is shown separately, not incentive). */
+      amount: number;
+      deductions: LedgerDeduction[];
+    }
+  | {
+      kind: 'DAILY_WD' | 'SATURDAY';
+      id: string; // `${kind}:${category}`
+      category: IncentiveCategory;
+      amount: number;
+      evidence: LedgerEvidence;
+      deductions: LedgerDeduction[];
+    }
+  | {
+      kind: 'ROSTER_DUTY';
+      id: 'ROSTER_DUTY';
+      category: 'RECOVERY';
+      slot: RosterSlot;
+      dayType: DayType;
+      amount: number;
+      evidence: LedgerEvidence;
+      deductions: LedgerDeduction[];
+    };
+
+export interface DayReceipt {
+  date: string;
+  lines: LedgerLine[];
+  /** Legacy whole-day deduction, kept until every one is migrated. */
+  dayDeduction: LedgerDeduction | null;
+  totals: {
+    jobs: number;
+    detailingJobs: number;
+    recoveryJobs: number;
+    /** Σ line.amount (before deductions). */
+    gross: number;
+    /** Σ deductions incl. legacy day deduction. */
+    deductions: number;
+    net: number;
+    tripAllowance: number;
+  };
+}
+
+/** Per-category auto amounts — extends the existing MobileClaimAmounts. */
+export interface AutoAmounts {
+  otTripAmount: number;
+  detailingAmount: number;
+  dailyWdAmount: number;
+  saturdayAmount: number;
+  kpiAmount: number;
+  /** RECOVERY only: Σ roster duty allowance for the month (+ roster adjustments). 0 for DETAILING. */
+  breakdownRosterAmount: number;
+  /** Σ deductions attached to lines of this category (positive $). */
+  deductionsAmount: number;
+}
+
+/** Earnings Pulse header numbers. */
+export interface EarningsPulse {
+  month: string; // yyyy-mm
+  monthToDate: number; // net
+  detailing: number;
+  recoveryDuty: number;
+  otTrips: number;
+  deductions: number;
+  /** Projection to month end: month-to-date + known future roster duty + avg daily job earnings × remaining working days. */
+  projectedMonthEnd: number;
+  previousMonth: number | null;
+  /** Daily net, one entry per date of the month (0 for future / empty days). */
+  daily: Array<{ date: string; net: number; slot: RosterSlot | null }>;
+}

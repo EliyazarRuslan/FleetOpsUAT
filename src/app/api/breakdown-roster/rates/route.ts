@@ -8,8 +8,10 @@ import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { requireModuleAction, requireModuleView } from '@/server/accessControl';
 import { logActionAudit } from '@/server/audit';
+import { pushTimesheetUpdated } from '@/server/events';
 import { listRates, replaceRates } from '@/server/breakdownRoster/rates';
 import { DAY_TYPES } from '@/lib/breakdownRoster/types';
+import { monthSg } from '@/lib/sgTime';
 import { MODULE, RATES_ROLES, VIEW_ROLES, crewUserId, fail, invalid, isoDate, ok } from '../_shared';
 
 const MAX_RATES = 200;
@@ -58,6 +60,9 @@ export async function PUT(request: NextRequest) {
       newValue: JSON.stringify(rates),
       summary: `Rate card replaced: ${written} rate(s)`,
     });
+    // The card has no month of its own; the open time record is (almost
+    // always) the current one, and clients refresh every month regardless.
+    pushTimesheetUpdated({ email: null, month: monthSg() });
     return ok({ written });
   } catch (err) {
     return fail('rates PUT', err);

@@ -1,6 +1,8 @@
 'use client';
 
 import { CELL } from './dayRow.helpers';
+import { dayDeductionTotal, fmtMoney } from './ledger.helpers';
+import RosterSlotChip from './RosterSlotChip';
 import { DOW_LABELS, type TimesheetDay } from './types';
 
 /* ------------------------------------------------------------------ *
@@ -22,10 +24,15 @@ export function DayDateCells({
   return (
     <>
       <td className={`${CELL} w-16 pl-3 text-left font-semibold text-charcoal`}>{dateLabel}</td>
-      <td className={`${CELL} w-14 text-left text-xs font-semibold ${isSunday ? 'text-[var(--color-danger)]' : 'text-neutral-500'}`}>
+      <td className={`${CELL} w-14 text-left text-xs font-semibold whitespace-nowrap ${isSunday ? 'text-[var(--color-danger)]' : 'text-neutral-500'}`}>
         {DOW_LABELS[d.weekday]}
         {d.publicHoliday && (
           <span className="ml-1 rounded bg-[var(--color-warning)]/15 px-1 py-px text-[9px] font-bold text-[var(--color-warning)]">PH</span>
+        )}
+        {d.rosterSlot != null && (
+          <span className="ml-1.5 inline-flex align-middle">
+            <RosterSlotChip slot={d.rosterSlot} dayType={d.rosterDayType} amount={d.rosterDutyAmount} />
+          </span>
         )}
       </td>
     </>
@@ -60,12 +67,16 @@ export function DayOtReasonCell({ d }: { d: TimesheetDay }) {
 }
 
 export function DayRemarksCell({ d, remarks }: { d: TimesheetDay; remarks: string }) {
+  const deducted = dayDeductionTotal(d);
   return (
     <td className={`${CELL} text-left text-xs font-semibold text-neutral-600`}>
       {remarks}
-      {d.incentiveDeduction > 0 && (
-        <span className="ml-1 rounded bg-red-50 px-1 py-px text-3xs font-bold text-[var(--color-danger)]" title={d.deductionRemarks ?? 'Incentive deduction'}>
-          −${d.incentiveDeduction.toFixed(2)}
+      {deducted > 0 && (
+        <span
+          className="ml-1 rounded bg-red-50 px-1 py-px text-3xs font-bold text-[var(--color-danger)] tabular-nums"
+          title={d.deductionRemarks ?? 'Deductions this day — open the day for the receipt'}
+        >
+          −${fmtMoney(deducted)}
         </span>
       )}
     </td>

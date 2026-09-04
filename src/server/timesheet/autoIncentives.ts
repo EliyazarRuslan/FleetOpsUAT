@@ -4,67 +4,95 @@
  * matching the two side-by-side tables on the record sheet.
  *
  * A job counts toward RECOVERY when it is a Recovery/Breakdown job by
- * identity (CRSR job ref / BREAKDOWN slot / SRT breakdown report); everything
- * else is DETAILING. Derived from the SAME per-day aggregates the timesheet
- * grid renders, so the incentive figures always agree with the columns the
- * CCE sees above them:
+ * identity (CRSR job ref / BREAKDOWN slot / SRT breakdown report / BREAKDOWN
+ * dispatch); everything else is DETAILING. Derived from the SAME per-day
+ * aggregates the timesheet grid renders, so the incentive figures always agree
+ * with the columns the CCE sees above them:
  *
- *   Detailing $2            — $2 × the month's total No. of Detailing
- *   $10 Daily WD Incentive  — $10 per weekday (Mon–Fri) with ≥1 job started,
- *                             once per day no matter how many jobs
- *   $20 Saturday Incentive  — $20 per Saturday actually worked
+ *   Detailing $2            — $2 × the month's total No. of Detailing (submitted)
+ *   $10 Daily WD Incentive  — $10 per weekday (Mon–Fri) with ≥1 job ASSIGNED by
+ *                             the CCE (dispatch / workshop pair), once per day
+ *   $20 Saturday Incentive  — $20 per Saturday with ≥1 job assigned
  *   KPI Incentive $50       — flat $50 once the category reaches 90 jobs
+ *   Breakdown incentives    — RECOVERY only: Σ roster duty allowance (+ roster
+ *                             adjustments) for the month
+ *   Deductions              — Σ CCE deductions attached to this category's lines
  *
  * All money DECIMAL(12,2) SGD. A CCE-keyed amount always wins over these.
+ * Spec: docs/superpowers/specs/2026-09-04-earnings-ledger-design.md
  */
-import type { TimesheetDay, IncentiveCategory } from './timesheet';
+import type { AutoAmounts, IncentiveCategory } from '@/lib/earningsLedger/types';
+import { qualifiesDailyWd, qualifiesSaturday } from '@/lib/earningsLedger/rules';
+import {
+  DETAIL_RATE,
+  DAILY_WD_RATE,
+  SATURDAY_RATE,
+  KPI_AMOUNT,
+  KPI_JOB_TARGET,
+} from '@/lib/earningsLedger/rates';
+import type { TimesheetDay } from './timesheet';
 
-export const DETAIL_RATE = 2;
-export const DAILY_WD_RATE = 10;
-export const SATURDAY_RATE = 20;
-export const KPI_AMOUNT = 50;
-export const KPI_JOB_TARGET = 90;
+export { DETAIL_RATE, DAILY_WD_RATE, SATURDAY_RATE, KPI_AMOUNT, KPI_JOB_TARGET };
 
-export interface AutoIncentiveAmounts {
-  /** Sum of major-job claim amounts on the month's mobile claims ($12/25/32/40 tiers). */
-  otTripAmount: number;
-  /** $2 × total No. of Detailing across the month. */
-  detailingAmount: number;
-  /** $10 × weekdays (Mon–Fri) with at least one job. */
-  dailyWdAmount: number;
-  /** $20 × Saturdays with at least one job. */
-  saturdayAmount: number;
-  /** $50 when the category's job count reaches KPI_JOB_TARGET, else 0. */
-  kpiAmount: number;
-}
+/** @deprecated alias — use AutoAmounts from '@/lib/earningsLedger/types'. */
+export type AutoIncentiveAmounts = AutoAmounts;
 
 /** One set of auto amounts per incentive table. */
 export interface AutoIncentiveSplit {
-  detailing: AutoIncentiveAmounts;
-  recovery: AutoIncentiveAmounts;
+  detailing: AutoAmounts;
+  recovery: AutoAmounts;
 }
+
+/** Month-level figures the day rows cannot carry on their own. */
+export interface AutoIncentiveExtras {
+  /** Σ roster duty allowance (+ roster adjustments) for the month — RECOVERY only. */
+  recoveryRosterAmount: number;
+  /** Σ deductions attached to each category's lines (positive $). */
+  deductions: { detailing: number; recovery: number };
+}
+
+const NO_EXTRAS: AutoIncentiveExtras = {
+  recoveryRosterAmount: 0,
+  deductions: { detailing: 0, recovery: 0 },
+};
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-/** Jobs attributed to a category for a day. Detailing-stream reports that are
- *  Recovery jobs by identity (recoveryFormJobs) move to RECOVERY, alongside
- *  the SRT breakdown-report stream. */
-const catJobs = (d: TimesheetDay, cat: IncentiveCategory): number =>
+/** Submitted jobs attributed to a category for a day. Detailing-stream reports
+ *  that are Recovery jobs by identity (recoveryFormJobs) move to RECOVERY,
+ *  alongside the SRT breakdown-report stream. Drives Detailing $2 and KPI. */
+export const catJobs = (d: TimesheetDay, cat: IncentiveCategory): number =>
   cat === 'DETAILING'
     ? Math.max(d.detailingJobs - d.recoveryFormJobs, 0)
     : d.breakdownJobs + d.recoveryFormJobs;
 
+/** CCE-assigned jobs attributed to a category for a day — the Daily WD /
+ *  Saturday qualifier (a submission is not required). */
+export const catAssignedJobs = (d: TimesheetDay, cat: IncentiveCategory): number =>
+  cat === 'DETAILING'
+    ? Math.max(d.assignedJobs - d.assignedRecoveryJobs, 0)
+    : d.assignedRecoveryJobs;
+
 const catDetails = (d: TimesheetDay, cat: IncentiveCategory): number =>
   cat === 'DETAILING' ? Math.max(d.detailCount - d.recoveryFormDetails, 0) : d.recoveryFormDetails;
+
+/** Does this day earn the category's $10 Daily WD line? */
+export const dayEarnsDailyWd = (d: TimesheetDay, cat: IncentiveCategory): boolean =>
+  qualifiesDailyWd(d.weekday, catAssignedJobs(d, cat));
+
+/** Does this day earn the category's $20 Saturday line? */
+export const dayEarnsSaturday = (d: TimesheetDay, cat: IncentiveCategory): boolean =>
+  qualifiesSaturday(d.weekday, catAssignedJobs(d, cat));
 
 function computeForCategory(
   days: TimesheetDay[],
   otTripAmount: number,
   cat: IncentiveCategory,
-): AutoIncentiveAmounts {
+  extras: AutoIncentiveExtras,
+): AutoAmounts {
   const detailTotal = days.reduce((s, d) => s + catDetails(d, cat), 0);
-  const weekdaysWorked = days.filter((d) => d.weekday <= 5 && catJobs(d, cat) > 0).length;
-  const saturdaysWorked = days.filter((d) => d.weekday === 6 && catJobs(d, cat) > 0).length;
+  const weekdaysWorked = days.filter((d) => dayEarnsDailyWd(d, cat)).length;
+  const saturdaysWorked = days.filter((d) => dayEarnsSaturday(d, cat)).length;
   const monthJobs = days.reduce((s, d) => s + catJobs(d, cat), 0);
 
   return {
@@ -73,15 +101,30 @@ function computeForCategory(
     dailyWdAmount: round2(weekdaysWorked * DAILY_WD_RATE),
     saturdayAmount: round2(saturdaysWorked * SATURDAY_RATE),
     kpiAmount: monthJobs >= KPI_JOB_TARGET ? KPI_AMOUNT : 0,
+    breakdownRosterAmount: cat === 'RECOVERY' ? round2(extras.recoveryRosterAmount) : 0,
+    deductionsAmount: round2(cat === 'RECOVERY' ? extras.deductions.recovery : extras.deductions.detailing),
   };
 }
 
 export function computeAutoIncentives(
   days: TimesheetDay[],
   otTrips: { detailing: number; recovery: number },
+  extras: AutoIncentiveExtras = NO_EXTRAS,
 ): AutoIncentiveSplit {
   return {
-    detailing: computeForCategory(days, otTrips.detailing, 'DETAILING'),
-    recovery: computeForCategory(days, otTrips.recovery, 'RECOVERY'),
+    detailing: computeForCategory(days, otTrips.detailing, 'DETAILING', extras),
+    recovery: computeForCategory(days, otTrips.recovery, 'RECOVERY', extras),
   };
+}
+
+/** Gross of one auto set (everything the table would pay before deductions). */
+export function autoGross(a: AutoAmounts): number {
+  return round2(
+    a.otTripAmount + a.detailingAmount + a.dailyWdAmount + a.saturdayAmount + a.kpiAmount + a.breakdownRosterAmount,
+  );
+}
+
+/** Net of one auto set — never below zero. */
+export function autoNet(a: AutoAmounts): number {
+  return round2(Math.max(autoGross(a) - a.deductionsAmount, 0));
 }

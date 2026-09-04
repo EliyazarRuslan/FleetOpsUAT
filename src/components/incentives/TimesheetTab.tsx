@@ -1,13 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
 import Spinner from '@/components/ui/spinner';
 import { toast } from '@/components/ui/Toast';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import IncentiveTable from './time-record/IncentiveTable';
+import EarningsPulse from './time-record/EarningsPulse';
 import DayEditor from './time-record/DayEditor';
 import {
   DayDateCells,
@@ -69,6 +70,55 @@ async function fetchJson<T>(url: string): Promise<ApiResponse<T>> {
   return body;
 }
 
+/** Payroll template Excel for one employee-month; errors surface as a toast. */
+async function downloadTimesheetExport(mobileUserId: string, month: string, employeeName: string): Promise<void> {
+  try {
+    const res = await fetch(`/api/incentives/timesheet/export?mobileUserId=${encodeURIComponent(mobileUserId)}&from=${month}`);
+    if (!res.ok) {
+      const j = (await res.json().catch(() => ({}))) as ApiResponse<unknown>;
+      throw new Error(j.error ?? 'Export failed');
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${employeeName} OT ${month}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : 'Export failed');
+  }
+}
+
+/** Error / loading cards for the two queries behind the tab. */
+function TimesheetStatus({
+  employeesQuery,
+  timesheetQuery,
+}: {
+  employeesQuery: UseQueryResult<ApiResponse<EmployeeRow[]>>;
+  timesheetQuery: UseQueryResult<ApiResponse<Timesheet>>;
+}) {
+  return (
+    <>
+      {employeesQuery.isError && (
+        <div className="card p-6 text-sm text-[var(--color-danger)]">
+          {employeesQuery.error instanceof Error ? employeesQuery.error.message : 'Failed to load employees'}
+        </div>
+      )}
+      {timesheetQuery.isLoading && (
+        <div className="card flex justify-center p-10"><Spinner size="lg" /></div>
+      )}
+      {timesheetQuery.isError && (
+        <div className="card p-6 text-sm text-[var(--color-danger)]">
+          {timesheetQuery.error instanceof Error ? timesheetQuery.error.message : 'Failed to load timesheet'}
+        </div>
+      )}
+    </>
+  );
+}
+
 /**
  * Incentives — Employee Monthly Time Record (mirrors the GBCR paper form):
  * incentive-type table up top, identity header, one row per day fed by the
@@ -102,31 +152,17 @@ export default function TimesheetTab() {
   });
   const ts = timesheetQuery.data?.data;
 
+  /** From a "Why this amount" evidence day: expand that day and bring it into view. */
+  const openDay = (date: string) => {
+    setEditingDate(date);
+    document.getElementById(dayRowId(date))?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
+
   const downloadExport = async () => {
     if (!effectiveUserId) return;
     setExporting(true);
-    try {
-      const res = await fetch(
-        `/api/incentives/timesheet/export?mobileUserId=${encodeURIComponent(effectiveUserId)}&from=${month}`,
-      );
-      if (!res.ok) {
-        const j = (await res.json().catch(() => ({}))) as ApiResponse<unknown>;
-        throw new Error(j.error ?? 'Export failed');
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${ts?.employee.name ?? 'timesheet'} OT ${month}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Export failed');
-    } finally {
-      setExporting(false);
-    }
+    await downloadTimesheetExport(effectiveUserId, month, ts?.employee.name ?? 'timesheet');
+    setExporting(false);
   };
 
   return (
@@ -169,19 +205,9 @@ export default function TimesheetTab() {
         </div>
       </div>
 
-      {employeesQuery.isError && (
-        <div className="card p-6 text-sm text-[var(--color-danger)]">
-          {employeesQuery.error instanceof Error ? employeesQuery.error.message : 'Failed to load employees'}
-        </div>
-      )}
-      {timesheetQuery.isLoading && (
-        <div className="card flex justify-center p-10"><Spinner size="lg" /></div>
-      )}
-      {timesheetQuery.isError && (
-        <div className="card p-6 text-sm text-[var(--color-danger)]">
-          {timesheetQuery.error instanceof Error ? timesheetQuery.error.message : 'Failed to load timesheet'}
-        </div>
-      )}
+      <TimesheetStatus employeesQuery={employeesQuery} timesheetQuery={timesheetQuery} />
+
+      {ts?.pulse && <EarningsPulse pulse={ts.pulse} />}
 
       {ts && (
         <div className="card space-y-6 p-6">
@@ -196,7 +222,9 @@ export default function TimesheetTab() {
               title="Detailing"
               rows={ts.incentiveRows.filter((r) => r.category === 'DETAILING')}
               mobileAmounts={ts.mobileAmounts.detailing}
+              days={ts.days}
               canEdit={canEdit}
+              onOpenDay={openDay}
             />
             <IncentiveTable
               key={`${ts.employee.email}-${month}-recovery`}
@@ -206,7 +234,9 @@ export default function TimesheetTab() {
               title="Recovery"
               rows={ts.incentiveRows.filter((r) => r.category === 'RECOVERY')}
               mobileAmounts={ts.mobileAmounts.recovery}
+              days={ts.days}
               canEdit={canEdit}
+              onOpenDay={openDay}
             />
           </div>
 
@@ -260,15 +290,19 @@ export default function TimesheetTab() {
 
       <p className="text-xs text-neutral-500">
         Time In/Out, OT window, OT reason, job numbers, No. of Detailing and No. of Recovery flow
-        from the mobile detailing + recovery reports. Click a day to see the jobs submitted that day
-        (with the day&apos;s job and incentive totals), add remarks, time overrides or an incentive
-        deduction. The incentive tables auto-suggest Amount $ (CCR) from the month&apos;s mobile claims.
+        from the mobile detailing + recovery reports. Click a day for its receipt — every job
+        report, the $10 Daily WD / $20 Saturday line (earned when the CCE assigned a job that day)
+        and the Breakdown Roster duty line — and deduct from a specific line with a reason. The
+        crown chip marks roster duty; AUTO amounts in the tables are net of deductions and explain
+        themselves on click.
       </p>
     </div>
   );
 }
 
 /* ── Day row ─────────────────────────────────────────────────────────────── */
+
+const dayRowId = (date: string): string => `ts-day-${date}`;
 
 function DayRow({
   day: d,
@@ -292,6 +326,7 @@ function DayRow({
   return (
     <>
       <tr
+        id={dayRowId(d.date)}
         onClick={onToggle}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {

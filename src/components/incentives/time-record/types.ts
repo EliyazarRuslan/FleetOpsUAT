@@ -1,5 +1,24 @@
 // Client mirrors of src/server/timesheet/timesheet.ts DTOs (Employee Monthly
-// Time Record surface).
+// Time Record surface). Ledger shapes (receipt, auto amounts, pulse) come from
+// the shared src/lib/earningsLedger/types.ts — never redefined here.
+
+import type { DayType, RosterSlot } from '@/lib/breakdownRoster/types';
+import type {
+  AutoAmounts,
+  EarningsPulse,
+  IncentiveCategory,
+  LedgerTargetKind,
+} from '@/lib/earningsLedger/types';
+
+export type {
+  AutoAmounts,
+  DayReceipt,
+  EarningsPulse,
+  IncentiveCategory,
+  LedgerDeduction,
+  LedgerLine,
+  LedgerTargetKind,
+} from '@/lib/earningsLedger/types';
 
 export interface TimesheetDay {
   date: string;
@@ -34,39 +53,18 @@ export interface TimesheetDay {
   incentiveDeduction: number;
   deductionRemarks: string | null;
   hasAdjustment: boolean;
-}
-
-/** One mobile report behind a day row (client mirror of daySubmissions.ts). */
-export interface DaySubmission {
-  id: string;
-  source: 'DETAILING_REPORT' | 'BREAKDOWN_REPORT';
-  category: IncentiveCategory;
-  jobRef: string | null;
-  vehicleNumber: string | null;
-  startTime: string | null;
-  otStart: string | null;
-  otEnd: string | null;
-  otHours: number;
-  otReason: string | null;
-  numDetails: number;
-  majorClaimTiers: string | null;
-  majorClaimAmount: number;
-  detailAmount: number;
-  incentiveAmount: number;
-  tripAllowance: number;
-  remarks: string | null;
-}
-
-export interface DaySubmissions {
-  date: string;
-  reports: DaySubmission[];
-  totals: {
-    jobs: number;
-    detailingJobs: number;
-    recoveryJobs: number;
-    incentiveAmount: number;
-    tripAllowance: number;
-  };
+  /** Distinct jobs the CCE assigned this person that day (dispatch or workshop pair). */
+  assignedJobs: number;
+  /** Subset of assignedJobs that are recovery / breakdown jobs. */
+  assignedRecoveryJobs: number;
+  assignedJobRefs: string[];
+  /** Breakdown Roster slot held that day (1 = Main), null when not rostered. */
+  rosterSlot: RosterSlot | null;
+  rosterDayType: DayType | null;
+  /** Roster duty allowance for the day (RECOVERY only), 0 when not rostered. */
+  rosterDutyAmount: number;
+  /** Σ fc_timesheet_deductions attached to this day's lines (all kinds). */
+  lineDeductions: number;
 }
 
 export interface TimesheetTotals {
@@ -81,6 +79,10 @@ export interface TimesheetTotals {
   detailingJobs: number;
   breakdownJobs: number;
   workedDays: number;
+  /** Σ line deductions for the month (positive $). */
+  deductions: number;
+  /** Σ roster duty allowance for the month. */
+  rosterDuty: number;
 }
 
 export interface TimesheetEmployee {
@@ -92,9 +94,6 @@ export interface TimesheetEmployee {
   satGroup: string | null;
 }
 
-/** Which side-by-side incentive table a row belongs to. */
-export type IncentiveCategory = 'DETAILING' | 'RECOVERY';
-
 export interface IncentiveRow {
   category: IncentiveCategory;
   incentiveType: string;
@@ -102,13 +101,14 @@ export interface IncentiveRow {
   amountAdmin: number | null;
 }
 
-export interface MobileClaimAmounts {
-  otTripAmount: number;
-  detailingAmount: number;
-  dailyWdAmount: number;
-  saturdayAmount: number;
-  kpiAmount: number;
-}
+/**
+ * AutoAmounts as the UI consumes it. `deductionsByKind` is an optional
+ * server extension (Σ per targetKind) that lets each AUTO row net only the
+ * deductions aimed at it; without it the category total sits on the footer.
+ */
+export type AutoAmountsView = AutoAmounts & {
+  deductionsByKind?: Partial<Record<LedgerTargetKind, number>>;
+};
 
 export interface Timesheet {
   employee: TimesheetEmployee;
@@ -117,7 +117,12 @@ export interface Timesheet {
   totals: TimesheetTotals;
   incentiveRows: (IncentiveRow & { seq: number })[];
   /** One set of auto Amount $(CCR) suggestions per incentive table. */
-  mobileAmounts: { detailing: MobileClaimAmounts; recovery: MobileClaimAmounts };
+  mobileAmounts: { detailing: AutoAmountsView; recovery: AutoAmountsView };
+  /** Σ line deductions attributed to each incentive table. */
+  deductionsByCategory: { detailing: number; recovery: number };
+  /** Signed Σ Breakdown Roster adjustments for the month (already inside recovery.breakdownRosterAmount). */
+  rosterAdjustments: number;
+  pulse: EarningsPulse;
 }
 
 export interface EmployeeRow extends TimesheetEmployee {

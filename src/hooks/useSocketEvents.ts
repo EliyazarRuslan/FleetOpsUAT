@@ -160,6 +160,14 @@ export function useSocketEvents() {
       queryClient.invalidateQueries({ queryKey: MY_APPROVALS_KEY });
     });
 
+    // Earnings Ledger — adjustments, deductions, incentive-row saves and
+    // Breakdown Roster writes for a month. Keys are keyed by mobileUserId,
+    // the payload by email, so refresh every open time record + day receipt.
+    s.on('timesheet:updated', () => {
+      queryClient.invalidateQueries({ queryKey: ['timesheet'] });
+      queryClient.invalidateQueries({ queryKey: ['timesheet-day'] });
+    });
+
     return () => {
       s.off('breakdown:new');
       s.off('breakdown:updated');
@@ -173,6 +181,7 @@ export function useSocketEvents() {
       s.off('workflow:pending');
       s.off('workflow:reassigned');
       s.off('workflow:escalated');
+      s.off('timesheet:updated');
     };
   }, [queryClient, selfId]);
 }
