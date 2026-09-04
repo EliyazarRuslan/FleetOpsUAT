@@ -1,22 +1,31 @@
 /**
- * Vehicle Checklist photo categories on detailing jobs — condition shots the
- * CCR captures per slot (Front, Back, OBU). Stored as a JSON object in
- * fc_detailing_jobs.checklist_photos: `{"front":[urls],"back":[urls],"obu":[urls]}`.
+ * Tagged photo categories on detailing jobs, stored as a JSON object in
+ * fc_detailing_jobs.checklist_photos: `{"front":[urls],"back":[urls],"obu":[urls],"replacement":[urls]}`.
+ *
+ *  - Vehicle Checklist condition slots (Front / Back / Dashboard) — the
+ *    customer's vehicle, one slot each.
+ *  - `replacement` — shots of the replacement vehicle handed over, kept apart
+ *    from the customer's-vehicle photos (which are the untagged visit photos).
+ *
  * Client-safe module: pure types + parsers, no DB imports.
  */
 
-export const CHECKLIST_CATEGORIES = ['front', 'back', 'obu'] as const;
+export const CHECKLIST_CATEGORIES = ['front', 'back', 'obu', 'replacement'] as const;
 export type ChecklistCategory = (typeof CHECKLIST_CATEGORIES)[number];
+
+/** The condition-slot subset rendered under the "Vehicle Checklist" heading. */
+export const CONDITION_SLOTS = ['front', 'back', 'obu'] as const satisfies readonly ChecklistCategory[];
 
 export type ChecklistPhotos = Record<ChecklistCategory, string[]>;
 
 export const CHECKLIST_LABELS: Record<ChecklistCategory, string> = {
   front: 'Front',
   back: 'Back',
-  obu: 'OBU',
+  obu: 'Dashboard', // storage key kept as `obu` for existing rows
+  replacement: 'Replacement Vehicle',
 };
 
-export const EMPTY_CHECKLIST: ChecklistPhotos = { front: [], back: [], obu: [] };
+export const EMPTY_CHECKLIST: ChecklistPhotos = { front: [], back: [], obu: [], replacement: [] };
 
 /** Per-category photo cap — keeps the checklist JSON bounded. */
 export const MAX_CHECKLIST_PHOTOS = 10;
@@ -62,7 +71,8 @@ export function checklistIsEmpty(cl: ChecklistPhotos): boolean {
 export function checklistCaptionLabels(cl: ChecklistPhotos): Record<string, string> {
   const out: Record<string, string> = {};
   for (const cat of CHECKLIST_CATEGORIES) {
-    for (const url of cl[cat]) out[url] = `Checklist · ${CHECKLIST_LABELS[cat]}`;
+    const label = cat === 'replacement' ? CHECKLIST_LABELS[cat] : `Checklist · ${CHECKLIST_LABELS[cat]}`;
+    for (const url of cl[cat]) out[url] = label;
   }
   return out;
 }

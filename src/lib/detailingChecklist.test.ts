@@ -8,11 +8,12 @@ import {
 
 describe('parseChecklistPhotos', () => {
   it('parses a valid JSON column value', () => {
-    const raw = JSON.stringify({ front: ['/uploads/a'], back: [], obu: ['/uploads/b', '/uploads/c'] });
+    const raw = JSON.stringify({ front: ['/uploads/a'], back: [], obu: ['/uploads/b', '/uploads/c'], replacement: [] });
     expect(parseChecklistPhotos(raw)).toEqual({
       front: ['/uploads/a'],
       back: [],
       obu: ['/uploads/b', '/uploads/c'],
+      replacement: [],
     });
   });
 
@@ -21,6 +22,7 @@ describe('parseChecklistPhotos', () => {
       front: ['/uploads/a'],
       back: [],
       obu: [],
+      replacement: [],
     });
   });
 
@@ -37,24 +39,25 @@ describe('parseChecklistPhotos', () => {
 
   it('drops non-string entries inside categories', () => {
     const raw = JSON.stringify({ front: ['/uploads/a', 5, null], back: 'nope' });
-    expect(parseChecklistPhotos(raw)).toEqual({ front: ['/uploads/a'], back: [], obu: [] });
+    expect(parseChecklistPhotos(raw)).toEqual({ front: ['/uploads/a'], back: [], obu: [], replacement: [] });
   });
 });
 
 describe('checklistIsEmpty', () => {
   it('true for empty, false when any category has a photo', () => {
     expect(checklistIsEmpty(EMPTY_CHECKLIST)).toBe(true);
-    expect(checklistIsEmpty({ front: [], back: ['/uploads/x'], obu: [] })).toBe(false);
+    expect(checklistIsEmpty({ front: [], back: ['/uploads/x'], obu: [], replacement: [] })).toBe(false);
   });
 });
 
 describe('checklistCaptionLabels', () => {
   it('maps each url to its category label', () => {
     expect(
-      checklistCaptionLabels({ front: ['/uploads/f'], back: [], obu: ['/uploads/o'] }),
+      checklistCaptionLabels({ front: ['/uploads/f'], back: [], obu: ['/uploads/o'], replacement: ['/uploads/r'] }),
     ).toEqual({
       '/uploads/f': 'Checklist · Front',
-      '/uploads/o': 'Checklist · OBU',
+      '/uploads/o': 'Checklist · Dashboard',
+      '/uploads/r': 'Replacement Vehicle',
     });
   });
 });

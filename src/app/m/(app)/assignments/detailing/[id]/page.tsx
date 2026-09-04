@@ -34,7 +34,8 @@ import CustomerSection from './_components/CustomerSection';
 import ScheduleSection from './_components/ScheduleSection';
 import ClaimAllowanceSection from './_components/ClaimAllowanceSection';
 import NotesSection from './_components/NotesSection';
-import PhotosSection, { type PickedChecklist } from './_components/PhotosSection';
+import PhotosSection from './_components/PhotosSection';
+import { EMPTY_PICKED_CHECKLIST, type PickedChecklist } from './_lib/pickedChecklist';
 import FormNotices from './_components/FormNotices';
 import ReviewOnlyFooter from './_components/ReviewOnlyFooter';
 import {
@@ -87,7 +88,7 @@ export default function DetailingFormPage() {
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   // Vehicle Checklist condition shots — pending picks per category, plus the
   // already-uploaded URLs restored from the job card.
-  const [checklist, setChecklist] = useState<PickedChecklist>({ front: [], back: [], obu: [] });
+  const [checklist, setChecklist] = useState<PickedChecklist>(EMPTY_PICKED_CHECKLIST);
   const [savedChecklist, setSavedChecklist] = useState<ChecklistPhotos>({ ...EMPTY_CHECKLIST });
   // Receipt photos picked per expense row (parallel to form.expenses) —
   // blobs can't live in FormState (the draft must stay JSON-serializable).
@@ -1210,6 +1211,7 @@ export default function DetailingFormPage() {
             submitting={submitting}
             saving={saving}
             onRemoveSaved={removeSavedPhoto}
+            hasReplacement={Boolean(form.replacementVehicle)}
           />
 
           {/* Spacer so content isn't hidden under sticky footer */}

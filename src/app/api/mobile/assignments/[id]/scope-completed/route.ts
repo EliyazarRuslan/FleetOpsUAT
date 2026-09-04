@@ -26,6 +26,7 @@ const bodySchema = z.object({
       front: z.array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path')).max(10).optional(),
       back: z.array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path')).max(10).optional(),
       obu: z.array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path')).max(10).optional(),
+      replacement: z.array(z.string().max(500).regex(/^\/(api\/)?uploads\//, 'Photo URL must be an /uploads/ path')).max(10).optional(),
     })
     .optional(),
 });

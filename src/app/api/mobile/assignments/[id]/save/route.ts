@@ -68,6 +68,7 @@ const saveSchema = z.object({
       front: z.array(uploadPath).max(10).optional(),
       back: z.array(uploadPath).max(10).optional(),
       obu: z.array(uploadPath).max(10).optional(),
+      replacement: z.array(uploadPath).max(10).optional(),
     })
     .optional(),
 });

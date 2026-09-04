@@ -1,18 +1,18 @@
-import { useState } from 'react';
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
 import ReasonDialog from '@/components/mobile/ReasonDialog';
 import { MediaThumb } from '@/components/ui/MediaThumb';
 import type { PickedPhoto } from '@/lib/mobile/photoUpload';
 import {
-  CHECKLIST_CATEGORIES,
   CHECKLIST_LABELS,
+  CONDITION_SLOTS,
   type ChecklistCategory,
   type ChecklistPhotos,
 } from '@/lib/detailingChecklist';
 import CollapsibleSection from './CollapsibleSection';
+import type { PickedChecklist } from '../_lib/pickedChecklist';
+import { useRemoveConfirm } from '../_lib/useRemoveConfirm';
 
-/** Locally-picked (not yet uploaded) checklist photos, per category. */
-export type PickedChecklist = Record<ChecklistCategory, PickedPhoto[]>;
+export type { PickedChecklist } from '../_lib/pickedChecklist';
 
 /** Photos from one earlier workshop visit, shown read-only. */
 export interface VisitPhotoGroup {
@@ -43,6 +43,8 @@ interface PhotosSectionProps {
   /** Detach an already-uploaded photo/video (wrong file). Rejects with a
    *  message on failure. Absent = read-only thumbnails. */
   onRemoveSaved?: (url: string) => Promise<void>;
+  /** Job hands over a replacement vehicle — show its own photo group. */
+  hasReplacement: boolean;
 }
 
 export default function PhotosSection({
@@ -57,26 +59,12 @@ export default function PhotosSection({
   submitting,
   saving,
   onRemoveSaved,
+  hasReplacement,
 }: PhotosSectionProps) {
-  const [pendingRemove, setPendingRemove] = useState<string | null>(null);
-  const [removing, setRemoving] = useState(false);
-  const [removeError, setRemoveError] = useState('');
-  const canRemove = !locked && !!onRemoveSaved;
-  const askRemove = canRemove ? (url: string) => { setRemoveError(''); setPendingRemove(url); } : undefined;
-
-  async function confirmRemove() {
-    if (!pendingRemove || !onRemoveSaved) return;
-    setRemoving(true);
-    try {
-      await onRemoveSaved(pendingRemove);
-      setPendingRemove(null);
-    } catch (err) {
-      setRemoveError(err instanceof Error ? err.message : 'Could not remove photo.');
-      setPendingRemove(null);
-    } finally {
-      setRemoving(false);
-    }
-  }
+  const remove = useRemoveConfirm(onRemoveSaved, !locked);
+  const askRemove = remove.ask;
+  const removeError = remove.error;
+  const busy = submitting || saving;
 
   return (
     <CollapsibleSection
@@ -98,57 +86,57 @@ export default function PhotosSection({
         </div>
       ))}
 
+      {/* Customer's vehicle — the untagged visit photos. */}
       {savedPhotoUrls.length > 0 && (
         <div className="mb-3">
           <p className="mb-1.5 text-xs font-medium text-neutral-500">
-            {previousVisits.length > 0 ? 'This visit' : 'Saved photos'} · {savedPhotoUrls.length}
+            Customer&apos;s Vehicle — {previousVisits.length > 0 ? 'this visit' : 'saved'} · {savedPhotoUrls.length}
           </p>
-          <PhotoGrid urls={savedPhotoUrls} labelPrefix="Saved" onRemove={askRemove} />
+          <PhotoGrid urls={savedPhotoUrls} labelPrefix="Customer's Vehicle" onRemove={askRemove} />
         </div>
       )}
       {removeError && <p className="mb-2 text-xs font-medium text-red-600">{removeError}</p>}
 
       {!locked && (
-        <>
-          <MobilePhotoPicker
-            label="Detailing Photos"
-            value={photos}
-            onChange={onPhotosChange}
-            disabled={submitting || saving}
-          />
-        </>
+        <MobilePhotoPicker
+          label="Customer's Vehicle"
+          value={photos}
+          onChange={onPhotosChange}
+          disabled={busy}
+        />
       )}
 
-      {/* Vehicle Checklist — condition shots per slot (Front / Back / OBU). */}
+      {/* Replacement vehicle — tagged group, only when a replacement is in play. */}
+      {(hasReplacement || savedChecklist.replacement.length > 0) && (
+        <div className="mt-4 border-t border-neutral-200 pt-3">
+          <ChecklistSlot
+            cat="replacement"
+            saved={savedChecklist.replacement}
+            picked={checklist.replacement}
+            locked={locked}
+            disabled={busy}
+            onChange={(next) => onChecklistChange('replacement', next)}
+            onRemove={askRemove}
+          />
+        </div>
+      )}
+
+      {/* Vehicle Checklist — condition shots per slot (Front / Back / Dashboard). */}
       <div className="mt-4 border-t border-neutral-200 pt-3">
         <span className="label-section text-neutral-600">Vehicle Checklist</span>
         <div className="mt-2 space-y-3">
-          {CHECKLIST_CATEGORIES.map((cat) => {
-            const saved = savedChecklist[cat];
-            return (
-              <div key={cat}>
-                {saved.length > 0 && (
-                  <div className="mb-1.5">
-                    <p className="mb-1.5 text-xs font-medium text-neutral-500">
-                      {CHECKLIST_LABELS[cat]} — saved · {saved.length}
-                    </p>
-                    <PhotoGrid urls={saved} labelPrefix={CHECKLIST_LABELS[cat]} onRemove={askRemove} />
-                  </div>
-                )}
-                {!locked && (
-                  <MobilePhotoPicker
-                    label={CHECKLIST_LABELS[cat]}
-                    value={checklist[cat]}
-                    onChange={(next) => onChecklistChange(cat, next)}
-                    disabled={submitting || saving}
-                  />
-                )}
-                {locked && saved.length === 0 && (
-                  <p className="text-xs text-neutral-400">{CHECKLIST_LABELS[cat]} — none</p>
-                )}
-              </div>
-            );
-          })}
+          {CONDITION_SLOTS.map((cat) => (
+            <ChecklistSlot
+              key={cat}
+              cat={cat}
+              saved={savedChecklist[cat]}
+              picked={checklist[cat]}
+              locked={locked}
+              disabled={busy}
+              onChange={(next) => onChecklistChange(cat, next)}
+              onRemove={askRemove}
+            />
+          ))}
         </div>
       </div>
 
@@ -157,14 +145,49 @@ export default function PhotosSection({
       )}
 
       <ReasonDialog
-        isOpen={pendingRemove !== null}
+        isOpen={remove.pending !== null}
         title="Remove this photo?"
         confirmLabel="Remove"
-        submitting={removing}
-        onConfirm={() => void confirmRemove()}
-        onClose={() => setPendingRemove(null)}
+        submitting={remove.removing}
+        onConfirm={() => void remove.confirm()}
+        onClose={remove.cancel}
       />
     </CollapsibleSection>
+  );
+}
+
+/** One tagged photo group: saved strip (removable) + picker while unlocked. */
+function ChecklistSlot({
+  cat,
+  saved,
+  picked,
+  locked,
+  disabled,
+  onChange,
+  onRemove,
+}: {
+  cat: ChecklistCategory;
+  saved: string[];
+  picked: PickedPhoto[];
+  locked: boolean;
+  disabled: boolean;
+  onChange: (next: PickedPhoto[]) => void;
+  onRemove?: (url: string) => void;
+}) {
+  const label = CHECKLIST_LABELS[cat];
+  return (
+    <div>
+      {saved.length > 0 && (
+        <div className="mb-1.5">
+          <p className="mb-1.5 text-xs font-medium text-neutral-500">
+            {label} — saved · {saved.length}
+          </p>
+          <PhotoGrid urls={saved} labelPrefix={label} onRemove={onRemove} />
+        </div>
+      )}
+      {!locked && <MobilePhotoPicker label={label} value={picked} onChange={onChange} disabled={disabled} />}
+      {locked && saved.length === 0 && <p className="text-xs text-neutral-400">{label} — none</p>}
+    </div>
   );
 }
 
