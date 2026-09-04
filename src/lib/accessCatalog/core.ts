@@ -175,4 +175,16 @@ export const CORE_MODULES: AccessModule[] = [
   { module: 'vehicle-history', label: 'Vehicle History', group: 'core', navHref: '/vehicle-history', fields: [], actions: [
     { key: 'export', label: 'Export' },
   ]},
+  // Breakdown Roster (src/app/api/breakdown-roster/*) — Main / Standby 2 /
+  // Standby 3 per day, the duty-allowance rate card and the monthly payout.
+  // Cells are edited as whole-day rows, so writes are actions, not fields.
+  { module: 'breakdown-roster', label: 'Breakdown Roster', group: 'operations', navHref: '/breakdown-roster', fields: [], actions: [
+    // edit/generate are sensitive so view-only roles (recovery_team, manager)
+    // cannot change the duty roster that gates No. 1 SRT actions.
+    { key: 'edit', label: 'Edit Roster Days', sensitive: true },
+    { key: 'generate', label: 'Generate Month Rotation', sensitive: true },
+    { key: 'manage-rates', label: 'Manage Rate Card', sensitive: true },
+    { key: 'adjust', label: 'Payout Adjustments', sensitive: true },
+    { key: 'export', label: 'Export' },
+  ]},
 ];

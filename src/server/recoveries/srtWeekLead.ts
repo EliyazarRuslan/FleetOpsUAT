@@ -1,23 +1,32 @@
 import { getPool, getReadPool, sql } from '@/lib/db';
 import { todaySg } from '@/lib/sgTime';
+import type { RosterCrewMember, RosterSlot, RosterSlotsToday } from '@/lib/breakdownRoster/types';
+import { dutyWeekStart } from '@/lib/breakdownRoster/rotation';
+import { slotsForDate } from '@/server/breakdownRoster/slots';
 
 /**
- * "Nombor 1 SRT" — the SRT lead for one calendar week (Monday-start, SGT).
+ * "Nombor 1 SRT" — the SRT lead who may distribute open recovery jobs to the
+ * rest of the crew from the mobile app (the /api/mobile/recoveries/[id]/assign
+ * and lead-action gates read `resolveLeadAccess`).
  *
- * The CCE nominates the lead from the Command Center Breakdown Jobs panel;
- * while the nomination stands, that SRT may distribute open recovery jobs to
- * the rest of the crew straight from the mobile app (the
- * /api/mobile/recoveries/[id]/assign gate reads this table).
+ * Source of truth, in order:
+ *  1. Breakdown Roster — today's Main slot (`fc_breakdown_roster_days`).
+ *     Roster-derived leads carry `assignedBy: 'roster'`.
+ *  2. Manual nomination (`fc_srt_week_leads`, one row per Monday-start week)
+ *     — the CCE fallback for dates with no roster Main.
  *
- * One row per week (week_start UNIQUE); re-nominating overwrites the week.
- *
- * Only the nominated No. 1 may assign / pend / cancel. Other SRTs may open a
- * job to read it; that open must not start the job.
+ * Only the No. 1 may assign / pend / cancel. Other SRTs may open a job to
+ * read it; that open must not start the job.
  */
 
 /** SQL fragment — role name is a constant, never user input. */
 export const SQL_HAS_SRT_ROLE =
   `(u.role = 'srt' OR ',' + COALESCE(u.roles, '') + ',' LIKE '%,srt,%')`;
+
+/** `assignedBy` marker for a lead derived from the Breakdown Roster. */
+export const ROSTER_ASSIGNED_BY = 'roster';
+
+export type LeadSource = 'roster' | 'manual';
 
 export interface SrtWeekLead {
   weekStart: string;
@@ -25,24 +34,49 @@ export interface SrtWeekLead {
   webUserId: number | null;
   name: string;
   email: string | null;
+  /** Nominating CCE email, or `'roster'` when derived from the roster. */
   assignedBy: string | null;
+}
+
+/** Slim slot occupant for API payloads. */
+export interface LeadSlotPerson {
+  userId: string;
+  name: string;
+}
+
+export interface LeadSlots {
+  main: LeadSlotPerson | null;
+  standby2: LeadSlotPerson | null;
+  standby3: LeadSlotPerson | null;
 }
 
 export interface LeadAccess {
   lead: SrtWeekLead | null;
-  /** Caller is the CCE-nominated No. 1 this week. */
+  /** Caller is the No. 1 this week (roster Main, or manual nominee). */
   isMe: boolean;
   /** Same as isMe — only No. 1 may assign / pend / cancel. */
   canDispatch: boolean;
+  /** Where `lead` came from; null when nobody is lead. */
+  source: LeadSource | null;
+  /** Today's roster slots (all null when the date has no roster row). */
+  slots: LeadSlots;
+  /** The Wednesday today's duty week began (roster convention). */
+  dutyWeekStart: string;
+  /** Caller's own roster slot today, if any. */
+  mySlot: RosterSlot | null;
 }
 
-/** Monday of the current SGT week as YYYY-MM-DD. */
-export function weekStartSg(now: Date = new Date()): string {
-  const iso = todaySg(now);
+/** Monday of the SGT week containing `iso` (yyyy-mm-dd). */
+export function mondayOfIso(iso: string): string {
   const d = new Date(`${iso}T00:00:00Z`);
   const dow = d.getUTCDay(); // 0 = Sunday
   d.setUTCDate(d.getUTCDate() - (dow === 0 ? 6 : dow - 1));
   return d.toISOString().slice(0, 10);
+}
+
+/** Monday of the current SGT week as YYYY-MM-DD. */
+export function weekStartSg(now: Date = new Date()): string {
+  return mondayOfIso(todaySg(now));
 }
 
 let tableEnsured = false;
@@ -92,14 +126,13 @@ function mapRow(r: LeadRow): SrtWeekLead {
   };
 }
 
-/** The nominated lead for the given week (defaults to the current SGT week). */
-export async function getWeekLead(weekStart?: string): Promise<SrtWeekLead | null> {
+/** The manually nominated lead for a Monday-start week (fallback path). */
+export async function getManualWeekLead(weekStart: string): Promise<SrtWeekLead | null> {
   await ensureTable();
-  const ws = weekStart ?? weekStartSg();
   const pool = await getReadPool();
   const result = await pool
     .request()
-    .input('ws', sql.Date, ws)
+    .input('ws', sql.Date, weekStart)
     .query<LeadRow>(`
       SELECT TOP 1 week_start, mobile_user_id, web_user_id, name, email, assigned_by
       FROM fc_srt_week_leads WHERE week_start = @ws
@@ -108,7 +141,66 @@ export async function getWeekLead(weekStart?: string): Promise<SrtWeekLead | nul
   return row ? mapRow(row) : null;
 }
 
-/** Nominate (or replace) the lead for the current SGT week. */
+const EMPTY_SLOTS: LeadSlots = { main: null, standby2: null, standby3: null };
+
+function toSlotPerson(m: RosterCrewMember | null): LeadSlotPerson | null {
+  return m ? { userId: m.userId, name: m.name } : null;
+}
+
+/** Trim the roster payload to what API consumers need. */
+export function slotsOf(roster: RosterSlotsToday | null): LeadSlots {
+  if (!roster) return EMPTY_SLOTS;
+  return {
+    main: toSlotPerson(roster.main),
+    standby2: toSlotPerson(roster.standby2),
+    standby3: toSlotPerson(roster.standby3),
+  };
+}
+
+/** Build the lead record from a roster day whose Main slot is filled. */
+export function leadFromRoster(roster: RosterSlotsToday): SrtWeekLead | null {
+  if (!roster.main) return null;
+  return {
+    weekStart: roster.dutyWeekStart,
+    mobileUserId: roster.main.userId,
+    webUserId: null,
+    name: roster.main.name,
+    email: roster.main.email,
+    assignedBy: ROSTER_ASSIGNED_BY,
+  };
+}
+
+/**
+ * Today's roster slots. A missing roster table (DDL not yet run) or query
+ * failure is logged and treated as "no roster today" so lead access degrades
+ * to the manual nomination instead of locking every SRT out.
+ */
+async function loadRosterSlots(dateSg: string): Promise<RosterSlotsToday | null> {
+  try {
+    return await slotsForDate(dateSg);
+  } catch (error) {
+    console.error('[srtWeekLead] roster lookup failed, falling back to manual nomination:', error);
+    return null;
+  }
+}
+
+/** Roster-derived No. 1 for a date, or null when the date has no roster Main. */
+export async function resolveLeadFromRoster(dateSg: string = todaySg()): Promise<SrtWeekLead | null> {
+  const roster = await loadRosterSlots(dateSg);
+  return roster ? leadFromRoster(roster) : null;
+}
+
+/**
+ * The lead for a date (defaults to today, SGT): roster Main first, then the
+ * manual nomination for that date's Monday-start week.
+ */
+export async function getWeekLead(dateSg: string = todaySg()): Promise<SrtWeekLead | null> {
+  const fromRoster = await resolveLeadFromRoster(dateSg);
+  if (fromRoster) return fromRoster;
+  return getManualWeekLead(mondayOfIso(dateSg));
+}
+
+/** Nominate (or replace) the manual lead for the current SGT week. */
 export async function setWeekLead(lead: {
   mobileUserId: string;
   webUserId: number | null;
@@ -147,22 +239,54 @@ export async function setWeekLead(lead: {
   };
 }
 
-/** True when the caller is the nominated No. 1 (mobile id or email). */
-export function isNominatedLead(
-  lead: SrtWeekLead,
-  caller: { id: string; email: string },
-): boolean {
-  if (lead.mobileUserId.trim() === caller.id.trim()) return true;
-  const leadEmail = (lead.email ?? '').trim().toLowerCase();
-  return leadEmail.length > 0 && leadEmail === caller.email.trim().toLowerCase();
-}
-
-/** Who may assign / pend / cancel: only the nominated No. 1 (id or email). */
-export async function resolveLeadAccess(caller: {
+interface CallerIdentity {
   id: string;
   email: string;
-}): Promise<LeadAccess> {
-  const lead = await getWeekLead();
+}
+
+function sameLogin(
+  person: { userId: string; email: string | null },
+  caller: CallerIdentity,
+): boolean {
+  if (person.userId.trim() === caller.id.trim()) return true;
+  const email = (person.email ?? '').trim().toLowerCase();
+  return email.length > 0 && email === caller.email.trim().toLowerCase();
+}
+
+/** True when the caller is the No. 1 (mobile id or email). */
+export function isNominatedLead(lead: SrtWeekLead, caller: CallerIdentity): boolean {
+  return sameLogin({ userId: lead.mobileUserId, email: lead.email }, caller);
+}
+
+/** The caller's roster slot today (1 = Main, 2 / 3 = standby), or null. */
+export function slotOfCaller(roster: RosterSlotsToday | null, caller: CallerIdentity): RosterSlot | null {
+  if (!roster) return null;
+  const order: [RosterSlot, RosterCrewMember | null][] = [
+    [1, roster.main],
+    [2, roster.standby2],
+    [3, roster.standby3],
+  ];
+  const hit = order.find(([, m]) => m != null && sameLogin(m, caller));
+  return hit ? hit[0] : null;
+}
+
+/**
+ * Who may assign / pend / cancel: only the No. 1 (id or email). Roster Main
+ * wins; the manual nomination applies only when today has no roster Main.
+ */
+export async function resolveLeadAccess(caller: CallerIdentity): Promise<LeadAccess> {
+  const today = todaySg();
+  const roster = await loadRosterSlots(today);
+  const rosterLead = roster ? leadFromRoster(roster) : null;
+  const lead = rosterLead ?? (await getManualWeekLead(mondayOfIso(today)));
   const isMe = lead != null && isNominatedLead(lead, caller);
-  return { lead, isMe, canDispatch: isMe };
+  return {
+    lead,
+    isMe,
+    canDispatch: isMe,
+    source: lead ? (rosterLead ? 'roster' : 'manual') : null,
+    slots: slotsOf(roster),
+    dutyWeekStart: roster?.dutyWeekStart ?? dutyWeekStart(today),
+    mySlot: slotOfCaller(roster, caller),
+  };
 }

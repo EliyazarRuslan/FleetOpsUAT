@@ -1,18 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getReadPool, sql } from '@/lib/db';
+import { getReadPool } from '@/lib/db';
 import { getUserFromRequest } from '@/lib/auth';
 import { logActionAudit } from '@/server/audit';
 import { getWeekLead, setWeekLead, weekStartSg, SQL_HAS_SRT_ROLE } from '@/server/recoveries/srtWeekLead';
 
 /**
- * /api/recoveries/srt-lead — the week's "Nombor 1 SRT" nomination.
+ * /api/recoveries/srt-lead — the "Nombor 1 SRT" (manual-nomination fallback).
  *
- * GET  → { weekStart, lead|null, roster } — roster is the assignable SRT crew
+ * GET  → { weekStart, lead|null, roster } — `lead` is today's Breakdown Roster
+ *        Main (assignedBy 'roster') or, when the roster has no Main today, the
+ *        manual nomination for this week. `roster` is the assignable SRT crew
  *        (active web users holding the srt role WITH a mobile account, same
  *        actionability rule as /api/mobile/srt-roster).
- * POST → { mobileUserId } — CCE nominates the lead for the current SGT week.
- *        Re-posting overwrites the week's nomination.
+ * POST → { mobileUserId } — CCE nominates a fallback lead for the current SGT
+ *        week. It only takes effect on dates with no roster Main; the roster
+ *        module is the primary place to change who is No. 1.
  */
 
 interface RosterRow {

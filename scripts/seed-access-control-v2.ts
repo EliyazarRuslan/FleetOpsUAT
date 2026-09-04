@@ -196,6 +196,11 @@ const UNGATED_ACTION_ROLES: Record<string, string[]> = {
   'vouchers::send': ['super_admin', 'branch_manager', 'cce', 'customer_service', 'recovery_team'],
   'vouchers::redeem': ['super_admin', 'branch_manager', 'cce', 'customer_service', 'recovery_team'],
   'vouchers::void': ['super_admin', 'branch_manager', 'recovery_team'],
+  // breakdown-roster (2026-09) — roster edits gate No. 1 SRT; rates are payroll
+  'breakdown-roster::edit': ['super_admin', 'branch_manager', 'cce'],
+  'breakdown-roster::generate': ['super_admin', 'branch_manager', 'cce'],
+  'breakdown-roster::adjust': ['super_admin', 'branch_manager', 'cce'],
+  'breakdown-roster::manage-rates': ['super_admin', 'branch_manager'],
   // quotations/[id]/{approve,reject} — LEGACY_DECIDER_ROLES ∪ /quotations nav
   'quotations::approve': ['super_admin', 'branch_manager', 'customer_service', 'cce', 'finance'],
   'quotations::reject': ['super_admin', 'branch_manager', 'customer_service', 'cce', 'finance'],

@@ -5,10 +5,14 @@ import { resolveLeadAccess, weekStartSg } from '@/server/recoveries/srtWeekLead'
 /**
  * GET /api/mobile/srt-lead
  *
- * The week's "Nombor 1 SRT" nomination (set by the CCE from the Command
- * Center Breakdown Jobs panel). `isMe` / `canDispatch` are true only for
- * the nominated No. 1 — they unlock assign / proceed / pend / cancel.
- * Other SRTs may view a job; that open must not start it.
+ * Today's "Nombor 1 SRT". The lead is the Breakdown Roster's Main slot for
+ * today; the CCE's manual nomination applies only when the roster has no Main.
+ * `isMe` / `canDispatch` are true only for the No. 1 — they unlock assign /
+ * proceed / pend / cancel. Other SRTs may view a job; that open must not start it.
+ *
+ * `slots` carries today's No. 1 / 2 / 3 for the header chips and `mySlot` is
+ * the caller's own slot (1 | 2 | 3 | null). `source` says where the lead came
+ * from ('roster' | 'manual' | null).
  */
 export async function GET(request: NextRequest) {
   try {
@@ -24,11 +28,15 @@ export async function GET(request: NextRequest) {
       success: true,
       data: {
         weekStart: weekStartSg(),
+        dutyWeekStart: access.dutyWeekStart,
         lead: access.lead
           ? { name: access.lead.name, mobileUserId: access.lead.mobileUserId }
           : null,
         isMe: access.isMe,
         canDispatch: access.canDispatch,
+        slots: access.slots,
+        mySlot: access.mySlot,
+        source: access.source,
       },
     });
   } catch (error) {

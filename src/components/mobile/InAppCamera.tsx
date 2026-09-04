@@ -14,11 +14,6 @@ type Facing = 'environment' | 'user';
 
 const JPEG_QUALITY = 0.92;
 
-/** True when the browser can run the in-app camera (secure context + MediaDevices). */
-export function canUseInAppCamera(): boolean {
-  return typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof HTMLCanvasElement !== 'undefined';
-}
-
 async function openStream(facing: Facing): Promise<MediaStream> {
   return navigator.mediaDevices.getUserMedia({
     video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } },

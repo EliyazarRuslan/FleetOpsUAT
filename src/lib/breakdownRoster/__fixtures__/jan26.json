@@ -1,0 +1,293 @@
+{
+  "sheet": "Jan 26",
+  "days": [
+    {
+      "date": "2026-01-01",
+      "day": "Thursday (PH)",
+      "main": "u-yong",
+      "standby2": "u-ken",
+      "standby3": null,
+      "remarks": "Farhan NPL / Peter AL",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-02",
+      "day": "Friday",
+      "main": "u-peter",
+      "standby2": "u-yong",
+      "standby3": "u-ken",
+      "remarks": "Farhan NPL",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-03",
+      "day": "Saturday",
+      "main": "u-peter",
+      "standby2": "u-ken",
+      "standby3": null,
+      "remarks": "Ken OFF / Farhan OFF",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-04",
+      "day": "Sunday",
+      "main": "u-peter",
+      "standby2": "u-ken",
+      "standby3": null,
+      "remarks": "Ken OFF / Farhan OFF",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-05",
+      "day": "Monday",
+      "main": "u-peter",
+      "standby2": "u-yong",
+      "standby3": "u-farhan",
+      "remarks": "Ken detailing",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-06",
+      "day": "Tuesday",
+      "main": "u-peter",
+      "standby2": "u-yong",
+      "standby3": "u-farhan",
+      "remarks": "Ken detailing",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-07",
+      "day": "Wednesday",
+      "main": "u-yong",
+      "standby2": "u-farhan",
+      "standby3": "u-ken",
+      "remarks": "Peter AL",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-08",
+      "day": "Thursday",
+      "main": "u-yong",
+      "standby2": "u-farhan",
+      "standby3": "u-peter",
+      "remarks": "Ken AL",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-09",
+      "day": "Friday",
+      "main": "u-yong",
+      "standby2": "u-farhan",
+      "standby3": "u-peter",
+      "remarks": "Ken AL",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-10",
+      "day": "Saturday",
+      "main": "u-yong",
+      "standby2": "u-farhan",
+      "standby3": null,
+      "remarks": "Ken Off / Peter Off",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-11",
+      "day": "Sunday",
+      "main": "u-yong",
+      "standby2": "u-farhan",
+      "standby3": null,
+      "remarks": "Ken Off / Peter Off",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-12",
+      "day": "Monday",
+      "main": "u-yong",
+      "standby2": "u-farhan",
+      "standby3": "u-peter",
+      "remarks": "Ken detailing",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-13",
+      "day": "Tuesday",
+      "main": "u-yong",
+      "standby2": "u-farhan",
+      "standby3": "u-peter",
+      "remarks": "Ken detailing",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-14",
+      "day": "Wednesday",
+      "main": "u-farhan",
+      "standby2": "u-ken",
+      "standby3": "u-yong",
+      "remarks": "Peter detailing",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-15",
+      "day": "Thursday",
+      "main": "u-farhan",
+      "standby2": "u-ken",
+      "standby3": "u-yong",
+      "remarks": "Peter detailing",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-16",
+      "day": "Friday",
+      "main": "u-farhan",
+      "standby2": "u-ken",
+      "standby3": "u-yong",
+      "remarks": "Peter detailing",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-17",
+      "day": "Saturday",
+      "main": "u-farhan",
+      "standby2": "u-ken",
+      "standby3": null,
+      "remarks": "Peter detailing / Yong Off",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-18",
+      "day": "Sunday",
+      "main": "u-farhan",
+      "standby2": "u-ken",
+      "standby3": null,
+      "remarks": "Peter / Yong Off",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-19",
+      "day": "Monday",
+      "main": "u-farhan",
+      "standby2": "u-ken",
+      "standby3": "u-yong",
+      "remarks": "Peter detailing",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-20",
+      "day": "Tuesday",
+      "main": "u-farhan",
+      "standby2": "u-ken",
+      "standby3": "u-yong",
+      "remarks": null,
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-21",
+      "day": "Wednesday",
+      "main": "u-ken",
+      "standby2": "u-yong",
+      "standby3": "u-farhan",
+      "remarks": null,
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-22",
+      "day": "Thursday",
+      "main": "u-ken",
+      "standby2": "u-yong",
+      "standby3": "u-farhan",
+      "remarks": null,
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-23",
+      "day": "Friday",
+      "main": "u-ken",
+      "standby2": "u-yong",
+      "standby3": "u-farhan",
+      "remarks": null,
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-24",
+      "day": "Saturday",
+      "main": "u-ken",
+      "standby2": "u-yong",
+      "standby3": null,
+      "remarks": "Farhan Off",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-25",
+      "day": "Sunday",
+      "main": "u-ken",
+      "standby2": "u-yong",
+      "standby3": null,
+      "remarks": "Farhan Off",
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-26",
+      "day": "Monday",
+      "main": "u-ken",
+      "standby2": "u-yong",
+      "standby3": "u-farhan",
+      "remarks": null,
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-27",
+      "day": "Tuesday",
+      "main": "u-ken",
+      "standby2": "u-yong",
+      "standby3": "u-farhan",
+      "remarks": null,
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-28",
+      "day": "Wednesday",
+      "main": "u-yong",
+      "standby2": "u-farhan",
+      "standby3": "u-ken",
+      "remarks": null,
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-29",
+      "day": "Thursday",
+      "main": "u-yong",
+      "standby2": "u-farhan",
+      "standby3": "u-ken",
+      "remarks": null,
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-30",
+      "day": "Friday",
+      "main": "u-yong",
+      "standby2": "u-farhan",
+      "standby3": "u-ken",
+      "remarks": null,
+      "source": "IMPORT"
+    },
+    {
+      "date": "2026-01-31",
+      "day": "Saturday",
+      "main": "u-yong",
+      "standby2": "u-farhan",
+      "standby3": null,
+      "remarks": "Ken Off",
+      "source": "IMPORT"
+    }
+  ],
+  "holidays": [
+    "2026-01-01"
+  ],
+  "workbookTotals": {
+    "u-peter": 230,
+    "u-yong": 760,
+    "u-farhan": 560,
+    "u-ken": 750
+  }
+}

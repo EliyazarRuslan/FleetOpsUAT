@@ -245,6 +245,34 @@ export interface TowVendorDto {
   coverageArea?: string | null;
 }
 
+// ── SRT lead (GET /api/mobile/srt-lead) ───────────────────────────────────────
+
+/** Today's slot occupant on the Breakdown Roster. */
+export interface SrtSlotPerson {
+  userId: string;
+  name: string;
+}
+
+/**
+ * Today's "No. 1 SRT" and roster slots. `isMe` gates the lead-only actions
+ * (assign / proceed / pend / cancel); `mySlot` is the caller's own roster slot.
+ */
+export interface SrtLeadDto {
+  weekStart: string;
+  /** The Wednesday today's duty week began. */
+  dutyWeekStart: string;
+  lead: { name: string; mobileUserId: string } | null;
+  isMe: boolean;
+  canDispatch: boolean;
+  slots: {
+    main: SrtSlotPerson | null;
+    standby2: SrtSlotPerson | null;
+    standby3: SrtSlotPerson | null;
+  };
+  mySlot: 1 | 2 | 3 | null;
+  source: 'roster' | 'manual' | null;
+}
+
 // ── Vouchers ─────────────────────────────────────────────────────────────────
 
 export interface VoucherDto {

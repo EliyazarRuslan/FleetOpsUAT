@@ -16,6 +16,8 @@ import Button from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
+import type { SrtLeadDto } from '@/lib/mobile/types';
+import RosterSlotChips from '@/components/mobile/RosterSlotChips';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 
 type RecoveryTab = 'active' | 'completed';
@@ -34,13 +36,6 @@ const listQuery = (completed: boolean) => ({
 });
 
 const fmtCount = (n: number | null | undefined): string => (n == null ? '—' : String(n));
-
-/** Week-lead nomination from GET /api/mobile/srt-lead. */
-interface SrtLeadDto {
-  weekStart: string;
-  lead: { name: string; mobileUserId: string } | null;
-  isMe: boolean;
-}
 
 const TABS: { value: RecoveryTab; label: string }[] = [
   { value: 'active', label: 'Active' },
@@ -71,7 +66,8 @@ export default function RecoveriesPage() {
   });
   const current = tab === 'active' ? activeQuery : completedQuery;
 
-  // "Nombor 1 SRT" — the CCE-nominated week lead may distribute pool jobs.
+  // "Nombor 1 SRT" — today's roster Main (manual nomination as fallback)
+  // may distribute pool jobs.
   const srtLeadQuery = useQuery<SrtLeadDto, Error>({
     queryKey: ['mobile-srt-lead'],
     queryFn: ({ signal }) => mobileApi.get<SrtLeadDto>('/api/mobile/srt-lead', signal),
@@ -171,6 +167,8 @@ export default function RecoveriesPage() {
           </MobileHeaderAction>
         }
       />
+
+      <RosterSlotChips slots={srtLeadQuery.data?.slots} mySlot={srtLeadQuery.data?.mySlot ?? null} />
 
       {current.isFetching && !current.isLoading && (
         <div aria-hidden className="h-0.5 w-full overflow-hidden bg-[var(--color-warm-border)]">
@@ -292,7 +290,7 @@ function RecoveriesToolbar({
         <div className="mx-4 mt-3 flex items-center gap-2 rounded-lg border border-[var(--color-primary)]/40 bg-[var(--color-primary)]/10 px-3 py-2">
           <span aria-hidden className="text-sm">👑</span>
           <p className="text-xs font-semibold text-[var(--color-primary-dark,#b47500)]">
-            You are No. 1 SRT this week — tap a breakdown job to assign, pend or cancel it.
+            You are No. 1 SRT today — tap a breakdown job to assign, pend or cancel it.
           </p>
         </div>
       )}

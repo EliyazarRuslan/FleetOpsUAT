@@ -6,6 +6,12 @@ import { db } from '@/server/db';
 import { getReadPool } from '@/lib/db';
 import { sgDateString, sgTimestampMinute, todaySg } from '@/lib/sgTime';
 import { computeServicingAlertLevel } from '@/server/servicing/alertLevel';
+import { monthRange } from '@/lib/breakdownRoster/rotation';
+import { buildPayout } from '@/server/breakdownRoster/payout';
+import { listDays } from '@/server/breakdownRoster/days';
+import { loadCrew } from '@/server/breakdownRoster/crew';
+import { loadHolidaySet } from '@/server/breakdownRoster/holidays';
+import { payoutSheetRows, rosterSheetRows } from '@/server/breakdownRoster/payoutExport';
 import * as XLSX from 'xlsx';
 
 type ExportType =
@@ -35,7 +41,13 @@ type ExportType =
   | 'repair-completed'
   | 'cce-followups'
   | 'inspections'
-  | 'command-center';
+  | 'command-center'
+  | 'breakdown-roster-payout';
+
+/** Parameterised export types — dispatched by hand in GET, not via EXPORTERS. */
+type ParamExportType = 'management' | 'breakdown-roster-payout';
+
+const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 async function exportFleet() {
   const vehicles = await db.vehicle.findMany({
@@ -727,8 +739,23 @@ async function exportCommandCenter() {
   }));
 }
 
+/** Breakdown Roster payout for one calendar month: "Payout <month>" + "Roster <month>". */
+async function exportBreakdownRosterPayout(month: string): Promise<Array<{ name: string; rows: Record<string, unknown>[] }>> {
+  const { from, to } = monthRange(month);
+  const [report, days, crew, holidays] = await Promise.all([
+    buildPayout(month),
+    listDays(from, to),
+    loadCrew(),
+    loadHolidaySet(from, to),
+  ]);
+  return [
+    { name: `Payout ${month}`, rows: payoutSheetRows(report) },
+    { name: `Roster ${month}`, rows: rosterSheetRows(days, crew, holidays) },
+  ];
+}
+
 const EXPORTERS: Record<
-  Exclude<ExportType, 'management'>,
+  Exclude<ExportType, ParamExportType>,
   () => Promise<Record<string, unknown>[]>
 > = {
   fleet: exportFleet,
@@ -790,6 +817,7 @@ const TYPE_ROLES: Record<ExportType, Role[]> = {
   'cce-followups': ['super_admin', 'branch_manager', 'cce', 'customer_service'],
   inspections: ['super_admin', 'branch_manager', 'rental_officer', 'inspector'],
   'command-center': ['super_admin', 'branch_manager', 'cce', 'customer_service', 'traffic_controller'],
+  'breakdown-roster-payout': ['super_admin', 'branch_manager', 'cce', 'finance'],
 };
 
 /** Access-control module owning each export, so the `export` action is
@@ -822,6 +850,7 @@ const TYPE_MODULES: Record<ExportType, string> = {
   'repair-completed': 'repair-completed',
   inspections: 'inspections',
   'command-center': 'detailing',
+  'breakdown-roster-payout': 'breakdown-roster',
 };
 
 function sheetName(name: string): string {
@@ -846,9 +875,20 @@ export async function GET(
     });
 
     const wb = XLSX.utils.book_new();
+    let filename = `fleetops_${type}_${todaySg()}.xlsx`;
 
-    if (exportType === 'management') {
-      const sheets = await exportManagement();
+    if (exportType === 'management' || exportType === 'breakdown-roster-payout') {
+      let sheets: Array<{ name: string; rows: Record<string, unknown>[] }>;
+      if (exportType === 'management') {
+        sheets = await exportManagement();
+      } else {
+        const month = request.nextUrl.searchParams.get('month') ?? '';
+        if (!MONTH_PARAM.test(month)) {
+          return NextResponse.json({ success: false, error: 'month must be yyyy-mm' }, { status: 400 });
+        }
+        sheets = await exportBreakdownRosterPayout(month);
+        filename = `fleetops_breakdown-roster-payout_${month}.xlsx`;
+      }
       for (const sheet of sheets) {
         const ws = XLSX.utils.json_to_sheet(sheet.rows);
         XLSX.utils.book_append_sheet(wb, ws, sheetName(sheet.name));
@@ -864,7 +904,6 @@ export async function GET(
     }
 
     const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
-    const filename = `fleetops_${type}_${todaySg()}.xlsx`;
 
     return new NextResponse(buffer, {
       headers: {

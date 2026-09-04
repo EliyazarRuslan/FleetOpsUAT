@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Dialog from '@/components/ui/Dialog';
-import InAppCamera, { canUseInAppCamera } from './InAppCamera';
+import InAppCamera from './InAppCamera';
+import { canUseInAppCamera } from '@/lib/mobile/camera';
 import { downsampleImage } from '@/lib/mobile/image';
 import { readVideoDuration, validateVideoPick } from '@/lib/mobile/video';
 import { formatDuration, mediaKindOf, VIDEO_MAX_SECONDS } from '@/lib/mediaKind';
