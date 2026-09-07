@@ -7,7 +7,7 @@ vi.mock('@/lib/offline/queue', () => ({
 }));
 
 import { enqueue } from '@/lib/offline/queue';
-import { uploadOrQueuePhotos, type PickedPhoto } from './photoUpload';
+import { uploadOrQueuePhotos, uploadOrQueuePhotosDetailed, type PickedPhoto } from './photoUpload';
 
 const enqueueMock = vi.mocked(enqueue);
 
@@ -111,5 +111,37 @@ describe('uploadOrQueuePhotos', () => {
     expect(urls).toEqual([]);
     expect(enqueueMock).not.toHaveBeenCalled();
     expect(consoleErrorSpy).toHaveBeenCalledOnce();
+  });
+
+  it('detailed: 413 keeps the photo in `rejected`, 503 queues it, 200 returns its url', async () => {
+    const photos = [makePhoto('a.jpg'), makePhoto('b.jpg'), makePhoto('c.jpg')];
+    let call = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      call += 1;
+      if (call === 1) return Promise.resolve(new Response('', { status: 413 }));
+      if (call === 2) return Promise.resolve(new Response('', { status: 503 }));
+      return Promise.resolve(
+        new Response(JSON.stringify({ success: true, data: '/uploads/c.jpg' }), { status: 200 }),
+      );
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const result = await uploadOrQueuePhotosDetailed(photos, 'tok');
+
+    expect(result.urls).toEqual(['/uploads/c.jpg']);
+    expect(result.queued).toBe(1);
+    expect(result.rejected).toHaveLength(1);
+    expect(result.rejected[0]).toMatchObject({ status: 413 });
+    expect(result.rejected[0].photo.file.name).toBe('a.jpg');
+    expect(enqueueMock).toHaveBeenCalledOnce();
+  });
+
+  it('uploadOrQueuePhotos keeps its string[] contract', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: '/uploads/x.jpg' }), { status: 200 }),
+    );
+
+    expect(await uploadOrQueuePhotos([makePhoto('x.jpg')], 'tok')).toEqual(['/uploads/x.jpg']);
   });
 });

@@ -7,7 +7,7 @@ import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
 import SectionHeader from '@/components/mobile/SectionHeader';
-import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload';
+import { uploadOrQueuePhotosDetailed, type PickedPhoto, type RejectedPhoto } from '@/lib/mobile/photoUpload';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
@@ -96,9 +96,14 @@ export default function NewClaimPage() {
 
       // Upload photos before posting the claim — each carries the clientClaimId
       // so a queued (offline) upload can be reconciled with the claim later.
+      // A photo the server permanently refuses (413 too-large, etc.) is kept
+      // in `rejectedPhotos` rather than silently dropped — see below.
       let photoUrls: string[] = [];
+      let rejectedPhotos: RejectedPhoto[] = [];
       if (photos.length > 0 && token) {
-        photoUrls = await uploadOrQueuePhotos(photos, token, { clientClaimId });
+        const result = await uploadOrQueuePhotosDetailed(photos, token, { clientClaimId });
+        photoUrls = result.urls;
+        rejectedPhotos = result.rejected;
       }
 
       const claimPayload = {
@@ -122,6 +127,18 @@ export default function NewClaimPage() {
       // Cleared on ANY outcome — a queued item already carries this id, and a
       // sent one no longer needs it. Either way the next claim gets a fresh id.
       clearStableClientId('claim:new');
+
+      // A rejected photo needs the runner to see the message and act — the
+      // claim itself already went through (or is queued), so we never lose
+      // it, but we stay on the page instead of navigating away as if the
+      // whole submit was clean.
+      if (rejectedPhotos.length > 0) {
+        setPhotos(rejectedPhotos.map((r) => r.photo));
+        setSubmitError(
+          `${rejectedPhotos.length} photo${rejectedPhotos.length === 1 ? ' was' : 's were'} refused by the server (too large?). The claim was submitted; retry or remove the photo${rejectedPhotos.length === 1 ? '' : 's'}.`,
+        );
+        return;
+      }
 
       if (outcome.status === 'queued') {
         setOfflineFlash(true);

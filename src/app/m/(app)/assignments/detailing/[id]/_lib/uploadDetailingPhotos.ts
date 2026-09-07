@@ -1,4 +1,9 @@
-import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload';
+import {
+  uploadOrQueuePhotos,
+  uploadOrQueuePhotosDetailed,
+  type PhotoUploadResult,
+  type PickedPhoto,
+} from '@/lib/mobile/photoUpload';
 
 /**
  * Upload detailing/recovery photos. Sends the job plate so SharePoint stores
@@ -15,4 +20,21 @@ export async function uploadDetailingPhotos(
   if (plate) fields.vehicleNumber = plate;
   if (jobId.trim()) fields.jobId = jobId.trim();
   return uploadOrQueuePhotos(photos, token, fields);
+}
+
+/**
+ * Detailed variant of {@link uploadDetailingPhotos} — reports queued and
+ * rejected outcomes so the caller can keep refused photos in the form.
+ */
+export async function uploadDetailingPhotosDetailed(
+  photos: PickedPhoto[],
+  token: string,
+  vehicleNumber: string,
+  jobId: string,
+): Promise<PhotoUploadResult> {
+  const fields: Record<string, string> = {};
+  const plate = vehicleNumber.trim().toUpperCase();
+  if (plate) fields.vehicleNumber = plate;
+  if (jobId.trim()) fields.jobId = jobId.trim();
+  return uploadOrQueuePhotosDetailed(photos, token, fields);
 }
