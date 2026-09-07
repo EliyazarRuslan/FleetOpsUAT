@@ -55,6 +55,22 @@ describe('submitOrQueue', () => {
     expect(removeQueuedMock).not.toHaveBeenCalled();
   });
 
+  it('queues with the scope carried through, so a later drain can clear the stable client id', async () => {
+    setOnline(false);
+    const outcome = await submitOrQueue({ ...input, scope: 'breakdown:job-1' });
+    expect(outcome).toEqual({ status: 'queued' });
+    expect(enqueueMock).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'client-123', scope: 'breakdown:job-1' }),
+    );
+  });
+
+  it('queues without a scope field at all when none is given', async () => {
+    setOnline(false);
+    await submitOrQueue(input);
+    const [enqueuedItem] = enqueueMock.mock.calls[0];
+    expect(enqueuedItem).not.toHaveProperty('scope');
+  });
+
   it('returns the unwrapped envelope data on success and drops a stale queued twin', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ success: true, data: { id: 'srv-1' } }), { status: 201 }),

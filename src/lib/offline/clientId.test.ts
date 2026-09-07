@@ -1,43 +1,152 @@
 /** @vitest-environment jsdom */
-import { beforeEach, describe, expect, it } from 'vitest';
-import { clearStableClientId, getStableClientId, stableClientIdKey } from './clientId';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { installLocalStorageStub } from './testing/localStorageStub';
 
-function installStorage() {
-  const store = new Map<string, string>();
-  const stub: Storage = {
-    get length() { return store.size; },
-    clear: () => store.clear(),
-    getItem: (k) => store.get(k) ?? null,
-    key: (i) => Array.from(store.keys())[i] ?? null,
-    removeItem: (k) => { store.delete(k); },
-    setItem: (k, v) => { store.set(k, String(v)); },
-  };
-  Object.defineProperty(window, 'localStorage', { value: stub, configurable: true });
-}
+/**
+ * `clientId.ts` keeps a module-level `swept` flag (sweep-once-per-page-load).
+ * Reset the module registry before every test so each test starts with a
+ * fresh, un-swept instance instead of bleeding state from earlier tests.
+ */
+let clientId: typeof import('./clientId');
 
-beforeEach(installStorage);
+beforeEach(async () => {
+  installLocalStorageStub();
+  vi.resetModules();
+  clientId = await import('./clientId');
+});
 
 describe('getStableClientId', () => {
   it('returns the same id for the same scope across calls (survives a remount)', () => {
-    const a = getStableClientId('breakdown:job-1');
-    const b = getStableClientId('breakdown:job-1');
+    const a = clientId.getStableClientId('breakdown:job-1');
+    const b = clientId.getStableClientId('breakdown:job-1');
     expect(a).toBe(b);
     expect(a.length).toBeGreaterThan(10);
   });
+
   it('returns different ids for different scopes', () => {
-    expect(getStableClientId('breakdown:job-1')).not.toBe(getStableClientId('breakdown:job-2'));
+    expect(clientId.getStableClientId('breakdown:job-1')).not.toBe(
+      clientId.getStableClientId('breakdown:job-2'),
+    );
   });
+
   it('clearStableClientId forces a new id next time', () => {
-    const first = getStableClientId('claim:new');
-    clearStableClientId('claim:new');
-    expect(getStableClientId('claim:new')).not.toBe(first);
+    const first = clientId.getStableClientId('claim:new');
+    clientId.clearStableClientId('claim:new');
+    expect(clientId.getStableClientId('claim:new')).not.toBe(first);
   });
-  it('stores under a namespaced key', () => {
-    getStableClientId('detailing:job-9');
-    expect(window.localStorage.getItem(stableClientIdKey('detailing:job-9'))).toBeTruthy();
+
+  it('stores under a namespaced key as JSON {id, ts}', () => {
+    const id = clientId.getStableClientId('detailing:job-9');
+    const raw = window.localStorage.getItem(clientId.stableClientIdKey('detailing:job-9'));
+    expect(raw).toBeTruthy();
+    const parsed = JSON.parse(raw as string) as { id: string; ts: number };
+    expect(parsed.id).toBe(id);
+    expect(typeof parsed.ts).toBe('number');
   });
+
   it('still returns an id when localStorage is unavailable', () => {
     Object.defineProperty(window, 'localStorage', { value: undefined, configurable: true });
-    expect(getStableClientId('claim:new')).toBeTruthy();
+    expect(clientId.getStableClientId('claim:new')).toBeTruthy();
+  });
+
+  it('mints a fresh id once the default TTL has elapsed', () => {
+    vi.useFakeTimers();
+    try {
+      const first = clientId.getStableClientId('breakdown:job-ttl');
+      vi.setSystemTime(Date.now() + clientId.DEFAULT_CLIENT_ID_TTL_MS + 1);
+      const second = clientId.getStableClientId('breakdown:job-ttl');
+      expect(second).not.toBe(first);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('exposes a 15-minute TTL constant for claim ids', () => {
+    expect(clientId.CLAIM_CLIENT_ID_TTL_MS).toBe(15 * 60 * 1000);
+  });
+
+  it('a claim id minted with the short TTL expires well before the default TTL would', () => {
+    vi.useFakeTimers();
+    try {
+      const first = clientId.getStableClientId('claim:new', clientId.CLAIM_CLIENT_ID_TTL_MS);
+      vi.setSystemTime(Date.now() + clientId.CLAIM_CLIENT_ID_TTL_MS + 1);
+      const second = clientId.getStableClientId('claim:new', clientId.CLAIM_CLIENT_ID_TTL_MS);
+      expect(second).not.toBe(first);
+      // ...but the same elapsed time would NOT have expired the default TTL.
+      vi.setSystemTime(Date.now());
+      const third = clientId.getStableClientId(
+        'breakdown:job-longlived',
+        clientId.DEFAULT_CLIENT_ID_TTL_MS,
+      );
+      vi.setSystemTime(Date.now() + clientId.CLAIM_CLIENT_ID_TTL_MS + 1);
+      const fourth = clientId.getStableClientId(
+        'breakdown:job-longlived',
+        clientId.DEFAULT_CLIENT_ID_TTL_MS,
+      );
+      expect(fourth).toBe(third);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sweeps expired entries on the first call, and caps the surviving count at 50 (oldest first)', () => {
+    vi.useFakeTimers();
+    try {
+      const base = Date.now();
+      // Already-expired entry, seeded directly.
+      window.localStorage.setItem(
+        clientId.stableClientIdKey('breakdown:stale'),
+        JSON.stringify({ id: 'stale-id', ts: base - clientId.DEFAULT_CLIENT_ID_TTL_MS - 1000 }),
+      );
+      // 55 fresh-but-aging entries (job-0 oldest .. job-54 newest) so the cap
+      // trims the oldest 5 once the sweep runs.
+      for (let i = 0; i < 55; i++) {
+        window.localStorage.setItem(
+          clientId.stableClientIdKey(`breakdown:job-${i}`),
+          JSON.stringify({ id: `id-${i}`, ts: base - (55 - i) * 1000 }),
+        );
+      }
+
+      // Triggers the sweep as a side effect of the very first call.
+      clientId.getStableClientId('breakdown:trigger-sweep');
+
+      expect(
+        window.localStorage.getItem(clientId.stableClientIdKey('breakdown:stale')),
+      ).toBeNull();
+      for (let i = 0; i < 5; i++) {
+        expect(
+          window.localStorage.getItem(clientId.stableClientIdKey(`breakdown:job-${i}`)),
+        ).toBeNull();
+      }
+      for (let i = 5; i < 55; i++) {
+        expect(
+          window.localStorage.getItem(clientId.stableClientIdKey(`breakdown:job-${i}`)),
+        ).toBeTruthy();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('clearAllStableClientIds removes only prefixed keys, leaving unrelated storage alone', () => {
+    clientId.getStableClientId('breakdown:job-1');
+    clientId.getStableClientId('claim:new');
+    window.localStorage.setItem('fleetops_mobile_token', 'tok-abc');
+
+    clientId.clearAllStableClientIds();
+
+    expect(
+      window.localStorage.getItem(clientId.stableClientIdKey('breakdown:job-1')),
+    ).toBeNull();
+    expect(window.localStorage.getItem(clientId.stableClientIdKey('claim:new'))).toBeNull();
+    expect(window.localStorage.getItem('fleetops_mobile_token')).toBe('tok-abc');
+  });
+
+  it('warns on a suspicious scope but still returns an id', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const id = clientId.getStableClientId('breakdown:undefined');
+    expect(id).toBeTruthy();
+    expect(warnSpy).toHaveBeenCalledWith('[client id] suspicious scope', 'breakdown:undefined');
+    warnSpy.mockRestore();
   });
 });

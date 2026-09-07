@@ -16,6 +16,7 @@
  */
 
 import { DEFAULT_WRITE_TIMEOUT_MS } from '@/lib/mobile/client';
+import { clearStableClientId } from './clientId';
 
 const DB_NAME = 'fleetops-offline';
 const DB_VERSION = 1;
@@ -68,6 +69,14 @@ export interface QueuedItem {
   lastError?: string;
   /** Epoch millis of the last attempt. */
   lastAttemptAt?: number;
+  /**
+   * Stable-client-id scope (see `clientId.ts`) to clear once this item has
+   * actually reached the server (`clearStableClientId`, run from
+   * {@link flushQueue} on a 2xx/409 drain). Set on report/claim items, NOT on
+   * detailing draft saves — a drained save does not mean the report itself
+   * was filed, so the report's client id must stay live.
+   */
+  scope?: string;
 }
 
 /** Max replay attempts for a permanent client-error response before an item is set aside as `failed`. */
@@ -392,6 +401,12 @@ export async function flushQueue(
       try {
         await removeQueued(item.id);
         sent += 1;
+        // The write has now actually reached the server (this pass, not the
+        // original live attempt) — release the stable client id so the next
+        // visit to this scope mints a fresh one instead of dedupe-ing onto
+        // this now-drained record. No-op for items with no scope (e.g. a
+        // detailing draft save).
+        if (item.scope) clearStableClientId(item.scope);
       } catch (err) {
         // One bad IndexedDB delete must not abort the whole pass — the item
         // just gets resent next time, which the server dedupes harmlessly.

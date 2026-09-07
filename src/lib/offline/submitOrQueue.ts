@@ -39,6 +39,15 @@ export interface SubmitOrQueueInput {
   kind: string;
   /** Override the default request timeout (ms). `0` disables the timeout — the request can then hang instead of queueing. */
   timeoutMs?: number;
+  /**
+   * Stable-client-id scope (see `clientId.ts`) to clear once this item, if
+   * queued, later drains from the offline queue (`flushQueue` in `queue.ts`).
+   * Omit for writes whose client id is cleared entirely by the caller on
+   * every outcome already (e.g. the claim form clears right after this
+   * function resolves) or that don't own a client id at all (e.g. a
+   * detailing draft save).
+   */
+  scope?: string;
 }
 
 export type SubmitOutcome<T> = { status: 'sent'; data: T } | { status: 'queued' };
@@ -49,11 +58,11 @@ function isBrowserOffline(): boolean {
 }
 
 export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Promise<SubmitOutcome<T>> {
-  const { id, url, method = 'POST', body, kind, timeoutMs } = input;
+  const { id, url, method = 'POST', body, kind, timeoutMs, scope } = input;
 
   const queueIt = async (): Promise<SubmitOutcome<T>> => {
     try {
-      await enqueue({ id, url, method, kind, body, createdAt: Date.now() });
+      await enqueue({ id, url, method, kind, body, createdAt: Date.now(), ...(scope ? { scope } : {}) });
     } catch (err) {
       console.error(`[submitOrQueue] failed to queue ${kind} ${id}:`, err);
       throw err;
