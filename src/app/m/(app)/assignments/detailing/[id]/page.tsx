@@ -19,7 +19,7 @@ import {
 import { checklistWithoutUrl, pairsWithoutUrl, withoutUrl } from './_lib/removeSavedPhoto';
 import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
-import { enqueue } from '@/lib/offline/queue';
+import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { todaySg } from '@/lib/sgTime';
 import { OVERTIME_PAIR_MESSAGE, overtimePairIncomplete } from '@/lib/overtime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
@@ -899,26 +899,21 @@ export default function DetailingFormPage() {
         ...(hasChecklist ? { checklistPhotos: checklistUploaded } : {}),
       };
 
-      const saveUrl = `/api/mobile/assignments/${assignmentId}/save`;
-
-      // Offline: queue the save (photos already queued by uploadDetailingPhotos)
-      // and surface a "Saved offline" confirmation instead of erroring.
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        await enqueue({
-          id: `${clientReportId}:save`,
-          url: saveUrl,
-          method: 'POST',
-          kind: 'detailing-save',
-          createdAt: Date.now(),
-          body: savePayload,
-        });
+      // Send now, or queue when offline / the link is dead. Photos are already
+      // queued by uploadDetailingPhotos, so a queued save just needs the
+      // "Saved offline" confirmation instead of an error.
+      const saveOutcome = await submitOrQueue({
+        id: `${clientReportId}:save`,
+        url: `/api/mobile/assignments/${assignmentId}/save`,
+        body: savePayload,
+        kind: 'detailing-save',
+      });
+      if (saveOutcome.status === 'queued') {
         if (photos.length > 0) setPhotos([]);
         setOfflineFlash(true);
         setTimeout(() => setOfflineFlash(false), 4000);
         return;
       }
-
-      await mobileApi.post(saveUrl, savePayload);
       // Clear uploaded photos so re-saving doesn't duplicate uploads; show
       // them in the saved-attachments strip instead (and on the current
       // visit's pair — the server attributed them there too).
@@ -1070,27 +1065,25 @@ export default function DetailingFormPage() {
         vehicleExpenses: vehicleExpenses.length > 0 ? vehicleExpenses : undefined,
       };
 
-      // Offline: queue the report (clientReportId dedupes server-side; photos
-      // already queued by uploadDetailingPhotos) and navigate away as if the
-      // submit succeeded — it will sync on reconnect.
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        await enqueue({
-          id: clientReportId,
-          url: '/api/mobile/detailing-reports',
-          method: 'POST',
-          kind: 'detailing-report',
-          createdAt: Date.now(),
-          body: reportPayload,
-        });
-        router.replace(homePath);
-        return;
-      }
-
-      const res = await mobileApi.post<{
+      // Send now, or queue when offline / the link is dead (clientReportId
+      // dedupes server-side; photos were already queued by
+      // uploadDetailingPhotos). A queued submit navigates away as if it
+      // succeeded — it syncs on reconnect.
+      const outcome = await submitOrQueue<{
         id: string;
         jobCompleted?: boolean;
         scopeCompleted?: boolean;
-      }>('/api/mobile/detailing-reports', reportPayload);
+      }>({
+        id: clientReportId,
+        url: '/api/mobile/detailing-reports',
+        body: reportPayload,
+        kind: 'detailing-report',
+      });
+      if (outcome.status === 'queued') {
+        router.replace(homePath);
+        return;
+      }
+      const res = outcome.data;
 
       // Multi-CCR job: this submit completed only this CCR's scope; other CCRs
       // are still outstanding so the job stays open. Keep the CCR on the page
