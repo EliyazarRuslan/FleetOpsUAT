@@ -17,9 +17,10 @@ import {
   recoveryOtAutoStartDue,
 } from './_lib/detailingFormFlags';
 import { checklistWithoutUrl, pairsWithoutUrl, withoutUrl } from './_lib/removeSavedPhoto';
-import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
+import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
+import { clearStableClientId, useStableClientId } from '@/lib/offline/clientId';
 import { todaySg } from '@/lib/sgTime';
 import { OVERTIME_PAIR_MESSAGE, overtimePairIncomplete } from '@/lib/overtime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
@@ -81,8 +82,12 @@ export default function DetailingFormPage() {
       new URLSearchParams(window.location.search).get('review') === '1',
   );
 
-  // Stable client report id for idempotent retry — generated once on mount.
-  const [clientReportId] = useState<string>(() => genId());
+  // Stable client report id for idempotent retry — persisted per assignment
+  // so a remount (e.g. Android killing the tab after a queued offline
+  // submit) reuses the same id instead of minting a new one, which would let
+  // a second submit enqueue a second item. Cleared once the report is
+  // actually SENT — see handleSubmit's success path.
+  const clientReportId = useStableClientId(`detailing:${assignmentId}`);
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
@@ -1086,6 +1091,9 @@ export default function DetailingFormPage() {
         return;
       }
       const res = outcome.data;
+      // Report was actually SENT (not queued) — safe to let the next visit to
+      // this assignment mint a fresh client id.
+      clearStableClientId(`detailing:${assignmentId}`);
 
       // Multi-CCR job: this submit completed only this CCR's scope; other CCRs
       // are still outstanding so the job stays open. Keep the CCR on the page

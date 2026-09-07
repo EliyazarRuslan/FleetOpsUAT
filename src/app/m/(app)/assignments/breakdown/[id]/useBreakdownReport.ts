@@ -9,6 +9,7 @@ import {
 } from '@/lib/mobile/photoUpload';
 import { MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
+import { clearStableClientId } from '@/lib/offline/clientId';
 import { todaySg, fmtSgTime } from '@/lib/sgTime';
 import { toRichNotes, type BreakdownFormState } from '@/components/mobile/breakdown/types';
 
@@ -114,7 +115,11 @@ export function useBreakdownReport({
       }
       return report;
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      // Only clear the stable client id once the report is actually SENT — a
+      // queued (offline) outcome must keep it so a later flush attempt still
+      // dedupes against the same id.
+      if (data.status !== 'QUEUED_OFFLINE') clearStableClientId(`breakdown:${assignmentId}`);
       // The report marks the dispatch COMPLETED server-side, which moves the
       // assignment out of the active list and into the completed tab — drop
       // both ['mobile-assignments'] and ['mobile-assignments', 'completed'].

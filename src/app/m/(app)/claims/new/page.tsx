@@ -11,8 +11,9 @@ import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload'
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
-import { MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
+import { MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
+import { clearStableClientId, useStableClientId } from '@/lib/offline/clientId';
 import { cn } from '@/lib/utils';
 import type { CustomerClaimDto } from '@/lib/mobile/types';
 
@@ -44,8 +45,13 @@ export default function NewClaimPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  // Stable client claim id for idempotent retry — generated once on mount.
-  const [clientClaimId] = useState<string>(() => genId());
+  // Stable client claim id for idempotent retry — persisted under the
+  // `claim:new` scope so a remount (e.g. Android killing the tab after a
+  // queued offline submit) reuses the same id instead of minting a new one,
+  // which would let a second submit enqueue a second item. Cleared on ANY
+  // outcome (sent or queued — the queued item already carries the id) so the
+  // next claim gets a fresh one.
+  const clientClaimId = useStableClientId('claim:new');
 
   const [category, setCategory] = useState<ClaimCategory | ''>('');
   const [amount, setAmount] = useState('');
@@ -112,6 +118,10 @@ export default function NewClaimPage() {
         body: claimPayload,
         kind: 'customer-claim',
       });
+
+      // Cleared on ANY outcome — a queued item already carries this id, and a
+      // sent one no longer needs it. Either way the next claim gets a fresh id.
+      clearStableClientId('claim:new');
 
       if (outcome.status === 'queued') {
         setOfflineFlash(true);

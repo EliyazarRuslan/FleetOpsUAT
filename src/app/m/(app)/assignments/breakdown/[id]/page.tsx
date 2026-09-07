@@ -7,7 +7,7 @@ import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobileCheckInGate from '@/components/mobile/MobileCheckInGate';
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
 import { type PickedPhoto } from '@/lib/mobile/photoUpload';
-import { genId } from '@/lib/mobile/client';
+import { useStableClientId } from '@/lib/offline/clientId';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import { useBreakdownCard } from './useBreakdownCard';
 import { useBreakdownReport } from './useBreakdownReport';
@@ -56,9 +56,12 @@ export default function BreakdownFormPage({
   const router = useRouter();
 
   const [checkedIn, setCheckedIn] = useState(false);
-  // Stable client report id for idempotent retry/offline replay — generated
-  // once on mount; the server dedupes on it so a queued replay can't double-post.
-  const [clientReportId] = useState<string>(() => genId());
+  // Stable client report id for idempotent retry/offline replay — persisted
+  // per assignment so a remount (e.g. Android killing the tab after a queued
+  // offline submit) reuses the same id instead of minting a new one, which
+  // would let a second submit enqueue a second item. Cleared once the report
+  // is actually SENT — see useBreakdownReport's onSuccess.
+  const clientReportId = useStableClientId(`breakdown:${id}`);
   const [state, setState] = useState<BreakdownFormState>(INITIAL_BREAKDOWN_STATE);
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
