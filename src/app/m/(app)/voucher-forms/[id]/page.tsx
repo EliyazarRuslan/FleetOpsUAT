@@ -199,6 +199,7 @@ export default function VoucherFormEditorPage() {
         generating={generating}
         saving={draft.saving}
         savedOffline={draft.savedOffline}
+        locked={draft.locked}
         generateError={generateError}
         onViewPdf={() => viewPdf(form.id)}
         onGenerate={generate}

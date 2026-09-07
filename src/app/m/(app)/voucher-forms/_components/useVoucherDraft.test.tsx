@@ -1,8 +1,11 @@
 /** @vitest-environment jsdom */
 // src/app/m/(app)/voucher-forms/_components/useVoucherDraft.test.tsx
+import type { ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MobileApiError } from '@/lib/mobile/client';
+import type { QueuedItem } from '@/lib/offline/queue';
 import type { VehicleVoucherForm } from '@/lib/vehicleVouchers/types';
 
 vi.mock('@/lib/offline/submitOrQueue', () => ({
@@ -66,6 +69,29 @@ function makeForm(overrides: Partial<VehicleVoucherForm> = {}): VehicleVoucherFo
   } as VehicleVoucherForm;
 }
 
+function queueItem(overrides: Partial<QueuedItem> = {}): QueuedItem {
+  return {
+    id: 'voucher:7:draft',
+    url: '/api/mobile/voucher-forms/7',
+    method: 'PATCH',
+    body: {},
+    kind: 'voucher-draft',
+    createdAt: 1,
+    ...overrides,
+  } as QueuedItem;
+}
+
+/** Every render needs a real QueryClient — the hook calls `useQueryClient()` to invalidate on a 409. */
+function renderVoucherDraft(form: VehicleVoucherForm | undefined, voucherId: string) {
+  const queryClient = new QueryClient();
+  const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+  const utils = renderHook(() => useVoucherDraft(form, voucherId), { wrapper });
+  return { ...utils, invalidateSpy };
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   submitOrQueueMock.mockReset().mockResolvedValue({ status: 'sent', data: makeForm() });
@@ -82,7 +108,7 @@ afterEach(() => {
 
 describe('useVoucherDraft — autosave through the offline queue', () => {
   it('debounces edits 800ms then submits through submitOrQueue and mirrors the draft locally', async () => {
-    const { result } = renderHook(() => useVoucherDraft(makeForm(), '7'));
+    const { result } = renderVoucherDraft(makeForm(), '7');
 
     act(() => {
       result.current.handleChange('mileage', '1000');
@@ -110,7 +136,7 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
   });
 
   it('coalesces rapid edits into a single autosave (last write wins)', async () => {
-    const { result } = renderHook(() => useVoucherDraft(makeForm(), '7'));
+    const { result } = renderVoucherDraft(makeForm(), '7');
 
     act(() => {
       result.current.handleChange('mileage', '1000');
@@ -131,9 +157,9 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     );
   });
 
-  it('sets savedOffline (not savedFlash-only) when the write is queued instead of sent', async () => {
+  it('sets savedOffline — not savedFlash — when the write is queued instead of sent (mutually exclusive)', async () => {
     submitOrQueueMock.mockResolvedValue({ status: 'queued' });
-    const { result } = renderHook(() => useVoucherDraft(makeForm(), '7'));
+    const { result } = renderVoucherDraft(makeForm(), '7');
 
     act(() => {
       result.current.handleChange('mileage', '2000');
@@ -143,13 +169,31 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     });
 
     expect(result.current.savedOffline).toBe(true);
-    expect(result.current.savedFlash).toBe(true);
+    expect(result.current.savedFlash).toBe(false);
     expect(removeItemMock).not.toHaveBeenCalled();
+  });
+
+  it('clears both savedFlash and savedOffline on the very next keystroke (I6)', async () => {
+    const { result } = renderVoucherDraft(makeForm(), '7');
+
+    act(() => {
+      result.current.handleChange('mileage', '1000');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+    expect(result.current.savedFlash).toBe(true);
+
+    act(() => {
+      result.current.handleChange('mileage', '1001');
+    });
+    expect(result.current.savedFlash).toBe(false);
+    expect(result.current.savedOffline).toBe(false);
   });
 
   it('sets saveError on a 409 (no longer DRAFT) and stops further autosaves', async () => {
     submitOrQueueMock.mockRejectedValueOnce(new MobileApiError('Voucher already signed', 409));
-    const { result } = renderHook(() => useVoucherDraft(makeForm(), '7'));
+    const { result } = renderVoucherDraft(makeForm(), '7');
 
     act(() => {
       result.current.handleChange('mileage', '3000');
@@ -172,30 +216,43 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     expect(result.current.formData).toEqual({ mileage: '4000' });
   });
 
+  it('locks the editor, clears the local mirror, and invalidates the voucher query on a live 409 (C2a)', async () => {
+    submitOrQueueMock.mockRejectedValueOnce(new MobileApiError('Voucher already signed', 409));
+    const { result, invalidateSpy } = renderVoucherDraft(makeForm(), '7');
+
+    act(() => {
+      result.current.handleChange('mileage', '5000');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+
+    expect(result.current.locked).toBe(true);
+    expect(result.current.isDraft).toBe(false);
+    expect(removeItemMock).toHaveBeenCalledWith('voucher-draft:7');
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['mobile-voucher-form', '7'] });
+  });
+
   it('prefers a newer local draft still queued for sync over the server copy on seed', async () => {
     getItemMock.mockResolvedValue(
       JSON.stringify({ formData: { mileage: 'local-9000' }, savedAt: Date.parse('2026-01-02T00:00:00.000Z') }),
     );
-    listQueuedMock.mockResolvedValue([
-      { id: 'voucher:7:draft', url: '/api/mobile/voucher-forms/7', method: 'PATCH', body: {}, kind: 'voucher-draft', createdAt: 1 },
-    ]);
+    listQueuedMock.mockResolvedValue([queueItem()]);
 
-    const { result } = renderHook(() => useVoucherDraft(makeForm({ formData: { mileage: 'server' } }), '7'));
+    const { result } = renderVoucherDraft(makeForm({ formData: { mileage: 'server' } }), '7');
     await flushMicrotasks();
 
     expect(result.current.formData).toEqual({ mileage: 'local-9000' });
     expect(result.current.savedOffline).toBe(true);
   });
 
-  it('keeps the server copy when the local mirror predates the voucher (older than createdAt)', async () => {
+  it('keeps the server copy when the local mirror predates the voucher (older than createdAt, no updatedAt yet)', async () => {
     getItemMock.mockResolvedValue(
       JSON.stringify({ formData: { mileage: 'stale' }, savedAt: Date.parse('2025-01-01T00:00:00.000Z') }),
     );
-    listQueuedMock.mockResolvedValue([
-      { id: 'voucher:7:draft', url: '/api/mobile/voucher-forms/7', method: 'PATCH', body: {}, kind: 'voucher-draft', createdAt: 1 },
-    ]);
+    listQueuedMock.mockResolvedValue([queueItem()]);
 
-    const { result } = renderHook(() => useVoucherDraft(makeForm({ formData: { mileage: 'server' } }), '7'));
+    const { result } = renderVoucherDraft(makeForm({ formData: { mileage: 'server' } }), '7');
     await flushMicrotasks();
 
     // Short-circuits before even checking the queue — a stale local draft
@@ -210,15 +267,89 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     );
     listQueuedMock.mockResolvedValue([]);
 
-    const { result } = renderHook(() => useVoucherDraft(makeForm({ formData: { mileage: 'server' } }), '7'));
+    const { result } = renderVoucherDraft(makeForm({ formData: { mileage: 'server' } }), '7');
     await flushMicrotasks();
 
     expect(listQueuedMock).toHaveBeenCalled();
     expect(result.current.formData).toEqual({ mileage: 'server' });
   });
 
+  it('(I3) ignores a set-aside (failed) queue item — it is not "still queued"', async () => {
+    getItemMock.mockResolvedValue(
+      JSON.stringify({ formData: { mileage: 'never-syncing' }, savedAt: Date.parse('2026-01-02T00:00:00.000Z') }),
+    );
+    listQueuedMock.mockResolvedValue([queueItem({ failed: true })]);
+
+    const { result } = renderVoucherDraft(makeForm({ formData: { mileage: 'server' } }), '7');
+    await flushMicrotasks();
+
+    expect(result.current.formData).toEqual({ mileage: 'server' });
+    expect(result.current.savedOffline).toBe(false);
+  });
+
+  it('(I4) freshness gate compares against updatedAt, not just createdAt, once the voucher has been patched before', async () => {
+    // Mirror is newer than createdAt but OLDER than the voucher's updatedAt
+    // (some other write landed after this stale local save) — must not adopt.
+    getItemMock.mockResolvedValue(
+      JSON.stringify({ formData: { mileage: 'stale-vs-updatedAt' }, savedAt: Date.parse('2026-01-05T00:00:00.000Z') }),
+    );
+    listQueuedMock.mockResolvedValue([queueItem()]);
+
+    const { result } = renderVoucherDraft(
+      makeForm({ formData: { mileage: 'server' }, updatedAt: '2026-01-10T00:00:00.000Z' }),
+      '7',
+    );
+    await flushMicrotasks();
+
+    expect(result.current.formData).toEqual({ mileage: 'server' });
+  });
+
+  it('(I4) adopts a mirror newer than updatedAt', async () => {
+    getItemMock.mockResolvedValue(
+      JSON.stringify({ formData: { mileage: 'newer-than-updatedAt' }, savedAt: Date.parse('2026-01-15T00:00:00.000Z') }),
+    );
+    listQueuedMock.mockResolvedValue([queueItem()]);
+
+    const { result } = renderVoucherDraft(
+      makeForm({ formData: { mileage: 'server' }, updatedAt: '2026-01-10T00:00:00.000Z' }),
+      '7',
+    );
+    await flushMicrotasks();
+
+    expect(result.current.formData).toEqual({ mileage: 'newer-than-updatedAt' });
+  });
+
+  it('(C1) a keystroke before the async seed check resolves wins — the resolved mirror never clobbers it', async () => {
+    let resolveGetItem!: (value: string | null) => void;
+    getItemMock.mockReturnValue(
+      new Promise((resolve) => {
+        resolveGetItem = resolve;
+      }),
+    );
+    listQueuedMock.mockResolvedValue([queueItem()]);
+
+    const { result } = renderVoucherDraft(makeForm({ formData: { mileage: 'server' } }), '7');
+
+    // The runner types while the seed's IndexedDB read is still in flight.
+    act(() => {
+      result.current.handleChange('mileage', 'typed-by-runner');
+    });
+
+    // Now the stale read resolves with a mirror that WOULD win on timestamp alone.
+    await act(async () => {
+      resolveGetItem(
+        JSON.stringify({ formData: { mileage: 'from-mirror' }, savedAt: Date.parse('2026-06-01T00:00:00.000Z') }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(result.current.formData).toEqual({ mileage: 'typed-by-runner' });
+    // The dirty guard trips before the queue even needs checking.
+    expect(listQueuedMock).not.toHaveBeenCalled();
+  });
+
   it('does not autosave when the voucher is not DRAFT', async () => {
-    const { result } = renderHook(() => useVoucherDraft(makeForm({ status: 'SIGNED' }), '7'));
+    const { result } = renderVoucherDraft(makeForm({ status: 'SIGNED' }), '7');
 
     act(() => {
       result.current.handleChange('mileage', '1000');

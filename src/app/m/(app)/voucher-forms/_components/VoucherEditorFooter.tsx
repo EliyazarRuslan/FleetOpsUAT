@@ -18,6 +18,8 @@ interface VoucherEditorFooterProps {
    * that haven't wired it through yet keep compiling.
    */
   savedOffline?: boolean;
+  /** The voucher left DRAFT elsewhere (signed/voided) while this device still had it open. */
+  locked?: boolean;
   generateError: string;
   onViewPdf: () => void;
   onGenerate: () => void;
@@ -32,6 +34,7 @@ export default function VoucherEditorFooter({
   generating,
   saving,
   savedOffline = false,
+  locked = false,
   generateError,
   onViewPdf,
   onGenerate,
@@ -49,15 +52,21 @@ export default function VoucherEditorFooter({
         </p>
       )}
       {readOnly ? (
-        <Button
-          type="button"
-          size="lg"
-          className="w-full"
-          disabled={!hasPdf}
-          onClick={onViewPdf}
-        >
-          View PDF
-        </Button>
+        locked ? (
+          <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-center text-xs text-[var(--color-warning)]">
+            Locked — voucher was signed/changed elsewhere
+          </p>
+        ) : (
+          <Button
+            type="button"
+            size="lg"
+            className="w-full"
+            disabled={!hasPdf}
+            onClick={onViewPdf}
+          >
+            View PDF
+          </Button>
+        )
       ) : (
         <>
           {!canGenerate && (
