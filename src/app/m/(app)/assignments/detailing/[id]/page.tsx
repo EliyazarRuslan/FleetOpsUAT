@@ -62,7 +62,7 @@ export default function DetailingFormPage() {
   // tab) and its /m/recoveries/job/[id] alias (Recovery tab). Leaving the
   // page must return to the tab it was opened from.
   const homePath = pathname.startsWith('/m/recoveries') ? '/m/recoveries' : '/m/assignments';
-  const { user: mobileUser } = useMobileAuth();
+  const { user: mobileUser, logout } = useMobileAuth();
   const queryClient = useQueryClient();
 
   // Week-lead ("No. 1 SRT") check — the lead opening a recovery-lane job is
@@ -299,6 +299,14 @@ export default function DetailingFormPage() {
       setVisitReturned(card.visitReturned ?? null);
       setVisitDelivered(card.visitDelivered ?? null);
     } catch (err) {
+      // A 401 means the session is gone, not merely offline — loadDetailingCard
+      // rethrows it rather than masking it with a stale cached card. Bounce to
+      // login instead of showing an error the runner can't act on.
+      if (err instanceof MobileApiError && err.status === 401) {
+        logout();
+        router.replace('/m/login');
+        return;
+      }
       setPrefillError(
         err instanceof MobileApiError
           ? err.message
@@ -307,8 +315,8 @@ export default function DetailingFormPage() {
     } finally {
       setPrefillLoading(false);
     }
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); assignmentId and queryClient are the only reactive values (setState/mobileApi/module helpers are stable, queryClient identity is stable per provider); intentionally narrow so prefill re-runs only on id change
-  }, [assignmentId, queryClient]);
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); assignmentId, queryClient, logout, router are the only reactive values (setState/mobileApi/module helpers are stable, queryClient identity is stable per provider); intentionally narrow so prefill re-runs only on id change
+  }, [assignmentId, queryClient, logout, router]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async prefill sets state on completion; pre-existing pattern, flagged after react-hooks plugin bump
