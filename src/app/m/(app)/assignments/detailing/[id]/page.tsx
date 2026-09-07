@@ -899,24 +899,18 @@ export default function DetailingFormPage() {
         ...(hasChecklist ? { checklistPhotos: checklistUploaded } : {}),
       };
 
-      // Send now, or queue when offline / the link is dead. Photos are already
-      // queued by uploadDetailingPhotos, so a queued save just needs the
-      // "Saved offline" confirmation instead of an error.
+      // Send now, or queue when offline / the link is dead. Either way every
+      // photo that DID upload is referenced by the (sent or queued) payload, so
+      // the local bookkeeping below is identical; only the confirmation differs.
       const saveOutcome = await submitOrQueue({
         id: `${clientReportId}:save`,
         url: `/api/mobile/assignments/${assignmentId}/save`,
         body: savePayload,
         kind: 'detailing-save',
       });
-      if (saveOutcome.status === 'queued') {
-        if (photos.length > 0) setPhotos([]);
-        setOfflineFlash(true);
-        setTimeout(() => setOfflineFlash(false), 4000);
-        return;
-      }
-      // Clear uploaded photos so re-saving doesn't duplicate uploads; show
-      // them in the saved-attachments strip instead (and on the current
-      // visit's pair — the server attributed them there too).
+
+      // Move uploaded photos into the saved-attachments strip (and onto the
+      // current visit's pair — the server attributed them there too).
       if (photoUrls.length > 0) {
         setSavedPhotoUrls((prev) => Array.from(new Set([...prev, ...photoUrls])));
         setWorkshopPairs((prev) => {
@@ -926,9 +920,17 @@ export default function DetailingFormPage() {
             i === idx ? { ...p, photos: [...new Set([...p.photos, ...photoUrls])] } : p,
           );
         });
-        setPhotos([]);
       }
+      // Clear the picks: they are now uploaded (URLs above) or sitting in the
+      // offline queue. Re-saving must not upload them again.
+      if (photos.length > 0) setPhotos([]);
       commitChecklistUploads(checklistUploaded);
+
+      if (saveOutcome.status === 'queued') {
+        setOfflineFlash(true);
+        setTimeout(() => setOfflineFlash(false), 4000);
+        return;
+      }
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 2500);
     } catch (err) {
@@ -1066,7 +1068,7 @@ export default function DetailingFormPage() {
       };
 
       // Send now, or queue when offline / the link is dead (clientReportId
-      // dedupes server-side; photos were already queued by
+      // dedupes server-side; photos were already uploaded or queued by
       // uploadDetailingPhotos). A queued submit navigates away as if it
       // succeeded — it syncs on reconnect.
       const outcome = await submitOrQueue<{
