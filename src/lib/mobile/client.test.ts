@@ -159,4 +159,47 @@ describe('mobileRequest timeouts', () => {
     await mobileRequest('/api/mobile/x', { method: 'POST', body: {} });
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('still times out while the response body is being read, not just while waiting on headers', async () => {
+    // fetch() resolves immediately with a Response, but the body stream
+    // never delivers a chunk until the (combined) signal aborts — this
+    // proves the timer isn't cleared right after fetch() settles.
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+      const bodySignal = init?.signal;
+      const stream = new ReadableStream({
+        pull() {
+          return new Promise((_resolve, reject) => {
+            if (!bodySignal) return;
+            if (bodySignal.aborted) reject(bodySignal.reason);
+            else bodySignal.addEventListener('abort', () => reject(bodySignal.reason), { once: true });
+          });
+        },
+      });
+      return Promise.resolve(new Response(stream, { status: 200 }));
+    });
+
+    const promise = mobileRequest('/api/mobile/x', { timeoutMs: 50 });
+    const assertion = expect(promise).rejects.toMatchObject({ name: 'TimeoutError' });
+    await vi.advanceTimersByTimeAsync(50);
+    await assertion;
+  });
+
+  it('timeoutMs: NaN disables the timeout (no timer armed)', async () => {
+    const fetchMock = hangingFetch();
+    const done = mobileRequest('/api/mobile/x', { method: 'POST', body: {}, timeoutMs: NaN });
+    await vi.advanceTimersByTimeAsync(0);
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(init.signal).toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+    void done;
+  });
+
+  it('an already-aborted caller signal rejects with AbortError and arms no timer', async () => {
+    hangingFetch();
+    const ac = new AbortController();
+    ac.abort();
+    const promise = mobileRequest('/api/mobile/x', { method: 'POST', body: {}, signal: ac.signal });
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

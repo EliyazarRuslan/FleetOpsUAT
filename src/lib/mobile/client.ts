@@ -78,7 +78,7 @@ export class MobileNetworkError extends Error {
  */
 export function isOfflineError(err: unknown): boolean {
   if (err instanceof MobileNetworkError) return true;
-  return typeof DOMException !== 'undefined' && err instanceof DOMException && err.name === 'TimeoutError';
+  return err instanceof DOMException && err.name === 'TimeoutError';
 }
 
 interface TimedSignal {
@@ -96,27 +96,30 @@ interface TimedSignal {
  * surfaces after roughly two timeouts.
  */
 function withTimeout(signal: AbortSignal | undefined, timeoutMs: number | undefined): TimedSignal {
-  if (timeoutMs == null || timeoutMs <= 0) return { signal, clear: () => undefined };
+  if (timeoutMs == null || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    return { signal, clear: () => undefined };
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort(new DOMException('Request timed out', 'TimeoutError'));
   }, timeoutMs);
-  const clear = () => clearTimeout(timer);
+
+  const onCallerAbort = () => {
+    clearTimeout(timer);
+    controller.abort(signal?.reason);
+  };
+  const clear = () => {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onCallerAbort);
+  };
 
   if (signal) {
     if (signal.aborted) {
       clear();
       controller.abort(signal.reason);
     } else {
-      signal.addEventListener(
-        'abort',
-        () => {
-          clear();
-          controller.abort(signal.reason);
-        },
-        { once: true },
-      );
+      signal.addEventListener('abort', onCallerAbort, { once: true });
     }
   }
   return { signal: controller.signal, clear };
@@ -164,45 +167,53 @@ export async function mobileRequest<T>(
       : DEFAULT_WRITE_TIMEOUT_MS;
   const timed = withTimeout(signal, timeoutMs ?? defaultTimeout);
 
-  let res: Response;
+  // The whole request lives under one timer: an abort mid-body-read must
+  // still surface as TimeoutError, so the timer is only cleared once the
+  // response (headers AND body) has been fully handled, not right after
+  // fetch() resolves its headers.
   try {
-    res = await fetch(path, {
-      method,
-      headers,
-      body: payload,
-      signal: timed.signal,
-    });
-  } catch (err) {
-    // Only a rejection from fetch itself means the network is gone.
-    if (err instanceof TypeError) throw new MobileNetworkError(err.message, { cause: err });
-    throw err;
+    let res: Response;
+    try {
+      res = await fetch(path, {
+        method,
+        headers,
+        body: payload,
+        signal: timed.signal,
+      });
+    } catch (err) {
+      // Only a rejection from fetch itself means the network is gone.
+      if (err instanceof TypeError) throw new MobileNetworkError(err.message, { cause: err });
+      throw err;
+    }
+
+    if (!res.ok) {
+      let errBody: ApiEnvelope<T> | null = null;
+      try {
+        errBody = (await res.json()) as ApiEnvelope<T>;
+      } catch (err) {
+        if (isOfflineError(err) || (err instanceof DOMException && err.name === 'AbortError')) throw err;
+        errBody = null;
+      }
+      throw new MobileApiError(errBody?.error || `Request failed (HTTP ${res.status})`, res.status);
+    }
+
+    let json: ApiEnvelope<T> | null = null;
+    try {
+      json = (await res.json()) as ApiEnvelope<T>;
+    } catch (err) {
+      if (isOfflineError(err) || (err instanceof DOMException && err.name === 'AbortError')) throw err;
+      json = null;
+    }
+
+    if (!json || json.success === false) {
+      const message = json?.error || `Request failed (HTTP ${res.status})`;
+      throw new MobileApiError(message, res.status);
+    }
+
+    return json.data as T;
   } finally {
     timed.clear();
   }
-
-  if (!res.ok) {
-    let errBody: ApiEnvelope<T> | null = null;
-    try {
-      errBody = (await res.json()) as ApiEnvelope<T>;
-    } catch {
-      errBody = null;
-    }
-    throw new MobileApiError(errBody?.error || `Request failed (HTTP ${res.status})`, res.status);
-  }
-
-  let json: ApiEnvelope<T> | null = null;
-  try {
-    json = (await res.json()) as ApiEnvelope<T>;
-  } catch {
-    json = null;
-  }
-
-  if (!json || json.success === false) {
-    const message = json?.error || `Request failed (HTTP ${res.status})`;
-    throw new MobileApiError(message, res.status);
-  }
-
-  return json.data as T;
 }
 
 /**
