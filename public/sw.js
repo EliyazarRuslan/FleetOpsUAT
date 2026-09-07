@@ -8,11 +8,11 @@
  *    offline start lands on a real screen. Navigations outside /m pass
  *    straight through — this worker owns the /m surface only.
  *  - /_next/static/** (hashed build assets), across the whole origin:
- *    network-first WITH a deadline and cache fallback. Network-first keeps
- *    dev/HMR and fresh deploys correct; the deadline + fallback are what let
- *    the app boot offline, or on a "connected but dead" link, without
- *    hanging on a fetch that will never resolve. Both caches are bounded
- *    (oldest entries trimmed periodically).
+ *    cache-first, cache populated only from responses whose Cache-Control
+ *    says `immutable` (these paths are content-hashed, so the URL itself
+ *    already guarantees freshness — there is no correctness reason to ever
+ *    go to the network first). Both caches are bounded (oldest entries
+ *    trimmed periodically).
  *  - Other same-origin static GETs: cache-first, populate on miss.
  *  - /api/**, /uploads/** (media), and every non-GET: never touched. The
  *    IndexedDB offline queue owns writes; reads are cached by React Query
@@ -25,7 +25,7 @@
  * a redeploy that leaves sw.js byte-identical does NOT re-run `install`.
  */
 const SHELL_CACHE = 'fleetops-shell-v4';
-const STATIC_CACHE = 'fleetops-static-v1';
+const STATIC_CACHE = 'fleetops-static-v2';
 const KNOWN_CACHES = [SHELL_CACHE, STATIC_CACHE];
 
 /**
@@ -58,8 +58,6 @@ const SHELL_CACHE_MAX_ENTRIES = 40;
 
 /** Navigations: how long to wait for the network before serving a cached copy. */
 const NAV_TIMEOUT_MS = 4000;
-/** Build assets: same idea, tighter. */
-const STATIC_TIMEOUT_MS = 3000;
 
 /** How often (in puts) to run the trim pass — avoids reading the whole cache index on every response. */
 const TRIM_EVERY = 20;
@@ -109,6 +107,11 @@ self.addEventListener('activate', (event) => {
 /** Store a successful same-origin response under `key` (a Request or a string path); never throws. */
 function putInCache(cacheName, key, response) {
   if (!response || response.status !== 200 || response.type !== 'basic') return Promise.resolve();
+  // Only content-hashed build assets are worth keeping — anything without
+  // `immutable` could change under the same URL.
+  if (cacheName === STATIC_CACHE && !(response.headers.get('Cache-Control') || '').includes('immutable')) {
+    return Promise.resolve();
+  }
   const copy = response.clone();
   return caches
     .open(cacheName)
@@ -252,12 +255,10 @@ self.addEventListener('fetch', (event) => {
   // Media (SharePoint-mapped /uploads/* via the rewrite) — never cache, can be large.
   if (url.pathname.startsWith('/uploads/')) return;
 
-  // Hashed build assets: fresh when online, cached (after a short deadline)
-  // when the network is gone or dead. Keyed by the request itself.
+  // Hashed build assets: the URL itself guarantees freshness, so serve
+  // straight from cache when present and only hit the network on a miss.
   if (url.pathname.startsWith('/_next/static/')) {
-    event.respondWith(
-      networkFirst(event, request, STATIC_CACHE, request, STATIC_TIMEOUT_MS, () => Response.error()),
-    );
+    event.respondWith(cacheFirst(event, request, STATIC_CACHE));
     return;
   }
 
