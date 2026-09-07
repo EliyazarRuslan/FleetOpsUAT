@@ -37,6 +37,7 @@ import {
   clearQueue,
   retryQueued,
   discardQueued,
+  resetBackoff,
   type QueuedItem,
 } from './queue';
 
@@ -173,13 +174,18 @@ async function flushShared(opts?: { queueBehind?: boolean }): Promise<{ sent: nu
  * Forces a flush pass right now, bypassing the ≥30 s auto-flush gate — that
  * gate lives entirely in `pollTick`, which this does not go through. Reset
  * `lastFlushAt` first so the FOLLOWING poll tick (5 s later) isn't itself
- * gated out if this pass doesn't drain everything. Module-level rather than
- * part of `OfflineQueueState` so a non-React caller (e.g. `auth.tsx`, right
- * after a fresh login re-arms auth-rejected items) can use it without
- * mounting the hook. Chains behind any in-flight pass (see `flushShared`).
+ * gated out if this pass doesn't drain everything. Also resets every id's
+ * in-memory transient-failure backoff — a forced, explicit "flush now" is
+ * exactly the same "the situation changed, retry immediately" signal as a
+ * single item's `retryQueued`, just applied to the whole queue. Module-level
+ * rather than part of `OfflineQueueState` so a non-React caller (e.g.
+ * `auth.tsx`, right after a fresh login re-arms auth-rejected items) can use
+ * it without mounting the hook. Chains behind any in-flight pass (see
+ * `flushShared`).
  */
 export function requestImmediateFlush(): Promise<{ sent: number; failed: number }> {
   lastFlushAt = 0;
+  resetBackoff();
   return flushShared({ queueBehind: true });
 }
 
@@ -215,7 +221,12 @@ async function discardItemShared(id: string): Promise<void> {
  * the shared `snapshot` can be up to 5 s stale — so this acts on every item
  * that is ACTUALLY set aside right now, not a stale list. Retries
  * sequentially (not `Promise.all`) to avoid concurrent writes to the same
- * IndexedDB store. Chains behind any in-flight pass (see `flushShared`).
+ * IndexedDB store. Also resets every id's in-memory transient-failure
+ * backoff before flushing — "retry everything" must mean everything,
+ * including an item that isn't `failed` but is merely sitting inside a
+ * transient backoff window; without this a "Retry all" tap could still
+ * silently skip such an item. Chains behind any in-flight pass (see
+ * `flushShared`).
  */
 async function retryAllShared(): Promise<{ sent: number; failed: number }> {
   await refreshShared();
@@ -223,6 +234,7 @@ async function retryAllShared(): Promise<{ sent: number; failed: number }> {
   for (const i of stale) {
     await retryQueued(i.id);
   }
+  resetBackoff();
   await refreshShared();
   return flushShared({ queueBehind: true });
 }

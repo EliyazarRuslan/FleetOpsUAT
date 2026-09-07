@@ -80,6 +80,29 @@ describe('useOfflineQueue — flush coordination', () => {
     unmount();
   });
 
+  it('retryAll fetches an item again even while it is inside its transient backoff window', async () => {
+    await enqueue(item('a'));
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => Promise.resolve(new Response('boom', { status: 500 })));
+
+    const { result, unmount } = renderHook(() => useOfflineQueue());
+
+    // Mount-time opportunistic flush: one pass, a transient 500 seeds a 30 s
+    // backoff window for this item (see queue.ts's noteTransientFailure).
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+
+    // Immediately calling flush() again would be skipped by the backoff —
+    // retryAll() must reset it first so "retry everything" really means
+    // everything, not just items already flagged `failed`.
+    await act(async () => {
+      await result.current.retryAll();
+    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+    unmount();
+  });
+
   it('requestImmediateFlush triggers a pass even right after a flush just completed', async () => {
     await enqueue(item('a'));
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));

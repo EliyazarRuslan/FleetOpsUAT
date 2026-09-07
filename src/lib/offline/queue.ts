@@ -63,7 +63,7 @@ export interface QueuedItem {
   createdAt: number;
   /**
    * Count of failed replay attempts that returned a permanent client-error
-   * response (see {@link PERMANENT_REJECTION_STATUSES}). After
+   * response (see {@link isPermanentRejection}). After
    * {@link MAX_RETRIES} the item is set aside (`failed: true`) and no longer
    * retried. Absent on freshly enqueued items.
    */
@@ -95,16 +95,28 @@ export interface QueuedItem {
 const MAX_RETRIES = 3;
 
 /**
- * HTTP statuses that mean "this request will never succeed as-is": a
- * malformed/invalid body (400/413/422), an auth problem (401/403), or a
- * vanished resource (404). These get the same bounded-retry-then-set-aside
- * treatment as the original 422-only handling — retrying an identical body
- * against an expired token or an already-rejected record forever would
- * otherwise hammer the server on the 30 s auto-flush cadence (see
- * `useOfflineQueue`). 5xx and 429 are deliberately NOT here: those are
- * transient and worth retrying indefinitely.
+ * True for any 4xx that means "this request will never succeed as-is": a
+ * malformed/invalid body (400/413/415/422), an auth problem (401/403), a
+ * vanished resource (404), or any other client-error status not explicitly
+ * carved out below. These get the same bounded-retry-then-set-aside
+ * treatment — retrying an identical body against an expired token or an
+ * already-rejected record forever would otherwise hammer the server on the
+ * 30 s auto-flush cadence (see `useOfflineQueue`).
+ *
+ * Deliberately a RANGE predicate rather than an enumerated set: an earlier
+ * enumerated `PERMANENT_REJECTION_STATUSES` set missed 415 (Unsupported
+ * Media Type, returned by `/api/mobile/photos` for a bad content type) —
+ * treated as transient, it retried forever instead of being set aside. Any
+ * future 4xx the server starts returning is covered by default instead of
+ * requiring someone to remember to add it to a list.
+ *
+ * 408 (Request Timeout) and 429 (Too Many Requests) are the two carve-outs:
+ * both are meant to be retried, not given up on — 5xx is likewise
+ * deliberately excluded (transient, worth retrying indefinitely).
  */
-const PERMANENT_REJECTION_STATUSES = new Set([400, 401, 403, 404, 413, 422]);
+export function isPermanentRejection(status: number): boolean {
+  return status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
 
 /** Baseline wait before retrying a transient failure again (ms) — see {@link shouldWaitBeforeRetry}. */
 const BACKOFF_BASE_MS = 30_000;
@@ -140,18 +152,24 @@ function noteTransientFailure(id: string, now: number): void {
  * behind a flaky link isn't re-uploaded on every 30 s auto-flush pass
  * forever.
  *
- * Cleared (see {@link flushQueue}, `removeQueued`, `retryQueued`) on:
- *  - success/409 (the item is gone — nothing left to back off);
- *  - a network failure (that resolves the moment the link returns, so it
- *    should retry on the very next pass rather than wait out a window);
- *  - a user-initiated retry (`retryQueued`) — an explicit retry restarts
- *    escalation from scratch rather than honoring a window set by an
- *    unattended auto-flush.
+ * Cleared on:
+ *  - success/409 (`removeQueued`) — the item is gone, nothing left to back off;
+ *  - a network failure (`flushQueue`) — that resolves the moment the link
+ *    returns, so it should retry on the very next pass rather than wait out
+ *    a window;
+ *  - a single user-initiated retry (`retryQueued`) — an explicit retry
+ *    restarts escalation from scratch rather than honoring a window set by
+ *    an unattended auto-flush;
+ *  - a BULK or forced retry (`retryAllShared`/`requestImmediateFlush` in
+ *    `useOfflineQueue.ts`) — both call {@link resetBackoff} with no `id`
+ *    (every id) after resetting, for the same "explicit retry restarts
+ *    escalation" reason as `retryQueued`, just at bulk scope;
+ *  - `clearQueue` — the whole store is wiped, so any backoff state left
+ *    over would be meaningless (and, if an id happens to be reused, wrong).
  *
- * Does NOT apply to a permanent rejection (see
- * {@link PERMANENT_REJECTION_STATUSES}) — those already have their own
- * bounded retries-then-set-aside sequence ({@link MAX_RETRIES}), which this
- * must not slow down or interfere with.
+ * Does NOT apply to a permanent rejection (see {@link isPermanentRejection})
+ * — those already have their own bounded retries-then-set-aside sequence
+ * ({@link MAX_RETRIES}), which this must not slow down or interfere with.
  */
 export function shouldWaitBeforeRetry(id: string, now: number): boolean {
   const entry = backoff.get(id);
@@ -297,13 +315,16 @@ export async function removeQueued(id: string): Promise<void> {
   });
 }
 
-/** Removes ALL queued items. Used by the manual "Clear queue" control. */
+/** Removes ALL queued items. Used by the manual "Clear queue" control. Also wipes all in-memory backoff state. */
 export async function clearQueue(): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).clear();
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => {
+      backoff.clear();
+      resolve();
+    };
     tx.onerror = () => reject(tx.error ?? new Error('Failed to clear queue'));
     tx.onabort = () => reject(tx.error ?? new Error('Clear transaction aborted'));
   });
@@ -398,7 +419,7 @@ export async function retryQueued(id: string): Promise<void> {
 
 /**
  * Call after a fresh login: items previously set aside for an auth reason
- * (401/403 — see {@link PERMANENT_REJECTION_STATUSES}) get another chance
+ * (401/403 — see {@link isPermanentRejection}) get another chance
  * with the new token. Without this, an item that exhausted its retries
  * against an expired token would stay `failed` forever — logging back in
  * would never resurrect it, silently breaking the sync screen's promise
@@ -499,13 +520,13 @@ function withAttempt(item: QueuedItem, status: number, error: string): QueuedIte
  *    server already has the record (true dedupe) so retrying is pointless;
  *    a failed `removeQueued` here is logged and does not abort the pass —
  *    the item is simply resent next time, which the server dedupes;
- *  - on a permanent client-error response (400/401/403/404/413/422 — see
- *    {@link PERMANENT_REJECTION_STATUSES}) keeps the item and increments its
+ *  - on a permanent client-error response (any 4xx except 408/429 — see
+ *    {@link isPermanentRejection}) keeps the item and increments its
  *    `retries`; after {@link MAX_RETRIES} failed attempts it is set aside
  *    (`failed: true`, console.warn'd) so it stops retrying but stays listable
  *    — this bounds a stale-token/invalid-record item so the 30 s auto-flush
  *    cadence (see `useOfflineQueue`) doesn't hammer it forever;
- *  - keeps items on other non-2xx responses (5xx, 429) for a later attempt,
+ *  - keeps items on other non-2xx responses (5xx, 408, 429) for a later attempt,
  *    uncounted — those are transient;
  *  - STOPS the whole flush on a network error or per-item timeout (45 s) —
  *    offline mid-flush, or a captive-portal link that never answers — so
@@ -589,7 +610,7 @@ export async function flushQueue(
         // just gets resent next time, which the server dedupes harmlessly.
         console.error('[offline queue] failed to remove sent item', item.id, err);
       }
-    } else if (PERMANENT_REJECTION_STATUSES.has(response.status)) {
+    } else if (isPermanentRejection(response.status)) {
       // Permanent client-side rejection: retry a bounded number of times,
       // then set aside so a stale token / invalid record isn't hammered forever.
       const retries = (item.retries ?? 0) + 1;

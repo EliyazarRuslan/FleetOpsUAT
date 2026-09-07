@@ -6,6 +6,7 @@ import {
   discardQueued,
   enqueue,
   flushQueue,
+  isPermanentRejection,
   listQueued,
   resetBackoff,
   retryAuthRejected,
@@ -367,6 +368,92 @@ describe('flushQueue transient backoff (in-memory, escalates across repeated fai
 
     await retryQueued('a');
     await flushQueue(() => 'tok'); // a human retry must bypass backoff entirely
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('isPermanentRejection', () => {
+  it('treats every 4xx except 408 and 429 as permanent', () => {
+    expect(isPermanentRejection(400)).toBe(true);
+    expect(isPermanentRejection(401)).toBe(true);
+    expect(isPermanentRejection(403)).toBe(true);
+    expect(isPermanentRejection(404)).toBe(true);
+    expect(isPermanentRejection(413)).toBe(true);
+    expect(isPermanentRejection(415)).toBe(true);
+    expect(isPermanentRejection(422)).toBe(true);
+    expect(isPermanentRejection(499)).toBe(true);
+  });
+
+  it('treats 408 (request timeout) and 429 (rate limited) as transient, not permanent', () => {
+    expect(isPermanentRejection(408)).toBe(false);
+    expect(isPermanentRejection(429)).toBe(false);
+  });
+
+  it('treats 5xx, 3xx and 2xx as not permanent', () => {
+    expect(isPermanentRejection(500)).toBe(false);
+    expect(isPermanentRejection(503)).toBe(false);
+    expect(isPermanentRejection(304)).toBe(false);
+    expect(isPermanentRejection(200)).toBe(false);
+  });
+});
+
+describe('flushQueue permanent-rejection coverage (400-499 except 408/429)', () => {
+  it('415 (unsupported media type) is bounded-retried then set aside — it used to fall between the sets and retry forever', async () => {
+    await enqueue(item('a'));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(415, { success: false, error: 'unsupported type' }));
+
+    await flushQueue(getToken);
+    await flushQueue(getToken);
+    const pass3 = await flushQueue(getToken);
+    expect(pass3).toEqual({ sent: 0, failed: 1 });
+
+    const [a] = await listQueued();
+    expect(a.retries).toBe(3);
+    expect(a.failed).toBe(true);
+
+    const fetchMock = vi.mocked(globalThis.fetch);
+    const callsBeforePass4 = fetchMock.mock.calls.length;
+    await flushQueue(getToken);
+    expect(fetchMock.mock.calls.length).toBe(callsBeforePass4); // skipped — already set aside
+  });
+
+  it('keeps a 408 (request timeout) as transient — no bounded retry, no set-aside', async () => {
+    await enqueue(item('a'));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(408, { success: false, error: 'timeout' }));
+
+    const result = await flushQueue(getToken);
+    expect(result).toEqual({ sent: 0, failed: 1 });
+    const [a] = await listQueued();
+    expect(a.retries).toBeUndefined();
+    expect(a.failed).toBeUndefined();
+  });
+
+  it('keeps a 429 (rate limited) as transient — no bounded retry, no set-aside', async () => {
+    await enqueue(item('a'));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(429, { success: false, error: 'rate limited' }));
+
+    const result = await flushQueue(getToken);
+    expect(result).toEqual({ sent: 0, failed: 1 });
+    const [a] = await listQueued();
+    expect(a.retries).toBeUndefined();
+    expect(a.failed).toBeUndefined();
+  });
+});
+
+describe('clearQueue', () => {
+  it('also clears in-memory backoff state', async () => {
+    await enqueue(item('a'));
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => Promise.resolve(new Response('boom', { status: 500 })));
+
+    await flushQueue(getToken); // seeds backoff for 'a'
+    expect(fetchMock).toHaveBeenCalledOnce();
+
+    await clearQueue();
+    await enqueue(item('a')); // same id, re-queued after a clear
+
+    await flushQueue(getToken); // must NOT be skipped by a leftover backoff entry
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
