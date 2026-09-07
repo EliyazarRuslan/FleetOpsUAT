@@ -188,9 +188,20 @@ describe('flushQueue', () => {
     expect(a.retries).toBeUndefined();
     expect(a.lastStatus).toBeUndefined();
     expect(a.lastError).toBeUndefined();
-    // Historical trail is kept.
+    expect(a.lastAttemptAt).toBeUndefined();
+    // Historical trail (total attempt count) is kept.
     expect(a.attempts).toBe(3);
-    expect(a.lastAttemptAt).toBe(12345);
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse());
+    await flushQueue(() => 'tok');
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('retryQueued clears lastAttemptAt so a user-initiated retry bypasses the backoff window', async () => {
+    // Attempts=3 against a 500 would otherwise back off for minutes (see
+    // shouldWaitBeforeRetry) — a runner who explicitly asked to retry must
+    // not be made to wait that out.
+    await enqueue({ ...item('a'), attempts: 3, lastStatus: 500, lastAttemptAt: Date.now() });
+    await retryQueued('a');
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse());
     await flushQueue(() => 'tok');
     expect(fetchMock).toHaveBeenCalledOnce();

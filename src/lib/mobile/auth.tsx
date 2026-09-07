@@ -26,6 +26,7 @@ import {
 import { clearPersistedQueries } from '@/lib/offline/queryPersistence';
 import { clearAllStableClientIds } from '@/lib/offline/clientId';
 import { retryAuthRejected } from '@/lib/offline/queue';
+import { requestImmediateFlush } from '@/lib/offline/useOfflineQueue';
 import type { LoginResponse, MobileUser } from './types';
 
 const USER_KEY = 'fleetops_mobile_user';
@@ -79,7 +80,14 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
       // start now that a new token is in hand.
       void retryAuthRejected()
         .then((n) => {
-          if (n > 0) console.info(`[auth] re-queued ${n} auth-rejected offline item(s)`);
+          if (n > 0) {
+            console.info(`[auth] re-queued ${n} auth-rejected offline item(s)`);
+            // Send them right away rather than waiting out the ≥30 s
+            // auto-flush gap — the mount-time opportunistic flush (see
+            // useOfflineQueue) can race ahead of this IndexedDB round-trip
+            // and find nothing to do yet.
+            void requestImmediateFlush();
+          }
         })
         .catch((err) => console.error('[auth] failed to re-queue auth-rejected items', err));
     },

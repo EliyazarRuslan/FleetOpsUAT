@@ -10,7 +10,10 @@
  * markers), a manual `flush()` for forms to call right after they
  * `enqueue()` a new item, per-item `retryItem`/`discardItem` for a human to
  * act on a set-aside item, and `retryAll` for "retry everything" (needed
- * because `flush` alone skips set-aside items).
+ * because `flush` alone skips set-aside items). Also exports
+ * `requestImmediateFlush` — a module-level function (not part of the hook)
+ * for non-React callers such as `auth.tsx` to force a pass right after a
+ * fresh login re-arms auth-rejected items.
  *
  * All the IndexedDB reads, the poll timer, and the flush/clear/retry/discard
  * mutations are driven from a single MODULE-LEVEL snapshot shared by every
@@ -39,6 +42,13 @@ import {
 // triggers one flush pass instead of up to N concurrent ones racing the
 // same IndexedDB queue.
 let flushing = false;
+/**
+ * True when something asked for a flush while one was already running (a
+ * second `flush()`/`retryItem`/`retryAll`, or the poll tick). The in-flight
+ * pass's `finally` checks this and immediately runs another pass rather than
+ * making the request wait for the next 5 s poll — see `flushShared`.
+ */
+let flushRequested = false;
 
 /** Minimum gap between automatic flush attempts while items remain queued (ms). */
 const AUTO_FLUSH_MIN_GAP_MS = 30_000;
@@ -105,7 +115,17 @@ async function refreshShared(): Promise<number> {
 // Catching once here — rather than at every call site — keeps that
 // guarantee in one place.
 async function flushShared(): Promise<{ sent: number; failed: number }> {
-  if (flushing) return { sent: 0, failed: 0 };
+  if (flushing) {
+    // A pass is already running — coalesce onto it instead of returning a
+    // silent no-op that the caller might mistake for "nothing to do".
+    // Resetting `lastFlushAt` here would not help: the in-flight pass's own
+    // `finally` re-stamps it to "now" when it completes regardless, so the
+    // next poll tick would still see a fresh timestamp and wait out the full
+    // ≥30 s gap. Requesting a follow-up pass directly is the only way to
+    // guarantee the caller's intent isn't lost.
+    flushRequested = true;
+    return { sent: 0, failed: 0 };
+  }
   flushing = true;
   lastFlushAt = Date.now();
   try {
@@ -120,7 +140,25 @@ async function flushShared(): Promise<{ sent: number; failed: number }> {
     // flush still guarantees a true ≥30 s gap before the next auto-attempt.
     lastFlushAt = Date.now();
     flushing = false;
+    if (flushRequested) {
+      flushRequested = false;
+      void flushShared();
+    }
   }
+}
+
+/**
+ * Forces a flush pass right now, bypassing the ≥30 s auto-flush gate — that
+ * gate lives entirely in `pollTick`, which this does not go through. Reset
+ * `lastFlushAt` first so the FOLLOWING poll tick (5 s later) isn't itself
+ * gated out if this pass doesn't drain everything. Module-level rather than
+ * part of `OfflineQueueState` so a non-React caller (e.g. `auth.tsx`, right
+ * after a fresh login re-arms auth-rejected items) can use it without
+ * mounting the hook.
+ */
+export function requestImmediateFlush(): Promise<{ sent: number; failed: number }> {
+  lastFlushAt = 0;
+  return flushShared();
 }
 
 /** Drops all queued items without sending. For the manual "Clear" control. */
@@ -130,16 +168,14 @@ async function clearShared(): Promise<void> {
 }
 
 /**
- * Clears an item's set-aside state and flushes right away. Resets
- * `lastFlushAt` first so a retry never silently no-ops: if a flush pass is
- * already running when this fires, `flushShared` returns zeros immediately,
- * but the next 5 s poll tick will see `lastFlushAt === 0` and pick the item
- * up instead of waiting out the full ≥30 s auto-flush gap.
+ * Clears an item's set-aside state and flushes right away. If a flush pass
+ * is already running, this coalesces onto it (see `flushShared`) — the
+ * in-flight pass's `finally` runs a fresh pass the instant it completes,
+ * so the retry is never silently lost waiting for the next poll.
  */
 async function retryItemShared(id: string): Promise<{ sent: number; failed: number }> {
   await retryQueued(id);
   await refreshShared();
-  lastFlushAt = 0;
   return flushShared();
 }
 
@@ -153,16 +189,21 @@ async function discardItemShared(id: string): Promise<void> {
  * Clears set-aside state on every item, then flushes — what a runner means
  * by "retry everything". `flushQueue` itself skips `failed: true` items, so
  * a plain `flush()` is a no-op once every item has been set aside; this is
- * the "Retry all" button's actual escape hatch. Retries sequentially (not
- * `Promise.all`) to avoid concurrent writes to the same IndexedDB store.
+ * the "Retry all" button's actual escape hatch. Re-reads the queue first —
+ * the shared `snapshot` can be up to 5 s stale — so this acts on every
+ * item that is ACTUALLY set aside right now, not a stale list. Retries
+ * sequentially (not `Promise.all`) to avoid concurrent writes to the same
+ * IndexedDB store. If a flush pass is already running, the trailing
+ * `flushShared()` call coalesces onto it (see `flushShared`) instead of
+ * waiting for the next poll.
  */
 async function retryAllShared(): Promise<{ sent: number; failed: number }> {
+  await refreshShared();
   const stale = snapshot.filter((i) => i.failed);
   for (const i of stale) {
     await retryQueued(i.id);
   }
   await refreshShared();
-  lastFlushAt = 0;
   return flushShared();
 }
 

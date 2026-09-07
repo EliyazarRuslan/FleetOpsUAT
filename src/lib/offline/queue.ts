@@ -256,10 +256,14 @@ export async function queueCount(): Promise<number> {
 
 /**
  * Clears the set-aside state so the next flush pass replays the item: drops
- * `failed`/`retries` (so it is eligible again) AND `lastStatus`/`lastError`
- * (so a reset row no longer shows the old failure, or re-triggers the sync
- * screen's session-expired prompt off a stale 401). `attempts`/`lastAttemptAt`
- * are preserved as a historical trail. No-op when the item is absent.
+ * `failed`/`retries` (so it is eligible again), `lastStatus`/`lastError` (so
+ * a reset row no longer shows the old failure, or re-triggers the sync
+ * screen's session-expired prompt off a stale 401), AND `lastAttemptAt` — a
+ * user-initiated retry must bypass {@link shouldWaitBeforeRetry}'s
+ * exponential backoff entirely (that backoff exists to protect an
+ * unattended auto-flush from hammering a stuck item, not to make a runner
+ * who explicitly asked to retry wait up to 30 minutes). `attempts` is kept
+ * as a historical trail. No-op when the item is absent.
  *
  * The read and write happen in a SINGLE `readwrite` transaction (rather than
  * a separate read then a separate `enqueue`) so a concurrent `flushQueue`
@@ -280,6 +284,7 @@ export async function retryQueued(id: string): Promise<void> {
       delete rest.retries;
       delete rest.lastStatus;
       delete rest.lastError;
+      delete rest.lastAttemptAt;
       store.put(rest);
     };
     getRequest.onerror = () => reject(getRequest.error ?? new Error('Failed to read item to retry'));
