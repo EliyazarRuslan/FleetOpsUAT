@@ -14,7 +14,7 @@
 import 'fake-indexeddb/auto';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearQueue, enqueue, listQueued, type QueuedItem } from './queue';
+import { clearQueue, enqueue, listQueued, releaseClaim, type QueuedItem } from './queue';
 import { requestImmediateFlush, useOfflineQueue } from './useOfflineQueue';
 
 function item(id: string): QueuedItem {
@@ -188,6 +188,36 @@ describe('useOfflineQueue — flush coordination', () => {
 
     expect(fetchMock).toHaveBeenCalled();
     expect(await listQueued()).toEqual([]);
+
+    unmount();
+  });
+
+  it('the shared view rebuilds when ONLY claimedUntil changes — a claim released/expired elsewhere with no other field touched', async () => {
+    // Regression: snapshotSig's fingerprint omitted claimedUntil, so a claim
+    // cleared by the network-error write-back (queue.ts's flushQueue, which
+    // strips a stale claim without changing attempts/failed/lastStatus)
+    // never rebuilt the shared view — QueuedItemRow kept showing "Sending…"
+    // with Retry disabled long after the claim was actually gone.
+    await enqueue({ ...item('a'), failed: true, lastStatus: 500, claimedUntil: Date.now() + 60_000 });
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+
+    const { result, unmount } = renderHook(() => useOfflineQueue());
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+    expect(result.current.items[0].claimedUntil).toBeDefined();
+
+    // Simulate the claim clearing elsewhere (another tab, the worker) —
+    // ONLY claimedUntil changes; attempts/failed/lastStatus stay identical.
+    await releaseClaim('a');
+
+    // flush() re-reads the queue; the item is still `failed`, so flushQueue
+    // skips it entirely (no network call) — this isolates the shared
+    // view's rebuild-on-refresh behaviour from any send outcome.
+    await act(async () => {
+      await result.current.flush();
+    });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result.current.items[0]?.claimedUntil).toBeUndefined();
 
     unmount();
   });

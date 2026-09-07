@@ -15,15 +15,41 @@ it('the value in queue.ts is a sane positive margin', () => {
   expect(CLAIM_GRACE_MS).toBeGreaterThan(0);
 });
 
+/**
+ * Extracts a `const CLAIM_GRACE_MS = <number>` declaration. Tolerates the
+ * TS/JS numeric-literal underscore separator (`10_000`) so a reformat of
+ * either file's literal fails this test loudly (wrong number) rather than
+ * the regex silently truncating at the first `_` and comparing a partial,
+ * coincidentally-still-wrong value.
+ */
+function extractClaimGraceMs(source: string): number | null {
+  const match = /const CLAIM_GRACE_MS\s*=\s*(\d[\d_]*)/.exec(source);
+  if (!match) return null;
+  return Number(match[1].replace(/_/g, ''));
+}
+
+describe('extractClaimGraceMs', () => {
+  it('parses a plain numeric literal', () => {
+    expect(extractClaimGraceMs('const CLAIM_GRACE_MS = 10000;')).toBe(10000);
+  });
+
+  it('parses an underscored numeric literal without truncating at the underscore', () => {
+    expect(extractClaimGraceMs('const CLAIM_GRACE_MS = 10_000;')).toBe(10000);
+  });
+
+  it('returns null when the declaration is missing', () => {
+    expect(extractClaimGraceMs('const SOMETHING_ELSE = 5;')).toBeNull();
+  });
+});
+
 describe('CLAIM_GRACE_MS stays in lockstep with public/sw-replay.js', () => {
   it('the worker copy matches the queue.ts constant exactly', () => {
     const swReplaySource = fs.readFileSync(
       path.resolve(process.cwd(), 'public/sw-replay.js'),
       'utf8',
     );
-    const match = /const CLAIM_GRACE_MS = (\d+)/.exec(swReplaySource);
-    expect(match, 'public/sw-replay.js must declare a numeric CLAIM_GRACE_MS constant').not.toBeNull();
-    const swReplayValue = Number(match![1]);
+    const swReplayValue = extractClaimGraceMs(swReplaySource);
+    expect(swReplayValue, 'public/sw-replay.js must declare a numeric CLAIM_GRACE_MS constant').not.toBeNull();
     expect(swReplayValue).toBe(CLAIM_GRACE_MS);
   });
 });

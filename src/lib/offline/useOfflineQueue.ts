@@ -108,7 +108,7 @@ async function refreshShared(): Promise<number> {
   const hadError = storageError;
   storageError = false;
   const sig = list
-    .map((i) => `${i.id}|${i.attempts ?? 0}|${i.failed ? 1 : 0}|${i.lastStatus ?? ''}`)
+    .map((i) => `${i.id}|${i.attempts ?? 0}|${i.failed ? 1 : 0}|${i.lastStatus ?? ''}|${i.claimedUntil ?? 0}`)
     .join(';');
   if (sig !== snapshotSig || hadError) {
     snapshot = list;

@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 // src/app/m/(app)/sync/_components/QueuedItemRow.test.tsx
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { QueuedItem } from '@/lib/offline/queue';
 import QueuedItemRow from './QueuedItemRow';
@@ -9,6 +9,7 @@ import QueuedItemRow from './QueuedItemRow';
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 function makeItem(overrides: Partial<QueuedItem> = {}): QueuedItem {
@@ -77,6 +78,25 @@ describe('QueuedItemRow — a live claim (another replayer is sending this item 
 
     const button = screen.getByRole('button', { name: /retry/i });
     expect(button).toBeInTheDocument();
+    expect(button).not.toBeDisabled();
+  });
+
+  it('re-enables Retry once the claim naturally expires, with no external write-back at all', async () => {
+    // Regression: the item object itself never changes when a claim simply
+    // times out (no replayer wrote anything back) — without a local timer,
+    // the row would keep showing "Sending…" forever until some unrelated
+    // poll happened to re-render it with a fresh item reference.
+    vi.useFakeTimers();
+    const item = makeItem({ failed: true, lastStatus: 500, claimedUntil: Date.now() + 5000 });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+
+    expect(screen.getByRole('button', { name: /sending/i })).toBeDisabled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5300);
+    });
+
+    const button = screen.getByRole('button', { name: /retry/i });
     expect(button).not.toBeDisabled();
   });
 

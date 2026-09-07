@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Button from '@/components/ui/Button';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { fmtSgDateTime } from '@/lib/sgTime';
@@ -104,8 +104,47 @@ function isDeadEndConflict(item: QueuedItem): boolean {
  * send of the same body — a duplicate photo for `/api/mobile/photos`,
  * which has no server-side dedupe — so Retry is disabled while this holds.
  */
-function isLiveClaim(item: QueuedItem): boolean {
-  return item.claimedUntil != null && item.claimedUntil > Date.now();
+function isLiveClaim(claimedUntil: number | undefined): boolean {
+  return claimedUntil != null && claimedUntil > Date.now();
+}
+
+/**
+ * `useSyncExternalStore` subscribe function for {@link useLiveClaim}: the
+ * "external system" here is the wall clock itself. Schedules exactly one
+ * timer (clamped to fire `claimedUntil + 250ms`, a clock-skew buffer) that
+ * tells React to re-read the snapshot — i.e. re-run {@link isLiveClaim} —
+ * once the claim can no longer still be live. A claim clearing does not
+ * always change the item OBJECT itself (a network-error write-back strips
+ * `claimedUntil` without touching `attempts`/`failed`/`lastStatus`), and a
+ * claim can simply time out with no replayer left to write anything back
+ * at all — without this timer the row would keep showing "Sending…" until
+ * an unrelated poll happened to rebuild the shared view. A fresh
+ * `claimedUntil` gets a fresh closure here (React resubscribes whenever
+ * the `subscribe` function identity changes), so a prop change is picked
+ * up too.
+ */
+function subscribeToClaimExpiry(claimedUntil: number | undefined) {
+  return (onStoreChange: () => void) => {
+    if (claimedUntil == null) return () => undefined;
+    const msLeft = claimedUntil - Date.now();
+    if (msLeft <= 0) return () => undefined;
+    const timer = setTimeout(onStoreChange, msLeft + 250);
+    return () => clearTimeout(timer);
+  };
+}
+
+/**
+ * Whether `claimedUntil` is still live, kept in sync with the wall clock
+ * via `useSyncExternalStore` — the React-blessed way to read a value that
+ * changes outside a render (`Date.now()`) without tripping the "no impure
+ * call during render" rule a plain `Date.now()` comparison in the render
+ * body would.
+ */
+function useLiveClaim(claimedUntil: number | undefined): boolean {
+  return useSyncExternalStore(
+    subscribeToClaimExpiry(claimedUntil),
+    () => isLiveClaim(claimedUntil),
+  );
 }
 
 /**
@@ -155,7 +194,7 @@ export default function QueuedItemRow({ item, online, onRetry, onDiscard }: Prop
   const isPhoto = item.kind === 'mobile-photo';
   const discardLabel = isPhoto ? 'Delete' : 'Discard';
   const deadEndConflict = isDeadEndConflict(item);
-  const liveClaim = isLiveClaim(item);
+  const liveClaim = useLiveClaim(item.claimedUntil);
 
   const handleRetryClick = () =>
     void runAction(() => onRetry(item.id), item.id, setBusy, setError, (result) => {
