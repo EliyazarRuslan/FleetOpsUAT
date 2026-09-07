@@ -17,27 +17,44 @@ function pickDetailing(list: AssignmentCard[] | undefined, id: string): Detailin
 }
 
 /**
- * Resolves and caches a query; a failed fetch with cached data yields the
- * cached data — EXCEPT a 401, which is rethrown so the caller can bounce to
- * login instead of quietly showing a dead session's stale data.
+ * Resolves a query THROUGH the cache without ever flipping a SHARED key's
+ * state to 'error'. `active`/`completed`/the recovery-job key are the SAME
+ * keys the Jobs list and card screens subscribe to via their own
+ * `useQuery` — those own the retry/error UI for their key, so this loader
+ * (an imperative peek used by a form's prefill) must never write an error
+ * state onto them itself. A 401 is the one exception: it is rethrown so the
+ * caller can bounce to login instead of quietly showing a dead session's
+ * stale data.
  *
- * `active`/`completed` are the SAME keys the Jobs list screen subscribes to
- * via its own `useQuery`. If the browser is already known to be offline, we
- * must not call `fetchQuery` on those keys at all: react-query would flip
- * the shared query's state to 'error' on the failed attempt, and the Jobs
- * list (which renders an error banner whenever `isError` is true, even with
- * cached data still present) would show that banner instead of the cards it
- * already has. Reading straight from the cache when we already know we are
- * offline avoids ever writing that error state.
+ * - Cached data present (fresh or stale) → return it immediately. If it is
+ *   STALE and we're online, fire-and-forget an `invalidateQueries` so the
+ *   owning list refetches under ITS OWN retry policy on its next render;
+ *   we never await that, and never call `fetchQuery` ourselves in this
+ *   branch, so a dead link can't touch this key's cached 'success' status.
+ * - Nothing cached, offline → `undefined` (nothing more we can do).
+ * - Nothing cached, online → `fetchQuery` once (retry: 0) so a genuinely
+ *   cold key still resolves the first time this ID is opened.
  */
 async function cachedFetch<T>(
   qc: QueryClient,
   key: readonly unknown[],
   fn: (signal: AbortSignal | undefined) => Promise<T>,
 ): Promise<T | undefined> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return qc.getQueryData<T>(key);
+  const cached = qc.getQueryData<T>(key);
+  if (cached !== undefined) {
+    const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+    const dataUpdatedAt = qc.getQueryState(key)?.dataUpdatedAt ?? 0;
+    const isStale = Date.now() - dataUpdatedAt >= STALE_MS;
+    if (online && isStale) {
+      void qc.invalidateQueries({ queryKey: key, refetchType: 'active', exact: true }).catch(console.error);
+    }
+    return cached;
   }
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return undefined;
+  }
+
   try {
     // retry: 0 is deliberate, not a shortcut to "fix" later. This is an
     // imperative peek used by a form's prefill, not a rendered `useQuery` —
