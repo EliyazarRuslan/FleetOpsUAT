@@ -3,12 +3,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MobileApiError } from '@/lib/mobile/client';
 
-vi.mock('./queue', () => ({ enqueue: vi.fn().mockResolvedValue(undefined) }));
+vi.mock('./queue', () => ({
+  enqueue: vi.fn().mockResolvedValue(undefined),
+  removeQueued: vi.fn().mockResolvedValue(undefined),
+}));
 
-import { enqueue } from './queue';
+import { enqueue, removeQueued } from './queue';
 import { submitOrQueue } from './submitOrQueue';
 
 const enqueueMock = vi.mocked(enqueue);
+const removeQueuedMock = vi.mocked(removeQueued);
 
 function setOnline(value: boolean) {
   Object.defineProperty(navigator, 'onLine', { value, configurable: true });
@@ -23,6 +27,8 @@ const input = {
 
 beforeEach(() => {
   enqueueMock.mockClear();
+  removeQueuedMock.mockClear();
+  removeQueuedMock.mockResolvedValue(undefined);
   setOnline(true);
 });
 
@@ -40,15 +46,29 @@ describe('submitOrQueue', () => {
     expect(enqueueMock).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'client-123', url: '/api/mobile/things', method: 'POST', kind: 'thing', body: input.body }),
     );
+    expect(removeQueuedMock).not.toHaveBeenCalled();
   });
 
-  it('returns the unwrapped envelope data on success', async () => {
+  it('returns the unwrapped envelope data on success and drops a stale queued twin', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ success: true, data: { id: 'srv-1' } }), { status: 201 }),
     );
     const outcome = await submitOrQueue<{ id: string }>(input);
     expect(outcome).toEqual({ status: 'sent', data: { id: 'srv-1' } });
     expect(enqueueMock).not.toHaveBeenCalled();
+    expect(removeQueuedMock).toHaveBeenCalledOnce();
+    expect(removeQueuedMock).toHaveBeenCalledWith('client-123');
+  });
+
+  it('still resolves as sent and logs when the stale-twin cleanup itself fails', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: { id: 'srv-1' } }), { status: 201 }),
+    );
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    removeQueuedMock.mockRejectedValueOnce(new Error('idb down'));
+    const outcome = await submitOrQueue<{ id: string }>(input);
+    expect(outcome).toEqual({ status: 'sent', data: { id: 'srv-1' } });
+    expect(consoleErrorSpy).toHaveBeenCalledOnce();
   });
 
   it('queues when fetch throws a network error while "online"', async () => {
@@ -56,6 +76,7 @@ describe('submitOrQueue', () => {
     const outcome = await submitOrQueue(input);
     expect(outcome).toEqual({ status: 'queued' });
     expect(enqueueMock).toHaveBeenCalledOnce();
+    expect(removeQueuedMock).not.toHaveBeenCalled();
   });
 
   it('queues when the request times out', async () => {
@@ -63,6 +84,7 @@ describe('submitOrQueue', () => {
     const outcome = await submitOrQueue(input);
     expect(outcome).toEqual({ status: 'queued' });
     expect(enqueueMock).toHaveBeenCalledOnce();
+    expect(removeQueuedMock).not.toHaveBeenCalled();
   });
 
   it('rethrows HTTP errors (e.g. 409 lock) without queueing', async () => {
@@ -72,5 +94,27 @@ describe('submitOrQueue', () => {
     await expect(submitOrQueue(input)).rejects.toMatchObject({ status: 409 });
     expect(enqueueMock).not.toHaveBeenCalled();
     await expect(submitOrQueue(input)).rejects.toBeInstanceOf(MobileApiError);
+  });
+
+  it('rejects without queueing when fetch is aborted by the caller', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new DOMException('aborted', 'AbortError'));
+    await expect(submitOrQueue(input)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(enqueueMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects and logs when enqueue itself fails while offline', async () => {
+    setOnline(false);
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    enqueueMock.mockRejectedValueOnce(new Error('idb down'));
+    await expect(submitOrQueue(input)).rejects.toThrow('idb down');
+    expect(consoleErrorSpy).toHaveBeenCalledOnce();
+  });
+
+  it('rethrows a 200 response carrying success:false without queueing', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: false, error: 'nope' }), { status: 200 }),
+    );
+    await expect(submitOrQueue(input)).rejects.toBeInstanceOf(MobileApiError);
+    expect(enqueueMock).not.toHaveBeenCalled();
   });
 });

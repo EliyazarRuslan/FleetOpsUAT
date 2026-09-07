@@ -7,7 +7,9 @@
  *  - `navigator.onLine === false`      → queue, no network attempt
  *  - fetch throws (`TypeError`)        → queue   ("connected" but no data)
  *  - our timeout fires (`TimeoutError`) → queue   (link is up but useless)
- *  - HTTP 2xx                          → `{ status: 'sent', data }`
+ *  - HTTP 2xx with `success: true`     → `{ status: 'sent', data }` (and any
+ *                                         stale queued twin with this id is
+ *                                         removed)
  *  - any other HTTP status             → throws `MobileApiError` unchanged,
  *                                         so 409 "already submitted" locks and
  *                                         422 validation errors still surface.
@@ -15,12 +17,14 @@
  * The queue item's `id` MUST be the payload's client id (`clientReportId`,
  * `clientClaimId`, …) — the server dedupes on it, so a replay after a
  * response that got lost on the way back is harmless (409 → dropped).
+ * Re-queueing the same id overwrites the body and bumps `createdAt` (last
+ * write wins, and the item moves to the tail of the flush order).
  *
  * Photos are not sent through here; see `src/lib/mobile/photoUpload.ts`.
  */
 
 import { isOfflineError, mobileRequest } from '@/lib/mobile/client';
-import { enqueue } from './queue';
+import { enqueue, removeQueued } from './queue';
 
 export interface SubmitOrQueueInput {
   /** Stable client-generated id. Becomes the queue item id; server dedupes on it. */
@@ -33,14 +37,14 @@ export interface SubmitOrQueueInput {
   body: unknown;
   /** Logical kind shown by the queue UI, e.g. `breakdown-report`. */
   kind: string;
-  /** Override the default request timeout (ms). */
+  /** Override the default request timeout (ms). `0` disables the timeout — the request can then hang instead of queueing. */
   timeoutMs?: number;
 }
 
 export type SubmitOutcome<T> = { status: 'sent'; data: T } | { status: 'queued' };
 
 /** True when the browser reports no connection. (It can also be wrong the other way — hence the error handling below.) */
-export function isBrowserOffline(): boolean {
+function isBrowserOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
@@ -48,7 +52,12 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
   const { id, url, method = 'POST', body, kind, timeoutMs } = input;
 
   const queueIt = async (): Promise<SubmitOutcome<T>> => {
-    await enqueue({ id, url, method, kind, body, createdAt: Date.now() });
+    try {
+      await enqueue({ id, url, method, kind, body, createdAt: Date.now() });
+    } catch (err) {
+      console.error(`[submitOrQueue] failed to queue ${kind} ${id}:`, err);
+      throw err;
+    }
     return { status: 'queued' };
   };
 
@@ -56,6 +65,13 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
 
   try {
     const data = await mobileRequest<T>(url, { method, body, timeoutMs });
+    // A prior attempt with this id may have timed out AFTER the server applied
+    // it and been queued. The server now holds this newer body, so drop the
+    // stale twin before a flush can replay it over the top (the /save endpoint
+    // is an upsert with no dedupe). No-op when nothing is queued.
+    await removeQueued(id).catch((err: unknown) => {
+      console.error(`[submitOrQueue] stale-item cleanup failed for ${kind} ${id}:`, err);
+    });
     return { status: 'sent', data };
   } catch (err) {
     if (isOfflineError(err)) return queueIt();
