@@ -3,9 +3,9 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MobileApiError } from '@/lib/mobile/client';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { QueuedItem } from '@/lib/offline/queue';
+import type { SubmitOrQueueInput, SubmitOutcomeWithConflict } from '@/lib/offline/submitOrQueue';
 import type { VehicleVoucherForm } from '@/lib/vehicleVouchers/types';
 
 vi.mock('@/lib/offline/submitOrQueue', () => ({
@@ -43,7 +43,15 @@ async function flushMicrotasks(): Promise<void> {
   });
 }
 
-const submitOrQueueMock = vi.mocked(submitOrQueue);
+// `submitOrQueue` is overloaded (a plain call vs. one with `conflictOn409:
+// true`, which also returns the `'conflict'` outcome); `vi.mocked` only
+// picks up the narrower, non-conflict overload. The hook always passes
+// `conflictOn409: true`, so the mock needs the wider return type explicitly.
+// TODO(p2b-task2): simplify this cast once the overloads collapse into one
+// flat `SubmitOutcome` union that already includes `'conflict'`.
+const submitOrQueueMock = vi.mocked(submitOrQueue) as unknown as Mock<
+  (input: SubmitOrQueueInput) => Promise<SubmitOutcomeWithConflict<VehicleVoucherForm>>
+>;
 const listQueuedMock = vi.mocked(listQueued);
 const getItemMock = vi.mocked(idbStorage.getItem);
 const setItemMock = vi.mocked(idbStorage.setItem);
@@ -129,6 +137,7 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
       method: 'PATCH',
       body: { formData: { mileage: '1000' } },
       kind: 'voucher-draft',
+      conflictOn409: true,
     });
     expect(result.current.savedFlash).toBe(true);
     expect(result.current.savedOffline).toBe(false);
@@ -191,8 +200,21 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     expect(result.current.savedOffline).toBe(false);
   });
 
-  it('sets saveError on a 409 (no longer DRAFT) and stops further autosaves', async () => {
-    submitOrQueueMock.mockRejectedValueOnce(new MobileApiError('Voucher already signed', 409));
+  it('passes conflictOn409 so a live 409 resolves as a conflict instead of throwing', async () => {
+    const { result } = renderVoucherDraft(makeForm(), '7');
+
+    act(() => {
+      result.current.handleChange('mileage', '1000');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+
+    expect(submitOrQueueMock).toHaveBeenCalledWith(expect.objectContaining({ conflictOn409: true }));
+  });
+
+  it('sets saveError on a conflict (no longer DRAFT) and stops further autosaves', async () => {
+    submitOrQueueMock.mockResolvedValueOnce({ status: 'conflict' });
     const { result } = renderVoucherDraft(makeForm(), '7');
 
     act(() => {
@@ -202,7 +224,7 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
       await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
     });
 
-    expect(result.current.saveError).toBe('Voucher already signed');
+    expect(result.current.saveError).toBe('This voucher changed elsewhere and is no longer editable.');
     expect(submitOrQueueMock).toHaveBeenCalledTimes(1);
 
     // Further edits still update the visible form but must not trigger another save.
@@ -216,8 +238,8 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     expect(result.current.formData).toEqual({ mileage: '4000' });
   });
 
-  it('locks the editor, clears the local mirror, and invalidates the voucher query on a live 409 (C2a)', async () => {
-    submitOrQueueMock.mockRejectedValueOnce(new MobileApiError('Voucher already signed', 409));
+  it('locks the editor, clears the local mirror, and invalidates the voucher query on a live conflict (C2a)', async () => {
+    submitOrQueueMock.mockResolvedValueOnce({ status: 'conflict' });
     const { result, invalidateSpy } = renderVoucherDraft(makeForm(), '7');
 
     act(() => {
@@ -233,8 +255,51 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['mobile-voucher-form', '7'] });
   });
 
+  it('does not PATCH a debounce scheduled before a lock, once locked (lockedRef guards a stale closure)', async () => {
+    let resolveFirstSubmit!: (value: { status: 'conflict' }) => void;
+    submitOrQueueMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirstSubmit = resolve;
+        }),
+    );
+
+    const { result } = renderVoucherDraft(makeForm(), '7');
+
+    act(() => {
+      result.current.handleChange('mileage', 'a');
+    });
+    await act(async () => {
+      // Fires the first debounce; save() is now in flight, awaiting submitOrQueue.
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+    expect(submitOrQueueMock).toHaveBeenCalledTimes(1);
+
+    // "b" schedules a second debounce while the first save is still in
+    // flight and `locked` is still false — this timer's closure is the one
+    // that would go stale once the lock lands.
+    act(() => {
+      result.current.handleChange('mileage', 'b');
+    });
+
+    // The first save now resolves as a conflict, locking the editor.
+    await act(async () => {
+      resolveFirstSubmit({ status: 'conflict' });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.locked).toBe(true);
+
+    // The second (stale) debounce now fires.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+
+    // Only the first save ever reached submitOrQueue — lockedRef stopped the second.
+    expect(submitOrQueueMock).toHaveBeenCalledTimes(1);
+  });
+
   it('resyncs formData and clears the lock once the invalidated query refetches with a new status/updatedAt', async () => {
-    submitOrQueueMock.mockRejectedValueOnce(new MobileApiError('Voucher already signed', 409));
+    submitOrQueueMock.mockResolvedValueOnce({ status: 'conflict' });
     const queryClient = new QueryClient();
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -264,6 +329,67 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     expect(result.current.locked).toBe(false);
     expect(result.current.isDraft).toBe(false);
     expect(result.current.formData).toEqual({ mileage: 'final-server-value' });
+  });
+
+  it('writes a sent outcome straight into the React Query cache so seedKey tracks local saves', async () => {
+    const queryClient = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const sentForm = makeForm({ formData: { mileage: '1000' }, updatedAt: '2026-04-01T00:00:00.000Z' });
+    submitOrQueueMock.mockResolvedValueOnce({ status: 'sent', data: sentForm });
+
+    const { result } = renderHook(() => useVoucherDraft(makeForm(), '7'), { wrapper });
+
+    act(() => {
+      result.current.handleChange('mileage', '1000');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+
+    expect(queryClient.getQueryData(['mobile-voucher-form', '7'])).toEqual(sentForm);
+  });
+
+  it('does not revert an in-progress edit when a same-voucher refetch lands mid-typing (window-focus revalidation)', async () => {
+    const queryClient = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result, rerender } = renderHook(
+      ({ form, voucherId }: { form: VehicleVoucherForm; voucherId: string }) => useVoucherDraft(form, voucherId),
+      { wrapper, initialProps: { form: makeForm(), voucherId: '7' } },
+    );
+
+    // First edit: "a" saves successfully.
+    act(() => {
+      result.current.handleChange('mileage', 'a');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+    expect(result.current.savedFlash).toBe(true);
+
+    // Second edit: "ab" is still mid-debounce when the refetch lands.
+    act(() => {
+      result.current.handleChange('mileage', 'ab');
+    });
+
+    // A background refetch (window focus, or the page's explicit refetch())
+    // returns the FIRST save's snapshot — same id, a real updatedAt bump —
+    // but it does not know about "ab" yet.
+    const refetched = makeForm({ formData: { mileage: 'a' }, updatedAt: '2026-03-01T00:00:00.000Z' });
+    rerender({ form: refetched, voucherId: '7' });
+
+    expect(result.current.formData).toEqual({ mileage: 'ab' });
+
+    // The still-pending debounce for "ab" fires normally afterward.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+    expect(submitOrQueueMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ body: { formData: { mileage: 'ab' } } }),
+    );
   });
 
   it('prefers a newer local draft still queued for sync over the server copy on seed', async () => {

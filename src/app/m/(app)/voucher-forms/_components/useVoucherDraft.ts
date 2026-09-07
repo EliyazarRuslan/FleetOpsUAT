@@ -95,7 +95,9 @@ export interface VoucherDraftState {
  * under `voucher-draft:<id>` so the edits survive a reopen before the queued
  * PATCH has synced. The queue item id (`voucher:<id>:draft`) is stable, so
  * re-queuing an edit made moments later overwrites the prior one instead of
- * stacking (last write wins).
+ * stacking (last write wins). A `sent` outcome also writes the server's
+ * response straight into the React Query cache, so the cache's `updatedAt`
+ * tracks local saves instead of only catching up on the next full refetch.
  *
  * On seed, a local mirror is only adopted over the server copy when ALL of:
  *  - it is newer than the server's `updatedAt` (falling back to `createdAt`
@@ -106,10 +108,25 @@ export interface VoucherDraftState {
  *    check (two IndexedDB round-trips) was still in flight — `dirtyRef`
  *    guards against the async seed clobbering a live keystroke.
  *
- * A 409 on save means the voucher moved off DRAFT server-side (signed or
- * voided elsewhere): the stale local mirror is dropped, the voucher query is
- * invalidated so the read-only view picks up the real record, and the editor
- * locks — no further autosave is attempted this session.
+ * Reseeding itself (deciding whether to overwrite `formData` from the server
+ * copy at all) is guarded the same way at a coarser grain: a refetch of the
+ * SAME voucher that is still DRAFT, landing while an edit is dirty/pending/
+ * in flight (`hasPendingEdit`), does NOT reset `formData` — only a voucher
+ * swap or the status leaving DRAFT forces a resync. Without this,
+ * `staleTime`-driven window-focus revalidation (see `QueryProvider`) or the
+ * page's explicit `refetch()` calls (after a signature/generate) could land
+ * mid-edit and revert the screen to an older snapshot while a newer PATCH is
+ * still in flight.
+ *
+ * The save opts into `submitOrQueue`'s `conflictOn409` — a live 409 resolves
+ * `{ status: 'conflict' }` instead of throwing, meaning the voucher moved
+ * off DRAFT server-side (signed or voided elsewhere): the stale local mirror
+ * is dropped, the voucher query is invalidated so the read-only view picks
+ * up the real record, and the editor locks — no further autosave is
+ * attempted this session (including one already scheduled from before the
+ * lock — see `lockedRef`). A QUEUED item that later replays into a 409 gets
+ * the same `conflictOn409` treatment inside `flushQueue`/the worker (set
+ * aside `failed`, not silently dropped) — see `queue.ts`.
  */
 export function useVoucherDraft(
   form: VehicleVoucherForm | undefined,
@@ -122,6 +139,15 @@ export function useVoucherDraft(
   // id with a changed status/updatedAt (e.g. after a 409 invalidation) reseeds
   // too, not just a route swap to a different voucher.
   const [seededFor, setSeededFor] = useState<string | null>(null);
+  // Tracked separately from `seededFor` so a same-voucher refetch can be told
+  // apart from an actual voucher swap — only the latter (or the status
+  // leaving DRAFT) forces a `formData` reset while an edit is in progress.
+  const [seededVoucherId, setSeededVoucherId] = useState<number | null>(null);
+  // True from the first edit of the current voucher until a `sent` outcome
+  // confirms it landed. Deliberately state (safe to read during render),
+  // unlike `dirtyRef`/`pendingRef` below which exist for async closures that
+  // need a live value a stale render snapshot could not give them.
+  const [hasPendingEdit, setHasPendingEdit] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
   const [savedOffline, setSavedOffline] = useState(false);
@@ -133,23 +159,43 @@ export function useVoucherDraft(
   // component unmounts (or the voucher changes) before the timer fires.
   const pendingRef = useRef<VoucherFormData | null>(null);
   // Set on the first edit made against the currently seeded voucher; reset
-  // whenever a new voucher is (re-)seeded. See the seed effect below.
+  // whenever the seed effect below actually re-evaluates (i.e. a genuine
+  // resync happens — see the early return in that effect).
   const dirtyRef = useRef(false);
+  // Mirrors `locked` for `save()` to read without a stale-closure risk: a
+  // debounce timer scheduled before a lock closes over that render's `save`
+  // (and therefore that render's `locked` const, frozen at `false` forever),
+  // so `save()` cannot rely on the reactive `locked` value directly.
+  const lockedRef = useRef(false);
+  useEffect(() => {
+    lockedRef.current = locked;
+  }, [locked]);
 
   // Seed local edits from the server copy on first load (render-phase sync —
   // no effect round-trip, so the first paint already shows the prefilled job
   // details). The effect below may still replace this with a newer local
   // mirror once it resolves, unless the runner has typed in the meantime.
   const currentSeedKey = form ? seedKey(form) : null;
+  const sameVoucher = form ? seededVoucherId === form.id : false;
+  const mustResync = form ? !sameVoucher || form.status !== 'DRAFT' : false;
   if (form && currentSeedKey !== null && seededFor !== currentSeedKey) {
     setSeededFor(currentSeedKey);
-    setFormData(form.formData ?? {});
-    setSavedOffline(false);
-    setLocked(false);
+    setSeededVoucherId(form.id);
+    if (mustResync || !hasPendingEdit) {
+      setFormData(form.formData ?? {});
+      setSavedOffline(false);
+      setLocked(false);
+      setHasPendingEdit(false);
+    }
   }
 
   useEffect(() => {
     if (!form) return;
+    // A same-voucher refetch that intentionally skipped the formData reset
+    // above has nothing for this check to do — the current (unsaved,
+    // authoritative) formData must not be second-guessed by a local-mirror
+    // lookup either.
+    if (!mustResync && hasPendingEdit) return;
     // Reset here (an effect), not in the render-phase seed above — refs
     // must not be written during render. No user interaction can land
     // between that render committing and this effect running, so the
@@ -212,6 +258,10 @@ export function useVoucherDraft(
   const isDraft = form?.status === 'DRAFT' && !locked;
 
   async function save(next: VoucherFormData) {
+    // A debounce timer scheduled before a lock (see `lockedRef` above) can
+    // still fire after it — never let it PATCH a voucher we already know
+    // left DRAFT.
+    if (lockedRef.current) return;
     // The debounce fired — this edit is now on the normal (state-updating)
     // path, so the unmount flush must not also send it.
     saveTimer.current = null;
@@ -226,27 +276,33 @@ export function useVoucherDraft(
         method: 'PATCH',
         body: { formData: next },
         kind: 'voucher-draft',
+        // A live 409 resolves { status: 'conflict' } instead of throwing —
+        // see the JSDoc above and queue.ts's QueuedItem.conflictOn409 doc.
+        conflictOn409: true,
       });
       if (outcome.status === 'sent') {
         await idbStorage.removeItem(voucherMirrorKey(voucherId));
+        // Keep the cache's `updatedAt` in step with what we just saved, so
+        // `seedKey` doesn't drift stale and force a spurious reseed on the
+        // next render (e.g. from a background window-focus revalidation).
+        queryClient.setQueryData(voucherQueryKey(voucherId), outcome.data);
+        setHasPendingEdit(false);
         setSavedFlash(true);
+      } else if (outcome.status === 'conflict') {
+        // The voucher left DRAFT elsewhere (signed/voided) — the local
+        // mirror is stale, the editor locks, and the cached record is
+        // invalidated so the read-only view reflects what actually happened.
+        setSaveError('This voucher changed elsewhere and is no longer editable.');
+        setLocked(true);
+        await idbStorage.removeItem(voucherMirrorKey(voucherId));
+        void queryClient.invalidateQueries({ queryKey: voucherQueryKey(voucherId) });
       } else {
         setSavedOffline(true);
       }
     } catch (err) {
-      if (err instanceof MobileApiError) {
-        setSaveError(err.message);
-        if (err.status === 409) {
-          // The voucher left DRAFT elsewhere (signed/voided) — the local
-          // mirror is stale, the editor locks, and the cached record is
-          // invalidated so the read-only view reflects what actually happened.
-          setLocked(true);
-          await idbStorage.removeItem(voucherMirrorKey(voucherId));
-          void queryClient.invalidateQueries({ queryKey: voucherQueryKey(voucherId) });
-        }
-      } else {
-        setSaveError('Could not save your changes.');
-      }
+      // `conflictOn409` means a live 409 never reaches here (see above) — any
+      // other 4xx/5xx, or an unexpected non-API error, still surfaces plainly.
+      setSaveError(err instanceof MobileApiError ? err.message : 'Could not save your changes.');
     } finally {
       setSaving(false);
     }
@@ -256,6 +312,7 @@ export function useVoucherDraft(
     dirtyRef.current = true;
     const next = { ...formData, [key]: value };
     setFormData(next);
+    setHasPendingEdit(true);
     // Any edit invalidates the last save's status, whether it landed live or offline.
     setSavedFlash(false);
     setSavedOffline(false);
