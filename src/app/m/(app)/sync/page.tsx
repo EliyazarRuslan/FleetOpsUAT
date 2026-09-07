@@ -22,18 +22,9 @@ import QueuedItemRow from './_components/QueuedItemRow';
 export default function SyncPage() {
   const router = useRouter();
   const { logout } = useMobileAuth();
-  const queue = useOfflineQueue();
-  const { online, items, pending, failed, flush, retryItem, discardItem } = queue;
+  const { online, items, pending, failed, retryAll, retryItem, discardItem } = useOfflineQueue();
   const [retryAllBusy, setRetryAllBusy] = useState(false);
   const sessionExpired = items.some((i) => i.lastStatus === 401 || i.lastStatus === 403);
-
-  // `retryAll` is landing on the hook separately (owned elsewhere) — use it
-  // once present, falling back to `flush()` in the meantime.
-  const retryAll =
-    'retryAll' in queue &&
-    typeof (queue as unknown as { retryAll?: unknown }).retryAll === 'function'
-      ? (queue as unknown as { retryAll: () => Promise<{ sent: number; failed: number }> }).retryAll
-      : flush;
 
   const handleRetryAll = async () => {
     setRetryAllBusy(true);
