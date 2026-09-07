@@ -7,7 +7,13 @@ import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
 import SectionHeader from '@/components/mobile/SectionHeader';
-import { uploadOrQueuePhotosDetailed, type PickedPhoto, type RejectedPhoto } from '@/lib/mobile/photoUpload';
+import {
+  rejectedPhotoMessage,
+  uploadOrQueuePhotosDetailed,
+  type PickedPhoto,
+  type RejectedPhoto,
+} from '@/lib/mobile/photoUpload';
+import { setFlash } from '@/lib/mobile/flash';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
@@ -138,6 +144,7 @@ export default function NewClaimPage() {
         console.warn(
           `[customer claim] ${rejectedPhotos.length} photo(s) refused — parked under Sync (needs attention)`,
         );
+        setFlash(rejectedPhotoMessage(rejectedPhotos), 'warning');
       }
 
       if (outcome.status === 'queued') {

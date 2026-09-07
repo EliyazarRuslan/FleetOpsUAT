@@ -6,6 +6,7 @@ import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { requestPersistentStorage } from '@/lib/offline/persistentStorage';
 import BottomNav from '@/components/mobile/BottomNav';
 import OfflineBanner from '@/components/mobile/OfflineBanner';
+import FlashToast from '@/components/mobile/FlashToast';
 import ServiceWorkerRegister from '@/components/mobile/ServiceWorkerRegister';
 import ChunkErrorRecovery from '@/components/ChunkErrorRecovery';
 import Spinner from '@/components/ui/spinner';
@@ -48,6 +49,7 @@ export default function MobileAppLayout({
       <ChunkErrorRecovery />
       <ServiceWorkerRegister />
       <OfflineBanner />
+      <FlashToast />
       <div className="flex flex-1 flex-col overflow-y-auto">{children}</div>
       <BottomNav />
     </>

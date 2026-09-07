@@ -7,6 +7,7 @@ import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import Spinner from '@/components/ui/spinner';
 import { rejectedPhotoMessage, type PickedPhoto, type RejectedPhoto } from '@/lib/mobile/photoUpload';
+import { setFlash } from '@/lib/mobile/flash';
 import { uploadDetailingPhotos, uploadDetailingPhotosDetailed } from './_lib/uploadDetailingPhotos';
 import { hydrateDraft, splitJobTypes } from './_lib/draftHydration';
 import { loadDetailingCard } from './_lib/loadDetailingCard';
@@ -1071,6 +1072,7 @@ export default function DetailingFormPage() {
         console.warn(
           `[detailing report] ${rejectedPhotos.length} photo(s) refused — parked under Sync (needs attention)`,
         );
+        setFlash(rejectedPhotoMessage(rejectedPhotos), 'warning');
       }
 
       // Send now, or queue when offline / the link is dead (clientReportId

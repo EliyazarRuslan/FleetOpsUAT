@@ -3,11 +3,13 @@
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  rejectedPhotoMessage,
   uploadBreakdownPhotosDetailed,
   uploadOrQueuePhotosDetailed,
   type PickedPhoto,
 } from '@/lib/mobile/photoUpload';
 import { MobileApiError, getMobileToken } from '@/lib/mobile/client';
+import { setFlash } from '@/lib/mobile/flash';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { clearStableClientId } from '@/lib/offline/clientId';
 import { todaySg, fmtSgTime } from '@/lib/sgTime';
@@ -18,6 +20,8 @@ export interface ReportResponse {
   assignmentId: string;
   status: string;
   createdAt: string;
+  /** Set when a photo for this report was durably parked under Sync — read once by `onSuccess` to flash the destination screen, then discarded. */
+  rejectedPhotoFlash?: string;
 }
 
 /**
@@ -97,6 +101,7 @@ export function useBreakdownReport({
         // No server report id exists yet, so photos go up tagged with the
         // shared clientReportId: the photo endpoint stores them unattached and
         // the report-create reconcile links them once the queued POST lands.
+        let rejectedFlash: string | undefined;
         if (photos.length > 0) {
           const result = await uploadOrQueuePhotosDetailed(photos, token ?? '', {
             clientReportId,
@@ -106,6 +111,7 @@ export function useBreakdownReport({
             console.warn(
               `[breakdown report] ${result.rejected.length} photo(s) refused — parked under Sync (needs attention)`,
             );
+            rejectedFlash = rejectedPhotoMessage(result.rejected);
           }
         }
         // Synthetic success so onSuccess navigates away.
@@ -114,6 +120,7 @@ export function useBreakdownReport({
           assignmentId,
           status: 'QUEUED_OFFLINE',
           createdAt: new Date().toISOString(),
+          rejectedPhotoFlash: rejectedFlash,
         } satisfies ReportResponse;
       }
 
@@ -135,6 +142,7 @@ export function useBreakdownReport({
           console.warn(
             `[breakdown report] ${result.rejected.length} photo(s) refused — parked under Sync (needs attention)`,
           );
+          return { ...report, rejectedPhotoFlash: rejectedPhotoMessage(result.rejected) };
         }
       }
       return report;
@@ -148,6 +156,7 @@ export function useBreakdownReport({
       // assignment out of the active list and into the completed tab — drop
       // both ['mobile-assignments'] and ['mobile-assignments', 'completed'].
       void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] });
+      if (data.rejectedPhotoFlash) setFlash(data.rejectedPhotoFlash, 'warning');
       router.replace('/m/assignments');
     },
     onError: (err) => {
