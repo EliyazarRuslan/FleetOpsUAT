@@ -24,7 +24,7 @@
  * Bump when precached markup must be force-refreshed on installed clients —
  * a redeploy that leaves sw.js byte-identical does NOT re-run `install`.
  */
-const SHELL_CACHE = 'fleetops-shell-v4';
+const SHELL_CACHE = 'fleetops-shell-v5';
 const STATIC_CACHE = 'fleetops-static-v2';
 const KNOWN_CACHES = [SHELL_CACHE, STATIC_CACHE];
 
@@ -41,6 +41,7 @@ const PRECACHE_ROUTES = [
   '/m/claims',
   '/m/rentals',
   '/m/vouchers',
+  '/m/sync',
 ];
 const OFFLINE_FALLBACK = '/m/assignments';
 

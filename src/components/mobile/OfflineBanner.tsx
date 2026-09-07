@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 import { cn } from '@/lib/utils';
 
@@ -25,7 +26,7 @@ const BANNER_ACTION_CLS =
   'inline-flex min-h-[44px] items-center rounded-full px-2.5 text-2xs font-semibold disabled:opacity-40';
 
 export default function OfflineBanner() {
-  const { online, pending, flush, clear } = useOfflineQueue();
+  const { online, pending, failed, flush, clear } = useOfflineQueue();
   const [showSynced, setShowSynced] = useState(false);
   const [busy, setBusy] = useState(false);
   const prevPending = useRef(0);
@@ -58,9 +59,12 @@ export default function OfflineBanner() {
   }
 
   if (offlineOrQueued) {
+    const attentionSuffix = failed > 0 ? ` · ${failed} need attention` : '';
     const label = !online
-      ? `Offline — ${pending} queued, will sync when back online`
-      : `Syncing ${pending} queued ${pending === 1 ? 'item' : 'items'}…`;
+      ? `Offline — ${pending} queued, will sync when back online${attentionSuffix}`
+      : failed > 0
+        ? `${pending} queued${attentionSuffix}`
+        : `Syncing ${pending} queued ${pending === 1 ? 'item' : 'items'}…`;
 
     return (
       <div
@@ -74,7 +78,13 @@ export default function OfflineBanner() {
           className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
           style={{ background: 'var(--color-warning)' }}
         />
-        <span>{label}</span>
+        {pending > 0 ? (
+          <Link href="/m/sync" className="underline-offset-2 hover:underline">
+            {label}
+          </Link>
+        ) : (
+          <span>{label}</span>
+        )}
         {pending > 0 && (
           <span className="ml-1 flex items-center gap-1">
             <button
