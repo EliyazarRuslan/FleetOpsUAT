@@ -39,6 +39,16 @@ async function cachedFetch<T>(
     return qc.getQueryData<T>(key);
   }
   try {
+    // retry: 0 is deliberate, not a shortcut to "fix" later. This is an
+    // imperative peek used by a form's prefill, not a rendered `useQuery` —
+    // the client default (`createMobileQueryClient`'s retry: 1) is fine
+    // there, but a BARE `new QueryClient()` (used by several tests here,
+    // deliberately, to avoid a persistence dependency) falls back to
+    // react-query's own default of 3 retries with real exponential backoff,
+    // which would make every rejected-fetch test in this file slow/flaky
+    // for no correctness benefit — a failed peek already falls back to
+    // `getQueryData` below, and the list screens retry the SAME key with
+    // their own policy the next time they render it.
     return await qc.fetchQuery({ queryKey: key, queryFn: ({ signal }) => fn(signal), staleTime: STALE_MS, retry: 0 });
   } catch (err) {
     if (err instanceof MobileApiError && err.status === 401) throw err;

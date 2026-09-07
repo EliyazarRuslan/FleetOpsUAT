@@ -43,3 +43,18 @@ export async function prefetchActiveJobDetails(qc: QueryClient, cards: Assignmen
   const ids = cards.flatMap((c) => (c.type === 'DETAILING' && c.timeSlot === 'BREAKDOWN' ? [c.id] : []));
   await Promise.all(ids.map((id) => prefetchJobDetail(qc, id)));
 }
+
+/**
+ * Warm the persisted cache with the detailing job behind each REPLICATED
+ * recovery-pool item, so the Recoveries Form (`/m/recoveries/job/:sourceJobId`)
+ * opens offline. Legacy cases (no `sourceJobId`) open the case detail hub
+ * instead and are not covered here. Deduped — the pool can list the same
+ * source job more than once. Best-effort: never throws.
+ */
+export async function prefetchRecoveryPoolJobDetails(
+  qc: QueryClient,
+  items: { sourceJobId?: string | null }[],
+): Promise<void> {
+  const ids = Array.from(new Set(items.flatMap((r) => (r.sourceJobId ? [r.sourceJobId] : []))));
+  await Promise.all(ids.map((id) => prefetchJobDetail(qc, id)));
+}
