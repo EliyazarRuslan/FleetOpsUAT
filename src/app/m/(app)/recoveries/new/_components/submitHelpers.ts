@@ -5,6 +5,39 @@ import type { ReplacementDecision, ScopePair } from './types';
  *  offline pre-check and the online rejection read identically. */
 export const VEHICLE_NOT_FOUND_MESSAGE = 'Vehicle not found in fleet master';
 
+/** Shown offline when the fleet-plate cache has never been populated — every
+ *  plate would otherwise look "not found", which blames the plate for a
+ *  check that never actually ran. */
+export const FLEET_LIST_NOT_DOWNLOADED_MESSAGE =
+  'Fleet list not downloaded yet — open this screen once while online';
+
+export interface OfflinePlateCheck {
+  online: boolean;
+  vehicleNumber: string;
+  /** True once the fleet-plate cache has ever been populated (`plates.length > 0`). */
+  hasCachedPlates: boolean;
+  /** True when the plate is present in the cache. Ignored when `hasCachedPlates` is false. */
+  plateKnown: boolean;
+}
+
+/**
+ * Client-side plate check while offline — there's no server to validate
+ * against, so two distinct cases need two distinct messages:
+ *  - the fleet cache was never downloaded (fresh install, first offline use)
+ *    → tell the runner to go online once, rather than accusing a plate that
+ *    was never actually checked against anything;
+ *  - the cache HAS data but doesn't recognise this plate → the same message
+ *    the server would give online ({@link VEHICLE_NOT_FOUND_MESSAGE}).
+ *
+ * Returns `''` when nothing blocks submission (online, no plate entered
+ * yet, or the plate is on the cached list).
+ */
+export function offlinePlateError(check: OfflinePlateCheck): string {
+  if (check.online || !check.vehicleNumber.trim()) return '';
+  if (!check.hasCachedPlates) return FLEET_LIST_NOT_DOWNLOADED_MESSAGE;
+  return check.plateKnown ? '' : VEHICLE_NOT_FOUND_MESSAGE;
+}
+
 /** Visit pairs with blank rows dropped, plus the joined scope string. */
 export function cleanScopePairs(pairs: ScopePair[]): { cleanPairs: ScopePair[]; joinedScope: string } {
   const cleanPairs = pairs.flatMap((p) => {

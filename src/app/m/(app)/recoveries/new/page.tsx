@@ -37,9 +37,9 @@ import { deriveTripAllowance } from '@/app/m/(app)/assignments/detailing/[id]/_c
 import {
   canSubmitRecovery,
   cleanScopePairs,
+  offlinePlateError,
   replacementToYesNo,
   splitRecoveryError,
-  VEHICLE_NOT_FOUND_MESSAGE,
 } from './_components/submitHelpers';
 import {
   EMPTY_FORM,
@@ -327,17 +327,23 @@ export default function NewRecoveryPage() {
   const workshops = useWorkshopList();
 
   // Cached fleet-plate snapshot — backs offline autofill and plate validation.
-  const { lookup: lookupFleetPlate } = useFleetPlates();
+  const { plates: fleetPlates, lookup: lookupFleetPlate } = useFleetPlates();
 
   // Fleet autofill — plate → model / company / PIC holder / OBU / fuel.
   useFleetAutofill(form, setForm, online, lookupFleetPlate);
 
   const { assignee, assigneeOptions } = useAssigneeOptions(roster, user?.email, assigneePick);
 
-  // Offline and the typed plate isn't on the cached fleet list — nothing to
-  // validate it against, so the client blocks rather than queueing a job for
-  // a plate that might not exist.
-  const plateBlocked = !online && Boolean(form.vehicleNumber.trim()) && !lookupFleetPlate(form.vehicleNumber);
+  // Offline plate check — distinguishes "the fleet cache was never
+  // downloaded" (nothing was actually checked) from "the cache has data and
+  // doesn't recognise this plate" (the same rejection the server would give).
+  const offlinePlateMessage = offlinePlateError({
+    online,
+    vehicleNumber: form.vehicleNumber,
+    hasCachedPlates: fleetPlates.length > 0,
+    plateKnown: Boolean(lookupFleetPlate(form.vehicleNumber)),
+  });
+  const plateBlocked = Boolean(offlinePlateMessage);
 
   // ── Submit ──────────────────────────────────────────────────────────────
 
@@ -417,7 +423,7 @@ export default function NewRecoveryPage() {
   // unknown-plate block takes priority — it's the reason submit is disabled
   // right now, whereas a server error is stale the moment the plate changes.
   const { vehicleError: serverVehicleError, submitError } = splitRecoveryError(error);
-  const vehicleError = plateBlocked ? VEHICLE_NOT_FOUND_MESSAGE : serverVehicleError;
+  const vehicleError = offlinePlateMessage || serverVehicleError;
 
   const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
 

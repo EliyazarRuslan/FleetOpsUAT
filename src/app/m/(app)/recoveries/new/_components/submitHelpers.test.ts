@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MobileApiError } from '@/lib/mobile/client';
 import {
+  FLEET_LIST_NOT_DOWNLOADED_MESSAGE,
   VEHICLE_NOT_FOUND_MESSAGE,
   canSubmitRecovery,
   cleanScopePairs,
+  offlinePlateError,
   replacementToYesNo,
   splitRecoveryError,
+  type OfflinePlateCheck,
   type SubmitGate,
 } from './submitHelpers';
 
@@ -58,6 +61,37 @@ describe('canSubmitRecovery', () => {
   it('blocks on incomplete overtime or while a submit is already pending', () => {
     expect(canSubmitRecovery({ ...baseGate, otIncomplete: true })).toBe(false);
     expect(canSubmitRecovery({ ...baseGate, isPending: true })).toBe(false);
+  });
+});
+
+describe('offlinePlateError', () => {
+  const baseCheck: OfflinePlateCheck = {
+    online: false,
+    vehicleNumber: 'SKA1234A',
+    hasCachedPlates: true,
+    plateKnown: true,
+  };
+
+  it('tells the runner to go online once when the fleet cache was never downloaded', () => {
+    expect(offlinePlateError({ ...baseCheck, hasCachedPlates: false, plateKnown: false })).toBe(
+      FLEET_LIST_NOT_DOWNLOADED_MESSAGE,
+    );
+  });
+
+  it('gives the same "not found" message the server would, once the cache has data', () => {
+    expect(offlinePlateError({ ...baseCheck, plateKnown: false })).toBe(VEHICLE_NOT_FOUND_MESSAGE);
+  });
+
+  it('allows a plate the cache recognises', () => {
+    expect(offlinePlateError(baseCheck)).toBe('');
+  });
+
+  it('never blocks while online, even with an empty cache and an unknown plate', () => {
+    expect(offlinePlateError({ ...baseCheck, online: true, hasCachedPlates: false, plateKnown: false })).toBe('');
+  });
+
+  it('has nothing to say before a plate is typed', () => {
+    expect(offlinePlateError({ ...baseCheck, vehicleNumber: '  ', hasCachedPlates: false })).toBe('');
   });
 });
 
