@@ -8,15 +8,19 @@ vi.mock('./queue', () => ({
   removeQueued: vi.fn().mockResolvedValue(undefined),
   markInFlight: vi.fn(),
   clearInFlight: vi.fn(),
+  claimQueued: vi.fn().mockResolvedValue(null),
+  releaseClaim: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { enqueue, removeQueued, markInFlight, clearInFlight } from './queue';
+import { enqueue, removeQueued, markInFlight, clearInFlight, claimQueued, releaseClaim } from './queue';
 import { submitOrQueue } from './submitOrQueue';
 
 const enqueueMock = vi.mocked(enqueue);
 const removeQueuedMock = vi.mocked(removeQueued);
 const markInFlightMock = vi.mocked(markInFlight);
 const clearInFlightMock = vi.mocked(clearInFlight);
+const claimQueuedMock = vi.mocked(claimQueued);
+const releaseClaimMock = vi.mocked(releaseClaim);
 
 function setOnline(value: boolean) {
   Object.defineProperty(navigator, 'onLine', { value, configurable: true });
@@ -35,6 +39,10 @@ beforeEach(() => {
   removeQueuedMock.mockResolvedValue(undefined);
   markInFlightMock.mockClear();
   clearInFlightMock.mockClear();
+  claimQueuedMock.mockClear();
+  claimQueuedMock.mockResolvedValue(null);
+  releaseClaimMock.mockClear();
+  releaseClaimMock.mockResolvedValue(undefined);
   setOnline(true);
 });
 
@@ -162,5 +170,42 @@ describe('submitOrQueue', () => {
     await expect(submitOrQueue(input)).rejects.toMatchObject({ status: 409 });
     expect(markInFlightMock).toHaveBeenCalledWith('client-123');
     expect(clearInFlightMock).toHaveBeenCalledWith('client-123');
+  });
+
+  it('claims a queued twin before the live send, and releases the claim after, on success', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: { id: 'srv-1' } }), { status: 201 }),
+    );
+    await submitOrQueue(input);
+    expect(claimQueuedMock).toHaveBeenCalledWith('client-123');
+    expect(releaseClaimMock).toHaveBeenCalledWith('client-123');
+    expect(claimQueuedMock.mock.invocationCallOrder[0]).toBeLessThan(
+      releaseClaimMock.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('still releases the claim when the live send rejects', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: false, error: 'Already submitted' }), { status: 409 }),
+    );
+    await expect(submitOrQueue(input)).rejects.toMatchObject({ status: 409 });
+    expect(releaseClaimMock).toHaveBeenCalledWith('client-123');
+  });
+
+  it('does not claim anything when queueing straight away while offline', async () => {
+    setOnline(false);
+    await submitOrQueue(input);
+    expect(claimQueuedMock).not.toHaveBeenCalled();
+    expect(releaseClaimMock).not.toHaveBeenCalled();
+  });
+
+  it('tolerates claimQueued and releaseClaim failures without failing the submit', async () => {
+    claimQueuedMock.mockRejectedValueOnce(new Error('idb down'));
+    releaseClaimMock.mockRejectedValueOnce(new Error('idb down'));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: { id: 'srv-1' } }), { status: 201 }),
+    );
+    const outcome = await submitOrQueue<{ id: string }>(input);
+    expect(outcome).toEqual({ status: 'sent', data: { id: 'srv-1' } });
   });
 });

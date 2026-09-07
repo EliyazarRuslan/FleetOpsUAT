@@ -20,11 +20,21 @@
  * Re-queueing the same id overwrites the body and bumps `createdAt` (last
  * write wins, and the item moves to the tail of the flush order).
  *
+ * For the duration of the live send, this also claims (`claimQueued`) any
+ * queued twin with the same id — the same claim `flushQueue` and the
+ * worker's Background Sync replay take — so a reconnect racing this call
+ * cannot replay the stale queued body over the wire at the same time (see
+ * `queue.ts`'s module doc: most endpoints tolerate a double-send via
+ * dedupe/idempotency, but `/api/mobile/photos` does not go through this
+ * function, so this matters here for endpoints that DO carry a scope).
+ * `claimQueued` is a harmless no-op when nothing is queued for this id yet.
+ * Released again in a `finally`, whatever the outcome.
+ *
  * Photos are not sent through here; see `src/lib/mobile/photoUpload.ts`.
  */
 
 import { isOfflineError, mobileRequest } from '@/lib/mobile/client';
-import { enqueue, markInFlight, clearInFlight, removeQueued } from './queue';
+import { enqueue, markInFlight, clearInFlight, removeQueued, claimQueued, releaseClaim } from './queue';
 
 export interface SubmitOrQueueInput {
   /** Stable client-generated id. Becomes the queue item id; server dedupes on it. */
@@ -76,6 +86,13 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
   // `flushQueue` pass (e.g. triggered by an `online` event mid-submit) cannot
   // replay a stale queued twin while the newer body is still on the wire.
   markInFlight(id);
+  // Belt-and-braces against the WORKER's Background Sync replay, which
+  // `inFlight` (in-memory, page-only) cannot see at all: claim any queued
+  // twin for the duration of this live send too. No-op when nothing is
+  // queued yet; a claim failure (e.g. no IndexedDB) must not block the send.
+  await claimQueued(id).catch((err: unknown) => {
+    console.warn(`[submitOrQueue] failed to claim queued twin for ${kind} ${id}:`, err);
+  });
   try {
     const data = await mobileRequest<T>(url, { method, body, timeoutMs });
     // A prior attempt with this id may have timed out AFTER the server applied
@@ -96,5 +113,8 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
     throw err;
   } finally {
     clearInFlight(id);
+    await releaseClaim(id).catch((err: unknown) => {
+      console.warn(`[submitOrQueue] failed to release claim for ${kind} ${id}:`, err);
+    });
   }
 }

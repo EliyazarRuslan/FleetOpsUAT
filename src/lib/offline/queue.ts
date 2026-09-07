@@ -6,10 +6,19 @@
  * the connection returns. IndexedDB stores `File`/`Blob` natively via the
  * structured-clone algorithm, so photo bodies survive a page reload.
  *
- * The replay is idempotent-friendly: every item carries its own stable `id`
- * and the server endpoints dedupe on `clientReportId` where relevant, so a
- * double-flush (e.g. two tabs regaining connectivity) will not create
- * duplicate records.
+ * Three things can replay this queue: the page's own `flushQueue` (the 30 s
+ * auto-flush and the manual "Sync now" button — see `useOfflineQueue.ts`),
+ * and the service worker's Background Sync replay (`public/sw-replay.js`).
+ * MOST write endpoints dedupe on a stable client id (`clientReportId`,
+ * `clientClaimId`, …) or are idempotent upserts, so a double-send from two of
+ * these racing is harmless — EXCEPT `/api/mobile/photos`, which has NO
+ * server-side dedupe: two concurrent sends of the same queued photo would
+ * create two uploaded files and two rows. Every item therefore carries a
+ * persisted `claimedUntil` stamp (see {@link claimQueued}): whichever
+ * replayer claims an item first is the only one allowed to send it until the
+ * claim expires, so page and worker can never both have the same item in
+ * flight at once. A queued twin also gets claimed by `submitOrQueue` for the
+ * duration of a live send, for the same reason.
  *
  * This module intentionally has NO React dependency — see `useOfflineQueue.ts`
  * for the hook layer and the wiring used by forms.
@@ -24,7 +33,11 @@
  * client-id scope (see `clientId.ts`) — an app-level concept this generic
  * queue module otherwise knows nothing about, but the drain is the only
  * place that actually knows a write reached the server, so it's deliberately
- * done here rather than left to a caller who can't observe that moment.
+ * done here rather than left to a caller who can't observe that moment. The
+ * worker replayer does the equivalent for its own drains by appending the
+ * scope to a `fleetops_drained_scopes` list it cannot act on directly (no
+ * `clientId.ts` access from a worker) — see `src/lib/mobile/auth.tsx`'s
+ * mount-time sweep.
  */
 
 import { DEFAULT_WRITE_TIMEOUT_MS } from '@/lib/mobile/client';
@@ -90,6 +103,16 @@ export interface QueuedItem {
    * was filed, so the report's client id must stay live.
    */
   scope?: string;
+  /**
+   * Epoch millis until which some replayer (this page's `flushQueue`, a
+   * concurrent `submitOrQueue` live send, or the worker's Background Sync
+   * replay) has exclusive rights to send this item — see {@link claimQueued}.
+   * Always cleared again (via {@link updateQueued}'s `withoutClaim`-style
+   * write-back) once that replayer has recorded the outcome, so it should
+   * only ever be observed transiently, mid-attempt. Absent on a freshly
+   * enqueued item.
+   */
+  claimedUntil?: number;
 }
 
 /** Max replay attempts for a permanent client-error response before an item is set aside as `failed`. */
@@ -262,6 +285,7 @@ function openDb(): Promise<IDBDatabase> {
 
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error('Failed to open offline DB'));
+    request.onblocked = () => reject(new Error('IndexedDB open blocked by another connection'));
   });
 
   // If opening fails, allow a later retry rather than caching the rejection forever.
@@ -281,7 +305,17 @@ function promisifyRequest<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 /** Adds (or replaces, by id) an item at the tail of the queue. */
-export async function enqueue(item: QueuedItem): Promise<void> {
+export interface EnqueueOptions {
+  /**
+   * Ask the worker to replay the queue via Background Sync once this item
+   * lands (default `true`). Pass `false` for an item that can never be
+   * auto-replayed anyway — e.g. a photo enqueued PRE-FAILED
+   * (`queuePhotoRefused`) — so a doomed retry isn't scheduled for it.
+   */
+  requestSync?: boolean;
+}
+
+export async function enqueue(item: QueuedItem, opts: EnqueueOptions = {}): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
@@ -292,7 +326,103 @@ export async function enqueue(item: QueuedItem): Promise<void> {
   });
   // Ask the worker to replay the queue even if the tab closes before the
   // in-page 30 s auto-flush runs. Advisory (feature-detected, never throws).
-  void requestBackgroundSync();
+  if (opts.requestSync !== false) {
+    void requestBackgroundSync();
+  }
+}
+
+/** Returns a copy of `item` with the claim stamp removed — see {@link claimQueued}. */
+function withoutClaim(item: QueuedItem): QueuedItem {
+  const next = { ...item };
+  delete next.claimedUntil;
+  return next;
+}
+
+/**
+ * Attempts to claim `id` for the next `ttlMs` so exactly one replayer (this
+ * page's `flushQueue`, a concurrent `submitOrQueue` live send, or the
+ * worker's Background Sync) can send it at a time — see the module doc for
+ * why this matters (`/api/mobile/photos` has no server-side dedupe).
+ *
+ * One `readwrite` transaction: reads the current record, and — only if it is
+ * both present and not already claimed by someone else's still-live stamp —
+ * writes it back with a fresh `claimedUntil` and returns that stamped copy.
+ * Returns `null` when the item is missing, or when another claim has not yet
+ * expired.
+ */
+export async function claimQueued(
+  id: string,
+  ttlMs: number = DEFAULT_WRITE_TIMEOUT_MS,
+): Promise<QueuedItem | null> {
+  const db = await openDb();
+  return new Promise<QueuedItem | null>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    const getRequest = store.get(id);
+    let claimed: QueuedItem | null = null;
+    getRequest.onsuccess = () => {
+      const existing = getRequest.result as QueuedItem | undefined;
+      if (!existing) return; // resolves null on complete — nothing to claim.
+      const now = Date.now();
+      if (existing.claimedUntil != null && existing.claimedUntil > now) return; // held by someone else.
+      const stamped: QueuedItem = { ...existing, claimedUntil: now + ttlMs };
+      store.put(stamped);
+      claimed = stamped;
+    };
+    getRequest.onerror = () => reject(getRequest.error ?? new Error('Failed to read item to claim'));
+    tx.oncomplete = () => resolve(claimed);
+    tx.onerror = () => reject(tx.error ?? new Error('Claim transaction failed'));
+    tx.onabort = () => reject(tx.error ?? new Error('Claim transaction aborted'));
+  });
+}
+
+/** Releases a claim taken by {@link claimQueued} early (before its `ttlMs` elapses). No-op if the item is gone. */
+export async function releaseClaim(id: string): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    const getRequest = store.get(id);
+    getRequest.onsuccess = () => {
+      const existing = getRequest.result as QueuedItem | undefined;
+      if (!existing) return;
+      store.put(withoutClaim(existing));
+    };
+    getRequest.onerror = () => reject(getRequest.error ?? new Error('Failed to read item to release'));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Release transaction failed'));
+    tx.onabort = () => reject(tx.error ?? new Error('Release transaction aborted'));
+  });
+}
+
+/**
+ * Read-modify-write a single record in one transaction: `fn` receives the
+ * CURRENT stored record (not a stale snapshot) and returns the record to
+ * persist, or `null` to leave it untouched. A no-op — `fn` is never called —
+ * when the id has been deleted meanwhile (e.g. the runner discarded it, or a
+ * concurrent pass already removed it on success), so a slow bookkeeping
+ * write can never resurrect a record someone else just deleted.
+ */
+export async function updateQueued(
+  id: string,
+  fn: (current: QueuedItem) => QueuedItem | null,
+): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    const getRequest = store.get(id);
+    getRequest.onsuccess = () => {
+      const existing = getRequest.result as QueuedItem | undefined;
+      if (!existing) return; // deleted meanwhile — nothing to update.
+      const next = fn(existing);
+      if (next) store.put(next);
+    };
+    getRequest.onerror = () => reject(getRequest.error ?? new Error('Failed to read item to update'));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Update transaction failed'));
+    tx.onabort = () => reject(tx.error ?? new Error('Update transaction aborted'));
+  });
 }
 
 /** Returns all queued items in insertion (createdAt) order. */
@@ -409,6 +539,8 @@ export async function retryQueued(id: string): Promise<void> {
       delete rest.lastStatus;
       delete rest.lastError;
       delete rest.lastAttemptAt;
+      // A stale claim should never block an explicit user-initiated retry.
+      delete rest.claimedUntil;
       store.put(rest);
     };
     getRequest.onerror = () => reject(getRequest.error ?? new Error('Failed to read item to retry'));
@@ -582,85 +714,106 @@ export async function flushQueue(
     return { sent: 0, failed: 0 };
   }
 
-  for (const item of items) {
+  for (const snapshot of items) {
     // Items that already exhausted their retries are set aside, not replayed.
-    if (item.failed) continue;
+    if (snapshot.failed) continue;
     // A live `submitOrQueue` send for this id is in flight right now — skip
     // it this pass so we don't replay a stale body over a newer one.
-    if (inFlight.has(item.id)) continue;
+    if (inFlight.has(snapshot.id)) continue;
     // A transient failure is still inside its exponential backoff window.
-    if (shouldWaitBeforeRetry(item.id, Date.now())) continue;
+    if (shouldWaitBeforeRetry(snapshot.id, Date.now())) continue;
 
-    const init = buildRequestInit(item, getToken());
+    // Claim the item so a concurrent replayer (the worker's Background Sync,
+    // or a live `submitOrQueue` send racing a reconnect) cannot send it at
+    // the same time — see the module doc for why (`/api/mobile/photos` has
+    // no server-side dedupe). `claimed` is the freshest DB record, not the
+    // (possibly stale) snapshot above; every write below is derived from it.
+    const claimed = await claimQueued(snapshot.id).catch((err: unknown) => {
+      console.error('[offline queue] failed to claim item', snapshot.id, err);
+      return null;
+    });
+    if (!claimed) continue; // held by another replayer, or removed meanwhile.
+    if (claimed.failed) {
+      // Set aside by whoever held the claim just now — release and move on.
+      await releaseClaim(claimed.id).catch(() => undefined);
+      continue;
+    }
+
+    const init = buildRequestInit(claimed, getToken());
 
     let response: Response;
     try {
-      response = await fetch(item.url, init);
+      response = await fetch(claimed.url, init);
     } catch {
       // Network error: connection dropped. Resolves the moment the link
       // returns, so it must retry on the very next pass — forget any
       // backoff state (there shouldn't be any, but a permanent-rejection
       // item can't have any either way). Record the FIRST offline
       // observation so the sync screen can show it; a consecutive network
-      // failure (already `lastStatus === 0`) has nothing new to log, so
-      // skip the re-put. Stop flushing either way — keep remaining items.
-      resetBackoff(item.id);
-      if (item.lastStatus !== 0) {
-        await enqueue(withAttempt(item, 0, 'network')).catch((err: unknown) => {
-          console.error('[offline queue] failed to record attempt', item.id, err);
-        });
-      }
+      // failure (already `lastStatus === 0`) has nothing new to log, so the
+      // write-back below just releases the claim without changing anything
+      // else. Stop flushing either way — keep remaining items.
+      resetBackoff(claimed.id);
+      await updateQueued(claimed.id, (current) =>
+        current.lastStatus === 0 ? withoutClaim(current) : withoutClaim(withAttempt(current, 0, 'network')),
+      ).catch((err: unknown) => {
+        console.error('[offline queue] failed to record attempt', claimed.id, err);
+      });
       break;
     }
 
     if (response.ok || response.status === 409) {
       // 2xx, or server-side dedupe (409) — the record exists; safe to drop.
       try {
-        await removeQueued(item.id);
+        await removeQueued(claimed.id);
         sent += 1;
         // The write has now actually reached the server (this pass, not the
         // original live attempt) — release the stable client id so the next
         // visit to this scope mints a fresh one instead of dedupe-ing onto
         // this now-drained record. No-op for items with no scope (e.g. a
         // detailing draft save).
-        if (item.scope) clearStableClientId(item.scope);
+        if (claimed.scope) clearStableClientId(claimed.scope);
       } catch (err) {
         // One bad IndexedDB delete must not abort the whole pass — the item
         // just gets resent next time, which the server dedupes harmlessly.
-        console.error('[offline queue] failed to remove sent item', item.id, err);
+        console.error('[offline queue] failed to remove sent item', claimed.id, err);
       }
     } else if (isPermanentRejection(response.status)) {
       // Permanent client-side rejection: retry a bounded number of times,
       // then set aside so a stale token / invalid record isn't hammered forever.
-      const retries = (item.retries ?? 0) + 1;
+      const retries = (claimed.retries ?? 0) + 1;
       const detail = await response.text().catch(() => '');
-      const next = withAttempt(item, response.status, detail);
       const recordAttempt = (err: unknown) => {
-        console.error('[offline queue] failed to record attempt', item.id, err);
+        console.error('[offline queue] failed to record attempt', claimed.id, err);
       };
-      if (retries >= MAX_RETRIES) {
-        console.warn(
-          `[offline queue] item ${item.id} (${item.kind}) rejected (${response.status}) after ${retries} attempts; setting aside.`,
-          detail,
-        );
-        await enqueue({ ...next, retries, failed: true }).catch(recordAttempt);
-      } else {
-        await enqueue({ ...next, retries }).catch(recordAttempt);
-      }
+      await updateQueued(claimed.id, (current) => {
+        const next = withAttempt(current, response.status, detail);
+        if (retries >= MAX_RETRIES) {
+          console.warn(
+            `[offline queue] item ${claimed.id} (${claimed.kind}) rejected (${response.status}) after ${retries} attempts; setting aside.`,
+            detail,
+          );
+          return withoutClaim({ ...next, retries, failed: true });
+        }
+        return withoutClaim({ ...next, retries });
+      }).catch(recordAttempt);
       failed += 1;
     } else {
       // 5xx / 429 — transient server error, keep for the next pass
       // uncounted. Escalates the in-memory backoff on EVERY transient
       // outcome, independent of whether the record below gets re-put.
-      noteTransientFailure(item.id, Date.now());
+      noteTransientFailure(claimed.id, Date.now());
       // Byte-identical to the last recorded outcome (same status, same
-      // body) → nothing new to log, skip the re-put.
+      // body) → nothing new to log, the write-back just releases the claim.
       const detail = await response.text().catch(() => '');
-      if (item.lastStatus !== response.status || item.lastError !== detail.slice(0, 200)) {
-        await enqueue(withAttempt(item, response.status, detail)).catch((err: unknown) => {
-          console.error('[offline queue] failed to record attempt', item.id, err);
-        });
-      }
+      await updateQueued(claimed.id, (current) => {
+        if (current.lastStatus === response.status && current.lastError === detail.slice(0, 200)) {
+          return withoutClaim(current);
+        }
+        return withoutClaim(withAttempt(current, response.status, detail));
+      }).catch((err: unknown) => {
+        console.error('[offline queue] failed to record attempt', claimed.id, err);
+      });
       failed += 1;
     }
   }

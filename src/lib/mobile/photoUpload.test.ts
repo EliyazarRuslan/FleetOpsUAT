@@ -138,6 +138,9 @@ describe('uploadOrQueuePhotos', () => {
     expect(urls).toEqual([]);
     expect(enqueueMock).toHaveBeenCalledOnce();
     expect(enqueueMock.mock.calls[0][0]).toMatchObject({ failed: true, lastStatus: 413 });
+    // A pre-failed item is never auto-replayed (flushQueue skips `failed:
+    // true`) — no point asking the worker to wake up and try it.
+    expect(enqueueMock.mock.calls[0][1]).toEqual({ requestSync: false });
     expect(consoleErrorSpy).toHaveBeenCalledOnce();
   });
 

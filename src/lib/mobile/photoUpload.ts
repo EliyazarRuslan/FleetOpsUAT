@@ -328,20 +328,25 @@ async function queuePhotoRefused(
 ): Promise<boolean> {
   const now = Date.now();
   try {
-    await enqueue({
-      id: genId(),
-      url: '/api/mobile/photos',
-      method: 'POST',
-      kind: 'mobile-photo',
-      createdAt: now,
-      body: photoEnvelope(p, fields),
-      failed: true,
-      attempts: 1,
-      retries: 1,
-      lastStatus: status,
-      lastError: describeRefusal(status),
-      lastAttemptAt: now,
-    });
+    await enqueue(
+      {
+        id: genId(),
+        url: '/api/mobile/photos',
+        method: 'POST',
+        kind: 'mobile-photo',
+        createdAt: now,
+        body: photoEnvelope(p, fields),
+        failed: true,
+        attempts: 1,
+        retries: 1,
+        lastStatus: status,
+        lastError: describeRefusal(status),
+        lastAttemptAt: now,
+      },
+      // Pre-failed: `flushQueue` skips `failed: true` items entirely, so
+      // this item can never be auto-replayed — no point waking the worker.
+      { requestSync: false },
+    );
     return true;
   } catch (err) {
     console.error(`[photo upload] could not park refused photo ${p.file.name || 'photo'} — LOST`, err);
