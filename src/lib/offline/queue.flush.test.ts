@@ -70,6 +70,30 @@ describe('flushQueue', () => {
     expect(await listQueued()).toEqual([]);
   });
 
+  it('sets a conflictOn409 item aside as failed on a 409, instead of the usual dedupe-remove', async () => {
+    await enqueue(makeItem('a', { conflictOn409: true }));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(409, { success: false, error: 'dup' }));
+
+    const result = await flushQueue(getToken);
+
+    expect(result).toEqual({ sent: 0, failed: 1 });
+    const [item] = await listQueued();
+    expect(item.failed).toBe(true);
+    expect(item.lastStatus).toBe(409);
+    expect(item.lastError).toBe('Conflict — changed elsewhere');
+    expect(item.claimedUntil).toBeUndefined();
+  });
+
+  it('a plain 409 (no conflictOn409) keeps today\'s meaning: the item is removed', async () => {
+    await enqueue(makeItem('a'));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(409, { success: false, error: 'dup' }));
+
+    const result = await flushQueue(getToken);
+
+    expect(result).toEqual({ sent: 1, failed: 0 });
+    expect(await listQueued()).toEqual([]);
+  });
+
   it('keeps an item on a 401 with an incremented retries count, and sets it aside after MAX_RETRIES passes', async () => {
     await enqueue(makeItem('a'));
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(401, { success: false, error: 'expired' }));

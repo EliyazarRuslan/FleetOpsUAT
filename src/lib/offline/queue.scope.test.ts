@@ -85,4 +85,17 @@ describe('flushQueue clears the stable client id on drain', () => {
 
     expect(window.localStorage.getItem(stableClientIdKey('breakdown:J4'))).toBeTruthy();
   });
+
+  it('does not clear the client id on a conflictOn409 409 — the write did NOT reach the server as the caller intended', async () => {
+    getStableClientId('voucher:7:draft');
+    await enqueue(makeItem({ id: 'client-5', scope: 'voucher:7:draft', conflictOn409: true }));
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: false, error: 'Conflict' }), { status: 409 }),
+    );
+
+    await flushQueue(() => 'tok');
+
+    expect(window.localStorage.getItem(stableClientIdKey('voucher:7:draft'))).toBeTruthy();
+  });
 });

@@ -10,9 +10,21 @@
  *  - HTTP 2xx with `success: true`     → `{ status: 'sent', data }` (and any
  *                                         stale queued twin with this id is
  *                                         removed)
+ *  - a LIVE 409 with `conflictOn409`   → `{ status: 'conflict' }` instead of
+ *    set on the input                    throwing — the caller (e.g. the
+ *                                         voucher draft hook) reacts to this
+ *                                         directly (locks the editor) rather
+ *                                         than treating it as an ordinary
+ *                                         error. A QUEUED item that later
+ *                                         drains into a 409 gets the mirror
+ *                                         treatment in `flushQueue`/the
+ *                                         worker: set aside `failed`, scope
+ *                                         NOT cleared — see `queue.ts`'s
+ *                                         `QueuedItem.conflictOn409` doc.
  *  - any other HTTP status             → throws `MobileApiError` unchanged,
- *                                         so 409 "already submitted" locks and
- *                                         422 validation errors still surface.
+ *                                         so 409 "already submitted" locks
+ *                                         (without the flag) and 422
+ *                                         validation errors still surface.
  *
  * The queue item's `id` MUST be the payload's client id (`clientReportId`,
  * `clientClaimId`, …) — the server dedupes on it, so a replay after a
@@ -33,7 +45,7 @@
  * Photos are not sent through here; see `src/lib/mobile/photoUpload.ts`.
  */
 
-import { isOfflineError, mobileRequest } from '@/lib/mobile/client';
+import { MobileApiError, isOfflineError, mobileRequest } from '@/lib/mobile/client';
 import { enqueue, markInFlight, clearInFlight, removeQueued, claimQueued, releaseClaim } from './queue';
 
 export interface SubmitOrQueueInput {
@@ -58,21 +70,54 @@ export interface SubmitOrQueueInput {
    * detailing draft save).
    */
   scope?: string;
+  /**
+   * Opts this write into optimistic-concurrency 409 semantics — see
+   * `queue.ts`'s `QueuedItem.conflictOn409` doc for the full rationale.
+   * A LIVE 409 with this set resolves to `{ status: 'conflict' }` instead
+   * of throwing; a QUEUED item that later drains into a 409 is set aside
+   * `failed` by `flushQueue`/the worker rather than treated as dedupe.
+   */
+  conflictOn409?: boolean;
 }
 
 export type SubmitOutcome<T> = { status: 'sent'; data: T } | { status: 'queued' };
+
+/**
+ * Only reachable when the caller opts in with `conflictOn409: true` — see
+ * the overloads below. Kept as a SEPARATE union member (not folded into
+ * {@link SubmitOutcome}) so every existing caller that never sets the flag
+ * keeps narrowing on just `'sent' | 'queued'` and needs no changes.
+ */
+export type SubmitOutcomeWithConflict<T> = SubmitOutcome<T> | { status: 'conflict' };
 
 /** True when the browser reports no connection. (It can also be wrong the other way — hence the error handling below.) */
 function isBrowserOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
-export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Promise<SubmitOutcome<T>> {
-  const { id, url, method = 'POST', body, kind, timeoutMs, scope } = input;
+/** Overload picked when the call site literally passes `conflictOn409: true` — the return type gains `{ status: 'conflict' }`. */
+export function submitOrQueue<T = unknown>(
+  input: SubmitOrQueueInput & { conflictOn409: true },
+): Promise<SubmitOutcomeWithConflict<T>>;
+/** Overload for every other call — unchanged `'sent' | 'queued'` return type, no caller-side changes needed. */
+export function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Promise<SubmitOutcome<T>>;
+export async function submitOrQueue<T = unknown>(
+  input: SubmitOrQueueInput,
+): Promise<SubmitOutcomeWithConflict<T>> {
+  const { id, url, method = 'POST', body, kind, timeoutMs, scope, conflictOn409 } = input;
 
   const queueIt = async (): Promise<SubmitOutcome<T>> => {
     try {
-      await enqueue({ id, url, method, kind, body, createdAt: Date.now(), ...(scope ? { scope } : {}) });
+      await enqueue({
+        id,
+        url,
+        method,
+        kind,
+        body,
+        createdAt: Date.now(),
+        ...(scope ? { scope } : {}),
+        ...(conflictOn409 ? { conflictOn409: true } : {}),
+      });
     } catch (err) {
       console.error(`[submitOrQueue] failed to queue ${kind} ${id}:`, err);
       throw err;
@@ -109,6 +154,14 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
     });
     return { status: 'sent', data };
   } catch (err) {
+    // A 409 with `conflictOn409` set means someone else changed the record
+    // first — a distinguishable outcome the caller reacts to directly
+    // (e.g. the voucher draft hook locks the editor), not an error to
+    // surface generically. Without the flag, 409 keeps its ordinary
+    // meaning and is rethrown unchanged below.
+    if (conflictOn409 && err instanceof MobileApiError && err.status === 409) {
+      return { status: 'conflict' };
+    }
     if (isOfflineError(err)) return queueIt();
     throw err;
   } finally {

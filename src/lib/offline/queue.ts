@@ -113,6 +113,18 @@ export interface QueuedItem {
    * enqueued item.
    */
   claimedUntil?: number;
+  /**
+   * When true, a 409 on THIS item means "someone else changed the record
+   * first" (an optimistic-concurrency conflict — e.g. a voucher draft the
+   * server no longer considers DRAFT), not the usual "already applied,
+   * safe to drop" dedupe. `flushQueue` (and the worker's mirror in
+   * `public/sw-replay.js`) then treats a 409 as a PERMANENT rejection: the
+   * item is set aside `failed: true` with `lastStatus: 409` so it surfaces
+   * on `/m/sync` for a human to look at, and — critically — its stable
+   * client-id scope is NOT cleared, because the write did not land the way
+   * the caller intended. Absent (or `false`), a 409 keeps today's meaning.
+   */
+  conflictOn409?: boolean;
 }
 
 /** Max replay attempts for a permanent client-error response before an item is set aside as `failed`. */
@@ -762,7 +774,20 @@ export async function flushQueue(
       break;
     }
 
-    if (response.ok || response.status === 409) {
+    if (response.status === 409 && claimed.conflictOn409) {
+      // This item opted into optimistic-concurrency semantics: a 409 means
+      // someone else changed the record first, NOT "already applied, safe
+      // to drop". Set aside immediately (no bounded-retry budget — retrying
+      // an identical body will hit the same conflict every time) so it
+      // surfaces on /m/sync, and do NOT clear the client-id scope: the
+      // write did not land the way the caller intended.
+      await updateQueued(claimed.id, (current) =>
+        withoutClaim({ ...withAttempt(current, 409, 'Conflict — changed elsewhere'), failed: true }),
+      ).catch((err: unknown) => {
+        console.error('[offline queue] failed to record attempt', claimed.id, err);
+      });
+      failed += 1;
+    } else if (response.ok || response.status === 409) {
       // 2xx, or server-side dedupe (409) — the record exists; safe to drop.
       try {
         await removeQueued(claimed.id);

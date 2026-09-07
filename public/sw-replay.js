@@ -22,12 +22,15 @@
  * `queue.ts`/`idbStorage.ts`) remains the only writer of schema. Versions
  * (1, 1) must stay in lockstep with those two modules.
  *
- * Bookkeeping mirrors `queue.ts`'s `flushQueue` exactly: 2xx/409 → remove;
- * a permanent 4xx (not 408/429) → bounded retries then `failed`; anything
- * else → keep, recording the attempt; a network error stops the batch.
- * Bounded to `MAX_ITEMS_PER_SYNC` items and re-registers the sync tag for
- * the next batch when more remain — Background Sync fires once per browser
- * event, not in a loop.
+ * Bookkeeping mirrors `queue.ts`'s `flushQueue` exactly: 2xx/409 → remove
+ * (UNLESS the item's `conflictOn409` is set, in which case a 409 instead
+ * means an optimistic-concurrency conflict — set aside `failed` without
+ * appending its scope to the drained-scopes list below); a permanent 4xx
+ * (not 408/429) → bounded retries then `failed`; anything else → keep,
+ * recording the attempt; a network error stops the batch. Bounded to
+ * `MAX_ITEMS_PER_SYNC` items and re-registers the sync tag for the next
+ * batch when more remain — Background Sync fires once per browser event,
+ * not in a loop.
  */
 
 const QUEUE_DB = 'fleetops-offline';
@@ -300,7 +303,16 @@ async function replay() {
         break;
       }
 
-      if (res.ok || res.status === 409) {
+      if (res.status === 409 && claimed.conflictOn409) {
+        // Mirrors queue.ts's flushQueue: this item opted into optimistic-
+        // concurrency semantics — a 409 means someone else changed the
+        // record first, not "already applied". Set aside immediately, and
+        // do NOT append the scope to the drained-scopes list — the write
+        // did not land the way the caller intended.
+        await updateItem(queueDb, claimed.id, (current) =>
+          withoutClaim(Object.assign({}, recordAttempt(current, 409, 'Conflict — changed elsewhere'), { failed: true })),
+        ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
+      } else if (res.ok || res.status === 409) {
         await deleteItem(queueDb, claimed.id).catch((err) =>
           console.error('[sw-replay] failed to remove sent item', claimed.id, err),
         );

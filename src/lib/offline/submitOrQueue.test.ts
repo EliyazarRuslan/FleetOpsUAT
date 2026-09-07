@@ -208,4 +208,33 @@ describe('submitOrQueue', () => {
     const outcome = await submitOrQueue<{ id: string }>(input);
     expect(outcome).toEqual({ status: 'sent', data: { id: 'srv-1' } });
   });
+
+  it('returns a conflict outcome (not a throw) on a live 409 when conflictOn409 is set', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: false, error: 'Conflict' }), { status: 409 }),
+    );
+    const outcome = await submitOrQueue({ ...input, conflictOn409: true });
+    expect(outcome).toEqual({ status: 'conflict' });
+    expect(enqueueMock).not.toHaveBeenCalled();
+  });
+
+  it('still rethrows a live 409 as MobileApiError when conflictOn409 is not set (unchanged behaviour)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: false, error: 'Already submitted' }), { status: 409 }),
+    );
+    await expect(submitOrQueue(input)).rejects.toBeInstanceOf(MobileApiError);
+  });
+
+  it('carries conflictOn409 onto the queued item when queueing offline', async () => {
+    setOnline(false);
+    await submitOrQueue({ ...input, conflictOn409: true });
+    expect(enqueueMock).toHaveBeenCalledWith(expect.objectContaining({ conflictOn409: true }));
+  });
+
+  it('queues without a conflictOn409 field at all when it is not set', async () => {
+    setOnline(false);
+    await submitOrQueue(input);
+    const [enqueuedItem] = enqueueMock.mock.calls[0];
+    expect(enqueuedItem).not.toHaveProperty('conflictOn409');
+  });
 });

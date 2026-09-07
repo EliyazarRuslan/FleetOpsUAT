@@ -172,6 +172,34 @@ describe('sw-replay: with a mirrored token', () => {
     expect(item.claimedUntil).toBeUndefined();
   });
 
+  it('sets a conflictOn409 item aside as failed on a 409, and does NOT append its scope to the drained-scopes list', async () => {
+    await enqueue(makeItem('a', { conflictOn409: true, scope: 'voucher:7:draft' }));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ success: false }), { status: 409 }));
+
+    const { swReplay } = await loadSwReplay();
+    const result = await swReplay.replay();
+
+    expect(result).toEqual({ incomplete: false });
+    const [item] = await listQueued();
+    expect(item.failed).toBe(true);
+    expect(item.lastStatus).toBe(409);
+    expect(item.lastError).toBe('Conflict — changed elsewhere');
+    expect(item.claimedUntil).toBeUndefined();
+    expect(await idbStorage.getItem(DRAINED_SCOPES_KEY)).toBeNull();
+  });
+
+  it('a plain 409 (no conflictOn409) keeps today\'s meaning in the worker too: removed, scope appended', async () => {
+    await enqueue(makeItem('a', { scope: 'breakdown:job-1' }));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ success: false }), { status: 409 }));
+
+    const { swReplay } = await loadSwReplay();
+    const result = await swReplay.replay();
+
+    expect(result).toEqual({ incomplete: false });
+    expect(await listQueued()).toEqual([]);
+    expect(await idbStorage.getItem(DRAINED_SCOPES_KEY)).toBe(JSON.stringify(['breakdown:job-1']));
+  });
+
   it('reports incomplete: true and stops the batch on a network error', async () => {
     await enqueue(makeItem('a'));
     await enqueue(makeItem('b'));
