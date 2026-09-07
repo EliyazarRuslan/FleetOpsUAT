@@ -392,6 +392,65 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     );
   });
 
+  it('does not clear hasPendingEdit or write a stale cache entry when a newer edit is already outstanding when the earlier save lands (CRITICAL)', async () => {
+    const queryClient = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    let resolveFirstSubmit!: (value: { status: 'sent'; data: VehicleVoucherForm }) => void;
+    submitOrQueueMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirstSubmit = resolve;
+        }),
+    );
+
+    const { result, rerender } = renderHook(
+      ({ form, voucherId }: { form: VehicleVoucherForm; voucherId: string }) => useVoucherDraft(form, voucherId),
+      { wrapper, initialProps: { form: makeForm(), voucherId: '7' } },
+    );
+
+    // "a" fires its debounce; save() is now in flight, awaiting submitOrQueue.
+    act(() => {
+      result.current.handleChange('mileage', 'a');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+    expect(submitOrQueueMock).toHaveBeenCalledTimes(1);
+
+    // "b" is typed while save(a) is still in flight — a second debounce arms
+    // (pendingRef/saveTimer are both set again).
+    act(() => {
+      result.current.handleChange('mileage', 'b');
+    });
+
+    // save(a) now resolves 'sent' while "b" is still outstanding.
+    const sentForm = makeForm({ formData: { mileage: 'a' }, updatedAt: '2026-05-01T00:00:00.000Z' });
+    await act(async () => {
+      resolveFirstSubmit({ status: 'sent', data: sentForm });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // A refetch brings back exactly the "a" snapshot the app just learned
+    // about (e.g. the queryClient notifying page.tsx, which re-renders with
+    // the fresh `form`) — seedKey changes since `updatedAt` moved.
+    rerender({ form: sentForm, voucherId: '7' });
+
+    // "b" must survive: hasPendingEdit must NOT have been cleared by the
+    // earlier save while it was still outstanding.
+    expect(result.current.formData).toEqual({ mileage: 'b' });
+
+    // The second debounce (for "b") still fires and PATCHes normally.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+    expect(submitOrQueueMock).toHaveBeenCalledTimes(2);
+    expect(submitOrQueueMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ body: { formData: { mileage: 'b' } } }),
+    );
+  });
+
   it('prefers a newer local draft still queued for sync over the server copy on seed', async () => {
     getItemMock.mockResolvedValue(
       JSON.stringify({ formData: { mileage: 'local-9000' }, savedAt: Date.parse('2026-01-02T00:00:00.000Z') }),

@@ -282,11 +282,21 @@ export function useVoucherDraft(
       });
       if (outcome.status === 'sent') {
         await idbStorage.removeItem(voucherMirrorKey(voucherId));
-        // Keep the cache's `updatedAt` in step with what we just saved, so
-        // `seedKey` doesn't drift stale and force a spurious reseed on the
-        // next render (e.g. from a background window-focus revalidation).
-        queryClient.setQueryData(voucherQueryKey(voucherId), outcome.data);
-        setHasPendingEdit(false);
+        // `pendingRef`/`saveTimer` are nulled at the top of `save()` and
+        // re-armed by `handleChange` — if either is set again here, a NEWER
+        // edit was typed while this save was in flight and is still
+        // outstanding. Writing this response into the cache (or clearing
+        // `hasPendingEdit`) now would let the render-phase reseed revert the
+        // screen to this stale snapshot right before the newer edit's own
+        // save (which will do both correctly) has a chance to land.
+        const noNewerEditPending = pendingRef.current === null && saveTimer.current === null;
+        if (noNewerEditPending) {
+          // Keep the cache's `updatedAt` in step with what we just saved, so
+          // `seedKey` doesn't drift stale and force a spurious reseed on the
+          // next render (e.g. from a background window-focus revalidation).
+          queryClient.setQueryData(voucherQueryKey(voucherId), outcome.data);
+          setHasPendingEdit(false);
+        }
         setSavedFlash(true);
       } else if (outcome.status === 'conflict') {
         // The voucher left DRAFT elsewhere (signed/voided) — the local
