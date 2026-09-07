@@ -6,7 +6,7 @@ import { useParams, usePathname, useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import Spinner from '@/components/ui/spinner';
-import type { PickedPhoto, RejectedPhoto } from '@/lib/mobile/photoUpload';
+import { rejectedPhotoMessage, type PickedPhoto, type RejectedPhoto } from '@/lib/mobile/photoUpload';
 import { uploadDetailingPhotos, uploadDetailingPhotosDetailed } from './_lib/uploadDetailingPhotos';
 import { hydrateDraft, splitJobTypes } from './_lib/draftHydration';
 import { EMPTY_FORM, nowSgClock } from './_lib/formDefaults';
@@ -858,8 +858,9 @@ export default function DetailingFormPage() {
       const token = getMobileToken();
 
       // Upload any pending photos so a mid-job save persists them too. A
-      // photo the server permanently refuses (413 too-large, etc.) is kept in
-      // `rejected` rather than silently dropped — see below.
+      // photo the server permanently refuses (413 too-large, etc.) is already
+      // durably parked under Sync by the upload helper — `rejectedPhotos` is
+      // only read here to surface a message; it is never re-held in state.
       let photoUrls: string[] = [];
       let rejectedPhotos: RejectedPhoto[] = [];
       if (photos.length > 0 && token) {
@@ -933,14 +934,11 @@ export default function DetailingFormPage() {
         });
       }
       // Clear the picks: they are now uploaded (URLs above), sitting in the
-      // offline queue, or — if the server permanently refused them — kept in
-      // the form so the CCR can retry or remove them.
-      if (photos.length > 0) setPhotos(rejectedPhotos.map((r) => r.photo));
-      if (rejectedPhotos.length > 0) {
-        setSubmitError(
-          `${rejectedPhotos.length} photo${rejectedPhotos.length === 1 ? ' was' : 's were'} refused by the server (too large?). The save went through; retry or remove the photo${rejectedPhotos.length === 1 ? '' : 's'}.`,
-        );
-      }
+      // offline queue for replay, or — if the server permanently refused
+      // them — durably parked under Sync (never held here; a tab kill would
+      // lose it). Re-saving must not upload them again.
+      if (photos.length > 0) setPhotos([]);
+      if (rejectedPhotos.length > 0) setSubmitError(rejectedPhotoMessage(rejectedPhotos));
       commitChecklistUploads(checklistUploaded);
 
       if (saveOutcome.status === 'queued') {
@@ -1001,8 +999,9 @@ export default function DetailingFormPage() {
       const token = getMobileToken();
 
       // Upload photos before posting the report. A photo the server
-      // permanently refuses (413 too-large, etc.) is kept in `rejected`
-      // rather than silently dropped — see below.
+      // permanently refuses (413 too-large, etc.) is durably parked under
+      // Sync by the upload helper — `rejectedPhotos` here is only read for a
+      // diagnostic log, never re-held in this form's state.
       let photoUrls: string[] = [];
       let rejectedPhotos: RejectedPhoto[] = [];
       if (photos.length > 0 && token) {
@@ -1089,9 +1088,15 @@ export default function DetailingFormPage() {
         vehicleExpenses: vehicleExpenses.length > 0 ? vehicleExpenses : undefined,
       };
 
+      if (rejectedPhotos.length > 0) {
+        console.warn(
+          `[detailing report] ${rejectedPhotos.length} photo(s) refused — parked under Sync (needs attention)`,
+        );
+      }
+
       // Send now, or queue when offline / the link is dead (clientReportId
       // dedupes server-side; photos were already uploaded, queued, or — if
-      // permanently refused — kept back in `rejectedPhotos`). A queued submit
+      // permanently refused — durably parked under Sync). A queued submit
       // navigates away as if it succeeded — it syncs on reconnect.
       const outcome = await submitOrQueue<{
         id: string;
@@ -1109,33 +1114,14 @@ export default function DetailingFormPage() {
         scope: `detailing:${assignmentId}`,
       });
 
-      // A rejected photo needs the CCR to see the message and act — the
-      // report/scope is already submitted (or queued) server-side, so we
-      // never lose it, but we must stay on the page instead of navigating
-      // away as if the whole submit was clean.
-      const rejectedMessage = () =>
-        `${rejectedPhotos.length} photo${rejectedPhotos.length === 1 ? ' was' : 's were'} refused by the server (too large?). The report went through; retry or remove the photo${rejectedPhotos.length === 1 ? '' : 's'}.`;
-
       if (outcome.status === 'queued') {
-        if (rejectedPhotos.length > 0) {
-          setPhotos(rejectedPhotos.map((r) => r.photo));
-          setSubmitError(rejectedMessage());
-          return;
-        }
         router.replace(homePath);
         return;
       }
       const res = outcome.data;
       // Report was actually SENT (not queued) — safe to let the next visit to
-      // this assignment mint a fresh client id. Independent of any photo
-      // rejection: the report itself succeeded either way.
+      // this assignment mint a fresh client id.
       clearStableClientId(`detailing:${assignmentId}`);
-
-      if (rejectedPhotos.length > 0) {
-        setPhotos(rejectedPhotos.map((r) => r.photo));
-        setSubmitError(rejectedMessage());
-        return;
-      }
 
       // Multi-CCR job: this submit completed only this CCR's scope; other CCRs
       // are still outstanding so the job stays open. Keep the CCR on the page

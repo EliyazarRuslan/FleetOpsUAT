@@ -7,7 +7,12 @@ vi.mock('@/lib/offline/queue', () => ({
 }));
 
 import { enqueue } from '@/lib/offline/queue';
-import { uploadOrQueuePhotos, uploadOrQueuePhotosDetailed, type PickedPhoto } from './photoUpload';
+import {
+  rejectedPhotoMessage,
+  uploadOrQueuePhotos,
+  uploadOrQueuePhotosDetailed,
+  type PickedPhoto,
+} from './photoUpload';
 
 const enqueueMock = vi.mocked(enqueue);
 
@@ -21,6 +26,12 @@ function makePhoto(name = 'p.jpg'): PickedPhoto {
     previewUrl: `blob:${name}`,
     kind: 'image',
   };
+}
+
+/** Reads the uploaded file's name back out of a mocked fetch call's multipart body. */
+function uploadedFileName(init: RequestInit | undefined): string {
+  const form = init?.body as FormData;
+  return (form.get('photo') as File).name;
 }
 
 beforeEach(() => {
@@ -101,7 +112,7 @@ describe('uploadOrQueuePhotos', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it('logs and drops the photo (without queueing) when the server rejects the upload over HTTP', async () => {
+  it('enqueues the photo PRE-FAILED (not dropped) when the server rejects the upload over HTTP', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 413 }));
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const photos = [makePhoto()];
@@ -109,17 +120,17 @@ describe('uploadOrQueuePhotos', () => {
     const urls = await uploadOrQueuePhotos(photos, 'token-1');
 
     expect(urls).toEqual([]);
-    expect(enqueueMock).not.toHaveBeenCalled();
+    expect(enqueueMock).toHaveBeenCalledOnce();
+    expect(enqueueMock.mock.calls[0][0]).toMatchObject({ failed: true, lastStatus: 413 });
     expect(consoleErrorSpy).toHaveBeenCalledOnce();
   });
 
-  it('detailed: 413 keeps the photo in `rejected`, 503 queues it, 200 returns its url', async () => {
+  it('detailed: 413 is refused (pre-failed), 503 is queued (transient), 200 returns its url', async () => {
     const photos = [makePhoto('a.jpg'), makePhoto('b.jpg'), makePhoto('c.jpg')];
-    let call = 0;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
-      call += 1;
-      if (call === 1) return Promise.resolve(new Response('', { status: 413 }));
-      if (call === 2) return Promise.resolve(new Response('', { status: 503 }));
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
+      const name = uploadedFileName(init as RequestInit);
+      if (name === 'a.jpg') return Promise.resolve(new Response('', { status: 413 }));
+      if (name === 'b.jpg') return Promise.resolve(new Response('', { status: 503 }));
       return Promise.resolve(
         new Response(JSON.stringify({ success: true, data: '/uploads/c.jpg' }), { status: 200 }),
       );
@@ -134,7 +145,57 @@ describe('uploadOrQueuePhotos', () => {
     expect(result.rejected).toHaveLength(1);
     expect(result.rejected[0]).toMatchObject({ status: 413 });
     expect(result.rejected[0].photo.file.name).toBe('a.jpg');
-    expect(enqueueMock).toHaveBeenCalledOnce();
+    expect(enqueueMock).toHaveBeenCalledTimes(2);
+
+    const preFailedCall = enqueueMock.mock.calls.find(([item]) => item.failed);
+    expect(preFailedCall?.[0]).toMatchObject({ failed: true, attempts: 1, retries: 1, lastStatus: 413 });
+    const transientCall = enqueueMock.mock.calls.find(([item]) => !item.failed);
+    expect(transientCall?.[0]).not.toHaveProperty('failed');
+  });
+
+  it('detailed: 415 is refused', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 415 }));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const photos = [makePhoto()];
+
+    const result = await uploadOrQueuePhotosDetailed(photos, 'tok');
+
+    expect(result.rejected).toMatchObject([{ status: 415 }]);
+    expect(enqueueMock.mock.calls[0][0]).toMatchObject({ failed: true, lastStatus: 415 });
+  });
+
+  it('detailed: 302 is queued as transient, not refused', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 302 }));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const photos = [makePhoto()];
+
+    const result = await uploadOrQueuePhotosDetailed(photos, 'tok');
+
+    expect(result.rejected).toEqual([]);
+    expect(result.queued).toBe(1);
+    expect(enqueueMock.mock.calls[0][0]).not.toHaveProperty('failed');
+  });
+
+  it('detailed: a malformed 200 body is refused with status 200', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('not json', { status: 200 }));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const photos = [makePhoto()];
+
+    const result = await uploadOrQueuePhotosDetailed(photos, 'tok');
+
+    expect(result.rejected).toMatchObject([{ status: 200 }]);
+    expect(enqueueMock.mock.calls[0][0]).toMatchObject({ failed: true, lastStatus: 200 });
+  });
+
+  it('detailed: an unexpected thrown non-network error is refused with status 0', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('boom'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const photos = [makePhoto()];
+
+    const result = await uploadOrQueuePhotosDetailed(photos, 'tok');
+
+    expect(result.rejected).toMatchObject([{ status: 0 }]);
+    expect(enqueueMock.mock.calls[0][0]).toMatchObject({ failed: true, lastStatus: 0 });
   });
 
   it('uploadOrQueuePhotos keeps its string[] contract', async () => {
@@ -143,5 +204,27 @@ describe('uploadOrQueuePhotos', () => {
     );
 
     expect(await uploadOrQueuePhotos([makePhoto('x.jpg')], 'tok')).toEqual(['/uploads/x.jpg']);
+  });
+});
+
+describe('rejectedPhotoMessage', () => {
+  it('is empty for no rejections', () => {
+    expect(rejectedPhotoMessage([])).toBe('');
+  });
+
+  it('uses singular wording and the first item\'s reason for one refused photo', () => {
+    const msg = rejectedPhotoMessage([{ photo: makePhoto('a.jpg'), status: 413 }]);
+    expect(msg).toContain('1 photo was refused');
+    expect(msg).toContain('too large');
+    expect(msg).toContain('retry or delete it there');
+  });
+
+  it('uses plural wording for multiple refused photos', () => {
+    const msg = rejectedPhotoMessage([
+      { photo: makePhoto('a.jpg'), status: 413 },
+      { photo: makePhoto('b.jpg'), status: 415 },
+    ]);
+    expect(msg).toContain('2 photos were refused');
+    expect(msg).toContain('retry or delete them there');
   });
 });

@@ -134,12 +134,6 @@ export default function BreakdownFormPage({
     photos,
     onLocked: () => setServerLocked(true),
     onSubmitError: setSubmitError,
-    onPhotosRejected: (rejected) => {
-      setPhotos(rejected.map((r) => r.photo));
-      setSubmitError(
-        `${rejected.length} photo${rejected.length === 1 ? ' was' : 's were'} refused by the server (too large?). The report was saved; retry or remove the photo${rejected.length === 1 ? '' : 's'}.`,
-      );
-    },
   });
 
   const handleSubmit = useCallback(() => {

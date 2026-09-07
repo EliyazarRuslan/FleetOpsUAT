@@ -1,13 +1,11 @@
 'use client';
 
-import { useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   uploadBreakdownPhotosDetailed,
   uploadOrQueuePhotosDetailed,
   type PickedPhoto,
-  type RejectedPhoto,
 } from '@/lib/mobile/photoUpload';
 import { MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
@@ -35,10 +33,10 @@ export interface ReportResponse {
  * shared `clientReportId` so the server links them once the report lands; if
  * the report was sent, photos upload against the returned report id (still
  * offline-tolerant — a mid-flight drop queues the photo instead of losing it).
- * A photo the server permanently refuses (a non-transient 4xx) is reported via
- * `onPhotosRejected` instead of being dropped — the report itself still
- * succeeds (or queues), but `onSuccess` stays on the form so the runner can
- * see the rejected photo and retry or remove it.
+ * A photo the server permanently refuses is durably parked under `/m/sync`
+ * (see `photoUpload.ts`) rather than held in this form's state — a tab kill
+ * would otherwise lose it — so the submit still navigates away as normal; a
+ * `console.warn` notes the refusal for diagnostics.
  */
 export function useBreakdownReport({
   assignmentId,
@@ -47,7 +45,6 @@ export function useBreakdownReport({
   photos,
   onLocked,
   onSubmitError,
-  onPhotosRejected,
 }: {
   assignmentId: string;
   clientReportId: string;
@@ -56,15 +53,9 @@ export function useBreakdownReport({
   /** Server already holds a report for this job (409) — lock the form. */
   onLocked: () => void;
   onSubmitError: (message: string) => void;
-  /** The server permanently refused one or more photos — keep them in the form. */
-  onPhotosRejected: (rejected: RejectedPhoto[]) => void;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  // Set for the duration of onSuccess only when this submit's photo upload had
-  // a rejection — the runner needs to see the message and act, so onSuccess
-  // must not navigate away in that case.
-  const rejectedRef = useRef(false);
 
   return useMutation<ReportResponse, Error>({
     // The mobile QueryClient leaves mutations in TanStack's default 'online'
@@ -102,8 +93,6 @@ export function useBreakdownReport({
       const token = getMobileToken();
       const plate = state.vehicleNumber.trim().toUpperCase();
 
-      rejectedRef.current = false;
-
       if (outcome.status === 'queued') {
         // No server report id exists yet, so photos go up tagged with the
         // shared clientReportId: the photo endpoint stores them unattached and
@@ -114,8 +103,9 @@ export function useBreakdownReport({
             ...(plate ? { vehicleNumber: plate } : {}),
           });
           if (result.rejected.length > 0) {
-            rejectedRef.current = true;
-            onPhotosRejected(result.rejected);
+            console.warn(
+              `[breakdown report] ${result.rejected.length} photo(s) refused — parked under Sync (needs attention)`,
+            );
           }
         }
         // Synthetic success so onSuccess navigates away.
@@ -142,8 +132,9 @@ export function useBreakdownReport({
           plate ? { vehicleNumber: plate } : undefined,
         );
         if (result.rejected.length > 0) {
-          rejectedRef.current = true;
-          onPhotosRejected(result.rejected);
+          console.warn(
+            `[breakdown report] ${result.rejected.length} photo(s) refused — parked under Sync (needs attention)`,
+          );
         }
       }
       return report;
@@ -151,21 +142,12 @@ export function useBreakdownReport({
     onSuccess: (data) => {
       // Only clear the stable client id once the report is actually SENT — a
       // queued (offline) outcome must keep it so a later flush attempt still
-      // dedupes against the same id. The report exists server-side either
-      // way (or is queued to be created), so this cascades from the SENT
-      // check alone — a photo rejection alongside a sent report doesn't
-      // change whether the id can be cleared.
+      // dedupes against the same id.
       if (data.status !== 'QUEUED_OFFLINE') clearStableClientId(`breakdown:${assignmentId}`);
       // The report marks the dispatch COMPLETED server-side, which moves the
       // assignment out of the active list and into the completed tab — drop
       // both ['mobile-assignments'] and ['mobile-assignments', 'completed'].
       void queryClient.invalidateQueries({ queryKey: ['mobile-assignments'] });
-      // A rejected photo needs the runner to see the message and act — stay
-      // on the form instead of navigating away as if everything succeeded.
-      if (rejectedRef.current) {
-        rejectedRef.current = false;
-        return;
-      }
       router.replace('/m/assignments');
     },
     onError: (err) => {
