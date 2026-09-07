@@ -16,18 +16,20 @@
  * fresh login re-arms auth-rejected items.
  *
  * All the IndexedDB reads, the poll timer, and the flush/clear/retry/discard
- * mutations are driven from a single MODULE-LEVEL snapshot shared by every
+ * mutations are driven from a single MODULE-LEVEL store shared by every
  * mounted instance (OfflineBanner, MyStatsBar, the recoveries page, the sync
  * screen, …). Without this, each instance polled `listQueued()` on its own
  * 5 s timer and handed out a fresh `items` array every time — with several
- * instances mounted at once that's a full job-list re-render more than
- * ten times a minute for no reason. Now exactly one `listQueued()` call runs
- * on the shared timer (started when the first instance subscribes, stopped
- * when the last unmounts), and a subscriber's `items` reference only changes
- * when the queue's content actually changed (see `snapshotSig`).
+ * instances mounted at once that's a full job-list re-render more than ten
+ * times a minute for no reason. Now exactly one `listQueued()` call runs on
+ * the shared timer (started when the first instance subscribes, stopped
+ * when the last unsubscribes), and every subscriber reads the same cached
+ * `{ items, storageError }` object via `useSyncExternalStore` — its
+ * reference only changes when the queue's content actually changed (see
+ * `snapshotSig`).
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { getMobileToken } from '@/lib/mobile/client';
 import {
   flushQueue,
@@ -38,18 +40,6 @@ import {
   type QueuedItem,
 } from './queue';
 
-// Shared across every mounted instance of this hook so one reconnect
-// triggers one flush pass instead of up to N concurrent ones racing the
-// same IndexedDB queue.
-let flushing = false;
-/**
- * True when something asked for a flush while one was already running (a
- * second `flush()`/`retryItem`/`retryAll`, or the poll tick). The in-flight
- * pass's `finally` checks this and immediately runs another pass rather than
- * making the request wait for the next 5 s poll — see `flushShared`.
- */
-let flushRequested = false;
-
 /** Minimum gap between automatic flush attempts while items remain queued (ms). */
 const AUTO_FLUSH_MIN_GAP_MS = 30_000;
 /** Shared across instances: when the last flush attempt started (epoch ms). */
@@ -58,13 +48,30 @@ let lastFlushAt = 0;
 /** Poll interval for the shared queue snapshot (ms). */
 const POLL_MS = 5000;
 
+/** Shape handed to every `useSyncExternalStore` subscriber. */
+interface QueueView {
+  items: QueuedItem[];
+  storageError: boolean;
+}
+
 /** The latest known queue contents, shared by every hook instance. */
 let snapshot: QueuedItem[] = [];
-/** Cheap fingerprint of `snapshot` — lets `refreshShared` skip notifying subscribers when nothing changed. */
+/** Cheap fingerprint of `snapshot` — lets `refreshShared` skip rebuilding `view` when nothing changed. */
 let snapshotSig = '';
 /** True when the last IndexedDB read failed — the queue's true state is unknown. */
 let storageError = false;
-/** Callbacks registered by mounted hook instances; invoked when `snapshot`/`storageError` change. */
+/**
+ * The object `getSnapshot` hands to React. A NEW object only when
+ * `snapshot`/`storageError` actually change (see `refreshShared`) — reusing
+ * the same reference otherwise is required by `useSyncExternalStore` (it
+ * re-renders whenever `getSnapshot()` returns something not `Object.is`-equal
+ * to the last value).
+ */
+let view: QueueView = { items: snapshot, storageError };
+/** Stable value for SSR / a not-yet-mounted environment — never mutated. */
+const SERVER_VIEW: QueueView = Object.freeze({ items: [], storageError: false });
+
+/** Callbacks registered by mounted hook instances; invoked when `view` changes. */
 const subscribers = new Set<() => void>();
 /** The single shared poll timer, running only while `subscribers` is non-empty. */
 let timer: number | null = null;
@@ -74,10 +81,10 @@ function notifySubscribers(): void {
 }
 
 /**
- * Re-reads the queue from IndexedDB into the shared `snapshot`. Only
- * notifies subscribers when the content actually changed (by id + the
- * bookkeeping fields a sync screen cares about) or when `storageError`
- * flips, so an unchanged poll causes zero re-renders.
+ * Re-reads the queue from IndexedDB. Only rebuilds `view` (and notifies
+ * subscribers) when the content actually changed (by id + the bookkeeping
+ * fields a sync screen cares about) or when `storageError` flips, so an
+ * unchanged poll causes zero re-renders.
  *
  * Never throws: a failed read sets `storageError` and leaves `snapshot`
  * as-is (stale-but-known beats throwing away the last good read).
@@ -92,6 +99,7 @@ async function refreshShared(): Promise<number> {
   });
 
   if (list === null) {
+    view = { items: snapshot, storageError };
     notifySubscribers();
     return snapshot.length;
   }
@@ -104,46 +112,60 @@ async function refreshShared(): Promise<number> {
   if (sig !== snapshotSig || hadError) {
     snapshot = list;
     snapshotSig = sig;
+    view = { items: snapshot, storageError };
     notifySubscribers();
   }
   return list.length;
 }
 
-// Never throws: every call site (`online` handler, the poll timer, the
-// mount microtask) fires this with `void`, so an unhandled rejection here
-// would surface as an unhandled-rejection console error with no recovery.
-// Catching once here — rather than at every call site — keeps that
-// guarantee in one place.
-async function flushShared(): Promise<{ sent: number; failed: number }> {
-  if (flushing) {
-    // A pass is already running — coalesce onto it instead of returning a
-    // silent no-op that the caller might mistake for "nothing to do".
-    // Resetting `lastFlushAt` here would not help: the in-flight pass's own
-    // `finally` re-stamps it to "now" when it completes regardless, so the
-    // next poll tick would still see a fresh timestamp and wait out the full
-    // ≥30 s gap. Requesting a follow-up pass directly is the only way to
-    // guarantee the caller's intent isn't lost.
-    flushRequested = true;
-    return { sent: 0, failed: 0 };
+/**
+ * The currently in-flight flush pass, or `null` when idle. A caller that
+ * needs an honest result (a deliberate, user/app-triggered retry — not just
+ * an automatic poll) chains behind this instead of getting back a silent
+ * `{sent:0,failed:0}` that looks like "nothing to do".
+ */
+let currentFlush: Promise<{ sent: number; failed: number }> | null = null;
+
+/**
+ * Runs (or joins) one flush pass.
+ *
+ * - With no `opts` (the poll tick, the `online` event, the mount-time
+ *   opportunistic flush): if a pass is already running, returns
+ *   `{sent:0,failed:0}` immediately rather than piling up passive retries —
+ *   the poll will simply try again in 5 s.
+ * - With `queueBehind: true` (every deliberate call — the hook's `flush`,
+ *   `retryItem`, `retryAll`, `requestImmediateFlush`): if a pass is already
+ *   running, waits for it to finish and then runs its OWN pass, so the
+ *   caller gets a result that actually reflects its own request rather than
+ *   someone else's unrelated in-flight pass.
+ *
+ * Never throws: every call site fires this with `void` or awaits it
+ * expecting a result, never a rejection.
+ */
+async function flushShared(opts?: { queueBehind?: boolean }): Promise<{ sent: number; failed: number }> {
+  if (currentFlush) {
+    if (!opts?.queueBehind) return { sent: 0, failed: 0 };
+    return currentFlush.then(() => flushShared(opts));
   }
-  flushing = true;
-  lastFlushAt = Date.now();
-  try {
-    const result = await flushQueue(getMobileToken);
-    await refreshShared();
-    return result;
-  } catch (err) {
-    console.error('[offline queue] flush failed:', err);
-    return { sent: 0, failed: 0 };
-  } finally {
-    // Stamp again after the pass (which may have taken a while) so a slow
-    // flush still guarantees a true ≥30 s gap before the next auto-attempt.
+  currentFlush = (async () => {
     lastFlushAt = Date.now();
-    flushing = false;
-    if (flushRequested) {
-      flushRequested = false;
-      void flushShared();
+    try {
+      const result = await flushQueue(getMobileToken);
+      await refreshShared();
+      return result;
+    } catch (err) {
+      console.error('[offline queue] flush failed:', err);
+      return { sent: 0, failed: 0 };
+    } finally {
+      // Stamp again after the pass (which may have taken a while) so a slow
+      // flush still guarantees a true ≥30 s gap before the next auto-attempt.
+      lastFlushAt = Date.now();
     }
+  })();
+  try {
+    return await currentFlush;
+  } finally {
+    currentFlush = null;
   }
 }
 
@@ -154,11 +176,11 @@ async function flushShared(): Promise<{ sent: number; failed: number }> {
  * gated out if this pass doesn't drain everything. Module-level rather than
  * part of `OfflineQueueState` so a non-React caller (e.g. `auth.tsx`, right
  * after a fresh login re-arms auth-rejected items) can use it without
- * mounting the hook.
+ * mounting the hook. Chains behind any in-flight pass (see `flushShared`).
  */
 export function requestImmediateFlush(): Promise<{ sent: number; failed: number }> {
   lastFlushAt = 0;
-  return flushShared();
+  return flushShared({ queueBehind: true });
 }
 
 /** Drops all queued items without sending. For the manual "Clear" control. */
@@ -168,15 +190,15 @@ async function clearShared(): Promise<void> {
 }
 
 /**
- * Clears an item's set-aside state and flushes right away. If a flush pass
- * is already running, this coalesces onto it (see `flushShared`) — the
- * in-flight pass's `finally` runs a fresh pass the instant it completes,
- * so the retry is never silently lost waiting for the next poll.
+ * Clears an item's set-aside state and flushes right away. Chains behind
+ * any in-flight pass (see `flushShared`) so the retry is never silently
+ * lost — it always runs its own pass rather than riding along on someone
+ * else's unrelated one.
  */
 async function retryItemShared(id: string): Promise<{ sent: number; failed: number }> {
   await retryQueued(id);
   await refreshShared();
-  return flushShared();
+  return flushShared({ queueBehind: true });
 }
 
 /** Drops one item without sending it (the runner chose to discard). */
@@ -190,12 +212,10 @@ async function discardItemShared(id: string): Promise<void> {
  * by "retry everything". `flushQueue` itself skips `failed: true` items, so
  * a plain `flush()` is a no-op once every item has been set aside; this is
  * the "Retry all" button's actual escape hatch. Re-reads the queue first —
- * the shared `snapshot` can be up to 5 s stale — so this acts on every
- * item that is ACTUALLY set aside right now, not a stale list. Retries
+ * the shared `snapshot` can be up to 5 s stale — so this acts on every item
+ * that is ACTUALLY set aside right now, not a stale list. Retries
  * sequentially (not `Promise.all`) to avoid concurrent writes to the same
- * IndexedDB store. If a flush pass is already running, the trailing
- * `flushShared()` call coalesces onto it (see `flushShared`) instead of
- * waiting for the next poll.
+ * IndexedDB store. Chains behind any in-flight pass (see `flushShared`).
  */
 async function retryAllShared(): Promise<{ sent: number; failed: number }> {
   await refreshShared();
@@ -204,7 +224,7 @@ async function retryAllShared(): Promise<{ sent: number; failed: number }> {
     await retryQueued(i.id);
   }
   await refreshShared();
-  return flushShared();
+  return flushShared({ queueBehind: true });
 }
 
 async function pollTick(): Promise<void> {
@@ -212,7 +232,7 @@ async function pollTick(): Promise<void> {
   // Items can be queued while the browser still reports online (dead link,
   // timeout) — no `online` event will follow, so retry pending items on a
   // slow cadence. Skip while a flush is already running.
-  if (flushing || !navigator.onLine) return;
+  if (currentFlush || !navigator.onLine) return;
   if (Date.now() - lastFlushAt < AUTO_FLUSH_MIN_GAP_MS) return;
   if (count > 0) void flushShared();
 }
@@ -230,8 +250,22 @@ function subscribe(callback: () => void): () => void {
     if (subscribers.size === 0 && timer !== null) {
       window.clearInterval(timer);
       timer = null;
+      // Release Blob handles held by the shared snapshot once nobody is
+      // listening — a queued photo's blob would otherwise sit in memory for
+      // the lifetime of the page even with every consumer unmounted.
+      snapshot = [];
+      snapshotSig = '';
+      view = { items: snapshot, storageError };
     }
   };
+}
+
+function getSnapshot(): QueueView {
+  return view;
+}
+
+function getServerSnapshot(): QueueView {
+  return SERVER_VIEW;
 }
 
 export interface OfflineQueueState {
@@ -246,8 +280,9 @@ export interface OfflineQueueState {
   /** True when the last read of the queue failed — the queue's true state is unknown. */
   storageError: boolean;
   /**
-   * Replays the queue now. Safe to call repeatedly; returns the counts from
-   * the pass (or zeros while a flush is already running).
+   * Replays the queue now. Safe to call repeatedly; chains behind an
+   * in-flight pass rather than returning a result that reflects someone
+   * else's unrelated flush.
    */
   flush: () => Promise<{ sent: number; failed: number }>;
   /** Drops all queued items without sending. For the manual "Clear" control. */
@@ -265,16 +300,16 @@ export function useOfflineQueue(): OfflineQueueState {
   const [online, setOnline] = useState(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine,
   );
-  // Mirrors the shared snapshot/storageError; only re-set when they actually
-  // change (see `refreshShared`), so `items`' identity is stable across
-  // no-op polls.
-  const [view, setView] = useState(() => ({ items: snapshot, hasStorageError: storageError }));
+  const { items, storageError: hasStorageError } = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot,
+  );
 
-  const handleSharedUpdate = useCallback(() => {
-    setView({ items: snapshot, hasStorageError: storageError });
-  }, []);
-
-  const flush = useCallback((): Promise<{ sent: number; failed: number }> => flushShared(), []);
+  const flush = useCallback(
+    (): Promise<{ sent: number; failed: number }> => flushShared({ queueBehind: true }),
+    [],
+  );
   const clear = useCallback((): Promise<void> => clearShared(), []);
   const retryItem = useCallback(
     (id: string): Promise<{ sent: number; failed: number }> => retryItemShared(id),
@@ -293,8 +328,6 @@ export function useOfflineQueue(): OfflineQueueState {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
-    const unsubscribe = subscribe(handleSharedUpdate);
-
     // Kick off the initial refresh + opportunistic flush off the synchronous
     // effect body so the resulting setState never runs during render.
     queueMicrotask(() => {
@@ -305,16 +338,15 @@ export function useOfflineQueue(): OfflineQueueState {
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
-      unsubscribe();
     };
-  }, [handleSharedUpdate]);
+  }, []);
 
   return {
     online,
-    pending: view.items.length,
-    failed: view.items.filter((i) => i.failed).length,
-    items: view.items,
-    storageError: view.hasStorageError,
+    pending: items.length,
+    failed: items.filter((i) => i.failed).length,
+    items,
+    storageError: hasStorageError,
     flush,
     clear,
     retryItem,

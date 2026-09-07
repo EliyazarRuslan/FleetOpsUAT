@@ -7,6 +7,7 @@ import {
   enqueue,
   flushQueue,
   listQueued,
+  resetBackoff,
   retryAuthRejected,
   retryQueued,
   shouldWaitBeforeRetry,
@@ -40,6 +41,7 @@ function okResponse(): Response {
 
 beforeEach(async () => {
   await clearQueue();
+  resetBackoff();
 });
 
 afterEach(() => {
@@ -196,17 +198,6 @@ describe('flushQueue', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
-  it('retryQueued clears lastAttemptAt so a user-initiated retry bypasses the backoff window', async () => {
-    // Attempts=3 against a 500 would otherwise back off for minutes (see
-    // shouldWaitBeforeRetry) — a runner who explicitly asked to retry must
-    // not be made to wait that out.
-    await enqueue({ ...item('a'), attempts: 3, lastStatus: 500, lastAttemptAt: Date.now() });
-    await retryQueued('a');
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse());
-    await flushQueue(() => 'tok');
-    expect(fetchMock).toHaveBeenCalledOnce();
-  });
-
   it('retryAuthRejected resets every item last rejected for 401 or 403, leaving others alone', async () => {
     await enqueue({ ...item('a'), failed: true, retries: 3, lastStatus: 401, lastError: 'expired' });
     await enqueue({ ...item('b'), retries: 1, lastStatus: 403, lastError: 'forbidden' });
@@ -268,79 +259,97 @@ describe('flushQueue', () => {
       Promise.resolve(new Response('boom', { status: 500 })),
     );
 
+    // Backoff is now in-memory (keyed by id, not the record) — control
+    // perceived time via Date.now() rather than backdating a record field.
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
     await flushQueue(() => 'tok');
     const [afterFirst] = await listQueued();
     expect(afterFirst.attempts).toBe(1);
 
-    // Move lastAttemptAt back so the backoff window has elapsed and the item
-    // is actually retried this pass (not skipped by shouldWaitBeforeRetry).
-    const backdatedAt = (afterFirst.lastAttemptAt ?? 0) - 60_000;
-    await enqueue({ ...afterFirst, lastAttemptAt: backdatedAt });
-
+    // Advance past the backoff window so the item is actually retried this
+    // pass (not skipped by the in-memory backoff).
+    nowSpy.mockReturnValue(1_000_000 + 31_000);
     await flushQueue(() => 'tok');
     const [afterSecond] = await listQueued();
     // Same status + same body as last time — nothing new to record.
     expect(afterSecond.attempts).toBe(1);
-    expect(afterSecond.lastAttemptAt).toBe(backdatedAt);
+    expect(afterSecond.lastAttemptAt).toBe(afterFirst.lastAttemptAt);
   });
 });
 
-describe('shouldWaitBeforeRetry', () => {
-  it('skips a transient failure until its backoff window elapses', () => {
-    const now = Date.now();
-    const justFailed = { ...item('a'), attempts: 1, lastStatus: 500, lastAttemptAt: now };
-    expect(shouldWaitBeforeRetry(justFailed, now + 1000)).toBe(true);
-    expect(shouldWaitBeforeRetry(justFailed, now + 31_000)).toBe(false);
-  });
-
-  it('never makes a network failure wait — it should retry on the very next pass', () => {
-    const now = Date.now();
-    const networkFailed = { ...item('a'), attempts: 1, lastStatus: 0, lastAttemptAt: now };
-    expect(shouldWaitBeforeRetry(networkFailed, now + 1)).toBe(false);
-  });
-
-  it('does not wait when there have been no attempts yet', () => {
-    expect(shouldWaitBeforeRetry(item('a'), Date.now())).toBe(false);
+describe('shouldWaitBeforeRetry (in-memory, keyed by id)', () => {
+  it('is false for an id with no recorded backoff state', () => {
+    expect(shouldWaitBeforeRetry('never-seen', Date.now())).toBe(false);
   });
 });
 
-describe('flushQueue backoff', () => {
-  it('skips a transient failure on an immediate next pass', async () => {
-    await enqueue(item('a'));
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('boom', { status: 500 }));
-
-    await flushQueue(() => 'tok');
-    expect(fetchMock).toHaveBeenCalledOnce();
-
-    const result = await flushQueue(() => 'tok');
-    expect(result).toEqual({ sent: 0, failed: 0 });
-    expect(fetchMock).toHaveBeenCalledOnce(); // not called again — still backing off
-  });
-
-  it('retries a transient failure once its backoff window has elapsed', async () => {
+describe('flushQueue transient backoff (in-memory, escalates across repeated failures)', () => {
+  it('escalates the backoff window across repeated transient failures, then eventually retries', async () => {
     await enqueue(item('a'));
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockImplementation(() => Promise.resolve(new Response('boom', { status: 500 })));
 
+    const base = Date.now();
+    const nowSpy = vi.spyOn(Date, 'now');
+    const at = (deltaSeconds: number) => base + deltaSeconds * 1000;
+
+    // t=0: first failure — next attempt not allowed until +30 s.
+    nowSpy.mockReturnValue(at(0));
     await flushQueue(() => 'tok');
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    const [afterFirst] = await listQueued();
-    await enqueue({ ...afterFirst, lastAttemptAt: Date.now() - 31_000 });
-
+    // t=30 s: window elapsed — retried; next allowed at +90 s (30 s * 2^1 later).
+    nowSpy.mockReturnValue(at(30));
     await flushQueue(() => 'tok');
     expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // t=60 s: still inside the 30 s→90 s window — skipped, no fetch.
+    nowSpy.mockReturnValue(at(60));
+    await flushQueue(() => 'tok');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // t=90 s: window elapsed — retried; next allowed at +210 s (30 s * 2^2 later).
+    nowSpy.mockReturnValue(at(90));
+    await flushQueue(() => 'tok');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    // t=150 s: still inside the 90 s→210 s window — skipped, no fetch.
+    nowSpy.mockReturnValue(at(150));
+    await flushQueue(() => 'tok');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    // t=270 s: window elapsed — retried. 4 calls total by t=270 s, not 6.
+    nowSpy.mockReturnValue(at(270));
+    await flushQueue(() => 'tok');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
-  it('does not back off a network-failed item — it retries on the very next pass', async () => {
+  it('never backs off a network-failed item — it is fetched on every pass', async () => {
     await enqueue(item('a'));
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
 
     await flushQueue(() => 'tok');
-    expect(fetchMock).toHaveBeenCalledOnce();
-
     await flushQueue(() => 'tok');
+    await flushQueue(() => 'tok');
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('retryQueued clears the backoff so an immediate flush actually fetches again', async () => {
+    await enqueue(item('a'));
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => Promise.resolve(new Response('boom', { status: 500 })));
+
+    await flushQueue(() => 'tok'); // seeds backoff — next attempt not allowed for 30 s
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await flushQueue(() => 'tok'); // immediately again — still inside the window, skipped
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await retryQueued('a');
+    await flushQueue(() => 'tok'); // a human retry must bypass backoff entirely
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

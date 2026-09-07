@@ -3,12 +3,12 @@
 /**
  * `useOfflineQueue`'s flush coordination (Module G — phase 2a re-review).
  *
- * These two behaviours only show up when a flush pass is actually in
- * flight, so they're exercised through `renderHook` rather than unit-testing
+ * These behaviours only show up when a flush pass is actually in flight, so
+ * they're exercised through `renderHook` rather than unit-testing
  * module-private functions directly: `flushShared`, `retryItemShared`, and
  * `retryAllShared` are not exported (only `requestImmediateFlush` is), and
- * the coalescing/backoff-bypass behaviour depends on the real async
- * interleaving between an in-flight `fetch` and a second caller.
+ * the chaining behaviour depends on the real async interleaving between an
+ * in-flight `fetch` and a second caller.
  */
 
 import 'fake-indexeddb/auto';
@@ -37,11 +37,11 @@ afterEach(() => {
 });
 
 describe('useOfflineQueue — flush coordination', () => {
-  it('a retryAll issued while a flush is in flight still results in a second pass', async () => {
+  it('a retryAll issued while a flush is in flight waits for it, then runs its own pass', async () => {
     await enqueue(item('a'));
 
     // The first fetch call (from the hook's mount-time opportunistic flush)
-    // is held open so we can call retryAll() while flushing === true.
+    // is held open so we can call retryAll() while a pass is still running.
     let releaseFirstFetch: (() => void) | undefined;
     const firstFetch = new Promise<Response>((_resolve, reject) => {
       releaseFirstFetch = () => reject(new TypeError('Failed to fetch'));
@@ -55,19 +55,27 @@ describe('useOfflineQueue — flush coordination', () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
 
-    // Issued while the mount flush is still in flight — must coalesce onto
-    // it rather than silently no-op or get lost until the next 5 s poll.
-    let retryAllResult: { sent: number; failed: number } | undefined;
-    await act(async () => {
-      retryAllResult = await result.current.retryAll();
+    // Issued while the mount flush is still in flight — must chain behind
+    // it. retryAll() itself now WAITS for both passes, so don't await it
+    // yet: capture the promise and keep making assertions.
+    let retryAllPromise!: Promise<{ sent: number; failed: number }>;
+    act(() => {
+      retryAllPromise = result.current.retryAll();
     });
-    expect(retryAllResult).toEqual({ sent: 0, failed: 0 });
+
+    // Still only the one (stalled) fetch call — the chained request hasn't
+    // run its own pass yet, it's waiting on the in-flight one.
+    expect(fetchMock).toHaveBeenCalledOnce();
 
     // Release the stalled first attempt (a network failure — flushQueue
-    // stops the pass there). Its `finally` should now see the coalesced
-    // request and immediately run a second pass.
+    // stops the pass there). The chained retryAll should now run its own
+    // pass, which also hits the network-failure mock.
     releaseFirstFetch?.();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+    await act(async () => {
+      await retryAllPromise;
+    });
 
     unmount();
   });

@@ -19,6 +19,12 @@
  * `retryAll` (every set-aside item — see `useOfflineQueue.ts`), and
  * `retryAuthRejected` (every item last rejected for an auth reason, run
  * after a fresh login).
+ *
+ * On a successful drain, `flushQueue` also clears the item's stable
+ * client-id scope (see `clientId.ts`) — an app-level concept this generic
+ * queue module otherwise knows nothing about, but the drain is the only
+ * place that actually knows a write reached the server, so it's deliberately
+ * done here rather than left to a caller who can't observe that moment.
  */
 
 import { DEFAULT_WRITE_TIMEOUT_MS } from '@/lib/mobile/client';
@@ -99,6 +105,64 @@ const MAX_RETRIES = 3;
  * transient and worth retrying indefinitely.
  */
 const PERMANENT_REJECTION_STATUSES = new Set([400, 401, 403, 404, 413, 422]);
+
+/** Baseline wait before retrying a transient failure again (ms) — see {@link shouldWaitBeforeRetry}. */
+const BACKOFF_BASE_MS = 30_000;
+/** Cap on the exponential backoff wait (ms). */
+const BACKOFF_MAX_MS = 30 * 60_000;
+
+/**
+ * In-memory transient-failure backoff, keyed by item id — deliberately NOT
+ * derived from the queued record. `flushQueue` skips re-writing the record
+ * when a transient (5xx/429) outcome is byte-identical to the last one (see
+ * the write-dedup logic there), so a record-based backoff computed from
+ * `attempts`/`lastAttemptAt` would freeze at its very first window forever
+ * once the server starts returning the exact same error — precisely the
+ * case this exists to protect (a large upload stuck behind a captive
+ * portal, say). Losing this map on a page reload is fine: a reload is a
+ * reasonable moment to retry a stuck item immediately rather than wait out
+ * an escalated window.
+ */
+const backoff = new Map<string, { failures: number; nextAttemptAt: number }>();
+
+/** Records one more transient failure for `id`, escalating its backoff window. */
+function noteTransientFailure(id: string, now: number): void {
+  const prev = backoff.get(id);
+  const failures = (prev?.failures ?? 0) + 1;
+  const wait = Math.min(BACKOFF_BASE_MS * 2 ** (failures - 1), BACKOFF_MAX_MS);
+  backoff.set(id, { failures, nextAttemptAt: now + wait });
+}
+
+/**
+ * True while `id` is still inside its exponential backoff window from a
+ * prior transient (5xx/429) failure — the wait doubles each failure (30 s,
+ * 60 s, 120 s, …) up to {@link BACKOFF_MAX_MS}, so a large photo stuck
+ * behind a flaky link isn't re-uploaded on every 30 s auto-flush pass
+ * forever.
+ *
+ * Cleared (see {@link flushQueue}, `removeQueued`, `retryQueued`) on:
+ *  - success/409 (the item is gone — nothing left to back off);
+ *  - a network failure (that resolves the moment the link returns, so it
+ *    should retry on the very next pass rather than wait out a window);
+ *  - a user-initiated retry (`retryQueued`) — an explicit retry restarts
+ *    escalation from scratch rather than honoring a window set by an
+ *    unattended auto-flush.
+ *
+ * Does NOT apply to a permanent rejection (see
+ * {@link PERMANENT_REJECTION_STATUSES}) — those already have their own
+ * bounded retries-then-set-aside sequence ({@link MAX_RETRIES}), which this
+ * must not slow down or interfere with.
+ */
+export function shouldWaitBeforeRetry(id: string, now: number): boolean {
+  const entry = backoff.get(id);
+  return entry != null && now < entry.nextAttemptAt;
+}
+
+/** Test-only / user-retry hook: forgets backoff state for one id, or every id when omitted. */
+export function resetBackoff(id?: string): void {
+  if (id == null) backoff.clear();
+  else backoff.delete(id);
+}
 
 /**
  * Ids currently being sent live by `submitOrQueue`, keyed to a count rather
@@ -218,13 +282,16 @@ export async function listQueued(): Promise<QueuedItem[]> {
   return items as QueuedItem[];
 }
 
-/** Removes a single item by id (no-op if it is already gone). */
+/** Removes a single item by id (no-op if it is already gone). Also forgets any in-memory backoff state for it. */
 export async function removeQueued(id: string): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).delete(id);
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => {
+      backoff.delete(id);
+      resolve();
+    };
     tx.onerror = () => reject(tx.error ?? new Error('Failed to remove item'));
     tx.onabort = () => reject(tx.error ?? new Error('Remove transaction aborted'));
   });
@@ -258,17 +325,20 @@ export async function queueCount(): Promise<number> {
  * Clears the set-aside state so the next flush pass replays the item: drops
  * `failed`/`retries` (so it is eligible again), `lastStatus`/`lastError` (so
  * a reset row no longer shows the old failure, or re-triggers the sync
- * screen's session-expired prompt off a stale 401), AND `lastAttemptAt` — a
- * user-initiated retry must bypass {@link shouldWaitBeforeRetry}'s
- * exponential backoff entirely (that backoff exists to protect an
- * unattended auto-flush from hammering a stuck item, not to make a runner
- * who explicitly asked to retry wait up to 30 minutes). `attempts` is kept
- * as a historical trail. No-op when the item is absent.
+ * screen's session-expired prompt off a stale 401), AND `lastAttemptAt`
+ * (purely informational at this point — the backoff itself lives in memory,
+ * see {@link shouldWaitBeforeRetry}, and is cleared below). `attempts` is
+ * kept as a historical trail. No-op when the item is absent.
  *
  * The read and write happen in a SINGLE `readwrite` transaction (rather than
  * a separate read then a separate `enqueue`) so a concurrent `flushQueue`
  * pass replaying the same item can't interleave between the two — either
  * this reset lands wholly before or wholly after that pass's own put.
+ *
+ * Also forgets `id`'s in-memory backoff state — a user-initiated retry must
+ * bypass exponential backoff entirely; that backoff exists to protect an
+ * unattended auto-flush from hammering a stuck item, not to make a runner
+ * who explicitly asked to retry wait up to 30 minutes.
  */
 export async function retryQueued(id: string): Promise<void> {
   const db = await openDb();
@@ -288,7 +358,10 @@ export async function retryQueued(id: string): Promise<void> {
       store.put(rest);
     };
     getRequest.onerror = () => reject(getRequest.error ?? new Error('Failed to read item to retry'));
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => {
+      backoff.delete(id);
+      resolve();
+    };
     tx.onerror = () => reject(tx.error ?? new Error('Retry transaction failed'));
     tx.onabort = () => reject(tx.error ?? new Error('Retry transaction aborted'));
   });
@@ -389,33 +462,6 @@ function withAttempt(item: QueuedItem, status: number, error: string): QueuedIte
   };
 }
 
-/** Baseline wait before retrying a transient failure again (ms) — see {@link shouldWaitBeforeRetry}. */
-const BACKOFF_BASE_MS = 30_000;
-/** Cap on the exponential backoff wait (ms). */
-const BACKOFF_MAX_MS = 30 * 60_000;
-
-/**
- * True while a TRANSIENT failure (5xx/429) should keep waiting before its
- * next replay attempt — the wait doubles each attempt (30 s, 60 s, 120 s, …)
- * up to {@link BACKOFF_MAX_MS}, so a large photo stuck behind a flaky link
- * isn't re-uploaded on every 30 s auto-flush pass forever.
- *
- * Deliberately does NOT apply to:
- *  - a network failure (`lastStatus === 0`) — that resolves the moment the
- *    link returns, so it should retry on the very next pass rather than
- *    wait out a growing backoff window;
- *  - a permanent rejection (see {@link PERMANENT_REJECTION_STATUSES}) —
- *    those already have their own bounded retries-then-set-aside sequence
- *    ({@link MAX_RETRIES}), which this must not slow down or interfere with.
- */
-export function shouldWaitBeforeRetry(item: QueuedItem, now: number): boolean {
-  if (item.lastStatus == null || item.lastStatus === 0) return false;
-  if (PERMANENT_REJECTION_STATUSES.has(item.lastStatus)) return false;
-  if ((item.attempts ?? 0) <= 0 || item.lastAttemptAt == null) return false;
-  const wait = Math.min(BACKOFF_BASE_MS * 2 ** ((item.attempts ?? 1) - 1), BACKOFF_MAX_MS);
-  return now - item.lastAttemptAt < wait;
-}
-
 /**
  * Replays every queued item, oldest first.
  *
@@ -436,9 +482,9 @@ export function shouldWaitBeforeRetry(item: QueuedItem, now: number): boolean {
  *    offline mid-flush, or a captive-portal link that never answers — so
  *    order is preserved and we do not hammer a dead connection;
  *  - skips items currently being sent live (see `markInFlight`);
- *  - skips a transient failure still inside its exponential backoff window
- *    (see {@link shouldWaitBeforeRetry}) so a large photo stuck behind a
- *    flaky link isn't re-uploaded on every pass.
+ *  - skips a transient failure still inside its in-memory exponential
+ *    backoff window (see {@link shouldWaitBeforeRetry}) so a large photo
+ *    stuck behind a flaky link isn't re-uploaded on every pass.
  *
  * Every non-2xx/409 attempt (including the network-error/timeout case) also
  * records bookkeeping — `attempts`, `lastStatus` (0 for a network error),
@@ -446,7 +492,8 @@ export function shouldWaitBeforeRetry(item: QueuedItem, now: number): boolean {
  * a write hasn't gone through yet. A network failure or a transient failure
  * that is byte-identical to the last recorded one (same status, same body)
  * is NOT re-recorded — nothing changed, so the item is left as-is rather
- * than churning an IndexedDB write every pass.
+ * than churning an IndexedDB write every pass. The in-memory backoff still
+ * escalates on every transient outcome regardless of that write-dedup.
  *
  * Items already flagged `failed` are skipped entirely.
  *
@@ -473,7 +520,7 @@ export async function flushQueue(
     // it this pass so we don't replay a stale body over a newer one.
     if (inFlight.has(item.id)) continue;
     // A transient failure is still inside its exponential backoff window.
-    if (shouldWaitBeforeRetry(item, Date.now())) continue;
+    if (shouldWaitBeforeRetry(item.id, Date.now())) continue;
 
     const init = buildRequestInit(item, getToken());
 
@@ -481,10 +528,14 @@ export async function flushQueue(
     try {
       response = await fetch(item.url, init);
     } catch {
-      // Network error: connection dropped. Record the FIRST offline
+      // Network error: connection dropped. Resolves the moment the link
+      // returns, so it must retry on the very next pass — forget any
+      // backoff state (there shouldn't be any, but a permanent-rejection
+      // item can't have any either way). Record the FIRST offline
       // observation so the sync screen can show it; a consecutive network
       // failure (already `lastStatus === 0`) has nothing new to log, so
       // skip the re-put. Stop flushing either way — keep remaining items.
+      resetBackoff(item.id);
       if (item.lastStatus !== 0) {
         await enqueue(withAttempt(item, 0, 'network')).catch((err: unknown) => {
           console.error('[offline queue] failed to record attempt', item.id, err);
@@ -530,8 +581,11 @@ export async function flushQueue(
       failed += 1;
     } else {
       // 5xx / 429 — transient server error, keep for the next pass
-      // uncounted. Byte-identical to the last recorded outcome (same
-      // status, same body) → nothing new to log, skip the re-put.
+      // uncounted. Escalates the in-memory backoff on EVERY transient
+      // outcome, independent of whether the record below gets re-put.
+      noteTransientFailure(item.id, Date.now());
+      // Byte-identical to the last recorded outcome (same status, same
+      // body) → nothing new to log, skip the re-put.
       const detail = await response.text().catch(() => '');
       if (item.lastStatus !== response.status || item.lastError !== detail.slice(0, 200)) {
         await enqueue(withAttempt(item, response.status, detail)).catch((err: unknown) => {
