@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
+import { requestPersistentStorage } from '@/lib/offline/persistentStorage';
 import BottomNav from '@/components/mobile/BottomNav';
 import OfflineBanner from '@/components/mobile/OfflineBanner';
 import ServiceWorkerRegister from '@/components/mobile/ServiceWorkerRegister';
@@ -27,6 +28,12 @@ export default function MobileAppLayout({
       router.replace('/m/login');
     }
   }, [loading, isAuthenticated, router]);
+
+  // Ask for durable storage once the user is in — the offline queue (and its
+  // photo blobs) must survive Android storage pressure.
+  useEffect(() => {
+    if (isAuthenticated) void requestPersistentStorage();
+  }, [isAuthenticated]);
 
   if (loading || !isAuthenticated) {
     return (
