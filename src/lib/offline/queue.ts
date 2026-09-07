@@ -15,6 +15,8 @@
  * for the hook layer and the wiring used by forms.
  */
 
+import { DEFAULT_WRITE_TIMEOUT_MS } from '@/lib/mobile/client';
+
 const DB_NAME = 'fleetops-offline';
 const DB_VERSION = 1;
 const STORE = 'queue';
@@ -217,7 +219,11 @@ function buildRequestInit(item: QueuedItem, token: string | null): RequestInit {
     if (!headers['Content-Type']) headers['Content-Type'] = 'application/json';
   }
 
-  return { method: item.method, headers, body };
+  // A per-item timeout so a captive-portal / half-dead link can't hang the
+  // first replay forever and stall the whole drain. `withTimeout` in
+  // client.ts is private to that module — `AbortSignal.timeout` is
+  // supported in every SW/browser context this replay runs in.
+  return { method: item.method, headers, body, signal: AbortSignal.timeout(DEFAULT_WRITE_TIMEOUT_MS) };
 }
 
 /**
@@ -230,8 +236,9 @@ function buildRequestInit(item: QueuedItem, token: string | null): RequestInit {
  *    its `retries`; after {@link MAX_RETRIES} failed attempts it is set aside
  *    (`failed: true`, console.warn'd) so it stops retrying but stays listable;
  *  - keeps items on other non-2xx responses (e.g. 5xx) for a later attempt;
- *  - STOPS the whole flush on a network error (offline mid-flush) so order is
- *    preserved and we do not hammer a dead connection.
+ *  - STOPS the whole flush on a network error or per-item timeout (45 s) —
+ *    offline mid-flush, or a captive-portal link that never answers — so
+ *    order is preserved and we do not hammer a dead connection.
  *
  * Items already flagged `failed` are skipped entirely.
  *
