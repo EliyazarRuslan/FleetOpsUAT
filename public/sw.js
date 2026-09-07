@@ -44,6 +44,13 @@ const PRECACHE_ROUTES = [
 ];
 const OFFLINE_FALLBACK = '/m/assignments';
 
+/**
+ * Absolute URLs of the precached routes — inserted into SHELL_CACHE first,
+ * so without protection they'd be the first entries `trimCache` slices off
+ * once a phone's dynamic /m/recoveries/job/* history pushes past the cap.
+ */
+const PROTECTED_SHELL_URLS = new Set(PRECACHE_ROUTES.map((r) => new URL(r, self.location.origin).href));
+
 /** Upper bound on cached build assets (each deploy adds new hashed files). */
 const STATIC_CACHE_MAX_ENTRIES = 300;
 /** Upper bound on cached shell pages (one entry per distinct /m path visited). */
@@ -75,9 +82,15 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(keys.flatMap((key) => (KNOWN_CACHES.includes(key) ? [] : [caches.delete(key)]))),
       )
+      // Claim first — precaching hits the network and must not delay
+      // controlling the page on a dead link.
+      .then(() => self.clients.claim())
       .then(() =>
-        // Re-precache: a redeploy that leaves sw.js byte-identical does NOT
-        // re-run `install`, so refresh core-route markup here too.
+        // Refresh the core-route markup on every worker update (install
+        // already did it for the very first version; activate covers
+        // upgrades where the shell cache survived). NOTE: a redeploy that
+        // leaves sw.js byte-identical runs neither install nor activate —
+        // bump SHELL_CACHE to force a refresh; see the constant's comment.
         caches
           .open(SHELL_CACHE)
           .then((cache) =>
@@ -86,11 +99,10 @@ self.addEventListener('activate', (event) => {
       )
       .then(() =>
         Promise.all([
-          trimCache(SHELL_CACHE, SHELL_CACHE_MAX_ENTRIES),
+          trimCache(SHELL_CACHE, SHELL_CACHE_MAX_ENTRIES, PROTECTED_SHELL_URLS),
           trimCache(STATIC_CACHE, STATIC_CACHE_MAX_ENTRIES),
         ]),
-      )
-      .then(() => self.clients.claim()),
+      ),
   );
 });
 
@@ -110,14 +122,20 @@ function putInCache(cacheName, key, response) {
  * re-appends an existing key to the end — so as long as `networkFirst` keeps
  * re-putting on every fresh network hit, this trim behaves like LRU. Skipping
  * the re-put on a hit would turn it back into plain FIFO.
+ *
+ * `protectedUrls` (a Set of absolute URLs, or undefined) is excluded from
+ * eviction candidates — used to keep the precached core routes in
+ * SHELL_CACHE even though they were the first entries inserted.
  */
-function trimCache(cacheName, max) {
+function trimCache(cacheName, max, protectedUrls) {
   return caches
     .open(cacheName)
     .then((cache) =>
       cache.keys().then((keys) => {
-        if (keys.length <= max) return undefined;
-        return Promise.all(keys.slice(0, keys.length - max).map((key) => cache.delete(key)));
+        const excess = keys.length - max;
+        if (excess <= 0) return undefined;
+        const victims = protectedUrls ? keys.filter((key) => !protectedUrls.has(key.url)) : keys;
+        return Promise.all(victims.slice(0, excess).map((key) => cache.delete(key)));
       }),
     )
     .catch(() => undefined);
@@ -127,8 +145,8 @@ function trimCache(cacheName, max) {
 function maybeTrim(cacheName) {
   putCounts[cacheName] = (putCounts[cacheName] || 0) + 1;
   if (putCounts[cacheName] % TRIM_EVERY !== 0) return Promise.resolve();
-  const max = cacheName === SHELL_CACHE ? SHELL_CACHE_MAX_ENTRIES : STATIC_CACHE_MAX_ENTRIES;
-  return trimCache(cacheName, max);
+  if (cacheName === SHELL_CACHE) return trimCache(SHELL_CACHE, SHELL_CACHE_MAX_ENTRIES, PROTECTED_SHELL_URLS);
+  return trimCache(STATIC_CACHE, STATIC_CACHE_MAX_ENTRIES);
 }
 
 /**
@@ -139,10 +157,18 @@ function maybeTrim(cacheName) {
  */
 function networkFirst(event, request, cacheName, cacheKey, ms, onMiss) {
   const networkPromise = fetch(request).then((response) => {
-    if (!response.ok) {
+    // Navigations use `redirect: 'manual'`, so a 3xx arrives as an
+    // opaqueredirect with `ok === false` — that's not an error to swallow
+    // with a cached page, it must pass through so the browser follows it.
+    if (!response.ok && response.type !== 'opaqueredirect') {
       // 404/5xx: prefer a good cached copy over an error document.
       return caches.match(cacheKey).then((cached) => cached || response);
     }
+    // Safe to call even after the timeout path below has already resolved
+    // the outer promise: the browser only needs one pending `waitUntil` to
+    // keep the worker alive, and that timeout path's own
+    // `event.waitUntil(networkPromise.catch(...))` already covers this same
+    // chain — do not remove that line when touching the timer below.
     event.waitUntil(putInCache(cacheName, cacheKey, response).then(() => maybeTrim(cacheName)));
     return response;
   });
