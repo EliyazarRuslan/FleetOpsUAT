@@ -3,10 +3,18 @@
 /**
  * Slim connectivity banner for the mobile shell (Module G).
  *
- * Shows an amber bar while offline or while items are queued, and flashes a
- * green "Synced" confirmation after a flush drains the queue. Sits fixed at
- * the top of the mobile layout so field staff always know whether their
- * submissions have landed.
+ * Three states:
+ *  - Amber: offline, or at least one item is actively waiting/retrying
+ *    (`pending - failed > 0`). Carries Retry now + Clear.
+ *  - Calm neutral (online, nothing actively retrying, but some items are
+ *    set aside after exhausting their retries): retrying does nothing for a
+ *    set-aside item, so no Retry control — just a link to /m/sync and Clear.
+ *  - Green "Synced" flash: fires once the actively-retrying count (not the
+ *    raw queue length, which still includes set-aside items) drops to zero
+ *    while online.
+ *
+ * Sits fixed at the top of the mobile layout so field staff always know
+ * whether their submissions have landed.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -18,7 +26,7 @@ import { cn } from '@/lib/utils';
 /** How long the green "Synced" flash stays visible (ms). */
 const SYNCED_FLASH_MS = 2500;
 
-/** Shared shell for both the amber (offline/queued) and green (synced) bars. */
+/** Shared shell for the amber, calm, and green bars. */
 const BANNER_CLS =
   'fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-2 px-4 py-1.5 text-center text-xs font-medium';
 
@@ -31,7 +39,11 @@ export default function OfflineBanner() {
   const { online, pending, failed, flush, clear } = useOfflineQueue();
   const [showSynced, setShowSynced] = useState(false);
   const [busy, setBusy] = useState(false);
-  const prevPending = useRef(0);
+  const prevActivePending = useRef(0);
+
+  // Items still actively waiting/retrying — excludes those set aside after
+  // exhausting their retries, which Retry can't do anything for.
+  const activePending = Math.max(0, pending - failed);
 
   const onRetry = async () => {
     setBusy(true);
@@ -43,18 +55,23 @@ export default function OfflineBanner() {
     try { await clear(); } finally { setBusy(false); }
   };
 
-  // Flash "Synced" when the queue transitions from non-empty to empty.
+  // Flash "Synced" when the actively-retrying count transitions from
+  // non-empty to empty while online. Set-aside items don't block this —
+  // they aren't "in progress", they're waiting on a human.
   useEffect(() => {
-    if (prevPending.current > 0 && pending === 0 && online) {
+    if (prevActivePending.current > 0 && activePending === 0 && online) {
       setShowSynced(true);
       const timer = window.setTimeout(() => setShowSynced(false), SYNCED_FLASH_MS);
-      prevPending.current = pending;
+      prevActivePending.current = activePending;
       return () => window.clearTimeout(timer);
     }
-    prevPending.current = pending;
-  }, [pending, online]);
+    prevActivePending.current = activePending;
+  }, [activePending, online]);
 
-  const offlineOrQueued = !online || pending > 0;
+  const showAmber = !online || activePending > 0;
+  // Online, nothing actively retrying, but some items are parked — a calmer
+  // bar since there is nothing to actively wait on, just a human decision.
+  const showNeedsAttention = online && !showAmber && failed > 0;
 
   // Redundant on the sync screen itself — its header already carries "Retry
   // all" and the fixed bar would cover it.
@@ -62,11 +79,11 @@ export default function OfflineBanner() {
     return null;
   }
 
-  if (!offlineOrQueued && !showSynced) {
+  if (!showAmber && !showNeedsAttention && !showSynced) {
     return null;
   }
 
-  if (offlineOrQueued) {
+  if (showAmber) {
     const attentionSuffix = failed > 0 ? ` · ${failed} need attention` : '';
     const label = !online
       ? `Offline — ${pending} queued, will sync when back online${attentionSuffix}`
@@ -113,6 +130,34 @@ export default function OfflineBanner() {
             </button>
           </span>
         )}
+      </div>
+    );
+  }
+
+  if (showNeedsAttention) {
+    const label = `${failed} ${failed === 1 ? 'item needs' : 'items need'} attention`;
+
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className={cn(BANNER_CLS, 'border-b border-[var(--color-warm-border)] text-neutral-700')}
+        style={{ background: 'var(--color-surface)' }}
+      >
+        <span aria-hidden className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-neutral-400" />
+        <Link href="/m/sync" aria-label="Open sync screen" className="underline underline-offset-2">
+          {label}
+        </Link>
+        <span className="ml-1 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onClear}
+            disabled={busy}
+            className={cn(BANNER_ACTION_CLS, 'underline')}
+          >
+            Clear
+          </button>
+        </span>
       </div>
     );
   }
