@@ -105,9 +105,12 @@ export function useBreakdownReport({
       const report = outcome.data;
 
       // Upload photos against the returned report id. Offline-tolerant: a
-      // mid-flight drop queues the photo instead of losing it.
-      if (photos.length > 0 && token) {
-        await uploadBreakdownPhotos(photos, report.id, token, plate ? { vehicleNumber: plate } : undefined);
+      // mid-flight drop queues the photo instead of losing it. Symmetric with
+      // the queued path above — a missing token also queues rather than
+      // dropping the photo (uploadOrQueuePhotos treats an empty token like
+      // offline).
+      if (photos.length > 0) {
+        await uploadBreakdownPhotos(photos, report.id, token ?? '', plate ? { vehicleNumber: plate } : undefined);
       }
       return report;
     },

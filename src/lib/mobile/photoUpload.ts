@@ -73,11 +73,19 @@ export async function uploadOrQueuePhotos(
         form.append(key, value);
       }
       try {
+        // AbortSignal.timeout is Safari/iOS 16+ only — on an older WebView it
+        // would throw synchronously (before the try below can catch it) and
+        // every photo would silently queue forever. Fall back to no timeout
+        // there rather than crash the upload path.
+        const signal =
+          typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+            ? AbortSignal.timeout(PHOTO_TIMEOUT_MS)
+            : undefined;
         const res = await fetch('/api/mobile/photos', {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
           body: form,
-          signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS),
+          signal,
         });
         if (!res.ok) return null;
         const json = await res.json().catch(() => null);
