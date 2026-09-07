@@ -8,6 +8,7 @@ import {
   failedCount,
   flushQueue,
   listQueued,
+  retryAuthRejected,
   retryQueued,
 } from './queue';
 
@@ -171,15 +172,59 @@ describe('flushQueue', () => {
     expect(a.lastError).toBe('network');
   });
 
-  it('retryQueued clears the set-aside flag and retry count so the next pass sends it', async () => {
-    await enqueue({ ...item('a'), failed: true, retries: 3, lastStatus: 401 });
+  it('retryQueued clears the set-aside flag, retry count, and last-failure fields so the next pass sends it', async () => {
+    await enqueue({
+      ...item('a'),
+      failed: true,
+      retries: 3,
+      lastStatus: 401,
+      lastError: 'expired',
+      attempts: 3,
+      lastAttemptAt: 12345,
+    });
     await retryQueued('a');
     const [a] = await listQueued();
     expect(a.failed).toBeUndefined();
     expect(a.retries).toBeUndefined();
+    expect(a.lastStatus).toBeUndefined();
+    expect(a.lastError).toBeUndefined();
+    // Historical trail is kept.
+    expect(a.attempts).toBe(3);
+    expect(a.lastAttemptAt).toBe(12345);
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse());
     await flushQueue(() => 'tok');
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('retryAuthRejected resets every item last rejected for 401 or 403, leaving others alone', async () => {
+    await enqueue({ ...item('a'), failed: true, retries: 3, lastStatus: 401, lastError: 'expired' });
+    await enqueue({ ...item('b'), retries: 1, lastStatus: 403, lastError: 'forbidden' });
+    await enqueue({ ...item('c'), retries: 2, lastStatus: 500, lastError: 'boom' });
+
+    const count = await retryAuthRejected();
+    expect(count).toBe(2);
+
+    const items = await listQueued();
+    const byId = Object.fromEntries(items.map((i) => [i.id, i]));
+
+    expect(byId.a.failed).toBeUndefined();
+    expect(byId.a.retries).toBeUndefined();
+    expect(byId.a.lastStatus).toBeUndefined();
+
+    expect(byId.b.retries).toBeUndefined();
+    expect(byId.b.lastStatus).toBeUndefined();
+
+    // Untouched — its last failure was not an auth rejection.
+    expect(byId.c.retries).toBe(2);
+    expect(byId.c.lastStatus).toBe(500);
+  });
+
+  it('retryAuthRejected is a no-op (returns 0) when nothing was rejected for auth', async () => {
+    await enqueue({ ...item('a'), retries: 1, lastStatus: 500 });
+    expect(await retryAuthRejected()).toBe(0);
+    const [a] = await listQueued();
+    expect(a.retries).toBe(1);
+    expect(a.lastStatus).toBe(500);
   });
 
   it('discardQueued removes the item', async () => {

@@ -10,9 +10,10 @@
 import 'fake-indexeddb/auto';
 import { act, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { idbStorage } from '@/lib/offline/idbStorage';
 import { QUERY_CACHE_KEY } from '@/lib/offline/queryPersistence';
+import { enqueue, listQueued } from '@/lib/offline/queue';
 import { MobileAuthProvider } from './auth';
 import { useMobileAuth, type MobileAuthState } from './auth-context';
 import type { MobileUser } from './types';
@@ -118,5 +119,27 @@ describe('MobileAuthProvider cache hygiene', () => {
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
     expect(await idbStorage.getItem(QUERY_CACHE_KEY)).toBeNull();
     expect(window.localStorage.getItem(TOKEN_KEY)).toBe('t2');
+  });
+
+  it('a new session gives auth-rejected offline items (401/403) another chance', async () => {
+    const { auth } = await mount();
+    await enqueue({
+      id: 'stale-report',
+      url: '/api/mobile/things/stale-report',
+      method: 'POST',
+      body: { hello: 'world' },
+      kind: 'thing',
+      createdAt: Date.now(),
+      failed: true,
+      retries: 3,
+      lastStatus: 401,
+    });
+
+    act(() => auth.setSession({ token: 't2', user: secondUser }));
+
+    await vi.waitFor(async () => {
+      const [item] = await listQueued();
+      expect(item.failed).toBeUndefined();
+    });
   });
 });

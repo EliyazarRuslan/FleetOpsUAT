@@ -248,7 +248,13 @@ export async function queueCount(): Promise<number> {
   }
 }
 
-/** Clears the set-aside state so the next flush pass replays the item. No-op when absent. */
+/**
+ * Clears the set-aside state so the next flush pass replays the item: drops
+ * `failed`/`retries` (so it is eligible again) AND `lastStatus`/`lastError`
+ * (so a reset row no longer shows the old failure, or re-triggers the sync
+ * screen's session-expired prompt off a stale 401). `attempts`/`lastAttemptAt`
+ * are kept as a historical trail. No-op when the item is absent.
+ */
 export async function retryQueued(id: string): Promise<void> {
   const db = await openDb();
   const existing = await promisifyRequest<QueuedItem | undefined>(
@@ -258,7 +264,43 @@ export async function retryQueued(id: string): Promise<void> {
   const rest: QueuedItem = { ...existing };
   delete rest.failed;
   delete rest.retries;
+  delete rest.lastStatus;
+  delete rest.lastError;
   await enqueue(rest);
+}
+
+/**
+ * Call after a fresh login: items previously set aside for an auth reason
+ * (401/403 — see {@link PERMANENT_REJECTION_STATUSES}) get another chance
+ * with the new token. Without this, an item that exhausted its retries
+ * against an expired token would stay `failed` forever — logging back in
+ * would never resurrect it, silently breaking the sync screen's promise
+ * that queued items send once the runner logs back in.
+ *
+ * Resets every item whose LAST recorded attempt was a 401/403 (not only
+ * those already flagged `failed` — an item mid-retry with an auth failure
+ * gets the same fresh start rather than waiting out its remaining attempts
+ * against a token that's already known to be stale).
+ *
+ * @returns the count of items reset. Never throws — a listing failure is
+ * logged and treated as "nothing to retry".
+ */
+export async function retryAuthRejected(): Promise<number> {
+  let items: QueuedItem[];
+  try {
+    items = await listQueued();
+  } catch (err) {
+    console.error('[offline queue] retryAuthRejected: failed to list queue', err);
+    return 0;
+  }
+
+  const authRejected = items.filter(
+    (item) => item.lastStatus === 401 || item.lastStatus === 403,
+  );
+  for (const item of authRejected) {
+    await retryQueued(item.id);
+  }
+  return authRejected.length;
 }
 
 /** Drops one item without sending it (the runner chose to discard). */

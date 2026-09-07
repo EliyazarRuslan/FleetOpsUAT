@@ -25,6 +25,7 @@ import {
 } from './client';
 import { clearPersistedQueries } from '@/lib/offline/queryPersistence';
 import { clearAllStableClientIds } from '@/lib/offline/clientId';
+import { retryAuthRejected } from '@/lib/offline/queue';
 import type { LoginResponse, MobileUser } from './types';
 
 const USER_KEY = 'fleetops_mobile_user';
@@ -73,6 +74,14 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
       setMobileToken(session.token);
       persistUser(session.user);
       setUser(session.user);
+      // Items set aside after exhausting their retries against an EXPIRED
+      // token would otherwise stay set aside forever — give them a fresh
+      // start now that a new token is in hand.
+      void retryAuthRejected()
+        .then((n) => {
+          if (n > 0) console.info(`[auth] re-queued ${n} auth-rejected offline item(s)`);
+        })
+        .catch((err) => console.error('[auth] failed to re-queue auth-rejected items', err));
     },
     [queryClient],
   );
