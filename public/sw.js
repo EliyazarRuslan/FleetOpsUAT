@@ -108,9 +108,10 @@ self.addEventListener('activate', (event) => {
 /** Store a successful same-origin response under `key` (a Request or a string path); never throws. */
 function putInCache(cacheName, key, response) {
   if (!response || response.status !== 200 || response.type !== 'basic') return Promise.resolve();
-  // Only content-hashed build assets are worth keeping — anything without
-  // `immutable` could change under the same URL.
-  if (cacheName === STATIC_CACHE && !(response.headers.get('Cache-Control') || '').includes('immutable')) {
+  // Build assets are only worth keeping when content-hashed (`immutable`);
+  // other static files cache normally.
+  const pathname = new URL(typeof key === 'string' ? key : key.url, self.location.origin).pathname;
+  if (pathname.startsWith('/_next/static/') && !(response.headers.get('Cache-Control') || '').includes('immutable')) {
     return Promise.resolve();
   }
   const copy = response.clone();
