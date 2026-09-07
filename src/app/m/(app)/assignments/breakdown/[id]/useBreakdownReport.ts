@@ -7,8 +7,8 @@ import {
   uploadOrQueuePhotos,
   type PickedPhoto,
 } from '@/lib/mobile/photoUpload';
-import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
-import { enqueue } from '@/lib/offline/queue';
+import { MobileApiError, getMobileToken } from '@/lib/mobile/client';
+import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { todaySg, fmtSgTime } from '@/lib/sgTime';
 import { toRichNotes, type BreakdownFormState } from '@/components/mobile/breakdown/types';
 
@@ -22,11 +22,17 @@ export interface ReportResponse {
 /**
  * Submit mutation for the Breakdown / Accident report form.
  *
- * Online: POST the sparse wire shape (rich 27-field payload JSON-stuffed into
- * `notes`), then upload photos against the returned report id. Offline: queue
- * the report + photos keyed on the shared `clientReportId` (the server dedupes
- * on it, so a queued replay can't double-post) and resolve with a synthetic
- * success so the caller navigates away.
+ * The report POST (sparse wire shape, rich 27-field payload JSON-stuffed into
+ * `notes`) goes through `submitOrQueue`, which sends it now or queues it
+ * (keyed on `clientReportId`, so a queued replay can't double-post) when
+ * offline, the fetch fails, or the request times out.
+ *
+ * Photos follow whichever outcome that produced: if the report was queued,
+ * photos are queued too (tagged with `clientReportId` since no server report
+ * id exists yet — the report-create reconcile links them once the queued
+ * POST lands); if the report was sent, photos upload against the returned
+ * report id (still offline-tolerant — a mid-flight drop queues the photo
+ * instead of losing it).
  */
 export function useBreakdownReport({
   assignmentId,
@@ -48,6 +54,10 @@ export function useBreakdownReport({
   const queryClient = useQueryClient();
 
   return useMutation<ReportResponse, Error>({
+    // The mobile QueryClient leaves mutations in TanStack's default 'online'
+    // mode (money-touching actions elsewhere rely on pause + auto-resume).
+    // This one queues its own work, so its mutationFn must RUN while offline.
+    networkMode: 'offlineFirst',
     mutationFn: async () => {
       const rich = toRichNotes(state, assignmentId);
       const reportUrl = `/api/mobile/assignments/${assignmentId}/report`;
@@ -61,32 +71,30 @@ export function useBreakdownReport({
         notes: JSON.stringify(rich),
       };
 
-      // Offline: queue the report (clientReportId dedupes server-side) and the
-      // photos (keyed to the eventual report via reportId once it exists is not
-      // possible here — they upload standalone and sync independently), then
-      // resolve with a synthetic success so onSuccess navigates away.
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        await enqueue({
-          id: clientReportId,
-          url: reportUrl,
-          method: 'POST',
-          kind: 'breakdown-report',
-          createdAt: Date.now(),
-          body: reportPayload,
-        });
-        // Queue any photos too, tagged with the shared clientReportId. No
-        // server report id exists yet, so on replay they hit /api/mobile/photos
-        // carrying clientReportId: the endpoint stores each tagged-but-unattached
-        // (under `unlinked/`), and the report-create reconcile links them once
-        // the queued report POST lands — closing the offline unlinking gap.
+      // One decision point: send now, or queue when the phone is offline, the
+      // fetch fails, or our timeout fires. `clientReportId` is the queue id,
+      // so a replay can never double-post.
+      const outcome = await submitOrQueue<ReportResponse>({
+        id: clientReportId,
+        url: reportUrl,
+        body: reportPayload,
+        kind: 'breakdown-report',
+      });
+
+      const token = getMobileToken();
+      const plate = state.vehicleNumber.trim().toUpperCase();
+
+      if (outcome.status === 'queued') {
+        // No server report id exists yet, so photos go up tagged with the
+        // shared clientReportId: the photo endpoint stores them unattached and
+        // the report-create reconcile links them once the queued POST lands.
         if (photos.length > 0) {
-          const token = getMobileToken();
-          const plate = state.vehicleNumber.trim().toUpperCase();
           await uploadOrQueuePhotos(photos, token ?? '', {
             clientReportId,
             ...(plate ? { vehicleNumber: plate } : {}),
           });
         }
+        // Synthetic success so onSuccess navigates away.
         return {
           id: clientReportId,
           assignmentId,
@@ -95,21 +103,12 @@ export function useBreakdownReport({
         } satisfies ReportResponse;
       }
 
-      const report = await mobileApi.post<ReportResponse>(reportUrl, reportPayload);
+      const report = outcome.data;
 
-      // Upload photos against the returned report id (optional). Offline-tolerant:
-      // a mid-flight drop queues the photo instead of losing it.
-      if (photos.length > 0) {
-        const token = getMobileToken();
-        if (token) {
-          const plate = state.vehicleNumber.trim().toUpperCase();
-          await uploadBreakdownPhotos(
-            photos,
-            report.id,
-            token,
-            plate ? { vehicleNumber: plate } : undefined,
-          );
-        }
+      // Upload photos against the returned report id. Offline-tolerant: a
+      // mid-flight drop queues the photo instead of losing it.
+      if (photos.length > 0 && token) {
+        await uploadBreakdownPhotos(photos, report.id, token, plate ? { vehicleNumber: plate } : undefined);
       }
       return report;
     },
