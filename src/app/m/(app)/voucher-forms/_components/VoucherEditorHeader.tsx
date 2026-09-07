@@ -17,12 +17,15 @@ interface VoucherEditorHeaderProps {
   isDraft: boolean;
   saving: boolean;
   savedFlash: boolean;
+  /** Last autosave was parked in the offline queue rather than confirmed by the server. */
+  savedOffline?: boolean;
   onBack: () => void;
 }
 
 /** Autosave indicator copy — blank once neither state applies. */
-function saveStatusLabel(saving: boolean, savedFlash: boolean): string {
+function saveStatusLabel(saving: boolean, savedFlash: boolean, savedOffline: boolean): string {
   if (saving) return 'Saving…';
+  if (savedOffline) return 'Saved on phone ✓';
   return savedFlash ? 'Saved ✓' : '';
 }
 
@@ -37,6 +40,7 @@ export default function VoucherEditorHeader({
   isDraft,
   saving,
   savedFlash,
+  savedOffline = false,
   onBack,
 }: VoucherEditorHeaderProps) {
   return (
@@ -65,7 +69,7 @@ export default function VoucherEditorHeader({
         </div>
         {isDraft && (
           <span className="shrink-0 text-3xs font-semibold uppercase tracking-label text-neutral-400">
-            {saveStatusLabel(saving, savedFlash)}
+            {saveStatusLabel(saving, savedFlash, savedOffline)}
           </span>
         )}
       </div>
