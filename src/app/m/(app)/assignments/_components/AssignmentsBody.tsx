@@ -1,13 +1,27 @@
 'use client';
 
+import { useMemo } from 'react';
 import AssignmentCard from '@/components/mobile/AssignmentCard';
 import Spinner from '@/components/ui/spinner';
 import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import { dayLabel, type CompletedDayGroup } from '@/lib/mobile/completedFilter';
 import { showsOnAssignmentsTab } from '@/lib/mobile/assignmentVisibility';
+import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
+import { queuedAssignmentKeys } from '@/lib/offline/queueDescribe';
 import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
 import type { AssignmentTab } from '../useAssignmentsList';
+
+/** True when a queued offline write targets this card's job. Checks the
+ *  primary `id` plus, for detailing cards, `dispatchId` — a queued write's
+ *  body/url may reference the job by either id. */
+function isPendingSync(a: AssignmentCardType, keys: Set<string>): boolean {
+  if (keys.has(a.id)) return true;
+  if ('dispatchId' in a && typeof a.dispatchId === 'string' && keys.has(a.dispatchId)) {
+    return true;
+  }
+  return false;
+}
 
 interface AssignmentsBodyProps {
   tab: AssignmentTab;
@@ -35,6 +49,9 @@ export default function AssignmentsBody({
   onRefresh,
   onClearFilters,
 }: AssignmentsBodyProps) {
+  const { items } = useOfflineQueue();
+  const pendingKeys = useMemo(() => queuedAssignmentKeys(items), [items]);
+
   if (isLoading) {
     return (
       <div className="flex flex-1 items-center justify-center py-20">
@@ -55,10 +72,11 @@ export default function AssignmentsBody({
         shownCount={shownCount}
         filtersActive={filtersActive}
         onClearFilters={onClearFilters}
+        pendingKeys={pendingKeys}
       />
     );
   }
-  return <ActiveList assignments={assignments} />;
+  return <ActiveList assignments={assignments} pendingKeys={pendingKeys} />;
 }
 
 function LoadErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
@@ -103,11 +121,13 @@ function CompletedList({
   shownCount,
   filtersActive,
   onClearFilters,
+  pendingKeys,
 }: {
   groups: CompletedDayGroup[];
   shownCount: number;
   filtersActive: boolean;
   onClearFilters: () => void;
+  pendingKeys: Set<string>;
 }) {
   if (shownCount === 0 && filtersActive) {
     return (
@@ -141,7 +161,7 @@ function CompletedList({
               // One card PER VISIT of the same job — suffix the visit
               // number so clone keys stay unique.
               <li key={a.type === 'DETAILING' ? `${a.id}-${a.assignedPairSeq ?? 0}` : a.id}>
-                <AssignmentCard assignment={a} />
+                <AssignmentCard assignment={a} pendingSync={isPendingSync(a, pendingKeys)} />
               </li>
             ))}
           </ul>
@@ -151,14 +171,20 @@ function CompletedList({
   );
 }
 
-function ActiveList({ assignments }: { assignments: AssignmentCardType[] }) {
+function ActiveList({
+  assignments,
+  pendingKeys,
+}: {
+  assignments: AssignmentCardType[];
+  pendingKeys: Set<string>;
+}) {
   return (
     <ul className="flex flex-col gap-3 px-4 py-3">
       {assignments.flatMap((a) =>
         // Shared with the "Active" stat above — see assignmentVisibility.
         showsOnAssignmentsTab(a) ? (
           <li key={a.id}>
-            <AssignmentCard assignment={a} />
+            <AssignmentCard assignment={a} pendingSync={isPendingSync(a, pendingKeys)} />
           </li>
         ) : [],
       )}

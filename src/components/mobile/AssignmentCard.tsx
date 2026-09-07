@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import StatusBadge from '@/components/ui/StatusBadge';
 import type { AssignmentCard as AssignmentCardType } from '@/lib/mobile/types';
 import { deriveAssignmentView, routeFor } from './assignment-card/assignmentCard.helpers';
 import {
@@ -14,6 +15,9 @@ import {
 interface AssignmentCardProps {
   assignment: AssignmentCardType;
   className?: string;
+  /** A queued offline write (report / save) targets this job and has not
+   *  reached the server yet — renders a "Pending sync" pill in the header. */
+  pendingSync?: boolean;
 }
 
 /**
@@ -21,7 +25,7 @@ interface AssignmentCardProps {
  * composable — vehicle number (title), type badge, severity pill (breakdowns
  * only), 2-line summary, location + relative timestamp footer.
  */
-export default function AssignmentCard({ assignment, className }: AssignmentCardProps) {
+export default function AssignmentCard({ assignment, className, pendingSync }: AssignmentCardProps) {
   const router = useRouter();
   const view = deriveAssignmentView(assignment);
 
@@ -47,6 +51,9 @@ export default function AssignmentCard({ assignment, className }: AssignmentCard
             {view.vehicleNumber}
           </span>
           <TypeBadge type={assignment.type} openRental={view.isOpenRental} />
+          {pendingSync && (
+            <StatusBadge tone="warning" size="sm">Pending sync</StatusBadge>
+          )}
           {view.headerRef && (
             <span className="font-mono text-3xs text-neutral-500">
               {view.headerRef}
