@@ -445,9 +445,11 @@ export async function retryAuthRejected(): Promise<number> {
   const authRejected = items.filter(
     (item) => item.lastStatus === 401 || item.lastStatus === 403,
   );
-  for (const item of authRejected) {
-    await retryQueued(item.id);
-  }
+  // Run in parallel: IndexedDB serialises readwrite transactions against the
+  // same object store, and each `retryQueued` call is already a single
+  // self-contained transaction, so concurrent calls here cannot interleave
+  // or corrupt each other's read-modify-write.
+  await Promise.all(authRejected.map((item) => retryQueued(item.id)));
   return authRejected.length;
 }
 

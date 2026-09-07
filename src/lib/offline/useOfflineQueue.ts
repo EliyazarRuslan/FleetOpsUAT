@@ -219,9 +219,11 @@ async function discardItemShared(id: string): Promise<void> {
  * a plain `flush()` is a no-op once every item has been set aside; this is
  * the "Retry all" button's actual escape hatch. Re-reads the queue first —
  * the shared `snapshot` can be up to 5 s stale — so this acts on every item
- * that is ACTUALLY set aside right now, not a stale list. Retries
- * sequentially (not `Promise.all`) to avoid concurrent writes to the same
- * IndexedDB store. Also resets every id's in-memory transient-failure
+ * that is ACTUALLY set aside right now, not a stale list. Retries in
+ * parallel (`Promise.all`) — IndexedDB serialises readwrite transactions
+ * against the same object store, and each `retryQueued` call is already a
+ * single self-contained transaction, so there is no concurrent-write hazard
+ * to avoid. Also resets every id's in-memory transient-failure
  * backoff before flushing — "retry everything" must mean everything,
  * including an item that isn't `failed` but is merely sitting inside a
  * transient backoff window; without this a "Retry all" tap could still
@@ -231,9 +233,7 @@ async function discardItemShared(id: string): Promise<void> {
 async function retryAllShared(): Promise<{ sent: number; failed: number }> {
   await refreshShared();
   const stale = snapshot.filter((i) => i.failed);
-  for (const i of stale) {
-    await retryQueued(i.id);
-  }
+  await Promise.all(stale.map((i) => retryQueued(i.id)));
   resetBackoff();
   await refreshShared();
   return flushShared({ queueBehind: true });

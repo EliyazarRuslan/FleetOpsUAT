@@ -8,14 +8,14 @@
  */
 
 import 'fake-indexeddb/auto';
-import { act, render } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { idbStorage } from '@/lib/offline/idbStorage';
 import { QUERY_CACHE_KEY } from '@/lib/offline/queryPersistence';
 import { enqueue, listQueued } from '@/lib/offline/queue';
 import { MobileAuthProvider } from './auth';
-import { useMobileAuth, type MobileAuthState } from './auth-context';
+import { useMobileAuth } from './auth-context';
 import type { MobileUser } from './types';
 
 const TOKEN_KEY = 'fleetops_mobile_token';
@@ -59,11 +59,6 @@ const secondUser: MobileUser = {
   role: 'CCE',
 };
 
-function Probe({ onReady }: { onReady: (auth: MobileAuthState) => void }) {
-  onReady(useMobileAuth());
-  return null;
-}
-
 /** Mounts the provider behind a real QueryClientProvider (the same context
  * `useQueryClient()` in auth.tsx reads from) with one persisted query already
  * cached in memory and a stale IndexedDB entry standing in for a previous
@@ -73,20 +68,15 @@ async function mount() {
   queryClient.setQueryData(['mobile-assignments'], [{ id: 'job-1' }]);
   await idbStorage.setItem(QUERY_CACHE_KEY, '{"previousUser":true}');
 
-  let auth: MobileAuthState | null = null;
-  render(
-    <QueryClientProvider client={queryClient}>
-      <MobileAuthProvider>
-        <Probe
-          onReady={(a) => {
-            auth = a;
-          }}
-        />
-      </MobileAuthProvider>
-    </QueryClientProvider>,
-  );
-  if (!auth) throw new Error('auth context not mounted');
-  return { queryClient, auth: auth as MobileAuthState };
+  const { result } = renderHook(() => useMobileAuth(), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queryClient}>
+        <MobileAuthProvider>{children}</MobileAuthProvider>
+      </QueryClientProvider>
+    ),
+  });
+
+  return { queryClient, result };
 }
 
 /** `clearPersistedQueries()` is invoked as `void clearPersistedQueries()` in
@@ -97,12 +87,12 @@ async function flushIdb() {
 
 describe('MobileAuthProvider cache hygiene', () => {
   it('logout wipes the in-memory query cache and the persisted IndexedDB entry', async () => {
-    const { queryClient, auth } = await mount();
+    const { queryClient, result } = await mount();
     // Seed a stable client id as if a form was mid-fill when the user logged
     // out — a shared phone must not leak it to the next login.
     window.localStorage.setItem('fleetops_client_id:breakdown:job-1', JSON.stringify({ id: 'x', ts: Date.now() }));
 
-    act(() => auth.logout());
+    act(() => result.current.logout());
     await flushIdb();
 
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
@@ -111,9 +101,9 @@ describe('MobileAuthProvider cache hygiene', () => {
   });
 
   it("a new session wipes the previous user's cache before storing the new identity", async () => {
-    const { queryClient, auth } = await mount();
+    const { queryClient, result } = await mount();
 
-    act(() => auth.setSession({ token: 't2', user: secondUser }));
+    act(() => result.current.setSession({ token: 't2', user: secondUser }));
     await flushIdb();
 
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
@@ -122,7 +112,7 @@ describe('MobileAuthProvider cache hygiene', () => {
   });
 
   it('logout keeps the client id for a scope whose write is still queued, but clears the rest', async () => {
-    const { auth } = await mount();
+    const { result } = await mount();
     // breakdown:job-1's report is still queued (e.g. set aside on a 401,
     // awaiting the next login's retryAuthRejected) — logging out now must not
     // let a fresh id be minted for it before the queue drains.
@@ -145,7 +135,7 @@ describe('MobileAuthProvider cache hygiene', () => {
       JSON.stringify({ id: 'cleared', ts: Date.now() }),
     );
 
-    act(() => auth.logout());
+    act(() => result.current.logout());
 
     await vi.waitFor(() => {
       expect(window.localStorage.getItem('fleetops_client_id:detailing:job-2')).toBeNull();
@@ -155,7 +145,7 @@ describe('MobileAuthProvider cache hygiene', () => {
   });
 
   it('a new session gives auth-rejected offline items (401/403) another chance', async () => {
-    const { auth } = await mount();
+    const { result } = await mount();
     await enqueue({
       id: 'stale-report',
       url: '/api/mobile/things/stale-report',
@@ -168,7 +158,7 @@ describe('MobileAuthProvider cache hygiene', () => {
       lastStatus: 401,
     });
 
-    act(() => auth.setSession({ token: 't2', user: secondUser }));
+    act(() => result.current.setSession({ token: 't2', user: secondUser }));
 
     await vi.waitFor(async () => {
       const [item] = await listQueued();

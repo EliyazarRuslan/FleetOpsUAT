@@ -201,9 +201,11 @@ export function clearAllStableClientIds(keep?: ReadonlySet<string>): void {
       const key = store.key(i);
       if (key && key.startsWith(PREFIX)) keys.push(key);
     }
-    keys
-      .filter((key) => !keep || !keep.has(key.slice(PREFIX.length)))
-      .forEach((key) => store.removeItem(key));
+    for (const key of keys) {
+      const scope = key.slice(PREFIX.length);
+      if (keep?.has(scope)) continue;
+      store.removeItem(key);
+    }
   } catch (err) {
     console.warn('[client id] could not clear all ids', err);
   }
