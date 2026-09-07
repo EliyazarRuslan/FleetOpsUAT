@@ -13,7 +13,8 @@ import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
 import { MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
-import { clearStableClientId, useStableClientId } from '@/lib/offline/clientId';
+import { clearStableClientId, CLAIM_CLIENT_ID_TTL_MS } from '@/lib/offline/clientId';
+import { useStableClientId } from '@/lib/offline/useStableClientId';
 import { cn } from '@/lib/utils';
 import type { CustomerClaimDto } from '@/lib/mobile/types';
 
@@ -51,7 +52,7 @@ export default function NewClaimPage() {
   // which would let a second submit enqueue a second item. Cleared on ANY
   // outcome (sent or queued — the queued item already carries the id) so the
   // next claim gets a fresh one.
-  const clientClaimId = useStableClientId('claim:new');
+  const clientClaimId = useStableClientId('claim:new', CLAIM_CLIENT_ID_TTL_MS);
 
   const [category, setCategory] = useState<ClaimCategory | ''>('');
   const [amount, setAmount] = useState('');

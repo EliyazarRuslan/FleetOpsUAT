@@ -7,7 +7,7 @@ import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobileCheckInGate from '@/components/mobile/MobileCheckInGate';
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
 import { type PickedPhoto } from '@/lib/mobile/photoUpload';
-import { useStableClientId } from '@/lib/offline/clientId';
+import { useStableClientId } from '@/lib/offline/useStableClientId';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
 import { useBreakdownCard } from './useBreakdownCard';
 import { useBreakdownReport } from './useBreakdownReport';

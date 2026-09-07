@@ -24,6 +24,7 @@ import {
   setMobileToken,
 } from './client';
 import { clearPersistedQueries } from '@/lib/offline/queryPersistence';
+import { clearAllStableClientIds } from '@/lib/offline/clientId';
 import type { LoginResponse, MobileUser } from './types';
 
 const USER_KEY = 'fleetops_mobile_user';
@@ -114,6 +115,9 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
 
   const logout = useCallback(() => {
     clearMobileToken();
+    // A shared phone must not leak this user's in-progress client ids
+    // (breakdown/detailing/claim scopes) to the next login.
+    clearAllStableClientIds();
     try {
       window.localStorage.removeItem(USER_KEY);
     } catch {

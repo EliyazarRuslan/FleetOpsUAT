@@ -20,7 +20,8 @@ import { checklistWithoutUrl, pairsWithoutUrl, withoutUrl } from './_lib/removeS
 import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
-import { clearStableClientId, useStableClientId } from '@/lib/offline/clientId';
+import { clearStableClientId } from '@/lib/offline/clientId';
+import { useStableClientId } from '@/lib/offline/useStableClientId';
 import { todaySg } from '@/lib/sgTime';
 import { OVERTIME_PAIR_MESSAGE, overtimePairIncomplete } from '@/lib/overtime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
@@ -1101,6 +1102,11 @@ export default function DetailingFormPage() {
         url: '/api/mobile/detailing-reports',
         body: reportPayload,
         kind: 'detailing-report',
+        // If this queues, clear the client id once the queue actually drains
+        // it (flushQueue) rather than only on a live send — otherwise a
+        // background drain would leave the id stuck, and a fresh mount later
+        // would dedupe a genuinely new report onto the now-drained one.
+        scope: `detailing:${assignmentId}`,
       });
 
       // A rejected photo needs the CCR to see the message and act — the

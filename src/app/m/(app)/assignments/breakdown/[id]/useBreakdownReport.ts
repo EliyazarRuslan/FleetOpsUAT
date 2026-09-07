@@ -92,6 +92,11 @@ export function useBreakdownReport({
         url: reportUrl,
         body: reportPayload,
         kind: 'breakdown-report',
+        // If this queues, clear the client id once the queue actually drains
+        // it (flushQueue) rather than only on a live send — otherwise a
+        // background drain would leave the id stuck, and a fresh mount later
+        // would dedupe a genuinely new report onto the now-drained one.
+        scope: `breakdown:${assignmentId}`,
       });
 
       const token = getMobileToken();

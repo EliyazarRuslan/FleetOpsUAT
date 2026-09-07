@@ -97,12 +97,16 @@ async function flushIdb() {
 describe('MobileAuthProvider cache hygiene', () => {
   it('logout wipes the in-memory query cache and the persisted IndexedDB entry', async () => {
     const { queryClient, auth } = await mount();
+    // Seed a stable client id as if a form was mid-fill when the user logged
+    // out — a shared phone must not leak it to the next login.
+    window.localStorage.setItem('fleetops_client_id:breakdown:job-1', JSON.stringify({ id: 'x', ts: Date.now() }));
 
     act(() => auth.logout());
     await flushIdb();
 
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
     expect(await idbStorage.getItem(QUERY_CACHE_KEY)).toBeNull();
+    expect(window.localStorage.getItem('fleetops_client_id:breakdown:job-1')).toBeNull();
   });
 
   it("a new session wipes the previous user's cache before storing the new identity", async () => {
