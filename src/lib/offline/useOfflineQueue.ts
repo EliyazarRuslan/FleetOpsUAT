@@ -4,9 +4,9 @@
  * React hook over the offline queue (Module G — generic infra).
  *
  * Tracks `navigator.onLine`, listens for the browser `online`/`offline`
- * events, and auto-flushes the IndexedDB queue when connectivity returns.
- * Exposes a live `pending` count and a manual `flush()` for forms to call
- * right after they `enqueue()` a new item.
+ * events, and auto-flushes when connectivity returns and, while items remain
+ * queued, retries every ≥30 s. Exposes a live `pending` count and a manual
+ * `flush()` for forms to call right after they `enqueue()` a new item.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -17,6 +17,11 @@ import { flushQueue, queueCount, clearQueue } from './queue';
 // MyStatsBar, the recoveries page, …) so one reconnect triggers one flush
 // pass instead of up to N concurrent ones racing the same IndexedDB queue.
 let flushing = false;
+
+/** Minimum gap between automatic flush attempts while items remain queued (ms). */
+const AUTO_FLUSH_MIN_GAP_MS = 30_000;
+/** Shared across instances: when the last flush attempt started (epoch ms). */
+let lastFlushAt = 0;
 
 export interface OfflineQueueState {
   /** Whether the browser currently reports an online connection. */
@@ -50,6 +55,7 @@ export function useOfflineQueue(): OfflineQueueState {
   const flush = useCallback(async (): Promise<{ sent: number; failed: number }> => {
     if (flushing) return { sent: 0, failed: 0 };
     flushing = true;
+    lastFlushAt = Date.now();
     try {
       const result = await flushQueue(getMobileToken);
       await refreshCount();
@@ -76,7 +82,15 @@ export function useOfflineQueue(): OfflineQueueState {
 
     // Poll the count so enqueues from other components/tabs reflect here.
     const timer = window.setInterval(() => {
-      void refreshCount();
+      void (async () => {
+        await refreshCount();
+        // Items can be queued while the browser still reports online (dead
+        // link, timeout) — no `online` event will follow, so retry pending
+        // items on a slow cadence. Skip while a flush is already running.
+        if (flushing || !navigator.onLine) return;
+        if (Date.now() - lastFlushAt < AUTO_FLUSH_MIN_GAP_MS) return;
+        if ((await queueCount()) > 0) void flush();
+      })();
     }, POLL_MS);
 
     // Kick off the initial count + opportunistic flush off the synchronous

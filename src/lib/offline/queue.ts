@@ -65,20 +65,34 @@ export interface QueuedItem {
 const MAX_RETRIES = 3;
 
 /**
- * Ids currently being sent live by `submitOrQueue`. `flushQueue` skips them so
- * a reconnect flush cannot replay a stale queued twin while the newer body is
- * still in flight (the /save endpoint has no server-side dedupe).
+ * Ids currently being sent live by `submitOrQueue`, keyed to a count rather
+ * than a boolean so two concurrent submits of the same id (e.g. a rapid
+ * double-tap) don't clobber each other: if A and B both mark, and A's
+ * `finally` clears first, the id must stay in flight until B also clears.
+ * `flushQueue` skips ids present here so a reconnect flush cannot replay a
+ * stale queued twin while a newer body is still in flight (the /save
+ * endpoint has no server-side dedupe).
  */
-const inFlight = new Set<string>();
+const inFlight = new Map<string, number>();
 
 /** Marks `id` as being sent live right now — see {@link inFlight}. */
 export function markInFlight(id: string): void {
-  inFlight.add(id);
+  inFlight.set(id, (inFlight.get(id) ?? 0) + 1);
 }
 
-/** Clears the in-flight mark for `id` once its live send has settled. */
+/** Clears one in-flight mark for `id`; only removed once every marker has cleared. */
 export function clearInFlight(id: string): void {
-  inFlight.delete(id);
+  const remaining = (inFlight.get(id) ?? 1) - 1;
+  if (remaining > 0) {
+    inFlight.set(id, remaining);
+  } else {
+    inFlight.delete(id);
+  }
+}
+
+/** True while `id` has at least one outstanding live send. Exported for tests. */
+export function isInFlight(id: string): boolean {
+  return inFlight.has(id);
 }
 
 /**
