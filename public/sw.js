@@ -18,6 +18,9 @@
  *    IndexedDB offline queue owns writes; reads are cached by React Query
  *    (persisted to IndexedDB); uploads can be large and are served by the
  *    SharePoint-mapped rewrite, not something this worker should retain.
+ *  - Background Sync: a `sync` event (tag `fleetops-flush`, phase 2b) replays
+ *    the offline queue directly from the worker using a bearer token mirrored
+ *    into IndexedDB, so queued writes still send after the tab is closed.
  */
 
 /**
@@ -281,4 +284,128 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(cacheFirst(event, request, STATIC_CACHE));
+});
+
+// ── Background Sync: replay the offline queue when connectivity returns ──────
+// Chrome Android fires this even after the tab is gone. The page-side
+// `flushQueue` is the primary replayer; this is the safety net. Both may run —
+// every write endpoint dedupes on its client id (or is an idempotent upsert),
+// so a double send is harmless. Semantics mirror src/lib/offline/queue.ts:
+// 2xx/409 → remove; permanent 4xx (not 408/429) → bounded retries then
+// `failed`; anything else → keep; `failed` items skipped; network error stops.
+
+const QUEUE_DB = 'fleetops-offline';
+const QUEUE_STORE = 'queue';
+const SESSION_DB = 'fleetops-query-cache';
+const SESSION_STORE = 'kv';
+const TOKEN_KEY = 'fleetops_mobile_token';
+const SYNC_TAG = 'fleetops-flush';
+const SYNC_MAX_RETRIES = 3;
+const SYNC_TIMEOUT_MS = 45000;
+
+function openDb(name) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(name);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error('blocked'));
+  });
+}
+function reqToPromise(req) {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function readToken() {
+  const db = await openDb(SESSION_DB);
+  if (!db.objectStoreNames.contains(SESSION_STORE)) return null;
+  const v = await reqToPromise(db.transaction(SESSION_STORE, 'readonly').objectStore(SESSION_STORE).get(TOKEN_KEY));
+  return typeof v === 'string' ? v : null;
+}
+async function listItems(db) {
+  if (!db.objectStoreNames.contains(QUEUE_STORE)) return [];
+  const items = await reqToPromise(db.transaction(QUEUE_STORE, 'readonly').objectStore(QUEUE_STORE).getAll());
+  return items.sort((a, b) => a.createdAt - b.createdAt);
+}
+function putItem(db, item) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(QUEUE_STORE, 'readwrite');
+    tx.objectStore(QUEUE_STORE).put(item);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+function deleteItem(db, id) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(QUEUE_STORE, 'readwrite');
+    tx.objectStore(QUEUE_STORE).delete(id);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+function isPermanentRejection(status) {
+  return status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+function buildInit(item, token) {
+  const headers = Object.assign({}, item.headers || {});
+  if (token) headers.Authorization = 'Bearer ' + token;
+  let body;
+  const b = item.body;
+  if (b == null) {
+    body = undefined;
+  } else if (typeof b === 'object' && b.blob instanceof Blob) {
+    const form = new FormData();
+    form.append(b.fieldName || 'file', b.blob, b.fileName || undefined);
+    for (const k of Object.keys(b.fields || {})) form.append(k, b.fields[k]);
+    body = form;
+  } else if (b instanceof FormData || b instanceof Blob) {
+    body = b;
+  } else if (typeof b === 'string') {
+    body = b;
+    if (!headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  } else {
+    body = JSON.stringify(b);
+    if (!headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  }
+  const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(SYNC_TIMEOUT_MS) : undefined;
+  return { method: item.method, headers, body, signal };
+}
+async function replayQueue() {
+  const token = await readToken().catch(() => null);
+  if (!token) return; // logged out — the page-side flush handles re-login recovery
+  const db = await openDb(QUEUE_DB);
+  const items = await listItems(db);
+  for (const item of items) {
+    if (item.failed) continue;
+    let res;
+    try {
+      res = await fetch(item.url, buildInit(item, token));
+    } catch {
+      break; // connection gone again — the next sync event retries
+    }
+    const now = Date.now();
+    if (res.ok || res.status === 409) {
+      await deleteItem(db, item.id).catch(() => undefined);
+      // The page clears stable client-id scopes on drain (localStorage) — a worker cannot; the page's
+      // next load reconciles via TTL / the 409 dedupe. Documented trade-off.
+    } else if (isPermanentRejection(res.status)) {
+      const retries = (item.retries || 0) + 1;
+      const text = await res.text().catch(() => '');
+      await putItem(db, Object.assign({}, item, {
+        retries, failed: retries >= SYNC_MAX_RETRIES ? true : item.failed,
+        attempts: (item.attempts || 0) + 1, lastStatus: res.status, lastError: text.slice(0, 200), lastAttemptAt: now,
+      })).catch(() => undefined);
+    } else {
+      const text = await res.text().catch(() => '');
+      await putItem(db, Object.assign({}, item, {
+        attempts: (item.attempts || 0) + 1, lastStatus: res.status, lastError: text.slice(0, 200), lastAttemptAt: now,
+      })).catch(() => undefined);
+    }
+  }
+}
+self.addEventListener('sync', (event) => {
+  if (event.tag !== SYNC_TAG) return;
+  event.waitUntil(replayQueue().catch((err) => console.error('[sw] background replay failed', err)));
 });

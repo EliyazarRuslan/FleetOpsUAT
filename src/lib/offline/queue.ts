@@ -28,6 +28,7 @@
  */
 
 import { DEFAULT_WRITE_TIMEOUT_MS } from '@/lib/mobile/client';
+import { requestBackgroundSync } from './backgroundSync';
 import { clearStableClientId } from './clientId';
 
 const DB_NAME = 'fleetops-offline';
@@ -289,6 +290,9 @@ export async function enqueue(item: QueuedItem): Promise<void> {
     tx.onerror = () => reject(tx.error ?? new Error('Failed to enqueue item'));
     tx.onabort = () => reject(tx.error ?? new Error('Enqueue transaction aborted'));
   });
+  // Ask the worker to replay the queue even if the tab closes before the
+  // in-page 30 s auto-flush runs. Advisory (feature-detected, never throws).
+  void requestBackgroundSync();
 }
 
 /** Returns all queued items in insertion (createdAt) order. */
