@@ -22,21 +22,38 @@ function formatQueuedAt(ms: number): string {
   return fmtSgDateTime(new Date(ms));
 }
 
-/** Plain-English translation of the last replay attempt's HTTP status. */
-function describeFailure(status: number | undefined, raw: string): string {
-  if (status === 0) return 'No connection';
+/** A raw server error body looks like JSON or HTML — anything else is already human-readable text (e.g. a client-side pre-failure message from photoUpload.ts). */
+function looksLikeRawBody(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed.startsWith('{') || trimmed.startsWith('<');
+}
+
+/** Plain-English translation of the last replay attempt — the item's own `lastError` wins when it is already human text; otherwise falls back to a status map. */
+function describeFailure(item: QueuedItem): string {
+  const status = item.lastStatus;
+  const raw = item.lastError ?? '';
+  if (raw && !looksLikeRawBody(raw)) return raw;
+  // status 0 means "no network response" — that's a real connectivity issue
+  // for a server replay, but for an item already marked `failed` (e.g. a
+  // photo photoUpload.ts rejected client-side, never reaching the network)
+  // it means the upload itself failed on this phone, not that we're offline.
+  if (status === 0) return item.failed ? 'Upload failed on this phone' : 'No connection';
   if (status === 400) return 'Server rejected the request';
   if (status === 401 || status === 403) return 'Session expired — sign in again';
   if (status === 404) return 'Job no longer exists on the server';
   if (status === 413) return 'File too large';
+  if (status === 415) return 'Unsupported file type';
   if (status === 422) return 'Server rejected the data';
   if (status === 429) return 'Server busy — will retry';
   if (status != null && status >= 500) return 'Server error — will retry';
   return status != null ? `HTTP ${status}` : raw;
 }
 
-/** Statuses whose response body carries a meaningful detail worth showing (touch has no hover for a `title`). */
-function hasMeaningfulDetail(status: number | undefined): boolean {
+/** True when the raw error body is worth showing verbatim as a second line — only for actual server bodies (400/422/5xx) not already surfaced as the headline. */
+function hasMeaningfulDetail(item: QueuedItem): boolean {
+  const raw = item.lastError;
+  if (!raw || !looksLikeRawBody(raw)) return false;
+  const status = item.lastStatus;
   return status === 400 || status === 422 || (status != null && status >= 500);
 }
 
@@ -100,9 +117,9 @@ export default function QueuedItemRow({ item, online, onRetry, onDiscard }: Prop
       {item.lastError && (
         <>
           <p className="mt-2 rounded-md bg-[var(--color-surface)] px-2 py-1 text-2xs text-neutral-700">
-            {describeFailure(item.lastStatus, item.lastError)}
+            {describeFailure(item)}
           </p>
-          {hasMeaningfulDetail(item.lastStatus) && (
+          {hasMeaningfulDetail(item) && (
             <p className="mt-1 text-2xs text-neutral-500 break-words">{item.lastError}</p>
           )}
         </>

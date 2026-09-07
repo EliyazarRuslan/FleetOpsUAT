@@ -34,7 +34,7 @@ export default function SyncPage() {
     try {
       const result = await retryAll();
       if (result.sent === 0 && result.failed === 0) {
-        setPageError('Sync already running — will retry shortly');
+        setPageError('Nothing could be sent right now — will keep trying');
       } else if (result.failed > 0 && result.sent === 0) {
         setPageError(`Still failing — ${result.failed} item${result.failed === 1 ? '' : 's'}`);
       }

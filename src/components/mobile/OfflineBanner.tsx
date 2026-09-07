@@ -47,12 +47,24 @@ export default function OfflineBanner() {
 
   const onRetry = async () => {
     setBusy(true);
-    try { await flush(); } finally { setBusy(false); }
+    try {
+      await flush();
+    } catch (err) {
+      console.error('[offline banner] retry failed', err);
+    } finally {
+      setBusy(false);
+    }
   };
   const onClear = async () => {
     if (!window.confirm('Discard all queued submissions? This cannot be undone.')) return;
     setBusy(true);
-    try { await clear(); } finally { setBusy(false); }
+    try {
+      await clear();
+    } catch (err) {
+      console.error('[offline banner] clear failed', err);
+    } finally {
+      setBusy(false);
+    }
   };
 
   // Flash "Synced" when the actively-retrying count transitions from
