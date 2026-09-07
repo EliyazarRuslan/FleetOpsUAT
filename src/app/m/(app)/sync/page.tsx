@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
@@ -14,29 +15,59 @@ import QueuedItemRow from './_components/QueuedItemRow';
  *
  * Lists the IndexedDB offline queue oldest-first with per-item Retry / Discard,
  * a bulk "Retry all", and a re-login prompt when the server has rejected an
- * item with 401 (the 30-day token expired while work was queued). Logging out
- * keeps the queue — items send after the runner signs in again.
+ * item with 401/403 (the token expired or was revoked while work was queued).
+ * Logging out keeps the queue — items send after the runner signs in again.
  */
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in layout
 export default function SyncPage() {
   const router = useRouter();
   const { logout } = useMobileAuth();
-  const { online, items, pending, failed, flush, retryItem, discardItem } = useOfflineQueue();
-  const sessionExpired = items.some((i) => i.lastStatus === 401);
+  const queue = useOfflineQueue();
+  const { online, items, pending, failed, flush, retryItem, discardItem } = queue;
+  const [retryAllBusy, setRetryAllBusy] = useState(false);
+  const sessionExpired = items.some((i) => i.lastStatus === 401 || i.lastStatus === 403);
+
+  // `retryAll` is landing on the hook separately (owned elsewhere) — use it
+  // once present, falling back to `flush()` in the meantime.
+  const retryAll =
+    'retryAll' in queue &&
+    typeof (queue as unknown as { retryAll?: unknown }).retryAll === 'function'
+      ? (queue as unknown as { retryAll: () => Promise<{ sent: number; failed: number }> }).retryAll
+      : flush;
+
+  const handleRetryAll = async () => {
+    setRetryAllBusy(true);
+    try {
+      await retryAll();
+    } finally {
+      setRetryAllBusy(false);
+    }
+  };
+
+  const subtitle =
+    pending === 0
+      ? undefined
+      : online
+        ? failed > 0
+          ? `${pending - failed} waiting · ${failed} need attention`
+          : `${pending} waiting`
+        : `Offline — ${pending} queued, will sync when back online`;
 
   return (
     <div className="flex flex-1 flex-col">
       <MobileHeader
         title="Sync"
-        subtitle={
-          online
-            ? `${pending} waiting${failed ? ` · ${failed} need attention` : ''}`
-            : 'Offline — will sync when back online'
-        }
+        subtitle={subtitle}
         leading={<MobileBackButton onClick={() => router.back()} label="Go back" />}
         actions={
           pending > 0 ? (
-            <Button size="sm" variant="primary" disabled={!online} onClick={() => void flush()}>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={!online || retryAllBusy}
+              loading={retryAllBusy}
+              onClick={() => void handleRetryAll()}
+            >
               Retry all
             </Button>
           ) : undefined
@@ -69,7 +100,7 @@ export default function SyncPage() {
             description="Nothing is waiting on this phone."
           />
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul aria-label="Queued items" className="flex flex-col gap-3">
             {items.map((item) => (
               <QueuedItemRow
                 key={item.id}

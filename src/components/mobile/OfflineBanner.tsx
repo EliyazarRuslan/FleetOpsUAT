@@ -11,6 +11,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 import { cn } from '@/lib/utils';
 
@@ -26,6 +27,7 @@ const BANNER_ACTION_CLS =
   'inline-flex min-h-[44px] items-center rounded-full px-2.5 text-2xs font-semibold disabled:opacity-40';
 
 export default function OfflineBanner() {
+  const pathname = usePathname();
   const { online, pending, failed, flush, clear } = useOfflineQueue();
   const [showSynced, setShowSynced] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -54,6 +56,12 @@ export default function OfflineBanner() {
 
   const offlineOrQueued = !online || pending > 0;
 
+  // Redundant on the sync screen itself — its header already carries "Retry
+  // all" and the fixed bar would cover it.
+  if (pathname?.startsWith('/m/sync')) {
+    return null;
+  }
+
   if (!offlineOrQueued && !showSynced) {
     return null;
   }
@@ -79,7 +87,7 @@ export default function OfflineBanner() {
           style={{ background: 'var(--color-warning)' }}
         />
         {pending > 0 ? (
-          <Link href="/m/sync" className="underline-offset-2 hover:underline">
+          <Link href="/m/sync" aria-label="Open sync screen" className="underline underline-offset-2">
             {label}
           </Link>
         ) : (
