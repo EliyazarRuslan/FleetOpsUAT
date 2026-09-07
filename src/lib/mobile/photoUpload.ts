@@ -41,13 +41,17 @@ function isRefused(status: number): boolean {
   return status >= 400 && status < 500 && status !== 429;
 }
 
-/** Short reason phrase — feeds both {@link describeRefusal} and {@link rejectedPhotoMessage}. */
+/**
+ * Short reason phrase for a server refusal (a non-transient 4xx) — feeds the
+ * "refused by the server (…)" sentence in {@link rejectedPhotoMessage}. Not
+ * used for the 0 / 2xx cases — those get their own full sentence there
+ * instead of this parenthetical, since "refused by the server" doesn't fit a
+ * client-side error or a malformed-but-successful response.
+ */
 function refusalReason(status: number): string {
   if (status === 413) return 'too large';
-  if (status === 415) return 'unsupported file type';
-  if (status === 0) return 'a problem on this phone';
-  if (status >= 200 && status < 300) return 'an unreadable response';
-  return `HTTP ${status}`;
+  if (status === 415) return 'unsupported type';
+  return 'rejected';
 }
 
 /** Plain-English explanation stored as the queued item's `lastError` — read by the `/m/sync` screen. */
@@ -92,15 +96,38 @@ export interface PhotoUploadResult {
 
 /**
  * One-line, plural-aware summary of a batch of refused photos, for a form's
- * error banner — e.g. "2 photos were refused by the server (too large). They
- * are kept under Sync — retry or delete them there." The reason is taken from
- * the FIRST item; a mixed-reason batch is rare and a banner only needs one.
+ * error banner. The whole sentence — not just a parenthetical — varies by
+ * WHERE the refusal came from (taken from the FIRST item; a mixed-reason
+ * batch is rare and a banner only needs one):
+ *  - a server 4xx → "N photo(s) were refused by the server (too large /
+ *    unsupported type / rejected). They are kept under Sync — retry or
+ *    delete them there." ("refused by the server" only makes sense here.)
+ *  - status 0 (a client-side error — this phone couldn't even complete the
+ *    upload) → "N photo(s) could not be uploaded from this phone. …"
+ *  - a malformed 2xx (the server answered, but not usefully) → "N photo(s)
+ *    got an unreadable response from the server. …"
  */
 export function rejectedPhotoMessage(rejected: RejectedPhoto[]): string {
   if (rejected.length === 0) return '';
   const n = rejected.length;
-  const reason = refusalReason(rejected[0].status);
-  return `${n} photo${n === 1 ? ' was' : 's were'} refused by the server (${reason}). They are kept under Sync — retry or delete ${n === 1 ? 'it' : 'them'} there.`;
+  const status = rejected[0].status;
+  const plural = n === 1 ? '' : 's';
+  const itThey = n === 1 ? 'It is' : 'They are';
+
+  if (status === 0) {
+    return `${n} photo${plural} could not be uploaded from this phone. ${itThey} kept under Sync — retry there.`;
+  }
+  if (status >= 200 && status < 300) {
+    return `${n} photo${plural} got an unreadable response from the server. ${itThey} kept under Sync — retry there.`;
+  }
+  const wasWere = n === 1 ? 'was' : 'were';
+  if (isRefused(status)) {
+    const reason = refusalReason(status);
+    return `${n} photo${plural} ${wasWere} refused by the server (${reason}). ${itThey} kept under Sync — retry or delete ${n === 1 ? 'it' : 'them'} there.`;
+  }
+  // Anything else (e.g. a transient status whose queue attempt itself failed
+  // to park) — a plain fallback rather than a nonsensical "refused" wording.
+  return `${n} photo${plural} ${wasWere} refused (HTTP ${status}). ${itThey} kept under Sync — retry there.`;
 }
 
 type Outcome = { url: string } | { queued: true } | { rejected: number };
@@ -163,19 +190,25 @@ export async function uploadOrQueuePhotosDetailed(
         if (!res.ok) {
           if (isRefused(res.status)) {
             console.error(
-              `[photo upload] rejected HTTP ${res.status} for ${p.file.name || 'photo'} — parked under Sync (needs attention)`,
+              `[photo upload] rejected HTTP ${res.status} for ${p.file.name || 'photo'} — parking under Sync (needs attention)`,
             );
+            // Parking itself never throws — if it still can't be parked
+            // (e.g. IndexedDB quota), that's already logged inside; either
+            // way this photo is reported as rejected with its true status.
             await queuePhotoRefused(p, res.status, fields);
             return { rejected: res.status };
           }
           console.warn(`[photo upload] transient HTTP ${res.status} — queued for replay`);
-          await queuePhoto(p, fields);
-          return { queued: true };
+          const parked = await queuePhoto(p, fields);
+          // If parking a "just retry later" photo itself failed, it is NOT
+          // actually queued — report it as rejected (with the HTTP status
+          // that triggered the queue attempt) so it isn't silently lost.
+          return parked ? { queued: true } : { rejected: res.status };
         }
         const json = await res.json().catch(() => null);
         if (json?.success) return { url: json.data as string };
         console.error(
-          `[photo upload] malformed response (HTTP ${res.status}) for ${p.file.name || 'photo'} — parked under Sync (needs attention)`,
+          `[photo upload] malformed response (HTTP ${res.status}) for ${p.file.name || 'photo'} — parking under Sync (needs attention)`,
         );
         await queuePhotoRefused(p, res.status, fields);
         return { rejected: res.status };
@@ -183,11 +216,11 @@ export async function uploadOrQueuePhotosDetailed(
         // Connection dropped mid-upload, or our timeout fired — stash it
         // rather than lose the photo.
         if (shouldQueue(err)) {
-          await queuePhoto(p, fields);
-          return { queued: true };
+          const parked = await queuePhoto(p, fields);
+          return parked ? { queued: true } : { rejected: 0 };
         }
         console.error(
-          `[photo upload] unexpected error for ${p.file.name || 'photo'} — parked under Sync (needs attention)`,
+          `[photo upload] unexpected error for ${p.file.name || 'photo'} — parking under Sync (needs attention)`,
           err,
         );
         await queuePhotoRefused(p, 0, fields);
@@ -235,16 +268,31 @@ function photoEnvelope(p: PickedPhoto, fields?: Record<string, string>) {
   };
 }
 
-/** Enqueue one photo as a multipart-replayable envelope — retried automatically on the next flush. */
-async function queuePhoto(p: PickedPhoto, fields?: Record<string, string>): Promise<void> {
-  await enqueue({
-    id: genId(),
-    url: '/api/mobile/photos',
-    method: 'POST',
-    kind: 'mobile-photo',
-    createdAt: Date.now(),
-    body: photoEnvelope(p, fields),
-  });
+/**
+ * Enqueue one photo as a multipart-replayable envelope — retried automatically
+ * on the next flush. Never throws: a failed IndexedDB write (e.g.
+ * `QuotaExceededError`) is logged and reported via the returned boolean
+ * instead of rejecting the caller's `Promise.all` — an upload helper must
+ * never fail the whole submit just because parking one photo failed.
+ *
+ * @returns `true` once the photo is durably queued; `false` if it could not be
+ * parked at all (logged — the photo is effectively lost at that point).
+ */
+async function queuePhoto(p: PickedPhoto, fields?: Record<string, string>): Promise<boolean> {
+  try {
+    await enqueue({
+      id: genId(),
+      url: '/api/mobile/photos',
+      method: 'POST',
+      kind: 'mobile-photo',
+      createdAt: Date.now(),
+      body: photoEnvelope(p, fields),
+    });
+    return true;
+  } catch (err) {
+    console.error(`[photo upload] could not park photo ${p.file.name || 'photo'} for replay — LOST`, err);
+    return false;
+  }
 }
 
 /**
@@ -252,28 +300,37 @@ async function queuePhoto(p: PickedPhoto, fields?: Record<string, string>): Prom
  * it for a reason retrying won't fix on its own. `flushQueue` skips
  * `failed: true` items, so this is never auto-replayed; it surfaces on
  * `/m/sync` under "Needs attention" for a human to retry (after fixing the
- * photo) or delete.
+ * photo) or delete. Never throws — see {@link queuePhoto}.
+ *
+ * @returns `true` once the photo is durably parked; `false` if it could not be
+ * parked at all (logged — the photo is effectively lost at that point).
  */
 async function queuePhotoRefused(
   p: PickedPhoto,
   status: number,
   fields?: Record<string, string>,
-): Promise<void> {
+): Promise<boolean> {
   const now = Date.now();
-  await enqueue({
-    id: genId(),
-    url: '/api/mobile/photos',
-    method: 'POST',
-    kind: 'mobile-photo',
-    createdAt: now,
-    body: photoEnvelope(p, fields),
-    failed: true,
-    attempts: 1,
-    retries: 1,
-    lastStatus: status,
-    lastError: describeRefusal(status),
-    lastAttemptAt: now,
-  });
+  try {
+    await enqueue({
+      id: genId(),
+      url: '/api/mobile/photos',
+      method: 'POST',
+      kind: 'mobile-photo',
+      createdAt: now,
+      body: photoEnvelope(p, fields),
+      failed: true,
+      attempts: 1,
+      retries: 1,
+      lastStatus: status,
+      lastError: describeRefusal(status),
+      lastAttemptAt: now,
+    });
+    return true;
+  } catch (err) {
+    console.error(`[photo upload] could not park refused photo ${p.file.name || 'photo'} — LOST`, err);
+    return false;
+  }
 }
 
 /**

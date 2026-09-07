@@ -198,6 +198,34 @@ describe('uploadOrQueuePhotos', () => {
     expect(enqueueMock.mock.calls[0][0]).toMatchObject({ failed: true, lastStatus: 0 });
   });
 
+  it('R1: a refused photo that fails to enqueue never fails the batch — logged, reported as rejected', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 413 }));
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    enqueueMock.mockRejectedValueOnce(new Error('QuotaExceededError'));
+    const photos = [makePhoto('a.jpg')];
+
+    const result = await uploadOrQueuePhotosDetailed(photos, 'tok');
+
+    expect(result.urls).toEqual([]);
+    expect(result.queued).toBe(0);
+    expect(result.rejected).toMatchObject([{ status: 413 }]);
+    expect(consoleErrorSpy).toHaveBeenCalled();
+  });
+
+  it('R1: a transient photo that fails to enqueue is reported as rejected (its real status), not silently dropped', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 503 }));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    enqueueMock.mockRejectedValueOnce(new Error('QuotaExceededError'));
+    const photos = [makePhoto('a.jpg')];
+
+    const result = await uploadOrQueuePhotosDetailed(photos, 'tok');
+
+    expect(result.queued).toBe(0);
+    expect(result.rejected).toMatchObject([{ status: 503 }]);
+    expect(consoleErrorSpy).toHaveBeenCalled();
+  });
+
   it('uploadOrQueuePhotos keeps its string[] contract', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ success: true, data: '/uploads/x.jpg' }), { status: 200 }),
@@ -226,5 +254,17 @@ describe('rejectedPhotoMessage', () => {
     ]);
     expect(msg).toContain('2 photos were refused');
     expect(msg).toContain('retry or delete them there');
+  });
+
+  it('R4: a client-side error (status 0) does not say "refused by the server"', () => {
+    const msg = rejectedPhotoMessage([{ photo: makePhoto('a.jpg'), status: 0 }]);
+    expect(msg).not.toContain('refused by the server');
+    expect(msg).toContain('could not be uploaded from this phone');
+  });
+
+  it('R4: a malformed 2xx does not say "refused by the server"', () => {
+    const msg = rejectedPhotoMessage([{ photo: makePhoto('a.jpg'), status: 200 }]);
+    expect(msg).not.toContain('refused by the server');
+    expect(msg).toContain('unreadable response from the server');
   });
 });
