@@ -29,6 +29,30 @@ function voucherQueryKey(voucherId: string): readonly [string, string] {
   return ['mobile-voucher-form', voucherId] as const;
 }
 
+/**
+ * Identity of "what the editor is currently seeded from" — the voucher id
+ * PLUS its `updatedAt`/`status`, not the id alone. A refetch after a live
+ * 409 (or any other server-side change) brings back the SAME id but a new
+ * `updatedAt`/`status`; without those in the key the editor would never
+ * resync (`locked` would stay true and stale rejected edits would keep
+ * showing instead of the server's actual record).
+ */
+function seedKey(form: VehicleVoucherForm): string {
+  return `${form.id}:${form.updatedAt ?? ''}:${form.status}`;
+}
+
+/** Fire-and-forget flush of a still-debounced edit, e.g. on unmount — does not touch React state. */
+async function flushPendingSave(voucherId: string, formData: VoucherFormData): Promise<void> {
+  await idbStorage.setItem(voucherMirrorKey(voucherId), JSON.stringify({ formData, savedAt: Date.now() }));
+  await submitOrQueue<VehicleVoucherForm>({
+    id: draftQueueId(voucherId),
+    url: `/api/mobile/voucher-forms/${voucherId}`,
+    method: 'PATCH',
+    body: { formData },
+    kind: 'voucher-draft',
+  });
+}
+
 interface StoredDraft {
   formData: VoucherFormData;
   savedAt: number;
@@ -93,9 +117,11 @@ export function useVoucherDraft(
 ): VoucherDraftState {
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState<VoucherFormData>({});
-  // Which loaded voucher the local edits belong to — re-seeds if the route
-  // swaps to another voucher without unmounting.
-  const [seededFor, setSeededFor] = useState<number | null>(null);
+  // Which loaded voucher record the local edits are seeded from — id PLUS
+  // updatedAt/status (see `seedKey`), so a refetch that brings back the same
+  // id with a changed status/updatedAt (e.g. after a 409 invalidation) reseeds
+  // too, not just a route swap to a different voucher.
+  const [seededFor, setSeededFor] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
   const [savedOffline, setSavedOffline] = useState(false);
@@ -103,23 +129,20 @@ export function useVoucherDraft(
   const [locked, setLocked] = useState(false);
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The most recent still-debounced edit, so it can be flushed if the
+  // component unmounts (or the voucher changes) before the timer fires.
+  const pendingRef = useRef<VoucherFormData | null>(null);
   // Set on the first edit made against the currently seeded voucher; reset
   // whenever a new voucher is (re-)seeded. See the seed effect below.
   const dirtyRef = useRef(false);
-
-  useEffect(
-    () => () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-    },
-    [],
-  );
 
   // Seed local edits from the server copy on first load (render-phase sync —
   // no effect round-trip, so the first paint already shows the prefilled job
   // details). The effect below may still replace this with a newer local
   // mirror once it resolves, unless the runner has typed in the meantime.
-  if (form && seededFor !== form.id) {
-    setSeededFor(form.id);
+  const currentSeedKey = form ? seedKey(form) : null;
+  if (form && currentSeedKey !== null && seededFor !== currentSeedKey) {
+    setSeededFor(currentSeedKey);
     setFormData(form.formData ?? {});
     setSavedOffline(false);
     setLocked(false);
@@ -156,6 +179,7 @@ export function useVoucherDraft(
       if (saveTimer.current) {
         clearTimeout(saveTimer.current);
         saveTimer.current = null;
+        pendingRef.current = null;
       }
       setFormData(stored.formData);
       setSavedOffline(true);
@@ -163,13 +187,35 @@ export function useVoucherDraft(
     return () => {
       cancelled = true;
     };
-    // Only re-check when the voucher identity changes, not on every field edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form?.id, voucherId]);
+  }, [currentSeedKey, voucherId]);
+
+  // On unmount (or a voucher/route swap) a still-debounced edit would
+  // otherwise be silently dropped — flush it. This never touches React
+  // state (the component may already be gone), so it can't warn about
+  // updating an unmounted component.
+  useEffect(
+    () => () => {
+      if (!saveTimer.current) return;
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+      const pending = pendingRef.current;
+      pendingRef.current = null;
+      if (pending === null) return;
+      void flushPendingSave(voucherId, pending).catch((err: unknown) => {
+        console.error(`[useVoucherDraft] failed to flush the pending autosave for voucher ${voucherId} on unmount:`, err);
+      });
+    },
+    [voucherId],
+  );
 
   const isDraft = form?.status === 'DRAFT' && !locked;
 
   async function save(next: VoucherFormData) {
+    // The debounce fired — this edit is now on the normal (state-updating)
+    // path, so the unmount flush must not also send it.
+    saveTimer.current = null;
+    pendingRef.current = null;
     setSaving(true);
     setSaveError('');
     try {
@@ -215,6 +261,7 @@ export function useVoucherDraft(
     setSavedOffline(false);
     if (!isDraft) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
+    pendingRef.current = next;
     saveTimer.current = setTimeout(() => void save(next), AUTOSAVE_DELAY_MS);
   }
 

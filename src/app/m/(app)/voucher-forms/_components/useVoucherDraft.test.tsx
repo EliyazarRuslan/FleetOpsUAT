@@ -233,6 +233,39 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['mobile-voucher-form', '7'] });
   });
 
+  it('resyncs formData and clears the lock once the invalidated query refetches with a new status/updatedAt', async () => {
+    submitOrQueueMock.mockRejectedValueOnce(new MobileApiError('Voucher already signed', 409));
+    const queryClient = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result, rerender } = renderHook(
+      ({ form, voucherId }: { form: VehicleVoucherForm; voucherId: string }) => useVoucherDraft(form, voucherId),
+      { wrapper, initialProps: { form: makeForm(), voucherId: '7' } },
+    );
+
+    act(() => {
+      result.current.handleChange('mileage', '5000');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+    expect(result.current.locked).toBe(true);
+
+    // The invalidated query refetches: same id, but status/updatedAt/formData
+    // now reflect what actually happened server-side (signed elsewhere).
+    const refetched = makeForm({
+      status: 'SIGNED',
+      updatedAt: '2026-02-01T00:00:00.000Z',
+      formData: { mileage: 'final-server-value' },
+    });
+    rerender({ form: refetched, voucherId: '7' });
+
+    expect(result.current.locked).toBe(false);
+    expect(result.current.isDraft).toBe(false);
+    expect(result.current.formData).toEqual({ mileage: 'final-server-value' });
+  });
+
   it('prefers a newer local draft still queued for sync over the server copy on seed', async () => {
     getItemMock.mockResolvedValue(
       JSON.stringify({ formData: { mileage: 'local-9000' }, savedAt: Date.parse('2026-01-02T00:00:00.000Z') }),
@@ -346,6 +379,87 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     expect(result.current.formData).toEqual({ mileage: 'typed-by-runner' });
     // The dirty guard trips before the queue even needs checking.
     expect(listQueuedMock).not.toHaveBeenCalled();
+  });
+
+  it('(C1, second checkpoint) a keystroke after listQueued resolves but before adoption also wins', async () => {
+    getItemMock.mockResolvedValue(
+      JSON.stringify({ formData: { mileage: 'from-mirror' }, savedAt: Date.parse('2026-06-01T00:00:00.000Z') }),
+    );
+    let resolveListQueued!: (items: QueuedItem[]) => void;
+    listQueuedMock.mockReturnValue(
+      new Promise((resolve) => {
+        resolveListQueued = resolve;
+      }),
+    );
+
+    const { result } = renderVoucherDraft(makeForm({ formData: { mileage: 'server' } }), '7');
+
+    // Let the mirror read resolve and the seed check reach the listQueued() await.
+    await flushMicrotasks();
+    expect(listQueuedMock).toHaveBeenCalled();
+
+    // Type now — the queue check is still pending.
+    act(() => {
+      result.current.handleChange('mileage', 'typed-during-queue-check');
+    });
+
+    await act(async () => {
+      resolveListQueued([queueItem()]);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(result.current.formData).toEqual({ mileage: 'typed-during-queue-check' });
+  });
+
+  it('flushes a still-debounced edit on unmount so a keystroke made just before navigating away is not lost', async () => {
+    const { result, unmount } = renderVoucherDraft(makeForm(), '7');
+
+    act(() => {
+      result.current.handleChange('mileage', 'typed-then-left');
+    });
+    // Still well inside the 800ms debounce window — nothing sent yet.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(submitOrQueueMock).not.toHaveBeenCalled();
+
+    unmount();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(setItemMock).toHaveBeenCalledWith(
+      'voucher-draft:7',
+      expect.stringContaining('"mileage":"typed-then-left"'),
+    );
+    expect(submitOrQueueMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'voucher:7:draft',
+        url: '/api/mobile/voucher-forms/7',
+        method: 'PATCH',
+        body: { formData: { mileage: 'typed-then-left' } },
+        kind: 'voucher-draft',
+      }),
+    );
+  });
+
+  it('does not double-flush on unmount when the debounce already fired normally', async () => {
+    const { result, unmount } = renderVoucherDraft(makeForm(), '7');
+
+    act(() => {
+      result.current.handleChange('mileage', 'already-saved');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+    expect(submitOrQueueMock).toHaveBeenCalledTimes(1);
+
+    unmount();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(submitOrQueueMock).toHaveBeenCalledTimes(1);
   });
 
   it('does not autosave when the voucher is not DRAFT', async () => {
