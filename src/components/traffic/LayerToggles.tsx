@@ -1,3 +1,5 @@
+'use client';
+
 export type LayerKey = 'bands' | 'incidents' | 'cameras' | 'fleet' | 'heatmap';
 
 interface LayerTogglesProps {

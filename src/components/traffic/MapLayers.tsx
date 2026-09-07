@@ -1,10 +1,14 @@
+'use client';
+
 import { useEffect } from 'react';
 import { Marker, Polyline, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
+import 'leaflet.heat';
 import type { LayerKey } from './LayerToggles';
 import type { FleetMarkerData } from './liveMapData';
 import type { Camera, Incident, SpeedBand } from './useTrafficFeeds';
-import { BAND_COLORS, BAND_PATH_OPTIONS, CAMERA_ICON, FALLBACK_PATH_OPTIONS, incidentIcon } from './mapIcons';
+import { BAND_COLORS, BAND_PATH_OPTIONS, FALLBACK_PATH_OPTIONS } from './bandStyles';
+import { CAMERA_ICON, incidentIcon } from './mapIcons';
 
 export interface FleetMarker extends FleetMarkerData {
   icon: L.DivIcon;

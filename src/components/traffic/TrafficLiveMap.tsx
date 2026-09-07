@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { MapContainer, TileLayer } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import 'leaflet.heat';
 import { useFleetLocations, useTrafficLiveFeed } from './useTrafficFeeds';
 import { buildFleetMarkers, dedupeAndSortBands } from './liveMapData';
 import { fleetIcon } from './mapIcons';
