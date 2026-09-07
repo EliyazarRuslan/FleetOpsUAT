@@ -2,23 +2,37 @@
  * FleetOps Mobile service worker (Module G — offline foundation, phase 1).
  *
  * Strategy summary:
- *  - Navigations under /m: network-first, fall back to the cached page, then
- *    to a precached core route. Core routes are precached on install so a
- *    cold offline start lands on a real screen.
- *  - /_next/static/** (hashed build assets): network-first WITH cache
- *    fallback. Network-first keeps dev/HMR and fresh deploys correct; the
- *    fallback is what lets the app boot offline when the browser HTTP cache
- *    has evicted a chunk. The cache is bounded (oldest entries trimmed).
+ *  - Navigations under /m: network-first with a deadline, falling back to a
+ *    cached copy of the same path, then to a precached core route. Core
+ *    routes are precached on install AND re-synced on activate so a cold
+ *    offline start lands on a real screen. Navigations outside /m pass
+ *    straight through — this worker owns the /m surface only.
+ *  - /_next/static/** (hashed build assets), across the whole origin:
+ *    network-first WITH a deadline and cache fallback. Network-first keeps
+ *    dev/HMR and fresh deploys correct; the deadline + fallback are what let
+ *    the app boot offline, or on a "connected but dead" link, without
+ *    hanging on a fetch that will never resolve. Both caches are bounded
+ *    (oldest entries trimmed periodically).
  *  - Other same-origin static GETs: cache-first, populate on miss.
- *  - /api/** and every non-GET: never touched. The IndexedDB offline queue
- *    owns writes; reads are cached by React Query (persisted to IndexedDB).
+ *  - /api/**, /uploads/** (media), and every non-GET: never touched. The
+ *    IndexedDB offline queue owns writes; reads are cached by React Query
+ *    (persisted to IndexedDB); uploads can be large and are served by the
+ *    SharePoint-mapped rewrite, not something this worker should retain.
  */
 
+/**
+ * Bump when precached markup must be force-refreshed on installed clients —
+ * a redeploy that leaves sw.js byte-identical does NOT re-run `install`.
+ */
 const SHELL_CACHE = 'fleetops-shell-v4';
 const STATIC_CACHE = 'fleetops-static-v1';
 const KNOWN_CACHES = [SHELL_CACHE, STATIC_CACHE];
 
-/** Screens precached on install so offline navigation has real targets. */
+/**
+ * Screens precached on install (and re-synced on activate) so offline
+ * navigation has real targets. Keep in sync with the core screens under
+ * src/app/m/(app)/ — add new top-level screens here.
+ */
 const PRECACHE_ROUTES = [
   '/m',
   '/m/login',
@@ -32,6 +46,17 @@ const OFFLINE_FALLBACK = '/m/assignments';
 
 /** Upper bound on cached build assets (each deploy adds new hashed files). */
 const STATIC_CACHE_MAX_ENTRIES = 300;
+/** Upper bound on cached shell pages (one entry per distinct /m path visited). */
+const SHELL_CACHE_MAX_ENTRIES = 40;
+
+/** Navigations: how long to wait for the network before serving a cached copy. */
+const NAV_TIMEOUT_MS = 4000;
+/** Build assets: same idea, tighter. */
+const STATIC_TIMEOUT_MS = 3000;
+
+/** How often (in puts) to run the trim pass — avoids reading the whole cache index on every response. */
+const TRIM_EVERY = 20;
+const putCounts = { [SHELL_CACHE]: 0, [STATIC_CACHE]: 0 };
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -50,21 +75,42 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(keys.flatMap((key) => (KNOWN_CACHES.includes(key) ? [] : [caches.delete(key)]))),
       )
+      .then(() =>
+        // Re-precache: a redeploy that leaves sw.js byte-identical does NOT
+        // re-run `install`, so refresh core-route markup here too.
+        caches
+          .open(SHELL_CACHE)
+          .then((cache) =>
+            Promise.all(PRECACHE_ROUTES.map((route) => cache.add(route).catch(() => undefined))),
+          ),
+      )
+      .then(() =>
+        Promise.all([
+          trimCache(SHELL_CACHE, SHELL_CACHE_MAX_ENTRIES),
+          trimCache(STATIC_CACHE, STATIC_CACHE_MAX_ENTRIES),
+        ]),
+      )
       .then(() => self.clients.claim()),
   );
 });
 
-/** Store a successful same-origin response; never throws. */
-function putInCache(cacheName, request, response) {
+/** Store a successful same-origin response under `key` (a Request or a string path); never throws. */
+function putInCache(cacheName, key, response) {
   if (!response || response.status !== 200 || response.type !== 'basic') return Promise.resolve();
   const copy = response.clone();
   return caches
     .open(cacheName)
-    .then((cache) => cache.put(request, copy))
+    .then((cache) => cache.put(key, copy))
     .catch(() => undefined);
 }
 
-/** Drop the oldest entries once a cache grows past `max`. */
+/**
+ * Drop the oldest entries once a cache grows past `max`. The Cache Storage
+ * spec guarantees `cache.keys()` returns insertion order, and `cache.put`
+ * re-appends an existing key to the end — so as long as `networkFirst` keeps
+ * re-putting on every fresh network hit, this trim behaves like LRU. Skipping
+ * the re-put on a hit would turn it back into plain FIFO.
+ */
 function trimCache(cacheName, max) {
   return caches
     .open(cacheName)
@@ -77,35 +123,93 @@ function trimCache(cacheName, max) {
     .catch(() => undefined);
 }
 
-/** Fresh from the network when possible; cached copy when the network fails. */
-function networkFirst(request, cacheName, onMiss) {
-  return fetch(request)
-    .then((response) => {
-      putInCache(cacheName, request, response).then(() => {
-        if (cacheName === STATIC_CACHE) trimCache(STATIC_CACHE, STATIC_CACHE_MAX_ENTRIES);
-      });
-      return response;
-    })
-    .catch(() => caches.match(request).then((cached) => cached || onMiss()));
+/** Trim only every `TRIM_EVERY`th put for a given cache, instead of on every response. */
+function maybeTrim(cacheName) {
+  putCounts[cacheName] = (putCounts[cacheName] || 0) + 1;
+  if (putCounts[cacheName] % TRIM_EVERY !== 0) return Promise.resolve();
+  const max = cacheName === SHELL_CACHE ? SHELL_CACHE_MAX_ENTRIES : STATIC_CACHE_MAX_ENTRIES;
+  return trimCache(cacheName, max);
 }
 
-/** Cached copy when present; otherwise fetch and populate. */
-function cacheFirst(request, cacheName) {
-  return caches.match(request).then((cached) => {
-    if (cached) return cached;
-    return fetch(request).then((response) => {
-      putInCache(cacheName, request, response);
-      return response;
-    });
+/**
+ * Network-first with a deadline: if the network has not answered within `ms`
+ * AND a cached copy exists, serve the cache (the network response, when it
+ * eventually arrives, still refreshes the cache via `event.waitUntil`). With
+ * nothing cached we keep waiting for the network — a slow answer beats none.
+ */
+function networkFirst(event, request, cacheName, cacheKey, ms, onMiss) {
+  const networkPromise = fetch(request).then((response) => {
+    if (!response.ok) {
+      // 404/5xx: prefer a good cached copy over an error document.
+      return caches.match(cacheKey).then((cached) => cached || response);
+    }
+    event.waitUntil(putInCache(cacheName, cacheKey, response).then(() => maybeTrim(cacheName)));
+    return response;
+  });
+
+  const fallback = () => caches.match(cacheKey).then((cached) => cached || onMiss());
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      caches.match(cacheKey).then((cached) => {
+        if (cached && !settled) {
+          settled = true;
+          // Keep the worker alive so the late network response still lands in the cache.
+          event.waitUntil(networkPromise.catch(() => undefined));
+          resolve(cached);
+        }
+      });
+    }, ms);
+    networkPromise
+      .then((response) => {
+        clearTimeout(timer);
+        if (!settled) {
+          settled = true;
+          resolve(response);
+        }
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        if (!settled) {
+          settled = true;
+          fallback().then(resolve);
+        }
+      });
   });
 }
 
-/** Offline navigation fallback: same path without query, then the default screen. */
+/** Cached copy when present; otherwise fetch, populate, and trim periodically. */
+function cacheFirst(event, request, cacheName) {
+  return caches.match(request).then((cached) => {
+    if (cached) return cached;
+    return fetch(request)
+      .then((response) => {
+        if (response.ok) {
+          event.waitUntil(putInCache(cacheName, request, response).then(() => maybeTrim(cacheName)));
+        }
+        return response;
+      })
+      .catch(() => Response.error());
+  });
+}
+
+/**
+ * Offline navigation fallback: cached copy of the same path (the shell cache
+ * is keyed by pathname only, dropping the query string — see the navigation
+ * branch below; this is semantically fine because /m screens read their
+ * params client-side via useSearchParams), then the default core screen.
+ */
 function navigationFallback(url) {
   return caches
     .match(url.pathname)
     .then((byPath) => byPath || caches.match(OFFLINE_FALLBACK))
     .then((cached) => cached || Response.error());
+}
+
+/** Does this worker own navigations for this path? Only the /m surface. */
+function isMobilePath(pathname) {
+  return pathname === '/m' || pathname.startsWith('/m/');
 }
 
 self.addEventListener('fetch', (event) => {
@@ -119,9 +223,15 @@ self.addEventListener('fetch', (event) => {
   // Never cache API traffic — the offline queue owns writes; React Query owns reads.
   if (url.pathname.startsWith('/api/')) return;
 
-  // Hashed build assets: fresh when online, cached when the network is gone.
+  // Media (SharePoint-mapped /uploads/* via the rewrite) — never cache, can be large.
+  if (url.pathname.startsWith('/uploads/')) return;
+
+  // Hashed build assets: fresh when online, cached (after a short deadline)
+  // when the network is gone or dead. Keyed by the request itself.
   if (url.pathname.startsWith('/_next/static/')) {
-    event.respondWith(networkFirst(request, STATIC_CACHE, () => Response.error()));
+    event.respondWith(
+      networkFirst(event, request, STATIC_CACHE, request, STATIC_TIMEOUT_MS, () => Response.error()),
+    );
     return;
   }
 
@@ -132,9 +242,14 @@ self.addEventListener('fetch', (event) => {
   if (url.searchParams.has('_rsc')) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(request, SHELL_CACHE, () => navigationFallback(url)));
+    // This worker owns /m navigations only; everything else on the origin
+    // (marketing pages, other app surfaces) passes straight through.
+    if (!isMobilePath(url.pathname)) return;
+    event.respondWith(
+      networkFirst(event, request, SHELL_CACHE, url.pathname, NAV_TIMEOUT_MS, () => navigationFallback(url)),
+    );
     return;
   }
 
-  event.respondWith(cacheFirst(request, STATIC_CACHE));
+  event.respondWith(cacheFirst(event, request, STATIC_CACHE));
 });
