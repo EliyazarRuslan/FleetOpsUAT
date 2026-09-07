@@ -128,6 +128,31 @@ describe('describeQueuedItem', () => {
     expect(first.target).not.toBe(second.target);
   });
 
+  it('labels a voucher draft by its id from the url', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 'v1',
+      kind: 'voucher-draft',
+      method: 'PATCH',
+      url: '/api/mobile/voucher-forms/7',
+      body: { formData: {} },
+    } as QueuedItem);
+    expect(d.label).toBe('Voucher draft');
+    expect(d.target).toBe('voucher 7');
+  });
+
+  it('labels an offline recovery job creation by plate and scope', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 'rc1',
+      kind: 'recovery-create',
+      url: '/api/mobile/recoveries',
+      body: { vehicleNumber: 'SKA1234A', scope: 'Tow to workshop' },
+    } as QueuedItem);
+    expect(d.label).toBe('New recovery job');
+    expect(d.target).toBe('SKA1234A · Tow to workshop');
+  });
+
   it('falls back to the kind for unknown kinds', () => {
     expect(
       describeQueuedItem({ ...base, id: 'z', kind: 'something-new', body: {} } as QueuedItem),

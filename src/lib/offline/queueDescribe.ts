@@ -14,10 +14,17 @@ const KIND_LABELS: Record<string, string> = {
   'detailing-save': 'Detailing save',
   'customer-claim': 'Customer claim',
   'mobile-photo': 'Photo',
+  'voucher-draft': 'Voucher draft',
+  'recovery-create': 'New recovery job',
 };
 
 function str(v: unknown): string | null {
   return typeof v === 'string' && v.trim() ? v : null;
+}
+
+function voucherIdFromUrl(url: string): string | null {
+  const m = /\/voucher-forms\/(\d+)/.exec(url);
+  return m ? m[1] : null;
 }
 
 function jobFromUrl(url: string): string | null {
@@ -72,6 +79,13 @@ export function describeQueuedItem(item: QueuedItem): QueuedItemDescription {
       });
       const target = join([str(body.fileName), str(fields.vehicleNumber), job && `job ${job}`, time]);
       return { label, target };
+    }
+    case 'voucher-draft': {
+      const id = voucherIdFromUrl(item.url);
+      return { label, target: id ? `voucher ${id}` : '' };
+    }
+    case 'recovery-create': {
+      return { label, target: join([str(body.vehicleNumber), str(body.scope)]) };
     }
     default:
       return { label, target: '' };

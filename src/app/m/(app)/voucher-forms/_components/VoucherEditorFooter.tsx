@@ -12,6 +12,12 @@ interface VoucherEditorFooterProps {
   hasRequiredSlots: boolean;
   generating: boolean;
   saving: boolean;
+  /**
+   * The last autosave was parked in the offline queue rather than confirmed
+   * by the server (`useVoucherDraft`'s `savedOffline`). Optional so callers
+   * that haven't wired it through yet keep compiling.
+   */
+  savedOffline?: boolean;
   generateError: string;
   onViewPdf: () => void;
   onGenerate: () => void;
@@ -25,6 +31,7 @@ export default function VoucherEditorFooter({
   hasRequiredSlots,
   generating,
   saving,
+  savedOffline = false,
   generateError,
   onViewPdf,
   onGenerate,
@@ -34,6 +41,11 @@ export default function VoucherEditorFooter({
       {generateError && (
         <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
           {generateError}
+        </p>
+      )}
+      {!readOnly && !generateError && savedOffline && (
+        <p role="status" className="mb-2 text-center text-xs text-[var(--color-warning)]">
+          Saved on phone — will sync
         </p>
       )}
       {readOnly ? (
