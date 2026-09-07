@@ -83,42 +83,49 @@ describe('describeQueuedItem', () => {
     expect(d.target).toBe('DAMAGE · $1,234.50');
   });
 
-  it('labels a photo by file name and plate', () => {
+  it('labels a photo by file name, plate, and its capture time', () => {
+    const createdAt = new Date('2026-01-01T14:02:00+08:00').getTime();
     const d = describeQueuedItem({
       ...base,
       id: 'p1',
       kind: 'mobile-photo',
+      createdAt,
       body: { blob: new Blob(), fileName: 'p.jpg', fields: { vehicleNumber: 'SKA1' } },
     } as QueuedItem);
     expect(d.label).toBe('Photo');
-    expect(d.target).toBe('p.jpg · SKA1');
+    expect(d.target).toBe('p.jpg · SKA1 · 14:02');
   });
 
-  it('includes the job id when a photo carries one', () => {
+  it('includes the job id when a photo carries one, still ending with its capture time', () => {
+    const createdAt = new Date('2026-01-01T14:02:00+08:00').getTime();
     const d = describeQueuedItem({
       ...base,
       id: 'p1b',
       kind: 'mobile-photo',
+      createdAt,
       body: { blob: new Blob(), fileName: 'p.jpg', fields: { vehicleNumber: 'SKA1', jobId: 'J7' } },
     } as QueuedItem);
-    expect(d.target).toBe('p.jpg · SKA1 · job J7');
+    expect(d.target).toBe('p.jpg · SKA1 · job J7 · 14:02');
   });
 
-  it('falls back to a time-stamped label when a photo has nothing identifying it (e.g. a customer-claim photo)', () => {
-    const createdAt = new Date('2026-01-01T09:05:00+08:00').getTime();
-    const d = describeQueuedItem({
+  it('distinguishes photos that share the same default filename and no other fields by their capture time (e.g. customer-claim photos)', () => {
+    const first = describeQueuedItem({
       ...base,
       id: 'p3',
       kind: 'mobile-photo',
-      createdAt,
-      body: { blob: new Blob(), fields: { clientClaimId: 'c1' } },
+      createdAt: new Date('2026-01-01T14:02:00+08:00').getTime(),
+      body: { blob: new Blob(), fileName: 'photo.jpg', fields: { clientClaimId: 'c1' } },
     } as QueuedItem);
-    expect(d.label).toBe('Photo');
-    const expectedTime = new Date(createdAt).toLocaleTimeString('en-SG', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-    expect(d.target).toBe(`Photo ${expectedTime}`);
+    const second = describeQueuedItem({
+      ...base,
+      id: 'p4',
+      kind: 'mobile-photo',
+      createdAt: new Date('2026-01-01T14:05:00+08:00').getTime(),
+      body: { blob: new Blob(), fileName: 'photo.jpg', fields: { clientClaimId: 'c1' } },
+    } as QueuedItem);
+    expect(first.target).toBe('photo.jpg · 14:02');
+    expect(second.target).toBe('photo.jpg · 14:05');
+    expect(first.target).not.toBe(second.target);
   });
 
   it('falls back to the kind for unknown kinds', () => {

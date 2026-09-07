@@ -58,17 +58,20 @@ export function describeQueuedItem(item: QueuedItem): QueuedItemDescription {
     case 'mobile-photo': {
       const fields = (body.fields ?? {}) as Record<string, unknown>;
       const job = str(fields.jobId);
-      const target = join([str(body.fileName), str(fields.vehicleNumber), job && `job ${job}`]);
-      if (target) return { label, target };
-      // Nothing identifies this item (e.g. a customer-claim photo, which
-      // carries neither vehicleNumber nor jobId) — fall back to a time so
-      // several queued photos aren't shown as identical blanks on the sync
-      // screen.
+      // Always ends with the capture time (24 h, Singapore local) rather
+      // than only falling back to one when nothing else identifies the
+      // item — a customer-claim photo carries neither vehicleNumber nor
+      // jobId, and its fileName defaults to the same literal 'photo.jpg'
+      // for every capture (see photoUpload.ts), so several such photos
+      // would otherwise be indistinguishable on the sync screen.
       const time = new Date(item.createdAt).toLocaleTimeString('en-SG', {
         hour: '2-digit',
         minute: '2-digit',
+        hour12: false,
+        timeZone: 'Asia/Singapore',
       });
-      return { label, target: `Photo ${time}` };
+      const target = join([str(body.fileName), str(fields.vehicleNumber), job && `job ${job}`, time]);
+      return { label, target };
     }
     default:
       return { label, target: '' };
