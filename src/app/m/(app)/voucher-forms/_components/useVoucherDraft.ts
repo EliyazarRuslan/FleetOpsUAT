@@ -317,6 +317,11 @@ export function useVoucherDraft(
           // next render (e.g. from a background window-focus revalidation).
           queryClient.setQueryData(voucherQueryKey(voucherId), outcome.data);
           setHasPendingEdit(false);
+          // A stale save(a) that resolved `queued` AFTER save(b) already
+          // started can have left this true — a live confirmation for the
+          // latest edit must clear it, or the footer/header would keep
+          // showing "Saved on phone" after the save actually landed.
+          setSavedOffline(false);
         }
         setSavedFlash(true);
       } else if (outcome.status === 'conflict') {
@@ -327,7 +332,10 @@ export function useVoucherDraft(
         setLocked(true);
         await idbStorage.removeItem(voucherMirrorKey(voucherId));
         void queryClient.invalidateQueries({ queryKey: voucherQueryKey(voucherId) });
-      } else {
+      } else if (gen === saveGenerationRef.current) {
+        // Same staleness concern as the `sent` branch above: a `queued`
+        // response for a save that is no longer the latest one must not
+        // flip the indicator on behalf of an edit that has since moved on.
         setSavedOffline(true);
       }
     } catch (err) {

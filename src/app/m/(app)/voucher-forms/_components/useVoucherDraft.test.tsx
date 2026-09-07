@@ -512,6 +512,63 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     expect(result.current.savedFlash).toBe(true);
   });
 
+  it('a stale queued outcome does not leave savedOffline stuck after a later save lands sent', async () => {
+    let resolveA!: (value: { status: 'queued' }) => void;
+    let resolveB!: (value: { status: 'sent'; data: VehicleVoucherForm }) => void;
+    submitOrQueueMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveA = resolve;
+        }),
+    );
+    submitOrQueueMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveB = resolve;
+        }),
+    );
+
+    const { result } = renderVoucherDraft(makeForm(), '7');
+
+    // "a" fires its debounce; save(a) is now in flight (first controllable promise).
+    act(() => {
+      result.current.handleChange('mileage', 'a');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+    expect(submitOrQueueMock).toHaveBeenCalledTimes(1);
+
+    // "b" is typed and its own debounce fires too — save(b) starts (bumping
+    // the generation) while save(a) is still unresolved.
+    act(() => {
+      result.current.handleChange('mileage', 'b');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+    expect(submitOrQueueMock).toHaveBeenCalledTimes(2);
+
+    // save(a) resolves 'queued' — stale by the time it lands (save(b) is now
+    // the latest generation), so it must not flip savedOffline on save(b)'s
+    // behalf either.
+    await act(async () => {
+      resolveA({ status: 'queued' });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // save(b) resolves 'sent' — the live confirmation for the latest edit
+    // must leave the UI showing a normal save, not "Saved on phone".
+    const finalForm = makeForm({ formData: { mileage: 'b' }, updatedAt: '2026-07-01T00:00:00.000Z' });
+    await act(async () => {
+      resolveB({ status: 'sent', data: finalForm });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(result.current.savedOffline).toBe(false);
+    expect(result.current.savedFlash).toBe(true);
+  });
+
   it('prefers a newer local draft still queued for sync over the server copy on seed', async () => {
     getItemMock.mockResolvedValue(
       JSON.stringify({ formData: { mileage: 'local-9000' }, savedAt: Date.parse('2026-01-02T00:00:00.000Z') }),
