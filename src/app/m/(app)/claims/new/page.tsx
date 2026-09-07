@@ -37,9 +37,9 @@ const CATEGORY_OPTIONS: { value: ClaimCategory; label: string }[] = [
  * Category picker (ERP / Parking / Petrol / Damages), SGD amount, optional
  * description and photos. Mirrors the detailing report's offline-tolerant
  * submit: a stable `clientClaimId` is generated on mount for idempotency,
- * photos upload (or queue) via {@link uploadOrQueuePhotos} carrying that id,
- * then the claim goes through `submitOrQueue` (sent, or queued when offline /
- * the link is dead) and we navigate back to the My Claims list.
+ * photos upload (or queue) via {@link uploadOrQueuePhotosDetailed} carrying
+ * that id, then the claim goes through `submitOrQueue` (sent, or queued when
+ * offline / the link is dead) and we navigate back to the My Claims list.
  */
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in layout
 export default function NewClaimPage() {
@@ -117,8 +117,9 @@ export default function NewClaimPage() {
       };
 
       // Send now, or queue when offline / the link is dead (clientClaimId
-      // dedupes server-side; photos already uploaded or queued by
-      // uploadOrQueuePhotos).
+      // dedupes server-side; photos already uploaded, queued, or — if
+      // permanently refused — durably parked under Sync by
+      // uploadOrQueuePhotosDetailed).
       // Deliberately no `scope`: the claim id is cleared on every outcome
       // right below, so a background drain must not clear whatever id the
       // NEXT claim is using.

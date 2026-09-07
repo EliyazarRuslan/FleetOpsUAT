@@ -176,12 +176,17 @@ export async function uploadOrQueuePhotosDetailed(
   // mobile connections.
   const outcomes = await Promise.all(
     photos.map(async (p): Promise<Outcome> => {
-      const form = new FormData();
-      form.append('photo', p.file);
-      for (const [key, value] of Object.entries(fields ?? {})) {
-        form.append(key, value);
-      }
       try {
+        // FormData construction lives inside this try too: an unexpected
+        // throw here (there's no reason to expect one, but "never throws" is
+        // this function's whole contract) must land in the same catch as a
+        // network failure rather than rejecting the outer `Promise.all` and
+        // failing the entire submit.
+        const form = new FormData();
+        form.append('photo', p.file);
+        for (const [key, value] of Object.entries(fields ?? {})) {
+          form.append(key, value);
+        }
         // AbortSignal.timeout is Safari/iOS 16+ only — on an older WebView the
         // reference throws a TypeError, which lands in the catch below and
         // shouldQueue treats it as a network failure, so every photo would
