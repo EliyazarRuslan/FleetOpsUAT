@@ -366,12 +366,15 @@ export default function NewRecoveryPage() {
       // it (the plate+day check is the server's dedupe guard), and a sent one
       // no longer does either. Either way the next job gets a fresh id.
       clearStableClientId('recovery:new');
-      if (outcome.status === 'queued') {
-        setCreated({ status: 'queued', vehicleNumber: payload.vehicleNumber });
+      if (outcome.status === 'sent') {
+        void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
+        setCreated({ status: 'sent', response: outcome.data });
         return;
       }
-      void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
-      setCreated({ status: 'sent', response: outcome.data });
+      // 'queued', or — unreachable here since this call never sets
+      // conflictOn409 — 'conflict'. Either way nothing was created yet;
+      // the queued-saved panel is the right fallback for both.
+      setCreated({ status: 'queued', vehicleNumber: payload.vehicleNumber });
     },
   });
 

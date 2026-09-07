@@ -17,15 +17,11 @@ function mockPool(recordset: Record<string, unknown>[]) {
   });
 }
 
+/** A row shaped exactly like the trimmed `SELECT vehicle_no, model` — no
+ *  person/company columns are even fetched, so a mocked driver can't hand
+ *  them back either. */
 function fleetRow(vehicleNo: string) {
-  return {
-    vehicle_no: vehicleNo,
-    model: 'HIACE 3.0M',
-    customer_name: 'ACME PTE LTD',
-    pic_contract: 'Jane Tan',
-    obu_number: ' 1002345678 ',
-    fuel_type: 'Petrol Hybrid',
-  };
+  return { vehicle_no: vehicleNo, model: 'HIACE 3.0M' };
 }
 
 function req() {
@@ -46,17 +42,7 @@ describe('GET /api/mobile/fleet-plates', () => {
   });
 
   it('maps every row to a plate summary with NO person or company field — this response is persisted to disk', async () => {
-    mockPool([
-      fleetRow('SNX7040X'),
-      {
-        vehicle_no: 'FBQ7614U',
-        model: '#N/A',
-        customer_name: 'IDLE',
-        pic_contract: null,
-        obu_number: '#N/A',
-        fuel_type: '   ',
-      },
-    ]);
+    mockPool([fleetRow('SNX7040X'), { vehicle_no: 'FBQ7614U', model: '#N/A' }]);
     const res = await GET(req());
     expect(res.status).toBe(200);
     const json = await res.json();
@@ -74,11 +60,11 @@ describe('GET /api/mobile/fleet-plates', () => {
     }
   });
 
-  it('reports total and truncated:false when under the cap', async () => {
+  it('reports returned and truncated:false when under the cap', async () => {
     mockPool([fleetRow('SNX7040X'), fleetRow('FBQ7614U')]);
     const res = await GET(req());
     const json = await res.json();
-    expect(json.data.total).toBe(2);
+    expect(json.data.returned).toBe(2);
     expect(json.data.truncated).toBe(false);
   });
 
@@ -88,7 +74,7 @@ describe('GET /api/mobile/fleet-plates', () => {
     mockPool(rows);
     const res = await GET(req());
     const json = await res.json();
-    expect(json.data.total).toBe(FLEET_PLATES_CAP);
+    expect(json.data.returned).toBe(FLEET_PLATES_CAP);
     expect(json.data.truncated).toBe(true);
     expect(warn).toHaveBeenCalledOnce();
   });
@@ -99,7 +85,7 @@ describe('GET /api/mobile/fleet-plates', () => {
     const json = await res.json();
     expect(json.success).toBe(true);
     expect(json.data.plates).toEqual([]);
-    expect(json.data.total).toBe(0);
+    expect(json.data.returned).toBe(0);
     expect(json.data.truncated).toBe(false);
   });
 

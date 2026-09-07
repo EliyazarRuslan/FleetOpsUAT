@@ -16,10 +16,12 @@ const GC_MS = 24 * 60 * 60 * 1000;
 const EMPTY_PLATES: readonly FleetPlateSummary[] = [];
 
 /** `GET /api/mobile/fleet-plates` response shape — see the route for why this
- *  carries no person/company field (this payload is persisted to disk). */
+ *  carries no person/company field (this payload is persisted to disk).
+ *  `returned` is rows actually fetched (`plates.length`), not a true fleet
+ *  count. */
 interface FleetPlatesResponse {
   plates: FleetPlateSummary[];
-  total: number;
+  returned: number;
   truncated: boolean;
 }
 
@@ -49,7 +51,7 @@ export function useFleetPlates(): UseFleetPlatesResult {
         // outgrows the row cap doesn't silently ship an incomplete offline
         // cache unnoticed.
         console.warn(
-          `[fleet plates] server truncated the list at ${response.total} rows — the offline cache may be missing plates`,
+          `[fleet plates] server truncated the list at ${response.returned} rows — the offline cache may be missing plates`,
         );
       }
       return response;

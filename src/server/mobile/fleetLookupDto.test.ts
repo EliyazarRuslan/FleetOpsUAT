@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanFleetCell, mapFleetListingRow, toFleetPlateSummary } from './fleetLookupDto';
+import { cleanFleetCell, mapFleetListingRow, mapFleetPlateRow } from './fleetLookupDto';
 
 describe('cleanFleetCell', () => {
   it('trims whitespace and nulls blank or #N/A cells', () => {
@@ -26,29 +26,20 @@ describe('mapFleetListingRow', () => {
   });
 });
 
-describe('toFleetPlateSummary', () => {
-  it('keeps only the plate and model — no person or company field', () => {
-    const summary = toFleetPlateSummary({
-      vehicleNumber: 'SKA1234A',
-      vehicleModel: 'HIACE 3.0M',
-      company: 'ACME PTE LTD',
-      customerName: 'Jane Tan',
-      obuNumber: '1002345678',
-      fuelType: 'Petrol Hybrid',
-    });
+describe('mapFleetPlateRow', () => {
+  it('maps the plate-only row into a summary with just plate + model', () => {
+    const summary = mapFleetPlateRow({ vehicle_no: ' SKA1234A ', model: 'HIACE 3.0M' });
     expect(summary).toEqual({ vehicleNumber: 'SKA1234A', vehicleModel: 'HIACE 3.0M' });
     expect(Object.keys(summary).sort()).toEqual(['vehicleModel', 'vehicleNumber']);
   });
 
-  it('never leaks a PII key even when the source is a null-heavy row', () => {
-    const summary = toFleetPlateSummary({
-      vehicleNumber: null,
-      vehicleModel: null,
-      company: 'ACME PTE LTD',
-      customerName: 'Jane Tan',
-      obuNumber: '1002345678',
-      fuelType: 'Petrol Hybrid',
-    });
+  it('nulls a blank or #N/A model rather than fabricating one', () => {
+    expect(mapFleetPlateRow({ vehicle_no: 'SKA1234A', model: '#N/A' }).vehicleModel).toBeNull();
+    expect(mapFleetPlateRow({ vehicle_no: 'SKA1234A', model: '' }).vehicleModel).toBeNull();
+  });
+
+  it('never produces a person or company key — the query never selects them', () => {
+    const summary = mapFleetPlateRow({ vehicle_no: 'SKA1234A', model: 'HIACE' });
     expect(summary).not.toHaveProperty('company');
     expect(summary).not.toHaveProperty('customerName');
     expect(summary).not.toHaveProperty('obuNumber');

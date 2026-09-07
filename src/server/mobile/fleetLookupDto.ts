@@ -68,7 +68,18 @@ export interface FleetPlateSummary {
   vehicleModel: string | null;
 }
 
-/** Strips person/company fields from the full DTO for the persisted plate cache. */
-export function toFleetPlateSummary(dto: FleetLookupDto): FleetPlateSummary {
-  return { vehicleNumber: dto.vehicleNumber, vehicleModel: dto.vehicleModel };
+/** Row shape for the plate-only bulk query — `/api/mobile/fleet-plates`
+ *  SELECTs only these two columns, so the PII columns never leave the
+ *  database in the first place (not just stripped after the fact). */
+export interface FleetPlateRow {
+  vehicle_no: unknown;
+  model: unknown;
+}
+
+/** Maps a plate-only row into {@link FleetPlateSummary}. */
+export function mapFleetPlateRow(row: FleetPlateRow): FleetPlateSummary {
+  return {
+    vehicleNumber: cleanFleetCell(row.vehicle_no),
+    vehicleModel: cleanFleetCell(row.model),
+  };
 }
