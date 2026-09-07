@@ -28,11 +28,10 @@ export interface ReportResponse {
  * offline, the fetch fails, or the request times out.
  *
  * Photos follow whichever outcome that produced: if the report was queued,
- * photos are queued too (tagged with `clientReportId` since no server report
- * id exists yet — the report-create reconcile links them once the queued
- * POST lands); if the report was sent, photos upload against the returned
- * report id (still offline-tolerant — a mid-flight drop queues the photo
- * instead of losing it).
+ * photos are uploaded where possible and queued otherwise, tagged with the
+ * shared `clientReportId` so the server links them once the report lands; if
+ * the report was sent, photos upload against the returned report id (still
+ * offline-tolerant — a mid-flight drop queues the photo instead of losing it).
  */
 export function useBreakdownReport({
   assignmentId,
