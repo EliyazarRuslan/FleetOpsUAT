@@ -69,6 +69,15 @@ export interface PutUploadArgs {
    * Use `/api/uploads/{id}` for Photo-row attachments.
    */
   appUrl?: string;
+  /**
+   * Filename to use INSIDE SharePoint, overriding `relativeKey`'s basename.
+   * SharePoint's layout is flat per category — always
+   * `FleetOps/{plate|_unlinked}/{category}/` — so a `relativeKey` that
+   * disambiguates via nested directories (e.g. a per-uploader subfolder)
+   * would collapse to a shared basename there. Callers that rely on the
+   * nesting for uniqueness must fold the same distinction into this name.
+   */
+  sharePointFileName?: string;
 }
 
 export interface PutUploadResult {
@@ -94,6 +103,8 @@ function buildRelativeKey(args: PutUploadArgs, vehicleFolder: string, filename: 
  * the device's `clientPhotoId` so a replayed upload is idempotent):
  *  - local disk: `fs.writeFile` truncates an existing file at the same path.
  *  - SharePoint, ≤4 MB: a PUT to `…:/content` replaces the item in place.
+ *    Note SharePoint is FLAT per category, so a nested `relativeKey` does not
+ *    nest there — see {@link PutUploadArgs.sharePointFileName}.
  *  - SharePoint, >4 MB: the chunked upload session uses
  *    `conflictBehavior: 'rename'`, so a repeat lands beside the original as
  *    `name 1.ext` and the mapping (a MERGE on `app_url`) repoints to it,
@@ -113,7 +124,7 @@ export async function putUpload(args: PutUploadArgs): Promise<PutUploadResult> {
     // app URL only (it still uses breakdown-photos/unlinked/ for allowlists).
     const uploaded = await uploadFile(
       sharePointFolderSegments(args.vehicleNumber, category),
-      path.basename(relativeKey) || filename,
+      args.sharePointFileName?.trim() || path.basename(relativeKey) || filename,
       args.buffer,
       args.mimeType,
     );

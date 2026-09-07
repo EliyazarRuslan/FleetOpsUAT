@@ -40,14 +40,10 @@ import {
  *     resulting url, so a replay adds no second row. Without it the endpoint
  *     behaves as before — a random filename, and nothing to dedupe on.
  *
- * TRUST BOUNDARY: `clientPhotoId` is client-controlled, and the `unlinked/`
- * folders are shared by every mobile user, so the deterministic name is
- * ALWAYS scoped by the authenticated caller (see `ownerSegment`). Without
- * that scoping a guessed id would let one runner's upload overwrite another's
- * bytes, while the DB guards — keyed on a different claim/report — still
- * inserted a row pointing at the swapped file. Scoping keeps the idempotency
- * property (same caller + same id → same file) and makes a cross-user
- * overwrite impossible.
+ * TRUST BOUNDARY: `clientPhotoId` is client-controlled and the `unlinked/`
+ * buckets are shared by every mobile user, so the deterministic key is always
+ * scoped by the authenticated caller — as its own path segment,
+ * `…/{owner}/{clientPhotoId}.{ext}`. See `ownerSegment` for why.
  *
  * FOLLOW-UP (needs a migration script + sign-off, not done here): the dedupe
  * guards below are `WHERE NOT EXISTS` / find-then-create, which two
@@ -85,16 +81,59 @@ function resolveMime(file: File): string {
 }
 
 /**
- * Path-safe segment identifying the authenticated uploader, used to namespace
- * a client-supplied deterministic filename. `MobileUser.id` is a `cuid()` and
- * so already safe-id shaped, but it is DB data — anything unexpected is
- * hashed rather than trusted into a filesystem path. Deterministic either
- * way, so a replay from the same user still resolves to the same key.
+ * Path-safe segment identifying the authenticated uploader.
+ *
+ * TRUST BOUNDARY. `clientPhotoId` is chosen by the client, and the
+ * `unlinked/` buckets are shared by every mobile user, so a client-supplied
+ * deterministic key must never be the WHOLE key: a guessed id would otherwise
+ * let one runner's upload overwrite another's bytes, while the DB guards —
+ * keyed on a different claim/report — still inserted a row pointing at the
+ * swapped file. This segment is the server-controlled half that makes that
+ * impossible, and it is applied as its own PATH SEGMENT rather than a
+ * hyphen-joined prefix so the split stays unambiguous no matter what
+ * characters a future id strategy (uuid, an SSO subject) puts in either half.
+ *
+ * `MobileUser.id` is a `cuid()` and so already safe-id shaped, but it is DB
+ * data — anything unexpected is hashed rather than trusted into a filesystem
+ * path. Deterministic either way, so a replay from the same user still
+ * resolves to the same key, which is what keeps the upload idempotent.
  */
 function ownerSegment(userId: string): string {
   return isSafeId(userId)
     ? userId
     : createHash('sha256').update(userId).digest('hex').slice(0, 32);
+}
+
+interface StorageKey {
+  /** App-relative path under `/uploads/` — owner-scoped by a subfolder. */
+  relativeKey: string;
+  /**
+   * SharePoint filename, set only for an owner-scoped key. SharePoint's
+   * layout is flat per category, so the subfolder cannot carry the owner
+   * there; it is hyphen-joined into the name instead. The ambiguity that
+   * costs is confined to SharePoint's own namespace — the app URL, the DB
+   * rows and the disk layout all keep the structural split.
+   */
+  sharePointFileName?: string;
+}
+
+/**
+ * Where this upload's bytes go. With a `clientPhotoId` the key is
+ * deterministic (so a replay overwrites rather than duplicates) and scoped by
+ * {@link ownerSegment}; without one it stays a server-minted random name.
+ */
+function storageKeyFor(
+  bucket: string,
+  ownerId: string,
+  clientPhotoId: string | null,
+  ext: string,
+): StorageKey {
+  if (!clientPhotoId) return { relativeKey: `${bucket}/${randomUUID()}.${ext}` };
+  const owner = ownerSegment(ownerId);
+  return {
+    relativeKey: `${bucket}/${owner}/${clientPhotoId}.${ext}`,
+    sharePointFileName: `${owner}-${clientPhotoId}.${ext}`,
+  };
 }
 
 /**
@@ -204,17 +243,15 @@ export async function POST(request: NextRequest) {
 
     if (claimId || clientClaimId) {
       const folder = claimId ?? 'unlinked';
-      const filename = clientPhotoId
-        ? `${ownerSegment(user.id)}-${clientPhotoId}.${ext}`
-        : `${randomUUID()}.${ext}`;
-      const relativeKey = `claim-photos/${folder}/${filename}`;
+      const key = storageKeyFor(`claim-photos/${folder}`, user.id, clientPhotoId, ext);
       const stored = await putUpload({
         buffer,
         mimeType: mime,
         category: 'claim-photos',
         vehicleNumber,
         extension: ext,
-        relativeKey,
+        relativeKey: key.relativeKey,
+        sharePointFileName: key.sharePointFileName,
       });
       const publicUrl = stored.appUrl;
 
@@ -282,12 +319,9 @@ export async function POST(request: NextRequest) {
     }
 
     const folder = linkedReportId ?? 'unlinked';
-    const filename = clientPhotoId
-      ? `${ownerSegment(user.id)}-${clientPhotoId}.${ext}`
-      : `${randomUUID()}.${ext}`;
     // Bare detailing / voucher-sig uploads historically used breakdown-photos/unlinked.
     // Keep that URL shape so existing clients and XSS allowlists stay valid.
-    const relativeKey = `breakdown-photos/${folder}/${filename}`;
+    const key = storageKeyFor(`breakdown-photos/${folder}`, user.id, clientPhotoId, ext);
     const category = linkedReportId || clientReportId ? 'breakdown-photos' : 'mobile-photos';
     const stored = await putUpload({
       buffer,
@@ -295,7 +329,8 @@ export async function POST(request: NextRequest) {
       category,
       vehicleNumber,
       extension: ext,
-      relativeKey,
+      relativeKey: key.relativeKey,
+      sharePointFileName: key.sharePointFileName,
     });
     const publicUrl = stored.appUrl;
 

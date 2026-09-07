@@ -127,13 +127,13 @@ describe('POST /api/mobile/photos — deterministic filenames', () => {
   it('names the stored file after the caller and the clientPhotoId', async () => {
     const res = await POST(upload({ clientPhotoId: 'photo-abc', clientReportId: 'cr-1' }));
     expect(res.status).toBe(201);
-    expect(relativeKey()).toBe('breakdown-photos/unlinked/mu-1-photo-abc.jpg');
+    expect(relativeKey()).toBe('breakdown-photos/unlinked/mu-1/photo-abc.jpg');
   });
 
   it('names a claim photo after the caller and the clientPhotoId too', async () => {
     const res = await POST(upload({ clientPhotoId: 'photo-abc', clientClaimId: 'cc-1' }));
     expect(res.status).toBe(201);
-    expect(relativeKey()).toBe('claim-photos/unlinked/mu-1-photo-abc.jpg');
+    expect(relativeKey()).toBe('claim-photos/unlinked/mu-1/photo-abc.jpg');
   });
 
   it('falls back to a random filename when no clientPhotoId is sent', async () => {
@@ -176,7 +176,7 @@ describe('POST /api/mobile/photos — replay dedupe', () => {
     expect(insert!.text).toMatch(/WHERE NOT EXISTS/i);
     expect(insert!.inputs).toMatchObject({
       client_claim_id: 'cc-1',
-      url: '/uploads/claim-photos/unlinked/mu-1-photo-abc.jpg',
+      url: '/uploads/claim-photos/unlinked/mu-1/photo-abc.jpg',
     });
   });
 
@@ -188,7 +188,7 @@ describe('POST /api/mobile/photos — replay dedupe', () => {
     const res = await POST(upload({ clientPhotoId: 'photo-abc', clientClaimId: 'cc-1' }));
 
     expect(res.status).toBe(201);
-    expect((await res.json()).data).toBe('/uploads/claim-photos/unlinked/mu-1-photo-abc.jpg');
+    expect((await res.json()).data).toBe('/uploads/claim-photos/unlinked/mu-1/photo-abc.jpg');
     expect(warn).toHaveBeenCalledWith('[mobile-photos] duplicate upload deduped', {
       clientPhotoId: 'photo-abc',
     });
@@ -202,7 +202,7 @@ describe('POST /api/mobile/photos — replay dedupe', () => {
 
     expect(res.status).toBe(201);
     expect(m.attachClaimPhotos).toHaveBeenCalledWith('CLM-1', [
-      '/uploads/claim-photos/CLM-1/mu-1-photo-abc.jpg',
+      '/uploads/claim-photos/CLM-1/mu-1/photo-abc.jpg',
     ]);
     expect(warn).toHaveBeenCalledWith('[mobile-photos] duplicate upload deduped', {
       clientPhotoId: 'photo-abc',
@@ -231,8 +231,8 @@ describe('POST /api/mobile/photos — the storage key is scoped by the caller', 
     m.getMobileUserFromRequest.mockResolvedValueOnce({ id: 'mu-2', email: 'other@gbcr.com.sg' });
     await POST(upload({ clientPhotoId: 'photo-abc', clientReportId: 'cr-2' }));
 
-    expect(relativeKey(0)).toBe('breakdown-photos/unlinked/mu-1-photo-abc.jpg');
-    expect(relativeKey(1)).toBe('breakdown-photos/unlinked/mu-2-photo-abc.jpg');
+    expect(relativeKey(0)).toBe('breakdown-photos/unlinked/mu-1/photo-abc.jpg');
+    expect(relativeKey(1)).toBe('breakdown-photos/unlinked/mu-2/photo-abc.jpg');
     expect(m.photoCreate).toHaveBeenCalledTimes(2);
     expect(warn).not.toHaveBeenCalled();
   });
@@ -243,8 +243,8 @@ describe('POST /api/mobile/photos — the storage key is scoped by the caller', 
     m.getMobileUserFromRequest.mockResolvedValueOnce({ id: 'mu-2', email: 'other@gbcr.com.sg' });
     await POST(upload({ clientPhotoId: 'photo-abc', clientClaimId: 'cc-2' }));
 
-    expect(relativeKey(0)).toBe('claim-photos/unlinked/mu-1-photo-abc.jpg');
-    expect(relativeKey(1)).toBe('claim-photos/unlinked/mu-2-photo-abc.jpg');
+    expect(relativeKey(0)).toBe('claim-photos/unlinked/mu-1/photo-abc.jpg');
+    expect(relativeKey(1)).toBe('claim-photos/unlinked/mu-2/photo-abc.jpg');
   });
 
   it('the same user replaying the same clientPhotoId still lands on one file and one row', async () => {
@@ -274,7 +274,7 @@ describe('POST /api/mobile/photos — the storage key is scoped by the caller', 
     expect(res.status).toBe(201);
     const key = relativeKey();
     expect(key).not.toContain('..');
-    expect(key).toMatch(/^breakdown-photos\/unlinked\/[0-9a-f]{32}-photo-abc\.jpg$/);
+    expect(key).toMatch(/^breakdown-photos\/unlinked\/[0-9a-f]{32}\/photo-abc\.jpg$/);
   });
 
   it('the hashed owner segment is stable, so a replay from that user still dedupes', async () => {
@@ -285,5 +285,16 @@ describe('POST /api/mobile/photos — the storage key is scoped by the caller', 
     await POST(upload({ clientPhotoId: 'photo-abc', clientReportId: 'cr-1' }));
 
     expect(relativeKey(0)).toBe(relativeKey(1));
+  });
+  it('folds the owner into the SharePoint filename, whose namespace is flat', async () => {
+    await POST(upload({ clientPhotoId: 'photo-abc', clientReportId: 'cr-1' }));
+
+    expect(m.putUpload.mock.calls[0][0].sharePointFileName).toBe('mu-1-photo-abc.jpg');
+  });
+
+  it('sends no SharePoint filename override on the legacy no-id path', async () => {
+    await POST(upload({ clientReportId: 'cr-1' }));
+
+    expect(m.putUpload.mock.calls[0][0].sharePointFileName).toBeUndefined();
   });
 });
