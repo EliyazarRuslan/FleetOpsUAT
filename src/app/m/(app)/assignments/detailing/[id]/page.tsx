@@ -1107,6 +1107,13 @@ export default function DetailingFormPage() {
         router.replace(homePath);
         return;
       }
+      if (outcome.status === 'conflict') {
+        // Unreachable in practice — this submit never sets `conflictOn409`
+        // — but `SubmitOutcome` carries the variant regardless, so this
+        // narrows the type before `.data` below and gives a clear failure
+        // if that assumption is ever wrong.
+        throw new MobileApiError('Detailing report submission conflict — please retry', 409);
+      }
       const res = outcome.data;
       // Report was actually SENT (not queued) — safe to let the next visit to
       // this assignment mint a fresh client id.

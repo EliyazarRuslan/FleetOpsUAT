@@ -3,9 +3,8 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueuedItem } from '@/lib/offline/queue';
-import type { SubmitOrQueueInput, SubmitOutcomeWithConflict } from '@/lib/offline/submitOrQueue';
 import type { VehicleVoucherForm } from '@/lib/vehicleVouchers/types';
 
 vi.mock('@/lib/offline/submitOrQueue', () => ({
@@ -43,15 +42,7 @@ async function flushMicrotasks(): Promise<void> {
   });
 }
 
-// `submitOrQueue` is overloaded (a plain call vs. one with `conflictOn409:
-// true`, which also returns the `'conflict'` outcome); `vi.mocked` only
-// picks up the narrower, non-conflict overload. The hook always passes
-// `conflictOn409: true`, so the mock needs the wider return type explicitly.
-// TODO(p2b-task2): simplify this cast once the overloads collapse into one
-// flat `SubmitOutcome` union that already includes `'conflict'`.
-const submitOrQueueMock = vi.mocked(submitOrQueue) as unknown as Mock<
-  (input: SubmitOrQueueInput) => Promise<SubmitOutcomeWithConflict<VehicleVoucherForm>>
->;
+const submitOrQueueMock = vi.mocked(submitOrQueue);
 const listQueuedMock = vi.mocked(listQueued);
 const getItemMock = vi.mocked(idbStorage.getItem);
 const setItemMock = vi.mocked(idbStorage.setItem);

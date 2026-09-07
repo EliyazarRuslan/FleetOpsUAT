@@ -76,6 +76,17 @@ function confirmMessage(kind: string, label: string, target: string): string {
   return `Discard this ${label.toLowerCase()}${target ? ` (${target})` : ''}?\n\nIt will never be sent and the captured data is lost.`;
 }
 
+/**
+ * True for an item `flushQueue`/the worker set aside because of a
+ * `conflictOn409` conflict (see `queue.ts`'s `QueuedItem.conflictOn409`
+ * doc) — someone else changed the record first. Retrying resends the exact
+ * same body, which will hit the exact same 409 every time: a dead end, not
+ * a transient failure. The only useful action is discarding this copy.
+ */
+function isDeadEndConflict(item: QueuedItem): boolean {
+  return Boolean(item.failed) && item.lastStatus === 409 && Boolean(item.conflictOn409);
+}
+
 /** One queued write: what it is, where it goes, what happened last time, and two actions. */
 export default function QueuedItemRow({ item, online, onRetry, onDiscard }: Props) {
   const [busy, setBusy] = useState(false);
@@ -84,6 +95,7 @@ export default function QueuedItemRow({ item, online, onRetry, onDiscard }: Prop
   const state = queuedItemState(item);
   const isPhoto = item.kind === 'mobile-photo';
   const discardLabel = isPhoto ? 'Delete' : 'Discard';
+  const deadEndConflict = isDeadEndConflict(item);
 
   const run = async (fn: () => Promise<unknown>, onResult?: (result: unknown) => void) => {
     setBusy(true);
@@ -124,24 +136,29 @@ export default function QueuedItemRow({ item, online, onRetry, onDiscard }: Prop
           )}
         </>
       )}
+      {deadEndConflict && (
+        <p className="mt-2 text-2xs text-neutral-500">Changed elsewhere — delete this copy.</p>
+      )}
       <div className="mt-3 flex gap-2">
-        <Button
-          size="sm"
-          variant="command"
-          disabled={busy || !online}
-          loading={busy}
-          aria-label={`Retry ${label}${target ? ` — ${target}` : ''}`}
-          onClick={() =>
-            void run(
-              () => onRetry(item.id),
-              (result) => {
-                if (stillFailing(result)) setError('Still failing');
-              },
-            )
-          }
-        >
-          Retry now
-        </Button>
+        {!deadEndConflict && (
+          <Button
+            size="sm"
+            variant="command"
+            disabled={busy || !online}
+            loading={busy}
+            aria-label={`Retry ${label}${target ? ` — ${target}` : ''}`}
+            onClick={() =>
+              void run(
+                () => onRetry(item.id),
+                (result) => {
+                  if (stillFailing(result)) setError('Still failing');
+                },
+              )
+            }
+          >
+            Retry now
+          </Button>
+        )}
         <Button
           size="sm"
           variant="ghost"

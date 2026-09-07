@@ -80,30 +80,26 @@ export interface SubmitOrQueueInput {
   conflictOn409?: boolean;
 }
 
-export type SubmitOutcome<T> = { status: 'sent'; data: T } | { status: 'queued' };
-
 /**
- * Only reachable when the caller opts in with `conflictOn409: true` — see
- * the overloads below. Kept as a SEPARATE union member (not folded into
- * {@link SubmitOutcome}) so every existing caller that never sets the flag
- * keeps narrowing on just `'sent' | 'queued'` and needs no changes.
+ * `'conflict'` is only ever actually returned when the caller opted in with
+ * `conflictOn409: true` — but it is a real runtime possibility on THIS
+ * function's return type regardless of input, deliberately NOT split out
+ * via an overload: an overloaded signature broke `vi.mocked(submitOrQueue)`
+ * for every consumer's tests (TypeScript resolves a mock against only the
+ * LAST overload). Every caller narrows explicitly (`status === 'queued'`
+ * / `'conflict'` / falls through to `'sent'`); a caller that never sets the
+ * flag still narrows out `'conflict'` before touching `.data` — see
+ * `useBreakdownReport.ts` / the detailing page for the "unreachable but
+ * must type-check" pattern.
  */
-export type SubmitOutcomeWithConflict<T> = SubmitOutcome<T> | { status: 'conflict' };
+export type SubmitOutcome<T> = { status: 'sent'; data: T } | { status: 'queued' } | { status: 'conflict' };
 
 /** True when the browser reports no connection. (It can also be wrong the other way — hence the error handling below.) */
 function isBrowserOffline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
-/** Overload picked when the call site literally passes `conflictOn409: true` — the return type gains `{ status: 'conflict' }`. */
-export function submitOrQueue<T = unknown>(
-  input: SubmitOrQueueInput & { conflictOn409: true },
-): Promise<SubmitOutcomeWithConflict<T>>;
-/** Overload for every other call — unchanged `'sent' | 'queued'` return type, no caller-side changes needed. */
-export function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Promise<SubmitOutcome<T>>;
-export async function submitOrQueue<T = unknown>(
-  input: SubmitOrQueueInput,
-): Promise<SubmitOutcomeWithConflict<T>> {
+export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Promise<SubmitOutcome<T>> {
   const { id, url, method = 'POST', body, kind, timeoutMs, scope, conflictOn409 } = input;
 
   const queueIt = async (): Promise<SubmitOutcome<T>> => {

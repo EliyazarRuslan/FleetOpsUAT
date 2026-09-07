@@ -124,6 +124,14 @@ export function useBreakdownReport({
         } satisfies ReportResponse;
       }
 
+      if (outcome.status === 'conflict') {
+        // Unreachable in practice — this submit never sets `conflictOn409`
+        // — but `SubmitOutcome` carries the variant regardless, so this
+        // narrows the type before `.data` below and gives a clear failure
+        // if that assumption is ever wrong.
+        throw new MobileApiError('Report submission conflict — please retry', 409);
+      }
+
       const report = outcome.data;
 
       // Upload photos against the returned report id. Offline-tolerant: a
