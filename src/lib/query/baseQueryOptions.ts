@@ -18,8 +18,8 @@
 
 import type { DefaultOptions } from '@tanstack/react-query';
 
-export const BASE_QUERY_DEFAULTS: NonNullable<DefaultOptions['queries']> = {
+export const BASE_QUERY_DEFAULTS = Object.freeze({
   staleTime: 10_000,
   retry: 1,
   refetchOnWindowFocus: true,
-};
+} as const) satisfies NonNullable<DefaultOptions['queries']>;

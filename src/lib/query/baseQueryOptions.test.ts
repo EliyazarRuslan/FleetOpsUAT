@@ -16,7 +16,11 @@ describe('BASE_QUERY_DEFAULTS', () => {
 describe('createDashboardQueryClient', () => {
   it('uses the shared base defaults unmodified', () => {
     const client = createDashboardQueryClient();
-    expect(client.getDefaultOptions().queries).toEqual(BASE_QUERY_DEFAULTS);
+    expect(client.getDefaultOptions().queries).toEqual({
+      staleTime: 10_000,
+      retry: 1,
+      refetchOnWindowFocus: true,
+    });
   });
 });
 
@@ -24,7 +28,9 @@ describe('createMobileQueryClient', () => {
   it('spreads the shared base defaults and overrides only gcTime + networkMode', () => {
     const client = createMobileQueryClient();
     expect(client.getDefaultOptions().queries).toEqual({
-      ...BASE_QUERY_DEFAULTS,
+      staleTime: 10_000,
+      retry: 1,
+      refetchOnWindowFocus: true,
       gcTime: QUERY_CACHE_MAX_AGE_MS,
       networkMode: 'offlineFirst',
     });

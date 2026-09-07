@@ -5,7 +5,7 @@ import { BASE_QUERY_DEFAULTS } from './baseQueryOptions';
 export function createDashboardQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
-      queries: BASE_QUERY_DEFAULTS,
+      queries: { ...BASE_QUERY_DEFAULTS },
     },
   });
 }
