@@ -11,8 +11,8 @@ import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload'
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
-import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
-import { enqueue } from '@/lib/offline/queue';
+import { MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
+import { submitOrQueue } from '@/lib/offline/submitOrQueue';
 import { cn } from '@/lib/utils';
 import type { CustomerClaimDto } from '@/lib/mobile/types';
 
@@ -36,8 +36,8 @@ const CATEGORY_OPTIONS: { value: ClaimCategory; label: string }[] = [
  * description and photos. Mirrors the detailing report's offline-tolerant
  * submit: a stable `clientClaimId` is generated on mount for idempotency,
  * photos upload (or queue) via {@link uploadOrQueuePhotos} carrying that id,
- * then the claim is POSTed (or enqueued when offline) and we navigate back to
- * the My Claims list.
+ * then the claim goes through `submitOrQueue` (sent, or queued when offline /
+ * the link is dead) and we navigate back to the My Claims list.
  */
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in layout
 export default function NewClaimPage() {
@@ -103,18 +103,16 @@ export default function NewClaimPage() {
         ...(photoUrls.length > 0 ? { photoUrls } : {}),
       };
 
-      // Offline: queue the claim (clientClaimId dedupes server-side; photos
-      // already queued by uploadOrQueuePhotos) and surface a "Saved offline"
-      // confirmation, then navigate back — it will sync on reconnect.
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        await enqueue({
-          id: clientClaimId,
-          url: '/api/mobile/customer-claims',
-          method: 'POST',
-          kind: 'customer-claim',
-          createdAt: Date.now(),
-          body: claimPayload,
-        });
+      // Send now, or queue when offline / the link is dead (clientClaimId
+      // dedupes server-side; photos already queued by uploadOrQueuePhotos).
+      const outcome = await submitOrQueue<{ id: string; claimRef: string }>({
+        id: clientClaimId,
+        url: '/api/mobile/customer-claims',
+        body: claimPayload,
+        kind: 'customer-claim',
+      });
+
+      if (outcome.status === 'queued') {
         setOfflineFlash(true);
         setTimeout(() => {
           void queryClient.invalidateQueries({ queryKey: ['mobile-claims'] });
@@ -122,11 +120,6 @@ export default function NewClaimPage() {
         }, 1200);
         return;
       }
-
-      await mobileApi.post<{ id: string; claimRef: string }>(
-        '/api/mobile/customer-claims',
-        claimPayload,
-      );
 
       void queryClient.invalidateQueries({ queryKey: ['mobile-claims'] });
       router.replace('/m/claims');
