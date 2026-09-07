@@ -57,7 +57,18 @@ export function describeQueuedItem(item: QueuedItem): QueuedItemDescription {
     }
     case 'mobile-photo': {
       const fields = (body.fields ?? {}) as Record<string, unknown>;
-      return { label, target: join([str(body.fileName), str(fields.vehicleNumber)]) };
+      const job = str(fields.jobId);
+      const target = join([str(body.fileName), str(fields.vehicleNumber), job && `job ${job}`]);
+      if (target) return { label, target };
+      // Nothing identifies this item (e.g. a customer-claim photo, which
+      // carries neither vehicleNumber nor jobId) — fall back to a time so
+      // several queued photos aren't shown as identical blanks on the sync
+      // screen.
+      const time = new Date(item.createdAt).toLocaleTimeString('en-SG', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      return { label, target: `Photo ${time}` };
     }
     default:
       return { label, target: '' };

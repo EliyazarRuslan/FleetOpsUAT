@@ -198,6 +198,23 @@ describe('flushQueue', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it('retryQueued grants a body-refusal (413/415/422/400) item only ONE more attempt, not a full budget', async () => {
+    // A pre-failed oversized-photo item: three full attempts would re-upload
+    // the same oversized blob three times over ~90s on one Retry tap.
+    await enqueue({ ...item('a'), failed: true, retries: 3, lastStatus: 413, lastError: 'too large' });
+    await retryQueued('a');
+    const [afterRetry] = await listQueued();
+    expect(afterRetry.failed).toBeUndefined();
+    expect(afterRetry.retries).toBe(2); // MAX_RETRIES - 1: exactly one attempt left
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(413, { success: false }));
+    await flushQueue(() => 'tok');
+    expect(fetchMock).toHaveBeenCalledOnce();
+
+    const [afterFlush] = await listQueued();
+    expect(afterFlush.failed).toBe(true); // set aside again after just the one attempt
+  });
+
   it('retryAuthRejected resets every item last rejected for 401 or 403, leaving others alone', async () => {
     await enqueue({ ...item('a'), failed: true, retries: 3, lastStatus: 401, lastError: 'expired' });
     await enqueue({ ...item('b'), retries: 1, lastStatus: 403, lastError: 'forbidden' });

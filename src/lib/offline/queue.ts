@@ -322,13 +322,34 @@ export async function queueCount(): Promise<number> {
 }
 
 /**
+ * HTTP statuses that mean the REQUEST BODY ITSELF is what's wrong (too
+ * large, wrong media type, malformed/invalid) — as opposed to an auth
+ * problem (401/403) where a fresh login can plausibly change the outcome.
+ * Retrying an item last rejected for one of these is already known
+ * permanent: the exact same body will fail the exact same way. See the
+ * conditional retry budget in {@link retryQueued}.
+ */
+const BODY_REFUSAL_STATUSES = new Set([400, 413, 415, 422]);
+
+/**
  * Clears the set-aside state so the next flush pass replays the item: drops
- * `failed`/`retries` (so it is eligible again), `lastStatus`/`lastError` (so
- * a reset row no longer shows the old failure, or re-triggers the sync
- * screen's session-expired prompt off a stale 401), AND `lastAttemptAt`
- * (purely informational at this point — the backoff itself lives in memory,
- * see {@link shouldWaitBeforeRetry}, and is cleared below). `attempts` is
- * kept as a historical trail. No-op when the item is absent.
+ * `failed` (so it is eligible again), `lastStatus`/`lastError` (so a reset
+ * row no longer shows the old failure, or re-triggers the sync screen's
+ * session-expired prompt off a stale 401), AND `lastAttemptAt` (purely
+ * informational at this point — the backoff itself lives in memory, see
+ * {@link shouldWaitBeforeRetry}, and is cleared below; `shouldWaitBeforeRetry`
+ * no longer reads any record field, but this keeps the record itself from
+ * showing a stale timestamp). `attempts` is kept as a historical trail.
+ * No-op when the item is absent.
+ *
+ * `retries` is NOT always cleared: an item whose last rejection was a
+ * body-shaped refusal ({@link BODY_REFUSAL_STATUSES} — the body itself is
+ * too large or malformed) gets exactly ONE more attempt (`MAX_RETRIES - 1`)
+ * rather than a full fresh budget — a resubmit of the exact same body will
+ * fail the exact same way, so a full budget would mean three re-uploads of
+ * an oversized photo over ~90 s on a single Retry tap. Auth (401/403) and
+ * any other rejection gets the full budget back, because the situation may
+ * genuinely have changed (a new token, a since-fixed record).
  *
  * The read and write happen in a SINGLE `readwrite` transaction (rather than
  * a separate read then a separate `enqueue`) so a concurrent `flushQueue`
@@ -351,7 +372,15 @@ export async function retryQueued(id: string): Promise<void> {
       if (!existing) return; // Nothing to reset — tx.oncomplete resolves below.
       const rest: QueuedItem = { ...existing };
       delete rest.failed;
-      delete rest.retries;
+      const bodyRefusal = existing.lastStatus != null && BODY_REFUSAL_STATUSES.has(existing.lastStatus);
+      if (bodyRefusal) {
+        rest.retries = MAX_RETRIES - 1;
+      } else {
+        delete rest.retries;
+      }
+      // shouldWaitBeforeRetry reads none of these off the record (backoff
+      // lives in the in-memory map) — cleared here purely so the record
+      // itself, and the sync screen, stop showing the old failure.
       delete rest.lastStatus;
       delete rest.lastError;
       delete rest.lastAttemptAt;
