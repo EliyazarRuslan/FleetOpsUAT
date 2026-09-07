@@ -1,55 +1,162 @@
 /** @vitest-environment jsdom */
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MobileApiError, isOfflineError, mobileRequest } from './client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  DEFAULT_READ_TIMEOUT_MS,
+  DEFAULT_WRITE_TIMEOUT_MS,
+  MobileApiError,
+  MobileNetworkError,
+  isOfflineError,
+  mobileRequest,
+} from './client';
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
+/** Rejects when the given fetch call's signal aborts; never resolves otherwise. */
+function hangingFetch() {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(
+    (_input, init) =>
+      new Promise((_resolve, reject) => {
+        const s = init?.signal;
+        if (!s) return;
+        if (s.aborted) reject(s.reason);
+        else s.addEventListener('abort', () => reject(s.reason), { once: true });
+      }),
+  );
+}
+
 describe('isOfflineError', () => {
-  it('treats fetch network failures (TypeError) as offline', () => {
-    expect(isOfflineError(new TypeError('Failed to fetch'))).toBe(true);
+  it('treats MobileNetworkError as offline', () => {
+    expect(isOfflineError(new MobileNetworkError('Failed to fetch'))).toBe(true);
   });
 
   it('treats our request timeout (TimeoutError) as offline', () => {
     expect(isOfflineError(new DOMException('timed out', 'TimeoutError'))).toBe(true);
   });
 
-  it('does NOT treat a caller abort or an HTTP error as offline', () => {
+  it('does NOT treat a raw TypeError as offline', () => {
+    expect(isOfflineError(new TypeError('Failed to fetch'))).toBe(false);
+  });
+
+  it('does NOT treat a caller abort, MobileApiError, or a plain Error as offline', () => {
     expect(isOfflineError(new DOMException('aborted', 'AbortError'))).toBe(false);
     expect(isOfflineError(new MobileApiError('Conflict', 409))).toBe(false);
     expect(isOfflineError(new Error('other'))).toBe(false);
   });
 });
 
-describe('mobileRequest timeout', () => {
-  it('attaches a timeout signal to JSON requests by default', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ success: true, data: { ok: 1 } }), { status: 200 }),
+describe('mobileRequest network failures', () => {
+  it('wraps a fetch TypeError rejection in MobileNetworkError with the original as cause', async () => {
+    const original = new TypeError('Failed to fetch');
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(original);
+
+    const promise = mobileRequest('/api/mobile/x', { method: 'POST', body: {} });
+    await expect(promise).rejects.toBeInstanceOf(MobileNetworkError);
+    await promise.catch((err: unknown) => {
+      expect((err as MobileNetworkError).cause).toBe(original);
+    });
+  });
+
+  it('does not wrap a TypeError from serialising a circular body, and never calls fetch', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+
+    const promise = mobileRequest('/api/mobile/x', { method: 'POST', body: circular });
+    await expect(promise).rejects.toBeInstanceOf(TypeError);
+    await expect(promise).rejects.not.toBeInstanceOf(MobileNetworkError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('mobileRequest timeouts', () => {
+  it('applies the default read timeout to GET requests', async () => {
+    hangingFetch();
+    const promise = mobileRequest('/api/mobile/x');
+    const assertion = expect(promise).rejects.toMatchObject({ name: 'TimeoutError' });
+    await vi.advanceTimersByTimeAsync(DEFAULT_READ_TIMEOUT_MS);
+    await assertion;
+  });
+
+  it('applies the (longer) default write timeout to POST requests, not the read timeout', async () => {
+    hangingFetch();
+    let settled = false;
+    const promise = mobileRequest('/api/mobile/x', { method: 'POST', body: {} });
+    promise.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      },
     );
-    await mobileRequest('/api/mobile/ping', { method: 'POST', body: { a: 1 } });
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
-    expect(init.signal).toBeInstanceOf(AbortSignal);
+
+    await vi.advanceTimersByTimeAsync(DEFAULT_READ_TIMEOUT_MS);
+    expect(settled).toBe(false);
+
+    const assertion = expect(promise).rejects.toMatchObject({ name: 'TimeoutError' });
+    await vi.advanceTimersByTimeAsync(DEFAULT_WRITE_TIMEOUT_MS - DEFAULT_READ_TIMEOUT_MS);
+    await assertion;
   });
 
   it('does not add a timeout to multipart uploads unless asked', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ success: true, data: 'url' }), { status: 200 }),
-    );
-    await mobileRequest('/api/mobile/photos', { method: 'POST', formData: new FormData() });
+    const fetchMock = hangingFetch();
+    const done = mobileRequest('/api/mobile/photos', { method: 'POST', formData: new FormData() });
+    // Let microtasks flow so fetch is actually invoked before we inspect it.
+    await vi.advanceTimersByTimeAsync(0);
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect(init.signal).toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+    void done; // left pending deliberately; nothing to await
   });
 
-  it('rejects with TimeoutError when the server never answers within timeoutMs', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(
-      (_input, init) =>
-        new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
-        }),
+  it('a caller abort wins over our timeout and is not treated as offline', async () => {
+    hangingFetch();
+    const ac = new AbortController();
+    const promise = mobileRequest('/api/mobile/x', { method: 'POST', body: {}, signal: ac.signal });
+    const assertion = expect(promise).rejects.toMatchObject({ name: 'AbortError' });
+    ac.abort();
+    await assertion;
+    await promise.catch((err: unknown) => {
+      expect(isOfflineError(err)).toBe(false);
+    });
+  });
+
+  it('still times out when a caller signal is attached but never aborted', async () => {
+    hangingFetch();
+    const ac = new AbortController();
+    const promise = mobileRequest('/api/mobile/x', {
+      method: 'POST',
+      body: {},
+      signal: ac.signal,
+      timeoutMs: 50,
+    });
+    const assertion = expect(promise).rejects.toMatchObject({ name: 'TimeoutError' });
+    await vi.advanceTimersByTimeAsync(50);
+    await assertion;
+  });
+
+  it('timeoutMs: 0 disables the timeout entirely', async () => {
+    const fetchMock = hangingFetch();
+    const done = mobileRequest('/api/mobile/x', { method: 'POST', body: {}, timeoutMs: 0 });
+    await vi.advanceTimersByTimeAsync(0);
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(init.signal).toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+    void done;
+  });
+
+  it('clears the timeout timer once the request succeeds', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: 1 }), { status: 200 }),
     );
-    await expect(
-      mobileRequest('/api/mobile/slow', { method: 'POST', body: {}, timeoutMs: 20 }),
-    ).rejects.toMatchObject({ name: 'TimeoutError' });
+    await mobileRequest('/api/mobile/x', { method: 'POST', body: {} });
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

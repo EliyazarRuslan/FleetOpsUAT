@@ -49,28 +49,77 @@ export class MobileApiError extends Error {
   }
 }
 
-/** Default timeout for JSON requests. Multipart uploads get none unless asked. */
-const DEFAULT_TIMEOUT_MS = 20_000;
+/** Default timeout for JSON reads (GET). */
+export const DEFAULT_READ_TIMEOUT_MS = 20_000;
+/**
+ * Default timeout for JSON writes. Deliberately ABOVE the server's SQL
+ * `requestTimeout` (30 s, src/lib/db.ts) so a write the server is still
+ * committing is not abandoned client-side and then replayed.
+ */
+export const DEFAULT_WRITE_TIMEOUT_MS = 45_000;
+
+/**
+ * Thrown when `fetch` itself rejects — DNS, connection reset, no route. This
+ * is the ONLY TypeError we treat as "offline"; TypeErrors from elsewhere
+ * (e.g. a circular JSON body) stay ordinary bugs.
+ */
+export class MobileNetworkError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'MobileNetworkError';
+  }
+}
 
 /**
  * True when a failure means "no usable network": the fetch itself failed
- * (`TypeError`) or our own timeout fired (`TimeoutError`). A caller-initiated
- * abort (`AbortError`, e.g. React Query cancelling) and HTTP errors are NOT
- * offline — the server was reached, or nobody was waiting.
+ * ({@link MobileNetworkError}) or our own timeout fired (`TimeoutError`).
+ * A caller-initiated abort (`AbortError`, e.g. React Query cancelling) and
+ * HTTP errors are NOT offline — the server was reached, or nobody was waiting.
  */
 export function isOfflineError(err: unknown): boolean {
-  if (err instanceof TypeError) return true;
+  if (err instanceof MobileNetworkError) return true;
   return typeof DOMException !== 'undefined' && err instanceof DOMException && err.name === 'TimeoutError';
 }
 
-/** Combines the caller's signal with a timeout; falls back gracefully on old engines. */
-function withTimeout(signal: AbortSignal | undefined, timeoutMs: number | undefined): AbortSignal | undefined {
-  if (!timeoutMs || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function') {
-    return signal;
+interface TimedSignal {
+  signal: AbortSignal | undefined;
+  /** Cancel the pending timer once the request settles. */
+  clear: () => void;
+}
+
+/**
+ * Composes the caller's signal with a timeout. Built on AbortController +
+ * setTimeout rather than `AbortSignal.timeout`/`AbortSignal.any` so it works
+ * on every engine the field phones run and can be driven by fake timers in
+ * tests. `timeoutMs` of `undefined`/`0`/negative disables the timeout.
+ * The timeout is PER ATTEMPT: React Query's `retry: 1` means a dead link
+ * surfaces after roughly two timeouts.
+ */
+function withTimeout(signal: AbortSignal | undefined, timeoutMs: number | undefined): TimedSignal {
+  if (timeoutMs == null || timeoutMs <= 0) return { signal, clear: () => undefined };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException('Request timed out', 'TimeoutError'));
+  }, timeoutMs);
+  const clear = () => clearTimeout(timer);
+
+  if (signal) {
+    if (signal.aborted) {
+      clear();
+      controller.abort(signal.reason);
+    } else {
+      signal.addEventListener(
+        'abort',
+        () => {
+          clear();
+          controller.abort(signal.reason);
+        },
+        { once: true },
+      );
+    }
   }
-  const timeout = AbortSignal.timeout(timeoutMs);
-  if (!signal) return timeout;
-  return typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, timeout]) : signal;
+  return { signal: controller.signal, clear };
 }
 
 interface RequestOptions {
@@ -80,9 +129,8 @@ interface RequestOptions {
   formData?: FormData;
   signal?: AbortSignal;
   /**
-   * Abort after this many ms with a `TimeoutError`. Defaults to
-   * {@link DEFAULT_TIMEOUT_MS} for JSON requests; multipart uploads have no
-   * default (videos can legitimately take minutes on cellular).
+   * Abort after this many ms with a `TimeoutError`. Defaults: 20 s for GET,
+   * 45 s for other JSON methods, none for multipart. `0` disables.
    */
   timeoutMs?: number;
 }
@@ -90,8 +138,8 @@ interface RequestOptions {
 /**
  * Core fetch wrapper. Attaches the bearer token, unwraps the ApiEnvelope, and
  * throws MobileApiError on failure (401 included — callers can detect it and
- * route to login). Network failures surface as `TypeError`, timeouts as a
- * `TimeoutError` DOMException — see `isOfflineError`.
+ * route to login). Network failures surface as `MobileNetworkError`, timeouts
+ * as a `TimeoutError` DOMException — see `isOfflineError`.
  */
 export async function mobileRequest<T>(
   path: string,
@@ -104,14 +152,33 @@ export async function mobileRequest<T>(
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined && !formData) headers['Content-Type'] = 'application/json';
 
-  const effectiveTimeout = timeoutMs ?? (formData ? undefined : DEFAULT_TIMEOUT_MS);
+  // Evaluated before the try block: a serialisation TypeError (e.g. a
+  // circular body) is a programming bug, not a network failure, and must
+  // not be wrapped as MobileNetworkError.
+  const payload = formData ?? (body !== undefined ? JSON.stringify(body) : undefined);
 
-  const res = await fetch(path, {
-    method,
-    headers,
-    body: formData ?? (body !== undefined ? JSON.stringify(body) : undefined),
-    signal: withTimeout(signal, effectiveTimeout),
-  });
+  const defaultTimeout = formData
+    ? undefined
+    : method === 'GET'
+      ? DEFAULT_READ_TIMEOUT_MS
+      : DEFAULT_WRITE_TIMEOUT_MS;
+  const timed = withTimeout(signal, timeoutMs ?? defaultTimeout);
+
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      headers,
+      body: payload,
+      signal: timed.signal,
+    });
+  } catch (err) {
+    // Only a rejection from fetch itself means the network is gone.
+    if (err instanceof TypeError) throw new MobileNetworkError(err.message, { cause: err });
+    throw err;
+  } finally {
+    timed.clear();
+  }
 
   if (!res.ok) {
     let errBody: ApiEnvelope<T> | null = null;
