@@ -111,4 +111,29 @@ describe('setFlash / takeFlash', () => {
     expect(() => flash.setFlash('x', 'warning')).not.toThrow();
     expect(errSpy).toHaveBeenCalled();
   });
+
+  it('logs a storage failure only once per page lifetime, across repeated takeFlash calls', () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(window.sessionStorage, 'getItem').mockImplementation(() => {
+      throw new Error('storage disabled');
+    });
+    // takeFlash() runs on every route change — simulate several.
+    flash.takeFlash();
+    flash.takeFlash();
+    flash.takeFlash();
+    expect(errSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('shares the log-once gate between setFlash and takeFlash failures', () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(window.sessionStorage, 'setItem').mockImplementation(() => {
+      throw new Error('quota exceeded');
+    });
+    vi.spyOn(window.sessionStorage, 'getItem').mockImplementation(() => {
+      throw new Error('storage disabled');
+    });
+    flash.setFlash('x', 'warning');
+    flash.takeFlash();
+    expect(errSpy).toHaveBeenCalledTimes(1);
+  });
 });

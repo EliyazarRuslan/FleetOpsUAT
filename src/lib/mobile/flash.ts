@@ -35,6 +35,19 @@ function isFlashTone(value: unknown): value is FlashTone {
   return value === 'info' || value === 'warning';
 }
 
+/**
+ * `takeFlash()` runs on every route change, so a broken sessionStorage (quota
+ * exceeded, private-mode lockout, malformed value left by a previous version)
+ * would otherwise spam the console once per navigation for the rest of the
+ * page's lifetime. Log it once and stay quiet after that.
+ */
+let warned = false;
+function logStorageErrorOnce(context: string, err: unknown): void {
+  if (warned) return;
+  warned = true;
+  console.error(`[flash] ${context}`, err);
+}
+
 /** Stash a one-shot message for the next screen to pick up. Never throws. */
 export function setFlash(message: string, tone: FlashTone): void {
   if (typeof window === 'undefined') return;
@@ -42,7 +55,7 @@ export function setFlash(message: string, tone: FlashTone): void {
     const entry: StoredFlash = { message, tone, at: Date.now() };
     window.sessionStorage.setItem(FLASH_KEY, JSON.stringify(entry));
   } catch (err) {
-    console.error('[flash] failed to write flash message', err);
+    logStorageErrorOnce('failed to write flash message', err);
   }
 }
 
@@ -71,7 +84,7 @@ export function takeFlash(): FlashMessage | null {
     }
     return { message: parsed.message, tone: parsed.tone };
   } catch (err) {
-    console.error('[flash] failed to read flash message', err);
+    logStorageErrorOnce('failed to read flash message', err);
     return null;
   }
 }
@@ -90,6 +103,12 @@ interface FlashReadState {
  * when a prop changes" pattern) — `takeFlash()` must run exactly once per
  * pathname, and an effect would need a second render just to apply a value
  * this can compute inline.
+ *
+ * The lazy `useState` initializer runs during the client render, so this must
+ * only be mounted after the auth/hydration gate (as `FlashToast` is in
+ * `(app)/layout.tsx`, after the `loading` check) — mounting it during SSR or
+ * a pre-hydration render would read (and discard) a real flash before the
+ * client is ready to show it, or mismatch server/client output.
  */
 export function useFlashMessage(): FlashMessage | null {
   const pathname = usePathname();

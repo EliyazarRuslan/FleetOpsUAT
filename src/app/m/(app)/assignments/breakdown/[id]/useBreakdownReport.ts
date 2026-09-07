@@ -142,7 +142,7 @@ export function useBreakdownReport({
           console.warn(
             `[breakdown report] ${result.rejected.length} photo(s) refused — parked under Sync (needs attention)`,
           );
-          return { ...report, rejectedPhotoFlash: rejectedPhotoMessage(result.rejected) };
+          return { ...report, rejectedPhotoFlash: rejectedPhotoMessage(result.rejected) } satisfies ReportResponse;
         }
       }
       return report;
