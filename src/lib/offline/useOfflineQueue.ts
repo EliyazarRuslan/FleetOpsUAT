@@ -8,8 +8,9 @@
  * queued, retries every ≥30 s. Exposes a live `pending` count, the `failed`
  * (set-aside) count, the full `items` list (for a sync screen or per-job
  * markers), a manual `flush()` for forms to call right after they
- * `enqueue()` a new item, and per-item `retryItem`/`discardItem` for a human
- * to act on a set-aside item.
+ * `enqueue()` a new item, per-item `retryItem`/`discardItem` for a human to
+ * act on a set-aside item, and `retryAll` for "retry everything" (needed
+ * because `flush` alone skips set-aside items).
  *
  * All the IndexedDB reads, the poll timer, and the flush/clear/retry/discard
  * mutations are driven from a single MODULE-LEVEL snapshot shared by every
@@ -148,6 +149,23 @@ async function discardItemShared(id: string): Promise<void> {
   await refreshShared();
 }
 
+/**
+ * Clears set-aside state on every item, then flushes — what a runner means
+ * by "retry everything". `flushQueue` itself skips `failed: true` items, so
+ * a plain `flush()` is a no-op once every item has been set aside; this is
+ * the "Retry all" button's actual escape hatch. Retries sequentially (not
+ * `Promise.all`) to avoid concurrent writes to the same IndexedDB store.
+ */
+async function retryAllShared(): Promise<{ sent: number; failed: number }> {
+  const stale = snapshot.filter((i) => i.failed);
+  for (const i of stale) {
+    await retryQueued(i.id);
+  }
+  await refreshShared();
+  lastFlushAt = 0;
+  return flushShared();
+}
+
 async function pollTick(): Promise<void> {
   const count = await refreshShared();
   // Items can be queued while the browser still reports online (dead link,
@@ -197,6 +215,8 @@ export interface OfflineQueueState {
   retryItem: (id: string) => Promise<{ sent: number; failed: number }>;
   /** Drops an item without sending. */
   discardItem: (id: string) => Promise<void>;
+  /** Clears set-aside state on every item, then flushes — what a runner means by "retry everything". */
+  retryAll: () => Promise<{ sent: number; failed: number }>;
 }
 
 export function useOfflineQueue(): OfflineQueueState {
@@ -220,6 +240,7 @@ export function useOfflineQueue(): OfflineQueueState {
     [],
   );
   const discardItem = useCallback((id: string): Promise<void> => discardItemShared(id), []);
+  const retryAll = useCallback((): Promise<{ sent: number; failed: number }> => retryAllShared(), []);
 
   useEffect(() => {
     const handleOnline = () => {
@@ -257,5 +278,6 @@ export function useOfflineQueue(): OfflineQueueState {
     clear,
     retryItem,
     discardItem,
+    retryAll,
   };
 }
