@@ -73,10 +73,11 @@ export async function uploadOrQueuePhotos(
         form.append(key, value);
       }
       try {
-        // AbortSignal.timeout is Safari/iOS 16+ only — on an older WebView it
-        // would throw synchronously (before the try below can catch it) and
-        // every photo would silently queue forever. Fall back to no timeout
-        // there rather than crash the upload path.
+        // AbortSignal.timeout is Safari/iOS 16+ only — on an older WebView the
+        // reference throws a TypeError, which lands in the catch below and
+        // shouldQueue treats it as a network failure, so every photo would
+        // silently queue forever instead of ever reaching the network. Fall
+        // back to no timeout there rather than lose the upload path.
         const signal =
           typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
             ? AbortSignal.timeout(PHOTO_TIMEOUT_MS)
@@ -87,7 +88,10 @@ export async function uploadOrQueuePhotos(
           body: form,
           signal,
         });
-        if (!res.ok) return null;
+        if (!res.ok) {
+          console.error(`[photo upload] rejected HTTP ${res.status} for ${p.file.name || 'photo'} — not queued`);
+          return null;
+        }
         const json = await res.json().catch(() => null);
         return json?.success ? (json.data as string) : null;
       } catch (err) {

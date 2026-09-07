@@ -100,4 +100,16 @@ describe('uploadOrQueuePhotos', () => {
     const init = fetchMock.mock.calls[0][1] as RequestInit;
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
+
+  it('logs and drops the photo (without queueing) when the server rejects the upload over HTTP', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 413 }));
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const photos = [makePhoto()];
+
+    const urls = await uploadOrQueuePhotos(photos, 'token-1');
+
+    expect(urls).toEqual([]);
+    expect(enqueueMock).not.toHaveBeenCalled();
+    expect(consoleErrorSpy).toHaveBeenCalledOnce();
+  });
 });
