@@ -13,6 +13,12 @@
  *
  * This module intentionally has NO React dependency — see `useOfflineQueue.ts`
  * for the hook layer and the wiring used by forms.
+ *
+ * Invariant: set-aside items (`failed: true`) are skipped entirely by
+ * {@link flushQueue}. The only ways back are `retryQueued` (one item),
+ * `retryAll` (every set-aside item — see `useOfflineQueue.ts`), and
+ * `retryAuthRejected` (every item last rejected for an auth reason, run
+ * after a fresh login).
  */
 
 import { DEFAULT_WRITE_TIMEOUT_MS } from '@/lib/mobile/client';
@@ -253,20 +259,34 @@ export async function queueCount(): Promise<number> {
  * `failed`/`retries` (so it is eligible again) AND `lastStatus`/`lastError`
  * (so a reset row no longer shows the old failure, or re-triggers the sync
  * screen's session-expired prompt off a stale 401). `attempts`/`lastAttemptAt`
- * are kept as a historical trail. No-op when the item is absent.
+ * are preserved as a historical trail. No-op when the item is absent.
+ *
+ * The read and write happen in a SINGLE `readwrite` transaction (rather than
+ * a separate read then a separate `enqueue`) so a concurrent `flushQueue`
+ * pass replaying the same item can't interleave between the two — either
+ * this reset lands wholly before or wholly after that pass's own put.
  */
 export async function retryQueued(id: string): Promise<void> {
   const db = await openDb();
-  const existing = await promisifyRequest<QueuedItem | undefined>(
-    db.transaction(STORE, 'readonly').objectStore(STORE).get(id),
-  );
-  if (!existing) return;
-  const rest: QueuedItem = { ...existing };
-  delete rest.failed;
-  delete rest.retries;
-  delete rest.lastStatus;
-  delete rest.lastError;
-  await enqueue(rest);
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE);
+    const getRequest = store.get(id);
+    getRequest.onsuccess = () => {
+      const existing = getRequest.result as QueuedItem | undefined;
+      if (!existing) return; // Nothing to reset — tx.oncomplete resolves below.
+      const rest: QueuedItem = { ...existing };
+      delete rest.failed;
+      delete rest.retries;
+      delete rest.lastStatus;
+      delete rest.lastError;
+      store.put(rest);
+    };
+    getRequest.onerror = () => reject(getRequest.error ?? new Error('Failed to read item to retry'));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('Retry transaction failed'));
+    tx.onabort = () => reject(tx.error ?? new Error('Retry transaction aborted'));
+  });
 }
 
 /**
@@ -305,15 +325,6 @@ export async function retryAuthRejected(): Promise<number> {
 
 /** Drops one item without sending it (the runner chose to discard). */
 export const discardQueued = removeQueued;
-
-/** Number of items set aside after exhausting their retries. */
-export async function failedCount(): Promise<number> {
-  try {
-    return (await listQueued()).filter((i) => i.failed).length;
-  } catch {
-    return 0;
-  }
-}
 
 /** Builds the `fetch` init for a queued item, branching on the body shape. */
 function buildRequestInit(item: QueuedItem, token: string | null): RequestInit {
@@ -373,6 +384,33 @@ function withAttempt(item: QueuedItem, status: number, error: string): QueuedIte
   };
 }
 
+/** Baseline wait before retrying a transient failure again (ms) — see {@link shouldWaitBeforeRetry}. */
+const BACKOFF_BASE_MS = 30_000;
+/** Cap on the exponential backoff wait (ms). */
+const BACKOFF_MAX_MS = 30 * 60_000;
+
+/**
+ * True while a TRANSIENT failure (5xx/429) should keep waiting before its
+ * next replay attempt — the wait doubles each attempt (30 s, 60 s, 120 s, …)
+ * up to {@link BACKOFF_MAX_MS}, so a large photo stuck behind a flaky link
+ * isn't re-uploaded on every 30 s auto-flush pass forever.
+ *
+ * Deliberately does NOT apply to:
+ *  - a network failure (`lastStatus === 0`) — that resolves the moment the
+ *    link returns, so it should retry on the very next pass rather than
+ *    wait out a growing backoff window;
+ *  - a permanent rejection (see {@link PERMANENT_REJECTION_STATUSES}) —
+ *    those already have their own bounded retries-then-set-aside sequence
+ *    ({@link MAX_RETRIES}), which this must not slow down or interfere with.
+ */
+export function shouldWaitBeforeRetry(item: QueuedItem, now: number): boolean {
+  if (item.lastStatus == null || item.lastStatus === 0) return false;
+  if (PERMANENT_REJECTION_STATUSES.has(item.lastStatus)) return false;
+  if ((item.attempts ?? 0) <= 0 || item.lastAttemptAt == null) return false;
+  const wait = Math.min(BACKOFF_BASE_MS * 2 ** ((item.attempts ?? 1) - 1), BACKOFF_MAX_MS);
+  return now - item.lastAttemptAt < wait;
+}
+
 /**
  * Replays every queued item, oldest first.
  *
@@ -392,12 +430,18 @@ function withAttempt(item: QueuedItem, status: number, error: string): QueuedIte
  *  - STOPS the whole flush on a network error or per-item timeout (45 s) —
  *    offline mid-flush, or a captive-portal link that never answers — so
  *    order is preserved and we do not hammer a dead connection;
- *  - skips items currently being sent live (see `markInFlight`).
+ *  - skips items currently being sent live (see `markInFlight`);
+ *  - skips a transient failure still inside its exponential backoff window
+ *    (see {@link shouldWaitBeforeRetry}) so a large photo stuck behind a
+ *    flaky link isn't re-uploaded on every pass.
  *
  * Every non-2xx/409 attempt (including the network-error/timeout case) also
  * records bookkeeping — `attempts`, `lastStatus` (0 for a network error),
  * `lastError`, `lastAttemptAt` — on the item so the sync screen can show why
- * a write hasn't gone through yet.
+ * a write hasn't gone through yet. A network failure or a transient failure
+ * that is byte-identical to the last recorded one (same status, same body)
+ * is NOT re-recorded — nothing changed, so the item is left as-is rather
+ * than churning an IndexedDB write every pass.
  *
  * Items already flagged `failed` are skipped entirely.
  *
@@ -423,6 +467,8 @@ export async function flushQueue(
     // A live `submitOrQueue` send for this id is in flight right now — skip
     // it this pass so we don't replay a stale body over a newer one.
     if (inFlight.has(item.id)) continue;
+    // A transient failure is still inside its exponential backoff window.
+    if (shouldWaitBeforeRetry(item, Date.now())) continue;
 
     const init = buildRequestInit(item, getToken());
 
@@ -430,11 +476,15 @@ export async function flushQueue(
     try {
       response = await fetch(item.url, init);
     } catch {
-      // Network error: connection dropped. Record the attempt so the sync
-      // screen can show it, then stop flushing — keep remaining items.
-      await enqueue(withAttempt(item, 0, 'network')).catch((err: unknown) => {
-        console.error('[offline queue] failed to record attempt', item.id, err);
-      });
+      // Network error: connection dropped. Record the FIRST offline
+      // observation so the sync screen can show it; a consecutive network
+      // failure (already `lastStatus === 0`) has nothing new to log, so
+      // skip the re-put. Stop flushing either way — keep remaining items.
+      if (item.lastStatus !== 0) {
+        await enqueue(withAttempt(item, 0, 'network')).catch((err: unknown) => {
+          console.error('[offline queue] failed to record attempt', item.id, err);
+        });
+      }
       break;
     }
 
@@ -460,20 +510,29 @@ export async function flushQueue(
       const retries = (item.retries ?? 0) + 1;
       const detail = await response.text().catch(() => '');
       const next = withAttempt(item, response.status, detail);
+      const recordAttempt = (err: unknown) => {
+        console.error('[offline queue] failed to record attempt', item.id, err);
+      };
       if (retries >= MAX_RETRIES) {
         console.warn(
           `[offline queue] item ${item.id} (${item.kind}) rejected (${response.status}) after ${retries} attempts; setting aside.`,
           detail,
         );
-        await enqueue({ ...next, retries, failed: true });
+        await enqueue({ ...next, retries, failed: true }).catch(recordAttempt);
       } else {
-        await enqueue({ ...next, retries });
+        await enqueue({ ...next, retries }).catch(recordAttempt);
       }
       failed += 1;
     } else {
-      // 5xx / 429 — transient server error, keep for the next pass uncounted.
+      // 5xx / 429 — transient server error, keep for the next pass
+      // uncounted. Byte-identical to the last recorded outcome (same
+      // status, same body) → nothing new to log, skip the re-put.
       const detail = await response.text().catch(() => '');
-      await enqueue(withAttempt(item, response.status, detail));
+      if (item.lastStatus !== response.status || item.lastError !== detail.slice(0, 200)) {
+        await enqueue(withAttempt(item, response.status, detail)).catch((err: unknown) => {
+          console.error('[offline queue] failed to record attempt', item.id, err);
+        });
+      }
       failed += 1;
     }
   }
