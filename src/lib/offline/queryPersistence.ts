@@ -42,6 +42,7 @@ export const PERSISTED_QUERY_KEY_PREFIXES: readonly string[] = [
   'mobile-recoveries',
   'mobile-recovery',
   'mobile-recovery-fallback',
+  'mobile-recovery-job',
   'mobile-claims',
   'mobile-srt-lead',
   'mobile-srt-roster',

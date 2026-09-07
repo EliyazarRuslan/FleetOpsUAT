@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
@@ -9,6 +9,7 @@ import Spinner from '@/components/ui/spinner';
 import { rejectedPhotoMessage, type PickedPhoto, type RejectedPhoto } from '@/lib/mobile/photoUpload';
 import { uploadDetailingPhotos, uploadDetailingPhotosDetailed } from './_lib/uploadDetailingPhotos';
 import { hydrateDraft, splitJobTypes } from './_lib/draftHydration';
+import { loadDetailingCard } from './_lib/loadDetailingCard';
 import { EMPTY_FORM, nowSgClock } from './_lib/formDefaults';
 import {
   canAddJobTypeRow,
@@ -25,7 +26,7 @@ import { useStableClientId } from '@/lib/offline/useStableClientId';
 import { todaySg } from '@/lib/sgTime';
 import { OVERTIME_PAIR_MESSAGE, overtimePairIncomplete } from '@/lib/overtime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
-import type { AssignmentCard, DetailingCard, MobileWorkshopPair } from '@/lib/mobile/types';
+import type { MobileWorkshopPair } from '@/lib/mobile/types';
 import { JOB_TYPE_OPTIONS } from './_components/constants';
 import { deriveTripAllowance } from './_components/tripAllowance';
 import type { FormState, VehicleExpenseRow } from './_components/types';
@@ -61,6 +62,7 @@ export default function DetailingFormPage() {
   // page must return to the tab it was opened from.
   const homePath = pathname.startsWith('/m/recoveries') ? '/m/recoveries' : '/m/assignments';
   const { user: mobileUser } = useMobileAuth();
+  const queryClient = useQueryClient();
 
   // Week-lead ("No. 1 SRT") check — the lead opening a recovery-lane job is
   // reading it, not working it, so the auto-start below is suppressed.
@@ -224,33 +226,10 @@ export default function DetailingFormPage() {
     setPrefillLoading(true);
     setPrefillError('');
     try {
-      const assignments = await mobileApi.get<AssignmentCard[]>('/api/mobile/assignments');
-      let card = assignments.find(
-        (a): a is DetailingCard => a.type === 'DETAILING' && a.id === assignmentId,
-      );
-      if (!card) {
-        // Not in the active queue — the job may already be completed.
-        try {
-          const completed = await mobileApi.get<AssignmentCard[]>(
-            '/api/mobile/assignments?completed=1',
-          );
-          card = completed.find(
-            (a): a is DetailingCard => a.type === 'DETAILING' && a.id === assignmentId,
-          );
-        } catch {
-          // Completed lookup is best-effort — fall through to not-found handling.
-        }
-      }
-      if (!card) {
-        // Recovery-lane pool job: any SRT may open the form on any open
-        // recovery, but only dispatched cards ride the assignments feed —
-        // load the job directly instead of showing a blank form.
-        try {
-          card = await mobileApi.get<DetailingCard>(`/api/mobile/recoveries/job/${assignmentId}`);
-        } catch {
-          // Not a recovery-lane job either — fall through to not-found.
-        }
-      }
+      // Route the lookup through the persisted React Query cache (active
+      // list → completed list → recovery-lane job) so the form still opens
+      // offline once those queries have been fetched once while online.
+      const { card } = await loadDetailingCard(queryClient, assignmentId);
       if (!card) {
         setPrefillError('Assignment not found in queue. You can still fill the form manually.');
         setPrefillLoading(false);
@@ -327,8 +306,8 @@ export default function DetailingFormPage() {
     } finally {
       setPrefillLoading(false);
     }
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); only assignmentId is reactive (setState/mobileApi/module helpers are stable); intentionally narrow so prefill re-runs only on id change
-  }, [assignmentId]);
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); assignmentId and queryClient are the only reactive values (setState/mobileApi/module helpers are stable, queryClient identity is stable per provider); intentionally narrow so prefill re-runs only on id change
+  }, [assignmentId, queryClient]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async prefill sets state on completion; pre-existing pattern, flagged after react-hooks plugin bump

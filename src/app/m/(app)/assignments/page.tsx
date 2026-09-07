@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import CompletedFilterBar from '@/components/mobile/CompletedFilterBar';
@@ -9,6 +10,8 @@ import MobileHeaderAction from '@/components/mobile/MobileHeaderAction';
 import RefreshIcon from '@/components/mobile/RefreshIcon';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { EMPTY_COMPLETED_FILTER, type CompletedFilter } from '@/lib/mobile/completedFilter';
+import { prefetchActiveJobDetails } from '@/lib/mobile/prefetchJobs';
+import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 import { useAssignmentsList, type AssignmentTab } from './useAssignmentsList';
 import AssignmentTabs from './_components/AssignmentTabs';
 import AssignmentsBody from './_components/AssignmentsBody';
@@ -45,6 +48,21 @@ export default function AssignmentsPage() {
     shownCount,
     filtersActive,
   } = useAssignmentsList(tab, filter);
+
+  // Warm the persisted cache with each active detailing job's detail record
+  // (recovery-lane jobs are not on this feed but the form falls back to it)
+  // so the form still opens offline. Online only; throttled to once per
+  // distinct active-list snapshot so it doesn't refire on every re-render.
+  const queryClient = useQueryClient();
+  const { online } = useOfflineQueue();
+  const prefetchedFor = useRef<string>('');
+  useEffect(() => {
+    if (!online || !assignments || tab !== 'active') return;
+    const sig = assignments.map((a) => a.id).join(',');
+    if (sig === prefetchedFor.current) return;
+    prefetchedFor.current = sig;
+    void prefetchActiveJobDetails(queryClient, assignments);
+  }, [online, assignments, tab, queryClient]);
 
   const handleRefresh = useCallback(() => { void refetch(); }, [refetch]);
 
