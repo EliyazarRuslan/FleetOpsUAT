@@ -38,6 +38,33 @@
  * scope to a `fleetops_drained_scopes` list it cannot act on directly (no
  * `clientId.ts` access from a worker) — see `src/lib/mobile/auth.tsx`'s
  * mount-time sweep.
+ *
+ * A claim alone is not enough: every write-back that actually mutates or
+ * deletes a record (`removeQueued`'s `expectedClaimedUntil`, and every
+ * `updateQueued` `fn` used by a replayer) also verifies the record it is
+ * about to touch is STILL the one it claimed — same `claimedUntil` stamp —
+ * before writing. Without this, existence-by-id alone is not enough: a
+ * runner can DISCARD a claimed item from `/m/sync` (`discardQueued`) and
+ * resubmit the same form, which reuses the SAME stable client id (still
+ * cached in localStorage) and enqueues a brand-new, unrelated record under
+ * that same id — a slow in-flight replay of the just-discarded item would
+ * otherwise delete or mutate that fresh resubmission when its own response
+ * finally arrives. `discardQueued` closes the common path to this by
+ * clearing the scope BEFORE deleting (so a resubmit mints a genuinely new
+ * id), and the stamp check on every write-back closes the rest.
+ *
+ * A claim is held for the request timeout it protects PLUS
+ * {@link CLAIM_GRACE_MS} — margin so the write-back that records the
+ * outcome always has time to land before the claim could naturally expire
+ * and be re-taken by someone else. This does not close every race: if the
+ * request is aborted client-side (the `fetch` throws, or the tab/worker is
+ * killed) at the exact moment the server actually applied it, nobody
+ * learns the write succeeded and the item is kept for a later replay — a
+ * genuine double-send for an endpoint with no server-side dedupe
+ * (`/api/mobile/photos`) remains a residual, accepted risk this mechanism
+ * cannot close. A replayer killed mid-send otherwise just leaves the item
+ * claimed until the stamp expires (up to ~55 s on the page, ~40 s in the
+ * worker) — a bounded delay, not a bug.
  */
 
 import { DEFAULT_WRITE_TIMEOUT_MS } from '@/lib/mobile/client';
@@ -47,6 +74,15 @@ import { clearStableClientId } from './clientId';
 const DB_NAME = 'fleetops-offline';
 const DB_VERSION = 1;
 const STORE = 'queue';
+
+/**
+ * Extra headroom (ms) a claim outlives the request timeout it protects —
+ * see the module doc's "A claim is held for..." paragraph. Kept as its own
+ * named constant (rather than folded silently into a default parameter)
+ * so `public/sw-replay.js`'s duplicate of this value stays easy to find
+ * and keep in step.
+ */
+export const CLAIM_GRACE_MS = 10_000;
 
 /**
  * A single queued write. `body` is `unknown` so callers can stash JSON
@@ -355,6 +391,9 @@ function withoutClaim(item: QueuedItem): QueuedItem {
  * page's `flushQueue`, a concurrent `submitOrQueue` live send, or the
  * worker's Background Sync) can send it at a time — see the module doc for
  * why this matters (`/api/mobile/photos` has no server-side dedupe).
+ * `ttlMs` defaults to the write timeout plus {@link CLAIM_GRACE_MS} — see
+ * the module doc's "A claim is held for..." paragraph for why the margin
+ * matters and what it does not close.
  *
  * One `readwrite` transaction: reads the current record, and — only if it is
  * both present and not already claimed by someone else's still-live stamp —
@@ -364,7 +403,7 @@ function withoutClaim(item: QueuedItem): QueuedItem {
  */
 export async function claimQueued(
   id: string,
-  ttlMs: number = DEFAULT_WRITE_TIMEOUT_MS,
+  ttlMs: number = DEFAULT_WRITE_TIMEOUT_MS + CLAIM_GRACE_MS,
 ): Promise<QueuedItem | null> {
   const db = await openDb();
   return new Promise<QueuedItem | null>((resolve, reject) => {
@@ -414,27 +453,63 @@ export async function releaseClaim(id: string): Promise<void> {
  * when the id has been deleted meanwhile (e.g. the runner discarded it, or a
  * concurrent pass already removed it on success), so a slow bookkeeping
  * write can never resurrect a record someone else just deleted.
+ *
+ * @returns whether `fn` actually produced a write (`false` when the id was
+ * missing, or `fn` returned `null`). A replayer's write-back uses this (via
+ * {@link guardStamp}) to keep its own outcome counters honest — see
+ * `flushQueue`.
  */
 export async function updateQueued(
   id: string,
   fn: (current: QueuedItem) => QueuedItem | null,
-): Promise<void> {
+): Promise<boolean> {
   const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
+  return new Promise<boolean>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
     const store = tx.objectStore(STORE);
     const getRequest = store.get(id);
+    let wrote = false;
     getRequest.onsuccess = () => {
       const existing = getRequest.result as QueuedItem | undefined;
       if (!existing) return; // deleted meanwhile — nothing to update.
       const next = fn(existing);
-      if (next) store.put(next);
+      if (next) {
+        store.put(next);
+        wrote = true;
+      }
     };
     getRequest.onerror = () => reject(getRequest.error ?? new Error('Failed to read item to update'));
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => resolve(wrote);
     tx.onerror = () => reject(tx.error ?? new Error('Update transaction failed'));
     tx.onabort = () => reject(tx.error ?? new Error('Update transaction aborted'));
   });
+}
+
+/**
+ * Wraps a write-back `fn` (for {@link updateQueued}) with an identity check:
+ * if the record's CURRENT `claimedUntil` no longer equals the stamp this
+ * replayer took when it claimed the item, `fn` is skipped entirely and the
+ * write becomes a no-op (logged at `debug`, not an error — see the module
+ * doc's "A claim alone is not enough..." paragraph for the race this closes:
+ * a discard-then-resubmit under the SAME stable client id while a slow
+ * in-flight replay of the discarded item is still on the wire).
+ */
+function guardStamp(
+  id: string,
+  expectedClaimedUntil: number | undefined,
+  fn: (current: QueuedItem) => QueuedItem | null,
+): (current: QueuedItem) => QueuedItem | null {
+  return (current) => {
+    if (current.claimedUntil !== expectedClaimedUntil) {
+      console.debug(
+        '[offline queue] skip write-back for',
+        id,
+        '— claim stamp mismatch (record changed since this replayer claimed it)',
+      );
+      return null;
+    }
+    return fn(current);
+  };
 }
 
 /** Returns all queued items in insertion (createdAt) order. */
@@ -446,15 +521,50 @@ export async function listQueued(): Promise<QueuedItem[]> {
   return items as QueuedItem[];
 }
 
-/** Removes a single item by id (no-op if it is already gone). Also forgets any in-memory backoff state for it. */
-export async function removeQueued(id: string): Promise<void> {
+/**
+ * Removes a single item by id (no-op if it is already gone). Also forgets
+ * any in-memory backoff state for it.
+ *
+ * When `expectedClaimedUntil` is given, ALSO no-ops when the record's
+ * current `claimedUntil` no longer matches it — meaning this id no longer
+ * refers to the record this caller claimed (see the module doc: the runner
+ * discarded the claimed item and resubmitted the same form, minting a
+ * fresh, unrelated record under the same stable client id). Omit it for an
+ * unconditional delete (e.g. a manual discard, or a live send's best-effort
+ * stale-twin cleanup, where there is nothing to protect).
+ *
+ * @returns whether an item was actually deleted.
+ */
+export async function removeQueued(id: string, expectedClaimedUntil?: number): Promise<boolean> {
   const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
+  return new Promise<boolean>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).delete(id);
+    const store = tx.objectStore(STORE);
+    let removed = false;
+    if (expectedClaimedUntil === undefined) {
+      store.delete(id);
+      removed = true;
+    } else {
+      const getRequest = store.get(id);
+      getRequest.onsuccess = () => {
+        const existing = getRequest.result as QueuedItem | undefined;
+        if (!existing) return; // already gone — nothing to do.
+        if (existing.claimedUntil !== expectedClaimedUntil) {
+          console.debug(
+            '[offline queue] skip removing',
+            id,
+            '— claim stamp mismatch (record changed since this replayer claimed it)',
+          );
+          return;
+        }
+        store.delete(id);
+        removed = true;
+      };
+      getRequest.onerror = () => reject(getRequest.error ?? new Error('Failed to read item before removing'));
+    }
     tx.oncomplete = () => {
       backoff.delete(id);
-      resolve();
+      resolve(removed);
     };
     tx.onerror = () => reject(tx.error ?? new Error('Failed to remove item'));
     tx.onabort = () => reject(tx.error ?? new Error('Remove transaction aborted'));
@@ -614,8 +724,29 @@ export async function retryAuthRejected(): Promise<number> {
   return resetCount;
 }
 
-/** Drops one item without sending it (the runner chose to discard). */
-export const discardQueued = removeQueued;
+/**
+ * Drops one item without sending it (the runner chose to discard, from
+ * `/m/sync`). Clears the item's stable client-id scope FIRST, when it has
+ * one — see the module doc's "A claim alone is not enough..." paragraph:
+ * without this, a runner who discards a queued write and then resubmits
+ * the same form would reuse the SAME stable client id (still cached in
+ * localStorage), landing the fresh resubmission under the exact id a slow
+ * in-flight replay of the just-discarded item might still hold a claim on.
+ * Clearing here mints a genuinely new id for the resubmission instead, so
+ * the two records can never collide by id.
+ */
+export async function discardQueued(id: string): Promise<void> {
+  try {
+    const db = await openDb();
+    const existing = (await promisifyRequest(
+      db.transaction(STORE, 'readonly').objectStore(STORE).get(id),
+    )) as QueuedItem | undefined;
+    if (existing?.scope) clearStableClientId(existing.scope);
+  } catch (err) {
+    console.error('[offline queue] failed to read item before discard', id, err);
+  }
+  await removeQueued(id);
+}
 
 /** Builds the `fetch` init for a queued item, branching on the body shape. */
 function buildRequestInit(item: QueuedItem, token: string | null): RequestInit {
@@ -740,6 +871,9 @@ export async function flushQueue(
     // the same time — see the module doc for why (`/api/mobile/photos` has
     // no server-side dedupe). `claimed` is the freshest DB record, not the
     // (possibly stale) snapshot above; every write below is derived from it.
+    // (A replayer killed mid-send just leaves the item claimed until the
+    // stamp naturally expires — a bounded delay, not a bug; see the module
+    // doc.)
     const claimed = await claimQueued(snapshot.id).catch((err: unknown) => {
       console.error('[offline queue] failed to claim item', snapshot.id, err);
       return null;
@@ -764,10 +898,15 @@ export async function flushQueue(
       // observation so the sync screen can show it; a consecutive network
       // failure (already `lastStatus === 0`) has nothing new to log, so the
       // write-back below just releases the claim without changing anything
-      // else. Stop flushing either way — keep remaining items.
+      // else. `guardStamp`: no-ops instead of touching a record this
+      // replayer no longer owns (see the module doc). Stop flushing either
+      // way — keep remaining items.
       resetBackoff(claimed.id);
-      await updateQueued(claimed.id, (current) =>
-        current.lastStatus === 0 ? withoutClaim(current) : withoutClaim(withAttempt(current, 0, 'network')),
+      await updateQueued(
+        claimed.id,
+        guardStamp(claimed.id, claimed.claimedUntil, (current) =>
+          current.lastStatus === 0 ? withoutClaim(current) : withoutClaim(withAttempt(current, 0, 'network')),
+        ),
       ).catch((err: unknown) => {
         console.error('[offline queue] failed to record attempt', claimed.id, err);
       });
@@ -781,23 +920,32 @@ export async function flushQueue(
       // an identical body will hit the same conflict every time) so it
       // surfaces on /m/sync, and do NOT clear the client-id scope: the
       // write did not land the way the caller intended.
-      await updateQueued(claimed.id, (current) =>
-        withoutClaim({ ...withAttempt(current, 409, 'Conflict — changed elsewhere'), failed: true }),
+      const wrote = await updateQueued(
+        claimed.id,
+        guardStamp(claimed.id, claimed.claimedUntil, (current) =>
+          withoutClaim({ ...withAttempt(current, 409, 'Conflict — changed elsewhere'), failed: true }),
+        ),
       ).catch((err: unknown) => {
         console.error('[offline queue] failed to record attempt', claimed.id, err);
+        return false;
       });
-      failed += 1;
+      if (wrote) failed += 1;
     } else if (response.ok || response.status === 409) {
       // 2xx, or server-side dedupe (409) — the record exists; safe to drop.
       try {
-        await removeQueued(claimed.id);
-        sent += 1;
-        // The write has now actually reached the server (this pass, not the
-        // original live attempt) — release the stable client id so the next
-        // visit to this scope mints a fresh one instead of dedupe-ing onto
-        // this now-drained record. No-op for items with no scope (e.g. a
-        // detailing draft save).
-        if (claimed.scope) clearStableClientId(claimed.scope);
+        // `expectedClaimedUntil` here is the SAME `guardStamp` identity
+        // check, expressed through `removeQueued`'s own stamp param since
+        // there is no `fn` to wrap for a plain delete — see the module doc.
+        const removed = await removeQueued(claimed.id, claimed.claimedUntil);
+        if (removed) {
+          sent += 1;
+          // The write has now actually reached the server (this pass, not
+          // the original live attempt) — release the stable client id so
+          // the next visit to this scope mints a fresh one instead of
+          // dedupe-ing onto this now-drained record. No-op for items with
+          // no scope (e.g. a detailing draft save).
+          if (claimed.scope) clearStableClientId(claimed.scope);
+        }
       } catch (err) {
         // One bad IndexedDB delete must not abort the whole pass — the item
         // just gets resent next time, which the server dedupes harmlessly.
@@ -810,19 +958,23 @@ export async function flushQueue(
       const detail = await response.text().catch(() => '');
       const recordAttempt = (err: unknown) => {
         console.error('[offline queue] failed to record attempt', claimed.id, err);
+        return false;
       };
-      await updateQueued(claimed.id, (current) => {
-        const next = withAttempt(current, response.status, detail);
-        if (retries >= MAX_RETRIES) {
-          console.warn(
-            `[offline queue] item ${claimed.id} (${claimed.kind}) rejected (${response.status}) after ${retries} attempts; setting aside.`,
-            detail,
-          );
-          return withoutClaim({ ...next, retries, failed: true });
-        }
-        return withoutClaim({ ...next, retries });
-      }).catch(recordAttempt);
-      failed += 1;
+      const wrote = await updateQueued(
+        claimed.id,
+        guardStamp(claimed.id, claimed.claimedUntil, (current) => {
+          const next = withAttempt(current, response.status, detail);
+          if (retries >= MAX_RETRIES) {
+            console.warn(
+              `[offline queue] item ${claimed.id} (${claimed.kind}) rejected (${response.status}) after ${retries} attempts; setting aside.`,
+              detail,
+            );
+            return withoutClaim({ ...next, retries, failed: true });
+          }
+          return withoutClaim({ ...next, retries });
+        }),
+      ).catch(recordAttempt);
+      if (wrote) failed += 1;
     } else {
       // 5xx / 429 — transient server error, keep for the next pass
       // uncounted. Escalates the in-memory backoff on EVERY transient
@@ -831,15 +983,19 @@ export async function flushQueue(
       // Byte-identical to the last recorded outcome (same status, same
       // body) → nothing new to log, the write-back just releases the claim.
       const detail = await response.text().catch(() => '');
-      await updateQueued(claimed.id, (current) => {
-        if (current.lastStatus === response.status && current.lastError === detail.slice(0, 200)) {
-          return withoutClaim(current);
-        }
-        return withoutClaim(withAttempt(current, response.status, detail));
-      }).catch((err: unknown) => {
+      const wrote = await updateQueued(
+        claimed.id,
+        guardStamp(claimed.id, claimed.claimedUntil, (current) => {
+          if (current.lastStatus === response.status && current.lastError === detail.slice(0, 200)) {
+            return withoutClaim(current);
+          }
+          return withoutClaim(withAttempt(current, response.status, detail));
+        }),
+      ).catch((err: unknown) => {
         console.error('[offline queue] failed to record attempt', claimed.id, err);
+        return false;
       });
-      failed += 1;
+      if (wrote) failed += 1;
     }
   }
 

@@ -5,7 +5,7 @@ import { MobileApiError } from '@/lib/mobile/client';
 
 vi.mock('./queue', () => ({
   enqueue: vi.fn().mockResolvedValue(undefined),
-  removeQueued: vi.fn().mockResolvedValue(undefined),
+  removeQueued: vi.fn().mockResolvedValue(true),
   markInFlight: vi.fn(),
   clearInFlight: vi.fn(),
   claimQueued: vi.fn().mockResolvedValue(null),
@@ -36,7 +36,7 @@ const input = {
 beforeEach(() => {
   enqueueMock.mockClear();
   removeQueuedMock.mockClear();
-  removeQueuedMock.mockResolvedValue(undefined);
+  removeQueuedMock.mockResolvedValue(true);
   markInFlightMock.mockClear();
   clearInFlightMock.mockClear();
   claimQueuedMock.mockClear();

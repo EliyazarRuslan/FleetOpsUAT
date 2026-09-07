@@ -8,6 +8,7 @@ import {
   flushQueue,
   listQueued,
   releaseClaim,
+  removeQueued,
   resetBackoff,
   updateQueued,
 } from './queue';
@@ -86,9 +87,10 @@ describe('releaseClaim', () => {
 });
 
 describe('updateQueued', () => {
-  it('applies fn to the current record and persists the result', async () => {
+  it('applies fn to the current record, persists the result, and returns true', async () => {
     await enqueue(makeItem('a'));
-    await updateQueued('a', (current) => ({ ...current, attempts: (current.attempts ?? 0) + 1 }));
+    const wrote = await updateQueued('a', (current) => ({ ...current, attempts: (current.attempts ?? 0) + 1 }));
+    expect(wrote).toBe(true);
     const [stored] = await listQueued();
     expect(stored.attempts).toBe(1);
   });
@@ -97,13 +99,14 @@ describe('updateQueued', () => {
     const fn = vi.fn(() => {
       throw new Error('must not be called with a stale get result once deleted');
     });
-    await expect(updateQueued('deleted-id', fn as never)).resolves.toBeUndefined();
+    await expect(updateQueued('deleted-id', fn as never)).resolves.toBe(false);
     expect(await listQueued()).toEqual([]);
   });
 
-  it('skips the write when fn returns null', async () => {
+  it('skips the write and returns false when fn returns null', async () => {
     await enqueue(makeItem('a'));
-    await updateQueued('a', () => null);
+    const wrote = await updateQueued('a', () => null);
+    expect(wrote).toBe(false);
     const [stored] = await listQueued();
     expect(stored.attempts).toBeUndefined();
   });
@@ -130,5 +133,99 @@ describe('flushQueue claim interaction', () => {
     expect(sentPass).toEqual({ sent: 1, failed: 0 });
     expect(fetchMock).toHaveBeenCalledOnce();
     expired.mockRestore();
+  });
+
+  it('does not clobber a fresh resubmission that reused the same id while this replayer was mid-send', async () => {
+    // Regression for the identity race a re-review found: a write-back must
+    // verify the record it is about to delete/mutate is still the SAME one
+    // it claimed (same claimedUntil stamp), not just present-by-id — a
+    // runner who discards a queued item and resubmits it, reusing the same
+    // stable client id, while a slow in-flight replay of the discarded
+    // item is still on the wire, must not have that fresh resubmission
+    // silently deleted or mutated by the OLD replay's write-back.
+    await enqueue(makeItem('a', { body: { hello: 'original' } }));
+    let sawResubmit = false;
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      // Simulated concurrent event: the runner discarded 'a' on /m/sync and
+      // resubmitted the SAME form, re-enqueuing under the SAME id 'a' —
+      // all while THIS fetch (for the original claimed record) is in
+      // flight.
+      await removeQueued('a');
+      await enqueue(makeItem('a', { body: { hello: 'resubmitted' } }));
+      sawResubmit = true;
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    });
+
+    const result = await flushQueue(() => 'tok');
+
+    expect(sawResubmit).toBe(true);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    // The write-back for the ORIGINAL (now-stale) claim must have no-op'd —
+    // not counted as sent, and the fresh resubmission left untouched.
+    expect(result).toEqual({ sent: 0, failed: 0 });
+    const [item] = await listQueued();
+    expect(item.body).toEqual({ hello: 'resubmitted' });
+    expect(item.claimedUntil).toBeUndefined();
+  });
+});
+
+describe('removeQueued with an expected claim stamp', () => {
+  it('deletes the item when the stamp matches', async () => {
+    await enqueue(makeItem('a'));
+    const claimed = await claimQueued('a', 60_000);
+    const removed = await removeQueued('a', claimed!.claimedUntil);
+    expect(removed).toBe(true);
+    expect(await listQueued()).toEqual([]);
+  });
+
+  it('is a no-op when the stamp does not match (e.g. a resubmission under the same id)', async () => {
+    await enqueue(makeItem('a'));
+    const staleClaim = await claimQueued('a', 60_000);
+    // Simulate a discard + resubmit: a fresh record now sits under the
+    // same id with a different (absent) claimedUntil.
+    await removeQueued('a');
+    await enqueue(makeItem('a', { body: { hello: 'fresh' } }));
+
+    const removed = await removeQueued('a', staleClaim!.claimedUntil);
+
+    expect(removed).toBe(false);
+    const [item] = await listQueued();
+    expect(item.body).toEqual({ hello: 'fresh' });
+  });
+
+  it('is a no-op (returns false) when the id is already gone', async () => {
+    expect(await removeQueued('nope', 123)).toBe(false);
+  });
+
+  it('without a stamp, still deletes unconditionally (unchanged behaviour)', async () => {
+    await enqueue(makeItem('a'));
+    const removed = await removeQueued('a');
+    expect(removed).toBe(true);
+    expect(await listQueued()).toEqual([]);
+  });
+});
+
+describe('flushQueue write-back stamp guard on non-success outcomes', () => {
+  it('a transient-failure write-back also no-ops on a resubmission under the same id, leaving it untouched', async () => {
+    await enqueue(makeItem('a', { body: { hello: 'original' } }));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      await removeQueued('a');
+      await enqueue(makeItem('a', { body: { hello: 'resubmitted' } }));
+      return new Response('boom', { status: 500 });
+    });
+
+    const result = await flushQueue(() => 'tok');
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    // Not counted: the write-back no-op'd (stamp mismatch), so this pass's
+    // return reflects only outcomes actually persisted against a still-
+    // current record.
+    expect(result).toEqual({ sent: 0, failed: 0 });
+    const [item] = await listQueued();
+    // Untouched by the stale write-back: no bookkeeping fields the 500
+    // branch would have added (attempts/lastStatus/lastError).
+    expect(item.body).toEqual({ hello: 'resubmitted' });
+    expect(item.attempts).toBeUndefined();
+    expect(item.lastStatus).toBeUndefined();
   });
 });

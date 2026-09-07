@@ -17,7 +17,7 @@ import { pathToFileURL } from 'node:url';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { idbStorage } from './idbStorage';
-import { clearQueue, enqueue, listQueued } from './queue';
+import { clearQueue, enqueue, listQueued, removeQueued } from './queue';
 import { MIRRORED_TOKEN_KEY } from '@/lib/mobile/sessionMirror';
 
 const SW_REPLAY_PATH = path.resolve(process.cwd(), 'public/sw-replay.js');
@@ -109,6 +109,34 @@ describe('sw-replay: with a mirrored token', () => {
     expect(result).toEqual({ incomplete: false });
     expect(await listQueued()).toEqual([]);
     expect(await idbStorage.getItem(DRAINED_SCOPES_KEY)).toBe(JSON.stringify(['breakdown:job-1']));
+  });
+
+  it('does not clobber a fresh resubmission that reused the same id while the worker was mid-send', async () => {
+    // Regression for the identity race a re-review found: the worker's
+    // write-back (deleteItem/updateItem) must verify the record it is
+    // about to touch is still the SAME one it claimed (same claimedUntil
+    // stamp), not just present-by-id.
+    await enqueue(makeItem('a', { body: { hello: 'original' }, scope: 'breakdown:job-1' }));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      // Simulated concurrent event: the runner discarded 'a' on /m/sync and
+      // resubmitted the SAME form, re-enqueuing under the SAME id 'a' —
+      // all while the worker's fetch for the original claimed record is in
+      // flight.
+      await removeQueued('a');
+      await enqueue(makeItem('a', { body: { hello: 'resubmitted' } }));
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    });
+
+    const { swReplay } = await loadSwReplay();
+    const result = await swReplay.replay();
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(result).toEqual({ incomplete: false });
+    const [item] = await listQueued();
+    expect(item.body).toEqual({ hello: 'resubmitted' });
+    expect(item.claimedUntil).toBeUndefined();
+    // The stale claim's drain never happened — no scope was appended.
+    expect(await idbStorage.getItem(DRAINED_SCOPES_KEY)).toBeNull();
   });
 
   it('sends the bearer token from the mirror', async () => {

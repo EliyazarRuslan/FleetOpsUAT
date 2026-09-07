@@ -13,7 +13,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installLocalStorageStub } from './testing/localStorageStub';
 import { getStableClientId, stableClientIdKey } from './clientId';
-import { clearQueue, enqueue, flushQueue } from './queue';
+import { clearQueue, discardQueued, enqueue, flushQueue, listQueued } from './queue';
 
 function makeItem(overrides: Partial<Parameters<typeof enqueue>[0]> & { id: string }) {
   return {
@@ -97,5 +97,34 @@ describe('flushQueue clears the stable client id on drain', () => {
     await flushQueue(() => 'tok');
 
     expect(window.localStorage.getItem(stableClientIdKey('voucher:7:draft'))).toBeTruthy();
+  });
+});
+
+describe('discardQueued clears the stable client id before deleting', () => {
+  it("clears a discarded item's scope, so a resubmit under the same form mints a fresh id instead of reusing this one", async () => {
+    // Regression for the identity race a re-review found: without this, a
+    // runner who discards a queued write from /m/sync and then resubmits
+    // the same form would reuse the SAME stable client id (still cached in
+    // localStorage), landing the fresh resubmission under the exact id a
+    // slow in-flight replay of the JUST-discarded item might still hold a
+    // claim on — see queue.ts's `removeQueued` `expectedClaimedUntil` and
+    // the module doc.
+    getStableClientId('breakdown:J5');
+    await enqueue(makeItem({ id: 'client-6', scope: 'breakdown:J5' }));
+
+    await discardQueued('client-6');
+
+    expect(window.localStorage.getItem(stableClientIdKey('breakdown:J5'))).toBeNull();
+    expect(await listQueued()).toEqual([]);
+  });
+
+  it('discarding an item with no scope does not throw and still removes it', async () => {
+    await enqueue(makeItem({ id: 'client-7', kind: 'detailing-save' }));
+    await expect(discardQueued('client-7')).resolves.toBeUndefined();
+    expect(await listQueued()).toEqual([]);
+  });
+
+  it('discarding a missing id is a harmless no-op', async () => {
+    await expect(discardQueued('does-not-exist')).resolves.toBeUndefined();
   });
 });

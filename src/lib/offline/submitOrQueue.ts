@@ -135,6 +135,8 @@ export async function submitOrQueue<T = unknown>(
   // `inFlight` (in-memory, page-only) cannot see at all: claim any queued
   // twin for the duration of this live send too. No-op when nothing is
   // queued yet; a claim failure (e.g. no IndexedDB) must not block the send.
+  // (If THIS call is itself killed mid-send — tab closed — the claim just
+  // sits until its stamp naturally expires; a bounded delay, not a bug.)
   await claimQueued(id).catch((err: unknown) => {
     console.warn(`[submitOrQueue] failed to claim queued twin for ${kind} ${id}:`, err);
   });
