@@ -5,6 +5,7 @@ import {
   DEFAULT_WRITE_TIMEOUT_MS,
   MobileApiError,
   MobileNetworkError,
+  genId,
   isOfflineError,
   mobileRequest,
 } from './client';
@@ -201,5 +202,48 @@ describe('mobileRequest timeouts', () => {
     const promise = mobileRequest('/api/mobile/x', { method: 'POST', body: {}, signal: ac.signal });
     await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+/**
+ * `genId()` feeds `clientPhotoId` / `clientReportId` / `clientClaimId`, which
+ * the server turns into deterministic storage keys and dedupe keys. The
+ * last-resort branch (no `crypto` at all) must therefore still be hard to
+ * guess — a colliding id is a cross-user collision, not just a retry oddity.
+ */
+describe('genId', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('uses crypto.randomUUID when it is available', () => {
+    vi.stubGlobal('crypto', { randomUUID: () => 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee' });
+    expect(genId()).toBe('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee');
+  });
+
+  it('builds a v4-shaped id from getRandomValues when randomUUID is missing', () => {
+    vi.stubGlobal('crypto', {
+      getRandomValues: (b: Uint8Array) => {
+        b.fill(0xab);
+        return b;
+      },
+    });
+    expect(genId()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
+  it('the no-crypto fallback draws more than one random segment (60+ bits)', () => {
+    vi.stubGlobal('crypto', undefined);
+    const randomSpy = vi.spyOn(Math, 'random');
+
+    const id = genId();
+
+    expect(randomSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(id).toMatch(/^[A-Za-z0-9_-]{1,120}$/);
+  });
+
+  it('the no-crypto fallback stays unique under a frozen clock', () => {
+    vi.stubGlobal('crypto', undefined);
+    const ids = new Set(Array.from({ length: 5000 }, () => genId()));
+    expect(ids.size).toBe(5000);
   });
 });

@@ -225,6 +225,13 @@ export async function mobileRequest<T>(
  * UUID generator safe for insecure contexts (http:// over a LAN IP), where
  * `crypto.randomUUID` is undefined. Falls back to `getRandomValues` (available
  * on http), then to a time+random string as a last resort.
+ *
+ * The ids this mints are not just local keys: they travel to the server as
+ * `clientPhotoId` / `clientReportId` / `clientClaimId`, where they become
+ * dedupe keys and (for photos) part of a storage filename. A collision is
+ * therefore a cross-device collision, so even the last-resort branch draws
+ * two independent 32-bit random segments (~64 bits) alongside the timestamp,
+ * rather than the single ~30-bit draw it used to.
  */
 export function genId(): string {
   const c: Crypto | undefined = globalThis.crypto;
@@ -237,7 +244,8 @@ export function genId(): string {
     const h = Array.from(b, (x) => x.toString(16).padStart(2, '0'));
     return `${h.slice(0, 4).join('')}-${h.slice(4, 6).join('')}-${h.slice(6, 8).join('')}-${h.slice(8, 10).join('')}-${h.slice(10, 16).join('')}`;
   }
-  return `id-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+  const seg = () => Math.floor(Math.random() * 0x100000000).toString(36);
+  return `id-${Date.now().toString(36)}-${seg()}-${seg()}`;
 }
 
 export const mobileApi = {

@@ -124,16 +124,16 @@ describe('POST /api/mobile/photos — auth and validation', () => {
 });
 
 describe('POST /api/mobile/photos — deterministic filenames', () => {
-  it('names the stored file after the clientPhotoId', async () => {
+  it('names the stored file after the caller and the clientPhotoId', async () => {
     const res = await POST(upload({ clientPhotoId: 'photo-abc', clientReportId: 'cr-1' }));
     expect(res.status).toBe(201);
-    expect(relativeKey()).toBe('breakdown-photos/unlinked/photo-abc.jpg');
+    expect(relativeKey()).toBe('breakdown-photos/unlinked/mu-1-photo-abc.jpg');
   });
 
-  it('names a claim photo after the clientPhotoId too', async () => {
+  it('names a claim photo after the caller and the clientPhotoId too', async () => {
     const res = await POST(upload({ clientPhotoId: 'photo-abc', clientClaimId: 'cc-1' }));
     expect(res.status).toBe(201);
-    expect(relativeKey()).toBe('claim-photos/unlinked/photo-abc.jpg');
+    expect(relativeKey()).toBe('claim-photos/unlinked/mu-1-photo-abc.jpg');
   });
 
   it('falls back to a random filename when no clientPhotoId is sent', async () => {
@@ -176,7 +176,7 @@ describe('POST /api/mobile/photos — replay dedupe', () => {
     expect(insert!.text).toMatch(/WHERE NOT EXISTS/i);
     expect(insert!.inputs).toMatchObject({
       client_claim_id: 'cc-1',
-      url: '/uploads/claim-photos/unlinked/photo-abc.jpg',
+      url: '/uploads/claim-photos/unlinked/mu-1-photo-abc.jpg',
     });
   });
 
@@ -188,7 +188,7 @@ describe('POST /api/mobile/photos — replay dedupe', () => {
     const res = await POST(upload({ clientPhotoId: 'photo-abc', clientClaimId: 'cc-1' }));
 
     expect(res.status).toBe(201);
-    expect((await res.json()).data).toBe('/uploads/claim-photos/unlinked/photo-abc.jpg');
+    expect((await res.json()).data).toBe('/uploads/claim-photos/unlinked/mu-1-photo-abc.jpg');
     expect(warn).toHaveBeenCalledWith('[mobile-photos] duplicate upload deduped', {
       clientPhotoId: 'photo-abc',
     });
@@ -202,7 +202,7 @@ describe('POST /api/mobile/photos — replay dedupe', () => {
 
     expect(res.status).toBe(201);
     expect(m.attachClaimPhotos).toHaveBeenCalledWith('CLM-1', [
-      '/uploads/claim-photos/CLM-1/photo-abc.jpg',
+      '/uploads/claim-photos/CLM-1/mu-1-photo-abc.jpg',
     ]);
     expect(warn).toHaveBeenCalledWith('[mobile-photos] duplicate upload deduped', {
       clientPhotoId: 'photo-abc',
@@ -213,5 +213,77 @@ describe('POST /api/mobile/photos — replay dedupe', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await POST(upload({ clientPhotoId: 'photo-abc', clientReportId: 'cr-1' }));
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * `unlinked/` is shared by every mobile user, and `clientPhotoId` is
+ * client-controlled, so the deterministic name MUST be scoped by the
+ * authenticated caller: otherwise a guessed id lets one runner overwrite
+ * another's bytes while the DB guards (keyed on a different claim/report)
+ * happily insert a row pointing at them.
+ */
+describe('POST /api/mobile/photos — the storage key is scoped by the caller', () => {
+  it('two users sending the SAME clientPhotoId get different files and both rows', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await POST(upload({ clientPhotoId: 'photo-abc', clientReportId: 'cr-1' }));
+
+    m.getMobileUserFromRequest.mockResolvedValueOnce({ id: 'mu-2', email: 'other@gbcr.com.sg' });
+    await POST(upload({ clientPhotoId: 'photo-abc', clientReportId: 'cr-2' }));
+
+    expect(relativeKey(0)).toBe('breakdown-photos/unlinked/mu-1-photo-abc.jpg');
+    expect(relativeKey(1)).toBe('breakdown-photos/unlinked/mu-2-photo-abc.jpg');
+    expect(m.photoCreate).toHaveBeenCalledTimes(2);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('two users sending the same clientPhotoId for an unlinked CLAIM also stay separate', async () => {
+    await POST(upload({ clientPhotoId: 'photo-abc', clientClaimId: 'cc-1' }));
+
+    m.getMobileUserFromRequest.mockResolvedValueOnce({ id: 'mu-2', email: 'other@gbcr.com.sg' });
+    await POST(upload({ clientPhotoId: 'photo-abc', clientClaimId: 'cc-2' }));
+
+    expect(relativeKey(0)).toBe('claim-photos/unlinked/mu-1-photo-abc.jpg');
+    expect(relativeKey(1)).toBe('claim-photos/unlinked/mu-2-photo-abc.jpg');
+  });
+
+  it('the same user replaying the same clientPhotoId still lands on one file and one row', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const first = await POST(upload({ clientPhotoId: 'photo-abc', clientReportId: 'cr-1' }));
+    const firstUrl = (await first.json()).data as string;
+
+    m.photoFindFirst.mockResolvedValueOnce({ id: 1, url: firstUrl });
+    const second = await POST(upload({ clientPhotoId: 'photo-abc', clientReportId: 'cr-1' }));
+
+    expect(relativeKey(0)).toBe(relativeKey(1));
+    expect((await second.json()).data).toBe(firstUrl);
+    expect(m.photoCreate).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith('[mobile-photos] duplicate upload deduped', {
+      clientPhotoId: 'photo-abc',
+    });
+  });
+
+  it('a user id that is not a safe id never reaches the path — it is hashed', async () => {
+    m.getMobileUserFromRequest.mockResolvedValueOnce({
+      id: '../../etc/passwd',
+      email: 'legacy@gbcr.com.sg',
+    });
+
+    const res = await POST(upload({ clientPhotoId: 'photo-abc', clientReportId: 'cr-1' }));
+
+    expect(res.status).toBe(201);
+    const key = relativeKey();
+    expect(key).not.toContain('..');
+    expect(key).toMatch(/^breakdown-photos\/unlinked\/[0-9a-f]{32}-photo-abc\.jpg$/);
+  });
+
+  it('the hashed owner segment is stable, so a replay from that user still dedupes', async () => {
+    const legacy = { id: '../../etc/passwd', email: 'legacy@gbcr.com.sg' };
+    m.getMobileUserFromRequest.mockResolvedValueOnce(legacy);
+    await POST(upload({ clientPhotoId: 'photo-abc', clientReportId: 'cr-1' }));
+    m.getMobileUserFromRequest.mockResolvedValueOnce(legacy);
+    await POST(upload({ clientPhotoId: 'photo-abc', clientReportId: 'cr-1' }));
+
+    expect(relativeKey(0)).toBe(relativeKey(1));
   });
 });

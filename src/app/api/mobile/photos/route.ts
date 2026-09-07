@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
@@ -40,6 +40,23 @@ import {
  *     resulting url, so a replay adds no second row. Without it the endpoint
  *     behaves as before — a random filename, and nothing to dedupe on.
  *
+ * TRUST BOUNDARY: `clientPhotoId` is client-controlled, and the `unlinked/`
+ * folders are shared by every mobile user, so the deterministic name is
+ * ALWAYS scoped by the authenticated caller (see `ownerSegment`). Without
+ * that scoping a guessed id would let one runner's upload overwrite another's
+ * bytes, while the DB guards — keyed on a different claim/report — still
+ * inserted a row pointing at the swapped file. Scoping keeps the idempotency
+ * property (same caller + same id → same file) and makes a cross-user
+ * overwrite impossible.
+ *
+ * FOLLOW-UP (needs a migration script + sign-off, not done here): the dedupe
+ * guards below are `WHERE NOT EXISTS` / find-then-create, which two
+ * SIMULTANEOUS requests can both pass under READ COMMITTED. Unique indexes on
+ * `fc_customer_claim_photos (client_claim_id, url)` and `(claim_id, url)`, and
+ * on `breakdown_report_photos (url)`, would close that at the DB layer. Until
+ * then the offline queue's `claimedUntil` claim (see
+ * `src/lib/offline/queue.ts`) is what keeps two replayers off the same item.
+ *
  * Returns { success, data: "<publicUrl>" } — the worker stores `data` as the
  * remote photo reference. Bytes go to SharePoint when SHAREPOINT_ENABLED=true.
  */
@@ -65,6 +82,19 @@ function resolveMime(file: File): string {
   const dot = (file.name || '').lastIndexOf('.');
   const fromName = dot >= 0 ? mimeForExtension(file.name.slice(dot + 1)) : null;
   return fromName ?? 'image/jpeg';
+}
+
+/**
+ * Path-safe segment identifying the authenticated uploader, used to namespace
+ * a client-supplied deterministic filename. `MobileUser.id` is a `cuid()` and
+ * so already safe-id shaped, but it is DB data — anything unexpected is
+ * hashed rather than trusted into a filesystem path. Deterministic either
+ * way, so a replay from the same user still resolves to the same key.
+ */
+function ownerSegment(userId: string): string {
+  return isSafeId(userId)
+    ? userId
+    : createHash('sha256').update(userId).digest('hex').slice(0, 32);
 }
 
 /**
@@ -174,7 +204,9 @@ export async function POST(request: NextRequest) {
 
     if (claimId || clientClaimId) {
       const folder = claimId ?? 'unlinked';
-      const filename = `${clientPhotoId ?? randomUUID()}.${ext}`;
+      const filename = clientPhotoId
+        ? `${ownerSegment(user.id)}-${clientPhotoId}.${ext}`
+        : `${randomUUID()}.${ext}`;
       const relativeKey = `claim-photos/${folder}/${filename}`;
       const stored = await putUpload({
         buffer,
@@ -250,7 +282,9 @@ export async function POST(request: NextRequest) {
     }
 
     const folder = linkedReportId ?? 'unlinked';
-    const filename = `${clientPhotoId ?? randomUUID()}.${ext}`;
+    const filename = clientPhotoId
+      ? `${ownerSegment(user.id)}-${clientPhotoId}.${ext}`
+      : `${randomUUID()}.${ext}`;
     // Bare detailing / voucher-sig uploads historically used breakdown-photos/unlinked.
     // Keep that URL shape so existing clients and XSS allowlists stay valid.
     const relativeKey = `breakdown-photos/${folder}/${filename}`;
