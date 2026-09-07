@@ -6,13 +6,17 @@ import { MobileApiError } from '@/lib/mobile/client';
 vi.mock('./queue', () => ({
   enqueue: vi.fn().mockResolvedValue(undefined),
   removeQueued: vi.fn().mockResolvedValue(undefined),
+  markInFlight: vi.fn(),
+  clearInFlight: vi.fn(),
 }));
 
-import { enqueue, removeQueued } from './queue';
+import { enqueue, removeQueued, markInFlight, clearInFlight } from './queue';
 import { submitOrQueue } from './submitOrQueue';
 
 const enqueueMock = vi.mocked(enqueue);
 const removeQueuedMock = vi.mocked(removeQueued);
+const markInFlightMock = vi.mocked(markInFlight);
+const clearInFlightMock = vi.mocked(clearInFlight);
 
 function setOnline(value: boolean) {
   Object.defineProperty(navigator, 'onLine', { value, configurable: true });
@@ -29,6 +33,8 @@ beforeEach(() => {
   enqueueMock.mockClear();
   removeQueuedMock.mockClear();
   removeQueuedMock.mockResolvedValue(undefined);
+  markInFlightMock.mockClear();
+  clearInFlightMock.mockClear();
   setOnline(true);
 });
 
@@ -93,6 +99,7 @@ describe('submitOrQueue', () => {
     );
     await expect(submitOrQueue(input)).rejects.toMatchObject({ status: 409 });
     expect(enqueueMock).not.toHaveBeenCalled();
+    expect(removeQueuedMock).not.toHaveBeenCalled();
     await expect(submitOrQueue(input)).rejects.toBeInstanceOf(MobileApiError);
   });
 
@@ -100,6 +107,7 @@ describe('submitOrQueue', () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new DOMException('aborted', 'AbortError'));
     await expect(submitOrQueue(input)).rejects.toMatchObject({ name: 'AbortError' });
     expect(enqueueMock).not.toHaveBeenCalled();
+    expect(removeQueuedMock).not.toHaveBeenCalled();
   });
 
   it('rejects and logs when enqueue itself fails while offline', async () => {
@@ -116,5 +124,27 @@ describe('submitOrQueue', () => {
     );
     await expect(submitOrQueue(input)).rejects.toBeInstanceOf(MobileApiError);
     expect(enqueueMock).not.toHaveBeenCalled();
+    expect(removeQueuedMock).not.toHaveBeenCalled();
+  });
+
+  it('marks the id in-flight before the live send and clears it after, on success', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: { id: 'srv-1' } }), { status: 201 }),
+    );
+    await submitOrQueue(input);
+    expect(markInFlightMock).toHaveBeenCalledWith('client-123');
+    expect(clearInFlightMock).toHaveBeenCalledWith('client-123');
+    expect(markInFlightMock.mock.invocationCallOrder[0]).toBeLessThan(
+      clearInFlightMock.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('marks the id in-flight before the live send and clears it after, on a 409', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: false, error: 'Already submitted' }), { status: 409 }),
+    );
+    await expect(submitOrQueue(input)).rejects.toMatchObject({ status: 409 });
+    expect(markInFlightMock).toHaveBeenCalledWith('client-123');
+    expect(clearInFlightMock).toHaveBeenCalledWith('client-123');
   });
 });

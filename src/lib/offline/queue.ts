@@ -65,6 +65,23 @@ export interface QueuedItem {
 const MAX_RETRIES = 3;
 
 /**
+ * Ids currently being sent live by `submitOrQueue`. `flushQueue` skips them so
+ * a reconnect flush cannot replay a stale queued twin while the newer body is
+ * still in flight (the /save endpoint has no server-side dedupe).
+ */
+const inFlight = new Set<string>();
+
+/** Marks `id` as being sent live right now — see {@link inFlight}. */
+export function markInFlight(id: string): void {
+  inFlight.add(id);
+}
+
+/** Clears the in-flight mark for `id` once its live send has settled. */
+export function clearInFlight(id: string): void {
+  inFlight.delete(id);
+}
+
+/**
  * Envelope for a multipart photo upload. Reassembled into `FormData` on
  * replay so the stored `Blob` rides along with its sibling form fields.
  */
@@ -238,7 +255,8 @@ function buildRequestInit(item: QueuedItem, token: string | null): RequestInit {
  *  - keeps items on other non-2xx responses (e.g. 5xx) for a later attempt;
  *  - STOPS the whole flush on a network error or per-item timeout (45 s) —
  *    offline mid-flush, or a captive-portal link that never answers — so
- *    order is preserved and we do not hammer a dead connection.
+ *    order is preserved and we do not hammer a dead connection;
+ *  - skips items currently being sent live (see `markInFlight`).
  *
  * Items already flagged `failed` are skipped entirely.
  *
@@ -261,6 +279,9 @@ export async function flushQueue(
   for (const item of items) {
     // Items that already exhausted their retries are set aside, not replayed.
     if (item.failed) continue;
+    // A live `submitOrQueue` send for this id is in flight right now — skip
+    // it this pass so we don't replay a stale body over a newer one.
+    if (inFlight.has(item.id)) continue;
 
     const init = buildRequestInit(item, getToken());
 

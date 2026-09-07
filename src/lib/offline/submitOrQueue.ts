@@ -5,7 +5,7 @@
  * form behaves the same on a dead link:
  *
  *  - `navigator.onLine === false`      → queue, no network attempt
- *  - fetch throws (`TypeError`)        → queue   ("connected" but no data)
+ *  - fetch fails (`MobileNetworkError`) → queue   ("connected" but no data)
  *  - our timeout fires (`TimeoutError`) → queue   (link is up but useless)
  *  - HTTP 2xx with `success: true`     → `{ status: 'sent', data }` (and any
  *                                         stale queued twin with this id is
@@ -24,7 +24,7 @@
  */
 
 import { isOfflineError, mobileRequest } from '@/lib/mobile/client';
-import { enqueue, removeQueued } from './queue';
+import { enqueue, markInFlight, clearInFlight, removeQueued } from './queue';
 
 export interface SubmitOrQueueInput {
   /** Stable client-generated id. Becomes the queue item id; server dedupes on it. */
@@ -63,6 +63,10 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
 
   if (isBrowserOffline()) return queueIt();
 
+  // Mark this id in-flight for the duration of the live send so a concurrent
+  // `flushQueue` pass (e.g. triggered by an `online` event mid-submit) cannot
+  // replay a stale queued twin while the newer body is still on the wire.
+  markInFlight(id);
   try {
     const data = await mobileRequest<T>(url, { method, body, timeoutMs });
     // A prior attempt with this id may have timed out AFTER the server applied
@@ -70,11 +74,18 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
     // stale twin before a flush can replay it over the top (the /save endpoint
     // is an upsert with no dedupe). No-op when nothing is queued.
     await removeQueued(id).catch((err: unknown) => {
-      console.error(`[submitOrQueue] stale-item cleanup failed for ${kind} ${id}:`, err);
+      // On a device with no IndexedDB at all, this "cleanup" fails on every
+      // single successful submit (nothing was ever queued) — that's not an
+      // error worth surfacing, just a quieter warn.
+      const isNoIndexedDb = err instanceof Error && /not available/i.test(err.message);
+      const log = isNoIndexedDb ? console.warn : console.error;
+      log(`[submitOrQueue] stale-item cleanup failed for ${kind} ${id}:`, err);
     });
     return { status: 'sent', data };
   } catch (err) {
     if (isOfflineError(err)) return queueIt();
     throw err;
+  } finally {
+    clearInFlight(id);
   }
 }
