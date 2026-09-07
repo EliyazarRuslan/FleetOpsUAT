@@ -128,6 +128,50 @@ describe('getStableClientId', () => {
     }
   });
 
+  it('replaces a legacy bare-UUID value (pre-phase-2b, not JSON) with a fresh id, via the sweep', () => {
+    const legacyKey = clientId.stableClientIdKey('breakdown:legacy');
+    const legacyValue = '3f2b9d4a-1c5e-4f6a-8b2d-9e1a2c3d4e5f';
+    window.localStorage.setItem(legacyKey, legacyValue);
+
+    const id = clientId.getStableClientId('breakdown:legacy');
+
+    // Unparsable as {id, ts} JSON, so getStableClientId can't reuse it — a
+    // fresh id is minted, and the first-call sweep (which runs over every
+    // prefixed key, including this scope's own) removes the unparsable
+    // legacy entry rather than leaving it behind.
+    expect(id).not.toBe(legacyValue);
+    const raw = window.localStorage.getItem(legacyKey);
+    expect(raw).not.toBe(legacyValue);
+    const parsed = JSON.parse(raw as string) as { id: string; ts: number };
+    expect(parsed.id).toBe(id);
+  });
+
+  it('sweeps only once per module load — an entry expired AFTER the first call survives a later call', () => {
+    vi.useFakeTimers();
+    try {
+      // Triggers (and exhausts) the once-per-module-load sweep.
+      clientId.getStableClientId('breakdown:first-call');
+
+      // Seeded only now, already expired — the sweep that would remove it
+      // has already run and won't run again this module instance.
+      const key = clientId.stableClientIdKey('breakdown:seeded-after-sweep');
+      window.localStorage.setItem(
+        key,
+        JSON.stringify({
+          id: 'expired-id',
+          ts: Date.now() - clientId.DEFAULT_CLIENT_ID_TTL_MS - 1000,
+        }),
+      );
+
+      // An unrelated scope's call must not re-run the sweep.
+      clientId.getStableClientId('breakdown:second-call');
+
+      expect(window.localStorage.getItem(key)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('clearAllStableClientIds removes only prefixed keys, leaving unrelated storage alone', () => {
     clientId.getStableClientId('breakdown:job-1');
     clientId.getStableClientId('claim:new');

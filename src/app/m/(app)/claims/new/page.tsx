@@ -97,8 +97,9 @@ export default function NewClaimPage() {
 
       // Upload photos before posting the claim — each carries the clientClaimId
       // so a queued (offline) upload can be reconciled with the claim later.
-      // A photo the server permanently refuses (413 too-large, etc.) is kept
-      // in `rejectedPhotos` rather than silently dropped — see below.
+      // A photo the server permanently refuses (413 too-large, etc.) is
+      // durably parked under Sync by the upload helper — `rejectedPhotos` is
+      // only read here for a diagnostic log, never re-held in this form.
       let photoUrls: string[] = [];
       let rejectedPhotos: RejectedPhoto[] = [];
       if (photos.length > 0 && token) {
@@ -118,6 +119,9 @@ export default function NewClaimPage() {
       // Send now, or queue when offline / the link is dead (clientClaimId
       // dedupes server-side; photos already uploaded or queued by
       // uploadOrQueuePhotos).
+      // Deliberately no `scope`: the claim id is cleared on every outcome
+      // right below, so a background drain must not clear whatever id the
+      // NEXT claim is using.
       const outcome = await submitOrQueue<{ id: string; claimRef: string }>({
         id: clientClaimId,
         url: '/api/mobile/customer-claims',
@@ -129,16 +133,10 @@ export default function NewClaimPage() {
       // sent one no longer needs it. Either way the next claim gets a fresh id.
       clearStableClientId('claim:new');
 
-      // A rejected photo needs the runner to see the message and act — the
-      // claim itself already went through (or is queued), so we never lose
-      // it, but we stay on the page instead of navigating away as if the
-      // whole submit was clean.
       if (rejectedPhotos.length > 0) {
-        setPhotos(rejectedPhotos.map((r) => r.photo));
-        setSubmitError(
-          `${rejectedPhotos.length} photo${rejectedPhotos.length === 1 ? ' was' : 's were'} refused by the server (too large?). The claim was submitted; retry or remove the photo${rejectedPhotos.length === 1 ? '' : 's'}.`,
+        console.warn(
+          `[customer claim] ${rejectedPhotos.length} photo(s) refused — parked under Sync (needs attention)`,
         );
-        return;
       }
 
       if (outcome.status === 'queued') {
