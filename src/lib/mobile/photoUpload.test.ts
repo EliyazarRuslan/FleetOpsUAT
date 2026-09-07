@@ -56,6 +56,19 @@ describe('uploadOrQueuePhotos', () => {
     expect(enqueueMock).toHaveBeenCalledTimes(2);
   });
 
+  it('R1 parity: offline, a photo that fails to enqueue is reported as rejected (status 0), not counted as queued', async () => {
+    setOnline(false);
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    enqueueMock.mockRejectedValueOnce(new Error('QuotaExceededError'));
+    const photos = [makePhoto('a.jpg'), makePhoto('b.jpg'), makePhoto('c.jpg')];
+
+    const result = await uploadOrQueuePhotosDetailed(photos, 'token-1');
+
+    expect(result.queued).toBe(2);
+    expect(result.rejected).toMatchObject([{ status: 0 }]);
+    expect(consoleErrorSpy).toHaveBeenCalled();
+  });
+
   it('queues all photos without touching the network when there is no session token', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch');
     const photos = [makePhoto()];

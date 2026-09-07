@@ -158,8 +158,18 @@ export async function uploadOrQueuePhotosDetailed(
   // Already offline, or no session token to authenticate with → queue
   // everything up front, skip the network round-trips.
   if (!token || (typeof navigator !== 'undefined' && !navigator.onLine)) {
-    await Promise.all(photos.map((p) => queuePhoto(p, fields)));
-    return { urls: [], queued: photos.length, rejected: [] };
+    const parked = await Promise.all(photos.map((p) => queuePhoto(p, fields)));
+    // `queuePhoto` never throws (see its own doc), so `queued` only counts
+    // what was actually durably parked — a quota failure here is reported in
+    // `rejected` (status 0, same as the online path's equivalent failure)
+    // instead of being silently swallowed behind an inflated `queued` count.
+    const rejected: RejectedPhoto[] = [];
+    let queued = 0;
+    parked.forEach((ok, i) => {
+      if (ok) queued += 1;
+      else rejected.push({ photo: photos[i], status: 0 });
+    });
+    return { urls: [], queued, rejected };
   }
 
   // Concurrent uploads — serial round-trips made multi-photo submits slow on
