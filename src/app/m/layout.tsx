@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import QueryProvider from '@/components/providers/QueryProvider';
+import MobileQueryProvider from '@/components/providers/MobileQueryProvider';
 import { MobileAuthProvider } from '@/lib/mobile/auth';
 
 export const metadata: Metadata = {
@@ -29,7 +29,7 @@ export default function MobileRootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <QueryProvider>
+    <MobileQueryProvider>
       <MobileAuthProvider>
         <div className="min-h-[100dvh] bg-[var(--color-cream)]">
           <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col bg-[var(--color-cream)] shadow-sm">
@@ -37,6 +37,6 @@ export default function MobileRootLayout({
           </div>
         </div>
       </MobileAuthProvider>
-    </QueryProvider>
+    </MobileQueryProvider>
   );
 }
