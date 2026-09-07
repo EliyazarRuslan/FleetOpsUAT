@@ -9,9 +9,14 @@
  * right after they `enqueue()` a new item.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getMobileToken } from '@/lib/mobile/client';
 import { flushQueue, queueCount, clearQueue } from './queue';
+
+// Shared across every mounted instance of this hook (OfflineBanner,
+// MyStatsBar, the recoveries page, …) so one reconnect triggers one flush
+// pass instead of up to N concurrent ones racing the same IndexedDB queue.
+let flushing = false;
 
 export interface OfflineQueueState {
   /** Whether the browser currently reports an online connection. */
@@ -36,7 +41,6 @@ export function useOfflineQueue(): OfflineQueueState {
     typeof navigator === 'undefined' ? true : navigator.onLine,
   );
   const [pending, setPending] = useState(0);
-  const flushingRef = useRef(false);
 
   const refreshCount = useCallback(async () => {
     const count = await queueCount();
@@ -44,14 +48,14 @@ export function useOfflineQueue(): OfflineQueueState {
   }, []);
 
   const flush = useCallback(async (): Promise<{ sent: number; failed: number }> => {
-    if (flushingRef.current) return { sent: 0, failed: 0 };
-    flushingRef.current = true;
+    if (flushing) return { sent: 0, failed: 0 };
+    flushing = true;
     try {
       const result = await flushQueue(getMobileToken);
       await refreshCount();
       return result;
     } finally {
-      flushingRef.current = false;
+      flushing = false;
     }
   }, [refreshCount]);
 
