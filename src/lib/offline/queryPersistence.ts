@@ -20,6 +20,7 @@
  */
 
 import { QueryClient, type DehydrateOptions, type Query } from '@tanstack/react-query';
+import { BASE_QUERY_DEFAULTS } from '@/lib/query/baseQueryOptions';
 import { idbStorage } from './idbStorage';
 
 /** Storage key under which the dehydrated cache is written. */
@@ -76,12 +77,10 @@ export function createMobileQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 10_000,
+        ...BASE_QUERY_DEFAULTS,
         // Must be >= QUERY_CACHE_MAX_AGE_MS, otherwise restored queries are
         // garbage-collected (default 5 min) before they can be shown.
         gcTime: QUERY_CACHE_MAX_AGE_MS,
-        retry: 1,
-        refetchOnWindowFocus: true,
         networkMode: 'offlineFirst',
       },
     },
