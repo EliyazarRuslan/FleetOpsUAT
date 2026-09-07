@@ -223,6 +223,58 @@ describe('flushQueue', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it('retryQueued does NOT strip a LIVE claim — leaves the item untouched and returns "in-flight"', async () => {
+    // Regression: forcing a retry on an item another replayer (the worker,
+    // or a live submitOrQueue send) is CURRENTLY sending would fire a
+    // concurrent second send of the same body — a duplicate photo for
+    // /api/mobile/photos, which has no server-side dedupe.
+    await enqueue({
+      ...item('a'),
+      failed: true,
+      retries: 3,
+      lastStatus: 401,
+      lastError: 'expired',
+      claimedUntil: Date.now() + 60_000,
+    });
+    const result = await retryQueued('a');
+    expect(result).toBe('in-flight');
+    const [a] = await listQueued();
+    expect(a.failed).toBe(true);
+    expect(a.retries).toBe(3);
+    expect(a.lastStatus).toBe(401);
+    expect(a.claimedUntil).toBeDefined();
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    await flushQueue(() => 'tok');
+    expect(fetchMock).not.toHaveBeenCalled(); // still failed — flushQueue skips it too.
+  });
+
+  it('retryQueued DOES strip an EXPIRED claim — that is the stale case it exists to clear', async () => {
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    await enqueue({
+      ...item('a'),
+      failed: true,
+      retries: 3,
+      lastStatus: 401,
+      claimedUntil: 1_000_000 - 1, // already expired
+    });
+    const result = await retryQueued('a');
+    expect(result).toBe('reset');
+    nowSpy.mockRestore();
+
+    const [a] = await listQueued();
+    expect(a.failed).toBeUndefined();
+    expect(a.claimedUntil).toBeUndefined();
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse());
+    await flushQueue(() => 'tok');
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('retryQueued returns "missing" for an id that does not exist', async () => {
+    expect(await retryQueued('nope')).toBe('missing');
+  });
+
   it('retryQueued grants a body-refusal (413/415/422/400) item only ONE more attempt, not a full budget', async () => {
     // A pre-failed oversized-photo item: three full attempts would re-upload
     // the same oversized blob three times over ~90s on one Retry tap.
@@ -261,6 +313,26 @@ describe('flushQueue', () => {
     // Untouched — its last failure was not an auth rejection.
     expect(byId.c.retries).toBe(2);
     expect(byId.c.lastStatus).toBe(500);
+  });
+
+  it('retryAuthRejected does not count (or touch) an auth-rejected item that is under a LIVE claim', async () => {
+    await enqueue({
+      ...item('a'),
+      failed: true,
+      retries: 3,
+      lastStatus: 401,
+      claimedUntil: Date.now() + 60_000,
+    });
+    await enqueue({ ...item('b'), retries: 1, lastStatus: 403, lastError: 'forbidden' });
+
+    const count = await retryAuthRejected();
+    expect(count).toBe(1); // only 'b' — 'a' is in-flight, left untouched.
+
+    const items = await listQueued();
+    const byId = Object.fromEntries(items.map((i) => [i.id, i]));
+    expect(byId.a.failed).toBe(true);
+    expect(byId.a.claimedUntil).toBeDefined();
+    expect(byId.b.retries).toBeUndefined();
   });
 
   it('retryAuthRejected is a no-op (returns 0) when nothing was rejected for auth', async () => {

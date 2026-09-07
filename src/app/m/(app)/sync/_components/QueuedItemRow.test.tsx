@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 // src/app/m/(app)/sync/_components/QueuedItemRow.test.tsx
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { QueuedItem } from '@/lib/offline/queue';
 import QueuedItemRow from './QueuedItemRow';
@@ -57,5 +57,39 @@ describe('QueuedItemRow — conflictOn409 dead end', () => {
 
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
     expect(screen.queryByText('Changed elsewhere — delete this copy.')).not.toBeInTheDocument();
+  });
+});
+
+describe('QueuedItemRow — a live claim (another replayer is sending this item right now)', () => {
+  it('disables Retry and labels it "Sending…" while claimedUntil is in the future', () => {
+    const item = makeItem({ failed: true, lastStatus: 500, claimedUntil: Date.now() + 60_000 });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+
+    const button = screen.getByRole('button', { name: /sending/i });
+    expect(button).toBeInTheDocument();
+    expect(button).toBeDisabled();
+    expect(screen.queryByText('Retry now')).not.toBeInTheDocument();
+  });
+
+  it('shows an enabled "Retry now" once the claim has expired', () => {
+    const item = makeItem({ failed: true, lastStatus: 500, claimedUntil: Date.now() - 1 });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+
+    const button = screen.getByRole('button', { name: /retry/i });
+    expect(button).toBeInTheDocument();
+    expect(button).not.toBeDisabled();
+  });
+
+  it('shows "Already sending…" when a click resolves { inFlight: true } (the claim went live between render and click)', async () => {
+    const item = makeItem({ failed: true, lastStatus: 500 });
+    const onRetry = vi.fn().mockResolvedValue({ inFlight: true });
+    render(<QueuedItemRow item={item} online={true} onRetry={onRetry} onDiscard={noop} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Already sending…')).toBeInTheDocument();
+    });
+    expect(onRetry).toHaveBeenCalledWith('x1');
   });
 });

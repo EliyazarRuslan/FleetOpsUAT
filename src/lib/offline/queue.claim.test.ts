@@ -84,6 +84,33 @@ describe('releaseClaim', () => {
   it('is a no-op for a missing id', async () => {
     await expect(releaseClaim('nope')).resolves.toBeUndefined();
   });
+
+  it('with a matching stamp, releases the claim', async () => {
+    await enqueue(makeItem('a'));
+    const claimed = await claimQueued('a', 60_000);
+    await releaseClaim('a', claimed!.claimedUntil);
+    const [stored] = await listQueued();
+    expect(stored.claimedUntil).toBeUndefined();
+  });
+
+  it('with a MISMATCHED stamp, is a no-op — does not release someone else\'s live claim', async () => {
+    // Regression: submitOrQueue's claim can expire mid-flight and be
+    // re-claimed by another replayer before this call's own finally runs —
+    // releasing unconditionally would strip THEIR claim, not this call's
+    // stale one.
+    await enqueue(makeItem('a'));
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    const staleClaim = await claimQueued('a', 60_000);
+    await releaseClaim('a'); // simulate the stale claim naturally expiring/clearing
+    nowSpy.mockReturnValue(2_000_000);
+    const freshClaim = await claimQueued('a', 60_000); // a different replayer re-claims it
+    nowSpy.mockRestore();
+
+    await releaseClaim('a', staleClaim!.claimedUntil);
+
+    const [stored] = await listQueued();
+    expect(stored.claimedUntil).toBe(freshClaim!.claimedUntil); // untouched — still live.
+  });
 });
 
 describe('updateQueued', () => {

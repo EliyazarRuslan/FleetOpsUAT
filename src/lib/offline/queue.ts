@@ -427,8 +427,15 @@ export async function claimQueued(
   });
 }
 
-/** Releases a claim taken by {@link claimQueued} early (before its `ttlMs` elapses). No-op if the item is gone. */
-export async function releaseClaim(id: string): Promise<void> {
+/**
+ * Releases a claim taken by {@link claimQueued} early (before its `ttlMs`
+ * elapses). No-op if the item is gone. When `expectedClaimedUntil` is
+ * given, ALSO no-ops when the record's current `claimedUntil` no longer
+ * matches it — this call's own claim may have expired mid-flight and been
+ * re-claimed by another replayer before this runs (e.g. `submitOrQueue`'s
+ * `finally`); releasing unconditionally would strip THEIR live claim.
+ */
+export async function releaseClaim(id: string, expectedClaimedUntil?: number): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
@@ -437,6 +444,14 @@ export async function releaseClaim(id: string): Promise<void> {
     getRequest.onsuccess = () => {
       const existing = getRequest.result as QueuedItem | undefined;
       if (!existing) return;
+      if (expectedClaimedUntil !== undefined && existing.claimedUntil !== expectedClaimedUntil) {
+        console.debug(
+          '[offline queue] skip releasing claim for',
+          id,
+          '— claim stamp mismatch (record changed since this caller claimed it)',
+        );
+        return;
+      }
       store.put(withoutClaim(existing));
     };
     getRequest.onerror = () => reject(getRequest.error ?? new Error('Failed to read item to release'));
@@ -637,16 +652,33 @@ const BODY_REFUSAL_STATUSES = new Set([400, 413, 415, 422]);
  * bypass exponential backoff entirely; that backoff exists to protect an
  * unattended auto-flush from hammering a stuck item, not to make a runner
  * who explicitly asked to retry wait up to 30 minutes.
+ *
+ * Does NOT touch an item under a LIVE claim (`claimedUntil` in the future —
+ * see {@link claimQueued}): some replayer (the worker's Background Sync, or
+ * a live `submitOrQueue` send) is sending this EXACT record right now, and
+ * forcing a reset-and-resend here would fire a concurrent second send of
+ * the same body — a duplicate photo for `/api/mobile/photos`, which has no
+ * server-side dedupe. An EXPIRED claim (the replayer that took it died, or
+ * never wrote back) is still stripped and the item still reset — that is
+ * the stale-claim case this function's "should never block an explicit
+ * retry" behaviour is for.
  */
-export async function retryQueued(id: string): Promise<void> {
+export type RetryQueuedResult = 'reset' | 'in-flight' | 'missing';
+
+export async function retryQueued(id: string): Promise<RetryQueuedResult> {
   const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
+  return new Promise<RetryQueuedResult>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
     const store = tx.objectStore(STORE);
     const getRequest = store.get(id);
+    let result: RetryQueuedResult = 'missing';
     getRequest.onsuccess = () => {
       const existing = getRequest.result as QueuedItem | undefined;
-      if (!existing) return; // Nothing to reset — tx.oncomplete resolves below.
+      if (!existing) return; // Nothing to reset — resolves 'missing' below.
+      if (existing.claimedUntil != null && existing.claimedUntil > Date.now()) {
+        result = 'in-flight';
+        return; // Live claim — leave the item untouched, see the doc above.
+      }
       const rest: QueuedItem = { ...existing };
       delete rest.failed;
       const bodyRefusal = existing.lastStatus != null && BODY_REFUSAL_STATUSES.has(existing.lastStatus);
@@ -661,14 +693,15 @@ export async function retryQueued(id: string): Promise<void> {
       delete rest.lastStatus;
       delete rest.lastError;
       delete rest.lastAttemptAt;
-      // A stale claim should never block an explicit user-initiated retry.
+      // An EXPIRED claim never blocks an explicit user-initiated retry.
       delete rest.claimedUntil;
       store.put(rest);
+      result = 'reset';
     };
     getRequest.onerror = () => reject(getRequest.error ?? new Error('Failed to read item to retry'));
     tx.oncomplete = () => {
       backoff.delete(id);
-      resolve();
+      resolve(result);
     };
     tx.onerror = () => reject(tx.error ?? new Error('Retry transaction failed'));
     tx.onabort = () => reject(tx.error ?? new Error('Retry transaction aborted'));
@@ -716,7 +749,10 @@ export async function retryAuthRejected(): Promise<number> {
   for (let i = 0; i < results.length; i++) {
     const outcome = results[i];
     if (outcome.status === 'fulfilled') {
-      resetCount += 1;
+      // Only an actual reset counts — 'in-flight' (a live claim, some
+      // other replayer sending this exact item right now) and 'missing'
+      // deliberately left the item untouched.
+      if (outcome.value === 'reset') resetCount += 1;
     } else {
       console.error('[offline queue] failed to reset item', authRejected[i].id, outcome.reason);
     }
@@ -734,6 +770,13 @@ export async function retryAuthRejected(): Promise<number> {
  * in-flight replay of the just-discarded item might still hold a claim on.
  * Clearing here mints a genuinely new id for the resubmission instead, so
  * the two records can never collide by id.
+ *
+ * Note: the scope-read and the delete are two SEPARATE transactions (not
+ * one atomic read-modify-write), so there is a sub-millisecond window
+ * between them. Accepted: this is a manual, human-initiated action (a
+ * button tap), not a background race between automated replayers — the
+ * gap is orders of magnitude shorter than anything a human interaction can
+ * land inside.
  */
 export async function discardQueued(id: string): Promise<void> {
   try {
@@ -881,7 +924,7 @@ export async function flushQueue(
     if (!claimed) continue; // held by another replayer, or removed meanwhile.
     if (claimed.failed) {
       // Set aside by whoever held the claim just now — release and move on.
-      await releaseClaim(claimed.id).catch(() => undefined);
+      await releaseClaim(claimed.id, claimed.claimedUntil).catch(() => undefined);
       continue;
     }
 

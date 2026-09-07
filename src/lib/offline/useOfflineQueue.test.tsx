@@ -142,6 +142,56 @@ describe('useOfflineQueue — flush coordination', () => {
     unmount();
   });
 
+  it('retryItem does not fire a request, and skips flushing the rest of the queue, for an item under a LIVE claim', async () => {
+    // Regression: forcing a retry while another replayer (the worker, or a
+    // live submitOrQueue send) is CURRENTLY sending this exact item would
+    // fire a concurrent second send of the same body — a duplicate photo
+    // for /api/mobile/photos, which has no server-side dedupe. It also
+    // should not force a flush pass for the REST of the queue as a side
+    // effect of a dead retry click on this one item.
+    await enqueue({ ...item('a'), failed: true, retries: 3, lastStatus: 500, claimedUntil: Date.now() + 60_000 });
+    await enqueue({ ...item('b'), failed: true, retries: 3, lastStatus: 500 }); // genuinely retryable, not claimed.
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+
+    const { result, unmount } = renderHook(() => useOfflineQueue());
+    await waitFor(() => expect(result.current.items).toHaveLength(2));
+
+    let outcome!: unknown;
+    await act(async () => {
+      outcome = await result.current.retryItem('a');
+    });
+
+    expect(outcome).toEqual({ inFlight: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+    const items = await listQueued();
+    const byId = Object.fromEntries(items.map((i) => [i.id, i]));
+    expect(byId.a.failed).toBe(true);
+    expect(byId.a.claimedUntil).toBeDefined();
+    expect(byId.b.failed).toBe(true); // untouched — the flush never ran.
+
+    unmount();
+  });
+
+  it('retryItem resets and sends once the claim has expired', async () => {
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    await enqueue({ ...item('a'), failed: true, retries: 3, lastStatus: 500, claimedUntil: 1_000_000 - 1 });
+    nowSpy.mockRestore();
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ success: true }), { status: 200 }));
+
+    const { result, unmount } = renderHook(() => useOfflineQueue());
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+
+    await act(async () => {
+      await result.current.retryItem('a');
+    });
+
+    expect(fetchMock).toHaveBeenCalled();
+    expect(await listQueued()).toEqual([]);
+
+    unmount();
+  });
+
   it('requestImmediateFlush triggers a pass even right after a flush just completed', async () => {
     await enqueue(item('a'));
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));

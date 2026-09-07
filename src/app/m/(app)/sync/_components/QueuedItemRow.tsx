@@ -68,6 +68,16 @@ function stillFailing(result: unknown): boolean {
   );
 }
 
+/** True for `retryItem`'s `{ inFlight: true }` result — the claim went live between render and click; see `useOfflineQueue.ts`'s `retryItemShared`. */
+function isInFlightResult(result: unknown): boolean {
+  return (
+    typeof result === 'object' &&
+    result !== null &&
+    'inFlight' in result &&
+    (result as { inFlight: unknown }).inFlight === true
+  );
+}
+
 /** Confirmation copy for the destructive action, keyed by kind — a photo is the only copy of the capture. */
 function confirmMessage(kind: string, label: string, target: string): string {
   if (kind === 'mobile-photo') {
@@ -87,6 +97,55 @@ function isDeadEndConflict(item: QueuedItem): boolean {
   return Boolean(item.failed) && item.lastStatus === 409 && Boolean(item.conflictOn409);
 }
 
+/**
+ * True while some OTHER replayer (the worker's Background Sync, or a live
+ * `submitOrQueue` send) is sending this EXACT record right now — see
+ * `queue.ts`'s `claimQueued`. Retrying here would fire a concurrent second
+ * send of the same body — a duplicate photo for `/api/mobile/photos`,
+ * which has no server-side dedupe — so Retry is disabled while this holds.
+ */
+function isLiveClaim(item: QueuedItem): boolean {
+  return item.claimedUntil != null && item.claimedUntil > Date.now();
+}
+
+/**
+ * Runs one row action (retry/discard): sets `busy`, clears any prior error,
+ * reports a failure with a generic message, always clears `busy` after.
+ * Pulled out of the component so its try/catch/finally doesn't add to the
+ * component function's own control-flow complexity.
+ */
+async function runAction(
+  fn: () => Promise<unknown>,
+  itemId: string,
+  setBusy: (busy: boolean) => void,
+  setError: (message: string | null) => void,
+  onResult?: (result: unknown) => void,
+): Promise<void> {
+  setBusy(true);
+  setError(null);
+  try {
+    const result = await fn();
+    onResult?.(result);
+  } catch (err) {
+    console.error('[sync] action failed', itemId, err);
+    setError('Could not complete — try again.');
+  } finally {
+    setBusy(false);
+  }
+}
+
+/** Maps a `retryItem` outcome to the error banner text, or `null` when nothing needs to be shown. */
+function retryResultMessage(result: unknown): string | null {
+  if (isInFlightResult(result)) return 'Already sending…';
+  if (stillFailing(result)) return 'Still failing';
+  return null;
+}
+
+/** `"Retry Voucher draft — voucher 7"` — shared shape for both action buttons' `aria-label`. */
+function actionAriaLabel(prefix: string, label: string, target: string): string {
+  return `${prefix} ${label}${target ? ` — ${target}` : ''}`;
+}
+
 /** One queued write: what it is, where it goes, what happened last time, and two actions. */
 export default function QueuedItemRow({ item, online, onRetry, onDiscard }: Props) {
   const [busy, setBusy] = useState(false);
@@ -96,18 +155,17 @@ export default function QueuedItemRow({ item, online, onRetry, onDiscard }: Prop
   const isPhoto = item.kind === 'mobile-photo';
   const discardLabel = isPhoto ? 'Delete' : 'Discard';
   const deadEndConflict = isDeadEndConflict(item);
+  const liveClaim = isLiveClaim(item);
 
-  const run = async (fn: () => Promise<unknown>, onResult?: (result: unknown) => void) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await fn();
-      onResult?.(result);
-    } catch (err) {
-      console.error('[sync] action failed', item.id, err);
-      setError('Could not complete — try again.');
-    } finally {
-      setBusy(false);
+  const handleRetryClick = () =>
+    void runAction(() => onRetry(item.id), item.id, setBusy, setError, (result) => {
+      const message = retryResultMessage(result);
+      if (message) setError(message);
+    });
+
+  const handleDiscardClick = () => {
+    if (window.confirm(confirmMessage(item.kind, label, target))) {
+      void runAction(() => onDiscard(item.id), item.id, setBusy, setError);
     }
   };
 
@@ -144,19 +202,12 @@ export default function QueuedItemRow({ item, online, onRetry, onDiscard }: Prop
           <Button
             size="sm"
             variant="command"
-            disabled={busy || !online}
+            disabled={busy || !online || liveClaim}
             loading={busy}
-            aria-label={`Retry ${label}${target ? ` — ${target}` : ''}`}
-            onClick={() =>
-              void run(
-                () => onRetry(item.id),
-                (result) => {
-                  if (stillFailing(result)) setError('Still failing');
-                },
-              )
-            }
+            aria-label={actionAriaLabel(liveClaim ? 'Sending' : 'Retry', label, target)}
+            onClick={handleRetryClick}
           >
-            Retry now
+            {liveClaim ? 'Sending…' : 'Retry now'}
           </Button>
         )}
         <Button
@@ -164,12 +215,8 @@ export default function QueuedItemRow({ item, online, onRetry, onDiscard }: Prop
           variant="ghost"
           disabled={busy}
           loading={busy}
-          aria-label={`${discardLabel} ${label}${target ? ` — ${target}` : ''}`}
-          onClick={() => {
-            if (window.confirm(confirmMessage(item.kind, label, target))) {
-              void run(() => onDiscard(item.id));
-            }
-          }}
+          aria-label={actionAriaLabel(discardLabel, label, target)}
+          onClick={handleDiscardClick}
         >
           {discardLabel}
         </Button>

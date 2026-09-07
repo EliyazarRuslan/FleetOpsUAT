@@ -200,9 +200,23 @@ async function clearShared(): Promise<void> {
  * any in-flight pass (see `flushShared`) so the retry is never silently
  * lost — it always runs its own pass rather than riding along on someone
  * else's unrelated one.
+ *
+ * If the item is under a LIVE claim — another replayer (the worker, or a
+ * live `submitOrQueue` send) is sending this EXACT record right now —
+ * `retryQueued` deliberately leaves it untouched (see its doc) rather than
+ * forcing a concurrent second send. This surfaces that as `{ inFlight:
+ * true }` and skips the flush pass entirely, rather than running a flush
+ * for the rest of the queue as a side effect of a dead retry click on one
+ * in-flight item.
  */
-async function retryItemShared(id: string): Promise<{ sent: number; failed: number }> {
-  await retryQueued(id);
+async function retryItemShared(
+  id: string,
+): Promise<{ sent: number; failed: number } | { inFlight: true }> {
+  const result = await retryQueued(id);
+  if (result === 'in-flight') {
+    await refreshShared();
+    return { inFlight: true };
+  }
   await refreshShared();
   return flushShared({ queueBehind: true });
 }
@@ -308,8 +322,13 @@ export interface OfflineQueueState {
   flush: () => Promise<{ sent: number; failed: number }>;
   /** Drops all queued items without sending. For the manual "Clear" control. */
   clear: () => Promise<void>;
-  /** Clears an item's set-aside state and flushes now; returns the flush pass's counts. */
-  retryItem: (id: string) => Promise<{ sent: number; failed: number }>;
+  /**
+   * Clears an item's set-aside state and flushes now; returns the flush
+   * pass's counts, or `{ inFlight: true }` when the item is under a LIVE
+   * claim (another replayer is sending it right now) — see
+   * `retryItemShared`'s doc.
+   */
+  retryItem: (id: string) => Promise<{ sent: number; failed: number } | { inFlight: true }>;
   /** Drops an item without sending. */
   discardItem: (id: string) => Promise<void>;
   /** Clears set-aside state on every item, then flushes — what a runner means by "retry everything". */
@@ -333,7 +352,7 @@ export function useOfflineQueue(): OfflineQueueState {
   );
   const clear = useCallback((): Promise<void> => clearShared(), []);
   const retryItem = useCallback(
-    (id: string): Promise<{ sent: number; failed: number }> => retryItemShared(id),
+    (id: string): Promise<{ sent: number; failed: number } | { inFlight: true }> => retryItemShared(id),
     [],
   );
   const discardItem = useCallback((id: string): Promise<void> => discardItemShared(id), []);

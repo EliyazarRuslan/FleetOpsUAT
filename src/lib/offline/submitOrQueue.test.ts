@@ -10,6 +10,7 @@ vi.mock('./queue', () => ({
   clearInFlight: vi.fn(),
   claimQueued: vi.fn().mockResolvedValue(null),
   releaseClaim: vi.fn().mockResolvedValue(undefined),
+  CLAIM_GRACE_MS: 10_000,
 }));
 
 import { enqueue, removeQueued, markInFlight, clearInFlight, claimQueued, releaseClaim } from './queue';
@@ -87,7 +88,7 @@ describe('submitOrQueue', () => {
     expect(outcome).toEqual({ status: 'sent', data: { id: 'srv-1' } });
     expect(enqueueMock).not.toHaveBeenCalled();
     expect(removeQueuedMock).toHaveBeenCalledOnce();
-    expect(removeQueuedMock).toHaveBeenCalledWith('client-123');
+    expect(removeQueuedMock).toHaveBeenCalledWith('client-123', undefined);
   });
 
   it('still resolves as sent and logs when the stale-twin cleanup itself fails', async () => {
@@ -177,8 +178,8 @@ describe('submitOrQueue', () => {
       new Response(JSON.stringify({ success: true, data: { id: 'srv-1' } }), { status: 201 }),
     );
     await submitOrQueue(input);
-    expect(claimQueuedMock).toHaveBeenCalledWith('client-123');
-    expect(releaseClaimMock).toHaveBeenCalledWith('client-123');
+    expect(claimQueuedMock).toHaveBeenCalledWith('client-123', 45_000 + 10_000);
+    expect(releaseClaimMock).toHaveBeenCalledWith('client-123', undefined);
     expect(claimQueuedMock.mock.invocationCallOrder[0]).toBeLessThan(
       releaseClaimMock.mock.invocationCallOrder[0],
     );
@@ -189,7 +190,7 @@ describe('submitOrQueue', () => {
       new Response(JSON.stringify({ success: false, error: 'Already submitted' }), { status: 409 }),
     );
     await expect(submitOrQueue(input)).rejects.toMatchObject({ status: 409 });
-    expect(releaseClaimMock).toHaveBeenCalledWith('client-123');
+    expect(releaseClaimMock).toHaveBeenCalledWith('client-123', undefined);
   });
 
   it('does not claim anything when queueing straight away while offline', async () => {
@@ -236,5 +237,49 @@ describe('submitOrQueue', () => {
     await submitOrQueue(input);
     const [enqueuedItem] = enqueueMock.mock.calls[0];
     expect(enqueuedItem).not.toHaveProperty('conflictOn409');
+  });
+
+  it('claims with a TTL of the DEFAULT write timeout + CLAIM_GRACE_MS when no timeoutMs is given', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: { id: 'srv-1' } }), { status: 201 }),
+    );
+    await submitOrQueue(input);
+    expect(claimQueuedMock).toHaveBeenCalledWith('client-123', 45_000 + 10_000);
+  });
+
+  it('claims with a TTL derived from the ACTUAL timeoutMs used, not the default', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: { id: 'srv-1' } }), { status: 201 }),
+    );
+    await submitOrQueue({ ...input, timeoutMs: 5_000 });
+    expect(claimQueuedMock).toHaveBeenCalledWith('client-123', 5_000 + 10_000);
+  });
+
+  it('threads the claimed stamp into removeQueued on success', async () => {
+    claimQueuedMock.mockResolvedValueOnce({ ...input, method: 'POST', createdAt: Date.now(), claimedUntil: 999_999 });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: { id: 'srv-1' } }), { status: 201 }),
+    );
+    await submitOrQueue(input);
+    expect(removeQueuedMock).toHaveBeenCalledWith('client-123', 999_999);
+  });
+
+  it('threads the claimed stamp into releaseClaim in finally', async () => {
+    claimQueuedMock.mockResolvedValueOnce({ ...input, method: 'POST', createdAt: Date.now(), claimedUntil: 888_888 });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: { id: 'srv-1' } }), { status: 201 }),
+    );
+    await submitOrQueue(input);
+    expect(releaseClaimMock).toHaveBeenCalledWith('client-123', 888_888);
+  });
+
+  it('calls removeQueued/releaseClaim with NO stamp when claimQueued could not claim anything', async () => {
+    claimQueuedMock.mockResolvedValueOnce(null);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: { id: 'srv-1' } }), { status: 201 }),
+    );
+    await submitOrQueue(input);
+    expect(removeQueuedMock).toHaveBeenCalledWith('client-123', undefined);
+    expect(releaseClaimMock).toHaveBeenCalledWith('client-123', undefined);
   });
 });
