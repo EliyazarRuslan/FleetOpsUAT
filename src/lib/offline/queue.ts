@@ -60,6 +60,14 @@ export interface QueuedItem {
    * the UI can surface them) but are skipped by {@link flushQueue}.
    */
   failed?: boolean;
+  /** Total replay attempts so far (any outcome). */
+  attempts?: number;
+  /** HTTP status of the last attempt, or 0 for a network error / timeout. */
+  lastStatus?: number;
+  /** Short server error text or 'network' — for the sync screen. */
+  lastError?: string;
+  /** Epoch millis of the last attempt. */
+  lastAttemptAt?: number;
 }
 
 /** Max replay attempts for a permanent client-error response before an item is set aside as `failed`. */
@@ -231,6 +239,31 @@ export async function queueCount(): Promise<number> {
   }
 }
 
+/** Clears the set-aside state so the next flush pass replays the item. No-op when absent. */
+export async function retryQueued(id: string): Promise<void> {
+  const db = await openDb();
+  const existing = await promisifyRequest<QueuedItem | undefined>(
+    db.transaction(STORE, 'readonly').objectStore(STORE).get(id),
+  );
+  if (!existing) return;
+  const rest: QueuedItem = { ...existing };
+  delete rest.failed;
+  delete rest.retries;
+  await enqueue(rest);
+}
+
+/** Drops one item without sending it (the runner chose to discard). */
+export const discardQueued = removeQueued;
+
+/** Number of items set aside after exhausting their retries. */
+export async function failedCount(): Promise<number> {
+  try {
+    return (await listQueued()).filter((i) => i.failed).length;
+  } catch {
+    return 0;
+  }
+}
+
 /** Builds the `fetch` init for a queued item, branching on the body shape. */
 function buildRequestInit(item: QueuedItem, token: string | null): RequestInit {
   const headers: Record<string, string> = { ...(item.headers ?? {}) };
@@ -278,6 +311,17 @@ function buildRequestInit(item: QueuedItem, token: string | null): RequestInit {
   return { method: item.method, headers, body, signal };
 }
 
+/** Copy of `item` with the outcome of one replay attempt recorded (for the sync screen). */
+function withAttempt(item: QueuedItem, status: number, error: string): QueuedItem {
+  return {
+    ...item,
+    attempts: (item.attempts ?? 0) + 1,
+    lastStatus: status,
+    lastError: error.slice(0, 200),
+    lastAttemptAt: Date.now(),
+  };
+}
+
 /**
  * Replays every queued item, oldest first.
  *
@@ -298,6 +342,11 @@ function buildRequestInit(item: QueuedItem, token: string | null): RequestInit {
  *    offline mid-flush, or a captive-portal link that never answers — so
  *    order is preserved and we do not hammer a dead connection;
  *  - skips items currently being sent live (see `markInFlight`).
+ *
+ * Every non-2xx/409 attempt (including the network-error/timeout case) also
+ * records bookkeeping — `attempts`, `lastStatus` (0 for a network error),
+ * `lastError`, `lastAttemptAt` — on the item so the sync screen can show why
+ * a write hasn't gone through yet.
  *
  * Items already flagged `failed` are skipped entirely.
  *
@@ -330,7 +379,11 @@ export async function flushQueue(
     try {
       response = await fetch(item.url, init);
     } catch {
-      // Network error: connection dropped. Stop flushing — keep remaining items.
+      // Network error: connection dropped. Record the attempt so the sync
+      // screen can show it, then stop flushing — keep remaining items.
+      await enqueue(withAttempt(item, 0, 'network')).catch((err: unknown) => {
+        console.error('[offline queue] failed to record attempt', item.id, err);
+      });
       break;
     }
 
@@ -348,24 +401,22 @@ export async function flushQueue(
       // Permanent client-side rejection: retry a bounded number of times,
       // then set aside so a stale token / invalid record isn't hammered forever.
       const retries = (item.retries ?? 0) + 1;
+      const detail = await response.text().catch(() => '');
+      const next = withAttempt(item, response.status, detail);
       if (retries >= MAX_RETRIES) {
-        let detail = '';
-        try {
-          detail = await response.text();
-        } catch {
-          detail = '';
-        }
         console.warn(
           `[offline queue] item ${item.id} (${item.kind}) rejected (${response.status}) after ${retries} attempts; setting aside.`,
           detail,
         );
-        await enqueue({ ...item, retries, failed: true });
+        await enqueue({ ...next, retries, failed: true });
       } else {
-        await enqueue({ ...item, retries });
+        await enqueue({ ...next, retries });
       }
       failed += 1;
     } else {
       // 5xx / 429 — transient server error, keep for the next pass uncounted.
+      const detail = await response.text().catch(() => '');
+      await enqueue(withAttempt(item, response.status, detail));
       failed += 1;
     }
   }

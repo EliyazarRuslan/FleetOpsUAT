@@ -1,7 +1,15 @@
 // src/lib/offline/queue.flush.test.ts
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearQueue, enqueue, flushQueue, listQueued } from './queue';
+import {
+  clearQueue,
+  discardQueued,
+  enqueue,
+  failedCount,
+  flushQueue,
+  listQueued,
+  retryQueued,
+} from './queue';
 
 const getToken = () => 'tok';
 
@@ -19,6 +27,14 @@ function makeItem(id: string, overrides: Partial<Parameters<typeof enqueue>[0]> 
 
 function jsonResponse(status: number, body: unknown = { success: status < 300, data: null }): Response {
   return new Response(JSON.stringify(body), { status });
+}
+
+function item(id: string, overrides: Partial<Parameters<typeof enqueue>[0]> = {}) {
+  return makeItem(id, overrides);
+}
+
+function okResponse(): Response {
+  return jsonResponse(200);
 }
 
 beforeEach(async () => {
@@ -72,6 +88,8 @@ describe('flushQueue', () => {
     [item] = await listQueued();
     expect(item.retries).toBe(3);
     expect(item.failed).toBe(true);
+    expect(item.lastStatus).toBe(401);
+    expect(item.attempts).toBe(3);
     expect(warnSpy).toHaveBeenCalled();
 
     const fetchMock = vi.mocked(globalThis.fetch);
@@ -131,5 +149,48 @@ describe('flushQueue', () => {
     } finally {
       Object.defineProperty(AbortSignal, 'timeout', { value: originalTimeout, configurable: true });
     }
+  });
+
+  it('records attempt bookkeeping on a transient 500', async () => {
+    await enqueue(item('a'));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('boom', { status: 500 }));
+    await flushQueue(() => 'tok');
+    const [a] = await listQueued();
+    expect(a.attempts).toBe(1);
+    expect(a.lastStatus).toBe(500);
+    expect(a.lastError).toBe('boom');
+    expect(a.lastAttemptAt).toBeGreaterThan(0);
+  });
+
+  it('records a network failure as status 0 / "network" on the item it stopped at', async () => {
+    await enqueue(item('a'));
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    await flushQueue(() => 'tok');
+    const [a] = await listQueued();
+    expect(a.lastStatus).toBe(0);
+    expect(a.lastError).toBe('network');
+  });
+
+  it('retryQueued clears the set-aside flag and retry count so the next pass sends it', async () => {
+    await enqueue({ ...item('a'), failed: true, retries: 3, lastStatus: 401 });
+    await retryQueued('a');
+    const [a] = await listQueued();
+    expect(a.failed).toBeUndefined();
+    expect(a.retries).toBeUndefined();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse());
+    await flushQueue(() => 'tok');
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('discardQueued removes the item', async () => {
+    await enqueue(item('a'));
+    await discardQueued('a');
+    expect(await listQueued()).toHaveLength(0);
+  });
+
+  it('failedCount counts only set-aside items', async () => {
+    await enqueue({ ...item('a'), failed: true });
+    await enqueue(item('b'));
+    expect(await failedCount()).toBe(1);
   });
 });
