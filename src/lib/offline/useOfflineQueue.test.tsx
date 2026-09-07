@@ -14,7 +14,7 @@
 import 'fake-indexeddb/auto';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearQueue, enqueue, type QueuedItem } from './queue';
+import { clearQueue, enqueue, listQueued, type QueuedItem } from './queue';
 import { requestImmediateFlush, useOfflineQueue } from './useOfflineQueue';
 
 function item(id: string): QueuedItem {
@@ -99,6 +99,45 @@ describe('useOfflineQueue — flush coordination', () => {
       await result.current.retryAll();
     });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+    unmount();
+  });
+
+  it('retryAll logs and still resets/flushes the other items when one retryQueued call fails', async () => {
+    await enqueue({ ...item('a'), failed: true, retries: 3, lastStatus: 401 });
+    await enqueue({ ...item('b'), failed: true, retries: 3, lastStatus: 500 });
+
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const originalPut = IDBObjectStore.prototype.put;
+    const putSpy = vi
+      .spyOn(IDBObjectStore.prototype, 'put')
+      .mockImplementation(function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+        if ((value as { id?: string }).id === 'a') {
+          throw new Error('boom');
+        }
+        return originalPut.call(this, value, key);
+      });
+    // Both items start `failed`, so the mount-time opportunistic flush skips
+    // them entirely — this mock only needs to cover the trailing flush that
+    // retryAll triggers for 'b' once it's reset.
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 200 }));
+
+    const { result, unmount } = renderHook(() => useOfflineQueue());
+
+    await act(async () => {
+      await result.current.retryAll();
+    });
+    putSpy.mockRestore();
+
+    // 'a's reset failed (its put threw, aborting that transaction) and it is
+    // logged — but that must not stop 'b' from being reset and sent by the
+    // trailing flush this same call triggers.
+    expect(errorSpy).toHaveBeenCalledWith('[offline queue] failed to reset item', 'a', expect.anything());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+
+    const remaining = await listQueued();
+    expect(remaining.map((i) => i.id)).toEqual(['a']);
+    expect(remaining[0].failed).toBe(true);
 
     unmount();
   });

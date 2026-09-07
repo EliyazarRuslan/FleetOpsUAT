@@ -434,8 +434,9 @@ export async function retryQueued(id: string): Promise<void> {
  * gets the same fresh start rather than waiting out its remaining attempts
  * against a token that's already known to be stale).
  *
- * @returns the count of items reset. Never throws — a listing failure is
- * logged and treated as "nothing to retry".
+ * @returns the count of items successfully reset. Never throws — a listing
+ * failure, or any individual item's `retryQueued` failure, is logged and
+ * does not stop the rest.
  */
 export async function retryAuthRejected(): Promise<number> {
   let items: QueuedItem[];
@@ -452,9 +453,21 @@ export async function retryAuthRejected(): Promise<number> {
   // Run in parallel: IndexedDB serialises readwrite transactions against the
   // same object store, and each `retryQueued` call is already a single
   // self-contained transaction, so concurrent calls here cannot interleave
-  // or corrupt each other's read-modify-write.
-  await Promise.all(authRejected.map((item) => retryQueued(item.id)));
-  return authRejected.length;
+  // or corrupt each other's read-modify-write. `allSettled` (not `all`) so
+  // one item's IndexedDB failure can't reject this whole call — this
+  // function must never throw — and the returned count only reflects items
+  // that were actually reset.
+  const results = await Promise.allSettled(authRejected.map((item) => retryQueued(item.id)));
+  let resetCount = 0;
+  for (let i = 0; i < results.length; i++) {
+    const outcome = results[i];
+    if (outcome.status === 'fulfilled') {
+      resetCount += 1;
+    } else {
+      console.error('[offline queue] failed to reset item', authRejected[i].id, outcome.reason);
+    }
+  }
+  return resetCount;
 }
 
 /** Drops one item without sending it (the runner chose to discard). */

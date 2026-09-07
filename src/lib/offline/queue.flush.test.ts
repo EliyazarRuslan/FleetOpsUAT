@@ -247,6 +247,37 @@ describe('flushQueue', () => {
     expect(a.lastStatus).toBe(500);
   });
 
+  it('retryAuthRejected resets the other items and logs when one retryQueued call fails', async () => {
+    await enqueue({ ...item('a'), retries: 1, lastStatus: 401 });
+    await enqueue({ ...item('b'), retries: 1, lastStatus: 403 });
+
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const originalPut = IDBObjectStore.prototype.put;
+    const putSpy = vi
+      .spyOn(IDBObjectStore.prototype, 'put')
+      .mockImplementation(function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+        if ((value as { id?: string }).id === 'a') {
+          throw new Error('boom');
+        }
+        return originalPut.call(this, value, key);
+      });
+
+    const count = await retryAuthRejected();
+    putSpy.mockRestore();
+
+    // Only 'b' was actually reset — 'a's put threw, aborting its transaction.
+    expect(count).toBe(1);
+
+    const items = await listQueued();
+    const byId = Object.fromEntries(items.map((i) => [i.id, i]));
+    expect(byId.a.lastStatus).toBe(401);
+    expect(byId.b.lastStatus).toBeUndefined();
+
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith('[offline queue] failed to reset item', 'a', expect.anything());
+    errorSpy.mockRestore();
+  });
+
   it('discardQueued removes the item', async () => {
     await enqueue(item('a'));
     await discardQueued('a');

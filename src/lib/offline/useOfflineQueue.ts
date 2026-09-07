@@ -220,20 +220,29 @@ async function discardItemShared(id: string): Promise<void> {
  * the "Retry all" button's actual escape hatch. Re-reads the queue first —
  * the shared `snapshot` can be up to 5 s stale — so this acts on every item
  * that is ACTUALLY set aside right now, not a stale list. Retries in
- * parallel (`Promise.all`) — IndexedDB serialises readwrite transactions
- * against the same object store, and each `retryQueued` call is already a
- * single self-contained transaction, so there is no concurrent-write hazard
- * to avoid. Also resets every id's in-memory transient-failure
- * backoff before flushing — "retry everything" must mean everything,
- * including an item that isn't `failed` but is merely sitting inside a
- * transient backoff window; without this a "Retry all" tap could still
- * silently skip such an item. Chains behind any in-flight pass (see
- * `flushShared`).
+ * parallel (`Promise.allSettled`, not `Promise.all`) — IndexedDB serialises
+ * readwrite transactions against the same object store, and each
+ * `retryQueued` call is already a single self-contained transaction, so
+ * there is no concurrent-write hazard to avoid, but one item's IndexedDB
+ * failure must not throw out of this function and skip the trailing
+ * `resetBackoff`/`refreshShared`/`flushShared` for every other item — a
+ * failed reset is logged and the rest proceed regardless. Also resets every
+ * id's in-memory transient-failure backoff before flushing — "retry
+ * everything" must mean everything, including an item that isn't `failed`
+ * but is merely sitting inside a transient backoff window; without this a
+ * "Retry all" tap could still silently skip such an item. Chains behind any
+ * in-flight pass (see `flushShared`).
  */
 async function retryAllShared(): Promise<{ sent: number; failed: number }> {
   await refreshShared();
   const stale = snapshot.filter((i) => i.failed);
-  await Promise.all(stale.map((i) => retryQueued(i.id)));
+  const results = await Promise.allSettled(stale.map((i) => retryQueued(i.id)));
+  for (let i = 0; i < results.length; i++) {
+    const outcome = results[i];
+    if (outcome.status === 'rejected') {
+      console.error('[offline queue] failed to reset item', stale[i].id, outcome.reason);
+    }
+  }
   resetBackoff();
   await refreshShared();
   return flushShared({ queueBehind: true });
