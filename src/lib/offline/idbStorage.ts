@@ -73,8 +73,9 @@ export const idbStorage: AsyncKeyValueStorage = {
       const db = await openDb();
       const value = await promisifyRequest(db.transaction(STORE, 'readonly').objectStore(STORE).get(key));
       return typeof value === 'string' ? value : null;
-    } catch {
-      // No IndexedDB (SSR / private mode) → behave like an empty cache.
+    } catch (err) {
+      // No IndexedDB (SSR / private mode) or a broken DB → behave like an empty cache, but say so.
+      console.warn('[query cache] read failed, treating as empty', err);
       return null;
     }
   },

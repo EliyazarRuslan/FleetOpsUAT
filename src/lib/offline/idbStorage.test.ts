@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { idbStorage } from './idbStorage';
 
 describe('idbStorage', () => {
@@ -23,5 +23,29 @@ describe('idbStorage', () => {
     await idbStorage.removeItem('k3');
     expect(await idbStorage.getItem('k3')).toBeNull();
     await expect(idbStorage.removeItem('k3')).resolves.toBeUndefined();
+  });
+});
+
+describe('idbStorage without IndexedDB', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('degrades to an empty cache and does not throw', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.resetModules();
+    const { idbStorage: fresh } = await import('./idbStorage');
+
+    expect(await fresh.getItem('k')).toBeNull();
+    await expect(fresh.setItem('k', 'v')).resolves.toBeUndefined();
+    await expect(fresh.removeItem('k')).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledOnce();
+    expect(error).toHaveBeenCalledTimes(2);
+
+    warn.mockRestore();
+    error.mockRestore();
   });
 });
