@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
@@ -18,6 +18,7 @@ import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import type { SrtLeadDto } from '@/lib/mobile/types';
 import RosterSlotChips from '@/components/mobile/RosterSlotChips';
+import { prefetchRecoveryPoolJobDetails } from '@/lib/mobile/prefetchJobs';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
 
 type RecoveryTab = 'active' | 'completed';
@@ -57,7 +58,7 @@ export default function RecoveriesPage() {
   const { logout } = useMobileAuth();
   const [tab, setTab] = useState<RecoveryTab>('active');
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
-  const { pending } = useOfflineQueue();
+  const { pending, online } = useOfflineQueue();
 
   const activeQuery = useQuery<RecoveryListItem[], Error>(listQuery(false));
   const completedQuery = useQuery<RecoveryListItem[], Error>({
@@ -65,6 +66,20 @@ export default function RecoveriesPage() {
     enabled: tab === 'completed',
   });
   const current = tab === 'active' ? activeQuery : completedQuery;
+
+  // Warm the persisted cache with the detailing job behind each replicated
+  // pool item (`sourceJobId`) so the Recoveries Form opens offline. Online
+  // only; throttled to once per distinct pool snapshot — same
+  // id-signature-ref pattern as the Jobs list's prefetch.
+  const activeItems = activeQuery.data;
+  const prefetchedFor = useRef<string>('');
+  useEffect(() => {
+    if (!online || !activeItems) return;
+    const sig = activeItems.map((r) => r.sourceJobId ?? '').join(',');
+    if (sig === prefetchedFor.current) return;
+    prefetchedFor.current = sig;
+    void prefetchRecoveryPoolJobDetails(queryClient, activeItems);
+  }, [online, activeItems, queryClient]);
 
   // "Nombor 1 SRT" — today's roster Main (manual nomination as fallback)
   // may distribute pool jobs.

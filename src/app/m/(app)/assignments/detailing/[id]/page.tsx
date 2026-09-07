@@ -1,14 +1,16 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import Spinner from '@/components/ui/spinner';
-import type { PickedPhoto } from '@/lib/mobile/photoUpload';
-import { uploadDetailingPhotos } from './_lib/uploadDetailingPhotos';
+import { rejectedPhotoMessage, type PickedPhoto, type RejectedPhoto } from '@/lib/mobile/photoUpload';
+import { setFlash } from '@/lib/mobile/flash';
+import { uploadDetailingPhotos, uploadDetailingPhotosDetailed } from './_lib/uploadDetailingPhotos';
 import { hydrateDraft, splitJobTypes } from './_lib/draftHydration';
+import { loadDetailingCard } from './_lib/loadDetailingCard';
 import { EMPTY_FORM, nowSgClock } from './_lib/formDefaults';
 import {
   canAddJobTypeRow,
@@ -17,13 +19,15 @@ import {
   recoveryOtAutoStartDue,
 } from './_lib/detailingFormFlags';
 import { checklistWithoutUrl, pairsWithoutUrl, withoutUrl } from './_lib/removeSavedPhoto';
-import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
+import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
-import { enqueue } from '@/lib/offline/queue';
+import { submitOrQueue } from '@/lib/offline/submitOrQueue';
+import { clearStableClientId } from '@/lib/offline/clientId';
+import { useStableClientId } from '@/lib/offline/useStableClientId';
 import { todaySg } from '@/lib/sgTime';
 import { OVERTIME_PAIR_MESSAGE, overtimePairIncomplete } from '@/lib/overtime';
 import { useLocationStream } from '@/lib/mobile/useLocationStream';
-import type { AssignmentCard, DetailingCard, MobileWorkshopPair } from '@/lib/mobile/types';
+import type { MobileWorkshopPair } from '@/lib/mobile/types';
 import { JOB_TYPE_OPTIONS } from './_components/constants';
 import { deriveTripAllowance } from './_components/tripAllowance';
 import type { FormState, VehicleExpenseRow } from './_components/types';
@@ -58,7 +62,8 @@ export default function DetailingFormPage() {
   // tab) and its /m/recoveries/job/[id] alias (Recovery tab). Leaving the
   // page must return to the tab it was opened from.
   const homePath = pathname.startsWith('/m/recoveries') ? '/m/recoveries' : '/m/assignments';
-  const { user: mobileUser } = useMobileAuth();
+  const { user: mobileUser, logout } = useMobileAuth();
+  const queryClient = useQueryClient();
 
   // Week-lead ("No. 1 SRT") check — the lead opening a recovery-lane job is
   // reading it, not working it, so the auto-start below is suppressed.
@@ -81,8 +86,12 @@ export default function DetailingFormPage() {
       new URLSearchParams(window.location.search).get('review') === '1',
   );
 
-  // Stable client report id for idempotent retry — generated once on mount.
-  const [clientReportId] = useState<string>(() => genId());
+  // Stable client report id for idempotent retry — persisted per assignment
+  // so a remount (e.g. Android killing the tab after a queued offline
+  // submit) reuses the same id instead of minting a new one, which would let
+  // a second submit enqueue a second item. Cleared once the report is
+  // actually SENT — see handleSubmit's success path.
+  const clientReportId = useStableClientId(`detailing:${assignmentId}`);
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
@@ -218,33 +227,10 @@ export default function DetailingFormPage() {
     setPrefillLoading(true);
     setPrefillError('');
     try {
-      const assignments = await mobileApi.get<AssignmentCard[]>('/api/mobile/assignments');
-      let card = assignments.find(
-        (a): a is DetailingCard => a.type === 'DETAILING' && a.id === assignmentId,
-      );
-      if (!card) {
-        // Not in the active queue — the job may already be completed.
-        try {
-          const completed = await mobileApi.get<AssignmentCard[]>(
-            '/api/mobile/assignments?completed=1',
-          );
-          card = completed.find(
-            (a): a is DetailingCard => a.type === 'DETAILING' && a.id === assignmentId,
-          );
-        } catch {
-          // Completed lookup is best-effort — fall through to not-found handling.
-        }
-      }
-      if (!card) {
-        // Recovery-lane pool job: any SRT may open the form on any open
-        // recovery, but only dispatched cards ride the assignments feed —
-        // load the job directly instead of showing a blank form.
-        try {
-          card = await mobileApi.get<DetailingCard>(`/api/mobile/recoveries/job/${assignmentId}`);
-        } catch {
-          // Not a recovery-lane job either — fall through to not-found.
-        }
-      }
+      // Route the lookup through the persisted React Query cache (active
+      // list → completed list → recovery-lane job) so the form still opens
+      // offline once those queries have been fetched once while online.
+      const { card } = await loadDetailingCard(queryClient, assignmentId);
       if (!card) {
         setPrefillError('Assignment not found in queue. You can still fill the form manually.');
         setPrefillLoading(false);
@@ -313,6 +299,14 @@ export default function DetailingFormPage() {
       setVisitReturned(card.visitReturned ?? null);
       setVisitDelivered(card.visitDelivered ?? null);
     } catch (err) {
+      // A 401 means the session is gone, not merely offline — loadDetailingCard
+      // rethrows it rather than masking it with a stale cached card. Bounce to
+      // login instead of showing an error the runner can't act on.
+      if (err instanceof MobileApiError && err.status === 401) {
+        logout();
+        router.replace('/m/login');
+        return;
+      }
       setPrefillError(
         err instanceof MobileApiError
           ? err.message
@@ -321,8 +315,8 @@ export default function DetailingFormPage() {
     } finally {
       setPrefillLoading(false);
     }
-    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); only assignmentId is reactive (setState/mobileApi/module helpers are stable); intentionally narrow so prefill re-runs only on id change
-  }, [assignmentId]);
+    // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); assignmentId, queryClient, logout, router are the only reactive values (setState/mobileApi/module helpers are stable, queryClient identity is stable per provider); intentionally narrow so prefill re-runs only on id change
+  }, [assignmentId, queryClient, logout, router]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- async prefill sets state on completion; pre-existing pattern, flagged after react-hooks plugin bump
@@ -851,10 +845,16 @@ export default function DetailingFormPage() {
     try {
       const token = getMobileToken();
 
-      // Upload any pending photos so a mid-job save persists them too.
+      // Upload any pending photos so a mid-job save persists them too. A
+      // photo the server permanently refuses (413 too-large, etc.) is already
+      // durably parked under Sync by the upload helper — `rejectedPhotos` is
+      // only read here to surface a message; it is never re-held in state.
       let photoUrls: string[] = [];
+      let rejectedPhotos: RejectedPhoto[] = [];
       if (photos.length > 0 && token) {
-        photoUrls = await uploadDetailingPhotos(photos, token, form.vehicleNumber, assignmentId);
+        const result = await uploadDetailingPhotosDetailed(photos, token, form.vehicleNumber, assignmentId);
+        photoUrls = result.urls;
+        rejectedPhotos = result.rejected;
       }
       const checklistUploaded = token ? await uploadChecklistPhotos(token) : {};
       const hasChecklist = Object.keys(checklistUploaded).length > 0;
@@ -899,29 +899,18 @@ export default function DetailingFormPage() {
         ...(hasChecklist ? { checklistPhotos: checklistUploaded } : {}),
       };
 
-      const saveUrl = `/api/mobile/assignments/${assignmentId}/save`;
+      // Send now, or queue when offline / the link is dead. Either way every
+      // photo that DID upload is referenced by the (sent or queued) payload, so
+      // the local bookkeeping below is identical; only the confirmation differs.
+      const saveOutcome = await submitOrQueue({
+        id: `${clientReportId}:save`,
+        url: `/api/mobile/assignments/${assignmentId}/save`,
+        body: savePayload,
+        kind: 'detailing-save',
+      });
 
-      // Offline: queue the save (photos already queued by uploadDetailingPhotos)
-      // and surface a "Saved offline" confirmation instead of erroring.
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        await enqueue({
-          id: `${clientReportId}:save`,
-          url: saveUrl,
-          method: 'POST',
-          kind: 'detailing-save',
-          createdAt: Date.now(),
-          body: savePayload,
-        });
-        if (photos.length > 0) setPhotos([]);
-        setOfflineFlash(true);
-        setTimeout(() => setOfflineFlash(false), 4000);
-        return;
-      }
-
-      await mobileApi.post(saveUrl, savePayload);
-      // Clear uploaded photos so re-saving doesn't duplicate uploads; show
-      // them in the saved-attachments strip instead (and on the current
-      // visit's pair — the server attributed them there too).
+      // Move uploaded photos into the saved-attachments strip (and onto the
+      // current visit's pair — the server attributed them there too).
       if (photoUrls.length > 0) {
         setSavedPhotoUrls((prev) => Array.from(new Set([...prev, ...photoUrls])));
         setWorkshopPairs((prev) => {
@@ -931,9 +920,20 @@ export default function DetailingFormPage() {
             i === idx ? { ...p, photos: [...new Set([...p.photos, ...photoUrls])] } : p,
           );
         });
-        setPhotos([]);
       }
+      // Clear the picks: they are now uploaded (URLs above), sitting in the
+      // offline queue for replay, or — if the server permanently refused
+      // them — durably parked under Sync (never held here; a tab kill would
+      // lose it). Re-saving must not upload them again.
+      if (photos.length > 0) setPhotos([]);
+      if (rejectedPhotos.length > 0) setSubmitError(rejectedPhotoMessage(rejectedPhotos));
       commitChecklistUploads(checklistUploaded);
+
+      if (saveOutcome.status === 'queued') {
+        setOfflineFlash(true);
+        setTimeout(() => setOfflineFlash(false), 4000);
+        return;
+      }
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 2500);
     } catch (err) {
@@ -986,10 +986,16 @@ export default function DetailingFormPage() {
     try {
       const token = getMobileToken();
 
-      // Upload photos before posting the report.
+      // Upload photos before posting the report. A photo the server
+      // permanently refuses (413 too-large, etc.) is durably parked under
+      // Sync by the upload helper — `rejectedPhotos` here is only read for a
+      // diagnostic log, never re-held in this form's state.
       let photoUrls: string[] = [];
+      let rejectedPhotos: RejectedPhoto[] = [];
       if (photos.length > 0 && token) {
-        photoUrls = await uploadDetailingPhotos(photos, token, form.vehicleNumber, assignmentId);
+        const result = await uploadDetailingPhotosDetailed(photos, token, form.vehicleNumber, assignmentId);
+        photoUrls = result.urls;
+        rejectedPhotos = result.rejected;
       }
       const checklistUploaded = token ? await uploadChecklistPhotos(token) : {};
       const hasChecklist = Object.keys(checklistUploaded).length > 0;
@@ -1070,27 +1076,48 @@ export default function DetailingFormPage() {
         vehicleExpenses: vehicleExpenses.length > 0 ? vehicleExpenses : undefined,
       };
 
-      // Offline: queue the report (clientReportId dedupes server-side; photos
-      // already queued by uploadDetailingPhotos) and navigate away as if the
-      // submit succeeded — it will sync on reconnect.
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        await enqueue({
-          id: clientReportId,
-          url: '/api/mobile/detailing-reports',
-          method: 'POST',
-          kind: 'detailing-report',
-          createdAt: Date.now(),
-          body: reportPayload,
-        });
-        router.replace(homePath);
-        return;
+      if (rejectedPhotos.length > 0) {
+        console.warn(
+          `[detailing report] ${rejectedPhotos.length} photo(s) refused — parked under Sync (needs attention)`,
+        );
+        setFlash(rejectedPhotoMessage(rejectedPhotos), 'warning');
       }
 
-      const res = await mobileApi.post<{
+      // Send now, or queue when offline / the link is dead (clientReportId
+      // dedupes server-side; photos were already uploaded, queued, or — if
+      // permanently refused — durably parked under Sync). A queued submit
+      // navigates away as if it succeeded — it syncs on reconnect.
+      const outcome = await submitOrQueue<{
         id: string;
         jobCompleted?: boolean;
         scopeCompleted?: boolean;
-      }>('/api/mobile/detailing-reports', reportPayload);
+      }>({
+        id: clientReportId,
+        url: '/api/mobile/detailing-reports',
+        body: reportPayload,
+        kind: 'detailing-report',
+        // If this queues, clear the client id once the queue actually drains
+        // it (flushQueue) rather than only on a live send — otherwise a
+        // background drain would leave the id stuck, and a fresh mount later
+        // would dedupe a genuinely new report onto the now-drained one.
+        scope: `detailing:${assignmentId}`,
+      });
+
+      if (outcome.status === 'queued') {
+        router.replace(homePath);
+        return;
+      }
+      if (outcome.status === 'conflict') {
+        // Unreachable in practice — this submit never sets `conflictOn409`
+        // — but `SubmitOutcome` carries the variant regardless, so this
+        // narrows the type before `.data` below and gives a clear failure
+        // if that assumption is ever wrong.
+        throw new MobileApiError('Detailing report submission conflict — please retry', 409);
+      }
+      const res = outcome.data;
+      // Report was actually SENT (not queued) — safe to let the next visit to
+      // this assignment mint a fresh client id.
+      clearStableClientId(`detailing:${assignmentId}`);
 
       // Multi-CCR job: this submit completed only this CCR's scope; other CCRs
       // are still outstanding so the job stays open. Keep the CCR on the page

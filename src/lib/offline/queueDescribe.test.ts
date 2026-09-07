@@ -1,0 +1,215 @@
+// src/lib/offline/queueDescribe.test.ts
+import { describe, expect, it } from 'vitest';
+import type { QueuedItem } from './queue';
+import { describeQueuedItem, queuedAssignmentKeys, queuedItemState } from './queueDescribe';
+
+const base = { url: '/x', method: 'POST', createdAt: 1 } as const;
+
+describe('describeQueuedItem', () => {
+  it('labels a breakdown report by its job (real payload has no vehicleNumber)', () => {
+    // Real shape from useBreakdownReport.ts: { assignmentId, clientReportId,
+    // summary, severity, reportedAt, photoIds, notes } — the plate only lives
+    // JSON-stuffed inside `notes`, which we deliberately do not parse here.
+    const d = describeQueuedItem({
+      ...base,
+      id: 'r1',
+      kind: 'breakdown-report',
+      body: {
+        assignmentId: 'job-1',
+        clientReportId: 'r1',
+        summary: 'engine',
+        severity: 'HIGH',
+        reportedAt: '2026-01-01T00:00:00Z',
+        photoIds: [],
+        notes: JSON.stringify({ vehicleNumber: 'SKA1234A' }),
+      },
+    } as QueuedItem);
+    expect(d.label).toBe('Breakdown report');
+    expect(d.target).toBe('job job-1');
+  });
+
+  it('labels a detailing save from its url', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 's1',
+      kind: 'detailing-save',
+      url: '/api/mobile/assignments/J9/save',
+      body: { vehicleNumber: 'SKB1' },
+    } as QueuedItem);
+    expect(d.label).toBe('Detailing save');
+    expect(d.target).toBe('SKB1 · job J9');
+  });
+
+  it('decodes a percent-encoded job id from the url', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 's2',
+      kind: 'detailing-save',
+      url: '/api/mobile/assignments/JOB%2F9/save',
+      body: {},
+    } as QueuedItem);
+    expect(d.target).toBe('job JOB/9');
+  });
+
+  it('falls back to the raw fragment when the url segment is not valid percent-encoding', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 's3',
+      kind: 'detailing-save',
+      url: '/api/mobile/assignments/%zz/save',
+      body: {},
+    } as QueuedItem);
+    expect(d.target).toBe('job %zz');
+  });
+
+  it('labels a claim with category and amount, formatted as SGD', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 'c1',
+      kind: 'customer-claim',
+      body: { category: 'PARKING', amount: 12.5 },
+    } as QueuedItem);
+    expect(d.label).toBe('Customer claim');
+    expect(d.target).toBe('PARKING · $12.50');
+  });
+
+  it('formats a large claim amount with thousands separators', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 'c2',
+      kind: 'customer-claim',
+      body: { category: 'DAMAGE', amount: 1234.5 },
+    } as QueuedItem);
+    expect(d.target).toBe('DAMAGE · $1,234.50');
+  });
+
+  it('labels a photo by file name, plate, and its capture time', () => {
+    const createdAt = new Date('2026-01-01T14:02:00+08:00').getTime();
+    const d = describeQueuedItem({
+      ...base,
+      id: 'p1',
+      kind: 'mobile-photo',
+      createdAt,
+      body: { blob: new Blob(), fileName: 'p.jpg', fields: { vehicleNumber: 'SKA1' } },
+    } as QueuedItem);
+    expect(d.label).toBe('Photo');
+    expect(d.target).toBe('p.jpg · SKA1 · 14:02');
+  });
+
+  it('includes the job id when a photo carries one, still ending with its capture time', () => {
+    const createdAt = new Date('2026-01-01T14:02:00+08:00').getTime();
+    const d = describeQueuedItem({
+      ...base,
+      id: 'p1b',
+      kind: 'mobile-photo',
+      createdAt,
+      body: { blob: new Blob(), fileName: 'p.jpg', fields: { vehicleNumber: 'SKA1', jobId: 'J7' } },
+    } as QueuedItem);
+    expect(d.target).toBe('p.jpg · SKA1 · job J7 · 14:02');
+  });
+
+  it('distinguishes photos that share the same default filename and no other fields by their capture time (e.g. customer-claim photos)', () => {
+    const first = describeQueuedItem({
+      ...base,
+      id: 'p3',
+      kind: 'mobile-photo',
+      createdAt: new Date('2026-01-01T14:02:00+08:00').getTime(),
+      body: { blob: new Blob(), fileName: 'photo.jpg', fields: { clientClaimId: 'c1' } },
+    } as QueuedItem);
+    const second = describeQueuedItem({
+      ...base,
+      id: 'p4',
+      kind: 'mobile-photo',
+      createdAt: new Date('2026-01-01T14:05:00+08:00').getTime(),
+      body: { blob: new Blob(), fileName: 'photo.jpg', fields: { clientClaimId: 'c1' } },
+    } as QueuedItem);
+    expect(first.target).toBe('photo.jpg · 14:02');
+    expect(second.target).toBe('photo.jpg · 14:05');
+    expect(first.target).not.toBe(second.target);
+  });
+
+  it('labels a voucher draft by its id from the url', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 'v1',
+      kind: 'voucher-draft',
+      method: 'PATCH',
+      url: '/api/mobile/voucher-forms/7',
+      body: { formData: {} },
+    } as QueuedItem);
+    expect(d.label).toBe('Voucher draft');
+    expect(d.target).toBe('voucher 7');
+  });
+
+  it('labels an offline recovery job creation by plate and scope', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 'rc1',
+      kind: 'recovery-create',
+      url: '/api/mobile/recoveries',
+      body: { vehicleNumber: 'SKA1234A', scope: 'Tow to workshop' },
+    } as QueuedItem);
+    expect(d.label).toBe('New recovery job');
+    expect(d.target).toBe('SKA1234A · Tow to workshop');
+  });
+
+  it('falls back to the kind for unknown kinds', () => {
+    expect(
+      describeQueuedItem({ ...base, id: 'z', kind: 'something-new', body: {} } as QueuedItem),
+    ).toEqual({ label: 'something-new', target: '' });
+  });
+});
+
+describe('queuedItemState', () => {
+  it('is "failed" when set aside', () => {
+    expect(
+      queuedItemState({ ...base, id: 'a', kind: 'k', body: {}, failed: true } as QueuedItem),
+    ).toBe('failed');
+  });
+
+  it('is "retrying" after a rejected/transient attempt', () => {
+    expect(
+      queuedItemState({
+        ...base,
+        id: 'a',
+        kind: 'k',
+        body: {},
+        attempts: 2,
+        lastStatus: 500,
+      } as QueuedItem),
+    ).toBe('retrying');
+  });
+
+  it('is "waiting" — not "retrying" — after a network failure (lastStatus 0): going offline is not a rejection', () => {
+    expect(
+      queuedItemState({
+        ...base,
+        id: 'a',
+        kind: 'k',
+        body: {},
+        attempts: 1,
+        lastStatus: 0,
+      } as QueuedItem),
+    ).toBe('waiting');
+  });
+
+  it('is "waiting" with no attempts yet', () => {
+    expect(queuedItemState({ ...base, id: 'a', kind: 'k', body: {} } as QueuedItem)).toBe(
+      'waiting',
+    );
+  });
+});
+
+describe('queuedAssignmentKeys', () => {
+  it('collects assignment ids from breakdown bodies, save urls, detailing bodies and photo fields', () => {
+    const keys = queuedAssignmentKeys([
+      { ...base, id: '1', kind: 'breakdown-report', body: { assignmentId: 'A' } },
+      { ...base, id: '2', kind: 'detailing-save', url: '/api/mobile/assignments/B/save', body: {} },
+      { ...base, id: '3', kind: 'detailing-report', body: { dispatchId: 'C', detailingJobId: 'D' } },
+      { ...base, id: '4', kind: 'customer-claim', body: {} },
+      // Real shape from uploadDetailingPhotos.ts: the job id rides in body.fields.jobId.
+      { ...base, id: '5', kind: 'mobile-photo', body: { fields: { jobId: 'E' } } },
+    ] as QueuedItem[]);
+    expect([...keys].sort()).toEqual(['A', 'B', 'C', 'D', 'E']);
+  });
+});

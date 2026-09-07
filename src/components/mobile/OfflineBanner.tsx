@@ -3,116 +3,50 @@
 /**
  * Slim connectivity banner for the mobile shell (Module G).
  *
- * Shows an amber bar while offline or while items are queued, and flashes a
- * green "Synced" confirmation after a flush drains the queue. Sits fixed at
- * the top of the mobile layout so field staff always know whether their
- * submissions have landed.
+ * See `offline-banner/bannerState.ts` for the three-state (amber / attention
+ * / synced) explanation. Sits fixed at the top of the mobile layout so field
+ * staff always know whether their submissions have landed.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
-import { cn } from '@/lib/utils';
-
-/** How long the green "Synced" flash stays visible (ms). */
-const SYNCED_FLASH_MS = 2500;
-
-/** Shared shell for both the amber (offline/queued) and green (synced) bars. */
-const BANNER_CLS =
-  'fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-2 px-4 py-1.5 text-center text-xs font-medium';
-
-/** Inline action inside the banner — sized to stay tappable in the thin bar. */
-const BANNER_ACTION_CLS =
-  'inline-flex min-h-[44px] items-center rounded-full px-2.5 text-2xs font-semibold disabled:opacity-40';
+import { amberLabel, deriveBannerState } from './offline-banner/bannerState';
+import { useSyncedFlash } from './offline-banner/useSyncedFlash';
+import { useBannerActions } from './offline-banner/useBannerActions';
+import { AmberBar, AttentionBar, SyncedBar } from './offline-banner/bars';
 
 export default function OfflineBanner() {
-  const { online, pending, flush, clear } = useOfflineQueue();
-  const [showSynced, setShowSynced] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const prevPending = useRef(0);
+  const pathname = usePathname();
+  const { online, pending, failed, flush, clear } = useOfflineQueue();
+  const activePending = Math.max(0, pending - failed);
+  const showSynced = useSyncedFlash(activePending, online);
+  const { busy, onRetry, onClear } = useBannerActions(flush, clear);
 
-  const onRetry = async () => {
-    setBusy(true);
-    try { await flush(); } finally { setBusy(false); }
-  };
-  const onClear = async () => {
-    if (!window.confirm('Discard all queued submissions? This cannot be undone.')) return;
-    setBusy(true);
-    try { await clear(); } finally { setBusy(false); }
-  };
+  const state = deriveBannerState({
+    online,
+    pending,
+    failed,
+    showSynced,
+    onSyncPage: pathname?.startsWith('/m/sync') ?? false,
+  });
 
-  // Flash "Synced" when the queue transitions from non-empty to empty.
-  useEffect(() => {
-    if (prevPending.current > 0 && pending === 0 && online) {
-      setShowSynced(true);
-      const timer = window.setTimeout(() => setShowSynced(false), SYNCED_FLASH_MS);
-      prevPending.current = pending;
-      return () => window.clearTimeout(timer);
-    }
-    prevPending.current = pending;
-  }, [pending, online]);
-
-  const offlineOrQueued = !online || pending > 0;
-
-  if (!offlineOrQueued && !showSynced) {
-    return null;
-  }
-
-  if (offlineOrQueued) {
-    const label = !online
-      ? `Offline — ${pending} queued, will sync when back online`
-      : `Syncing ${pending} queued ${pending === 1 ? 'item' : 'items'}…`;
-
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className={BANNER_CLS}
-        style={{ background: 'var(--color-primary-100)', color: 'var(--color-warning)' }}
-      >
-        <span
-          aria-hidden
-          className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-          style={{ background: 'var(--color-warning)' }}
+  switch (state) {
+    case 'hidden':
+      return null;
+    case 'amber':
+      return (
+        <AmberBar
+          label={amberLabel({ online, pending, failed })}
+          pending={pending}
+          online={online}
+          busy={busy}
+          onRetry={onRetry}
+          onClear={onClear}
         />
-        <span>{label}</span>
-        {pending > 0 && (
-          <span className="ml-1 flex items-center gap-1">
-            <button
-              type="button"
-              onClick={onRetry}
-              disabled={busy || !online}
-              className={cn(BANNER_ACTION_CLS, 'border border-current')}
-            >
-              {busy ? '…' : 'Retry now'}
-            </button>
-            <button
-              type="button"
-              onClick={onClear}
-              disabled={busy}
-              className={cn(BANNER_ACTION_CLS, 'underline')}
-            >
-              Clear
-            </button>
-          </span>
-        )}
-      </div>
-    );
+      );
+    case 'attention':
+      return <AttentionBar failed={failed} busy={busy} onClear={onClear} />;
+    case 'synced':
+      return <SyncedBar />;
   }
-
-  // Post-flush success flash.
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={BANNER_CLS}
-      style={{ background: 'var(--status-success-bg)', color: 'var(--color-success)' }}
-    >
-      <span
-        aria-hidden
-        className="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
-        style={{ background: 'var(--color-success)' }}
-      />
-      Synced
-    </div>
-  );
 }

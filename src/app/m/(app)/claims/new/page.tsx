@@ -7,12 +7,20 @@ import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobilePhotoPicker from '@/components/mobile/MobilePhotoPicker';
 import SectionHeader from '@/components/mobile/SectionHeader';
-import { uploadOrQueuePhotos, type PickedPhoto } from '@/lib/mobile/photoUpload';
+import {
+  rejectedPhotoMessage,
+  uploadOrQueuePhotosDetailed,
+  type PickedPhoto,
+  type RejectedPhoto,
+} from '@/lib/mobile/photoUpload';
+import { setFlash } from '@/lib/mobile/flash';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/textarea';
-import { mobileApi, MobileApiError, getMobileToken, genId } from '@/lib/mobile/client';
-import { enqueue } from '@/lib/offline/queue';
+import { MobileApiError, getMobileToken } from '@/lib/mobile/client';
+import { submitOrQueue } from '@/lib/offline/submitOrQueue';
+import { clearStableClientId, CLAIM_CLIENT_ID_TTL_MS } from '@/lib/offline/clientId';
+import { useStableClientId } from '@/lib/offline/useStableClientId';
 import { cn } from '@/lib/utils';
 import type { CustomerClaimDto } from '@/lib/mobile/types';
 
@@ -35,17 +43,22 @@ const CATEGORY_OPTIONS: { value: ClaimCategory; label: string }[] = [
  * Category picker (ERP / Parking / Petrol / Damages), SGD amount, optional
  * description and photos. Mirrors the detailing report's offline-tolerant
  * submit: a stable `clientClaimId` is generated on mount for idempotency,
- * photos upload (or queue) via {@link uploadOrQueuePhotos} carrying that id,
- * then the claim is POSTed (or enqueued when offline) and we navigate back to
- * the My Claims list.
+ * photos upload (or queue) via {@link uploadOrQueuePhotosDetailed} carrying
+ * that id, then the claim goes through `submitOrQueue` (sent, or queued when
+ * offline / the link is dead) and we navigate back to the My Claims list.
  */
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in layout
 export default function NewClaimPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  // Stable client claim id for idempotent retry — generated once on mount.
-  const [clientClaimId] = useState<string>(() => genId());
+  // Stable client claim id for idempotent retry — persisted under the
+  // `claim:new` scope so a remount (e.g. Android killing the tab after a
+  // queued offline submit) reuses the same id instead of minting a new one,
+  // which would let a second submit enqueue a second item. Cleared on ANY
+  // outcome (sent or queued — the queued item already carries the id) so the
+  // next claim gets a fresh one.
+  const clientClaimId = useStableClientId('claim:new', CLAIM_CLIENT_ID_TTL_MS);
 
   const [category, setCategory] = useState<ClaimCategory | ''>('');
   const [amount, setAmount] = useState('');
@@ -90,9 +103,15 @@ export default function NewClaimPage() {
 
       // Upload photos before posting the claim — each carries the clientClaimId
       // so a queued (offline) upload can be reconciled with the claim later.
+      // A photo the server permanently refuses (413 too-large, etc.) is
+      // durably parked under Sync by the upload helper — `rejectedPhotos` is
+      // only read here for a diagnostic log, never re-held in this form.
       let photoUrls: string[] = [];
+      let rejectedPhotos: RejectedPhoto[] = [];
       if (photos.length > 0 && token) {
-        photoUrls = await uploadOrQueuePhotos(photos, token, { clientClaimId });
+        const result = await uploadOrQueuePhotosDetailed(photos, token, { clientClaimId });
+        photoUrls = result.urls;
+        rejectedPhotos = result.rejected;
       }
 
       const claimPayload = {
@@ -103,18 +122,32 @@ export default function NewClaimPage() {
         ...(photoUrls.length > 0 ? { photoUrls } : {}),
       };
 
-      // Offline: queue the claim (clientClaimId dedupes server-side; photos
-      // already queued by uploadOrQueuePhotos) and surface a "Saved offline"
-      // confirmation, then navigate back — it will sync on reconnect.
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        await enqueue({
-          id: clientClaimId,
-          url: '/api/mobile/customer-claims',
-          method: 'POST',
-          kind: 'customer-claim',
-          createdAt: Date.now(),
-          body: claimPayload,
-        });
+      // Send now, or queue when offline / the link is dead (clientClaimId
+      // dedupes server-side; photos already uploaded, queued, or — if
+      // permanently refused — durably parked under Sync by
+      // uploadOrQueuePhotosDetailed).
+      // Deliberately no `scope`: the claim id is cleared on every outcome
+      // right below, so a background drain must not clear whatever id the
+      // NEXT claim is using.
+      const outcome = await submitOrQueue<{ id: string; claimRef: string }>({
+        id: clientClaimId,
+        url: '/api/mobile/customer-claims',
+        body: claimPayload,
+        kind: 'customer-claim',
+      });
+
+      // Cleared on ANY outcome — a queued item already carries this id, and a
+      // sent one no longer needs it. Either way the next claim gets a fresh id.
+      clearStableClientId('claim:new');
+
+      if (rejectedPhotos.length > 0) {
+        console.warn(
+          `[customer claim] ${rejectedPhotos.length} photo(s) refused — parked under Sync (needs attention)`,
+        );
+        setFlash(rejectedPhotoMessage(rejectedPhotos), 'warning');
+      }
+
+      if (outcome.status === 'queued') {
         setOfflineFlash(true);
         setTimeout(() => {
           void queryClient.invalidateQueries({ queryKey: ['mobile-claims'] });
@@ -122,11 +155,6 @@ export default function NewClaimPage() {
         }, 1200);
         return;
       }
-
-      await mobileApi.post<{ id: string; claimRef: string }>(
-        '/api/mobile/customer-claims',
-        claimPayload,
-      );
 
       void queryClient.invalidateQueries({ queryKey: ['mobile-claims'] });
       router.replace('/m/claims');

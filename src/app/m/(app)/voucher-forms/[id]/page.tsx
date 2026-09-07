@@ -158,6 +158,7 @@ export default function VoucherFormEditorPage() {
         isDraft={draft.isDraft}
         saving={draft.saving}
         savedFlash={draft.savedFlash}
+        savedOffline={draft.savedOffline}
         onBack={() => router.push('/m/voucher-forms')}
       />
 
@@ -197,6 +198,8 @@ export default function VoucherFormEditorPage() {
         hasRequiredSlots={gate.hasRequiredSlots}
         generating={generating}
         saving={draft.saving}
+        savedOffline={draft.savedOffline}
+        locked={draft.locked}
         generateError={generateError}
         onViewPdf={() => viewPdf(form.id)}
         onGenerate={generate}

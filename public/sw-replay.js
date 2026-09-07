@@ -1,0 +1,482 @@
+/*
+ * FleetOps Background Sync replay (Module G — offline phase 2b).
+ *
+ * Loaded into the service worker's global scope via `importScripts('/sw-replay.js')`
+ * from `sw.js`. Split into its own file (rather than living inline in sw.js)
+ * so it can be loaded and unit-tested outside a real service worker — see
+ * `src/lib/offline/swReplay.test.ts`.
+ *
+ * Chrome Android fires a `sync` event (tag `fleetops-flush`) when connectivity
+ * returns, even after the tab is gone. The page's own `flushQueue`
+ * (`src/lib/offline/queue.ts`) is the primary replayer; this is the safety
+ * net. Both — plus a live `submitOrQueue` send — may run concurrently, which
+ * is why every queued item carries a persisted `claimedUntil` stamp (see
+ * `queue.ts`'s module doc): whichever replayer claims an item first is the
+ * only one allowed to send it until the claim expires. This matters even
+ * though every endpoint now dedupes on a stable client id
+ * (`/api/mobile/photos` on `clientPhotoId` since phase 2c): those guards
+ * catch a SEQUENTIAL repeat, but two simultaneous sends of the same photo
+ * can both pass them and create a duplicate row.
+ *
+ * A worker must NEVER create or migrate the page's IndexedDB schema — both
+ * `openDb` calls below abort their own `onupgradeneeded` and treat that as
+ * "not ready yet, skip this sync" so the page's own `openDb` (in
+ * `queue.ts`/`idbStorage.ts`) remains the only writer of schema. Versions
+ * (1, 1) must stay in lockstep with those two modules.
+ *
+ * A claim alone is not enough: `deleteItem`/`updateItem` also verify the
+ * record they are about to touch is STILL the one this worker claimed
+ * (same `claimedUntil` stamp) before writing — see `queue.ts`'s module doc
+ * ("A claim alone is not enough...") for the race this closes: a runner
+ * can discard a claimed item from `/m/sync` and resubmit the same form,
+ * which reuses the SAME stable client id and enqueues a fresh, unrelated
+ * record under that same id while this worker's fetch for the discarded
+ * item is still in flight.
+ *
+ * Each claim is held for `SYNC_TIMEOUT_MS + CLAIM_GRACE_MS` — margin so
+ * the write-back always has time to land before the claim could naturally
+ * expire and be re-taken by someone else. This does not close every race:
+ * if the fetch is aborted (worker killed, connection drops) at the exact
+ * moment the server actually applied the write, nobody learns it
+ * succeeded and the item is kept for a later replay — absorbed by the
+ * server's client-id dedupe (`/api/mobile/photos` on `clientPhotoId`).
+ * The only residual is an item queued without such an id, by an app
+ * version older than phase 2c. A worker
+ * killed mid-send otherwise just leaves the item claimed until the stamp
+ * expires (~40 s) — a bounded delay, not a bug.
+ *
+ * Bookkeeping mirrors `queue.ts`'s `flushQueue` exactly: 2xx/409 → remove
+ * (UNLESS the item's `conflictOn409` is set, in which case a 409 instead
+ * means an optimistic-concurrency conflict — set aside `failed` without
+ * appending its scope to the drained-scopes list below); a permanent 4xx
+ * (not 408/429) → bounded retries then `failed`; anything else → keep,
+ * recording the attempt; a network error stops the batch. Bounded to
+ * `MAX_ITEMS_PER_SYNC` items and re-registers the sync tag for the next
+ * batch when more remain — Background Sync fires once per browser event,
+ * not in a loop. The `sync` event handler below only REJECTS (letting
+ * Chrome fall back to its own retry schedule) when that re-registration
+ * call itself fails; an ordinary incomplete-but-re-registered pass, or a
+ * pass that simply finished, both resolve cleanly.
+ */
+
+const QUEUE_DB = 'fleetops-offline';
+const QUEUE_DB_VERSION = 1; // Must match src/lib/offline/queue.ts's DB_VERSION.
+const QUEUE_STORE = 'queue';
+const SESSION_DB = 'fleetops-query-cache';
+const SESSION_DB_VERSION = 1; // Must match src/lib/offline/idbStorage.ts's DB_VERSION.
+const SESSION_STORE = 'kv';
+const TOKEN_KEY = 'fleetops_mobile_token'; // src/lib/mobile/sessionMirror.ts's MIRRORED_TOKEN_KEY.
+const DRAINED_SCOPES_KEY = 'fleetops_drained_scopes'; // Swept by src/lib/mobile/auth.tsx on session restore.
+
+const SYNC_TAG = 'fleetops-flush'; // Must match src/lib/offline/backgroundSync.ts's BACKGROUND_SYNC_TAG.
+const MAX_RETRIES = 3; // Must match src/lib/offline/queue.ts's MAX_RETRIES.
+const MAX_ITEMS_PER_SYNC = 8;
+const SYNC_TIMEOUT_MS = 30000;
+const CLAIM_GRACE_MS = 10000; // Must match src/lib/offline/queue.ts's CLAIM_GRACE_MS.
+
+/** Opens `name` at `version` WITHOUT ever creating or upgrading it — aborts and rejects instead, meaning "not ready, skip this sync". */
+function openDb(name, version) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(name, version);
+    req.onupgradeneeded = () => {
+      req.transaction.abort();
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+    req.onblocked = () => reject(new Error('IndexedDB open blocked'));
+  });
+}
+
+function reqToPromise(req) {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function readToken(sessionDb) {
+  if (!sessionDb.objectStoreNames.contains(SESSION_STORE)) return null;
+  const value = await reqToPromise(sessionDb.transaction(SESSION_STORE, 'readonly').objectStore(SESSION_STORE).get(TOKEN_KEY));
+  return typeof value === 'string' ? value : null;
+}
+
+/** Conditional read-modify-write: appends `scope` to the JSON array at `fleetops_drained_scopes`, deduped. Never throws. */
+function appendDrainedScope(sessionDb, scope) {
+  return new Promise((resolve) => {
+    if (!sessionDb.objectStoreNames.contains(SESSION_STORE)) {
+      resolve();
+      return;
+    }
+    const tx = sessionDb.transaction(SESSION_STORE, 'readwrite');
+    const store = tx.objectStore(SESSION_STORE);
+    const getReq = store.get(DRAINED_SCOPES_KEY);
+    getReq.onsuccess = () => {
+      let list;
+      try {
+        const raw = getReq.result;
+        list = typeof raw === 'string' ? JSON.parse(raw) : [];
+      } catch {
+        list = [];
+      }
+      if (!Array.isArray(list)) list = [];
+      if (!list.includes(scope)) list.push(scope);
+      store.put(JSON.stringify(list), DRAINED_SCOPES_KEY);
+    };
+    getReq.onerror = () => {
+      console.error('[sw-replay] failed to read drained-scopes list', getReq.error);
+      resolve();
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => {
+      console.error('[sw-replay] failed to append drained scope', scope, tx.error);
+      resolve();
+    };
+    tx.onabort = () => resolve();
+  });
+}
+
+/** All queued items, oldest first — same ordering rule as `queue.ts`'s `listQueued`. */
+async function listItems(queueDb) {
+  if (!queueDb.objectStoreNames.contains(QUEUE_STORE)) return [];
+  const items = await reqToPromise(queueDb.transaction(QUEUE_STORE, 'readonly').objectStore(QUEUE_STORE).getAll());
+  return items.slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+}
+
+/**
+ * Claims `id` for `ttlMs`, mirroring `queue.ts`'s `claimQueued`: one
+ * transaction, reads the current record, and only writes a fresh
+ * `claimedUntil` (returning the stamped copy) when the item exists and is
+ * not already claimed by a still-live stamp. Returns `null` otherwise.
+ */
+function claimItem(queueDb, id, ttlMs) {
+  return new Promise((resolve, reject) => {
+    const tx = queueDb.transaction(QUEUE_STORE, 'readwrite');
+    const store = tx.objectStore(QUEUE_STORE);
+    const getReq = store.get(id);
+    let claimed = null;
+    getReq.onsuccess = () => {
+      const existing = getReq.result;
+      if (!existing) return;
+      const now = Date.now();
+      if (existing.claimedUntil && existing.claimedUntil > now) return;
+      const stamped = Object.assign({}, existing, { claimedUntil: now + ttlMs });
+      store.put(stamped);
+      claimed = stamped;
+    };
+    getReq.onerror = () => reject(getReq.error);
+    tx.oncomplete = () => resolve(claimed);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+/** Mirrors `queue.ts`'s `releaseClaim`: strips `claimedUntil`. No-op if the item is gone. */
+function releaseItem(queueDb, id) {
+  return new Promise((resolve, reject) => {
+    const tx = queueDb.transaction(QUEUE_STORE, 'readwrite');
+    const store = tx.objectStore(QUEUE_STORE);
+    const getReq = store.get(id);
+    getReq.onsuccess = () => {
+      const existing = getReq.result;
+      if (!existing) return;
+      store.put(withoutClaim(existing));
+    };
+    getReq.onerror = () => reject(getReq.error);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+/**
+ * Mirrors `queue.ts`'s `updateQueued`: read-current-then-write; a no-op
+ * once the id is gone (deleted meanwhile). Resolves `true` when `fn`
+ * actually produced a write.
+ */
+function updateItem(queueDb, id, fn) {
+  return new Promise((resolve, reject) => {
+    const tx = queueDb.transaction(QUEUE_STORE, 'readwrite');
+    const store = tx.objectStore(QUEUE_STORE);
+    const getReq = store.get(id);
+    let wrote = false;
+    getReq.onsuccess = () => {
+      const existing = getReq.result;
+      if (!existing) return; // deleted meanwhile — nothing to update.
+      const next = fn(existing);
+      if (next) {
+        store.put(next);
+        wrote = true;
+      }
+    };
+    getReq.onerror = () => reject(getReq.error);
+    tx.oncomplete = () => resolve(wrote);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+/**
+ * Wraps a write-back `fn` (for `updateItem`) with an identity check —
+ * mirrors `queue.ts`'s `guardStamp`. If the record's current
+ * `claimedUntil` no longer equals the stamp this worker took when it
+ * claimed the item, `fn` is skipped and the write becomes a no-op (logged
+ * at `debug`, not an error).
+ */
+function guardStamp(id, expectedClaimedUntil, fn) {
+  return (current) => {
+    if (current.claimedUntil !== expectedClaimedUntil) {
+      console.debug('[sw-replay] skip write-back for', id, '— claim stamp mismatch (record changed since this worker claimed it)');
+      return null;
+    }
+    return fn(current);
+  };
+}
+
+/**
+ * Deletes a single item by id. When `expectedClaimedUntil` is given, ALSO
+ * no-ops when the record's current `claimedUntil` no longer matches it —
+ * mirrors `queue.ts`'s `removeQueued`. Resolves `true` when an item was
+ * actually deleted.
+ */
+function deleteItem(queueDb, id, expectedClaimedUntil) {
+  return new Promise((resolve, reject) => {
+    const tx = queueDb.transaction(QUEUE_STORE, 'readwrite');
+    const store = tx.objectStore(QUEUE_STORE);
+    let removed = false;
+    if (expectedClaimedUntil === undefined) {
+      store.delete(id);
+      removed = true;
+    } else {
+      const getReq = store.get(id);
+      getReq.onsuccess = () => {
+        const existing = getReq.result;
+        if (!existing) return; // already gone.
+        if (existing.claimedUntil !== expectedClaimedUntil) {
+          console.debug('[sw-replay] skip removing', id, '— claim stamp mismatch (record changed since this worker claimed it)');
+          return;
+        }
+        store.delete(id);
+        removed = true;
+      };
+      getReq.onerror = () => reject(getReq.error);
+    }
+    tx.oncomplete = () => resolve(removed);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+function withoutClaim(item) {
+  const next = Object.assign({}, item);
+  delete next.claimedUntil;
+  return next;
+}
+
+function recordAttempt(item, status, error) {
+  return Object.assign({}, item, {
+    attempts: (item.attempts || 0) + 1,
+    lastStatus: status,
+    lastError: String(error).slice(0, 200),
+    lastAttemptAt: Date.now(),
+  });
+}
+
+function isPermanentRejection(status) {
+  return status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
+/** Builds the `fetch` init for a queued item — mirrors `queue.ts`'s `buildRequestInit`, including the explicit photo-envelope `fileName` branch. */
+function buildInit(item, token) {
+  const headers = Object.assign({}, item.headers || {});
+  if (token) headers.Authorization = 'Bearer ' + token;
+
+  let body;
+  const b = item.body;
+  if (b == null) {
+    body = undefined;
+  } else if (b && typeof b === 'object' && b.blob instanceof Blob) {
+    const form = new FormData();
+    const fieldName = b.fieldName || 'file';
+    if (b.fileName) {
+      form.append(fieldName, b.blob, b.fileName);
+    } else {
+      form.append(fieldName, b.blob);
+    }
+    for (const key of Object.keys(b.fields || {})) form.append(key, b.fields[key]);
+    body = form;
+  } else if (b instanceof FormData || b instanceof Blob) {
+    body = b;
+  } else if (typeof b === 'string') {
+    body = b;
+    if (!headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  } else {
+    body = JSON.stringify(b);
+    if (!headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  }
+
+  const signal =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(SYNC_TIMEOUT_MS)
+      : undefined;
+
+  return { method: item.method, headers, body, signal };
+}
+
+/**
+ * Replays up to `MAX_ITEMS_PER_SYNC` queued items. Never throws — every
+ * failure mode (no token, DB not ready, a per-item IndexedDB error) is
+ * caught and treated as "nothing more to do this pass".
+ *
+ * @returns `{ incomplete }` — true when items remain beyond the cap, or the
+ * batch stopped early on a network error; either way the caller should
+ * re-register the sync tag for another pass.
+ */
+async function replay() {
+  let sessionDb;
+  let queueDb;
+  try {
+    try {
+      sessionDb = await openDb(SESSION_DB, SESSION_DB_VERSION);
+    } catch {
+      return { incomplete: false }; // the page hasn't created its query-cache DB yet.
+    }
+
+    const token = await readToken(sessionDb).catch(() => null);
+    if (!token) return { incomplete: false }; // logged out — the page's own flush handles re-login recovery.
+
+    try {
+      queueDb = await openDb(QUEUE_DB, QUEUE_DB_VERSION);
+    } catch {
+      return { incomplete: false }; // the page hasn't created its queue DB yet.
+    }
+
+    const items = await listItems(queueDb);
+    const batch = items.slice(0, MAX_ITEMS_PER_SYNC);
+    let stoppedOnNetworkError = false;
+
+    for (const snapshot of batch) {
+      if (snapshot.failed) continue;
+      if (snapshot.claimedUntil && snapshot.claimedUntil > Date.now()) continue; // held by the page or a concurrent sync.
+
+      // Held for SYNC_TIMEOUT_MS + CLAIM_GRACE_MS — margin so the write-back
+      // below always has time to land before the stamp could naturally
+      // expire (see the module doc). A worker killed mid-send just leaves
+      // the item claimed until then — a bounded delay, not a bug.
+      const claimed = await claimItem(queueDb, snapshot.id, SYNC_TIMEOUT_MS + CLAIM_GRACE_MS).catch((err) => {
+        console.error('[sw-replay] failed to claim item', snapshot.id, err);
+        return null;
+      });
+      if (!claimed) continue;
+      if (claimed.failed) {
+        await releaseItem(queueDb, claimed.id).catch(() => undefined);
+        continue;
+      }
+
+      let res;
+      try {
+        res = await fetch(claimed.url, buildInit(claimed, token));
+      } catch {
+        stoppedOnNetworkError = true;
+        // guardStamp: no-ops instead of touching a record this worker no
+        // longer owns (see the module doc's identity-race paragraph).
+        await updateItem(
+          queueDb,
+          claimed.id,
+          guardStamp(claimed.id, claimed.claimedUntil, (current) =>
+            current.lastStatus === 0 ? withoutClaim(current) : withoutClaim(recordAttempt(current, 0, 'network')),
+          ),
+        ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
+        break;
+      }
+
+      if (res.status === 409 && claimed.conflictOn409) {
+        // Mirrors queue.ts's flushQueue: this item opted into optimistic-
+        // concurrency semantics — a 409 means someone else changed the
+        // record first, not "already applied". Set aside immediately, and
+        // do NOT append the scope to the drained-scopes list — the write
+        // did not land the way the caller intended.
+        await updateItem(
+          queueDb,
+          claimed.id,
+          guardStamp(claimed.id, claimed.claimedUntil, (current) =>
+            withoutClaim(Object.assign({}, recordAttempt(current, 409, 'Conflict — changed elsewhere'), { failed: true })),
+          ),
+        ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
+      } else if (res.ok || res.status === 409) {
+        // `expectedClaimedUntil` here is the SAME identity check, expressed
+        // through deleteItem's own stamp param since there is no `fn` to
+        // wrap for a plain delete.
+        const removed = await deleteItem(queueDb, claimed.id, claimed.claimedUntil).catch((err) => {
+          console.error('[sw-replay] failed to remove sent item', claimed.id, err);
+          return false;
+        });
+        if (removed && claimed.scope) await appendDrainedScope(sessionDb, claimed.scope);
+      } else if (isPermanentRejection(res.status)) {
+        const retries = (claimed.retries || 0) + 1;
+        const text = await res.text().catch(() => '');
+        await updateItem(
+          queueDb,
+          claimed.id,
+          guardStamp(claimed.id, claimed.claimedUntil, (current) => {
+            const next = recordAttempt(current, res.status, text);
+            if (retries >= MAX_RETRIES) {
+              console.warn('[sw-replay] item', claimed.id, 'rejected (' + res.status + ') after', retries, 'attempts; setting aside.');
+              return withoutClaim(Object.assign({}, next, { retries, failed: true }));
+            }
+            return withoutClaim(Object.assign({}, next, { retries }));
+          }),
+        ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
+      } else {
+        const text = await res.text().catch(() => '');
+        await updateItem(
+          queueDb,
+          claimed.id,
+          guardStamp(claimed.id, claimed.claimedUntil, (current) => {
+            if (current.lastStatus === res.status && current.lastError === text.slice(0, 200)) {
+              return withoutClaim(current); // byte-identical to the last recorded outcome — nothing new to log.
+            }
+            return withoutClaim(recordAttempt(current, res.status, text));
+          }),
+        ).catch((err) => console.error('[sw-replay] failed to record attempt', claimed.id, err));
+      }
+    }
+
+    return { incomplete: stoppedOnNetworkError || items.length > batch.length };
+  } catch (err) {
+    console.error('[sw-replay] replay failed', err);
+    return { incomplete: false };
+  } finally {
+    if (queueDb) queueDb.close();
+    if (sessionDb) sessionDb.close();
+  }
+}
+
+// Exposed for src/lib/offline/swReplay.test.ts, which loads this file
+// directly (outside a real service worker) and calls `replay()` without
+// synthesizing a browser `sync` event.
+self.__swReplay = { replay, SYNC_TAG, MAX_ITEMS_PER_SYNC, CLAIM_GRACE_MS };
+
+// `self.addEventListener` does not exist under the plain-Node environment
+// swReplay.test.ts loads this file in — guarded so the file remains loadable
+// there without stubbing the whole EventTarget API.
+if (typeof self.addEventListener === 'function') {
+  self.addEventListener('sync', (event) => {
+    if (event.tag !== SYNC_TAG) return;
+    event.waitUntil(
+      replay()
+        .then(({ incomplete }) => {
+          if (!incomplete) return undefined;
+          // More to send, or we stopped on a network error — ask for another
+          // sync event rather than looping here; if even the re-registration
+          // fails, throw so Chrome falls back to its own retry schedule.
+          return self.registration.sync.register(SYNC_TAG).catch(() => {
+            throw new Error('replay incomplete');
+          });
+        })
+        .catch((err) => {
+          console.error('[sw-replay] background replay failed', err);
+          throw err;
+        }),
+    );
+  });
+}

@@ -313,13 +313,32 @@ Incentives (CCR / recovery):
 
 **Offline queue** (`src/lib/offline/queue.ts`): IndexedDB FIFO (`fleetops-offline`). Queues JSON,
 Blob/File, FormData, or `PhotoUploadBody` envelopes. Replay rules:
-- `2xx / 409` → drop (success or server dedupe)
-- `422` → retry, mark `failed` after 3 attempts
+- `2xx / 409` → drop (success or server dedupe); also clears the item's stable client id (see
+  below) via its `scope`, if it carried one
+- `400/401/403/404/413/422` → retry, mark `failed` after 3 attempts; exponential in-memory backoff
+  (30s → 30min) between attempts on a permanent-rejection item
 - `5xx / network` → keep for next pass; stop on network loss (preserve order)
 
-Idempotency via per-item `id` + `clientReportId`. `useOfflineQueue()` polls pending every 5s,
-auto-flushes on `online` event; `OfflineBanner` shows count + manual flush. Photos rebuilt into
-multipart FormData at replay. Full action trail in `vehicle_events`.
+Every item records attempt bookkeeping (`attempts`, `lastStatus`, `lastError`, `lastAttemptAt`) for
+the `/m/sync` screen (`src/app/m/(app)/sync/`), which lists queued items with per-item retry/discard
+(`retryQueued`/`discardQueued`; `queueDescribe.ts` renders human labels) plus a session-expired
+prompt. `retryAuthRejected()` resets every item last rejected 401/403 — called from
+`MobileAuthProvider.applySession` on every fresh login so items set aside against an expired token
+get another chance, followed by `requestImmediateFlush()` so they don't wait out the normal cadence.
+
+**Stable client ids** (`src/lib/offline/clientId.ts` + `useStableClientId.ts`): `clientReportId` /
+`clientClaimId` persist per scope (`breakdown:<id>`, `detailing:<id>`, `claim:new`) in localStorage
+as `{id, ts}`, so a remount (e.g. Android killing the tab mid-submit) reuses the same id instead of
+minting a new one and double-submitting. A TTL (24h default, 15min for claims) plus a
+once-per-page-load sweep bound growth. Cleared when the write is sent (live or via a later queue
+drain, using the item's `scope`) and, for scopes with nothing still queued, on logout
+(`clearAllStableClientIds(keep)` spares any scope still in the queue).
+
+Idempotency via per-item `id` + `clientReportId`/`clientClaimId`. `useOfflineQueue()` polls pending
+every 5s, auto-flushes on `online` event; `OfflineBanner` shows count + manual flush. Photos rebuilt
+into multipart FormData at replay. The React Query cache persists via `idbStorage.ts` +
+`queryPersistence.ts` (`MobileQueryProvider`), capped at 24h, wiped on logout and on a new session
+landing over a stale one. Full action trail in `vehicle_events`.
 
 Native Android (`com.goldbell.fleetops`): Compose + Material 3, EncryptedSharedPreferences, FCM,
 WorkManager + Room offline queue, Retrofit → `/api/mobile/*`.
@@ -382,7 +401,7 @@ AI (chatbot, analytics) · Accident Management module · Spare-part inventory ·
 | Incentives | `src/server/incentives.ts` |
 | Claims/Charges/Bills | `src/server/{customerClaims,customerCharges,customerBills}.ts` |
 | Rental events | `src/server/rentalEvents.ts` · voucher `src/server/voucherIssue.ts` |
-| Offline | `src/lib/offline/{queue,useOfflineQueue}.ts` |
+| Offline | `src/lib/offline/{queue,submitOrQueue,useOfflineQueue,queueDescribe}.ts` · client ids `src/lib/offline/{clientId,useStableClientId}.ts` · cache `src/lib/offline/{idbStorage,queryPersistence}.ts` · sync screen `src/app/m/(app)/sync/` |
 | Mailer / FCM / geocode / events | `src/lib/mailer.ts` · `src/server/fcm.ts` · `src/server/geocode.ts` · `src/server/events.ts` |
 | Export | `src/app/api/export/[type]/route.ts` |
 | Detailing / replacement | `src/app/api/detailing/route.ts` · `src/app/api/fleet/replacements/route.ts` |

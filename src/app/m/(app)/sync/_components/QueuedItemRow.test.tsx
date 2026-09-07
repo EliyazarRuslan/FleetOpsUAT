@@ -1,0 +1,115 @@
+/** @vitest-environment jsdom */
+// src/app/m/(app)/sync/_components/QueuedItemRow.test.tsx
+import '@testing-library/jest-dom/vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { QueuedItem } from '@/lib/offline/queue';
+import QueuedItemRow from './QueuedItemRow';
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+function makeItem(overrides: Partial<QueuedItem> = {}): QueuedItem {
+  return {
+    id: 'x1',
+    url: '/api/mobile/voucher-forms/7',
+    method: 'PATCH',
+    body: {},
+    kind: 'voucher-draft',
+    createdAt: Date.now(),
+    ...overrides,
+  };
+}
+
+const noop = () => Promise.resolve();
+
+describe('QueuedItemRow — conflictOn409 dead end', () => {
+  it('hides Retry and shows the "changed elsewhere" hint for a failed conflictOn409 409', () => {
+    const item = makeItem({ failed: true, lastStatus: 409, lastError: 'Conflict — changed elsewhere', conflictOn409: true });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+
+    expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Changed elsewhere — delete this copy.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /discard/i })).toBeInTheDocument();
+  });
+
+  it('shows Retry (no hint) for an ordinary failed item, even at status 409, when conflictOn409 is not set', () => {
+    const item = makeItem({ failed: true, lastStatus: 409, lastError: 'dup', conflictOn409: false });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.queryByText('Changed elsewhere — delete this copy.')).not.toBeInTheDocument();
+  });
+
+  it('shows Retry (no hint) for a conflictOn409 item that has not failed yet (still queued)', () => {
+    const item = makeItem({ conflictOn409: true });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.queryByText('Changed elsewhere — delete this copy.')).not.toBeInTheDocument();
+  });
+
+  it('shows Retry (no hint) for a conflictOn409 item failed on a DIFFERENT status (e.g. 401, not 409)', () => {
+    const item = makeItem({ failed: true, lastStatus: 401, lastError: 'expired', conflictOn409: true });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+    expect(screen.queryByText('Changed elsewhere — delete this copy.')).not.toBeInTheDocument();
+  });
+});
+
+describe('QueuedItemRow — a live claim (another replayer is sending this item right now)', () => {
+  it('disables Retry and labels it "Sending…" while claimedUntil is in the future', () => {
+    const item = makeItem({ failed: true, lastStatus: 500, claimedUntil: Date.now() + 60_000 });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+
+    const button = screen.getByRole('button', { name: /sending/i });
+    expect(button).toBeInTheDocument();
+    expect(button).toBeDisabled();
+    expect(screen.queryByText('Retry now')).not.toBeInTheDocument();
+  });
+
+  it('shows an enabled "Retry now" once the claim has expired', () => {
+    const item = makeItem({ failed: true, lastStatus: 500, claimedUntil: Date.now() - 1 });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+
+    const button = screen.getByRole('button', { name: /retry/i });
+    expect(button).toBeInTheDocument();
+    expect(button).not.toBeDisabled();
+  });
+
+  it('re-enables Retry once the claim naturally expires, with no external write-back at all', async () => {
+    // Regression: the item object itself never changes when a claim simply
+    // times out (no replayer wrote anything back) — without a local timer,
+    // the row would keep showing "Sending…" forever until some unrelated
+    // poll happened to re-render it with a fresh item reference.
+    vi.useFakeTimers();
+    const item = makeItem({ failed: true, lastStatus: 500, claimedUntil: Date.now() + 5000 });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+
+    expect(screen.getByRole('button', { name: /sending/i })).toBeDisabled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5300);
+    });
+
+    const button = screen.getByRole('button', { name: /retry/i });
+    expect(button).not.toBeDisabled();
+  });
+
+  it('shows "Already sending…" when a click resolves { inFlight: true } (the claim went live between render and click)', async () => {
+    const item = makeItem({ failed: true, lastStatus: 500 });
+    const onRetry = vi.fn().mockResolvedValue({ inFlight: true });
+    render(<QueuedItemRow item={item} online={true} onRetry={onRetry} onDiscard={noop} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Already sending…')).toBeInTheDocument();
+    });
+    expect(onRetry).toHaveBeenCalledWith('x1');
+  });
+});

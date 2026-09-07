@@ -12,6 +12,14 @@ interface VoucherEditorFooterProps {
   hasRequiredSlots: boolean;
   generating: boolean;
   saving: boolean;
+  /**
+   * The last autosave was parked in the offline queue rather than confirmed
+   * by the server (`useVoucherDraft`'s `savedOffline`). Optional so callers
+   * that haven't wired it through yet keep compiling.
+   */
+  savedOffline?: boolean;
+  /** The voucher left DRAFT elsewhere (signed/voided) while this device still had it open. */
+  locked?: boolean;
   generateError: string;
   onViewPdf: () => void;
   onGenerate: () => void;
@@ -25,6 +33,8 @@ export default function VoucherEditorFooter({
   hasRequiredSlots,
   generating,
   saving,
+  savedOffline = false,
+  locked = false,
   generateError,
   onViewPdf,
   onGenerate,
@@ -36,16 +46,27 @@ export default function VoucherEditorFooter({
           {generateError}
         </p>
       )}
+      {!readOnly && !generateError && savedOffline && (
+        <p role="status" className="mb-2 text-center text-xs text-[var(--color-warning)]">
+          Saved on phone — will sync
+        </p>
+      )}
       {readOnly ? (
-        <Button
-          type="button"
-          size="lg"
-          className="w-full"
-          disabled={!hasPdf}
-          onClick={onViewPdf}
-        >
-          View PDF
-        </Button>
+        locked ? (
+          <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-center text-xs text-[var(--color-warning)]">
+            Locked — voucher was signed/changed elsewhere
+          </p>
+        ) : (
+          <Button
+            type="button"
+            size="lg"
+            className="w-full"
+            disabled={!hasPdf}
+            onClick={onViewPdf}
+          >
+            View PDF
+          </Button>
+        )
       ) : (
         <>
           {!canGenerate && (

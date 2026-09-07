@@ -398,9 +398,15 @@ export async function createClaim(
  * (validated against {@link UPLOAD_PATH_RE}) — arbitrary urls render as
  * <img src>/<a href> in the dashboard and would be stored XSS. Invalid urls
  * are rejected before any insert.
+ *
+ * Idempotent per (claim, url): a url the claim already has is skipped, so a
+ * replayed mobile photo upload cannot double-attach.
+ *
+ * @returns how many rows were actually inserted — fewer than `urls.length`
+ * means at least one was already attached (a replay).
  */
-export async function attachClaimPhotos(claimId: string, urls: string[]): Promise<void> {
-  if (urls.length === 0) return;
+export async function attachClaimPhotos(claimId: string, urls: string[]): Promise<number> {
+  if (urls.length === 0) return 0;
   for (const url of urls) {
     if (typeof url !== 'string' || !UPLOAD_PATH_RE.test(url)) {
       throw new Error('Photo URL must be an /uploads/ path');
@@ -408,16 +414,26 @@ export async function attachClaimPhotos(claimId: string, urls: string[]): Promis
   }
 
   const pool = await getPool();
+  let inserted = 0;
   for (const url of urls) {
-    await pool
+    // Guarded so a replayed mobile upload (same deterministic URL, minted
+    // from the device's `clientPhotoId`) cannot add a second row for a photo
+    // this claim already has. The count lets the caller notice the repeat.
+    const res = await pool
       .request()
       .input('claim_id', sql.NVarChar(100), claimId)
       .input('url', sql.NVarChar(500), url)
       .query(`
         INSERT INTO fc_customer_claim_photos (claim_id, url, created_at)
-        VALUES (@claim_id, @url, SYSDATETIME())
+        SELECT @claim_id, @url, SYSDATETIME()
+        WHERE NOT EXISTS (
+          SELECT 1 FROM fc_customer_claim_photos
+          WHERE claim_id = @claim_id AND url = @url
+        )
       `);
+    inserted += res.rowsAffected[0] ?? 0;
   }
+  return inserted;
 }
 
 /**

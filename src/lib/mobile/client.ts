@@ -7,6 +7,7 @@
  * the session.
  */
 
+import { clearMirroredToken, mirrorToken } from './sessionMirror';
 import type { ApiEnvelope } from './types';
 
 const TOKEN_KEY = 'fleetops_mobile_token';
@@ -28,6 +29,9 @@ export function setMobileToken(token: string): void {
   } catch {
     // localStorage unavailable (private mode) — session lives in memory only.
   }
+  // Mirror into IndexedDB so a service worker (no localStorage access) can
+  // attach the bearer token when it replays the queue via Background Sync.
+  void mirrorToken(token);
 }
 
 export function clearMobileToken(): void {
@@ -37,6 +41,7 @@ export function clearMobileToken(): void {
   } catch {
     // ignore
   }
+  void clearMirroredToken();
 }
 
 /** Thrown on a non-2xx / `success:false` API response. */
@@ -49,66 +54,184 @@ export class MobileApiError extends Error {
   }
 }
 
+/** Default timeout for JSON reads (GET). */
+export const DEFAULT_READ_TIMEOUT_MS = 20_000;
+/**
+ * Default timeout for JSON writes. Deliberately ABOVE the server's SQL
+ * `requestTimeout` (30 s, src/lib/db.ts) so a write the server is still
+ * committing is not abandoned client-side and then replayed.
+ */
+export const DEFAULT_WRITE_TIMEOUT_MS = 45_000;
+
+/**
+ * Thrown when `fetch` itself rejects — DNS, connection reset, no route. This
+ * is the ONLY TypeError we treat as "offline"; TypeErrors from elsewhere
+ * (e.g. a circular JSON body) stay ordinary bugs.
+ */
+export class MobileNetworkError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'MobileNetworkError';
+  }
+}
+
+/**
+ * True when a failure means "no usable network": the fetch itself failed
+ * ({@link MobileNetworkError}) or our own timeout fired (`TimeoutError`).
+ * A caller-initiated abort (`AbortError`, e.g. React Query cancelling) and
+ * HTTP errors are NOT offline — the server was reached, or nobody was waiting.
+ */
+export function isOfflineError(err: unknown): boolean {
+  if (err instanceof MobileNetworkError) return true;
+  return err instanceof DOMException && err.name === 'TimeoutError';
+}
+
+interface TimedSignal {
+  signal: AbortSignal | undefined;
+  /** Cancel the pending timer once the request settles. */
+  clear: () => void;
+}
+
+/**
+ * Composes the caller's signal with a timeout. Built on AbortController +
+ * setTimeout rather than `AbortSignal.timeout`/`AbortSignal.any` so it works
+ * on every engine the field phones run and can be driven by fake timers in
+ * tests. `timeoutMs` of `undefined`/`0`/negative disables the timeout.
+ * The timeout is PER ATTEMPT: React Query's `retry: 1` means a dead link
+ * surfaces after roughly two timeouts.
+ */
+function withTimeout(signal: AbortSignal | undefined, timeoutMs: number | undefined): TimedSignal {
+  if (timeoutMs == null || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    return { signal, clear: () => undefined };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException('Request timed out', 'TimeoutError'));
+  }, timeoutMs);
+
+  const onCallerAbort = () => {
+    clearTimeout(timer);
+    controller.abort(signal?.reason);
+  };
+  const clear = () => {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onCallerAbort);
+  };
+
+  if (signal) {
+    if (signal.aborted) {
+      clear();
+      controller.abort(signal.reason);
+    } else {
+      signal.addEventListener('abort', onCallerAbort, { once: true });
+    }
+  }
+  return { signal: controller.signal, clear };
+}
+
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   /** FormData for multipart (photo) uploads — sent as-is, no JSON header. */
   formData?: FormData;
   signal?: AbortSignal;
+  /**
+   * Abort after this many ms with a `TimeoutError`. Defaults: 20 s for GET,
+   * 45 s for other JSON methods, none for multipart. `0` disables.
+   */
+  timeoutMs?: number;
 }
 
 /**
  * Core fetch wrapper. Attaches the bearer token, unwraps the ApiEnvelope, and
  * throws MobileApiError on failure (401 included — callers can detect it and
- * route to login).
+ * route to login). Network failures surface as `MobileNetworkError`, timeouts
+ * as a `TimeoutError` DOMException — see `isOfflineError`.
  */
 export async function mobileRequest<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
-  const { method = 'GET', body, formData, signal } = options;
+  const { method = 'GET', body, formData, signal, timeoutMs } = options;
   const token = getMobileToken();
 
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined && !formData) headers['Content-Type'] = 'application/json';
 
-  const res = await fetch(path, {
-    method,
-    headers,
-    body: formData ?? (body !== undefined ? JSON.stringify(body) : undefined),
-    signal,
-  });
+  // Evaluated before the try block: a serialisation TypeError (e.g. a
+  // circular body) is a programming bug, not a network failure, and must
+  // not be wrapped as MobileNetworkError.
+  const payload = formData ?? (body !== undefined ? JSON.stringify(body) : undefined);
 
-  if (!res.ok) {
-    let errBody: ApiEnvelope<T> | null = null;
-    try {
-      errBody = (await res.json()) as ApiEnvelope<T>;
-    } catch {
-      errBody = null;
-    }
-    throw new MobileApiError(errBody?.error || `Request failed (HTTP ${res.status})`, res.status);
-  }
+  const defaultTimeout = formData
+    ? undefined
+    : method === 'GET'
+      ? DEFAULT_READ_TIMEOUT_MS
+      : DEFAULT_WRITE_TIMEOUT_MS;
+  const timed = withTimeout(signal, timeoutMs ?? defaultTimeout);
 
-  let json: ApiEnvelope<T> | null = null;
+  // The whole request lives under one timer: an abort mid-body-read must
+  // still surface as TimeoutError, so the timer is only cleared once the
+  // response (headers AND body) has been fully handled, not right after
+  // fetch() resolves its headers.
   try {
-    json = (await res.json()) as ApiEnvelope<T>;
-  } catch {
-    json = null;
-  }
+    let res: Response;
+    try {
+      res = await fetch(path, {
+        method,
+        headers,
+        body: payload,
+        signal: timed.signal,
+      });
+    } catch (err) {
+      // Only a rejection from fetch itself means the network is gone.
+      if (err instanceof TypeError) throw new MobileNetworkError(err.message, { cause: err });
+      throw err;
+    }
 
-  if (!json || json.success === false) {
-    const message = json?.error || `Request failed (HTTP ${res.status})`;
-    throw new MobileApiError(message, res.status);
-  }
+    if (!res.ok) {
+      let errBody: ApiEnvelope<T> | null = null;
+      try {
+        errBody = (await res.json()) as ApiEnvelope<T>;
+      } catch (err) {
+        if (isOfflineError(err) || (err instanceof DOMException && err.name === 'AbortError')) throw err;
+        errBody = null;
+      }
+      throw new MobileApiError(errBody?.error || `Request failed (HTTP ${res.status})`, res.status);
+    }
 
-  return json.data as T;
+    let json: ApiEnvelope<T> | null = null;
+    try {
+      json = (await res.json()) as ApiEnvelope<T>;
+    } catch (err) {
+      if (isOfflineError(err) || (err instanceof DOMException && err.name === 'AbortError')) throw err;
+      json = null;
+    }
+
+    if (!json || json.success === false) {
+      const message = json?.error || `Request failed (HTTP ${res.status})`;
+      throw new MobileApiError(message, res.status);
+    }
+
+    return json.data as T;
+  } finally {
+    timed.clear();
+  }
 }
 
 /**
  * UUID generator safe for insecure contexts (http:// over a LAN IP), where
  * `crypto.randomUUID` is undefined. Falls back to `getRandomValues` (available
  * on http), then to a time+random string as a last resort.
+ *
+ * The ids this mints are not just local keys: they travel to the server as
+ * `clientPhotoId` / `clientReportId` / `clientClaimId`, where they become
+ * dedupe keys and (for photos) part of a storage filename. A collision is
+ * therefore a cross-device collision, so even the last-resort branch draws
+ * two independent 32-bit random segments (~64 bits) alongside the timestamp,
+ * rather than the single ~30-bit draw it used to.
  */
 export function genId(): string {
   const c: Crypto | undefined = globalThis.crypto;
@@ -121,7 +244,8 @@ export function genId(): string {
     const h = Array.from(b, (x) => x.toString(16).padStart(2, '0'));
     return `${h.slice(0, 4).join('')}-${h.slice(4, 6).join('')}-${h.slice(6, 8).join('')}-${h.slice(8, 10).join('')}-${h.slice(10, 16).join('')}`;
   }
-  return `id-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
+  const seg = () => Math.floor(Math.random() * 0x100000000).toString(36);
+  return `id-${Date.now().toString(36)}-${seg()}-${seg()}`;
 }
 
 export const mobileApi = {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { db } from '@/server/db';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getPool, getReadPool, sql } from '@/lib/db';
@@ -32,6 +32,26 @@ import {
  *     job) or a linked report; otherwise `_unlinked`.
  *   - `jobId`          (optional) fc_detailing_jobs.id — used to look up
  *     the plate when `vehicleNumber` is not sent.
+ *   - `clientPhotoId`  (optional) device-minted id for THIS photo, sent on the
+ *     live upload and reused verbatim when the same photo replays from the
+ *     offline queue. It makes the upload idempotent: the stored filename is
+ *     derived from it (so a replay overwrites the same bytes instead of
+ *     creating a second file) and every DB insert below is guarded on the
+ *     resulting url, so a replay adds no second row. Without it the endpoint
+ *     behaves as before — a random filename, and nothing to dedupe on.
+ *
+ * TRUST BOUNDARY: `clientPhotoId` is client-controlled and the `unlinked/`
+ * buckets are shared by every mobile user, so the deterministic key is always
+ * scoped by the authenticated caller — as its own path segment,
+ * `…/{owner}/{clientPhotoId}.{ext}`. See `ownerSegment` for why.
+ *
+ * FOLLOW-UP (needs a migration script + sign-off, not done here): the dedupe
+ * guards below are `WHERE NOT EXISTS` / find-then-create, which two
+ * SIMULTANEOUS requests can both pass under READ COMMITTED. Unique indexes on
+ * `fc_customer_claim_photos (client_claim_id, url)` and `(claim_id, url)`, and
+ * on `breakdown_report_photos (url)`, would close that at the DB layer. Until
+ * then the offline queue's `claimedUntil` claim (see
+ * `src/lib/offline/queue.ts`) is what keeps two replayers off the same item.
  *
  * Returns { success, data: "<publicUrl>" } — the worker stores `data` as the
  * remote photo reference. Bytes go to SharePoint when SHAREPOINT_ENABLED=true.
@@ -58,6 +78,72 @@ function resolveMime(file: File): string {
   const dot = (file.name || '').lastIndexOf('.');
   const fromName = dot >= 0 ? mimeForExtension(file.name.slice(dot + 1)) : null;
   return fromName ?? 'image/jpeg';
+}
+
+/**
+ * Path-safe segment identifying the authenticated uploader.
+ *
+ * TRUST BOUNDARY. `clientPhotoId` is chosen by the client, and the
+ * `unlinked/` buckets are shared by every mobile user, so a client-supplied
+ * deterministic key must never be the WHOLE key: a guessed id would otherwise
+ * let one runner's upload overwrite another's bytes, while the DB guards —
+ * keyed on a different claim/report — still inserted a row pointing at the
+ * swapped file. This segment is the server-controlled half that makes that
+ * impossible, and it is applied as its own PATH SEGMENT rather than a
+ * hyphen-joined prefix so the split stays unambiguous no matter what
+ * characters a future id strategy (uuid, an SSO subject) puts in either half.
+ *
+ * `MobileUser.id` is a `cuid()` and so already safe-id shaped, but it is DB
+ * data — anything unexpected is hashed rather than trusted into a filesystem
+ * path. Deterministic either way, so a replay from the same user still
+ * resolves to the same key, which is what keeps the upload idempotent.
+ */
+function ownerSegment(userId: string): string {
+  return isSafeId(userId)
+    ? userId
+    : createHash('sha256').update(userId).digest('hex').slice(0, 32);
+}
+
+interface StorageKey {
+  /** App-relative path under `/uploads/` — owner-scoped by a subfolder. */
+  relativeKey: string;
+  /**
+   * SharePoint filename, set only for an owner-scoped key. SharePoint's
+   * layout is flat per category, so the subfolder cannot carry the owner
+   * there; it is hyphen-joined into the name instead. The ambiguity that
+   * costs is confined to SharePoint's own namespace — the app URL, the DB
+   * rows and the disk layout all keep the structural split.
+   */
+  sharePointFileName?: string;
+}
+
+/**
+ * Where this upload's bytes go. With a `clientPhotoId` the key is
+ * deterministic (so a replay overwrites rather than duplicates) and scoped by
+ * {@link ownerSegment}; without one it stays a server-minted random name.
+ */
+function storageKeyFor(
+  bucket: string,
+  ownerId: string,
+  clientPhotoId: string | null,
+  ext: string,
+): StorageKey {
+  if (!clientPhotoId) return { relativeKey: `${bucket}/${randomUUID()}.${ext}` };
+  const owner = ownerSegment(ownerId);
+  return {
+    relativeKey: `${bucket}/${owner}/${clientPhotoId}.${ext}`,
+    sharePointFileName: `${owner}-${clientPhotoId}.${ext}`,
+  };
+}
+
+/**
+ * A repeat delivery of a photo already stored — the offline queue replayed an
+ * upload the server had in fact applied. Not an error: the response still
+ * returns the same url, so the client converges. Logged so the rate is
+ * visible in the server log.
+ */
+function warnDeduped(clientPhotoId: string | null): void {
+  console.warn('[mobile-photos] duplicate upload deduped', { clientPhotoId });
 }
 
 async function plateFromDetailingJob(jobId: string): Promise<string | null> {
@@ -126,10 +212,20 @@ export async function POST(request: NextRequest) {
         ? clientClaimIdRaw.trim()
         : null;
 
+    const clientPhotoIdRaw = form.get('clientPhotoId');
+    const clientPhotoId =
+      typeof clientPhotoIdRaw === 'string' && clientPhotoIdRaw.trim()
+        ? clientPhotoIdRaw.trim()
+        : null;
+
     if (claimId && !isSafeId(claimId)) {
       return NextResponse.json({ success: false, error: 'Invalid id' }, { status: 400 });
     }
     if (clientClaimId && !isSafeId(clientClaimId)) {
+      return NextResponse.json({ success: false, error: 'Invalid id' }, { status: 400 });
+    }
+    // Goes straight into a stored filename — must be a safe id, never a path.
+    if (clientPhotoId && !isSafeId(clientPhotoId)) {
       return NextResponse.json({ success: false, error: 'Invalid id' }, { status: 400 });
     }
 
@@ -147,30 +243,38 @@ export async function POST(request: NextRequest) {
 
     if (claimId || clientClaimId) {
       const folder = claimId ?? 'unlinked';
-      const filename = `${randomUUID()}.${ext}`;
-      const relativeKey = `claim-photos/${folder}/${filename}`;
+      const key = storageKeyFor(`claim-photos/${folder}`, user.id, clientPhotoId, ext);
       const stored = await putUpload({
         buffer,
         mimeType: mime,
         category: 'claim-photos',
         vehicleNumber,
         extension: ext,
-        relativeKey,
+        relativeKey: key.relativeKey,
+        sharePointFileName: key.sharePointFileName,
       });
       const publicUrl = stored.appUrl;
 
       if (claimId) {
-        await attachClaimPhotos(claimId, [publicUrl]);
+        const inserted = await attachClaimPhotos(claimId, [publicUrl]);
+        if (inserted === 0) warnDeduped(clientPhotoId);
       } else if (clientClaimId) {
         const pool = await getPool();
-        await pool
+        // Guarded insert: a replay of the same `clientPhotoId` produces the
+        // same url, so this matches nothing and adds no second row.
+        const res = await pool
           .request()
           .input('client_claim_id', sql.NVarChar(100), clientClaimId)
           .input('url', sql.NVarChar(500), publicUrl)
           .query(`
             INSERT INTO fc_customer_claim_photos (claim_id, client_claim_id, url, created_at)
-            VALUES (NULL, @client_claim_id, @url, SYSDATETIME())
+            SELECT NULL, @client_claim_id, @url, SYSDATETIME()
+            WHERE NOT EXISTS (
+              SELECT 1 FROM fc_customer_claim_photos
+              WHERE client_claim_id = @client_claim_id AND url = @url
+            )
           `);
+        if ((res.rowsAffected[0] ?? 0) === 0) warnDeduped(clientPhotoId);
       }
 
       return NextResponse.json({ success: true, data: publicUrl }, { status: 201 });
@@ -215,10 +319,9 @@ export async function POST(request: NextRequest) {
     }
 
     const folder = linkedReportId ?? 'unlinked';
-    const filename = `${randomUUID()}.${ext}`;
     // Bare detailing / voucher-sig uploads historically used breakdown-photos/unlinked.
     // Keep that URL shape so existing clients and XSS allowlists stay valid.
-    const relativeKey = `breakdown-photos/${folder}/${filename}`;
+    const key = storageKeyFor(`breakdown-photos/${folder}`, user.id, clientPhotoId, ext);
     const category = linkedReportId || clientReportId ? 'breakdown-photos' : 'mobile-photos';
     const stored = await putUpload({
       buffer,
@@ -226,20 +329,31 @@ export async function POST(request: NextRequest) {
       category,
       vehicleNumber,
       extension: ext,
-      relativeKey,
+      relativeKey: key.relativeKey,
+      sharePointFileName: key.sharePointFileName,
     });
     const publicUrl = stored.appUrl;
 
     if (linkedReportId || clientReportId) {
-      await db.breakdownReportPhoto.create({
-        data: {
-          breakdownReportId: linkedReportId,
-          clientReportId: linkedReportId ? null : clientReportId,
-          url: publicUrl,
-          mimeType: mime,
-          sizeBytes: buffer.length,
-        },
+      // A replay of the same `clientPhotoId` lands on the same url — the row
+      // is already there, so skip the insert rather than duplicate the photo.
+      const existing = await db.breakdownReportPhoto.findFirst({
+        where: { url: publicUrl },
+        select: { id: true },
       });
+      if (existing) {
+        warnDeduped(clientPhotoId);
+      } else {
+        await db.breakdownReportPhoto.create({
+          data: {
+            breakdownReportId: linkedReportId,
+            clientReportId: linkedReportId ? null : clientReportId,
+            url: publicUrl,
+            mimeType: mime,
+            sizeBytes: buffer.length,
+          },
+        });
+      }
     }
 
     return NextResponse.json({ success: true, data: publicUrl }, { status: 201 });

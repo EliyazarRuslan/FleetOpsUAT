@@ -1,0 +1,123 @@
+/** Pure helpers that turn a QueuedItem into something a runner can read (Module G — phase 2a). */
+import { formatSgd } from '@/lib/mobile/format';
+import type { QueuedItem } from './queue';
+
+export interface QueuedItemDescription {
+  label: string;
+  /** Job / plate / amount — whatever identifies the item to the runner ('' when unknown). */
+  target: string;
+}
+
+const KIND_LABELS: Record<string, string> = {
+  'breakdown-report': 'Breakdown report',
+  'detailing-report': 'Detailing report',
+  'detailing-save': 'Detailing save',
+  'customer-claim': 'Customer claim',
+  'mobile-photo': 'Photo',
+  'voucher-draft': 'Voucher draft',
+  'recovery-create': 'New recovery job',
+};
+
+function str(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() ? v : null;
+}
+
+function voucherIdFromUrl(url: string): string | null {
+  const m = /\/voucher-forms\/(\d+)/.exec(url);
+  return m ? m[1] : null;
+}
+
+function jobFromUrl(url: string): string | null {
+  const m = /\/assignments\/([^/]+)\//.exec(url);
+  if (!m) return null;
+  // A stored url can carry a malformed percent-encoding (e.g. a stray `%zz`
+  // from an odd job id) — decodeURIComponent throws on that, and this runs
+  // inside a render useMemo on the sync screen, so a raw throw here would
+  // crash the render. Fall back to the raw fragment rather than blow up.
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return m[1];
+  }
+}
+
+function join(parts: Array<string | null>): string {
+  return parts.filter((p): p is string => Boolean(p)).join(' · ');
+}
+
+export function describeQueuedItem(item: QueuedItem): QueuedItemDescription {
+  const body = (item.body ?? {}) as Record<string, unknown>;
+  const label = KIND_LABELS[item.kind] ?? item.kind;
+  switch (item.kind) {
+    case 'breakdown-report': {
+      const job = str(body.assignmentId);
+      return { label, target: join([str(body.vehicleNumber), job && `job ${job}`]) };
+    }
+    case 'detailing-report':
+    case 'detailing-save': {
+      const job = jobFromUrl(item.url) ?? str(body.dispatchId);
+      return { label, target: join([str(body.vehicleNumber), job && `job ${job}`]) };
+    }
+    case 'customer-claim': {
+      const amount = typeof body.amount === 'number' ? formatSgd(body.amount) : null;
+      return { label, target: join([str(body.category), amount]) };
+    }
+    case 'mobile-photo': {
+      const fields = (body.fields ?? {}) as Record<string, unknown>;
+      const job = str(fields.jobId);
+      // Always ends with the capture time (24 h, Singapore local) rather
+      // than only falling back to one when nothing else identifies the
+      // item — a customer-claim photo carries neither vehicleNumber nor
+      // jobId, and its fileName defaults to the same literal 'photo.jpg'
+      // for every capture (see photoUpload.ts), so several such photos
+      // would otherwise be indistinguishable on the sync screen.
+      const time = new Date(item.createdAt).toLocaleTimeString('en-SG', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+        timeZone: 'Asia/Singapore',
+      });
+      const target = join([str(body.fileName), str(fields.vehicleNumber), job && `job ${job}`, time]);
+      return { label, target };
+    }
+    case 'voucher-draft': {
+      const id = voucherIdFromUrl(item.url);
+      return { label, target: id ? `voucher ${id}` : '' };
+    }
+    case 'recovery-create': {
+      return { label, target: join([str(body.vehicleNumber), str(body.scope)]) };
+    }
+    default:
+      return { label, target: '' };
+  }
+}
+
+export type QueuedItemState = 'waiting' | 'retrying' | 'failed';
+
+export function queuedItemState(item: QueuedItem): QueuedItemState {
+  if (item.failed) return 'failed';
+  // A network failure (lastStatus 0) means the device went offline, not that
+  // the server rejected anything — that isn't "retrying" in the sense the
+  // runner cares about, so it stays "waiting" for connectivity to return.
+  if ((item.attempts ?? 0) > 0 && (item.lastStatus ?? 0) !== 0) return 'retrying';
+  return 'waiting';
+}
+
+/** Every assignment-ish id a queued write targets — drives the "Pending sync" pill on job cards. */
+export function queuedAssignmentKeys(items: QueuedItem[]): Set<string> {
+  const keys = new Set<string>();
+  for (const item of items) {
+    const body = (item.body ?? {}) as Record<string, unknown>;
+    for (const k of ['assignmentId', 'dispatchId', 'detailingJobId'] as const) {
+      const v = str(body[k]);
+      if (v) keys.add(v);
+    }
+    // Queued photos (uploadDetailingPhotos.ts) stash the job id in fields.jobId.
+    const fields = (body.fields ?? {}) as Record<string, unknown>;
+    const fieldsJobId = str(fields.jobId);
+    if (fieldsJobId) keys.add(fieldsJobId);
+    const fromUrl = jobFromUrl(item.url);
+    if (fromUrl) keys.add(fromUrl);
+  }
+  return keys;
+}

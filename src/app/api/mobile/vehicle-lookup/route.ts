@@ -1,13 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMobileUserFromRequest } from '@/lib/mobile-auth';
 import { getReadPool, sql } from '@/lib/db';
-
-/** Trim-or-null a raw DB value; legacy fleet cells storing '#N/A' are null too. */
-function clean(v: unknown): string | null {
-  const t = v == null ? '' : String(v).trim();
-  if (t === '' || t.toUpperCase() === '#N/A') return null;
-  return t;
-}
+import { mapFleetListingRow, type FleetListingRow } from '@/server/mobile/fleetLookupDto';
 
 /**
  * GET /api/mobile/vehicle-lookup?plate=SNX7040X
@@ -48,23 +42,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         FROM fc_fleet_listing
         WHERE UPPER(LTRIM(RTRIM(vehicle_no))) = @p
       `);
-    const row = result.recordset[0] as Record<string, unknown> | undefined;
+    const row = result.recordset[0] as FleetListingRow | undefined;
 
     if (!row) return NextResponse.json({ success: true, data: null });
 
-    // 'IDLE' marks an unhired vehicle — there is no customer to autofill.
-    const customer = clean(row.customer_name);
-    return NextResponse.json({
-      success: true,
-      data: {
-        vehicleNumber: clean(row.vehicle_no),
-        vehicleModel: clean(row.model),
-        company: customer && customer.toUpperCase() !== 'IDLE' ? customer : null,
-        customerName: clean(row.pic_contract),
-        obuNumber: clean(row.obu_number),
-        fuelType: clean(row.fuel_type),
-      },
-    });
+    return NextResponse.json({ success: true, data: mapFleetListingRow(row) });
   } catch (error) {
     console.error('[mobile vehicle-lookup] failed:', error);
     return NextResponse.json({ success: false, error: 'Lookup failed' }, { status: 500 });

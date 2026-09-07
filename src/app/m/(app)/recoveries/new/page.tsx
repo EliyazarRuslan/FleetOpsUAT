@@ -20,18 +20,24 @@ import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
 import { mobileApi } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
+import type { FleetPlateSummary } from '@/server/mobile/fleetLookupDto';
+import { submitOrQueue, type SubmitOutcome } from '@/lib/offline/submitOrQueue';
+import { clearStableClientId, CLAIM_CLIENT_ID_TTL_MS } from '@/lib/offline/clientId';
+import { useStableClientId } from '@/lib/offline/useStableClientId';
 import RecoveryCreatedPanel from './_components/RecoveryCreatedPanel';
 import CustomerSection from './_components/CustomerSection';
 import ErrorBox from './_components/ErrorBox';
 import JobSection from './_components/JobSection';
 import ScheduleClaimSection from './_components/ScheduleClaimSection';
 import VehicleSection from './_components/VehicleSection';
+import { useFleetPlates } from './_components/useFleetPlates';
 import { todaySg } from '@/lib/sgTime';
 import { overtimePairIncomplete } from '@/lib/overtime';
 import { deriveTripAllowance } from '@/app/m/(app)/assignments/detailing/[id]/_components/tripAllowance';
 import {
   canSubmitRecovery,
   cleanScopePairs,
+  offlinePlateError,
   replacementToYesNo,
   splitRecoveryError,
 } from './_components/submitHelpers';
@@ -91,16 +97,38 @@ function optionalPayload(form: FormState): Partial<CreateRecoveryPayload> {
   return out;
 }
 
+/** The offline cache only knows plate + model (see `FleetPlateSummary` — no
+ *  customer/company data is persisted). A cache hit fills those two fields;
+ *  company / customer name / OBU / fuel stay blank until a live lookup
+ *  (online) fills them in — same as an unknown plate today. */
+function toOfflineLookup(summary: FleetPlateSummary | undefined): VehicleLookup | null {
+  if (!summary) return null;
+  return {
+    vehicleNumber: summary.vehicleNumber,
+    vehicleModel: summary.vehicleModel,
+    company: null,
+    customerName: null,
+    obuNumber: null,
+    fuelType: null,
+  };
+}
+
 /**
  * Fleet autofill — typing a plate looks it up (debounced) and fills model /
  * company / PIC contract holder plus the read-only OBU + fuel pair. Editable
  * fields are only written when the user hasn't touched them: a field is
  * overwritten when it is empty or still holds the previous lookup's value.
+ *
+ * Offline (or when the live lookup errors), the debounced plate is resolved
+ * from the cached fleet-plate snapshot (`useFleetPlates`) instead — but that
+ * cache holds no customer/company data (see `FleetPlateSummary`), so only
+ * plate + model autofill offline; the PII fields fill in once back online.
  */
 function useFleetAutofill(
   form: FormState,
   setForm: Dispatch<SetStateAction<FormState>>,
   online: boolean,
+  lookupPlate: (plate: string) => FleetPlateSummary | undefined,
 ): void {
   const [plateQuery, setPlateQuery] = useState('');
   useEffect(() => {
@@ -109,7 +137,7 @@ function useFleetAutofill(
     return () => clearTimeout(timer);
   }, [form.vehicleNumber]);
 
-  const { data: fleet } = useQuery<VehicleLookup | null, Error>({
+  const { data: fleetOnline, isError } = useQuery<VehicleLookup | null, Error>({
     queryKey: ['mobile-vehicle-lookup', plateQuery],
     queryFn: ({ signal }) =>
       mobileApi.get<VehicleLookup | null>(
@@ -119,6 +147,13 @@ function useFleetAutofill(
     enabled: online && plateQuery.length >= 4,
     staleTime: 60 * 1000,
   });
+
+  const fleet: VehicleLookup | null | undefined =
+    plateQuery.length < 4
+      ? undefined
+      : online && !isError
+        ? fleetOnline
+        : toOfflineLookup(lookupPlate(plateQuery));
 
   const lastAutofill = useRef({ vehicleModel: '', company: '', customerName: '' });
   // Effect event: reads the latest form without re-running the effect on every
@@ -217,18 +252,38 @@ function useWorkshopList(): string[] {
  *
  * Lets an SRT raise a job from the field instead of phoning it in. The JOB /
  * VEHICLE / CUSTOMER sections mirror the mobile Detailing Form so a CCR moving
- * between the two reads the same layout. Creation is online-only by design: the
- * server validates the plate against the fleet master and rejects a same-day
- * duplicate, neither of which an offline replay could answer, so the submit is
- * gated on connectivity rather than queued.
+ * between the two reads the same layout.
  *
- * POST /api/mobile/recoveries → 404 unknown plate, 409 open job already today.
+ * Creation is offline-tolerant: the plate is checked against a cached fleet
+ * snapshot (`useFleetPlates`) rather than the live server, and the submit
+ * goes through `submitOrQueue` — sent immediately when online, queued
+ * otherwise and created on replay. A plate the cache doesn't recognise is
+ * still blocked client-side while offline (nothing to validate it against
+ * yet); the server re-validates on replay regardless (see below).
+ *
+ * POST /api/mobile/recoveries → 404 unknown plate, 409 open job already
+ * today (the plate+day duplicate check IS the idempotency guard for a
+ * replayed queue item — the queue treats a 409 as success).
  */
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in layout
+/** The confirmation screen's two shapes: a live-created job (server reference,
+ *  replication status) or one saved to the offline queue (no reference yet —
+ *  the plate stands in for it). */
+type CreatedState =
+  | { status: 'sent'; response: CreateRecoveryResponse }
+  | { status: 'queued'; vehicleNumber: string };
+
 export default function NewRecoveryPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user } = useMobileAuth();
+
+  // Stable id for the offline queue entry only — the server has no client-id
+  // field for this endpoint (the plate+day duplicate check is its dedupe
+  // guard), so this never rides in the request body. It just keeps a remount
+  // (e.g. Android killing the tab after a queued submit) from enqueueing a
+  // second item under a fresh id. Cleared on any outcome, like the claim form.
+  const clientRecoveryId = useStableClientId('recovery:new', CLAIM_CLIENT_ID_TTL_MS);
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [pairs, setPairsState] = useState<ScopePair[]>([{ workshop: '', scope: '' }]);
@@ -237,7 +292,7 @@ export default function NewRecoveryPage() {
   const [replacement, setReplacement] = useState<ReplacementDecision | null>(null);
   /** null = untouched, so the roster default can still apply once it loads. */
   const [assigneePick, setAssigneePick] = useState<string | null>(null);
-  const [created, setCreated] = useState<CreateRecoveryResponse | null>(null);
+  const [created, setCreated] = useState<CreatedState | null>(null);
 
   function update<K extends keyof FormState>(key: K, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -271,23 +326,55 @@ export default function NewRecoveryPage() {
   // GBCR workshop partners — the same admin-managed list the web planner uses.
   const workshops = useWorkshopList();
 
+  // Cached fleet-plate snapshot — backs offline autofill and plate validation.
+  const { plates: fleetPlates, lookup: lookupFleetPlate } = useFleetPlates();
+
   // Fleet autofill — plate → model / company / PIC holder / OBU / fuel.
-  useFleetAutofill(form, setForm, online);
+  useFleetAutofill(form, setForm, online, lookupFleetPlate);
 
   const { assignee, assigneeOptions } = useAssigneeOptions(roster, user?.email, assigneePick);
+
+  // Offline plate check — distinguishes "the fleet cache was never
+  // downloaded" (nothing was actually checked) from "the cache has data and
+  // doesn't recognise this plate" (the same rejection the server would give).
+  const offlinePlateMessage = offlinePlateError({
+    online,
+    vehicleNumber: form.vehicleNumber,
+    hasCachedPlates: fleetPlates.length > 0,
+    plateKnown: Boolean(lookupFleetPlate(form.vehicleNumber)),
+  });
+  const plateBlocked = Boolean(offlinePlateMessage);
 
   // ── Submit ──────────────────────────────────────────────────────────────
 
   const { mutate, isPending, error, reset } = useMutation<
-    CreateRecoveryResponse,
+    SubmitOutcome<CreateRecoveryResponse>,
     Error,
     CreateRecoveryPayload
   >({
+    // submitOrQueue decides network-vs-queue itself and must run while offline.
+    networkMode: 'offlineFirst',
     mutationFn: (payload) =>
-      mobileApi.post<CreateRecoveryResponse>('/api/mobile/recoveries', payload),
-    onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
-      setCreated(result);
+      submitOrQueue<CreateRecoveryResponse>({
+        id: clientRecoveryId,
+        url: '/api/mobile/recoveries',
+        body: payload,
+        kind: 'recovery-create',
+      }),
+    onSuccess: (outcome, payload) => {
+      // Cleared on ANY outcome (sent or queued) — a queued item doesn't need
+      // it (the plate+day check is the server's dedupe guard), and a sent one
+      // no longer does either. Either way the next job gets a fresh id.
+      clearStableClientId('recovery:new');
+      if (outcome.status === 'sent') {
+        void queryClient.invalidateQueries({ queryKey: ['mobile-recoveries'] });
+        setCreated({ status: 'sent', response: outcome.data });
+        return;
+      }
+      // 'queued', or — unreachable here since this call never sets
+      // conflictOn409 — 'conflict'. Either way nothing was created yet;
+      // the queued-saved panel is the right fallback for both.
+      setCreated({ status: 'queued', vehicleNumber: payload.vehicleNumber });
     },
   });
 
@@ -299,7 +386,7 @@ export default function NewRecoveryPage() {
     joinedScope,
     replacement,
     otIncomplete,
-    online,
+    plateBlocked,
     isPending,
   });
 
@@ -335,22 +422,35 @@ export default function NewRecoveryPage() {
   }
 
   // A rejected plate belongs beside the plate field; everything else (duplicate
-  // job, auth, server) surfaces next to the submit button.
-  const { vehicleError, submitError } = splitRecoveryError(error);
+  // job, auth, server) surfaces next to the submit button. The offline
+  // unknown-plate block takes priority — it's the reason submit is disabled
+  // right now, whereas a server error is stale the moment the plate changes.
+  const { vehicleError: serverVehicleError, submitError } = splitRecoveryError(error);
+  const vehicleError = offlinePlateMessage || serverVehicleError;
 
   const backButton = <MobileBackButton onClick={() => router.back()} label="Go back" />;
 
   // ── Created ─────────────────────────────────────────────────────────────
 
   if (created) {
+    const isQueued = created.status === 'queued';
     return (
       <div className="flex flex-1 flex-col">
-        <MobileHeader title="Recovery Job Created" leading={backButton} />
+        <MobileHeader title={isQueued ? 'Recovery Job Saved' : 'Recovery Job Created'} leading={backButton} />
         <RecoveryCreatedPanel
-          reference={created.detailId ?? created.jobId}
-          replicated={created.replicated}
+          reference={
+            created.status === 'sent'
+              ? (created.response.detailId ?? created.response.jobId)
+              : created.vehicleNumber
+          }
+          replicated={created.status === 'sent' ? created.response.replicated : true}
+          queued={isQueued}
           onView={() =>
-            router.push(created.caseId ? `/m/recoveries/${created.caseId}` : '/m/recoveries')
+            router.push(
+              created.status === 'sent' && created.response.caseId
+                ? `/m/recoveries/${created.response.caseId}`
+                : '/m/recoveries',
+            )
           }
         />
       </div>
@@ -433,7 +533,8 @@ export default function NewRecoveryPage() {
           {submitError && <ErrorBox message={submitError} className="mb-2" />}
           {!online && (
             <p role="status" className="mb-2 text-center text-xs text-amber-700">
-              You&apos;re offline — job creation needs a live connection to check the plate.
+              You&apos;re offline — this job will be saved on this phone and created once
+              you&apos;re back online.
             </p>
           )}
           <Button

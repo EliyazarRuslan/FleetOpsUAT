@@ -3,9 +3,12 @@
 /**
  * Registers the offline service worker (`/sw.js`) once on mount.
  *
- * Renders nothing. Guarded so it is a no-op during SSR or in browsers without
- * service-worker support. Registration failures are swallowed — the app must
- * stay usable even if the SW cannot install (e.g. unsupported context).
+ * Renders nothing. Guarded so it is a no-op during SSR, in browsers without
+ * service-worker support, and outside production builds — dev (Turbopack)
+ * serves unhashed, mutable chunk URLs, so a caching worker there would hand
+ * out stale code on every edit. Registration failures are swallowed — the
+ * app must stay usable even if the SW cannot install (e.g. unsupported
+ * context). Offline behaviour is verified against `next build && next start`.
  */
 
 import { useEffect } from 'react';
@@ -14,6 +17,12 @@ export default function ServiceWorkerRegister(): null {
   // react-doctor-disable-next-line react-doctor/effect-needs-cleanup -- every listener IS cleaned up: they attach inside the async register() .then and push their detach fns into `detachers`, which the returned cleanup runs; the analyzer can't trace through the promise
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+      return;
+    }
+    // Dev (Turbopack) serves unhashed, mutable chunk URLs — a caching worker
+    // would hand out stale code. Offline behaviour is verified against
+    // `next build && next start`.
+    if (process.env.NODE_ENV !== 'production') {
       return;
     }
 
