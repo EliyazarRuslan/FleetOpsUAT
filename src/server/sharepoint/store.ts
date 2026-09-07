@@ -88,6 +88,17 @@ function buildRelativeKey(args: PutUploadArgs, vehicleFolder: string, filename: 
 /**
  * Store an upload. SharePoint when enabled; otherwise public/uploads.
  * Always returns an app-relative URL suitable for existing XSS allowlists.
+ *
+ * OVERWRITE SEMANTICS — relied on by callers that pass a DETERMINISTIC
+ * `relativeKey` (e.g. `/api/mobile/photos`, which derives the filename from
+ * the device's `clientPhotoId` so a replayed upload is idempotent):
+ *  - local disk: `fs.writeFile` truncates an existing file at the same path.
+ *  - SharePoint, ≤4 MB: a PUT to `…:/content` replaces the item in place.
+ *  - SharePoint, >4 MB: the chunked upload session uses
+ *    `conflictBehavior: 'rename'`, so a repeat lands beside the original as
+ *    `name 1.ext` and the mapping (a MERGE on `app_url`) repoints to it,
+ *    orphaning the first copy. Harmless for correctness — the app URL and the
+ *    DB row stay single — but it does leave a stray large file.
  */
 export async function putUpload(args: PutUploadArgs): Promise<PutUploadResult> {
   const vehicleFolder = sanitizeVehicleFolder(args.vehicleNumber);

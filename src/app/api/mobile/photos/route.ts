@@ -32,6 +32,13 @@ import {
  *     job) or a linked report; otherwise `_unlinked`.
  *   - `jobId`          (optional) fc_detailing_jobs.id — used to look up
  *     the plate when `vehicleNumber` is not sent.
+ *   - `clientPhotoId`  (optional) device-minted id for THIS photo, sent on the
+ *     live upload and reused verbatim when the same photo replays from the
+ *     offline queue. It makes the upload idempotent: the stored filename is
+ *     derived from it (so a replay overwrites the same bytes instead of
+ *     creating a second file) and every DB insert below is guarded on the
+ *     resulting url, so a replay adds no second row. Without it the endpoint
+ *     behaves as before — a random filename, and nothing to dedupe on.
  *
  * Returns { success, data: "<publicUrl>" } — the worker stores `data` as the
  * remote photo reference. Bytes go to SharePoint when SHAREPOINT_ENABLED=true.
@@ -58,6 +65,16 @@ function resolveMime(file: File): string {
   const dot = (file.name || '').lastIndexOf('.');
   const fromName = dot >= 0 ? mimeForExtension(file.name.slice(dot + 1)) : null;
   return fromName ?? 'image/jpeg';
+}
+
+/**
+ * A repeat delivery of a photo already stored — the offline queue replayed an
+ * upload the server had in fact applied. Not an error: the response still
+ * returns the same url, so the client converges. Logged so the rate is
+ * visible in the server log.
+ */
+function warnDeduped(clientPhotoId: string | null): void {
+  console.warn('[mobile-photos] duplicate upload deduped', { clientPhotoId });
 }
 
 async function plateFromDetailingJob(jobId: string): Promise<string | null> {
@@ -126,10 +143,20 @@ export async function POST(request: NextRequest) {
         ? clientClaimIdRaw.trim()
         : null;
 
+    const clientPhotoIdRaw = form.get('clientPhotoId');
+    const clientPhotoId =
+      typeof clientPhotoIdRaw === 'string' && clientPhotoIdRaw.trim()
+        ? clientPhotoIdRaw.trim()
+        : null;
+
     if (claimId && !isSafeId(claimId)) {
       return NextResponse.json({ success: false, error: 'Invalid id' }, { status: 400 });
     }
     if (clientClaimId && !isSafeId(clientClaimId)) {
+      return NextResponse.json({ success: false, error: 'Invalid id' }, { status: 400 });
+    }
+    // Goes straight into a stored filename — must be a safe id, never a path.
+    if (clientPhotoId && !isSafeId(clientPhotoId)) {
       return NextResponse.json({ success: false, error: 'Invalid id' }, { status: 400 });
     }
 
@@ -147,7 +174,7 @@ export async function POST(request: NextRequest) {
 
     if (claimId || clientClaimId) {
       const folder = claimId ?? 'unlinked';
-      const filename = `${randomUUID()}.${ext}`;
+      const filename = `${clientPhotoId ?? randomUUID()}.${ext}`;
       const relativeKey = `claim-photos/${folder}/${filename}`;
       const stored = await putUpload({
         buffer,
@@ -160,17 +187,25 @@ export async function POST(request: NextRequest) {
       const publicUrl = stored.appUrl;
 
       if (claimId) {
-        await attachClaimPhotos(claimId, [publicUrl]);
+        const inserted = await attachClaimPhotos(claimId, [publicUrl]);
+        if (inserted === 0) warnDeduped(clientPhotoId);
       } else if (clientClaimId) {
         const pool = await getPool();
-        await pool
+        // Guarded insert: a replay of the same `clientPhotoId` produces the
+        // same url, so this matches nothing and adds no second row.
+        const res = await pool
           .request()
           .input('client_claim_id', sql.NVarChar(100), clientClaimId)
           .input('url', sql.NVarChar(500), publicUrl)
           .query(`
             INSERT INTO fc_customer_claim_photos (claim_id, client_claim_id, url, created_at)
-            VALUES (NULL, @client_claim_id, @url, SYSDATETIME())
+            SELECT NULL, @client_claim_id, @url, SYSDATETIME()
+            WHERE NOT EXISTS (
+              SELECT 1 FROM fc_customer_claim_photos
+              WHERE client_claim_id = @client_claim_id AND url = @url
+            )
           `);
+        if ((res.rowsAffected[0] ?? 0) === 0) warnDeduped(clientPhotoId);
       }
 
       return NextResponse.json({ success: true, data: publicUrl }, { status: 201 });
@@ -215,7 +250,7 @@ export async function POST(request: NextRequest) {
     }
 
     const folder = linkedReportId ?? 'unlinked';
-    const filename = `${randomUUID()}.${ext}`;
+    const filename = `${clientPhotoId ?? randomUUID()}.${ext}`;
     // Bare detailing / voucher-sig uploads historically used breakdown-photos/unlinked.
     // Keep that URL shape so existing clients and XSS allowlists stay valid.
     const relativeKey = `breakdown-photos/${folder}/${filename}`;
@@ -231,15 +266,25 @@ export async function POST(request: NextRequest) {
     const publicUrl = stored.appUrl;
 
     if (linkedReportId || clientReportId) {
-      await db.breakdownReportPhoto.create({
-        data: {
-          breakdownReportId: linkedReportId,
-          clientReportId: linkedReportId ? null : clientReportId,
-          url: publicUrl,
-          mimeType: mime,
-          sizeBytes: buffer.length,
-        },
+      // A replay of the same `clientPhotoId` lands on the same url — the row
+      // is already there, so skip the insert rather than duplicate the photo.
+      const existing = await db.breakdownReportPhoto.findFirst({
+        where: { url: publicUrl },
+        select: { id: true },
       });
+      if (existing) {
+        warnDeduped(clientPhotoId);
+      } else {
+        await db.breakdownReportPhoto.create({
+          data: {
+            breakdownReportId: linkedReportId,
+            clientReportId: linkedReportId ? null : clientReportId,
+            url: publicUrl,
+            mimeType: mime,
+            sizeBytes: buffer.length,
+          },
+        });
+      }
     }
 
     return NextResponse.json({ success: true, data: publicUrl }, { status: 201 });

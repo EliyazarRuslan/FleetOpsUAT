@@ -159,7 +159,12 @@ export async function uploadOrQueuePhotosDetailed(
   // Already offline, or no session token to authenticate with → queue
   // everything up front, skip the network round-trips.
   if (!token || (typeof navigator !== 'undefined' && !navigator.onLine)) {
-    const parked = await Promise.all(photos.map((p) => queuePhoto(p, fields)));
+    const parked = await Promise.all(
+      photos.map((p) => {
+        const clientPhotoId = genId();
+        return queuePhoto(p, withPhotoId(fields, clientPhotoId), clientPhotoId);
+      }),
+    );
     // `queuePhoto` never throws (see its own doc), so `queued` only counts
     // what was actually durably parked — a quota failure here is reported in
     // `rejected` (status 0, same as the online path's equivalent failure)
@@ -177,6 +182,13 @@ export async function uploadOrQueuePhotosDetailed(
   // mobile connections.
   const outcomes = await Promise.all(
     photos.map(async (p): Promise<Outcome> => {
+      // Minted BEFORE the live attempt, not at queue time: an upload the
+      // server actually applied but this phone recorded as failed (aborted
+      // mid-response, tab killed, timeout) replays under this SAME id, so
+      // the server recognises the repeat and dedupes it. See the endpoint's
+      // `clientPhotoId` handling in `src/app/api/mobile/photos/route.ts`.
+      const clientPhotoId = genId();
+      const sentFields = withPhotoId(fields, clientPhotoId);
       try {
         // FormData construction lives inside this try too: an unexpected
         // throw here (there's no reason to expect one, but "never throws" is
@@ -185,7 +197,7 @@ export async function uploadOrQueuePhotosDetailed(
         // failing the entire submit.
         const form = new FormData();
         form.append('photo', p.file);
-        for (const [key, value] of Object.entries(fields ?? {})) {
+        for (const [key, value] of Object.entries(sentFields)) {
           form.append(key, value);
         }
         // AbortSignal.timeout is Safari/iOS 16+ only — on an older WebView the
@@ -211,11 +223,11 @@ export async function uploadOrQueuePhotosDetailed(
             // Parking itself never throws — if it still can't be parked
             // (e.g. IndexedDB quota), that's already logged inside; either
             // way this photo is reported as rejected with its true status.
-            await queuePhotoRefused(p, res.status, fields);
+            await queuePhotoRefused(p, res.status, sentFields, clientPhotoId);
             return { rejected: res.status };
           }
           console.warn(`[photo upload] transient HTTP ${res.status} — queued for replay`);
-          const parked = await queuePhoto(p, fields);
+          const parked = await queuePhoto(p, sentFields, clientPhotoId);
           // If parking a "just retry later" photo itself failed, it is NOT
           // actually queued — report it as rejected (with the HTTP status
           // that triggered the queue attempt) so it isn't silently lost.
@@ -226,20 +238,20 @@ export async function uploadOrQueuePhotosDetailed(
         console.error(
           `[photo upload] malformed response (HTTP ${res.status}) for ${p.file.name || 'photo'} — parking under Sync (needs attention)`,
         );
-        await queuePhotoRefused(p, res.status, fields);
+        await queuePhotoRefused(p, res.status, sentFields, clientPhotoId);
         return { rejected: res.status };
       } catch (err) {
         // Connection dropped mid-upload, or our timeout fired — stash it
         // rather than lose the photo.
         if (shouldQueue(err)) {
-          const parked = await queuePhoto(p, fields);
+          const parked = await queuePhoto(p, sentFields, clientPhotoId);
           return parked ? { queued: true } : { rejected: 0 };
         }
         console.error(
           `[photo upload] unexpected error for ${p.file.name || 'photo'} — parking under Sync (needs attention)`,
           err,
         );
-        await queuePhotoRefused(p, 0, fields);
+        await queuePhotoRefused(p, 0, sentFields, clientPhotoId);
         return { rejected: 0 };
       }
     }),
@@ -274,13 +286,25 @@ export async function uploadOrQueuePhotos(
   return (await uploadOrQueuePhotosDetailed(photos, token, fields)).urls;
 }
 
+/**
+ * The caller's fields plus this photo's `clientPhotoId` — a NEW object, so the
+ * caller's bag is never mutated and the live send and the queued replay carry
+ * byte-identical fields. The endpoint keys its dedupe on that id.
+ */
+function withPhotoId(
+  fields: Record<string, string> | undefined,
+  clientPhotoId: string,
+): Record<string, string> {
+  return { ...(fields ?? {}), clientPhotoId };
+}
+
 /** Shared envelope shape for a queued photo replay — see `PhotoUploadBody`. */
-function photoEnvelope(p: PickedPhoto, fields?: Record<string, string>) {
+function photoEnvelope(p: PickedPhoto, fields: Record<string, string>) {
   return {
     blob: p.file,
     fieldName: 'photo',
     fileName: p.file.name || 'photo.jpg',
-    ...(fields ? { fields } : {}),
+    fields,
   };
 }
 
@@ -294,10 +318,14 @@ function photoEnvelope(p: PickedPhoto, fields?: Record<string, string>) {
  * @returns `true` once the photo is durably queued; `false` if it could not be
  * parked at all (logged — the photo is effectively lost at that point).
  */
-async function queuePhoto(p: PickedPhoto, fields?: Record<string, string>): Promise<boolean> {
+async function queuePhoto(
+  p: PickedPhoto,
+  fields: Record<string, string>,
+  clientPhotoId: string,
+): Promise<boolean> {
   try {
     await enqueue({
-      id: genId(),
+      id: clientPhotoId,
       url: '/api/mobile/photos',
       method: 'POST',
       kind: 'mobile-photo',
@@ -324,13 +352,14 @@ async function queuePhoto(p: PickedPhoto, fields?: Record<string, string>): Prom
 async function queuePhotoRefused(
   p: PickedPhoto,
   status: number,
-  fields?: Record<string, string>,
+  fields: Record<string, string>,
+  clientPhotoId: string,
 ): Promise<boolean> {
   const now = Date.now();
   try {
     await enqueue(
       {
-        id: genId(),
+        id: clientPhotoId,
         url: '/api/mobile/photos',
         method: 'POST',
         kind: 'mobile-photo',

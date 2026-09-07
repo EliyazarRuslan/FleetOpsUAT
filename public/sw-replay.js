@@ -12,9 +12,11 @@
  * net. Both — plus a live `submitOrQueue` send — may run concurrently, which
  * is why every queued item carries a persisted `claimedUntil` stamp (see
  * `queue.ts`'s module doc): whichever replayer claims an item first is the
- * only one allowed to send it until the claim expires. This matters because
- * `/api/mobile/photos` has NO server-side dedupe — an unguarded double-send
- * would create a duplicate file and row.
+ * only one allowed to send it until the claim expires. This matters even
+ * though every endpoint now dedupes on a stable client id
+ * (`/api/mobile/photos` on `clientPhotoId` since phase 2c): those guards
+ * catch a SEQUENTIAL repeat, but two simultaneous sends of the same photo
+ * can both pass them and create a duplicate row.
  *
  * A worker must NEVER create or migrate the page's IndexedDB schema — both
  * `openDb` calls below abort their own `onupgradeneeded` and treat that as
@@ -36,9 +38,10 @@
  * expire and be re-taken by someone else. This does not close every race:
  * if the fetch is aborted (worker killed, connection drops) at the exact
  * moment the server actually applied the write, nobody learns it
- * succeeded and the item is kept for a later replay — a genuine
- * double-send for an endpoint with no server-side dedupe
- * (`/api/mobile/photos`) remains a residual, accepted risk. A worker
+ * succeeded and the item is kept for a later replay — absorbed by the
+ * server's client-id dedupe (`/api/mobile/photos` on `clientPhotoId`).
+ * The only residual is an item queued without such an id, by an app
+ * version older than phase 2c. A worker
  * killed mid-send otherwise just leaves the item claimed until the stamp
  * expires (~40 s) — a bounded delay, not a bug.
  *

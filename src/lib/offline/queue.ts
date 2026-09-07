@@ -9,11 +9,17 @@
  * Three things can replay this queue: the page's own `flushQueue` (the 30 s
  * auto-flush and the manual "Sync now" button — see `useOfflineQueue.ts`),
  * and the service worker's Background Sync replay (`public/sw-replay.js`).
- * MOST write endpoints dedupe on a stable client id (`clientReportId`,
- * `clientClaimId`, …) or are idempotent upserts, so a double-send from two of
- * these racing is harmless — EXCEPT `/api/mobile/photos`, which has NO
- * server-side dedupe: two concurrent sends of the same queued photo would
- * create two uploaded files and two rows. Every item therefore carries a
+ * EVERY write endpoint dedupes on a stable client id (`clientReportId`,
+ * `clientClaimId`, `clientPhotoId`, …) or is an idempotent upsert, so a
+ * replay of a write the server already applied is absorbed server-side.
+ * `/api/mobile/photos` was the last exception until phase 2c: it now derives
+ * the stored filename from the photo's `clientPhotoId` and guards every
+ * insert on the resulting url, so a replay overwrites the same bytes and adds
+ * no second row.
+ *
+ * That dedupe is a backstop for a SEQUENTIAL replay, not a licence to
+ * double-send: the guards are `WHERE NOT EXISTS` / find-then-create, which two
+ * simultaneous requests can both pass. Every item therefore still carries a
  * persisted `claimedUntil` stamp (see {@link claimQueued}): whichever
  * replayer claims an item first is the only one allowed to send it until the
  * claim expires, so page and worker can never both have the same item in
@@ -59,10 +65,12 @@
  * and be re-taken by someone else. This does not close every race: if the
  * request is aborted client-side (the `fetch` throws, or the tab/worker is
  * killed) at the exact moment the server actually applied it, nobody
- * learns the write succeeded and the item is kept for a later replay — a
- * genuine double-send for an endpoint with no server-side dedupe
- * (`/api/mobile/photos`) remains a residual, accepted risk this mechanism
- * cannot close. A replayer killed mid-send otherwise just leaves the item
+ * learns the write succeeded and the item is kept for a later replay. The
+ * server-side dedupe absorbs that replay for every endpoint carrying a
+ * client id — `/api/mobile/photos` included, via `clientPhotoId`. The only
+ * residual is a photo queued WITHOUT one, by an app version older than
+ * phase 2c: it has nothing to dedupe on and would land twice.
+ * A replayer killed mid-send otherwise just leaves the item
  * claimed until the stamp expires (up to ~55 s on the page, ~40 s in the
  * worker) — a bounded delay, not a bug.
  */
@@ -390,7 +398,7 @@ function withoutClaim(item: QueuedItem): QueuedItem {
  * Attempts to claim `id` for the next `ttlMs` so exactly one replayer (this
  * page's `flushQueue`, a concurrent `submitOrQueue` live send, or the
  * worker's Background Sync) can send it at a time — see the module doc for
- * why this matters (`/api/mobile/photos` has no server-side dedupe).
+ * why this still matters even though every endpoint dedupes on a client id.
  * `ttlMs` defaults to the write timeout plus {@link CLAIM_GRACE_MS} — see
  * the module doc's "A claim is held for..." paragraph for why the margin
  * matters and what it does not close.
@@ -657,8 +665,9 @@ const BODY_REFUSAL_STATUSES = new Set([400, 413, 415, 422]);
  * see {@link claimQueued}): some replayer (the worker's Background Sync, or
  * a live `submitOrQueue` send) is sending this EXACT record right now, and
  * forcing a reset-and-resend here would fire a concurrent second send of
- * the same body — a duplicate photo for `/api/mobile/photos`, which has no
- * server-side dedupe. An EXPIRED claim (the replayer that took it died, or
+ * the same body. The server's client-id dedupe (`clientPhotoId` for
+ * `/api/mobile/photos`) only catches a SEQUENTIAL repeat — two simultaneous
+ * sends can both pass its `WHERE NOT EXISTS` guard. An EXPIRED claim (the replayer that took it died, or
  * never wrote back) is still stripped and the item still reset — that is
  * the stale-claim case this function's "should never block an explicit
  * retry" behaviour is for.
@@ -911,8 +920,8 @@ export async function flushQueue(
 
     // Claim the item so a concurrent replayer (the worker's Background Sync,
     // or a live `submitOrQueue` send racing a reconnect) cannot send it at
-    // the same time — see the module doc for why (`/api/mobile/photos` has
-    // no server-side dedupe). `claimed` is the freshest DB record, not the
+    // the same time — see the module doc for why the server-side dedupe does
+    // not make this redundant. `claimed` is the freshest DB record, not the
     // (possibly stale) snapshot above; every write below is derived from it.
     // (A replayer killed mid-send just leaves the item claimed until the
     // stamp naturally expires — a bounded delay, not a bug; see the module

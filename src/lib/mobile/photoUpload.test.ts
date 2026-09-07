@@ -287,3 +287,102 @@ describe('rejectedPhotoMessage', () => {
     expect(msg).toContain('unreadable response from the server');
   });
 });
+
+/**
+ * Task A (phase 2c): every photo carries a device-minted `clientPhotoId`, and
+ * the id is minted BEFORE the live send so a delivered-but-reported-failed
+ * upload replays under the same id and the server dedupes it.
+ */
+describe('clientPhotoId', () => {
+  /** The `clientPhotoId` on a mocked fetch call's multipart body. */
+  function sentPhotoId(init: RequestInit | undefined): string {
+    const form = init?.body as FormData;
+    return form.get('clientPhotoId') as string;
+  }
+
+  /** The `fields` bag inside a queued item's photo envelope. */
+  function envelopeFields(item: unknown): Record<string, string> {
+    return (item as { body: { fields?: Record<string, string> } }).body.fields ?? {};
+  }
+
+  it('sends a clientPhotoId on the live upload', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ success: true, data: '/uploads/x.jpg' }), { status: 200 }));
+
+    await uploadOrQueuePhotos([makePhoto()], 'tok');
+
+    expect(sentPhotoId(fetchMock.mock.calls[0][1] as RequestInit)).toBeTruthy();
+  });
+
+  it('mints a distinct id per photo in one batch', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ success: true, data: '/uploads/x.jpg' }), { status: 200 }));
+
+    await uploadOrQueuePhotos([makePhoto('a.jpg'), makePhoto('b.jpg')], 'tok');
+
+    const ids = fetchMock.mock.calls.map((c) => sentPhotoId(c[1] as RequestInit));
+    expect(new Set(ids).size).toBe(2);
+  });
+
+  it('keeps the caller fields alongside the clientPhotoId', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ success: true, data: '/uploads/x.jpg' }), { status: 200 }));
+
+    await uploadOrQueuePhotos([makePhoto()], 'tok', { reportId: 'r-1' });
+
+    const form = (fetchMock.mock.calls[0][1] as RequestInit).body as FormData;
+    expect(form.get('reportId')).toBe('r-1');
+    expect(form.get('clientPhotoId')).toBeTruthy();
+  });
+
+  it('a transient failure replays under the SAME id the live send used', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 503 }));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await uploadOrQueuePhotos([makePhoto()], 'tok');
+
+    const sent = sentPhotoId(fetchMock.mock.calls[0][1] as RequestInit);
+    const item = enqueueMock.mock.calls[0][0];
+    expect(item.id).toBe(sent);
+    expect(envelopeFields(item).clientPhotoId).toBe(sent);
+  });
+
+  it('a refused photo is parked pre-failed under the SAME id the live send used', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 413 }));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await uploadOrQueuePhotos([makePhoto()], 'tok');
+
+    const sent = sentPhotoId(fetchMock.mock.calls[0][1] as RequestInit);
+    const item = enqueueMock.mock.calls[0][0];
+    expect(item).toMatchObject({ id: sent, failed: true });
+    expect(envelopeFields(item).clientPhotoId).toBe(sent);
+  });
+
+  it('a network TypeError replays under the SAME id the live send used', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await uploadOrQueuePhotos([makePhoto()], 'tok');
+
+    const sent = sentPhotoId(fetchMock.mock.calls[0][1] as RequestInit);
+    const item = enqueueMock.mock.calls[0][0];
+    expect(item.id).toBe(sent);
+    expect(envelopeFields(item).clientPhotoId).toBe(sent);
+  });
+
+  it('an offline park (no live send) still carries an id matching the queue item id', async () => {
+    setOnline(false);
+
+    await uploadOrQueuePhotos([makePhoto('a.jpg'), makePhoto('b.jpg')], 'tok', { reportId: 'r-1' });
+
+    expect(enqueueMock).toHaveBeenCalledTimes(2);
+    const ids = enqueueMock.mock.calls.map(([item]) => item.id);
+    expect(new Set(ids).size).toBe(2);
+    enqueueMock.mock.calls.forEach(([item]) => {
+      expect(envelopeFields(item)).toMatchObject({ reportId: 'r-1', clientPhotoId: item.id });
+    });
+  });
+});
