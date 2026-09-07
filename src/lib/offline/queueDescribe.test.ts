@@ -6,15 +6,26 @@ import { describeQueuedItem, queuedAssignmentKeys, queuedItemState } from './que
 const base = { url: '/x', method: 'POST', createdAt: 1 } as const;
 
 describe('describeQueuedItem', () => {
-  it('labels a breakdown report with its plate and job', () => {
+  it('labels a breakdown report by its job (real payload has no vehicleNumber)', () => {
+    // Real shape from useBreakdownReport.ts: { assignmentId, clientReportId,
+    // summary, severity, reportedAt, photoIds, notes } — the plate only lives
+    // JSON-stuffed inside `notes`, which we deliberately do not parse here.
     const d = describeQueuedItem({
       ...base,
       id: 'r1',
       kind: 'breakdown-report',
-      body: { assignmentId: 'job-1', vehicleNumber: 'SKA1234A' },
+      body: {
+        assignmentId: 'job-1',
+        clientReportId: 'r1',
+        summary: 'engine',
+        severity: 'HIGH',
+        reportedAt: '2026-01-01T00:00:00Z',
+        photoIds: [],
+        notes: JSON.stringify({ vehicleNumber: 'SKA1234A' }),
+      },
     } as QueuedItem);
     expect(d.label).toBe('Breakdown report');
-    expect(d.target).toBe('SKA1234A · job job-1');
+    expect(d.target).toBe('job job-1');
   });
 
   it('labels a detailing save from its url', () => {
@@ -29,7 +40,29 @@ describe('describeQueuedItem', () => {
     expect(d.target).toBe('SKB1 · job J9');
   });
 
-  it('labels a claim with category and amount', () => {
+  it('decodes a percent-encoded job id from the url', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 's2',
+      kind: 'detailing-save',
+      url: '/api/mobile/assignments/JOB%2F9/save',
+      body: {},
+    } as QueuedItem);
+    expect(d.target).toBe('job JOB/9');
+  });
+
+  it('falls back to the raw fragment when the url segment is not valid percent-encoding', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 's3',
+      kind: 'detailing-save',
+      url: '/api/mobile/assignments/%zz/save',
+      body: {},
+    } as QueuedItem);
+    expect(d.target).toBe('job %zz');
+  });
+
+  it('labels a claim with category and amount, formatted as SGD', () => {
     const d = describeQueuedItem({
       ...base,
       id: 'c1',
@@ -38,6 +71,16 @@ describe('describeQueuedItem', () => {
     } as QueuedItem);
     expect(d.label).toBe('Customer claim');
     expect(d.target).toBe('PARKING · $12.50');
+  });
+
+  it('formats a large claim amount with thousands separators', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 'c2',
+      kind: 'customer-claim',
+      body: { category: 'DAMAGE', amount: 1234.5 },
+    } as QueuedItem);
+    expect(d.target).toBe('DAMAGE · $1,234.50');
   });
 
   it('labels a photo by file name and plate', () => {
@@ -59,13 +102,39 @@ describe('describeQueuedItem', () => {
 });
 
 describe('queuedItemState', () => {
-  it('is "failed" when set aside, "retrying" after attempts, else "waiting"', () => {
+  it('is "failed" when set aside', () => {
     expect(
       queuedItemState({ ...base, id: 'a', kind: 'k', body: {}, failed: true } as QueuedItem),
     ).toBe('failed');
+  });
+
+  it('is "retrying" after a rejected/transient attempt', () => {
     expect(
-      queuedItemState({ ...base, id: 'a', kind: 'k', body: {}, attempts: 2 } as QueuedItem),
+      queuedItemState({
+        ...base,
+        id: 'a',
+        kind: 'k',
+        body: {},
+        attempts: 2,
+        lastStatus: 500,
+      } as QueuedItem),
     ).toBe('retrying');
+  });
+
+  it('is "waiting" — not "retrying" — after a network failure (lastStatus 0): going offline is not a rejection', () => {
+    expect(
+      queuedItemState({
+        ...base,
+        id: 'a',
+        kind: 'k',
+        body: {},
+        attempts: 1,
+        lastStatus: 0,
+      } as QueuedItem),
+    ).toBe('waiting');
+  });
+
+  it('is "waiting" with no attempts yet', () => {
     expect(queuedItemState({ ...base, id: 'a', kind: 'k', body: {} } as QueuedItem)).toBe(
       'waiting',
     );
@@ -73,13 +142,15 @@ describe('queuedItemState', () => {
 });
 
 describe('queuedAssignmentKeys', () => {
-  it('collects assignment ids from breakdown bodies, save urls and detailing bodies', () => {
+  it('collects assignment ids from breakdown bodies, save urls, detailing bodies and photo fields', () => {
     const keys = queuedAssignmentKeys([
       { ...base, id: '1', kind: 'breakdown-report', body: { assignmentId: 'A' } },
       { ...base, id: '2', kind: 'detailing-save', url: '/api/mobile/assignments/B/save', body: {} },
       { ...base, id: '3', kind: 'detailing-report', body: { dispatchId: 'C', detailingJobId: 'D' } },
       { ...base, id: '4', kind: 'customer-claim', body: {} },
+      // Real shape from uploadDetailingPhotos.ts: the job id rides in body.fields.jobId.
+      { ...base, id: '5', kind: 'mobile-photo', body: { fields: { jobId: 'E' } } },
     ] as QueuedItem[]);
-    expect([...keys].sort()).toEqual(['A', 'B', 'C', 'D']);
+    expect([...keys].sort()).toEqual(['A', 'B', 'C', 'D', 'E']);
   });
 });

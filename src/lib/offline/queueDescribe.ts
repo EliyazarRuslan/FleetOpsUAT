@@ -1,4 +1,5 @@
 /** Pure helpers that turn a QueuedItem into something a runner can read (Module G — phase 2a). */
+import { formatSgd } from '@/lib/mobile/format';
 import type { QueuedItem } from './queue';
 
 export interface QueuedItemDescription {
@@ -21,7 +22,16 @@ function str(v: unknown): string | null {
 
 function jobFromUrl(url: string): string | null {
   const m = /\/assignments\/([^/]+)\//.exec(url);
-  return m ? decodeURIComponent(m[1]) : null;
+  if (!m) return null;
+  // A stored url can carry a malformed percent-encoding (e.g. a stray `%zz`
+  // from an odd job id) — decodeURIComponent throws on that, and this runs
+  // inside a render useMemo on the sync screen, so a raw throw here would
+  // crash the render. Fall back to the raw fragment rather than blow up.
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return m[1];
+  }
 }
 
 function join(parts: Array<string | null>): string {
@@ -42,7 +52,7 @@ export function describeQueuedItem(item: QueuedItem): QueuedItemDescription {
       return { label, target: join([str(body.vehicleNumber), job && `job ${job}`]) };
     }
     case 'customer-claim': {
-      const amount = typeof body.amount === 'number' ? `$${body.amount.toFixed(2)}` : null;
+      const amount = typeof body.amount === 'number' ? formatSgd(body.amount) : null;
       return { label, target: join([str(body.category), amount]) };
     }
     case 'mobile-photo': {
@@ -58,7 +68,10 @@ export type QueuedItemState = 'waiting' | 'retrying' | 'failed';
 
 export function queuedItemState(item: QueuedItem): QueuedItemState {
   if (item.failed) return 'failed';
-  if ((item.attempts ?? 0) > 0) return 'retrying';
+  // A network failure (lastStatus 0) means the device went offline, not that
+  // the server rejected anything — that isn't "retrying" in the sense the
+  // runner cares about, so it stays "waiting" for connectivity to return.
+  if ((item.attempts ?? 0) > 0 && (item.lastStatus ?? 0) !== 0) return 'retrying';
   return 'waiting';
 }
 
@@ -71,6 +84,10 @@ export function queuedAssignmentKeys(items: QueuedItem[]): Set<string> {
       const v = str(body[k]);
       if (v) keys.add(v);
     }
+    // Queued photos (uploadDetailingPhotos.ts) stash the job id in fields.jobId.
+    const fields = (body.fields ?? {}) as Record<string, unknown>;
+    const fieldsJobId = str(fields.jobId);
+    if (fieldsJobId) keys.add(fieldsJobId);
     const fromUrl = jobFromUrl(item.url);
     if (fromUrl) keys.add(fromUrl);
   }
