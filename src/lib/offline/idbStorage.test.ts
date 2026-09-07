@@ -49,3 +49,26 @@ describe('idbStorage without IndexedDB', () => {
     error.mockRestore();
   });
 });
+
+describe('idbStorage when the IndexedDB open request never settles', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+    vi.useRealTimers();
+  });
+
+  it('times out and resolves null instead of hanging the restore gate', async () => {
+    vi.stubGlobal('indexedDB', { open: () => ({}) });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.resetModules();
+    vi.useFakeTimers();
+    const { idbStorage: fresh } = await import('./idbStorage');
+
+    const read = fresh.getItem('k');
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await read).toBeNull();
+    expect(warn).toHaveBeenCalledOnce();
+
+    warn.mockRestore();
+  });
+});

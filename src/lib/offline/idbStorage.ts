@@ -13,6 +13,11 @@ const DB_NAME = 'fleetops-query-cache';
 const DB_VERSION = 1;
 const STORE = 'kv';
 
+/** `indexedDB.open()` can stall without firing onsuccess/onerror (blocked by
+ * another tab across a version change, some Android WebView states) — the
+ * restore gate must never hang the app waiting on a read past this bound. */
+const READ_TIMEOUT_MS = 3000;
+
 export interface AsyncKeyValueStorage {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
@@ -37,6 +42,7 @@ function openDb(): Promise<IDBDatabase> {
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error('Failed to open query cache DB'));
+    request.onblocked = () => reject(new Error('IndexedDB open blocked by another connection'));
   });
 
   // Let a later call retry instead of caching the rejection forever.
@@ -45,6 +51,29 @@ function openDb(): Promise<IDBDatabase> {
   });
 
   return dbPromise;
+}
+
+/** Resolves `null` if the read has not settled in time — the restore gate must never hang the app. */
+function withReadTimeout<T>(promise: Promise<T>): Promise<T | null> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      console.warn('[query cache] read timed out, treating as empty');
+      resolve(null);
+    }, READ_TIMEOUT_MS);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        // Fails fast rather than waiting out the timeout — still exactly one
+        // warning per failed read, same invariant as the timeout branch above.
+        console.warn('[query cache] read failed, treating as empty', err);
+        resolve(null);
+      },
+    );
+  });
 }
 
 function promisifyRequest<T>(request: IDBRequest<T>): Promise<T> {
@@ -70,11 +99,13 @@ function runWrite(fn: (store: IDBObjectStore) => void): Promise<void> {
 export const idbStorage: AsyncKeyValueStorage = {
   async getItem(key) {
     try {
-      const db = await openDb();
-      const value = await promisifyRequest(db.transaction(STORE, 'readonly').objectStore(STORE).get(key));
+      const value = await withReadTimeout(
+        openDb().then((db) => promisifyRequest(db.transaction(STORE, 'readonly').objectStore(STORE).get(key))),
+      );
       return typeof value === 'string' ? value : null;
     } catch (err) {
-      // No IndexedDB (SSR / private mode) or a broken DB → behave like an empty cache, but say so.
+      // withReadTimeout never rejects (both the timeout and failure branches
+      // resolve null after warning), so this is a defensive fallback only.
       console.warn('[query cache] read failed, treating as empty', err);
       return null;
     }

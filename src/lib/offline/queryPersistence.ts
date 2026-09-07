@@ -52,6 +52,8 @@ export const PERSISTED_QUERY_KEY_PREFIXES: readonly string[] = [
   'mobile-voucher-form',
   'mobile-rental-vehicles',
   'mobile-lta',
+  'mobile-charges',
+  'mobile-vouchers',
 ];
 
 /** Persist only settled, successful queries on the allowlist. */
