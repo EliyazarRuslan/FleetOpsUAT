@@ -14,6 +14,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { MobileAuthContext, type MobileAuthState } from './auth-context';
 import {
   clearMobileToken,
@@ -22,6 +23,7 @@ import {
   mobileApi,
   setMobileToken,
 } from './client';
+import { clearPersistedQueries } from '@/lib/offline/queryPersistence';
 import type { LoginResponse, MobileUser } from './types';
 
 const USER_KEY = 'fleetops_mobile_user';
@@ -47,6 +49,8 @@ function persistUser(user: MobileUser): void {
 export function MobileAuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<MobileUser | null>(null);
   const [loading, setLoading] = useState(true);
+  // MobileAuthProvider renders inside MobileQueryProvider (see src/app/m/layout.tsx).
+  const queryClient = useQueryClient();
 
   // Restore session from localStorage on mount.
   useEffect(() => {
@@ -58,11 +62,19 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
 
   }, []);
 
-  const applySession = useCallback((session: LoginResponse) => {
-    setMobileToken(session.token);
-    persistUser(session.user);
-    setUser(session.user);
-  }, []);
+  const applySession = useCallback(
+    (session: LoginResponse) => {
+      // A different user may be logging in on the same phone — drop whatever
+      // the previous session cached (memory first, then IndexedDB) before
+      // storing the new identity.
+      queryClient.clear();
+      void clearPersistedQueries();
+      setMobileToken(session.token);
+      persistUser(session.user);
+      setUser(session.user);
+    },
+    [queryClient],
+  );
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -107,8 +119,10 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
     } catch {
       // ignore
     }
+    queryClient.clear();
+    void clearPersistedQueries();
     setUser(null);
-  }, []);
+  }, [queryClient]);
 
   const value = useMemo<MobileAuthState>(
     () => ({
