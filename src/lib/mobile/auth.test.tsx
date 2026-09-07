@@ -14,11 +14,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { idbStorage } from '@/lib/offline/idbStorage';
 import { QUERY_CACHE_KEY } from '@/lib/offline/queryPersistence';
 import { enqueue, listQueued } from '@/lib/offline/queue';
+import { MIRRORED_TOKEN_KEY } from './sessionMirror';
 import { MobileAuthProvider } from './auth';
 import { useMobileAuth } from './auth-context';
 import type { MobileUser } from './types';
 
 const TOKEN_KEY = 'fleetops_mobile_token';
+const DRAINED_SCOPES_KEY = 'fleetops_drained_scopes';
 
 /** This project's jsdom + Node combination ships no working `window.localStorage`
  * (jsdom now defers to Node's native Web Storage, which is gated behind a flag
@@ -164,5 +166,69 @@ describe('MobileAuthProvider cache hygiene', () => {
       const [item] = await listQueued();
       expect(item.failed).toBeUndefined();
     });
+  });
+});
+
+describe('MobileAuthProvider session-restore backfill (phase 2b)', () => {
+  beforeEach(async () => {
+    await idbStorage.removeItem(MIRRORED_TOKEN_KEY);
+    await idbStorage.removeItem(DRAINED_SCOPES_KEY);
+  });
+
+  it('mirrors an existing (pre-mirror) token into IndexedDB on mount, for Background Sync', async () => {
+    // Simulates a 30-day session that predates the token mirror — logging in
+    // again isn't required for Background Sync to start working for it.
+    window.localStorage.setItem(TOKEN_KEY, 'existing-token');
+    window.localStorage.setItem(
+      'fleetops_mobile_user',
+      JSON.stringify({ id: 'u1', email: 'a@example.com', fullName: 'A User', role: 'CCE' }),
+    );
+
+    await mount();
+
+    await vi.waitFor(async () => {
+      expect(await idbStorage.getItem(MIRRORED_TOKEN_KEY)).toBe('existing-token');
+    });
+  });
+
+  it('does not mirror anything when there is no stored token', async () => {
+    await mount();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await idbStorage.getItem(MIRRORED_TOKEN_KEY)).toBeNull();
+  });
+
+  it("sweeps worker-drained client-id scopes on mount: clears each drained scope's id and removes the list", async () => {
+    window.localStorage.setItem(
+      'fleetops_client_id:breakdown:job-9',
+      JSON.stringify({ id: 'drained-by-worker', ts: Date.now() }),
+    );
+    window.localStorage.setItem(
+      'fleetops_client_id:detailing:job-2',
+      JSON.stringify({ id: 'untouched', ts: Date.now() }),
+    );
+    await idbStorage.setItem(DRAINED_SCOPES_KEY, JSON.stringify(['breakdown:job-9']));
+
+    await mount();
+
+    await vi.waitFor(() => {
+      expect(window.localStorage.getItem('fleetops_client_id:breakdown:job-9')).toBeNull();
+    });
+    expect(window.localStorage.getItem('fleetops_client_id:detailing:job-2')).toBeTruthy();
+    await vi.waitFor(async () => {
+      expect(await idbStorage.getItem(DRAINED_SCOPES_KEY)).toBeNull();
+    });
+  });
+
+  it('does nothing (and does not throw) when there is no drained-scopes list', async () => {
+    await mount();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await idbStorage.getItem(DRAINED_SCOPES_KEY)).toBeNull();
+  });
+
+  it('tolerates a malformed drained-scopes list without throwing', async () => {
+    await idbStorage.setItem(DRAINED_SCOPES_KEY, 'not json');
+    const { result } = await mount();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(result.current.loading).toBe(false);
   });
 });

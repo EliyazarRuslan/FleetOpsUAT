@@ -23,13 +23,47 @@ import {
   mobileApi,
   setMobileToken,
 } from './client';
+import { mirrorToken } from './sessionMirror';
+import { idbStorage } from '@/lib/offline/idbStorage';
 import { clearPersistedQueries } from '@/lib/offline/queryPersistence';
-import { clearAllStableClientIds } from '@/lib/offline/clientId';
+import { clearAllStableClientIds, clearStableClientId } from '@/lib/offline/clientId';
 import { listQueued, retryAuthRejected } from '@/lib/offline/queue';
 import { requestImmediateFlush } from '@/lib/offline/useOfflineQueue';
 import type { LoginResponse, MobileUser } from './types';
 
 const USER_KEY = 'fleetops_mobile_user';
+
+/**
+ * Key the worker's Background Sync replay (`public/sw-replay.js`) writes to
+ * after draining a queued item that carried a stable-client-id `scope` — a
+ * worker cannot reach `clientId.ts`'s localStorage-backed
+ * `clearStableClientId` directly, so it appends the scope here instead and
+ * leaves the actual clearing to the next time the page loads (below).
+ */
+const DRAINED_SCOPES_KEY = 'fleetops_drained_scopes';
+
+/**
+ * Reads and clears {@link DRAINED_SCOPES_KEY}, calling `clearStableClientId`
+ * for every scope the worker drained since the last time this ran. Never
+ * throws — a malformed or missing list is treated as "nothing to sweep".
+ */
+async function sweepWorkerDrainedScopes(): Promise<void> {
+  try {
+    const raw = await idbStorage.getItem(DRAINED_SCOPES_KEY);
+    if (!raw) return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = null;
+    }
+    const scopes = Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : [];
+    scopes.forEach((scope) => clearStableClientId(scope));
+    await idbStorage.removeItem(DRAINED_SCOPES_KEY);
+  } catch (err) {
+    console.error('[auth] failed to sweep worker-drained client-id scopes', err);
+  }
+}
 
 function readStoredUser(): MobileUser | null {
   if (typeof window === 'undefined') return null;
@@ -61,6 +95,15 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
     const stored = readStoredUser();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot session restore from localStorage on mount; pre-existing pattern, flagged after react-hooks plugin bump
     if (token && stored) setUser(stored); // react-doctor-disable-line react-doctor/no-initialize-state -- auth loading two-pass: session restored from localStorage after mount, so `user` intentionally flips post-hydration to stay SSR-safe
+    // Backfill for sessions that predate the token mirror (Module G — phase
+    // 2b): without this, a runner who logged in before this change never
+    // gets a mirrored token, so Background Sync would silently do nothing
+    // for them until their next login.
+    if (token) void mirrorToken(token);
+    // Pick up any stable-client-id scopes the worker's Background Sync
+    // replay drained directly (it cannot reach clientId.ts's localStorage
+    // from a worker) — see sweepWorkerDrainedScopes's doc.
+    void sweepWorkerDrainedScopes();
     setLoading(false); // react-doctor-disable-line react-doctor/no-initialize-state -- auth loading two-pass: `loading` flips false only after the mount-time token restore completes; SSR renders the loading state
 
   }, []);
