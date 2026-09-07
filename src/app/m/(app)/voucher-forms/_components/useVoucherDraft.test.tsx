@@ -442,6 +442,76 @@ describe('useVoucherDraft — autosave through the offline queue', () => {
     );
   });
 
+  it('(slow link) save(a) resolving after save(b) already started must not write stale data or clear hasPendingEdit (saveGenerationRef)', async () => {
+    const queryClient = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const setQueryDataSpy = vi.spyOn(queryClient, 'setQueryData');
+
+    let resolveA!: (value: { status: 'sent'; data: VehicleVoucherForm }) => void;
+    let resolveB!: (value: { status: 'sent'; data: VehicleVoucherForm }) => void;
+    submitOrQueueMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveA = resolve;
+        }),
+    );
+    submitOrQueueMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveB = resolve;
+        }),
+    );
+
+    const { result } = renderHook(() => useVoucherDraft(makeForm(), '7'), { wrapper });
+
+    // "a" fires its debounce; save(a) is now in flight (first controllable promise).
+    act(() => {
+      result.current.handleChange('mileage', 'a');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+    expect(submitOrQueueMock).toHaveBeenCalledTimes(1);
+
+    // "b" is typed AND its own debounce fires too — save(b) starts (nulling
+    // pendingRef/saveTimer at ITS OWN top) while save(a) is STILL unresolved.
+    // On a slow link this is exactly the ordering pendingRef/saveTimer alone
+    // cannot distinguish from "nothing newer outstanding".
+    act(() => {
+      result.current.handleChange('mileage', 'b');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_WAIT_MS);
+    });
+    expect(submitOrQueueMock).toHaveBeenCalledTimes(2);
+
+    // save(a) resolves first — pendingRef/saveTimer are BOTH null right now
+    // (save(b) already nulled them), so only the generation check can still
+    // tell this response is the stale one.
+    await act(async () => {
+      resolveA({
+        status: 'sent',
+        data: makeForm({ formData: { mileage: 'a' }, updatedAt: '2026-06-01T00:00:00.000Z' }),
+      });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(result.current.formData).toEqual({ mileage: 'b' });
+    expect(setQueryDataSpy).not.toHaveBeenCalled();
+
+    // save(b) resolves — it IS still the latest generation, so it writes through normally.
+    const finalForm = makeForm({ formData: { mileage: 'b' }, updatedAt: '2026-06-02T00:00:00.000Z' });
+    await act(async () => {
+      resolveB({ status: 'sent', data: finalForm });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(setQueryDataSpy).toHaveBeenCalledWith(['mobile-voucher-form', '7'], finalForm);
+    expect(result.current.savedFlash).toBe(true);
+  });
+
   it('prefers a newer local draft still queued for sync over the server copy on seed', async () => {
     getItemMock.mockResolvedValue(
       JSON.stringify({ formData: { mileage: 'local-9000' }, savedAt: Date.parse('2026-01-02T00:00:00.000Z') }),

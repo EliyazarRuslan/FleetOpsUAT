@@ -170,6 +170,15 @@ export function useVoucherDraft(
   useEffect(() => {
     lockedRef.current = locked;
   }, [locked]);
+  // Monotonic counter, incremented at the top of every `save()` call.
+  // `pendingRef`/`saveTimer` alone are not enough to tell "am I the latest
+  // save" on a slow link: save(b) can START (nulling both at ITS top)
+  // before save(a) resolves, so by the time save(a)'s `sent` branch checks
+  // them it would wrongly see "nothing newer outstanding" even though
+  // save(b) is mid-flight. Each call captures its own generation locally
+  // and compares against the ref, which only the LATEST call's `sent`
+  // branch can still match.
+  const saveGenerationRef = useRef(0);
 
   // Seed local edits from the server copy on first load (render-phase sync —
   // no effect round-trip, so the first paint already shows the prefilled job
@@ -266,6 +275,11 @@ export function useVoucherDraft(
     // path, so the unmount flush must not also send it.
     saveTimer.current = null;
     pendingRef.current = null;
+    // Captured locally: only the call that is STILL the most recent one by
+    // the time its response comes back may write to the cache / clear
+    // `hasPendingEdit` — see the ref's doc above for why `pendingRef`/
+    // `saveTimer` alone cannot tell that on a slow link.
+    const gen = ++saveGenerationRef.current;
     setSaving(true);
     setSaveError('');
     try {
@@ -285,11 +299,18 @@ export function useVoucherDraft(
         // `pendingRef`/`saveTimer` are nulled at the top of `save()` and
         // re-armed by `handleChange` — if either is set again here, a NEWER
         // edit was typed while this save was in flight and is still
-        // outstanding. Writing this response into the cache (or clearing
-        // `hasPendingEdit`) now would let the render-phase reseed revert the
-        // screen to this stale snapshot right before the newer edit's own
-        // save (which will do both correctly) has a chance to land.
-        const noNewerEditPending = pendingRef.current === null && saveTimer.current === null;
+        // outstanding. `gen === saveGenerationRef.current` additionally
+        // covers a slow-link race those two alone would miss: save(b) can
+        // start (nulling both AT ITS OWN top) before save(a) resolves, so
+        // save(a) landing after that would otherwise see "nothing newer
+        // outstanding" even though save(b) is the one still in flight.
+        // Any of these being true means writing this response into the
+        // cache (or clearing `hasPendingEdit`) now would let the
+        // render-phase reseed revert the screen to this stale snapshot
+        // right before the newer edit's own save (which will do both
+        // correctly) has a chance to land.
+        const noNewerEditPending =
+          gen === saveGenerationRef.current && pendingRef.current === null && saveTimer.current === null;
         if (noNewerEditPending) {
           // Keep the cache's `updatedAt` in step with what we just saved, so
           // `seedKey` doesn't drift stale and force a spurious reseed on the
