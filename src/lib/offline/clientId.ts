@@ -29,7 +29,7 @@
  * Caveat (accepted, carry-forward): the {@link DEFAULT_CLIENT_ID_TTL_MS}
  * ceiling can still re-mint an id out from under a write that is old enough
  * to be queued past it — e.g. a report set aside for days by
- * `PERMANENT_REJECTION_STATUSES` and only retried after `retryAuthRejected`.
+ * `isPermanentRejection` and only retried after `retryAuthRejected`.
  * `logout`'s `keep` set (see {@link clearAllStableClientIds}) only protects
  * against the LOGOUT wipe, not against ordinary TTL expiry.
  */

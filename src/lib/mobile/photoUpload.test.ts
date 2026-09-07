@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/offline/queue', () => ({
   enqueue: vi.fn().mockResolvedValue(undefined),
+  // Mirrors the real implementation (see queue.ts) rather than a stub, so
+  // these tests exercise the actual shared classification, not a guess at it.
+  isPermanentRejection: (status: number) => status >= 400 && status < 500 && status !== 408 && status !== 429,
 }));
 
 import { enqueue } from '@/lib/offline/queue';

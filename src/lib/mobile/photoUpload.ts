@@ -1,4 +1,4 @@
-import { enqueue } from '@/lib/offline/queue';
+import { enqueue, isPermanentRejection } from '@/lib/offline/queue';
 import { genId } from '@/lib/mobile/client';
 
 export interface PickedPhoto {
@@ -32,13 +32,14 @@ function shouldQueue(err: unknown): boolean {
 /**
  * A non-transient 4xx the server will never accept as-is on retry — a
  * malformed/too-large upload, an unsupported file type, an auth problem, etc.
- * 429 (rate limit) is excluded: that's transient and worth retrying. Every
- * other non-OK status (3xx, 429, 5xx) is treated as transient and queued for
- * replay like a network error — fail-safe, so an unrecognised status never
- * silently loses a photo.
+ * Delegates to the offline queue's {@link isPermanentRejection} so the two
+ * classifications (this module's refusal vs. the queue's own permanent-
+ * rejection retry cutoff) cannot drift apart. Every other non-OK status (3xx,
+ * 408, 429, 5xx) is treated as transient and queued for replay like a network
+ * error — fail-safe, so an unrecognised status never silently loses a photo.
  */
 function isRefused(status: number): boolean {
-  return status >= 400 && status < 500 && status !== 429;
+  return isPermanentRejection(status);
 }
 
 /**
