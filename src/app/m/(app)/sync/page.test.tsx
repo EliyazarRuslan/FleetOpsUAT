@@ -53,6 +53,12 @@ function makeQueueState(overrides: Partial<OfflineQueueState> = {}): OfflineQueu
 
 beforeEach(() => {
   mockUseOfflineQueue.mockReset();
+  // These are module-scope vi.fn()s (shared across the whole file, unlike
+  // per-test fns built fresh in makeQueueState) — vi.restoreAllMocks() in
+  // afterEach only restores spies, so clear their call history explicitly.
+  backMock.mockClear();
+  replaceMock.mockClear();
+  logoutMock.mockClear();
 });
 
 afterEach(() => {
