@@ -25,6 +25,13 @@
  * module-level sweep runs once per page load to drop expired entries and cap
  * the total count, so an id that is NEVER cleared (e.g. the runner abandons
  * the form entirely) can't accumulate forever in localStorage.
+ *
+ * Caveat (accepted, carry-forward): the {@link DEFAULT_CLIENT_ID_TTL_MS}
+ * ceiling can still re-mint an id out from under a write that is old enough
+ * to be queued past it — e.g. a report set aside for days by
+ * `PERMANENT_REJECTION_STATUSES` and only retried after `retryAuthRejected`.
+ * `logout`'s `keep` set (see {@link clearAllStableClientIds}) only protects
+ * against the LOGOUT wipe, not against ordinary TTL expiry.
  */
 
 import { genId } from '@/lib/mobile/client';
@@ -177,10 +184,15 @@ export function clearStableClientId(scope: string): void {
 }
 
 /**
- * Remove every persisted client id, regardless of scope. Called on logout so
- * a shared phone does not leak one user's in-progress ids to the next login.
+ * Remove every persisted client id, except those in `keep` (matched by
+ * scope, not by storage key). Called on logout so a shared phone does not
+ * leak one user's in-progress ids to the next login — pass the scopes of
+ * any write still sitting in the offline queue (see `auth.tsx`'s `logout`)
+ * so logging out mid-queue-drain can't mint a fresh id for a scope whose
+ * write the queue is still going to send, which would let a duplicate
+ * submit through once the runner reopens that same job.
  */
-export function clearAllStableClientIds(): void {
+export function clearAllStableClientIds(keep?: ReadonlySet<string>): void {
   const store = storage();
   if (!store) return;
   try {
@@ -189,7 +201,9 @@ export function clearAllStableClientIds(): void {
       const key = store.key(i);
       if (key && key.startsWith(PREFIX)) keys.push(key);
     }
-    keys.forEach((key) => store.removeItem(key));
+    keys
+      .filter((key) => !keep || !keep.has(key.slice(PREFIX.length)))
+      .forEach((key) => store.removeItem(key));
   } catch (err) {
     console.warn('[client id] could not clear all ids', err);
   }

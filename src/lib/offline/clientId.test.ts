@@ -186,6 +186,25 @@ describe('getStableClientId', () => {
     expect(window.localStorage.getItem('fleetops_mobile_token')).toBe('tok-abc');
   });
 
+  it('clearAllStableClientIds spares scopes passed in `keep`', () => {
+    clientId.getStableClientId('breakdown:job-1');
+    clientId.getStableClientId('detailing:job-2');
+    clientId.getStableClientId('claim:new');
+
+    // breakdown:job-1's write is still queued (e.g. set aside on a 401) —
+    // logging out must not let a fresh id be minted for it before the queue
+    // drains.
+    clientId.clearAllStableClientIds(new Set(['breakdown:job-1']));
+
+    expect(
+      window.localStorage.getItem(clientId.stableClientIdKey('breakdown:job-1')),
+    ).toBeTruthy();
+    expect(
+      window.localStorage.getItem(clientId.stableClientIdKey('detailing:job-2')),
+    ).toBeNull();
+    expect(window.localStorage.getItem(clientId.stableClientIdKey('claim:new'))).toBeNull();
+  });
+
   it('warns on a suspicious scope but still returns an id', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const id = clientId.getStableClientId('breakdown:undefined');

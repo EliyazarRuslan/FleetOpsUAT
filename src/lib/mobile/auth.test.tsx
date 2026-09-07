@@ -121,6 +121,39 @@ describe('MobileAuthProvider cache hygiene', () => {
     expect(window.localStorage.getItem(TOKEN_KEY)).toBe('t2');
   });
 
+  it('logout keeps the client id for a scope whose write is still queued, but clears the rest', async () => {
+    const { auth } = await mount();
+    // breakdown:job-1's report is still queued (e.g. set aside on a 401,
+    // awaiting the next login's retryAuthRejected) — logging out now must not
+    // let a fresh id be minted for it before the queue drains.
+    await enqueue({
+      id: 'queued-report',
+      url: '/api/mobile/assignments/job-1/report',
+      method: 'POST',
+      body: { hello: 'world' },
+      kind: 'breakdown-report',
+      createdAt: Date.now(),
+      lastStatus: 401,
+      scope: 'breakdown:job-1',
+    });
+    window.localStorage.setItem(
+      'fleetops_client_id:breakdown:job-1',
+      JSON.stringify({ id: 'kept', ts: Date.now() }),
+    );
+    window.localStorage.setItem(
+      'fleetops_client_id:detailing:job-2',
+      JSON.stringify({ id: 'cleared', ts: Date.now() }),
+    );
+
+    act(() => auth.logout());
+
+    await vi.waitFor(() => {
+      expect(window.localStorage.getItem('fleetops_client_id:detailing:job-2')).toBeNull();
+    });
+    // Spared because its write is still in the queue.
+    expect(window.localStorage.getItem('fleetops_client_id:breakdown:job-1')).toBeTruthy();
+  });
+
   it('a new session gives auth-rejected offline items (401/403) another chance', async () => {
     const { auth } = await mount();
     await enqueue({

@@ -25,7 +25,7 @@ import {
 } from './client';
 import { clearPersistedQueries } from '@/lib/offline/queryPersistence';
 import { clearAllStableClientIds } from '@/lib/offline/clientId';
-import { retryAuthRejected } from '@/lib/offline/queue';
+import { listQueued, retryAuthRejected } from '@/lib/offline/queue';
 import { requestImmediateFlush } from '@/lib/offline/useOfflineQueue';
 import type { LoginResponse, MobileUser } from './types';
 
@@ -133,8 +133,21 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
   const logout = useCallback(() => {
     clearMobileToken();
     // A shared phone must not leak this user's in-progress client ids
-    // (breakdown/detailing/claim scopes) to the next login.
-    clearAllStableClientIds();
+    // (breakdown/detailing/claim scopes) to the next login — BUT a scope
+    // whose write is still sitting in the offline queue (e.g. set aside on a
+    // 401, awaiting retryAuthRejected on the next login) must keep its id:
+    // wiping it now and reopening that job before the queue drains would
+    // mint a fresh id and let the eventual drain's write double up with a
+    // brand-new submit. Read the queue first so those scopes are spared.
+    void listQueued()
+      .then((items) => {
+        const keep = new Set(items.flatMap((item) => (item.scope ? [item.scope] : [])));
+        clearAllStableClientIds(keep);
+      })
+      .catch((err: unknown) => {
+        console.error('[auth] could not read queue before clearing client ids', err);
+        clearAllStableClientIds();
+      });
     try {
       window.localStorage.removeItem(USER_KEY);
     } catch {
