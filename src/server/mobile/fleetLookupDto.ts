@@ -53,3 +53,22 @@ export function mapFleetListingRow(row: FleetListingRow): FleetLookupDto {
     fuelType: cleanFleetCell(row.fuel_type),
   };
 }
+
+/**
+ * Non-PII subset of {@link FleetLookupDto} — the ONLY shape allowed to leave
+ * `/api/mobile/fleet-plates`, because that response (unlike `/vehicle-lookup`)
+ * is written to disk: `mobile-fleet-plates` is allowlisted in
+ * `queryPersistence.ts`, so its payload sits in plaintext IndexedDB for up to
+ * 24 h on the phone. No customer name, company, or OBU number — those stay
+ * server-side and only ever reach the client through the live, unpersisted
+ * `/vehicle-lookup` call.
+ */
+export interface FleetPlateSummary {
+  vehicleNumber: string | null;
+  vehicleModel: string | null;
+}
+
+/** Strips person/company fields from the full DTO for the persisted plate cache. */
+export function toFleetPlateSummary(dto: FleetLookupDto): FleetPlateSummary {
+  return { vehicleNumber: dto.vehicleNumber, vehicleModel: dto.vehicleModel };
+}

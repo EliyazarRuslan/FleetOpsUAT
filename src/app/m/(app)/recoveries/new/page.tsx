@@ -20,6 +20,7 @@ import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/textarea';
 import { mobileApi } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
+import type { FleetPlateSummary } from '@/server/mobile/fleetLookupDto';
 import { submitOrQueue, type SubmitOutcome } from '@/lib/offline/submitOrQueue';
 import { clearStableClientId, CLAIM_CLIENT_ID_TTL_MS } from '@/lib/offline/clientId';
 import { useStableClientId } from '@/lib/offline/useStableClientId';
@@ -96,6 +97,22 @@ function optionalPayload(form: FormState): Partial<CreateRecoveryPayload> {
   return out;
 }
 
+/** The offline cache only knows plate + model (see `FleetPlateSummary` — no
+ *  customer/company data is persisted). A cache hit fills those two fields;
+ *  company / customer name / OBU / fuel stay blank until a live lookup
+ *  (online) fills them in — same as an unknown plate today. */
+function toOfflineLookup(summary: FleetPlateSummary | undefined): VehicleLookup | null {
+  if (!summary) return null;
+  return {
+    vehicleNumber: summary.vehicleNumber,
+    vehicleModel: summary.vehicleModel,
+    company: null,
+    customerName: null,
+    obuNumber: null,
+    fuelType: null,
+  };
+}
+
 /**
  * Fleet autofill — typing a plate looks it up (debounced) and fills model /
  * company / PIC contract holder plus the read-only OBU + fuel pair. Editable
@@ -103,14 +120,15 @@ function optionalPayload(form: FormState): Partial<CreateRecoveryPayload> {
  * overwritten when it is empty or still holds the previous lookup's value.
  *
  * Offline (or when the live lookup errors), the debounced plate is resolved
- * from the cached fleet-plate snapshot (`useFleetPlates`) instead of the
- * network query — same shape, same autofill rules, just a local Map read.
+ * from the cached fleet-plate snapshot (`useFleetPlates`) instead — but that
+ * cache holds no customer/company data (see `FleetPlateSummary`), so only
+ * plate + model autofill offline; the PII fields fill in once back online.
  */
 function useFleetAutofill(
   form: FormState,
   setForm: Dispatch<SetStateAction<FormState>>,
   online: boolean,
-  lookupPlate: (plate: string) => VehicleLookup | undefined,
+  lookupPlate: (plate: string) => FleetPlateSummary | undefined,
 ): void {
   const [plateQuery, setPlateQuery] = useState('');
   useEffect(() => {
@@ -135,7 +153,7 @@ function useFleetAutofill(
       ? undefined
       : online && !isError
         ? fleetOnline
-        : (lookupPlate(plateQuery) ?? null);
+        : toOfflineLookup(lookupPlate(plateQuery));
 
   const lastAutofill = useRef({ vehicleModel: '', company: '', customerName: '' });
   // Effect event: reads the latest form without re-running the effect on every
