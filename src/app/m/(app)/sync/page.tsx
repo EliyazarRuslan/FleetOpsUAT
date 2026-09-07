@@ -22,14 +22,25 @@ import QueuedItemRow from './_components/QueuedItemRow';
 export default function SyncPage() {
   const router = useRouter();
   const { logout } = useMobileAuth();
-  const { online, items, pending, failed, retryAll, retryItem, discardItem } = useOfflineQueue();
+  const { online, items, pending, failed, storageError, retryAll, retryItem, discardItem } =
+    useOfflineQueue();
   const [retryAllBusy, setRetryAllBusy] = useState(false);
+  const [pageError, setPageError] = useState<string | null>(null);
   const sessionExpired = items.some((i) => i.lastStatus === 401 || i.lastStatus === 403);
 
   const handleRetryAll = async () => {
     setRetryAllBusy(true);
+    setPageError(null);
     try {
-      await retryAll();
+      const result = await retryAll();
+      if (result.sent === 0 && result.failed === 0) {
+        setPageError('Sync already running — will retry shortly');
+      } else if (result.failed > 0 && result.sent === 0) {
+        setPageError(`Still failing — ${result.failed} item${result.failed === 1 ? '' : 's'}`);
+      }
+    } catch (err) {
+      console.error('[sync] retry all failed', err);
+      setPageError('Could not retry — try again.');
     } finally {
       setRetryAllBusy(false);
     }
@@ -64,6 +75,7 @@ export default function SyncPage() {
           ) : undefined
         }
       />
+      {pageError && <p className="px-4 pt-2 text-2xs text-[var(--color-danger)]">{pageError}</p>}
       {sessionExpired && (
         <div className="mx-4 mt-3 rounded-lg border border-[var(--color-danger)]/40 bg-[var(--status-danger-bg)] p-3 text-sm">
           <p className="font-semibold text-[var(--color-danger)]">Session expired</p>
@@ -84,7 +96,13 @@ export default function SyncPage() {
         </div>
       )}
       <div className="flex-1 overflow-y-auto px-4 py-4">
-        {items.length === 0 ? (
+        {storageError ? (
+          <EmptyState
+            tone="error"
+            title="Can't read the offline queue"
+            description="This phone's offline storage is unavailable, so pending items can't be listed. Don't assume your work was sent — reopen the app, and tell the office if this persists."
+          />
+        ) : items.length === 0 ? (
           <EmptyState
             tone="success"
             title="Everything is synced"
