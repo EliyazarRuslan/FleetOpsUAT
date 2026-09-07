@@ -49,35 +49,68 @@ export class MobileApiError extends Error {
   }
 }
 
+/** Default timeout for JSON requests. Multipart uploads get none unless asked. */
+const DEFAULT_TIMEOUT_MS = 20_000;
+
+/**
+ * True when a failure means "no usable network": the fetch itself failed
+ * (`TypeError`) or our own timeout fired (`TimeoutError`). A caller-initiated
+ * abort (`AbortError`, e.g. React Query cancelling) and HTTP errors are NOT
+ * offline — the server was reached, or nobody was waiting.
+ */
+export function isOfflineError(err: unknown): boolean {
+  if (err instanceof TypeError) return true;
+  return typeof DOMException !== 'undefined' && err instanceof DOMException && err.name === 'TimeoutError';
+}
+
+/** Combines the caller's signal with a timeout; falls back gracefully on old engines. */
+function withTimeout(signal: AbortSignal | undefined, timeoutMs: number | undefined): AbortSignal | undefined {
+  if (!timeoutMs || typeof AbortSignal === 'undefined' || typeof AbortSignal.timeout !== 'function') {
+    return signal;
+  }
+  const timeout = AbortSignal.timeout(timeoutMs);
+  if (!signal) return timeout;
+  return typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, timeout]) : signal;
+}
+
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   /** FormData for multipart (photo) uploads — sent as-is, no JSON header. */
   formData?: FormData;
   signal?: AbortSignal;
+  /**
+   * Abort after this many ms with a `TimeoutError`. Defaults to
+   * {@link DEFAULT_TIMEOUT_MS} for JSON requests; multipart uploads have no
+   * default (videos can legitimately take minutes on cellular).
+   */
+  timeoutMs?: number;
 }
 
 /**
  * Core fetch wrapper. Attaches the bearer token, unwraps the ApiEnvelope, and
  * throws MobileApiError on failure (401 included — callers can detect it and
- * route to login).
+ * route to login). Network failures surface as `TypeError`, timeouts as a
+ * `TimeoutError` DOMException — see `isOfflineError`.
  */
 export async function mobileRequest<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
-  const { method = 'GET', body, formData, signal } = options;
+  const { method = 'GET', body, formData, signal, timeoutMs } = options;
   const token = getMobileToken();
 
   const headers: Record<string, string> = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined && !formData) headers['Content-Type'] = 'application/json';
 
+  const effectiveTimeout = timeoutMs ?? (formData ? undefined : DEFAULT_TIMEOUT_MS);
+
   const res = await fetch(path, {
     method,
     headers,
     body: formData ?? (body !== undefined ? JSON.stringify(body) : undefined),
-    signal,
+    signal: withTimeout(signal, effectiveTimeout),
   });
 
   if (!res.ok) {
