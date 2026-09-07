@@ -7,6 +7,7 @@
  * the session.
  */
 
+import { clearMirroredToken, mirrorToken } from './sessionMirror';
 import type { ApiEnvelope } from './types';
 
 const TOKEN_KEY = 'fleetops_mobile_token';
@@ -28,6 +29,9 @@ export function setMobileToken(token: string): void {
   } catch {
     // localStorage unavailable (private mode) — session lives in memory only.
   }
+  // Mirror into IndexedDB so a service worker (no localStorage access) can
+  // attach the bearer token when it replays the queue via Background Sync.
+  void mirrorToken(token);
 }
 
 export function clearMobileToken(): void {
@@ -37,6 +41,7 @@ export function clearMobileToken(): void {
   } catch {
     // ignore
   }
+  void clearMirroredToken();
 }
 
 /** Thrown on a non-2xx / `success:false` API response. */
