@@ -49,9 +49,10 @@ export interface QueuedItem {
   /** Epoch millis the item was enqueued. */
   createdAt: number;
   /**
-   * Count of failed replay attempts that returned a 422 (server-side
-   * validation rejection). After {@link MAX_RETRIES} the item is set aside
-   * (`failed: true`) and no longer retried. Absent on freshly enqueued items.
+   * Count of failed replay attempts that returned a permanent client-error
+   * response (see {@link PERMANENT_REJECTION_STATUSES}). After
+   * {@link MAX_RETRIES} the item is set aside (`failed: true`) and no longer
+   * retried. Absent on freshly enqueued items.
    */
   retries?: number;
   /**
@@ -61,8 +62,20 @@ export interface QueuedItem {
   failed?: boolean;
 }
 
-/** Max 422 replay attempts before an item is set aside as `failed`. */
+/** Max replay attempts for a permanent client-error response before an item is set aside as `failed`. */
 const MAX_RETRIES = 3;
+
+/**
+ * HTTP statuses that mean "this request will never succeed as-is": a
+ * malformed/invalid body (400/413/422), an auth problem (401/403), or a
+ * vanished resource (404). These get the same bounded-retry-then-set-aside
+ * treatment as the original 422-only handling — retrying an identical body
+ * against an expired token or an already-rejected record forever would
+ * otherwise hammer the server on the 30 s auto-flush cadence (see
+ * `useOfflineQueue`). 5xx and 429 are deliberately NOT here: those are
+ * transient and worth retrying indefinitely.
+ */
+const PERMANENT_REJECTION_STATUSES = new Set([400, 401, 403, 404, 413, 422]);
 
 /**
  * Ids currently being sent live by `submitOrQueue`, keyed to a count rather
@@ -251,10 +264,18 @@ function buildRequestInit(item: QueuedItem, token: string | null): RequestInit {
   }
 
   // A per-item timeout so a captive-portal / half-dead link can't hang the
-  // first replay forever and stall the whole drain. `withTimeout` in
-  // client.ts is private to that module — `AbortSignal.timeout` is
-  // supported in every SW/browser context this replay runs in.
-  return { method: item.method, headers, body, signal: AbortSignal.timeout(DEFAULT_WRITE_TIMEOUT_MS) };
+  // first replay forever and stall the whole drain. AbortSignal.timeout is
+  // Safari/iOS 16+ only (same guard as `photoUpload.ts`) — on an older
+  // WebView it would throw synchronously, and since this call sits OUTSIDE
+  // flushQueue's fetch try/catch, an unguarded throw here would escape
+  // flushQueue entirely and the queue would never drain on that device. Fall
+  // back to no timeout there rather than crash the flush.
+  const signal =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(DEFAULT_WRITE_TIMEOUT_MS)
+      : undefined;
+
+  return { method: item.method, headers, body, signal };
 }
 
 /**
@@ -263,10 +284,16 @@ function buildRequestInit(item: QueuedItem, token: string | null): RequestInit {
  * Behaviour:
  *  - removes items that return a 2xx (success) — and also 409 which signals the
  *    server already has the record (true dedupe) so retrying is pointless;
- *  - on 422 (server-side validation rejection) keeps the item and increments
- *    its `retries`; after {@link MAX_RETRIES} failed attempts it is set aside
- *    (`failed: true`, console.warn'd) so it stops retrying but stays listable;
- *  - keeps items on other non-2xx responses (e.g. 5xx) for a later attempt;
+ *    a failed `removeQueued` here is logged and does not abort the pass —
+ *    the item is simply resent next time, which the server dedupes;
+ *  - on a permanent client-error response (400/401/403/404/413/422 — see
+ *    {@link PERMANENT_REJECTION_STATUSES}) keeps the item and increments its
+ *    `retries`; after {@link MAX_RETRIES} failed attempts it is set aside
+ *    (`failed: true`, console.warn'd) so it stops retrying but stays listable
+ *    — this bounds a stale-token/invalid-record item so the 30 s auto-flush
+ *    cadence (see `useOfflineQueue`) doesn't hammer it forever;
+ *  - keeps items on other non-2xx responses (5xx, 429) for a later attempt,
+ *    uncounted — those are transient;
  *  - STOPS the whole flush on a network error or per-item timeout (45 s) —
  *    offline mid-flush, or a captive-portal link that never answers — so
  *    order is preserved and we do not hammer a dead connection;
@@ -309,10 +336,17 @@ export async function flushQueue(
 
     if (response.ok || response.status === 409) {
       // 2xx, or server-side dedupe (409) — the record exists; safe to drop.
-      await removeQueued(item.id);
-      sent += 1;
-    } else if (response.status === 422) {
-      // Validation rejection: retry a bounded number of times, then set aside.
+      try {
+        await removeQueued(item.id);
+        sent += 1;
+      } catch (err) {
+        // One bad IndexedDB delete must not abort the whole pass — the item
+        // just gets resent next time, which the server dedupes harmlessly.
+        console.error('[offline queue] failed to remove sent item', item.id, err);
+      }
+    } else if (PERMANENT_REJECTION_STATUSES.has(response.status)) {
+      // Permanent client-side rejection: retry a bounded number of times,
+      // then set aside so a stale token / invalid record isn't hammered forever.
       const retries = (item.retries ?? 0) + 1;
       if (retries >= MAX_RETRIES) {
         let detail = '';
@@ -322,7 +356,7 @@ export async function flushQueue(
           detail = '';
         }
         console.warn(
-          `[offline queue] item ${item.id} (${item.kind}) rejected (422) after ${retries} attempts; setting aside.`,
+          `[offline queue] item ${item.id} (${item.kind}) rejected (${response.status}) after ${retries} attempts; setting aside.`,
           detail,
         );
         await enqueue({ ...item, retries, failed: true });
@@ -331,7 +365,7 @@ export async function flushQueue(
       }
       failed += 1;
     } else {
-      // 5xx / transient server error — keep for the next pass.
+      // 5xx / 429 — transient server error, keep for the next pass uncounted.
       failed += 1;
     }
   }

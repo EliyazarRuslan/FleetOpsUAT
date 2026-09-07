@@ -47,11 +47,17 @@ export function useOfflineQueue(): OfflineQueueState {
   );
   const [pending, setPending] = useState(0);
 
-  const refreshCount = useCallback(async () => {
+  const refreshCount = useCallback(async (): Promise<number> => {
     const count = await queueCount();
     setPending(count);
+    return count;
   }, []);
 
+  // Never throws: every call site (`online` handler, the poll timer, the
+  // mount microtask) fires this with `void`, so an unhandled rejection here
+  // would surface as an unhandled-rejection console error with no recovery.
+  // Catching once here — rather than at every call site — keeps that
+  // guarantee in one place.
   const flush = useCallback(async (): Promise<{ sent: number; failed: number }> => {
     if (flushing) return { sent: 0, failed: 0 };
     flushing = true;
@@ -60,7 +66,13 @@ export function useOfflineQueue(): OfflineQueueState {
       const result = await flushQueue(getMobileToken);
       await refreshCount();
       return result;
+    } catch (err) {
+      console.error('[offline queue] flush failed:', err);
+      return { sent: 0, failed: 0 };
     } finally {
+      // Stamp again after the pass (which may have taken a while) so a slow
+      // flush still guarantees a true ≥30 s gap before the next auto-attempt.
+      lastFlushAt = Date.now();
       flushing = false;
     }
   }, [refreshCount]);
@@ -83,13 +95,13 @@ export function useOfflineQueue(): OfflineQueueState {
     // Poll the count so enqueues from other components/tabs reflect here.
     const timer = window.setInterval(() => {
       void (async () => {
-        await refreshCount();
+        const count = await refreshCount();
         // Items can be queued while the browser still reports online (dead
         // link, timeout) — no `online` event will follow, so retry pending
         // items on a slow cadence. Skip while a flush is already running.
         if (flushing || !navigator.onLine) return;
         if (Date.now() - lastFlushAt < AUTO_FLUSH_MIN_GAP_MS) return;
-        if ((await queueCount()) > 0) void flush();
+        if (count > 0) void flush();
       })();
     }, POLL_MS);
 
