@@ -104,7 +104,8 @@ export default function NewClaimPage() {
       };
 
       // Send now, or queue when offline / the link is dead (clientClaimId
-      // dedupes server-side; photos already queued by uploadOrQueuePhotos).
+      // dedupes server-side; photos already uploaded or queued by
+      // uploadOrQueuePhotos).
       const outcome = await submitOrQueue<{ id: string; claimRef: string }>({
         id: clientClaimId,
         url: '/api/mobile/customer-claims',
