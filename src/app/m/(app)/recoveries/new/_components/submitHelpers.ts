@@ -1,6 +1,10 @@
 import { MobileApiError } from '@/lib/mobile/client';
 import type { ReplacementDecision, ScopePair } from './types';
 
+/** Matches the server's 404 VEHICLE_NOT_FOUND message exactly, so the
+ *  offline pre-check and the online rejection read identically. */
+export const VEHICLE_NOT_FOUND_MESSAGE = 'Vehicle not found in fleet master';
+
 /** Visit pairs with blank rows dropped, plus the joined scope string. */
 export function cleanScopePairs(pairs: ScopePair[]): { cleanPairs: ScopePair[]; joinedScope: string } {
   const cleanPairs = pairs.flatMap((p) => {
@@ -17,18 +21,28 @@ export interface SubmitGate {
   joinedScope: string;
   replacement: ReplacementDecision | null;
   otIncomplete: boolean;
-  online: boolean;
+  /**
+   * True when the phone is offline and the plate isn't on the cached fleet
+   * list — there's no server to validate it against, so the client blocks
+   * the submit itself rather than queueing a job for an unknown plate.
+   */
+  plateBlocked: boolean;
   isPending: boolean;
 }
 
-/** Creation is online-only: the server must validate the plate live. */
+/**
+ * Creation is offline-tolerant: a plate the cached fleet list already knows
+ * about can be queued and created once back online (the server re-validates
+ * on replay). An unrecognised plate while offline is blocked client-side
+ * (see `plateBlocked`) since there's nothing to check it against yet.
+ */
 export function canSubmitRecovery(gate: SubmitGate): boolean {
   return (
     Boolean(gate.vehicleNumber.trim()) &&
     Boolean(gate.joinedScope) &&
     gate.replacement !== null &&
     !gate.otIncomplete &&
-    gate.online &&
+    !gate.plateBlocked &&
     !gate.isPending
   );
 }

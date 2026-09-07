@@ -46,6 +46,7 @@ describe('shouldPersistQuery', () => {
     expect(shouldPersistQuery(successQuery(['mobile-recovery', 'abc']))).toBe(true);
     expect(shouldPersistQuery(successQuery(['mobile-recovery-job', 'j1']))).toBe(true);
     expect(shouldPersistQuery(successQuery(['mobile-charges', 'ALL']))).toBe(true);
+    expect(shouldPersistQuery(successQuery(['mobile-fleet-plates']))).toBe(true);
   });
 
   it('never persists customer plate lookups or the earnings statement', () => {

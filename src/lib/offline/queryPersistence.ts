@@ -52,6 +52,7 @@ export const PERSISTED_QUERY_KEY_PREFIXES: readonly string[] = [
   'mobile-voucher-forms',
   'mobile-voucher-form',
   'mobile-rental-vehicles',
+  'mobile-fleet-plates',
   'mobile-lta',
   'mobile-charges',
   'mobile-vouchers',
