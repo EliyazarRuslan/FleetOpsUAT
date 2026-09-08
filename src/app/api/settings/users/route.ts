@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     const pool = await getReadPool();
     const users = await pool.request().query(`
       SELECT id, email, full_name, first_name, last_name, phone, role, roles, branch_id, status,
-             must_change_password, last_login_at, created_at
+             must_change_password, last_login_at, created_at, failed_login_count, locked_until
       FROM users ORDER BY id
     `);
 

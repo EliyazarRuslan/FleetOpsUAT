@@ -1,6 +1,7 @@
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { lockState } from '@/lib/login-lockout';
 import type { UserRow } from '../../../_lib/types';
 import { formatLastLogin } from '../../../_components/userDisplay.helpers';
 import DetailCard from './DetailCard';
@@ -20,6 +21,8 @@ export default function AccountInfoCard({
   set,
   selfEdit,
   onResetPassword,
+  onUnlock,
+  unlockPending,
 }: {
   target: UserRow;
   draft: Draft;
@@ -27,7 +30,10 @@ export default function AccountInfoCard({
   /** Editing own account — status is locked so an admin can't deactivate themselves. */
   selfEdit: boolean;
   onResetPassword: () => void;
+  onUnlock: () => void;
+  unlockPending: boolean;
 }) {
+  const lock = lockState(target.locked_until);
   return (
     <DetailCard title="Account Information">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -61,6 +67,26 @@ export default function AccountInfoCard({
         <div className={metaRow} suppressHydrationWarning>
           <span className="text-neutral-500">Created</span>
           <span className="font-medium text-charcoal">{formatLastLogin(target.created_at)}</span>
+        </div>
+        {/* react-doctor-disable-next-line react-doctor/rendering-hydration-mismatch-time -- lock state compares a server ISO string with the client clock */}
+        <div className={metaRow} suppressHydrationWarning>
+          <span className="text-neutral-500">Sign-in lock</span>
+          <span className="flex items-center gap-2">
+            {lock === 'none' && <span className="font-medium text-charcoal">None</span>}
+            {lock === 'temporary' && (
+              <StatusBadge tone="warning" size="sm">
+                Locked until {formatLastLogin(target.locked_until)}
+              </StatusBadge>
+            )}
+            {lock === 'permanent' && (
+              <StatusBadge tone="danger" size="sm">Locked — admin unlock required</StatusBadge>
+            )}
+            {lock !== 'none' && (
+              <Button variant="command" size="sm" onClick={onUnlock} disabled={unlockPending}>
+                {unlockPending ? 'Unlocking…' : 'Unlock'}
+              </Button>
+            )}
+          </span>
         </div>
         <div className={metaRow}>
           <span className="text-neutral-500">Password</span>

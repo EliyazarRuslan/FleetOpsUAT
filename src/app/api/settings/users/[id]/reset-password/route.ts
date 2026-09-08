@@ -53,7 +53,8 @@ export async function POST(
       .input('mcp', sql.Bit, mustChange)
       .query(
         `UPDATE users
-         SET password_hash = @hash, must_change_password = @mcp, updated_at = GETDATE()
+         SET password_hash = @hash, must_change_password = @mcp,
+             failed_login_count = 0, locked_until = NULL, updated_at = GETDATE()
          WHERE id = @id`,
       );
 
