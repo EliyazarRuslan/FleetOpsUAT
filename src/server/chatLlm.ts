@@ -11,21 +11,30 @@ export type ChatLlmProvider = 'anthropic' | 'openai';
 let anthropicClient: Anthropic | null = null;
 let openaiClient: OpenAI | null = null;
 
+/**
+ * Dynamic lookup (`process.env[name]`) so Next does not inline the build-time
+ * value. `process.env.OPENAI_API_KEY` was baked as "" from the last production
+ * build, which is why adding a key and restarting still returned 503.
+ */
+function llmKey(name: 'ANTHROPIC_API_KEY' | 'OPENAI_API_KEY'): string {
+  return (process.env[name] ?? '').trim();
+}
+
 export function configuredChatProvider(): ChatLlmProvider | null {
-  if (process.env.ANTHROPIC_API_KEY?.trim()) return 'anthropic';
-  if (process.env.OPENAI_API_KEY?.trim()) return 'openai';
+  if (llmKey('ANTHROPIC_API_KEY')) return 'anthropic';
+  if (llmKey('OPENAI_API_KEY')) return 'openai';
   return null;
 }
 
 function getAnthropic(): Anthropic {
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+  const apiKey = llmKey('ANTHROPIC_API_KEY');
   if (!apiKey) throw new Error('ANTHROPIC_API_KEY not configured');
   if (!anthropicClient) anthropicClient = new Anthropic({ apiKey });
   return anthropicClient;
 }
 
 function getOpenAI(): OpenAI {
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
+  const apiKey = llmKey('OPENAI_API_KEY');
   if (!apiKey) throw new Error('OPENAI_API_KEY not configured');
   if (!openaiClient) openaiClient = new OpenAI({ apiKey });
   return openaiClient;
