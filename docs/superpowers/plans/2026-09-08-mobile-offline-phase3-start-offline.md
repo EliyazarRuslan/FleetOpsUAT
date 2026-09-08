@@ -4,7 +4,7 @@
 
 **Goal:** A driver with no connectivity can open a job they never opened online, start it, fill it in, and Save/Submit — with check-in and start queued and replayed in order ahead of the form writes.
 
-**Architecture:** Check-in and Start become queue-aware writes through the existing `submitOrQueue` (Module G). A small `jobStart.ts` runs them as an ordered pair: if check-in had to be queued, start is force-queued behind it (never sent live out of order). The detailing form and the breakdown check-in gate treat a *queued* start exactly like a sent one for local state (fields unlock, clock stamped locally) and show the existing amber "Saved offline" flash. No server changes: both endpoints are already idempotent for state (IN_PROGRESS flip, `pick_up_by`/clock only when blank, per-visit `startedAt` only when unset); a replayed check-in can at worst duplicate one "Checked in" timeline event in the rare lost-response case — same class as today's Start re-press.
+**Architecture:** Check-in and Start become queue-aware writes through the existing `submitOrQueue` (Module G). A small `jobStart.ts` runs them as an ordered pair: if check-in had to be queued, start is force-queued behind it (never sent live out of order). The queue replays in `createdAt` order and halts a pass on network error, so check-in is always *attempted* first; a check-in skipped for another reason (claimed by the other replayer, in backoff, set aside) does not hold start back — acceptable because the start route does not depend on IN_PROGRESS. The detailing form and the breakdown check-in gate treat a *queued* start exactly like a sent one for local state (fields unlock, clock stamped locally) and show the existing amber "Saved offline" flash. No server changes: both endpoints are already idempotent for state (IN_PROGRESS flip, `pick_up_by`/clock only when blank, per-visit `startedAt` only when unset); a replayed check-in can at worst duplicate one "Checked in" timeline event in the rare lost-response case — same class as today's Start re-press.
 
 **Tech Stack:** Next.js 16 App Router, React 19, TanStack Query 5, IndexedDB queue (`src/lib/offline/queue.ts`), Vitest 4 + jsdom, Playwright against a production build (`next start -p 4012`).
 
@@ -394,6 +394,7 @@ Create `src/lib/offline/jobStart.ts`:
  * dedupe the queue.
  */
 
+import { MobileApiError } from '@/lib/mobile/client';
 import { submitOrQueue } from './submitOrQueue';
 
 export const CHECK_IN_KIND = 'job-check-in';
@@ -424,7 +425,9 @@ export async function checkInOrQueue(assignmentId: string): Promise<'sent' | 'qu
     body: {},
     kind: CHECK_IN_KIND,
   });
-  // 'conflict' is unreachable without conflictOn409 — narrow it to 'sent'.
+  // Unreachable without conflictOn409 (and the check-in route never 409s) —
+  // fail loudly rather than misreport a check-in that did not land.
+  if (outcome.status === 'conflict') throw new MobileApiError('Check-in rejected (409)', 409);
   return outcome.status === 'queued' ? 'queued' : 'sent';
 }
 
@@ -443,10 +446,16 @@ export async function startJobOrQueue(
     url: `/api/mobile/assignments/${encodeURIComponent(assignmentId)}/start`,
     body: {},
     kind: START_KIND,
+    // The start route's ONLY 409 is the replacement gate — a real refusal,
+    // not "already applied". Without this flag flushQueue / the worker would
+    // treat a replayed 409 as dedupe and silently delete the item.
+    conflictOn409: true,
     ...(checkIn === 'queued' ? { forceQueue: true } : {}),
   });
   if (outcome.status === 'queued') return { status: 'queued' };
-  if (outcome.status === 'conflict') return { status: 'queued' }; // unreachable: no conflictOn409
+  if (outcome.status === 'conflict') {
+    throw new MobileApiError('Replacement decision pending — the CCE must set Yes/No before the job can start', 409);
+  }
   return { status: 'sent', data: outcome.data };
 }
 ```
@@ -454,7 +463,7 @@ export async function startJobOrQueue(
 - [ ] **Step 8: Run to verify it passes**
 
 Run: `npx vitest run src/lib/offline/jobStart.test.ts`
-Expected: 9 PASS.
+Expected: all PASS.
 
 - [ ] **Step 9: Commit**
 
@@ -854,7 +863,7 @@ git commit -m "docs: Phase 3 offline start plan with verification record"
 
 ## Known limitation (document, do not fix here)
 
-A queued start can be **rejected on replay** — 403 (recovery lane: caller is not the assigned SRT) or 409 (replacement decision pending). Both are permanent rejections: `flushQueue` retries a bounded number of times then sets the item aside as `failed` on `/m/sync`, while the driver's form already behaved as started and may have queued a Save/Submit behind it. The Save still replays (the `/save` route does not require a start), so no data is lost, but the CCE timeline will lack the start event and `attended_by` stays blank until the driver re-opens the job online. Today's gates (`replDecisionPending`, `leadCheckPending`, `suppressAutoStart` in `detailingFormFlags.ts`) already hold auto-start client-side for the cases the cached card can predict, which covers the common path.
+A queued start can be **rejected on replay** — 403 (recovery lane: caller is not the assigned SRT) or 409 (replacement decision pending). The 403 is a permanent rejection (`flushQueue` retries a bounded number of times, then sets the item aside as `failed` on `/m/sync`); the 409 is set aside `failed` immediately because the start item carries `conflictOn409` (without it the replayer would treat 409 as dedupe and silently delete the start). Either way the driver's form already behaved as started and may have queued a Save/Submit behind it. The Save still replays (the `/save` route does not require a start), so no data is lost, but the CCE timeline will lack the start event and `attended_by` stays blank until the driver re-opens the job online. Today's gates (`replDecisionPending`, `leadCheckPending`, `suppressAutoStart` in `detailingFormFlags.ts`) already hold auto-start client-side for the cases the cached card can predict, which covers the common path.
 
 ## Follow-ups (next plan)
 
