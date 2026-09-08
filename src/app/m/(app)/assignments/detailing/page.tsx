@@ -551,23 +551,31 @@ export default function DetailingFormPage() {
   // Start: check in (tracker events + Pick Up By) AND stamp this CCR/SRT as
   // the job's attender. Viewing a job records nothing — only Start does.
   // Offline (or a dead link) both writes are queued in order and the form
-  // proceeds on the local mirror: the server stamps the clock only when
-  // blank, so stamping "now" locally matches what the replay will persist
-  // on a job that was never clocked.
+  // proceeds on the local mirror. Detail Date already defaults to today, so
+  // only Start Time is stamped here when blank — the server likewise stamps
+  // the clock only when blank, so "now" locally matches what the replay will
+  // persist on a job that was never clocked.
   async function handleStart() {
     if (starting) return;
     setSubmitError('');
     setStarting(true);
     try {
-      const idx = workshopPairs.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
-      const outcome = await startJobOrQueue(assignmentId, idx >= 0 ? { visitKey: String(idx) } : {});
+      // Key the queued start by the visit's stable `seq`, not its array
+      // index — the CCE can add or reorder pairs between an offline start
+      // and a later reload, and a shifted index would queue a second start
+      // for the same visit.
+      const outcome = await startJobOrQueue(
+        assignmentId,
+        currentVisitPair ? { visitKey: String(currentVisitPair.seq) } : {},
+      );
       if (outcome.status === 'sent') {
         applyStart(outcome.data);
         return;
       }
       applyStart({
-        attendedBy: mobileUser?.fullName ?? mobileUser?.email ?? 'You',
-        ...(form.detailDate ? {} : { detailDate: todaySg() }),
+        // `||` not `??` — mirrors the server's `full_name || fullName ||
+        // email`, so an account with an empty full name falls through.
+        attendedBy: mobileUser?.fullName || mobileUser?.email || 'You',
         ...(form.startTime ? {} : { startTime: nowSgClock() }),
       });
       setOfflineFlash(true);
