@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   request: vi.fn(),
   getPool: vi.fn(),
+  recordLoginEvent: vi.fn(),
 }));
 
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: mocks.checkRateLimit }));
@@ -20,6 +21,10 @@ vi.mock('@/lib/auth', () => ({
 vi.mock('@/lib/db', () => ({
   getPool: mocks.getPool,
   sql: { VarChar: () => 'VarChar', Int: 'Int', NVarChar: () => 'NVarChar', Bit: 'Bit' },
+}));
+vi.mock('@/lib/login-events', () => ({
+  recordLoginEvent: mocks.recordLoginEvent,
+  loginContext: () => ({ ip: '10.88.0.5', host: 'fleetops-m.goldbell.com.sg', userAgent: 'ua' }),
 }));
 
 import { POST } from './route';
@@ -51,6 +56,11 @@ function updatesOf(pool: ReturnType<typeof makePool>): string[] {
   return pool.request().query.mock.calls.map((c) => String(c[0]).replace(/\s+/g, ' ').trim()).filter((q) => q.startsWith('UPDATE'));
 }
 
+function lastOutcome() {
+  const call = mocks.recordLoginEvent.mock.calls.at(-1)?.[0];
+  return call ? { outcome: call.outcome, email: call.email, userId: call.userId, ip: call.ip } : null;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.checkRateLimit.mockResolvedValue({ allowed: true, resetIn: 0 });
@@ -65,6 +75,7 @@ describe('POST /api/auth/login', () => {
     expect(res.status).toBe(429);
     expect(res.headers.get('Retry-After')).toBe('30');
     expect(mocks.getPool).not.toHaveBeenCalled();
+    expect(lastOutcome()).toEqual({ outcome: 'rate_limited', email: null, userId: null, ip: '10.88.0.5' });
   });
 
   it('400 on malformed JSON body', async () => {
@@ -94,6 +105,8 @@ describe('POST /api/auth/login', () => {
     const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
     expect(res.status).toBe(429);
     expect(res.headers.get('Retry-After')).toBe('60');
+    expect(lastOutcome()?.outcome).toBe('rate_limited');
+    expect(lastOutcome()?.email).toBe('a@b.com');
   });
 
   it('401 when user not found (still calls comparePassword for timing)', async () => {
@@ -101,6 +114,7 @@ describe('POST /api/auth/login', () => {
     const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
     expect(res.status).toBe(401);
     expect(mocks.comparePassword).toHaveBeenCalled();
+    expect(lastOutcome()).toEqual({ outcome: 'unknown_user', email: 'a@b.com', userId: null, ip: '10.88.0.5' });
   });
 
   it('403 when account status is not active', async () => {
@@ -109,6 +123,7 @@ describe('POST /api/auth/login', () => {
     );
     const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
     expect(res.status).toBe(403);
+    expect(lastOutcome()?.outcome).toBe('disabled');
   });
 
   it('401 when password mismatch', async () => {
@@ -118,6 +133,7 @@ describe('POST /api/auth/login', () => {
     mocks.comparePassword.mockResolvedValueOnce(false);
     const res = await POST(postReq({ email: 'a@b.com', password: 'wrong' }));
     expect(res.status).toBe(401);
+    expect(lastOutcome()).toEqual({ outcome: 'bad_password', email: 'a@b.com', userId: 1, ip: '10.88.0.5' });
   });
 
   it('200 happy path — signs token, sets cookie, returns user', async () => {
@@ -132,6 +148,7 @@ describe('POST /api/auth/login', () => {
     expect(body.success).toBe(true);
     expect(body.data.id).toBe(7);
     expect(body.data).not.toHaveProperty('password_hash');
+    expect(lastOutcome()).toEqual({ outcome: 'success', email: 'a@b.com', userId: 7, ip: '10.88.0.5' });
   });
 
   it('rate-limit key uses lowercased email', async () => {
@@ -149,6 +166,7 @@ describe('POST /api/auth/login', () => {
     expect((await res.json()).error).toBe('Invalid email or password');
     expect(mocks.comparePassword).toHaveBeenCalled();
     expect(updatesOf(pool)).toHaveLength(0);
+    expect(lastOutcome()?.outcome).toBe('locked');
   });
 
   it('bad password increments failed_login_count and applies the backoff lock', async () => {
@@ -179,5 +197,32 @@ describe('POST /api/auth/login', () => {
     const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
     expect(res.status).toBe(200);
     expect(updatesOf(pool)[0]).toContain('failed_login_count = 0, locked_until = NULL');
+  });
+
+  it('counter UPDATE failure still returns 401 (fail-open on the counter, closed on auth)', async () => {
+    const pool = makePool([{ ...activeRow, failed_login_count: 1 }]);
+    pool.request().query
+      .mockResolvedValueOnce({ recordset: [{ ...activeRow, failed_login_count: 1 }] })
+      .mockRejectedValueOnce(new Error('db down'));
+    mocks.getPool.mockResolvedValue(pool);
+    mocks.comparePassword.mockResolvedValueOnce(false);
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await POST(postReq({ email: 'a@b.com', password: 'wrong' }));
+    expect(res.status).toBe(401);
+    expect(err).toHaveBeenCalledWith('[auth login] failed-attempt stamp failed:', expect.any(Error));
+    err.mockRestore();
+  });
+
+  it('a stale locked_until with is_locked 0 proceeds as a normal login', async () => {
+    const pool = makePool([{ ...activeRow, failed_login_count: 6, locked_until: '2026-09-01T00:00:00', is_locked: 0 }]);
+    mocks.getPool.mockResolvedValue(pool);
+    const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
+    expect(res.status).toBe(200);
+    expect(updatesOf(pool)[0]).toContain('failed_login_count = 0, locked_until = NULL');
+  });
+
+  it('400 validation failures record no login event', async () => {
+    await POST(postReq({ email: 'not-email', password: 'pw' }));
+    expect(mocks.recordLoginEvent).not.toHaveBeenCalled();
   });
 });
