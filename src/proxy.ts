@@ -2,12 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import type { Role } from '@/types/auth';
 import { rolesOf } from '@/types/auth';
-import {
-  isPublicMobileHost,
-  parsePublicHosts,
-  publicHostDecision,
-  requestHost,
-} from '@/lib/public-host';
+import { matchedPublicHost, parsePublicHosts, publicHostDecision } from '@/lib/public-host';
 
 // Roles that may only use the mobile app (/m) — blocked from the web dashboard.
 const MOBILE_ONLY_ROLES = new Set<string>(['ccr', 'srt']);
@@ -150,12 +145,14 @@ export async function proxy(request: NextRequest) {
   // serves only the mobile console + its APIs. Everything else is 404 here,
   // before any cookie logic runs. LAN hostnames skip this block entirely.
   const publicHosts = parsePublicHosts(process.env.MOBILE_PUBLIC_HOSTS);
-  if (isPublicMobileHost(request.headers, publicHosts)) {
+  const publicHost = matchedPublicHost(request.headers, publicHosts);
+  if (publicHost) {
     const decision = publicHostDecision(pathname);
     if (decision === 'redirect-to-m') {
-      // Absolute URL built from the public hostname, not request.url — behind
-      // Application Proxy request.url may carry the internal host.
-      const response = NextResponse.redirect(`https://${requestHost(request.headers)}/m`);
+      // Absolute URL built from the matched, configured hostname — never an
+      // unmatched header value — and not request.url, which behind
+      // Application Proxy may carry the internal host.
+      const response = NextResponse.redirect(`https://${publicHost}/m`);
       addSecurityHeaders(response);
       return response;
     }

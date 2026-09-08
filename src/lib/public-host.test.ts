@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   parsePublicHosts,
   requestHost,
+  requestHostCandidates,
+  matchedPublicHost,
   isPublicMobileHost,
   publicHostDecision,
 } from './public-host';
@@ -32,6 +34,31 @@ describe('requestHost', () => {
   });
 });
 
+describe('requestHostCandidates', () => {
+  it('lists every X-Forwarded-Host hop, in order, followed by Host — trimmed, lowercased, port stripped', () => {
+    const h = new Headers({ host: 'A:4010', 'x-forwarded-host': 'b, C:443' });
+    expect(requestHostCandidates(h)).toEqual(['b', 'c', 'a']);
+  });
+});
+
+describe('matchedPublicHost', () => {
+  const hosts = parsePublicHosts('fleetops-m.goldbell.com.sg');
+  it('returns null when no public hosts are configured', () => {
+    expect(matchedPublicHost(new Headers({ host: 'fleetops-m.goldbell.com.sg' }), new Set())).toBeNull();
+  });
+  it('returns the configured host when only Host matches and X-Forwarded-Host is an unlisted value', () => {
+    const h = new Headers({ host: 'fleetops-m.goldbell.com.sg', 'x-forwarded-host': 'not-listed.example' });
+    expect(matchedPublicHost(h, hosts)).toBe('fleetops-m.goldbell.com.sg');
+  });
+  it('returns the configured host when it appears as the 2nd X-Forwarded-Host hop', () => {
+    const h = new Headers({ host: 'localhost:4010', 'x-forwarded-host': 'evil.example, fleetops-m.goldbell.com.sg' });
+    expect(matchedPublicHost(h, hosts)).toBe('fleetops-m.goldbell.com.sg');
+  });
+  it('returns null when nothing matches', () => {
+    expect(matchedPublicHost(new Headers({ host: '10.88.0.69:4010' }), hosts)).toBeNull();
+  });
+});
+
 describe('isPublicMobileHost', () => {
   const hosts = parsePublicHosts('fleetops-m.goldbell.com.sg');
   it('is false when no public hosts are configured', () => {
@@ -42,6 +69,10 @@ describe('isPublicMobileHost', () => {
   });
   it('does not match LAN hosts', () => {
     expect(isPublicMobileHost(new Headers({ host: '10.88.0.69:4010' }), hosts)).toBe(false);
+  });
+  it('cannot be defeated by an unlisted X-Forwarded-Host when Host is the public hostname', () => {
+    const h = new Headers({ host: 'fleetops-m.goldbell.com.sg', 'x-forwarded-host': 'evil.example' });
+    expect(isPublicMobileHost(h, hosts)).toBe(true);
   });
 });
 

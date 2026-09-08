@@ -55,9 +55,20 @@ describe('proxy — public mobile host gating', () => {
   });
 
   it('leaves LAN hosts alone (dashboard still bounces to /login)', async () => {
-    const res = await proxy(get('/settings', { 'x-forwarded-host': '10.88.0.69:4010' }));
+    const res = await proxy(get('/settings', { host: '10.88.0.69:4010' }));
     expect(res.status).toBe(307);
     expect(new URL(res.headers.get('location')!).pathname).toBe('/login');
+  });
+
+  it('cannot be bypassed by an unlisted X-Forwarded-Host when Host is the public hostname', async () => {
+    const res = await proxy(get('/settings', { host: PUBLIC_HOST, 'x-forwarded-host': 'not-listed.example' }));
+    expect(res.status).toBe(404);
+  });
+
+  it('redirects / using the matched configured host, not the spoofed header', async () => {
+    const res = await proxy(get('/', { host: PUBLIC_HOST, 'x-forwarded-host': 'evil.example' }));
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toBe(`https://${PUBLIC_HOST}/m`);
   });
 
   it('is inert when MOBILE_PUBLIC_HOSTS is unset', async () => {

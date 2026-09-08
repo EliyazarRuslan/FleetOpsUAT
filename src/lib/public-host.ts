@@ -9,10 +9,12 @@
  * LAN / VPN hostnames are untouched.
  *
  * Hostnames come from MOBILE_PUBLIC_HOSTS (comma-separated, no scheme/port).
- * Empty → gating disabled (dev, UAT-on-LAN). Matched against the first
- * X-Forwarded-Host hop, then Host — Application Proxy may rewrite Host to the
- * internal URL, so list that internal alias too (docs/deploy/entra-app-proxy.md,
- * added later in this plan).
+ * Empty → gating disabled (dev, UAT-on-LAN). A request is on the public edge
+ * if ANY of its host candidates is configured — every X-Forwarded-Host hop,
+ * plus Host — a spoofed X-Forwarded-Host can only add restriction, never
+ * remove it. Application Proxy may rewrite Host to the internal URL, so list
+ * that internal alias too (docs/deploy/entra-app-proxy.md, added later in
+ * this plan).
  */
 
 export type PublicHostDecision = 'allow' | 'redirect-to-m' | 'deny';
@@ -60,16 +62,42 @@ export function parsePublicHosts(raw: string | undefined): Set<string> {
   );
 }
 
-/** Hostname the client asked for: first X-Forwarded-Host hop, else Host; port stripped, lowercased. */
-export function requestHost(headers: Headers): string {
+/**
+ * Every hostname this request could plausibly be addressed to: each
+ * X-Forwarded-Host hop (comma-split, in order), followed by Host. Each entry
+ * trimmed, lowercased, with any ":port" suffix stripped; blanks dropped.
+ *
+ * Deliberately a union rather than "trust the first hop" — Application Proxy
+ * does not add X-Forwarded-Host and passes client-supplied headers straight
+ * through, so a client can set X-Forwarded-Host to anything. Checking every
+ * candidate means a spoofed header can only ADD a match (tightening the
+ * gate), never remove the one Host already provides.
+ */
+export function requestHostCandidates(headers: Headers): string[] {
   const forwarded = headers.get('x-forwarded-host');
-  const raw = (forwarded ? forwarded.split(',')[0] : headers.get('host')) ?? '';
-  return raw.trim().toLowerCase().replace(/:\d+$/, '');
+  const hops = forwarded ? forwarded.split(',') : [];
+  const host = headers.get('host');
+  return [...hops, ...(host ? [host] : [])]
+    .map((h) => h.trim().toLowerCase().replace(/:\d+$/, ''))
+    .filter(Boolean);
+}
+
+/** Hostname the client asked for: first candidate from requestHostCandidates, else ''. Used for audit logging (Task 5), not for the gate decision. */
+export function requestHost(headers: Headers): string {
+  return requestHostCandidates(headers)[0] ?? '';
+}
+
+/** The configured public hostname this request matches, or null if none do (or none are configured). */
+export function matchedPublicHost(headers: Headers, publicHosts: Set<string>): string | null {
+  if (publicHosts.size === 0) return null;
+  for (const candidate of requestHostCandidates(headers)) {
+    if (publicHosts.has(candidate)) return candidate;
+  }
+  return null;
 }
 
 export function isPublicMobileHost(headers: Headers, publicHosts: Set<string>): boolean {
-  if (publicHosts.size === 0) return false;
-  return publicHosts.has(requestHost(headers));
+  return matchedPublicHost(headers, publicHosts) !== null;
 }
 
 export function publicHostDecision(pathname: string): PublicHostDecision {
