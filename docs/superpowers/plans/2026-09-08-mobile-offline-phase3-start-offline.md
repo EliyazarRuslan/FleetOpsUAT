@@ -27,6 +27,7 @@
 | `src/components/mobile/MobileCheckInGate.tsx` | Breakdown form gate: opens the form on sent **or** queued check-in. |
 | `src/components/mobile/MobileCheckInGate.test.tsx` | New. |
 | `src/app/m/(app)/assignments/detailing/page.tsx` | `handleStart` → `startJobOrQueue`; queued start unlocks the form locally. |
+| `src/app/m/(app)/sync/_components/QueuedItemRow.tsx`, `src/app/m/(app)/sync/page.tsx` (+ tests) | Task 7: kind-aware copy / Retry / session-expired handling for the two new kinds. |
 | `docs/superpowers/plans/2026-09-08-mobile-offline-phase3-start-offline.md` | This plan; append "Deviations / verification" at the end. |
 
 Queue item ids (also the server dedupe identity — there is none server-side for these two, so the id only dedupes the *queue*):
@@ -869,7 +870,7 @@ git commit -m "docs: Phase 3 offline start plan with verification record"
 
 Added after the final integration review. `describeFailure` gains a kind-aware branch for `job-check-in`/`job-start` (403 → "Not the assigned SRT for this job"; `job-start` + 409 → "Waiting on the CCE replacement decision — retry once it is set"); `isDeadEndConflict` exempts `job-start` so the per-item Retry stays available (a refused start becomes retryable once the CCE decides — unlike a voucher conflict); the page's `sessionExpired` ignores 403s on those two kinds (401 still counts). Tests: row shows the new copy and keeps Retry; page does not show the re-login banner for a 403'd check-in.
 
-## Known limitation (document, do not fix here)
+## Known limitations (documented; server-side follow-up named)
 
 A queued start can be **rejected on replay** — 403 (recovery lane: caller is not the assigned SRT) or 409 (replacement decision pending). The 403 is a permanent rejection (`flushQueue` retries a bounded number of times, then sets the item aside as `failed` on `/m/sync`); the 409 is set aside `failed` immediately because the start item carries `conflictOn409` (without it the replayer would treat 409 as dedupe and silently delete the start). Either way the driver's form already behaved as started and may have queued a Save/Submit behind it. The Save still replays (the `/save` route does not require a start), so no data is lost, but the CCE timeline will lack the start event and `attended_by` stays blank until the driver re-opens the job online. Today's gates (`replDecisionPending`, `leadCheckPending`, `suppressAutoStart` in `detailingFormFlags.ts`) already hold auto-start client-side for the cases the cached card can predict, which covers the common path. If a Submit was queued behind a refused start, the job completes with `attended_by` blank (no reopen path).
 
@@ -890,13 +891,13 @@ A queued start can be **rejected on replay** — 403 (recovery lane: caller is n
 
 ## Deviations / verification (2026-09-08)
 
-**Commits on `feat/mobile-offline-phase3`:** `491d6c3` + `9aab58d` (Task 1), `dbfbe00` + `62b578b` (Task 2), `9c55875` + `3334463` (Task 3), `a91018a` + `137ae60` (Task 4), plan docs `f8d0f4e` `f19a9e2` `0d37bc9` `e35aa90`.
+**Commits on `feat/mobile-offline-phase3`:** `491d6c3` + `9aab58d` (Task 1), `dbfbe00` + `62b578b` (Task 2), `9c55875` + `3334463` (Task 3), `a91018a` + `137ae60` (Task 4), `0584bb2` (Task 7, added after the final integration review), plan docs `f8d0f4e` `f19a9e2` `0d37bc9` `e35aa90` `3acbaa9` `6d7420b`.
 
 **Deviations from the plan as first written** (each caught by a review pass, all folded back into the task text above):
 - Task 2: the start route's only 409 is the replacement gate, so the start item carries `conflictOn409: true` and a live conflict throws `MobileApiError(…, 409)`; `checkInOrQueue` throws on `'conflict'` instead of mapping it to `'sent'`. Module docs no longer claim a hard ordering guarantee.
 - Task 3: the gate's mount effect depended on the inline `onCheckedIn` prop, so any parent re-render during the (now up to 45 s) pending check-in cancelled it and left "Checking in…" forever. Fixed with a callback ref and `[jobId]`-only deps; two regression tests (StrictMode, re-rendering parent) fail on the old code. A shared attempt helper was tried and reverted — react-doctor's `no-set-state-after-await-in-effect` cannot see the cancellation guard through a function call.
 - Task 4: the start queue id is keyed by the visit's stable `seq` (via `currentVisitPair`), not the array index; the attender fallback uses `||` like the server; the dead Detail Date blank-check was dropped.
-- Not done here: `/m/sync` shows `Conflict — changed elsewhere` for a start refused by the replacement gate (see Known limitation).
+- Task 7 (post-review): `/m/sync` kind-aware copy + Retry for the two kinds (26 sync tests); final integration review verdict: ready to merge.
 
 **Verification (production build, `next start -p 4012`, dev DB, driver1, job `cmtqw5w50149183fffffec8e5` reset to not-started with `reset-job.ts` before each run):**
 - `offline-start.mjs`: **10/10** on the final bundle (`137ae60`). Offline cold open of the never-started job → "Saved offline" flash, queue `job-check-in, job-start`, Start Job button absent, fields unlocked; Save → queue `…, detailing-save`; offline reload → queue stays at 3 items (stable ids; order becomes `detailing-save, job-check-in, job-start`); reconnect → queue drains, server shows `attendedBy: Driver One`, `IN_PROGRESS`, draft holds the offline text. Three earlier runs: 8/10 once (drain wait of 36 s too short — the save landed after the 30 s backoff window; the server recorded no rejection), then 10/10 twice.
