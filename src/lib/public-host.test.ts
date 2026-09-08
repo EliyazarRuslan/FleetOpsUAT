@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   parsePublicHosts,
-  requestHost,
   requestHostCandidates,
   matchedPublicHost,
   isPublicMobileHost,
@@ -18,19 +17,6 @@ describe('parsePublicHosts', () => {
   it('returns an empty set for undefined / empty', () => {
     expect(parsePublicHosts(undefined).size).toBe(0);
     expect(parsePublicHosts('').size).toBe(0);
-  });
-});
-
-describe('requestHost', () => {
-  it('prefers the first X-Forwarded-Host hop over Host', () => {
-    const h = new Headers({ host: 'localhost:4010', 'x-forwarded-host': 'fleetops-m.goldbell.com.sg, other' });
-    expect(requestHost(h)).toBe('fleetops-m.goldbell.com.sg');
-  });
-  it('falls back to Host and strips the port, lowercased', () => {
-    expect(requestHost(new Headers({ host: 'Fleetops-M.goldbell.com.sg:4010' }))).toBe('fleetops-m.goldbell.com.sg');
-  });
-  it('returns empty string when neither header is present', () => {
-    expect(requestHost(new Headers())).toBe('');
   });
 });
 

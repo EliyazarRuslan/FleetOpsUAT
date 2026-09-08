@@ -82,11 +82,6 @@ export function requestHostCandidates(headers: Headers): string[] {
     .filter(Boolean);
 }
 
-/** Hostname the client asked for: first candidate from requestHostCandidates, else ''. Used for audit logging (Task 5), not for the gate decision. */
-export function requestHost(headers: Headers): string {
-  return requestHostCandidates(headers)[0] ?? '';
-}
-
 /** The configured public hostname this request matches, or null if none do (or none are configured). */
 export function matchedPublicHost(headers: Headers, publicHosts: Set<string>): string | null {
   if (publicHosts.size === 0) return null;

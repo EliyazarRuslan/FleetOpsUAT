@@ -96,36 +96,52 @@ describe('recordLoginEvent', () => {
     err.mockRestore();
   });
 
-  it('throttles the failure log to once per 60s, reporting the suppressed count on the next log', async () => {
-    // Jump far ahead of any real-time lastErrorAt set by earlier tests in this file.
+});
+
+describe('recordLoginEvent — throttled failure logging', () => {
+  // Module state (lastErrorLogAt/suppressedErrors) is private to login-events.ts,
+  // so isolate this test from every other test's failures (and from re-runs
+  // under --sequence.shuffle) by resetting the module registry and importing a
+  // fresh copy rather than relying on the statically-imported recordLoginEvent.
+  let recordLoginEventFresh: typeof recordLoginEvent;
+  let errSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    ({ recordLoginEvent: recordLoginEventFresh } = await import('./login-events'));
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2030-01-01T00:00:00Z'));
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    errSpy.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it('throttles the failure log to once per 60s, reporting the suppressed count on the next log', async () => {
     m.query.mockRejectedValue(new Error('boom'));
     const event = { surface: 'web-password' as const, outcome: 'success' as const, email: null, userId: null, ip: 'unknown', host: null, userAgent: null };
 
     // First failure — logs immediately, no suppressed count.
-    recordLoginEvent(event);
+    recordLoginEventFresh(event);
     await vi.advanceTimersByTimeAsync(0);
-    expect(err).toHaveBeenCalledTimes(1);
-    expect(err).toHaveBeenLastCalledWith('[login-events] insert failed:', expect.any(Error));
+    expect(errSpy).toHaveBeenCalledTimes(1);
+    expect(errSpy).toHaveBeenLastCalledWith('[login-events] insert failed:', expect.any(Error));
 
     // Second failure within the same 60s window — suppressed, no new log call.
-    recordLoginEvent(event);
+    recordLoginEventFresh(event);
     await vi.advanceTimersByTimeAsync(0);
-    expect(err).toHaveBeenCalledTimes(1);
+    expect(errSpy).toHaveBeenCalledTimes(1);
 
     // Advance past the window — next failure logs again, naming the suppressed one.
     vi.setSystemTime(new Date('2030-01-01T00:01:01Z'));
-    recordLoginEvent(event);
+    recordLoginEventFresh(event);
     await vi.advanceTimersByTimeAsync(0);
-    expect(err).toHaveBeenCalledTimes(2);
-    expect(err).toHaveBeenLastCalledWith(
+    expect(errSpy).toHaveBeenCalledTimes(2);
+    expect(errSpy).toHaveBeenLastCalledWith(
       '[login-events] insert failed (1 more suppressed in the last minute):',
       expect.any(Error),
     );
-
-    err.mockRestore();
-    vi.useRealTimers();
   });
 });
