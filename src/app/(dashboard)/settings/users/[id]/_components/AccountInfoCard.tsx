@@ -14,7 +14,8 @@ const STATUS_OPTIONS = [
   { value: 'inactive', label: 'Inactive' },
 ];
 
-/** Read-only username, status toggle, login/created timestamps and the reset-password entry point. */
+/** Read-only username, status toggle, login/created timestamps, the sign-in lock row (with its
+ *  Unlock action) and the reset-password entry point. */
 export default function AccountInfoCard({
   target,
   draft,

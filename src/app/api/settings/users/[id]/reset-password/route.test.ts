@@ -66,6 +66,14 @@ describe('POST /api/settings/users/[id]/reset-password', () => {
     const sqlText = String(m.query.mock.calls[0][0]);
     expect(sqlText).toContain('password_hash = @hash, must_change_password = @mcp');
     expect(sqlText).toContain('failed_login_count = 0, locked_until = NULL');
-    expect(m.logActionAudit).toHaveBeenCalledWith(actor, expect.objectContaining({ recordId: '5', fieldName: 'password_hash' }));
+    expect(m.inputs).toEqual([['id', 5], ['hash', 'hashed'], ['mcp', 1]]);
+    expect(m.logActionAudit).toHaveBeenCalledWith(
+      actor,
+      expect.objectContaining({
+        recordId: '5',
+        fieldName: 'password_hash',
+        summary: expect.stringContaining('sign-in lock cleared'),
+      }),
+    );
   });
 });

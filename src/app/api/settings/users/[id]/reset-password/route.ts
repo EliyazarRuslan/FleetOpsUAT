@@ -66,7 +66,7 @@ export async function POST(
     logActionAudit(actor, {
       action: 'UPDATE', module: 'settings', recordTable: 'users', recordId: String(userId),
       fieldName: 'password_hash',
-      summary: `Reset password for user ${userId}${parsed.data.requireChange ? ' (must change on next login)' : ''}`,
+      summary: `Reset password for user ${userId}${parsed.data.requireChange ? ' (must change on next login)' : ''} (sign-in lock cleared)`,
     }).catch((e) => console.error('[settings/users reset-password] audit failed:', e));
 
     return NextResponse.json({ success: true });
