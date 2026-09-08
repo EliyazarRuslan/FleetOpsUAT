@@ -66,8 +66,9 @@ export default function BacklogRailSection({
     const id = cancelTarget;
     setCancelTarget(null);
     if (!id) return;
-    const label = waitlist.find((w) => w.id === id)?.vehicleNumber || 'this job';
-    void logJobAction(id, 'JOB_CANCELLED', reason, label);
+    const plate = waitlist.find((w) => w.id === id)?.vehicleNumber || null;
+    const label = plate || 'this job';
+    void logJobAction(id, 'JOB_CANCELLED', reason, plate);
     try {
       const res = await fetch('/api/detailing', {
         method: 'DELETE',
