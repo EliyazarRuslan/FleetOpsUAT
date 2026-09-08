@@ -139,8 +139,10 @@ to https.
   Entra on the LAN. Intentional; revisit if SSO is ever published.
 - Rate limiter is per-process in-memory unless `REDIS_URL` is set (single app
   server today, so this is fine).
-- `/api/mobile/auth/sso` and photo/location endpoints have no per-user limits
-  beyond auth.
+- The mobile SSO OAuth-code flow (`/api/mobile/auth/sso/start`, `/callback`)
+  and the photo/location endpoints have no rate limiting beyond auth;
+  `POST /api/mobile/auth/sso` (native id_token exchange) already has an
+  IP-based limiter.
 - SSO `state` JWTs (web + mobile start/callback, four `getStateSecret` copies)
   are signed with raw `JWT_SECRET`, carry no purpose claim, and are handed to
   unauthenticated callers. `verifyToken` now requires a real session shape so
@@ -148,9 +150,9 @@ to https.
   `purpose: 'sso-state'`, verify it positively in both callbacks, derive the key
   (HKDF over the web secret, info `sso-state`) via `jwt-secrets.ts`, pin
   `algorithms`, and collapse the four copies into one helper.
-- Nine routes outside Phase A still parse `X-Forwarded-For` inline, most
-  taking the LEFTMOST (client-controlled) hop: `src/app/api/runner/[token]/*`,
-  `src/app/api/mobile/assignments/[id]/check-in`, the public
-  `src/app/api/quotations/portal/[token]/submit` rate limit, and
-  `src/app/api/inspections/**` (stores the raw header). Migrate them to
-  `getClientIp` in Phase B so audit rows and limiter keys are consistent.
+- Fourteen routes outside Phase A still parse `X-Forwarded-For` inline, most
+  taking the LEFTMOST (client-controlled) hop: five under
+  `src/app/api/runner/[token]/*`, `src/app/api/mobile/assignments/[id]/check-in`,
+  the public `src/app/api/quotations/portal/[token]/submit` rate limit, and
+  seven under `src/app/api/inspections/**` (store the raw header). Migrate them
+  to `getClientIp` in Phase B so audit rows and limiter keys are consistent.
