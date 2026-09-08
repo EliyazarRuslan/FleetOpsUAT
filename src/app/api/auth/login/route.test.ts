@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({
@@ -29,10 +29,15 @@ vi.mock('@/lib/login-events', () => ({
 
 import { POST } from './route';
 
+interface PoolChain {
+  input: Mock<(...args: unknown[]) => PoolChain>;
+  query: Mock<(...args: unknown[]) => Promise<{ recordset: unknown[] }>>;
+}
+
 function makePool(recordset: unknown[] = []) {
-  const chain = {
-    input: vi.fn((..._args: unknown[]) => chain),
-    query: vi.fn(async (..._args: unknown[]) => ({ recordset })),
+  const chain: PoolChain = {
+    input: vi.fn(() => chain),
+    query: vi.fn(async () => ({ recordset })),
   };
   return { request: vi.fn(() => chain) };
 }
