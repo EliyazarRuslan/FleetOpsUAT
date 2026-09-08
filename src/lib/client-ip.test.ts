@@ -25,4 +25,14 @@ describe('getClientIp', () => {
   it("returns 'unknown' when the last hop is empty and no X-Real-IP", () => {
     expect(getClientIp(req({ 'x-forwarded-for': '203.0.113.9,' }))).toBe('unknown');
   });
+
+  it('falls back to X-Real-IP when the last XFF hop is empty', () => {
+    expect(
+      getClientIp(req({ 'x-forwarded-for': '203.0.113.9,', 'x-real-ip': '198.51.100.7' })),
+    ).toBe('198.51.100.7');
+  });
+
+  it('trims X-Real-IP', () => {
+    expect(getClientIp(req({ 'x-real-ip': ' 198.51.100.7 ' }))).toBe('198.51.100.7');
+  });
 });
