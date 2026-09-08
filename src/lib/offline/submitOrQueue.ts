@@ -104,9 +104,15 @@ export interface SubmitOrQueueInput {
    * `navigator.onLine`. For a write that must stay ordered behind an
    * earlier write that was itself just queued (e.g. Start behind a queued
    * Check-in — `jobStart.ts`): sending it live now would land it on the
-   * server BEFORE its predecessor replays. `flushQueue` replays in
-   * `createdAt` order and stops at the first network error, so queueing
-   * both preserves the order.
+   * server BEFORE its predecessor replays. `flushQueue` attempts queued
+   * items in `createdAt` order and a network failure halts the whole
+   * replay pass, so the predecessor is always attempted first on every
+   * pass. A predecessor skipped for a reason OTHER than a network failure
+   * — claimed by another replayer, still inside its backoff window, or set
+   * aside `failed` from an earlier conflict — does NOT hold this item
+   * back; `flushQueue` simply moves on. Callers relying on `forceQueue`
+   * for ordering must tolerate that rarer case (see `jobStart.ts` for the
+   * accepted effect on its own pair).
    */
   forceQueue?: boolean;
 }

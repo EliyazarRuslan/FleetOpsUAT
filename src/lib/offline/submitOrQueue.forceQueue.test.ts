@@ -2,12 +2,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const enqueueMock = vi.fn();
+const markInFlightMock = vi.fn();
+const claimQueuedMock = vi.fn().mockResolvedValue(null);
 vi.mock('./queue', () => ({
   enqueue: (...args: unknown[]) => enqueueMock(...args),
-  markInFlight: vi.fn(),
+  markInFlight: (...args: unknown[]) => markInFlightMock(...args),
   clearInFlight: vi.fn(),
   removeQueued: vi.fn().mockResolvedValue(true),
-  claimQueued: vi.fn().mockResolvedValue(null),
+  claimQueued: (...args: unknown[]) => claimQueuedMock(...args),
   releaseClaim: vi.fn().mockResolvedValue(undefined),
   CLAIM_GRACE_MS: 10_000,
 }));
@@ -22,6 +24,8 @@ import { submitOrQueue } from './submitOrQueue';
 
 beforeEach(() => {
   enqueueMock.mockReset().mockResolvedValue(undefined);
+  markInFlightMock.mockReset();
+  claimQueuedMock.mockReset().mockResolvedValue(null);
   mobileRequestMock.mockReset().mockResolvedValue({ ok: true });
 });
 
@@ -36,6 +40,8 @@ describe('submitOrQueue forceQueue', () => {
     });
     expect(outcome).toEqual({ status: 'queued' });
     expect(mobileRequestMock).not.toHaveBeenCalled();
+    expect(claimQueuedMock).not.toHaveBeenCalled();
+    expect(markInFlightMock).not.toHaveBeenCalled();
     expect(enqueueMock).toHaveBeenCalledTimes(1);
     expect(enqueueMock.mock.calls[0][0]).toMatchObject({
       id: 'J1:start',
@@ -43,6 +49,9 @@ describe('submitOrQueue forceQueue', () => {
       method: 'POST',
       kind: 'job-start',
     });
+    // `forceQueue` is an in-memory routing flag for submitOrQueue only — it
+    // must never leak into the persisted queue record.
+    expect(enqueueMock.mock.calls[0][0]).not.toHaveProperty('forceQueue');
   });
 
   it('still sends live when forceQueue is absent', async () => {

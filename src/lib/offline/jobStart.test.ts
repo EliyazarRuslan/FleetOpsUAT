@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MobileApiError } from '@/lib/mobile/client';
 
 const submitOrQueueMock = vi.fn();
 vi.mock('./submitOrQueue', () => ({
@@ -48,6 +49,7 @@ describe('startJobOrQueue', () => {
       url: '/api/mobile/assignments/J9/start',
       body: {},
       kind: 'job-start',
+      conflictOn409: true,
     });
   });
 
@@ -57,7 +59,10 @@ describe('startJobOrQueue', () => {
       .mockResolvedValueOnce({ status: 'queued' });
     const outcome = await startJobOrQueue('J9');
     expect(outcome).toEqual({ status: 'queued' });
-    expect(submitOrQueueMock).toHaveBeenNthCalledWith(2, expect.objectContaining({ kind: 'job-start', forceQueue: true }));
+    expect(submitOrQueueMock).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ kind: 'job-start', forceQueue: true, conflictOn409: true }),
+    );
   });
 
   it('reports queued when only the start itself had to be queued', async () => {
@@ -82,5 +87,26 @@ describe('startJobOrQueue', () => {
       .mockResolvedValueOnce({ status: 'sent', data: {} })
       .mockRejectedValueOnce(err);
     await expect(startJobOrQueue('J9')).rejects.toBe(err);
+  });
+
+  it('aborts before attempting start when the check-in itself is rejected', async () => {
+    const err = new MobileApiError('Only the assigned SRT can start this job', 403);
+    submitOrQueueMock.mockRejectedValueOnce(err);
+    await expect(startJobOrQueue('J9')).rejects.toBe(err);
+    expect(submitOrQueueMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws a 409 MobileApiError when a live start hits a pending replacement decision', async () => {
+    submitOrQueueMock
+      .mockResolvedValueOnce({ status: 'sent', data: { success: true } })
+      .mockResolvedValueOnce({ status: 'conflict' });
+    let caught: unknown;
+    try {
+      await startJobOrQueue('J9');
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(MobileApiError);
+    expect((caught as MobileApiError).status).toBe(409);
   });
 });
