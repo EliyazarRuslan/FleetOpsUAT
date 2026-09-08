@@ -15,7 +15,7 @@ type Env = Record<string, string | undefined>;
 export function getWebJwtSecret(env: Env = process.env): Uint8Array {
   const raw = env.JWT_SECRET;
   if (!raw || raw.length < MIN_SECRET_LENGTH) {
-    throw new Error('JWT_SECRET must be set and at least 32 characters');
+    throw new Error(`JWT_SECRET must be set and at least ${MIN_SECRET_LENGTH} characters`);
   }
   return new TextEncoder().encode(raw);
 }
@@ -24,7 +24,7 @@ export function getMobileJwtSecret(env: Env = process.env): Uint8Array {
   const raw = env.MOBILE_JWT_SECRET || env.JWT_SECRET;
   if (!raw || raw.length < MIN_SECRET_LENGTH) {
     throw new Error(
-      'MOBILE_JWT_SECRET (or JWT_SECRET fallback) must be set and at least 32 characters',
+      `MOBILE_JWT_SECRET (or JWT_SECRET fallback) must be set and at least ${MIN_SECRET_LENGTH} characters`,
     );
   }
   return new TextEncoder().encode(raw);
@@ -35,8 +35,8 @@ export function jwtSecretProblems(env: Env = process.env): string[] {
   const problems: string[] = [];
   const web = env.JWT_SECRET ?? '';
   const mobile = env.MOBILE_JWT_SECRET ?? '';
-  if (web.length < MIN_SECRET_LENGTH) problems.push('JWT_SECRET missing or shorter than 32 characters');
-  if (mobile.length < MIN_SECRET_LENGTH) problems.push('MOBILE_JWT_SECRET missing or shorter than 32 characters');
+  if (web.length < MIN_SECRET_LENGTH) problems.push(`JWT_SECRET missing or shorter than ${MIN_SECRET_LENGTH} characters`);
+  if (mobile.length < MIN_SECRET_LENGTH) problems.push(`MOBILE_JWT_SECRET missing or shorter than ${MIN_SECRET_LENGTH} characters`);
   if (web && mobile && web === mobile) problems.push('MOBILE_JWT_SECRET must differ from JWT_SECRET');
   return problems;
 }
