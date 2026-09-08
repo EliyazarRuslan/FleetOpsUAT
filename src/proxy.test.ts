@@ -93,3 +93,15 @@ describe('proxy — public mobile host gating', () => {
     expect(new URL(res.headers.get('location')!).pathname).toBe('/login');
   });
 });
+
+describe('proxy — static assets', () => {
+  it('serves the PWA manifest without a session', async () => {
+    const res = await proxy(get('/manifest.webmanifest', { host: '10.88.0.69:4010' }));
+    expect(res.status).toBe(200);
+  });
+
+  it('serves the PWA manifest without a session on the public host', async () => {
+    const res = await proxy(get('/manifest.webmanifest', { 'x-forwarded-host': PUBLIC_HOST }));
+    expect(res.status).toBe(200);
+  });
+});

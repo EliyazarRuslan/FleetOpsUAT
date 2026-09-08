@@ -36,7 +36,7 @@ function isPublicPath(pathname: string): boolean {
   if (PUBLIC_PATHS.has(pathname)) return true;
   if (pathname.startsWith('/_next/')) return true;
   if (pathname.startsWith('/favicon')) return true;
-  if (pathname.match(/\.(svg|png|jpg|ico|css|js|woff2?)$/)) return true;
+  if (pathname.match(/\.(svg|png|jpg|ico|css|js|woff2?|webmanifest)$/)) return true;
   // Runtime-uploaded video evidence (/uploads/**.mp4 → /api/media rewrite).
   // Mobile-web users hold no fleetops_token cookie, so the extension gate
   // has to admit video the way it admits jpg/png; URLs are unguessable UUIDs.
