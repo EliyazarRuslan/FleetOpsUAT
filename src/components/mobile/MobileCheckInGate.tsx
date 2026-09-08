@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
-import { mobileApi, MobileApiError } from '@/lib/mobile/client';
+import { MobileApiError } from '@/lib/mobile/client';
+import { checkInOrQueue } from '@/lib/offline/jobStart';
 
 interface MobileCheckInGateProps {
   jobId: string;
@@ -15,8 +16,10 @@ interface MobileCheckInGateProps {
  * Runner check-in gate shown before a mobile assignment form. Check-in is
  * automatic — the mobile account login is the identity gate (the per-job
  * 4-digit PIN was retired 2026-07-28, and the admin Set PIN flow removed
- * 2026-07-30). On success the job flips to IN_PROGRESS and a check-in event
- * lands in the CCE "Runner Progress" panel; on failure a retry is offered.
+ * 2026-07-30). On success (sent, or queued while offline — Module G) the job
+ * flips to IN_PROGRESS and a check-in event lands in the CCE "Runner
+ * Progress" panel; a server rejection (e.g. 403 for a non-assigned SRT)
+ * offers a retry.
  */
 export default function MobileCheckInGate({
   jobId,
@@ -33,7 +36,9 @@ export default function MobileCheckInGate({
     let cancelled = false;
     (async () => {
       try {
-        await mobileApi.post(`/api/mobile/assignments/${jobId}/check-in`, {});
+        // Sent now, or queued for replay when offline — either way the form
+        // opens; the report itself is queue-aware too (useBreakdownReport).
+        await checkInOrQueue(jobId);
         if (!cancelled) onCheckedIn();
       } catch (err) {
         if (cancelled) return;
@@ -52,7 +57,9 @@ export default function MobileCheckInGate({
     setSubmitting(true);
     setError('');
     try {
-      await mobileApi.post(`/api/mobile/assignments/${jobId}/check-in`, {});
+      // Sent now, or queued for replay when offline — either way the form
+      // opens; the report itself is queue-aware too (useBreakdownReport).
+      await checkInOrQueue(jobId);
       onCheckedIn();
     } catch (err) {
       setError(
