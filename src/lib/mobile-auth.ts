@@ -2,9 +2,8 @@
  * Mobile authentication helpers.
  *
  * - Reuses bcryptjs + jose from src/lib/auth.ts (same lib, different claims/expiry).
- * - JWT secret strategy: uses MOBILE_JWT_SECRET if set (>= 32 chars), otherwise
- *   falls back to JWT_SECRET. This keeps dev simple while allowing prod to
- *   isolate mobile tokens from the web cookie JWT.
+ * - JWT secret: src/lib/jwt-secrets.ts (MOBILE_JWT_SECRET, dev fallback JWT_SECRET;
+ *   production refuses to start unless isolated).
  * - Token lifetime: 30 days (mobile clients run for long stretches between logins).
  * - Token type: 'mobile' — never accept these on the web routes and vice versa.
  */
@@ -14,6 +13,7 @@ import { SignJWT, jwtVerify } from 'jose';
 import type { NextRequest } from 'next/server';
 import { db } from '@/server/db';
 import type { MobileUser } from '@prisma/client';
+import { getMobileJwtSecret } from '@/lib/jwt-secrets';
 
 export interface MobilePayload {
   sub: string; // mobileUser.id
@@ -23,17 +23,6 @@ export interface MobilePayload {
 }
 
 const MOBILE_TOKEN_EXPIRY = '30d';
-
-function getMobileJwtSecret(): Uint8Array {
-  // Prefer MOBILE_JWT_SECRET; fall back to JWT_SECRET. Must be >= 32 chars for HS256 safety.
-  const raw = process.env.MOBILE_JWT_SECRET || process.env.JWT_SECRET;
-  if (!raw || raw.length < 32) {
-    throw new Error(
-      'MOBILE_JWT_SECRET (or JWT_SECRET fallback) must be set and at least 32 characters',
-    );
-  }
-  return new TextEncoder().encode(raw);
-}
 
 export async function comparePassword(
   plain: string,
@@ -61,7 +50,7 @@ export async function verifyMobileToken(
   token: string,
 ): Promise<MobilePayload | null> {
   try {
-    const { payload } = await jwtVerify(token, getMobileJwtSecret());
+    const { payload } = await jwtVerify(token, getMobileJwtSecret(), { algorithms: ['HS256'] });
     if ((payload as { type?: string }).type !== 'mobile') return null;
     return payload as unknown as MobilePayload;
   } catch {
