@@ -71,6 +71,21 @@ describe('proxy — public mobile host gating', () => {
     expect(res.headers.get('location')).toBe(`https://${PUBLIC_HOST}/m`);
   });
 
+  it('gates on an unlisted Host when X-Forwarded-Host carries the public hostname', async () => {
+    const res = await proxy(get('/settings', { host: 'localhost:4010', 'x-forwarded-host': PUBLIC_HOST }));
+    expect(res.status).toBe(404);
+  });
+
+  it('matches the public hostname case-insensitively and ignores its port', async () => {
+    const res = await proxy(get('/settings', { 'x-forwarded-host': 'FLEETOPS-M.GOLDBELL.COM.SG:443' }));
+    expect(res.status).toBe(404);
+  });
+
+  it('denies a trailing-slash dashboard path on the public host', async () => {
+    const res = await proxy(get('/settings/', viaProxy));
+    expect(res.status).toBe(404);
+  });
+
   it('is inert when MOBILE_PUBLIC_HOSTS is unset', async () => {
     delete process.env.MOBILE_PUBLIC_HOSTS;
     const res = await proxy(get('/settings', viaProxy));

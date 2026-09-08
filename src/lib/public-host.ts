@@ -106,6 +106,10 @@ export function publicHostDecision(pathname: string): PublicHostDecision {
   if (pathname === '/m') return 'allow';
   if (EXACT_ALLOW.has(pathname)) return 'allow';
   if (PREFIX_ALLOW.some((prefix) => pathname.startsWith(prefix))) return 'allow';
-  if (STATIC_EXT.test(pathname) || MEDIA_EXT.test(pathname)) return 'allow';
+  // Extension-based allow is for STATIC assets only — never let it reach into
+  // /api/**, where an id-shaped segment (e.g. /api/settings/users/5.png) would
+  // otherwise slip past the gate into a real route handler. /uploads/** and
+  // /api/media/** already have their own PREFIX_ALLOW entries above.
+  if (!pathname.startsWith('/api/') && (STATIC_EXT.test(pathname) || MEDIA_EXT.test(pathname))) return 'allow';
   return 'deny';
 }

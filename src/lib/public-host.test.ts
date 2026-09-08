@@ -100,6 +100,7 @@ describe('publicHostDecision', () => {
     '/manifest.webmanifest',
     '/favicon.ico',
     '/goldbell-group-logo.svg',
+    '/uploads/x/y.jpeg',
   ];
   it.each(allow)('allows %s', (p) => {
     expect(publicHostDecision(p)).toBe('allow');
@@ -118,6 +119,8 @@ describe('publicHostDecision', () => {
     '/r/abc',
     '/q/token',
     '/api/runner/link',
+    '/api/settings/users/5.png',
+    '/api/fleet/listing.js',
   ];
   it.each(deny)('denies %s', (p) => {
     expect(publicHostDecision(p)).toBe('deny');
