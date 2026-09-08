@@ -10,7 +10,7 @@ only guard. This runbook lists what must be true before the first publish.
 
 | Control | Where | Verify |
 |---|---|---|
-| Host allow-list — public hostname serves only `/m`, `/api/mobile/**`, auth endpoints, uploads, statics | `src/proxy.ts` + `src/lib/public-host.ts`, env `MOBILE_PUBLIC_HOSTS` | `curl -sI https://<public-host>/settings` → 404; `/m` → 200; `/api/mobile/auth/login` → 404 |
+| Host allow-list — public hostname serves only `/m`, `/api/mobile/**` (minus legacy `/api/mobile/auth/login`), `/api/auth/{login,logout,sso,sso/callback}`, two cookie-gated lookups the console calls (`/api/fleet/vehicle-lookup`, `/api/lta-inspections/**`), uploads, statics | `src/proxy.ts` + `src/lib/public-host.ts`, env `MOBILE_PUBLIC_HOSTS` | `curl -sI https://<public-host>/settings` → 404; `/m` → 200; `/api/mobile/auth/login` → 404 |
 | Web / mobile JWT isolation, `alg` pinned, cross-type tokens rejected, web sessions need a real session shape | `src/lib/jwt-secrets.ts`, `src/lib/auth.ts`, `src/lib/mobile-auth.ts` | server refuses to start when `MOBILE_JWT_SECRET` missing or equal to `JWT_SECRET` |
 | Brute-force lockout (5→1 min, 8→5 min, 10→30 min, 15→admin unlock) | `src/lib/login-lockout.ts`, `POST /api/auth/login` | 5 wrong passwords → 6th correct one still 401 for 60 s |
 | Login audit trail | `fc_login_events` | `SELECT TOP 20 * FROM fc_login_events ORDER BY occurred_at DESC` |
@@ -63,6 +63,11 @@ server roles, no `EXECUTE` on `xp_*`. PROD must **not** reuse ReadUser for both
     PUBLIC_APP_URL=https://<internal LAN url>            # unchanged
     AZURE_AD_REDIRECT_URI=<unchanged>
 
+`AZURE_AD_MOBILE_REDIRECT_URI` (read by `src/app/api/mobile/auth/sso/callback`)
+is not needed for CCR/SRT and is absent from `.env.example`; if the mobile SSO
+OAuth flow is ever exercised from the public host it needs its own Entra reply
+URL and env entry (Phase B).
+
 Setting `MOBILE_JWT_SECRET` where it was previously blank invalidates every
 existing mobile token: drivers sign in once more; queued offline items that
 receive a 401 are re-queued on the next login (existing `/m` behaviour).
@@ -103,6 +108,8 @@ receive a 401 are re-queued on the next login (existing `/m` behaviour).
     curl -sI -H 'X-Forwarded-Host: 10.88.0.69' https://fleetops-m.goldbell.com.sg/settings          # 404
     curl -sI -H 'X-Forwarded-Host: not-listed.example' https://fleetops-m.goldbell.com.sg/settings  # 404
     curl -sI https://fleetops-m.goldbell.com.sg/api/settings/users/5.png                            # 404
+    # mobile SSO OAuth flow is reachable but unused by CCR/SRT — confirm it does not 500 and only redirects to Microsoft
+    curl -sI https://fleetops-m.goldbell.com.sg/api/mobile/auth/sso/start | grep -iE "^HTTP|^location"   # 30x → login.microsoftonline.com
     # LAN unaffected
     curl -sI https://fleetopsuat.goldbell.com.sg:4010/settings   # 307 → /login (cookie gate as before)
 
