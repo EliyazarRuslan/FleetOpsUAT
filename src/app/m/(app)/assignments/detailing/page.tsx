@@ -22,6 +22,7 @@ import { checklistWithoutUrl, pairsWithoutUrl, withoutUrl } from './_lib/removeS
 import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
+import { startJobOrQueue } from '@/lib/offline/jobStart';
 import { clearStableClientId } from '@/lib/offline/clientId';
 import { useStableClientId } from '@/lib/offline/useStableClientId';
 import { todaySg } from '@/lib/sgTime';
@@ -533,20 +534,13 @@ export default function DetailingFormPage() {
 
   // ── Submit ─────────────────────────────────────────────────────────────────
 
-  // Start: check in (tracker events + Pick Up By) AND stamp this CCR/SRT as
-  // the job's attender. Viewing a job records nothing — only Start does.
-  async function doStart() {
-    const res = await mobileApi.post<{
-      attendedBy: string;
-      detailDate?: string;
-      startTime?: string;
-      visitStarted?: boolean;
-    }>(`/api/mobile/assignments/${assignmentId}/start`, {});
+  /** Local mirror of a start — identical for a sent and a queued start. */
+  function applyStart(res: { attendedBy: string; detailDate?: string; startTime?: string }) {
     setAttendedBy(res.attendedBy);
     // Per-visit gate: this visit is now started (no-op for legacy jobs).
     setVisitStarted((prev) => (prev == null ? prev : true));
-    // Start also starts the job clock — server stamps Detail Date + Start
-    // Time (SGT); mirror them into the read-only Schedule fields.
+    // Start also starts the job clock — Detail Date + Start Time (SGT);
+    // mirror them into the read-only Schedule fields.
     setForm((prev) => ({
       ...prev,
       ...(res.detailDate ? { detailDate: res.detailDate } : {}),
@@ -554,15 +548,30 @@ export default function DetailingFormPage() {
     }));
   }
 
+  // Start: check in (tracker events + Pick Up By) AND stamp this CCR/SRT as
+  // the job's attender. Viewing a job records nothing — only Start does.
+  // Offline (or a dead link) both writes are queued in order and the form
+  // proceeds on the local mirror: the server stamps the clock only when
+  // blank, so stamping "now" locally matches what the replay will persist
+  // on a job that was never clocked.
   async function handleStart() {
     if (starting) return;
     setSubmitError('');
     setStarting(true);
     try {
-      // Check-in first — appends the "Checked in:" tracker event and stamps
-      // pick_up_by. No PIN — the account login is the identity gate.
-      await mobileApi.post(`/api/mobile/assignments/${assignmentId}/check-in`, {});
-      await doStart();
+      const idx = workshopPairs.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
+      const outcome = await startJobOrQueue(assignmentId, idx >= 0 ? { visitKey: String(idx) } : {});
+      if (outcome.status === 'sent') {
+        applyStart(outcome.data);
+        return;
+      }
+      applyStart({
+        attendedBy: mobileUser?.fullName ?? mobileUser?.email ?? 'You',
+        ...(form.detailDate ? {} : { detailDate: todaySg() }),
+        ...(form.startTime ? {} : { startTime: nowSgClock() }),
+      });
+      setOfflineFlash(true);
+      setTimeout(() => setOfflineFlash(false), 4000);
     } catch (err) {
       setSubmitError(
         err instanceof MobileApiError ? err.message : 'Failed to start. Please try again.',
