@@ -5,6 +5,8 @@
  * form behaves the same on a dead link:
  *
  *  - `navigator.onLine === false`      → queue, no network attempt
+ *  - `forceQueue: true` on the input     → queue, no network attempt (ordering
+ *                                         behind an already-queued predecessor)
  *  - fetch fails (`MobileNetworkError`) → queue   ("connected" but no data)
  *  - our timeout fires (`TimeoutError`) → queue   (link is up but useless)
  *  - HTTP 2xx with `success: true`     → `{ status: 'sent', data }` (and any
@@ -97,6 +99,16 @@ export interface SubmitOrQueueInput {
    * `failed` by `flushQueue`/the worker rather than treated as dedupe.
    */
   conflictOn409?: boolean;
+  /**
+   * Park the item WITHOUT attempting a live send, regardless of
+   * `navigator.onLine`. For a write that must stay ordered behind an
+   * earlier write that was itself just queued (e.g. Start behind a queued
+   * Check-in — `jobStart.ts`): sending it live now would land it on the
+   * server BEFORE its predecessor replays. `flushQueue` replays in
+   * `createdAt` order and stops at the first network error, so queueing
+   * both preserves the order.
+   */
+  forceQueue?: boolean;
 }
 
 /**
@@ -119,7 +131,7 @@ function isBrowserOffline(): boolean {
 }
 
 export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Promise<SubmitOutcome<T>> {
-  const { id, url, method = 'POST', body, kind, timeoutMs, scope, conflictOn409 } = input;
+  const { id, url, method = 'POST', body, kind, timeoutMs, scope, conflictOn409, forceQueue } = input;
 
   const queueIt = async (): Promise<SubmitOutcome<T>> => {
     try {
@@ -140,7 +152,7 @@ export async function submitOrQueue<T = unknown>(input: SubmitOrQueueInput): Pro
     return { status: 'queued' };
   };
 
-  if (isBrowserOffline()) return queueIt();
+  if (forceQueue || isBrowserOffline()) return queueIt();
 
   // Mark this id in-flight for the duration of the live send so a concurrent
   // `flushQueue` pass (e.g. triggered by an `online` event mid-submit) cannot
