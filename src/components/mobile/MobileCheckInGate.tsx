@@ -18,8 +18,8 @@ interface MobileCheckInGateProps {
  * 4-digit PIN was retired 2026-07-28, and the admin Set PIN flow removed
  * 2026-07-30). On success (sent, or queued while offline — Module G) the job
  * flips to IN_PROGRESS and a check-in event lands in the CCE "Runner
- * Progress" panel; a server rejection (e.g. 403 for a non-assigned SRT)
- * offers a retry.
+ * Progress" panel (on replay, for a check-in queued offline); a server
+ * rejection (e.g. 403 for a non-assigned SRT) offers a retry.
  */
 export default function MobileCheckInGate({
   jobId,
@@ -28,18 +28,25 @@ export default function MobileCheckInGate({
 }: MobileCheckInGateProps) {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const attemptedRef = useRef(false);
+
+  // Held in a ref so the mount effect below depends on `jobId` alone — the
+  // page passes an inline arrow for `onCheckedIn`, and depending on it would
+  // re-run the effect (and cancel the in-flight attempt) on every parent
+  // re-render, which can otherwise leave the gate hung on "Checking in…"
+  // forever if a re-render lands while `checkInOrQueue` is still pending.
+  const onCheckedInRef = useRef(onCheckedIn);
+  useEffect(() => {
+    onCheckedInRef.current = onCheckedIn;
+  }, [onCheckedIn]);
 
   useEffect(() => {
-    if (attemptedRef.current) return;
-    attemptedRef.current = true;
     let cancelled = false;
     (async () => {
       try {
         // Sent now, or queued for replay when offline — either way the form
         // opens; the report itself is queue-aware too (useBreakdownReport).
         await checkInOrQueue(jobId);
-        if (!cancelled) onCheckedIn();
+        if (!cancelled) onCheckedInRef.current();
       } catch (err) {
         if (cancelled) return;
         setError(
@@ -50,7 +57,7 @@ export default function MobileCheckInGate({
     return () => {
       cancelled = true;
     };
-  }, [jobId, onCheckedIn]);
+  }, [jobId]);
 
   async function retry(): Promise<void> {
     if (submitting) return;
@@ -60,7 +67,7 @@ export default function MobileCheckInGate({
       // Sent now, or queued for replay when offline — either way the form
       // opens; the report itself is queue-aware too (useBreakdownReport).
       await checkInOrQueue(jobId);
-      onCheckedIn();
+      onCheckedInRef.current();
     } catch (err) {
       setError(
         err instanceof MobileApiError ? err.message : 'Check-in failed. Please try again.',
