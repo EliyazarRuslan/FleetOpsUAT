@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { getPool, sql } from '@/lib/db';
 import { comparePassword, signToken, setTokenCookie } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { getClientIp } from '@/lib/client-ip';
 import type { Role } from '@/types/auth';
 import { parseRolesCsv } from '@/types/auth';
 
@@ -17,11 +18,8 @@ const DUMMY_HASH = bcrypt.hashSync('dummy-timing-safe-value', 12);
 
 export async function POST(request: NextRequest) {
   try {
-    // Rate limit by IP — use rightmost trusted proxy IP or connection IP
-    const forwarded = request.headers.get('x-forwarded-for');
-    const ip = forwarded
-      ? forwarded.split(',').pop()?.trim() || 'unknown'
-      : request.headers.get('x-real-ip') || 'unknown';
+    // Rate limit by IP — rightmost trusted-proxy hop (see src/lib/client-ip.ts).
+    const ip = getClientIp(request);
     const ipLimit = await checkRateLimit(`login:ip:${ip}`);
 
     if (!ipLimit.allowed) {

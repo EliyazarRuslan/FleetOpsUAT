@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { db } from '@/server/db';
 import { comparePassword, signMobileToken } from '@/lib/mobile-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { getClientIp } from '@/lib/client-ip';
 
 const loginSchema = z.object({
   email: z.email().max(255),
@@ -15,10 +16,7 @@ const DUMMY_HASH = bcrypt.hashSync('dummy-timing-safe-value', 12);
 
 export async function POST(request: NextRequest) {
   try {
-    const forwarded = request.headers.get('x-forwarded-for');
-    const ip = forwarded
-      ? forwarded.split(',').pop()?.trim() || 'unknown'
-      : request.headers.get('x-real-ip') || 'unknown';
+    const ip = getClientIp(request);
     const ipLimit = await checkRateLimit(`mobile-login:ip:${ip}`);
 
     if (!ipLimit.allowed) {
