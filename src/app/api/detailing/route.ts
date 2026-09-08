@@ -14,7 +14,7 @@ import { parseChecklistPhotos } from '@/lib/detailingChecklist';
 import { recordGeocodedPing } from '@/server/geocode';
 import { recordJobMove } from '@/server/detailing/carryForward';
 import { withPairSeqs } from '@/app/(dashboard)/command-center/_lib/workshopScopes';
-import { recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
+import { ensureJobActionsTable, recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
 import { getEffectiveSlotLimits } from '@/server/detailing/slotCapacity';
 import { replicateBreakdownLaneJob } from '@/server/detailing/breakdownReplication';
 import { nextJobRef } from '@/server/detailing/jobRef';
@@ -205,15 +205,17 @@ export async function GET(request: NextRequest) {
     // Window: the board date and the 30 days before it. Cancelling does not
     // move job_date, so a job cancelled yesterday would otherwise vanish from
     // today's rail the moment the board rolls over.
-    // No cancellation REASON is captured anywhere today (the Cancel button
-    // PATCHes status only) — who/when comes from the audit trail, and the
-    // job's own remarks are the closest thing to a note.
+    // Who/when comes from the audit trail; the reason is the JOB_CANCELLED
+    // history row the Cancel dialog records (jobs cancelled before that dialog
+    // shipped have none — the rail falls back to the job's own remarks).
+    await ensureJobActionsTable();
     const cancelledResult = await pool.request()
       .input('date', sql.VarChar(10), date)
       .query(`
         SELECT TOP 100 j.id, j.vehicle_number, j.company, j.job_scope, j.remarks,
                CONVERT(varchar(10), j.job_date, 23) AS job_date, j.time_slot, j.updated_at,
-               ca.user_name AS cancelled_by, ca.created_at AS cancelled_at
+               ca.user_name AS cancelled_by, ca.created_at AS cancelled_at,
+               cr.reason AS cancelled_reason
         FROM fc_detailing_jobs j
         OUTER APPLY (
           SELECT TOP 1 a.user_name, a.created_at
@@ -222,6 +224,12 @@ export async function GET(request: NextRequest) {
             AND a.field_name = 'status' AND a.new_value = 'CANCELLED'
           ORDER BY a.created_at DESC
         ) ca
+        OUTER APPLY (
+          SELECT TOP 1 x.reason
+          FROM fc_detailing_job_actions x
+          WHERE x.job_id = j.id AND x.action = 'JOB_CANCELLED'
+          ORDER BY x.created_at DESC
+        ) cr
         WHERE j.status = 'CANCELLED'
           AND j.job_date <= @date
           AND j.job_date >= DATEADD(day, -30, CAST(@date AS date))
@@ -237,6 +245,7 @@ export async function GET(request: NextRequest) {
       timeSlot: r.time_slot ?? null,
       cancelledBy: r.cancelled_by ?? null,
       cancelledAt: r.cancelled_at ?? r.updated_at ?? null,
+      cancelledReason: r.cancelled_reason ?? null,
     }));
 
     // Get day summary

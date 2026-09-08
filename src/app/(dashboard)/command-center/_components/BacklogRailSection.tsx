@@ -1,11 +1,14 @@
 'use client';
 
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
 import BacklogRail from '@/components/command-center/BacklogRail';
 import type { CancelledJob, DetailingResponse, SendTarget, WaitlistJob } from '../_lib/types';
 import { SLOT_META } from '../_lib/constants';
 import JobDetailExpanded from './JobDetailExpanded';
+import ReasonDialog from './ReasonDialog';
+import { logJobAction } from '../_lib/jobActionLog';
 
 /** The uncapped, cross-day rail lanes — the merged Open / Close Rental lane
  *  and Test Drive. Jobs here can be promoted onto a timed slot, and their rows
@@ -50,13 +53,21 @@ export default function BacklogRailSection({
   onPromote,
 }: BacklogRailSectionProps) {
   const queryClient = useQueryClient();
+  // Wait List cancel target (job id) — the reason dialog is open while set.
+  const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   if (!detail) return null;
   const slots = detail.slots;
 
-  const cancelWaitlistJob = async (id: string) => {
-    const job = waitlist.find((w) => w.id === id);
-    const label = job?.vehicleNumber || 'this job';
-    if (!window.confirm(`Cancel ${label} and remove it from the Wait List?`)) return;
+  // Wait List cancel: same reason dialog as the job-detail Cancel, so every
+  // cancelled job on the rail carries a reason.
+  const cancelWaitlistJob = (id: string) => setCancelTarget(id);
+  const cancelTargetLabel = waitlist.find((w) => w.id === cancelTarget)?.vehicleNumber || 'this job';
+  const confirmCancelWaitlistJob = async (reason: string) => {
+    const id = cancelTarget;
+    setCancelTarget(null);
+    if (!id) return;
+    const label = waitlist.find((w) => w.id === id)?.vehicleNumber || 'this job';
+    void logJobAction(id, 'JOB_CANCELLED', reason, label);
     try {
       const res = await fetch('/api/detailing', {
         method: 'DELETE',
@@ -98,6 +109,7 @@ export default function BacklogRailSection({
   };
 
   return (
+    <>
     <BacklogRail
       returns={slots.RETURNS ?? []}
       testDrive={slots.TEST_DRIVE ?? []}
@@ -144,5 +156,16 @@ export default function BacklogRailSection({
       onCancel={cancelWaitlistJob}
       onPromote={promote}
     />
+    {cancelTarget && (
+      <ReasonDialog
+        title={`Cancel ${cancelTargetLabel}?`}
+        message="The job leaves the Wait List and moves to the Cancelled rail. The reason is recorded in the job history; Reopen Job undoes the cancel."
+        confirmLabel="Cancel job"
+        tone="danger"
+        onConfirm={(reason) => void confirmCancelWaitlistJob(reason)}
+        onCancel={() => setCancelTarget(null)}
+      />
+    )}
+    </>
   );
 }

@@ -17,6 +17,7 @@ const KIND_DOT: Record<string, string> = {
   SCOPE_REMOVED: 'bg-red-400',
   CCR_REASSIGNED: 'bg-amber-400',
   MARKED_FAILED: 'bg-red-500',
+  JOB_CANCELLED: 'bg-red-600',
   STATUS: 'bg-emerald-500',
   MOVE: 'bg-sky-400',
   UPDATE: 'bg-neutral-300',
