@@ -68,19 +68,26 @@ function lastOutcome() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.checkRateLimit.mockResolvedValue({ allowed: true, resetIn: 0 });
+  mocks.checkRateLimit.mockResolvedValue({ allowed: true, resetIn: 0, justTripped: false });
   mocks.comparePassword.mockResolvedValue(true);
   mocks.signToken.mockResolvedValue('signed-jwt');
 });
 
 describe('POST /api/auth/login', () => {
   it('429 when IP rate limit blocks (no DB call)', async () => {
-    mocks.checkRateLimit.mockResolvedValueOnce({ allowed: false, resetIn: 30_000 });
+    mocks.checkRateLimit.mockResolvedValueOnce({ allowed: false, resetIn: 30_000, justTripped: true });
     const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
     expect(res.status).toBe(429);
     expect(res.headers.get('Retry-After')).toBe('30');
     expect(mocks.getPool).not.toHaveBeenCalled();
     expect(lastOutcome()).toEqual({ outcome: 'rate_limited', email: null, userId: null, ip: '10.88.0.5' });
+  });
+
+  it('429 with justTripped:false records no login event (already logged on the tripping hit)', async () => {
+    mocks.checkRateLimit.mockResolvedValueOnce({ allowed: false, resetIn: 30_000, justTripped: false });
+    const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
+    expect(res.status).toBe(429);
+    expect(mocks.recordLoginEvent).not.toHaveBeenCalled();
   });
 
   it('400 on malformed JSON body', async () => {
@@ -105,8 +112,8 @@ describe('POST /api/auth/login', () => {
 
   it('429 when email rate limit blocks (after IP passes)', async () => {
     mocks.checkRateLimit
-      .mockResolvedValueOnce({ allowed: true, resetIn: 0 })
-      .mockResolvedValueOnce({ allowed: false, resetIn: 60_000 });
+      .mockResolvedValueOnce({ allowed: true, resetIn: 0, justTripped: false })
+      .mockResolvedValueOnce({ allowed: false, resetIn: 60_000, justTripped: true });
     const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
     expect(res.status).toBe(429);
     expect(res.headers.get('Retry-After')).toBe('60');

@@ -28,7 +28,12 @@ export async function POST(request: NextRequest) {
     const ipLimit = await checkRateLimit(`login:ip:${ip}`);
 
     if (!ipLimit.allowed) {
-      recordLoginEvent({ surface, outcome: 'rate_limited', email: null, userId: null, ...ctx });
+      // Record once per window (the hit that trips it), not once per blocked
+      // request — a 429 flood would otherwise queue an insert per request on
+      // the shared write pool ahead of real logins.
+      if (ipLimit.justTripped) {
+        recordLoginEvent({ surface, outcome: 'rate_limited', email: null, userId: null, ...ctx });
+      }
       return NextResponse.json(
         { success: false, error: 'Too many login attempts. Try again later.' },
         {
@@ -63,7 +68,9 @@ export async function POST(request: NextRequest) {
     // Rate limit by email to prevent distributed brute-force
     const emailLimit = await checkRateLimit(`login:email:${normalizedEmail}`);
     if (!emailLimit.allowed) {
-      recordLoginEvent({ surface, outcome: 'rate_limited', email: normalizedEmail, userId: null, ...ctx });
+      if (emailLimit.justTripped) {
+        recordLoginEvent({ surface, outcome: 'rate_limited', email: normalizedEmail, userId: null, ...ctx });
+      }
       return NextResponse.json(
         { success: false, error: 'Too many login attempts for this account. Try again later.' },
         {

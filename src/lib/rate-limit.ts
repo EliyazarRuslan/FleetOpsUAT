@@ -34,6 +34,13 @@ interface RateLimitResult {
   allowed: boolean;
   remaining: number;
   resetIn: number;
+  /**
+   * True only on the hit that FIRST blocks a window (the (MAX_ATTEMPTS+1)th
+   * hit) — false on every allowed result and on every later blocked hit in
+   * the same window. Lets a caller audit-log a rate-limit trip once per
+   * window instead of once per blocked request (see login-events.ts).
+   */
+  justTripped: boolean;
 }
 
 const WINDOW_MS = 15 * 60 * 1000; // 15 minutes
@@ -115,19 +122,25 @@ function checkInMemory(key: string): RateLimitResult {
 
   if (!entry || now > entry.resetAt) {
     memoryStore.set(key, { count: 1, resetAt: now + WINDOW_MS });
-    return { allowed: true, remaining: MAX_ATTEMPTS - 1, resetIn: WINDOW_MS };
+    return { allowed: true, remaining: MAX_ATTEMPTS - 1, resetIn: WINDOW_MS, justTripped: false };
   }
 
   entry.count++;
 
   if (entry.count > MAX_ATTEMPTS) {
-    return { allowed: false, remaining: 0, resetIn: entry.resetAt - now };
+    return {
+      allowed: false,
+      remaining: 0,
+      resetIn: entry.resetAt - now,
+      justTripped: entry.count === MAX_ATTEMPTS + 1,
+    };
   }
 
   return {
     allowed: true,
     remaining: MAX_ATTEMPTS - entry.count,
     resetIn: entry.resetAt - now,
+    justTripped: false,
   };
 }
 
@@ -170,13 +183,14 @@ export async function checkRateLimit(key: string): Promise<RateLimitResult> {
     const resetIn = ttlMs > 0 ? ttlMs : WINDOW_MS;
 
     if (count > MAX_ATTEMPTS) {
-      return { allowed: false, remaining: 0, resetIn };
+      return { allowed: false, remaining: 0, resetIn, justTripped: count === MAX_ATTEMPTS + 1 };
     }
 
     return {
       allowed: true,
       remaining: Math.max(0, MAX_ATTEMPTS - count),
       resetIn,
+      justTripped: false,
     };
   } catch (err) {
     // Redis blipped mid-request — enforce in-memory instead of failing open.

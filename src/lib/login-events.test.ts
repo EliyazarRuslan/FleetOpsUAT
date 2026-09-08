@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const m = vi.hoisted(() => ({
   query: vi.fn(),
@@ -28,18 +28,47 @@ beforeEach(() => {
 });
 
 describe('loginContext', () => {
-  it('captures ip (rightmost XFF), host (X-Forwarded-Host first) and a capped user-agent', () => {
+  const ORIGINAL_MOBILE_PUBLIC_HOSTS = process.env.MOBILE_PUBLIC_HOSTS;
+
+  beforeEach(() => {
+    delete process.env.MOBILE_PUBLIC_HOSTS;
+  });
+
+  afterEach(() => {
+    if (ORIGINAL_MOBILE_PUBLIC_HOSTS === undefined) {
+      delete process.env.MOBILE_PUBLIC_HOSTS;
+    } else {
+      process.env.MOBILE_PUBLIC_HOSTS = ORIGINAL_MOBILE_PUBLIC_HOSTS;
+    }
+  });
+
+  it('captures ip (rightmost XFF) and a capped user-agent; host falls back to the raw Host header (X-Forwarded-Host ignored) when no public host is configured', () => {
     const headers = new Headers({
       'x-forwarded-for': '203.0.113.9, 10.88.0.5',
-      'x-forwarded-host': 'fleetops-m.goldbell.com.sg',
+      'x-forwarded-host': 'evil.example',
       host: 'localhost:4010',
       'user-agent': 'x'.repeat(600),
     });
     const ctx = loginContext({ headers });
-    expect(ctx).toEqual({ ip: '10.88.0.5', host: 'fleetops-m.goldbell.com.sg', userAgent: 'x'.repeat(512) });
+    expect(ctx).toEqual({ ip: '10.88.0.5', host: 'localhost', userAgent: 'x'.repeat(512) });
   });
+
   it('nulls host and user-agent when absent', () => {
     expect(loginContext({ headers: new Headers() })).toEqual({ ip: 'unknown', host: null, userAgent: null });
+  });
+
+  it('uses the matched configured public host over a spoofed X-Forwarded-Host', () => {
+    process.env.MOBILE_PUBLIC_HOSTS = 'fleetops-m.goldbell.com.sg';
+    const headers = new Headers({
+      host: 'fleetops-m.goldbell.com.sg:443',
+      'x-forwarded-host': 'evil.example',
+    });
+    expect(loginContext({ headers }).host).toBe('fleetops-m.goldbell.com.sg');
+  });
+
+  it('caps an oversized Host header at 255 characters', () => {
+    const headers = new Headers({ host: 'a'.repeat(300) });
+    expect(loginContext({ headers }).host).toHaveLength(255);
   });
 });
 
@@ -65,5 +94,38 @@ describe('recordLoginEvent', () => {
     ).not.toThrow();
     await vi.waitFor(() => expect(err).toHaveBeenCalledWith('[login-events] insert failed:', expect.any(Error)));
     err.mockRestore();
+  });
+
+  it('throttles the failure log to once per 60s, reporting the suppressed count on the next log', async () => {
+    // Jump far ahead of any real-time lastErrorAt set by earlier tests in this file.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2030-01-01T00:00:00Z'));
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    m.query.mockRejectedValue(new Error('boom'));
+    const event = { surface: 'web-password' as const, outcome: 'success' as const, email: null, userId: null, ip: 'unknown', host: null, userAgent: null };
+
+    // First failure — logs immediately, no suppressed count.
+    recordLoginEvent(event);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(err).toHaveBeenCalledTimes(1);
+    expect(err).toHaveBeenLastCalledWith('[login-events] insert failed:', expect.any(Error));
+
+    // Second failure within the same 60s window — suppressed, no new log call.
+    recordLoginEvent(event);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(err).toHaveBeenCalledTimes(1);
+
+    // Advance past the window — next failure logs again, naming the suppressed one.
+    vi.setSystemTime(new Date('2030-01-01T00:01:01Z'));
+    recordLoginEvent(event);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(err).toHaveBeenCalledTimes(2);
+    expect(err).toHaveBeenLastCalledWith(
+      '[login-events] insert failed (1 more suppressed in the last minute):',
+      expect.any(Error),
+    );
+
+    err.mockRestore();
+    vi.useRealTimers();
   });
 });
