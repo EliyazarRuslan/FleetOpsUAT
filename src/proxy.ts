@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import type { Role } from '@/types/auth';
 import { rolesOf } from '@/types/auth';
+import {
+  isPublicMobileHost,
+  parsePublicHosts,
+  publicHostDecision,
+  requestHost,
+} from '@/lib/public-host';
 
 // Roles that may only use the mobile app (/m) — blocked from the web dashboard.
 const MOBILE_ONLY_ROLES = new Set<string>(['ccr', 'srt']);
@@ -139,6 +145,28 @@ function checkRoleAccess(pathname: string, roles: Role[]): boolean {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Public mobile edge (Entra Application Proxy / DMZ): the public hostname
+  // serves only the mobile console + its APIs. Everything else is 404 here,
+  // before any cookie logic runs. LAN hostnames skip this block entirely.
+  const publicHosts = parsePublicHosts(process.env.MOBILE_PUBLIC_HOSTS);
+  if (isPublicMobileHost(request.headers, publicHosts)) {
+    const decision = publicHostDecision(pathname);
+    if (decision === 'redirect-to-m') {
+      // Absolute URL built from the public hostname, not request.url — behind
+      // Application Proxy request.url may carry the internal host.
+      const response = NextResponse.redirect(`https://${requestHost(request.headers)}/m`);
+      addSecurityHeaders(response);
+      return response;
+    }
+    if (decision === 'deny') {
+      const response = pathname.startsWith('/api/')
+        ? NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+        : new NextResponse(null, { status: 404 });
+      addSecurityHeaders(response);
+      return response;
+    }
+  }
 
   if (isPublicPath(pathname)) {
     const response = NextResponse.next();
