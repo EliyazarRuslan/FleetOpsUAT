@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-// src/app/m/(app)/assignments/detailing/[id]/_lib/loadDetailingCard.test.ts
+// src/app/m/(app)/assignments/detailing/_lib/loadDetailingCard.test.ts
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MobileApiError } from '@/lib/mobile/client';

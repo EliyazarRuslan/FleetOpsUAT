@@ -6,6 +6,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { fmtSgDateTime } from '@/lib/sgTime';
 import type { QueuedItem } from '@/lib/offline/queue';
 import { describeQueuedItem, queuedItemState } from '@/lib/offline/queueDescribe';
+import { CHECK_IN_KIND, START_KIND } from '@/lib/offline/jobStart';
 
 const STATE_LABEL = { waiting: 'Waiting', retrying: 'Retrying', failed: 'Needs attention' } as const;
 const STATE_TONE = { waiting: 'info', retrying: 'warning', failed: 'danger' } as const;
@@ -28,10 +29,21 @@ function looksLikeRawBody(text: string): boolean {
   return trimmed.startsWith('{') || trimmed.startsWith('<');
 }
 
+/** Queued job check-in / start — server refusals mean "not authorised for this job" or "CCE decision pending", never a session problem. */
+function isJobStartKind(item: QueuedItem): boolean {
+  return item.kind === CHECK_IN_KIND || item.kind === START_KIND;
+}
+
 /** Plain-English translation of the last replay attempt — the item's own `lastError` wins when it is already human text; otherwise falls back to a status map. */
 function describeFailure(item: QueuedItem): string {
   const status = item.lastStatus;
   const raw = item.lastError ?? '';
+  if (isJobStartKind(item)) {
+    if (status === 403) return 'Not the assigned SRT for this job';
+    if (status === 409 && item.kind === START_KIND) {
+      return 'Waiting on the CCE replacement decision — retry once it is set';
+    }
+  }
   if (raw && !looksLikeRawBody(raw)) return raw;
   // status 0 means "no network response" — that's a real connectivity issue
   // for a server replay, but for an item already marked `failed` (e.g. a
@@ -92,9 +104,18 @@ function confirmMessage(kind: string, label: string, target: string): string {
  * doc) — someone else changed the record first. Retrying resends the exact
  * same body, which will hit the exact same 409 every time: a dead end, not
  * a transient failure. The only useful action is discarding this copy.
+ *
+ * `job-start` is exempt: its 409 means REPLACEMENT_DECISION_PENDING (see
+ * `jobStart.ts`'s module doc), a refusal that becomes retryable again once
+ * the CCE sets the replacement Yes/No — not a dead end.
  */
 function isDeadEndConflict(item: QueuedItem): boolean {
-  return Boolean(item.failed) && item.lastStatus === 409 && Boolean(item.conflictOn409);
+  return (
+    Boolean(item.failed) &&
+    item.lastStatus === 409 &&
+    Boolean(item.conflictOn409) &&
+    item.kind !== START_KIND
+  );
 }
 
 /**

@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MOBILE_DETAIL_ROUTES,
+  breakdownFormRoute,
+  detailingFormRoute,
+  recoveryDetailRoute,
+  recoveryJobFormRoute,
+  voucherFormRoute,
+} from './routes';
+
+describe('mobile detail routes', () => {
+  it('puts the record id in the query string so every route stays static', () => {
+    expect(breakdownFormRoute('42')).toBe('/m/assignments/breakdown?id=42');
+    expect(detailingFormRoute('42')).toBe('/m/assignments/detailing?id=42');
+    expect(recoveryDetailRoute('42')).toBe('/m/recoveries/detail?id=42');
+    expect(recoveryJobFormRoute('42')).toBe('/m/recoveries/job?id=42');
+    expect(voucherFormRoute(7)).toBe('/m/voucher-forms/detail?id=7');
+  });
+
+  it('encodes ids that are not URL-safe', () => {
+    expect(breakdownFormRoute('a/b c')).toBe('/m/assignments/breakdown?id=a%2Fb%20c');
+  });
+
+  it('adds review=1 only when review mode is requested', () => {
+    expect(recoveryJobFormRoute('9', { review: true })).toBe('/m/recoveries/job?id=9&review=1');
+    expect(recoveryJobFormRoute('9', { review: false })).toBe('/m/recoveries/job?id=9');
+  });
+
+  it('exposes the bare pathnames for the service-worker precache list', () => {
+    expect(MOBILE_DETAIL_ROUTES).toEqual([
+      '/m/assignments/breakdown',
+      '/m/assignments/detailing',
+      '/m/recoveries/detail',
+      '/m/recoveries/job',
+      '/m/voucher-forms/detail',
+    ]);
+  });
+});

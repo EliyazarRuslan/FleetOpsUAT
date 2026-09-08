@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { recoveryDetailRoute, recoveryJobFormRoute } from '@/lib/mobile/routes';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import RecoveryRow, { type RecoveryListItem } from '@/components/mobile/RecoveryRow';
@@ -119,8 +120,8 @@ export default function RecoveriesPage() {
     (r: RecoveryListItem, opts?: { review?: boolean }) => {
       router.push(
         r.sourceJobId
-          ? `/m/recoveries/job/${r.sourceJobId}${opts?.review ? '?review=1' : ''}`
-          : `/m/recoveries/${r.id}`,
+          ? recoveryJobFormRoute(r.sourceJobId, { review: opts?.review })
+          : recoveryDetailRoute(r.id),
       );
     },
     [router],

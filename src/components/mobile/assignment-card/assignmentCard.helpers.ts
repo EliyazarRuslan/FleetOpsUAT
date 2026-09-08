@@ -1,4 +1,5 @@
 import { formatRelative } from '@/lib/mobile/format';
+import { breakdownFormRoute, detailingFormRoute } from '@/lib/mobile/routes';
 import type {
   AssignmentCard as AssignmentCardType,
   BreakdownCard,
@@ -34,12 +35,12 @@ export interface AssignmentView {
 /** Where a tap on the card navigates. */
 export function routeFor(assignment: AssignmentCardType): string {
   if (assignment.type === 'BREAKDOWN') {
-    return `/m/assignments/breakdown/${assignment.id}`;
+    return breakdownFormRoute(assignment.id);
   }
   if (assignment.isOpenRental) {
     return `/m/rentals?jobId=${encodeURIComponent(assignment.id)}`;
   }
-  return `/m/assignments/detailing/${assignment.id}`;
+  return detailingFormRoute(assignment.id);
 }
 
 export function deriveAssignmentView(assignment: AssignmentCardType): AssignmentView {

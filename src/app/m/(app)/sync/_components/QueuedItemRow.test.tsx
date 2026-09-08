@@ -61,6 +61,33 @@ describe('QueuedItemRow — conflictOn409 dead end', () => {
   });
 });
 
+describe('QueuedItemRow — queued job check-in / start refusals', () => {
+  it('shows the CCE-pending copy (not "changed elsewhere") and keeps Retry for a failed job-start 409', () => {
+    const item = makeItem({
+      kind: 'job-start',
+      failed: true,
+      lastStatus: 409,
+      lastError: 'Conflict — changed elsewhere',
+      conflictOn409: true,
+    });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+
+    expect(
+      screen.getByText('Waiting on the CCE replacement decision — retry once it is set'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Changed elsewhere — delete this copy.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+  });
+
+  it('shows "Not the assigned SRT for this job" (not "Session expired") for a failed job-check-in 403', () => {
+    const item = makeItem({ kind: 'job-check-in', failed: true, lastStatus: 403, lastError: 'Forbidden' });
+    render(<QueuedItemRow item={item} online={true} onRetry={noop} onDiscard={noop} />);
+
+    expect(screen.getByText('Not the assigned SRT for this job')).toBeInTheDocument();
+    expect(screen.queryByText(/session expired/i)).not.toBeInTheDocument();
+  });
+});
+
 describe('QueuedItemRow — a live claim (another replayer is sending this item right now)', () => {
   it('disables Retry and labels it "Sending…" while claimedUntil is in the future', () => {
     const item = makeItem({ failed: true, lastStatus: 500, claimedUntil: Date.now() + 60_000 });

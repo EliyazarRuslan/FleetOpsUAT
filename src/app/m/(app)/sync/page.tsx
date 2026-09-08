@@ -8,6 +8,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import Button from '@/components/ui/Button';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { useOfflineQueue } from '@/lib/offline/useOfflineQueue';
+import { CHECK_IN_KIND, START_KIND } from '@/lib/offline/jobStart';
 import QueuedItemRow from './_components/QueuedItemRow';
 
 /**
@@ -17,6 +18,10 @@ import QueuedItemRow from './_components/QueuedItemRow';
  * a bulk "Retry all", and a re-login prompt when the server has rejected an
  * item with 401/403 (the token expired or was revoked while work was queued).
  * Logging out keeps the queue — items send after the runner signs in again.
+ *
+ * A 403 on a queued job check-in/start item is excluded from that prompt —
+ * it means "not the assigned SRT for this job", not an expired session (see
+ * `QueuedItemRow.tsx`'s `describeFailure`).
  */
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in layout
 export default function SyncPage() {
@@ -26,7 +31,9 @@ export default function SyncPage() {
     useOfflineQueue();
   const [retryAllBusy, setRetryAllBusy] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
-  const sessionExpired = items.some((i) => i.lastStatus === 401 || i.lastStatus === 403);
+  const sessionExpired = items.some(
+    (i) => i.lastStatus === 401 || (i.lastStatus === 403 && i.kind !== CHECK_IN_KIND && i.kind !== START_KIND),
+  );
 
   const handleRetryAll = async () => {
     setRetryAllBusy(true);

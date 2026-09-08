@@ -31,7 +31,7 @@ importScripts('/sw-replay.js');
  * Bump when precached markup must be force-refreshed on installed clients —
  * a redeploy that leaves sw.js byte-identical does NOT re-run `install`.
  */
-const SHELL_CACHE = 'fleetops-shell-v5';
+const SHELL_CACHE = 'fleetops-shell-v6';
 const STATIC_CACHE = 'fleetops-static-v2';
 const KNOWN_CACHES = [SHELL_CACHE, STATIC_CACHE];
 
@@ -49,6 +49,23 @@ const PRECACHE_ROUTES = [
   '/m/rentals',
   '/m/vouchers',
   '/m/sync',
+  // Every remaining /m screen, so any of them opens offline without a prior
+  // online visit. Detail screens take their record id from ?id= (see
+  // src/lib/mobile/routes.ts — keep MOBILE_DETAIL_ROUTES and this list in step);
+  // the shell cache is keyed by pathname, so one cached shell serves every id.
+  '/m/assignments/breakdown',
+  '/m/assignments/detailing',
+  '/m/recoveries/detail',
+  '/m/recoveries/job',
+  '/m/recoveries/new',
+  '/m/claims/new',
+  '/m/voucher-forms',
+  '/m/voucher-forms/detail',
+  '/m/customer-charges',
+  '/m/job-statement',
+  '/m/lta',
+  '/m/rentals/check-in',
+  '/m/rentals/check-out',
 ];
 const OFFLINE_FALLBACK = '/m/assignments';
 

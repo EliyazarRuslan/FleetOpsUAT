@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { voucherFormRoute } from '@/lib/mobile/routes';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
@@ -62,7 +63,7 @@ export default function VoucherFormsPage() {
         ...(card?.company ? { company: card.company } : {}),
         formData: buildInitialFormData(template, card, user?.fullName ?? ''),
       });
-      router.push(`/m/voucher-forms/${form.id}`);
+      router.push(voucherFormRoute(form.id));
     } catch (err) {
       setCreateError(
         err instanceof MobileApiError ? err.message : 'Could not start the voucher. Try again.',
@@ -219,7 +220,7 @@ function VoucherRowLink({ form }: { form: VehicleVoucherForm }) {
   }
 
   return (
-    <Link href={`/m/voucher-forms/${form.id}`} className={className}>
+    <Link href={voucherFormRoute(form.id)} className={className}>
       {body}
     </Link>
   );
