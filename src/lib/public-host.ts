@@ -55,10 +55,10 @@ const DENY_UNDER_ALLOWED_PREFIX = new Set(['/api/mobile/auth/login']);
 
 export function parsePublicHosts(raw: string | undefined): Set<string> {
   return new Set(
-    (raw ?? '')
-      .split(',')
-      .map((h) => h.trim().toLowerCase())
-      .filter(Boolean),
+    (raw ?? '').split(',').flatMap((h) => {
+      const normalised = h.trim().toLowerCase();
+      return normalised ? [normalised] : [];
+    }),
   );
 }
 
@@ -77,9 +77,10 @@ export function requestHostCandidates(headers: Headers): string[] {
   const forwarded = headers.get('x-forwarded-host');
   const hops = forwarded ? forwarded.split(',') : [];
   const host = headers.get('host');
-  return [...hops, ...(host ? [host] : [])]
-    .map((h) => h.trim().toLowerCase().replace(/:\d+$/, ''))
-    .filter(Boolean);
+  return [...hops, ...(host ? [host] : [])].flatMap((h) => {
+    const normalised = h.trim().toLowerCase().replace(/:\d+$/, '');
+    return normalised ? [normalised] : [];
+  });
 }
 
 /** The configured public hostname this request matches, or null if none do (or none are configured). */
