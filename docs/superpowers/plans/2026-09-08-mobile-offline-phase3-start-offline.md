@@ -432,7 +432,7 @@ export async function checkInOrQueue(assignmentId: string): Promise<'sent' | 'qu
 }
 
 /**
- * Check in, then start. `visitKey` (e.g. the outstanding pair's index)
+ * Check in, then start. `visitKey` (the outstanding pair's stable `seq`)
  * scopes the start id so a second visit started offline before the first
  * replayed does not overwrite it in the queue.
  */
@@ -660,15 +660,17 @@ Delete the current `doStart` (lines 538–556) and `handleStart` (lines 557–57
     setSubmitError('');
     setStarting(true);
     try {
-      const idx = workshopPairs.findIndex((p) => p.mine && !p.completed && !p.unsuccessful);
-      const outcome = await startJobOrQueue(assignmentId, idx >= 0 ? { visitKey: String(idx) } : {});
+      const outcome = await startJobOrQueue(
+        assignmentId,
+        currentVisitPair ? { visitKey: String(currentVisitPair.seq) } : {},
+      );
       if (outcome.status === 'sent') {
         applyStart(outcome.data);
         return;
       }
       applyStart({
-        attendedBy: mobileUser?.fullName ?? mobileUser?.email ?? 'You',
-        ...(form.detailDate ? {} : { detailDate: todaySg() }),
+        attendedBy: mobileUser?.fullName || mobileUser?.email || 'You',
+        // Detail Date already defaults to today; only Start Time can be blank.
         ...(form.startTime ? {} : { startTime: nowSgClock() }),
       });
       setOfflineFlash(true);
@@ -866,6 +868,10 @@ git commit -m "docs: Phase 3 offline start plan with verification record"
 A queued start can be **rejected on replay** — 403 (recovery lane: caller is not the assigned SRT) or 409 (replacement decision pending). The 403 is a permanent rejection (`flushQueue` retries a bounded number of times, then sets the item aside as `failed` on `/m/sync`); the 409 is set aside `failed` immediately because the start item carries `conflictOn409` (without it the replayer would treat 409 as dedupe and silently delete the start). Either way the driver's form already behaved as started and may have queued a Save/Submit behind it. The Save still replays (the `/save` route does not require a start), so no data is lost, but the CCE timeline will lack the start event and `attended_by` stays blank until the driver re-opens the job online. Today's gates (`replDecisionPending`, `leadCheckPending`, `suppressAutoStart` in `detailingFormFlags.ts`) already hold auto-start client-side for the cases the cached card can predict, which covers the common path.
 
 **Check-in has the same shape, with an authorization twist.** The check-in route's 403 (`callerMayStartRecoveryJob`) is the only gate keeping a non-assigned SRT out of the recovery-lane breakdown form; the report route has no equivalent check. Offline, the gate now opens on a *queued* check-in, so a non-assigned SRT can file a report that replays and lands while their check-in later 403s and sits `failed` on `/m/sync`. Common path is covered client-side (`leadCheckPending` / `suppressAutoStart` hold the detailing auto-start; the breakdown lane shows the same job only to the assigned SRT and No. 1), so this is an edge of an edge — document, revisit if the recovery lane ever opens to viewers.
+
+**Local clock vs replay clock.** On a never-clocked job the server stamps Start Time with the *replay* wall clock, while the form showed the driver's local "now". In the normal offline flow a Save is queued behind the start and the save route writes `job_time` from the form, so the local stamp becomes server truth by ordering, not by design; with no Save queued the form flips to the replay time on the next online reload. Follow-up candidate: send `{ startTime }` in the start body and let the route prefer the client stamp when blank.
+
+**Offline reopen re-queues the start.** The auto-start effect fires on every load while the cached card says not-started. Still offline with a Save already queued, the stable ids overwrite and move to the tail, so replay order becomes Save → check-in → start (observed in verification; harmless — `/save` only checks the completion lock, start stamps only blanks). If the queue drained while online but the card cache was never refetched, an offline reopen re-queues check-in + start and the replay appends one duplicate "Checked in" / MOBILE_STARTED event and re-bumps `attended_at`. No data corruption. Cheap mitigation for a follow-up: `setQueryData` the card's `attendedBy` after a queued start, or invalidate `['mobile-assignments']` when a `job-start` item drains.
 
 **`/m/sync` wording for a set-aside start/check-in.** `flushQueue` and the worker stamp `lastError: 'Conflict — changed elsewhere'` on every `conflictOn409` 409 and the sync row renders it raw. For a start refused by the replacement gate the driver reads "changed elsewhere". Follow-up: kind-aware override in `queueDescribe.ts` (`job-start` + 409 → "Waiting on CCE replacement decision"; `job-check-in` + 403 → "Not the assigned SRT for this job").
 
