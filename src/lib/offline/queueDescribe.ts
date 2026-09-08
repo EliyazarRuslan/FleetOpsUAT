@@ -16,6 +16,8 @@ const KIND_LABELS: Record<string, string> = {
   'mobile-photo': 'Photo',
   'voucher-draft': 'Voucher draft',
   'recovery-create': 'New recovery job',
+  'job-check-in': 'Check-in',
+  'job-start': 'Start job',
 };
 
 function str(v: unknown): string | null {
@@ -86,6 +88,12 @@ export function describeQueuedItem(item: QueuedItem): QueuedItemDescription {
     }
     case 'recovery-create': {
       return { label, target: join([str(body.vehicleNumber), str(body.scope)]) };
+    }
+    case 'job-check-in':
+    case 'job-start': {
+      // Both carry an empty body — the job id only lives in the url.
+      const job = jobFromUrl(item.url);
+      return { label, target: job ? `job ${job}` : '' };
     }
     default:
       return { label, target: '' };
