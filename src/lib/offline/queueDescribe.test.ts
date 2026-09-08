@@ -242,6 +242,6 @@ describe('queuedAssignmentKeys', () => {
       { ...base, id: 'J9:check-in', kind: 'job-check-in', url: '/api/mobile/assignments/J9/check-in', body: {} } as QueuedItem,
       { ...base, id: 'J9:start', kind: 'job-start', url: '/api/mobile/assignments/J9/start', body: {} } as QueuedItem,
     ]);
-    expect(keys.has('J9')).toBe(true);
+    expect([...keys]).toEqual(['J9']);
   });
 });
