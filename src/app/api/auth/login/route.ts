@@ -5,6 +5,7 @@ import { getPool, sql } from '@/lib/db';
 import { comparePassword, signToken, setTokenCookie } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getClientIp } from '@/lib/client-ip';
+import { lockoutAfterFailure, PERMANENT_LOCK_SQL } from '@/lib/login-lockout';
 import type { Role } from '@/types/auth';
 import { parseRolesCsv } from '@/types/auth';
 
@@ -74,7 +75,9 @@ export async function POST(request: NextRequest) {
       .request()
       .input('email', sql.VarChar(255), normalizedEmail)
       .query(
-        `SELECT id, email, password_hash, full_name, role, roles, branch_id, status, must_change_password
+        `SELECT id, email, password_hash, full_name, role, roles, branch_id, status, must_change_password,
+                failed_login_count, locked_until,
+                CASE WHEN locked_until IS NOT NULL AND locked_until > GETDATE() THEN 1 ELSE 0 END AS is_locked
          FROM users
          WHERE LOWER(email) = @email`,
       );
@@ -100,8 +103,39 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (user.is_locked) {
+      // Same body and timing as a bad password — never reveal lock state.
+      await comparePassword(password, DUMMY_HASH);
+      return NextResponse.json(
+        { success: false, error: genericError },
+        { status: 401 },
+      );
+    }
+
     const valid = await comparePassword(password, user.password_hash);
     if (!valid) {
+      const step = lockoutAfterFailure(Number(user.failed_login_count ?? 0));
+      await pool
+        .request()
+        .input('id', sql.Int, user.id)
+        .input('count', sql.Int, step.failedCount)
+        .input('lockSeconds', sql.Int, step.lockSeconds)
+        .input('permanent', sql.Bit, step.permanent ? 1 : 0)
+        .input('permanentUntil', sql.VarChar(10), PERMANENT_LOCK_SQL)
+        .query(
+          `UPDATE users
+           SET failed_login_count = @count,
+               locked_until = CASE
+                 WHEN @permanent = 1 THEN CAST(@permanentUntil AS DATETIME2)
+                 WHEN @lockSeconds > 0 THEN DATEADD(second, @lockSeconds, GETDATE())
+                 ELSE NULL
+               END
+           WHERE id = @id`,
+        )
+        .catch((err) => {
+          // Never fail closed on the counter write, but never swallow silently either.
+          console.error('[auth login] failed-attempt stamp failed:', err);
+        });
       return NextResponse.json(
         { success: false, error: genericError },
         { status: 401 },
@@ -112,7 +146,7 @@ export async function POST(request: NextRequest) {
     await pool
       .request()
       .input('id', sql.Int, user.id)
-      .query('UPDATE users SET last_login_at = GETDATE() WHERE id = @id')
+      .query('UPDATE users SET last_login_at = GETDATE(), failed_login_count = 0, locked_until = NULL WHERE id = @id')
       .catch((err) => {
         // Non-critical — don't fail login, but never swallow silently.
         console.error('[auth login] last_login_at stamp failed:', err);

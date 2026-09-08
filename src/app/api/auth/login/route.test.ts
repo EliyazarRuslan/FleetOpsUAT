@@ -19,15 +19,15 @@ vi.mock('@/lib/auth', () => ({
 }));
 vi.mock('@/lib/db', () => ({
   getPool: mocks.getPool,
-  sql: { VarChar: () => 'VarChar', Int: 'Int', NVarChar: () => 'NVarChar' },
+  sql: { VarChar: () => 'VarChar', Int: 'Int', NVarChar: () => 'NVarChar', Bit: 'Bit' },
 }));
 
 import { POST } from './route';
 
 function makePool(recordset: unknown[] = []) {
   const chain = {
-    input: vi.fn(() => chain),
-    query: vi.fn(async () => ({ recordset })),
+    input: vi.fn((..._args: unknown[]) => chain),
+    query: vi.fn(async (..._args: unknown[]) => ({ recordset })),
   };
   return { request: vi.fn(() => chain) };
 }
@@ -38,6 +38,17 @@ function postReq(body: unknown, headers: Record<string, string> = {}) {
     headers: { 'content-type': 'application/json', ...headers },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
+}
+
+const activeRow = {
+  id: 1, email: 'a@b.com', password_hash: 'h', status: 'active', role: 'manager', branch_id: 1,
+  full_name: 'A', must_change_password: false,
+  failed_login_count: 0, locked_until: null, is_locked: 0,
+};
+
+/** Text of every UPDATE the route issued, in order. */
+function updatesOf(pool: ReturnType<typeof makePool>): string[] {
+  return pool.request().query.mock.calls.map((c) => String(c[0]).replace(/\s+/g, ' ').trim()).filter((q) => q.startsWith('UPDATE'));
 }
 
 beforeEach(() => {
@@ -94,7 +105,7 @@ describe('POST /api/auth/login', () => {
 
   it('403 when account status is not active', async () => {
     mocks.getPool.mockResolvedValue(
-      makePool([{ id: 1, email: 'a@b.com', password_hash: 'h', status: 'disabled', role: 'manager', branch_id: 1, full_name: 'A', must_change_password: false }]),
+      makePool([{ ...activeRow, status: 'disabled' }]),
     );
     const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
     expect(res.status).toBe(403);
@@ -102,7 +113,7 @@ describe('POST /api/auth/login', () => {
 
   it('401 when password mismatch', async () => {
     mocks.getPool.mockResolvedValue(
-      makePool([{ id: 1, email: 'a@b.com', password_hash: 'h', status: 'active', role: 'manager', branch_id: 1, full_name: 'A', must_change_password: false }]),
+      makePool([{ ...activeRow }]),
     );
     mocks.comparePassword.mockResolvedValueOnce(false);
     const res = await POST(postReq({ email: 'a@b.com', password: 'wrong' }));
@@ -111,7 +122,7 @@ describe('POST /api/auth/login', () => {
 
   it('200 happy path — signs token, sets cookie, returns user', async () => {
     mocks.getPool.mockResolvedValue(
-      makePool([{ id: 7, email: 'a@b.com', password_hash: 'h', status: 'active', role: 'manager', branch_id: 2, full_name: 'A B', must_change_password: false }]),
+      makePool([{ ...activeRow, id: 7, branch_id: 2, full_name: 'A B' }]),
     );
     const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
     expect(res.status).toBe(200);
@@ -128,5 +139,45 @@ describe('POST /api/auth/login', () => {
     await POST(postReq({ email: 'A@B.COM', password: 'pw' }));
     const calls = mocks.checkRateLimit.mock.calls.map((c) => c[0]);
     expect(calls).toContain('login:email:a@b.com');
+  });
+
+  it('locked account → 401 generic body, timing compare still runs, no counter write', async () => {
+    const pool = makePool([{ ...activeRow, failed_login_count: 5, locked_until: '2026-09-08T10:05:00', is_locked: 1 }]);
+    mocks.getPool.mockResolvedValue(pool);
+    const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
+    expect(res.status).toBe(401);
+    expect((await res.json()).error).toBe('Invalid email or password');
+    expect(mocks.comparePassword).toHaveBeenCalled();
+    expect(updatesOf(pool)).toHaveLength(0);
+  });
+
+  it('bad password increments failed_login_count and applies the backoff lock', async () => {
+    const pool = makePool([{ ...activeRow, failed_login_count: 4 }]);
+    mocks.getPool.mockResolvedValue(pool);
+    mocks.comparePassword.mockResolvedValueOnce(false);
+    const res = await POST(postReq({ email: 'a@b.com', password: 'wrong' }));
+    expect(res.status).toBe(401);
+    expect(updatesOf(pool)[0]).toContain('failed_login_count = @count');
+    const inputs = pool.request().input.mock.calls.map((c) => [c[0], c[2]]);
+    expect(inputs).toContainEqual(['count', 5]);
+    expect(inputs).toContainEqual(['lockSeconds', 60]);
+    expect(inputs).toContainEqual(['permanent', 0]);
+  });
+
+  it('15th failure writes the permanent lock', async () => {
+    const pool = makePool([{ ...activeRow, failed_login_count: 14 }]);
+    mocks.getPool.mockResolvedValue(pool);
+    mocks.comparePassword.mockResolvedValueOnce(false);
+    await POST(postReq({ email: 'a@b.com', password: 'wrong' }));
+    const inputs = pool.request().input.mock.calls.map((c) => [c[0], c[2]]);
+    expect(inputs).toContainEqual(['permanent', 1]);
+  });
+
+  it('successful login resets failed_login_count and locked_until', async () => {
+    const pool = makePool([{ ...activeRow, failed_login_count: 3 }]);
+    mocks.getPool.mockResolvedValue(pool);
+    const res = await POST(postReq({ email: 'a@b.com', password: 'pw' }));
+    expect(res.status).toBe(200);
+    expect(updatesOf(pool)[0]).toContain('failed_login_count = 0, locked_until = NULL');
   });
 });
