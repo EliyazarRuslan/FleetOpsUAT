@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
@@ -64,10 +64,11 @@ function signatureGate(template: VoucherTemplate, signatures: VoucherSignature[]
  * becomes a read-only record.
  */
 export default function VoucherFormEditorPage() {
-  const params = useParams<{ id: string }>();
+  // Record id lives in the query string (?id=) — static, precached route.
+  const searchParams = useSearchParams();
   const router = useRouter();
   const { user } = useMobileAuth();
-  const voucherId = params.id;
+  const voucherId = searchParams.get('id') ?? '';
 
   const { data: form, isLoading, error, refetch } = useQuery<VehicleVoucherForm>({
     queryKey: ['mobile-voucher-form', voucherId],

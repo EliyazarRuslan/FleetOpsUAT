@@ -1,7 +1,7 @@
 'use client';
 
-import { use, useCallback, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useCallback, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import MobileCheckInGate from '@/components/mobile/MobileCheckInGate';
@@ -47,12 +47,10 @@ import {
  */
 
 // react-doctor-disable-next-line react-doctor/nextjs-missing-metadata -- client component; metadata in layout
-export default function BreakdownFormPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = use(params);
+export default function BreakdownFormPage() {
+  // Record id lives in the query string (?id=) so this route is a single
+  // static page the service worker precaches — see src/lib/mobile/routes.ts.
+  const id = useSearchParams().get('id') ?? '';
   const router = useRouter();
 
   const [checkedIn, setCheckedIn] = useState(false);

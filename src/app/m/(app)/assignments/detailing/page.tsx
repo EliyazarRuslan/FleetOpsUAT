@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams, usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import Spinner from '@/components/ui/spinner';
@@ -54,12 +54,14 @@ import SubmitFooter from './_components/SubmitFooter';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component, react-doctor/prefer-useReducer -- every form section is already extracted to ./_components; the remaining bulk is the offline-idempotency / draft-save / photo-upload handlers (prefill, start, reopen, save, submit) and the job-type callbacks, which must stay in the parent that owns the form state; the useState pile mirrors the offline draft-save serialization shape
 export default function DetailingFormPage() {
-  const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const assignmentId = params.id;
-  // This form is served on two routes: /m/assignments/detailing/[id] (Jobs
-  // tab) and its /m/recoveries/job/[id] alias (Recovery tab). Leaving the
+  // Record id lives in the query string (?id=) so both routes below are static
+  // pages the service worker precaches — see src/lib/mobile/routes.ts.
+  const assignmentId = searchParams.get('id') ?? '';
+  // This form is served on two routes: /m/assignments/detailing (Jobs
+  // tab) and its /m/recoveries/job alias (Recovery tab). Leaving the
   // page must return to the tab it was opened from.
   const homePath = pathname.startsWith('/m/recoveries') ? '/m/recoveries' : '/m/assignments';
   const { user: mobileUser, logout } = useMobileAuth();
@@ -78,13 +80,9 @@ export default function DetailingFormPage() {
   // Review mode (?review=1) — the No. 1 SRT opened the job from "Review job"
   // to read it before deciding: every section is read-only and the footer
   // offers no Save/Start (the tappable contact number is the one action).
-  // Read once from the URL on mount — window keeps this off the
-  // useSearchParams Suspense requirement.
-  const [reviewMode] = useState<boolean>(
-    () =>
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('review') === '1',
-  );
+  // Read once on mount so a later in-place URL change cannot flip the form
+  // between read-only and editable mid-session.
+  const [reviewMode] = useState<boolean>(() => searchParams.get('review') === '1');
 
   // Stable client report id for idempotent retry — persisted per assignment
   // so a remount (e.g. Android killing the tab after a queued offline

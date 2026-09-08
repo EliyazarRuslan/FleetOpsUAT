@@ -10,6 +10,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { useRouter } from 'next/navigation';
+import { recoveryDetailRoute } from '@/lib/mobile/routes';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
@@ -33,7 +34,7 @@ import VehicleSection from './_components/VehicleSection';
 import { useFleetPlates } from './_components/useFleetPlates';
 import { todaySg } from '@/lib/sgTime';
 import { overtimePairIncomplete } from '@/lib/overtime';
-import { deriveTripAllowance } from '@/app/m/(app)/assignments/detailing/[id]/_components/tripAllowance';
+import { deriveTripAllowance } from '@/app/m/(app)/assignments/detailing/_components/tripAllowance';
 import {
   canSubmitRecovery,
   cleanScopePairs,
@@ -448,7 +449,7 @@ export default function NewRecoveryPage() {
           onView={() =>
             router.push(
               created.status === 'sent' && created.response.caseId
-                ? `/m/recoveries/${created.response.caseId}`
+                ? recoveryDetailRoute(created.response.caseId)
                 : '/m/recoveries',
             )
           }

@@ -1,4 +1,4 @@
-// src/app/m/(app)/assignments/detailing/[id]/_lib/loadDetailingCard.ts
+// src/app/m/(app)/assignments/detailing/_lib/loadDetailingCard.ts
 import type { QueryClient } from '@tanstack/react-query';
 import { mobileApi, MobileApiError } from '@/lib/mobile/client';
 import type { AssignmentCard, DetailingCard } from '@/lib/mobile/types';

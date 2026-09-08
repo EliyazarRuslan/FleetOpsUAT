@@ -23,6 +23,18 @@ const nextConfig: NextConfig = {
   // the media proxy, which serves SharePoint-mapped files (and 404s cleanly
   // otherwise). afterFiles = files present under public/uploads still serve
   // statically; only misses reach the proxy.
+  // Pre-2026-09 mobile detail URLs carried the id as a path segment. Static
+  // ?id= routes replaced them so the service worker can precache every screen;
+  // keep old bookmarks / notification links working.
+  async redirects() {
+    return [
+      { source: '/m/assignments/breakdown/:id', destination: '/m/assignments/breakdown?id=:id', permanent: false },
+      { source: '/m/assignments/detailing/:id', destination: '/m/assignments/detailing?id=:id', permanent: false },
+      { source: '/m/recoveries/job/:id', destination: '/m/recoveries/job?id=:id', permanent: false },
+      { source: '/m/recoveries/:id((?!new$|detail$|job$).*)', destination: '/m/recoveries/detail?id=:id', permanent: false },
+      { source: '/m/voucher-forms/:id((?!detail$).*)', destination: '/m/voucher-forms/detail?id=:id', permanent: false },
+    ];
+  },
   async rewrites() {
     return {
       afterFiles: [{ source: '/uploads/:path*', destination: '/api/media/:path*' }],
