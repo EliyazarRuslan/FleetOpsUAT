@@ -879,3 +879,19 @@ A queued start can be **rejected on replay** — 403 (recovery lane: caller is n
 
 1. Delivered / Collected / Return / scope-completed through `submitOrQueue` with per-visit ids (the server routes stamp-if-blank, so replay is safe) — unblocks the whole visit lifecycle offline.
 2. Recovery Accept and voucher Send/Redeem/Void stay online-only by design (they need immediate server truth).
+
+## Deviations / verification (2026-09-08)
+
+**Commits on `feat/mobile-offline-phase3`:** `491d6c3` + `9aab58d` (Task 1), `dbfbe00` + `62b578b` (Task 2), `9c55875` + `3334463` (Task 3), `a91018a` + `137ae60` (Task 4), plan docs `f8d0f4e` `f19a9e2` `0d37bc9` `e35aa90`.
+
+**Deviations from the plan as first written** (each caught by a review pass, all folded back into the task text above):
+- Task 2: the start route's only 409 is the replacement gate, so the start item carries `conflictOn409: true` and a live conflict throws `MobileApiError(…, 409)`; `checkInOrQueue` throws on `'conflict'` instead of mapping it to `'sent'`. Module docs no longer claim a hard ordering guarantee.
+- Task 3: the gate's mount effect depended on the inline `onCheckedIn` prop, so any parent re-render during the (now up to 45 s) pending check-in cancelled it and left "Checking in…" forever. Fixed with a callback ref and `[jobId]`-only deps; two regression tests (StrictMode, re-rendering parent) fail on the old code. A shared attempt helper was tried and reverted — react-doctor's `no-set-state-after-await-in-effect` cannot see the cancellation guard through a function call.
+- Task 4: the start queue id is keyed by the visit's stable `seq` (via `currentVisitPair`), not the array index; the attender fallback uses `||` like the server; the dead Detail Date blank-check was dropped.
+- Not done here: `/m/sync` shows `Conflict — changed elsewhere` for a start refused by the replacement gate (see Known limitation).
+
+**Verification (production build, `next start -p 4012`, dev DB, driver1, job `cmtqw5w50149183fffffec8e5` reset to not-started with `reset-job.ts` before each run):**
+- `offline-start.mjs`: **10/10** on the final bundle (`137ae60`). Offline cold open of the never-started job → "Saved offline" flash, queue `job-check-in, job-start`, Start Job button absent, fields unlocked; Save → queue `…, detailing-save`; offline reload → queue stays at 3 items (stable ids; order becomes `detailing-save, job-check-in, job-start`); reconnect → queue drains, server shows `attendedBy: Driver One`, `IN_PROGRESS`, draft holds the offline text. Three earlier runs: 8/10 once (drain wait of 36 s too short — the save landed after the 30 s backoff window; the server recorded no rejection), then 10/10 twice.
+- `offline-static-routes.mjs` (Phase 2 static routes): **17/17**.
+- `npx vitest run`: 2539 pass, 1 skipped, 4 fail — all in `src/lib/runtimeRoots.test.ts` (Windows-path expectations, pre-existing on `main`).
+- tsc clean, eslint clean, react-doctor 100/100 at every commit.

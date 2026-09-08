@@ -92,7 +92,7 @@ export async function checkInOrQueue(assignmentId: string): Promise<'sent' | 'qu
 }
 
 /**
- * Check in, then start. `visitKey` (e.g. the outstanding pair's index)
+ * Check in, then start. `visitKey` (the outstanding pair's stable `seq`)
  * scopes the start id so a second visit started offline before the first
  * replayed does not overwrite it in the queue.
  */
