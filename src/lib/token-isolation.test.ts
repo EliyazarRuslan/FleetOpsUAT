@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { SignJWT } from 'jose';
 import type { MobileUser } from '@prisma/client';
 
 // Keep mssql / Prisma out of this test — only the jose paths matter here.
@@ -44,5 +45,53 @@ describe('web ↔ mobile token isolation', () => {
     const forged = `${header}.${body}.`;
     expect(await verifyToken(forged)).toBeNull();
     expect(await verifyMobileToken(forged)).toBeNull();
+  });
+
+  it('web verify rejects a JWT_SECRET-signed token that is not a session (SSO state shape)', async () => {
+    // Mirrors src/app/api/auth/sso/route.ts signState(): a short-lived JWT
+    // handed to ANY unauthenticated caller as a redirect `state` param. It must
+    // never be accepted as a web session just because it shares the secret.
+    const token = await new SignJWT({ redirect: '/' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuedAt()
+      .setExpirationTime('10m')
+      .sign(new TextEncoder().encode(process.env.JWT_SECRET!));
+    expect(await verifyToken(token)).toBeNull();
+  });
+
+  it('web verify rejects a session token missing role', async () => {
+    const token = await new SignJWT({ userId: 1, email: 'a@b.com' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuedAt()
+      .setExpirationTime('8h')
+      .sign(new TextEncoder().encode(process.env.JWT_SECRET!));
+    expect(await verifyToken(token)).toBeNull();
+  });
+
+  it('web verify rejects a token signed with a different secret', async () => {
+    const token = await new SignJWT({ userId: 1, email: 'a@b.com', role: 'manager' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuedAt()
+      .setExpirationTime('8h')
+      .sign(new TextEncoder().encode('x'.repeat(32)));
+    expect(await verifyToken(token)).toBeNull();
+  });
+
+  it('mobile verify rejects a token signed with a different secret', async () => {
+    const token = await new SignJWT({ sub: 'mu_1', email: 'a@b.com', role: 'FIELD_OFFICER', type: 'mobile' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuedAt()
+      .setExpirationTime('30d')
+      .sign(new TextEncoder().encode('x'.repeat(32)));
+    expect(await verifyMobileToken(token)).toBeNull();
+  });
+
+  it('web verify rejects an expired session token', async () => {
+    const token = await new SignJWT({ userId: 1, email: 'a@b.com', role: 'manager' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuedAt()
+      .setExpirationTime('-1s')
+      .sign(new TextEncoder().encode(process.env.JWT_SECRET!));
+    expect(await verifyToken(token)).toBeNull();
   });
 });

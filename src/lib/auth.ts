@@ -33,9 +33,15 @@ export async function verifyToken(
 ): Promise<AuthUser | null> {
   try {
     const { payload } = await jwtVerify(token, getWebJwtSecret(), { algorithms: ['HS256'] });
+    const claims = payload as { type?: string; userId?: unknown; email?: unknown; role?: unknown };
     // A mobile bearer token (30-day, `type: 'mobile'`) is never a web session,
     // even in dev where both sides may share one secret.
-    if ((payload as { type?: string }).type === 'mobile') return null;
+    if (claims.type === 'mobile') return null;
+    // Positive shape check: only tokens minted by signToken carry a numeric
+    // userId + string email/role. Any other JWT_SECRET-signed token (e.g. the
+    // SSO `state` JWT in src/app/api/auth/sso/route.ts, which is handed to
+    // unauthenticated callers) must never become a session.
+    if (typeof claims.userId !== 'number' || typeof claims.email !== 'string' || typeof claims.role !== 'string') return null;
     return payload as unknown as AuthUser;
   } catch {
     return null;
