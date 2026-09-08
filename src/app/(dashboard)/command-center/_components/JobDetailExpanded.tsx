@@ -8,6 +8,8 @@ import { useEditableFields } from '@/hooks/useEditableFields';
 import ClaimAllowanceCard from './ClaimAllowanceCard';
 import JobJourneyTimeline from './JobJourneyTimeline';
 import JobHistoryModal from './JobHistoryModal';
+import ReasonDialog from './ReasonDialog';
+import { logJobAction } from '../_lib/jobActionLog';
 import ReplacementHistoryModal from '@/components/replacements/ReplacementHistoryModal';
 import JobDetailHeader from './job-detail/JobDetailHeader';
 import JobDetailsCard from './job-detail/JobDetailsCard';
@@ -40,6 +42,7 @@ export default function JobDetailExpanded({
 }: JobDetailExpandedProps) {
   const [showHistory, setShowHistory] = useState(false);
   const [showReplHistory, setShowReplHistory] = useState(false);
+  const [cancelPending, setCancelPending] = useState(false);
   // Field-level edit grants for the current user — null = unknown (still
   // loading), don't grey anything; the server enforces regardless.
   const editableFields = useEditableFields('detailing');
@@ -47,16 +50,20 @@ export default function JobDetailExpanded({
   // A replacement-needed job holds every CCR handoff — the assign control and
   // the scope editor's CCR buttons — until the plate is on the job.
   const assignBlocked = ccrAssignBlockReason(j.replacementDecision, j.replacementVehicle);
-  /** Cancel the JOB (status → CANCELLED). Any active CCR/SRT link is revoked
-   *  too so the runner can't keep acting on a dead job. Reopen Job undoes. */
-  const handleCancelJob = () => {
-    const hasLink = Boolean(j.activeRunnerCount && j.activeRunnerCount > 0);
-    const msg = hasLink
-      ? `Cancel job ${s(j.vehicleNumber) || ''}? The active CCR/SRT link will be revoked too.`
-      : `Cancel job ${s(j.vehicleNumber) || ''}?`;
-    if (!window.confirm(msg)) return;
+  const hasActiveLink = Boolean(j.activeRunnerCount && j.activeRunnerCount > 0);
+  /** Cancel the JOB (status → CANCELLED) — opens the reason dialog first; the
+   *  reason lands in the job's History and on the planner's cancelled rail.
+   *  Any active CCR/SRT link is revoked too so the runner can't keep acting
+   *  on a dead job. Reopen Job undoes. */
+  const handleCancelJob = () => setCancelPending(true);
+  const confirmCancelJob = (reason: string) => {
+    setCancelPending(false);
+    // Stage the status flip first (optimistic cache write + debounced PATCH)
+    // so the board reacts immediately; the reason row is written alongside,
+    // best-effort — a failed history write never blocks the cancel.
     handleSave(j.id, 'status', 'CANCELLED');
-    if (hasLink) {
+    void logJobAction(j.id, 'JOB_CANCELLED', reason, s(j.vehicleNumber) || null);
+    if (hasActiveLink) {
       fetch('/api/runner/revoke', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -74,6 +81,20 @@ export default function JobDetailExpanded({
         handleSave={handleSave}
         onCancelJob={handleCancelJob}
       />
+      {cancelPending && (
+        <ReasonDialog
+          title={`Cancel job ${s(j.vehicleNumber) || ''}?`}
+          message={
+            hasActiveLink
+              ? 'The job moves to the Cancelled rail and the active CCR/SRT link is revoked. The reason is recorded in the job history; Reopen Job undoes the cancel.'
+              : 'The job moves to the Cancelled rail. The reason is recorded in the job history; Reopen Job undoes the cancel.'
+          }
+          confirmLabel="Cancel job"
+          tone="danger"
+          onConfirm={confirmCancelJob}
+          onCancel={() => setCancelPending(false)}
+        />
+      )}
 
       {/* Two-column card layout */}
       {/* Left card wider (3/5) so the Workshop rows fit Assign to CCR +

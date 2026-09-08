@@ -7,10 +7,11 @@ import { getReadPool, getPool, sql } from '@/lib/db';
 import { canViewModule, canEditField } from '@/server/fieldPermissions';
 import { ensureJobActionsTable, recordJobAction, resolveActorName } from '@/server/detailing/jobActions';
 
-/** Reasoned job actions (scope cancelled, CCR reassigned, marked failed…) —
- *  the CCE must give a reason; each entry lands in the job's History log. */
+/** Reasoned job actions (scope cancelled, CCR reassigned, marked failed, job
+ *  cancelled) — the CCE must give a reason; each entry lands in the job's
+ *  History log. */
 
-const ACTIONS = ['SCOPE_REMOVED', 'CCR_REASSIGNED', 'MARKED_FAILED'] as const;
+const ACTIONS = ['SCOPE_REMOVED', 'CCR_REASSIGNED', 'MARKED_FAILED', 'JOB_CANCELLED'] as const;
 
 const createSchema = z.object({
   jobId: z.string().trim().min(1).max(100),
@@ -30,10 +31,12 @@ export async function POST(request: NextRequest) {
     }
     const { jobId, action, reason, detail } = parsed.data;
 
-    // All three reasoned actions mutate the job's workshop/scope pairs — the
-    // same right the PATCH enforces. Without this, any authenticated role
-    // could fabricate history entries.
-    if (!(await canEditField(rolesOf(user), 'detailing', 'workshopScopes'))) {
+    // Each action is gated on the same field right its follow-up PATCH needs:
+    // the scope actions mutate the workshop/scope pairs; JOB_CANCELLED is a
+    // status change. Without this, any authenticated role could fabricate
+    // history entries.
+    const gateField = action === 'JOB_CANCELLED' ? 'status' : 'workshopScopes';
+    if (!(await canEditField(rolesOf(user), 'detailing', gateField))) {
       return NextResponse.json({ success: false, error: 'No permission to record job actions' }, { status: 403 });
     }
 

@@ -46,8 +46,10 @@ interface CancelledBacklogJob {
   vehicleNumber: string | null;
   company: string | null;
   jobScope: string | null;
-  /** The job's own remarks — the Cancel action stores no reason of its own. */
+  /** The job's own remarks — shown only when no cancellation reason exists (pre-dialog cancels). */
   remarks: string | null;
+  /** Reason the CCE gave in the Cancel dialog (JOB_CANCELLED history row). */
+  cancelledReason?: string | null;
   cancelledBy: string | null;
   cancelledAt: string | null;
 }
@@ -367,9 +369,11 @@ function CancelledJobRow({
               {byLine}
             </p>
           )}
-          {/* No cancellation reason is captured today — the job's own remarks
-              are the only note a CCE may have left behind. */}
-          {job.remarks && (
+          {job.cancelledReason ? (
+            <p className="mt-0.5 truncate text-2xs italic text-neutral-500" title={job.cancelledReason}>
+              Reason: {job.cancelledReason}
+            </p>
+          ) : job.remarks && (
             <p className="mt-0.5 truncate text-2xs italic text-neutral-400" title={job.remarks}>
               Remarks: {job.remarks}
             </p>

@@ -9,6 +9,8 @@ export type JobActionKind =
   | 'SCOPE_REMOVED'
   | 'CCR_REASSIGNED'
   | 'MARKED_FAILED'
+  /** Whole job cancelled by the CCE — the reason the Cancel dialog required. */
+  | 'JOB_CANCELLED'
   | 'JOB_CREATED'
   | 'JOB_REOPENED'
   /** Open Rental ⇄ Close Rental, driven by the replacement vehicle. */
