@@ -4,6 +4,8 @@ import bcrypt from 'bcryptjs';
 import { getPool, sql } from '@/lib/db';
 import { comparePassword, signToken, setTokenCookie } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { lockoutAfterFailure, PERMANENT_LOCK_SQL } from '@/lib/login-lockout';
+import { loginContext, recordLoginEvent } from '@/lib/login-events';
 import type { Role } from '@/types/auth';
 import { parseRolesCsv } from '@/types/auth';
 
@@ -15,16 +17,22 @@ const loginSchema = z.object({
 // Pre-computed valid bcrypt hash for timing-safe comparison when user not found
 const DUMMY_HASH = bcrypt.hashSync('dummy-timing-safe-value', 12);
 
+const SURFACE = 'web-password' as const;
+
 export async function POST(request: NextRequest) {
   try {
-    // Rate limit by IP — use rightmost trusted proxy IP or connection IP
-    const forwarded = request.headers.get('x-forwarded-for');
-    const ip = forwarded
-      ? forwarded.split(',').pop()?.trim() || 'unknown'
-      : request.headers.get('x-real-ip') || 'unknown';
-    const ipLimit = await checkRateLimit(`login:ip:${ip}`);
+    const ctx = loginContext(request);
+
+    // Rate limit by IP — rightmost trusted-proxy hop (see src/lib/client-ip.ts).
+    const ipLimit = await checkRateLimit(`login:ip:${ctx.ip}`);
 
     if (!ipLimit.allowed) {
+      // Record once per window (the hit that trips it), not once per blocked
+      // request — a 429 flood would otherwise queue an insert per request on
+      // the shared write pool ahead of real logins.
+      if (ipLimit.justTripped) {
+        recordLoginEvent({ surface: SURFACE, outcome: 'rate_limited', email: null, userId: null, ...ctx });
+      }
       return NextResponse.json(
         { success: false, error: 'Too many login attempts. Try again later.' },
         {
@@ -59,6 +67,9 @@ export async function POST(request: NextRequest) {
     // Rate limit by email to prevent distributed brute-force
     const emailLimit = await checkRateLimit(`login:email:${normalizedEmail}`);
     if (!emailLimit.allowed) {
+      if (emailLimit.justTripped) {
+        recordLoginEvent({ surface: SURFACE, outcome: 'rate_limited', email: normalizedEmail, userId: null, ...ctx });
+      }
       return NextResponse.json(
         { success: false, error: 'Too many login attempts for this account. Try again later.' },
         {
@@ -76,7 +87,9 @@ export async function POST(request: NextRequest) {
       .request()
       .input('email', sql.VarChar(255), normalizedEmail)
       .query(
-        `SELECT id, email, password_hash, full_name, role, roles, branch_id, status, must_change_password
+        `SELECT id, email, password_hash, full_name, role, roles, branch_id, status, must_change_password,
+                failed_login_count, locked_until,
+                CASE WHEN locked_until IS NOT NULL AND locked_until > GETDATE() THEN 1 ELSE 0 END AS is_locked
          FROM users
          WHERE LOWER(email) = @email`,
       );
@@ -87,6 +100,7 @@ export async function POST(request: NextRequest) {
     if (result.recordset.length === 0) {
       // Constant-time comparison with valid bcrypt hash to prevent timing attacks
       await comparePassword(password, DUMMY_HASH);
+      recordLoginEvent({ surface: SURFACE, outcome: 'unknown_user', email: normalizedEmail, userId: null, ...ctx });
       return NextResponse.json(
         { success: false, error: genericError },
         { status: 401 },
@@ -96,14 +110,48 @@ export async function POST(request: NextRequest) {
     const user = result.recordset[0];
 
     if (user.status !== 'active') {
+      recordLoginEvent({ surface: SURFACE, outcome: 'disabled', email: normalizedEmail, userId: user.id, ...ctx });
       return NextResponse.json(
         { success: false, error: 'Account is disabled. Contact your administrator.' },
         { status: 403 },
       );
     }
 
+    if (user.is_locked) {
+      // Same body and timing as a bad password — never reveal lock state.
+      await comparePassword(password, DUMMY_HASH);
+      recordLoginEvent({ surface: SURFACE, outcome: 'locked', email: normalizedEmail, userId: user.id, ...ctx });
+      return NextResponse.json(
+        { success: false, error: genericError },
+        { status: 401 },
+      );
+    }
+
     const valid = await comparePassword(password, user.password_hash);
     if (!valid) {
+      const step = lockoutAfterFailure(Number(user.failed_login_count ?? 0));
+      await pool
+        .request()
+        .input('id', sql.Int, user.id)
+        .input('count', sql.Int, step.failedCount)
+        .input('lockSeconds', sql.Int, step.lockSeconds)
+        .input('permanent', sql.Bit, step.permanent ? 1 : 0)
+        .input('permanentUntil', sql.VarChar(10), PERMANENT_LOCK_SQL)
+        .query(
+          `UPDATE users
+           SET failed_login_count = @count,
+               locked_until = CASE
+                 WHEN @permanent = 1 THEN CAST(@permanentUntil AS DATETIME2)
+                 WHEN @lockSeconds > 0 THEN DATEADD(second, @lockSeconds, GETDATE())
+                 ELSE NULL
+               END
+           WHERE id = @id`,
+        )
+        .catch((err) => {
+          // Never fail closed on the counter write, but never swallow silently either.
+          console.error('[auth login] failed-attempt stamp failed:', err);
+        });
+      recordLoginEvent({ surface: SURFACE, outcome: 'bad_password', email: normalizedEmail, userId: user.id, ...ctx });
       return NextResponse.json(
         { success: false, error: genericError },
         { status: 401 },
@@ -114,11 +162,13 @@ export async function POST(request: NextRequest) {
     await pool
       .request()
       .input('id', sql.Int, user.id)
-      .query('UPDATE users SET last_login_at = GETDATE() WHERE id = @id')
+      .query('UPDATE users SET last_login_at = GETDATE(), failed_login_count = 0, locked_until = NULL WHERE id = @id')
       .catch((err) => {
         // Non-critical — don't fail login, but never swallow silently.
         console.error('[auth login] last_login_at stamp failed:', err);
       });
+
+    recordLoginEvent({ surface: SURFACE, outcome: 'success', email: normalizedEmail, userId: user.id, ...ctx });
 
     // Sign token — NEVER include password_hash
     const token = await signToken({

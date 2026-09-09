@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
 import type { Role } from '@/types/auth';
 import { rolesOf } from '@/types/auth';
+import { matchedPublicHost, parsePublicHosts, publicHostDecision } from '@/lib/public-host';
 
 // Roles that may only use the mobile app (/m) — blocked from the web dashboard.
 const MOBILE_ONLY_ROLES = new Set<string>(['ccr', 'srt']);
@@ -35,7 +36,7 @@ function isPublicPath(pathname: string): boolean {
   if (PUBLIC_PATHS.has(pathname)) return true;
   if (pathname.startsWith('/_next/')) return true;
   if (pathname.startsWith('/favicon')) return true;
-  if (pathname.match(/\.(svg|png|jpg|ico|css|js|woff2?)$/)) return true;
+  if (pathname.match(/\.(svg|png|jpg|ico|css|js|woff2?|webmanifest)$/)) return true;
   // Runtime-uploaded video evidence (/uploads/**.mp4 → /api/media rewrite).
   // Mobile-web users hold no fleetops_token cookie, so the extension gate
   // has to admit video the way it admits jpg/png; URLs are unguessable UUIDs.
@@ -139,6 +140,30 @@ function checkRoleAccess(pathname: string, roles: Role[]): boolean {
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Public mobile edge (Entra Application Proxy / DMZ): the public hostname
+  // serves only the mobile console + its APIs. Everything else is 404 here,
+  // before any cookie logic runs. LAN hostnames skip this block entirely.
+  const publicHosts = parsePublicHosts(process.env.MOBILE_PUBLIC_HOSTS);
+  const publicHost = matchedPublicHost(request.headers, publicHosts);
+  if (publicHost) {
+    const decision = publicHostDecision(pathname);
+    if (decision === 'redirect-to-m') {
+      // Absolute URL built from the matched, configured hostname — never an
+      // unmatched header value — and not request.url, which behind
+      // Application Proxy may carry the internal host.
+      const response = NextResponse.redirect(`https://${publicHost}/m`);
+      addSecurityHeaders(response);
+      return response;
+    }
+    if (decision === 'deny') {
+      const response = pathname.startsWith('/api/')
+        ? NextResponse.json({ success: false, error: 'Not found' }, { status: 404 })
+        : new NextResponse(null, { status: 404 });
+      addSecurityHeaders(response);
+      return response;
+    }
+  }
 
   if (isPublicPath(pathname)) {
     const response = NextResponse.next();

@@ -53,7 +53,8 @@ export async function POST(
       .input('mcp', sql.Bit, mustChange)
       .query(
         `UPDATE users
-         SET password_hash = @hash, must_change_password = @mcp, updated_at = GETDATE()
+         SET password_hash = @hash, must_change_password = @mcp,
+             failed_login_count = 0, locked_until = NULL, updated_at = GETDATE()
          WHERE id = @id`,
       );
 
@@ -65,7 +66,7 @@ export async function POST(
     logActionAudit(actor, {
       action: 'UPDATE', module: 'settings', recordTable: 'users', recordId: String(userId),
       fieldName: 'password_hash',
-      summary: `Reset password for user ${userId}${parsed.data.requireChange ? ' (must change on next login)' : ''}`,
+      summary: `Reset password for user ${userId}${parsed.data.requireChange ? ' (must change on next login)' : ''} (sign-in lock cleared)`,
     }).catch((e) => console.error('[settings/users reset-password] audit failed:', e));
 
     return NextResponse.json({ success: true });

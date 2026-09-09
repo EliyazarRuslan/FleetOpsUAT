@@ -17,6 +17,10 @@ export interface UserRow {
   must_change_password: boolean;
   last_login_at: string | null;
   created_at: string;
+  /** Consecutive bad passwords since the last successful login (brute-force lockout). */
+  failed_login_count: number;
+  /** ISO timestamp while a sign-in lock is active; year 9999 = permanent. */
+  locked_until: string | null;
 }
 
 export interface MeResponse {

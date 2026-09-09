@@ -63,7 +63,7 @@ export default function UserDetailPage() {
   const [resetOpen, setResetOpen] = useState(false);
   const [resetDone, setResetDone] = useState(false);
 
-  const { update, resetPassword } = useUserMutations(userId, {
+  const { update, resetPassword, unlock } = useUserMutations(userId, {
     onSaved: () => setDraft(null),
     onReset: () => setResetDone(true),
   });
@@ -111,6 +111,8 @@ export default function UserDetailPage() {
             set={set}
             selfEdit={selfEdit}
             onResetPassword={openReset}
+            onUnlock={() => unlock.mutate()}
+            unlockPending={unlock.isPending}
           />
         </div>
         <SecurityRolesCard roles={effective.roles} onChange={(roles) => set('roles', roles)} />
@@ -118,6 +120,10 @@ export default function UserDetailPage() {
 
       {update.isError && (
         <p className="text-xs text-[var(--color-danger)]">{update.error?.message}</p>
+      )}
+
+      {unlock.isError && (
+        <p className="text-xs text-[var(--color-danger)]">{unlock.error?.message}</p>
       )}
 
       {dirty && (

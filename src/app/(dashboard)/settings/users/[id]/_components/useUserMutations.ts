@@ -6,7 +6,7 @@ async function errorOf(res: Response): Promise<Error> {
   return new Error(body.error ?? `Request failed (HTTP ${res.status})`);
 }
 
-/** PATCH profile + POST password reset for one user; both invalidate the users list. */
+/** PATCH profile, POST password reset, POST lockout clear for one user; all invalidate the users list. */
 export function useUserMutations(userId: number, hooks: { onSaved: () => void; onReset: () => void }) {
   const queryClient = useQueryClient();
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['settings-users'] });
@@ -37,5 +37,14 @@ export function useUserMutations(userId: number, hooks: { onSaved: () => void; o
     onSuccess: () => { void invalidate(); hooks.onReset(); },
   });
 
-  return { update, resetPassword };
+  const unlock = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`/api/settings/users/${userId}/unlock`, { method: 'POST' });
+      if (!res.ok) throw await errorOf(res);
+      return res.json();
+    },
+    onSuccess: () => { void invalidate(); },
+  });
+
+  return { update, resetPassword, unlock };
 }

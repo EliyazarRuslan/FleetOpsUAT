@@ -58,7 +58,7 @@ The full list lives in `.env.example`. The minimum to bring the app up against a
 - `AZURE_AD_TENANT_ID`, `AZURE_AD_CLIENT_ID`, `AZURE_AD_CLIENT_SECRET`, `AZURE_AD_REDIRECT_URI` — SSO.
 - `REDIS_URL` — defaults to `redis://localhost:6379` for local dev.
 - `SOCKET_PORT` (default `3002`), `NEXT_PUBLIC_SOCKET_PORT` to match.
-- `MOBILE_JWT_SECRET` — required if you point the Android app at this backend.
+- `MOBILE_JWT_SECRET` — required for any production start (≥ 32 chars, must differ from `JWT_SECRET`; the server refuses to boot otherwise — see `src/instrumentation.ts`). Dev may leave it blank to fall back to `JWT_SECRET`.
 
 Optional but commonly needed: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `FCM_SERVICE_ACCOUNT_JSON`, `FABRIC_SQL_ENDPOINT`.
 

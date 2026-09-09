@@ -4,14 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { AuthUser, Role } from '@/types/auth';
 import { rolesOf } from '@/types/auth';
 import { getPool, sql } from '@/lib/db';
-
-function getJwtSecret(): Uint8Array {
-  const raw = process.env.JWT_SECRET;
-  if (!raw || raw.length < 32) {
-    throw new Error('JWT_SECRET must be set and at least 32 characters');
-  }
-  return new TextEncoder().encode(raw);
-}
+import { getWebJwtSecret } from '@/lib/jwt-secrets';
 
 const COOKIE_NAME = 'fleetops_token';
 const COOKIE_MAX_AGE = 60 * 60 * 8; // 8 hours — shorter than GBCR's 24h
@@ -32,14 +25,23 @@ export async function signToken(payload: AuthUser): Promise<string> {
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('8h')
-    .sign(getJwtSecret());
+    .sign(getWebJwtSecret());
 }
 
 export async function verifyToken(
   token: string,
 ): Promise<AuthUser | null> {
   try {
-    const { payload } = await jwtVerify(token, getJwtSecret());
+    const { payload } = await jwtVerify(token, getWebJwtSecret(), { algorithms: ['HS256'] });
+    const claims = payload as { type?: string; userId?: unknown; email?: unknown; role?: unknown };
+    // A mobile bearer token (30-day, `type: 'mobile'`) is never a web session,
+    // even in dev where both sides may share one secret.
+    if (claims.type === 'mobile') return null;
+    // Positive shape check: only tokens minted by signToken carry a numeric
+    // userId + string email/role. Any other JWT_SECRET-signed token (e.g. the
+    // SSO `state` JWT in src/app/api/auth/sso/route.ts, which is handed to
+    // unauthenticated callers) must never become a session.
+    if (typeof claims.userId !== 'number' || typeof claims.email !== 'string' || typeof claims.role !== 'string') return null;
     return payload as unknown as AuthUser;
   } catch {
     return null;

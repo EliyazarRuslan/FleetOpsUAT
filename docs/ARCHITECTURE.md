@@ -985,7 +985,7 @@ New backend surface (all live under `/api/mobile/*`):
 
 Supporting modules:
 
-- `src/lib/mobile-auth.ts` — mobile-scoped JWT signer/verifier (`MOBILE_JWT_SECRET`, falls back to `JWT_SECRET`).
+- `src/lib/mobile-auth.ts` — mobile-scoped JWT signer/verifier (`MOBILE_JWT_SECRET`, falls back to `JWT_SECRET` in dev; production refuses to start unless the two secrets are set and differ — see `src/instrumentation.ts`).
 - `src/server/fcm.ts` — lazy firebase-admin bridge; no-op when creds or package are missing.
 - `src/app/api/breakdowns/route.ts` — after a new breakdown is persisted, pushes `breakdown.assigned` to the assignee's devices in a fire-and-forget block.
 

@@ -22,6 +22,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { db } from '@/server/db';
 import { signMobileToken } from '@/lib/mobile-auth';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { getClientIp } from '@/lib/client-ip';
 
 const TENANT_ID = process.env.AZURE_AD_TENANT_ID;
 const CLIENT_ID = process.env.AZURE_AD_CLIENT_ID;
@@ -64,10 +65,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const forwarded = request.headers.get('x-forwarded-for');
-    const ip = forwarded
-      ? forwarded.split(',').pop()?.trim() || 'unknown'
-      : request.headers.get('x-real-ip') || 'unknown';
+    const ip = getClientIp(request);
     const ipLimit = await checkRateLimit(`mobile-sso:ip:${ip}`);
     if (!ipLimit.allowed) {
       return NextResponse.json(
