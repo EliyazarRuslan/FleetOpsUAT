@@ -232,6 +232,19 @@ describe('SyncPage — session expired prompt', () => {
 
     expect(screen.queryByText('Session expired')).not.toBeInTheDocument();
   });
+
+  it('does not appear for a 403 on a queued job-check-in item (that means "not the assigned SRT", not an expired session)', () => {
+    mockUseOfflineQueue.mockReturnValue(
+      makeQueueState({
+        pending: 1,
+        failed: 1,
+        items: [makeItem({ kind: 'job-check-in', failed: true, lastStatus: 403, lastError: 'Forbidden' })],
+      }),
+    );
+    render(<SyncPage />);
+
+    expect(screen.queryByText('Session expired')).not.toBeInTheDocument();
+  });
 });
 
 describe('SyncPage — storage error', () => {

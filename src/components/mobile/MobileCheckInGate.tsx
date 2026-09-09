@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
-import { mobileApi, MobileApiError } from '@/lib/mobile/client';
+import { MobileApiError } from '@/lib/mobile/client';
+import { checkInOrQueue } from '@/lib/offline/jobStart';
 
 interface MobileCheckInGateProps {
   jobId: string;
@@ -15,8 +16,10 @@ interface MobileCheckInGateProps {
  * Runner check-in gate shown before a mobile assignment form. Check-in is
  * automatic — the mobile account login is the identity gate (the per-job
  * 4-digit PIN was retired 2026-07-28, and the admin Set PIN flow removed
- * 2026-07-30). On success the job flips to IN_PROGRESS and a check-in event
- * lands in the CCE "Runner Progress" panel; on failure a retry is offered.
+ * 2026-07-30). On success (sent, or queued while offline — Module G) the job
+ * flips to IN_PROGRESS and a check-in event lands in the CCE "Runner
+ * Progress" panel (on replay, for a check-in queued offline); a server
+ * rejection (e.g. 403 for a non-assigned SRT) offers a retry.
  */
 export default function MobileCheckInGate({
   jobId,
@@ -25,16 +28,25 @@ export default function MobileCheckInGate({
 }: MobileCheckInGateProps) {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const attemptedRef = useRef(false);
+
+  // Held in a ref so the mount effect below depends on `jobId` alone — the
+  // page passes an inline arrow for `onCheckedIn`, and depending on it would
+  // re-run the effect (and cancel the in-flight attempt) on every parent
+  // re-render, which can otherwise leave the gate hung on "Checking in…"
+  // forever if a re-render lands while `checkInOrQueue` is still pending.
+  const onCheckedInRef = useRef(onCheckedIn);
+  useEffect(() => {
+    onCheckedInRef.current = onCheckedIn;
+  }, [onCheckedIn]);
 
   useEffect(() => {
-    if (attemptedRef.current) return;
-    attemptedRef.current = true;
     let cancelled = false;
     (async () => {
       try {
-        await mobileApi.post(`/api/mobile/assignments/${jobId}/check-in`, {});
-        if (!cancelled) onCheckedIn();
+        // Sent now, or queued for replay when offline — either way the form
+        // opens; the report itself is queue-aware too (useBreakdownReport).
+        await checkInOrQueue(jobId);
+        if (!cancelled) onCheckedInRef.current();
       } catch (err) {
         if (cancelled) return;
         setError(
@@ -45,15 +57,17 @@ export default function MobileCheckInGate({
     return () => {
       cancelled = true;
     };
-  }, [jobId, onCheckedIn]);
+  }, [jobId]);
 
   async function retry(): Promise<void> {
     if (submitting) return;
     setSubmitting(true);
     setError('');
     try {
-      await mobileApi.post(`/api/mobile/assignments/${jobId}/check-in`, {});
-      onCheckedIn();
+      // Sent now, or queued for replay when offline — either way the form
+      // opens; the report itself is queue-aware too (useBreakdownReport).
+      await checkInOrQueue(jobId);
+      onCheckedInRef.current();
     } catch (err) {
       setError(
         err instanceof MobileApiError ? err.message : 'Check-in failed. Please try again.',

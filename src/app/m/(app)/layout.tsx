@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { requestPersistentStorage } from '@/lib/offline/persistentStorage';
@@ -50,8 +50,20 @@ export default function MobileAppLayout({
       <ServiceWorkerRegister />
       <OfflineBanner />
       <FlashToast />
-      <div className="flex flex-1 flex-col overflow-y-auto">{children}</div>
+      <div className="flex flex-1 flex-col overflow-y-auto">
+        {/* Detail screens read their record id via useSearchParams, which needs a
+            Suspense boundary above it for the static prerender. */}
+        <Suspense fallback={<SuspenseSpinner />}>{children}</Suspense>
+      </div>
       <BottomNav />
     </>
+  );
+}
+
+function SuspenseSpinner() {
+  return (
+    <div className="flex flex-1 items-center justify-center py-20">
+      <Spinner size="lg" />
+    </div>
   );
 }

@@ -1,0 +1,49 @@
+/**
+ * Mobile (/m) detail-screen routes.
+ *
+ * Every detail screen takes its record id from the query string
+ * (`?id=…`) rather than a dynamic `[id]` segment. That keeps each route a
+ * single static page the service worker can precache, so a driver can open
+ * any job offline even if that exact job was never opened online — see
+ * `public/sw.js` PRECACHE_ROUTES, which must list every pathname below.
+ */
+
+export const BREAKDOWN_FORM_PATH = '/m/assignments/breakdown';
+export const DETAILING_FORM_PATH = '/m/assignments/detailing';
+export const RECOVERY_DETAIL_PATH = '/m/recoveries/detail';
+export const RECOVERY_JOB_FORM_PATH = '/m/recoveries/job';
+export const VOUCHER_FORM_PATH = '/m/voucher-forms/detail';
+
+/** Bare pathnames of every detail screen — mirrored in the SW precache list. */
+export const MOBILE_DETAIL_ROUTES: readonly string[] = [
+  BREAKDOWN_FORM_PATH,
+  DETAILING_FORM_PATH,
+  RECOVERY_DETAIL_PATH,
+  RECOVERY_JOB_FORM_PATH,
+  VOUCHER_FORM_PATH,
+];
+
+function withId(path: string, id: string | number, extra: Record<string, string> = {}): string {
+  const params = new URLSearchParams({ id: String(id), ...extra });
+  return `${path}?${params.toString().replace(/\+/g, '%20')}`;
+}
+
+export function breakdownFormRoute(id: string): string {
+  return withId(BREAKDOWN_FORM_PATH, id);
+}
+
+export function detailingFormRoute(id: string): string {
+  return withId(DETAILING_FORM_PATH, id);
+}
+
+export function recoveryDetailRoute(id: string): string {
+  return withId(RECOVERY_DETAIL_PATH, id);
+}
+
+export function recoveryJobFormRoute(id: string, opts?: { review?: boolean }): string {
+  return withId(RECOVERY_JOB_FORM_PATH, id, opts?.review ? { review: '1' } : {});
+}
+
+export function voucherFormRoute(id: string | number): string {
+  return withId(VOUCHER_FORM_PATH, id);
+}

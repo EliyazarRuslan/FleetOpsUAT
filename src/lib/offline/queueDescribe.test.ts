@@ -158,6 +158,30 @@ describe('describeQueuedItem', () => {
       describeQueuedItem({ ...base, id: 'z', kind: 'something-new', body: {} } as QueuedItem),
     ).toEqual({ label: 'something-new', target: '' });
   });
+
+  it('labels a queued check-in by its job (url-derived, body is empty)', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 'J9:check-in',
+      kind: 'job-check-in',
+      url: '/api/mobile/assignments/J9/check-in',
+      body: {},
+    } as QueuedItem);
+    expect(d.label).toBe('Check-in');
+    expect(d.target).toBe('job J9');
+  });
+
+  it('labels a queued start by its job', () => {
+    const d = describeQueuedItem({
+      ...base,
+      id: 'J9:start:0',
+      kind: 'job-start',
+      url: '/api/mobile/assignments/J9/start',
+      body: {},
+    } as QueuedItem);
+    expect(d.label).toBe('Start job');
+    expect(d.target).toBe('job J9');
+  });
 });
 
 describe('queuedItemState', () => {
@@ -211,5 +235,13 @@ describe('queuedAssignmentKeys', () => {
       { ...base, id: '5', kind: 'mobile-photo', body: { fields: { jobId: 'E' } } },
     ] as QueuedItem[]);
     expect([...keys].sort()).toEqual(['A', 'B', 'C', 'D', 'E']);
+  });
+
+  it('drives the Pending-sync pill from a queued check-in / start (url only, no body id)', () => {
+    const keys = queuedAssignmentKeys([
+      { ...base, id: 'J9:check-in', kind: 'job-check-in', url: '/api/mobile/assignments/J9/check-in', body: {} } as QueuedItem,
+      { ...base, id: 'J9:start', kind: 'job-start', url: '/api/mobile/assignments/J9/start', body: {} } as QueuedItem,
+    ]);
+    expect([...keys]).toEqual(['J9']);
   });
 });

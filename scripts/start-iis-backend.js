@@ -47,6 +47,33 @@ function log(msg) {
   console.log(`[iis-backend] ${msg}`);
 }
 
+/**
+ * Fill empty process.env keys from the repo `.env` without expanding `$VARS`
+ * (OpenAI keys can contain `$`). Values are never logged.
+ */
+function applyRootEnv(target) {
+  if (!fs.existsSync(ROOT_ENV)) return;
+  const text = fs.readFileSync(ROOT_ENV, 'utf8');
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+    let val = line.slice(eq + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    if (!String(target[key] ?? '').trim()) {
+      target[key] = val;
+    }
+  }
+}
+
 function copyDir(source, target) {
   if (!fs.existsSync(source)) return;
   fs.rmSync(target, { recursive: true, force: true });
@@ -106,16 +133,21 @@ function startNext() {
   log(`spawning Next standalone on 127.0.0.1:${INTERNAL_PORT}`);
   // IMPORTANT: do NOT use stdio:'inherit'. A full stdout pipe freezes Next.js
   // (same fix as scripts/start-https.js).
+  const childEnv = {
+    ...process.env,
+    PORT: String(INTERNAL_PORT),
+    HOSTNAME: '127.0.0.1',
+    NODE_ENV: 'production',
+    FILE_STORAGE_ROOT: path.join(ROOT_DIR, 'storage'),
+    UPLOADS_ROOT: path.join(PUBLIC_SOURCE, 'uploads'),
+  };
+  applyRootEnv(childEnv);
+  const openaiSet = Boolean(String(childEnv.OPENAI_API_KEY ?? '').trim());
+  const anthropicSet = Boolean(String(childEnv.ANTHROPIC_API_KEY ?? '').trim());
+  log(`LLM keys: openai=${openaiSet ? 'set' : 'missing'} anthropic=${anthropicSet ? 'set' : 'missing'}`);
   const child = spawn(process.execPath, [STANDALONE_SERVER], {
     cwd: path.dirname(STANDALONE_SERVER),
-    env: {
-      ...process.env,
-      PORT: String(INTERNAL_PORT),
-      HOSTNAME: '127.0.0.1',
-      NODE_ENV: 'production',
-      FILE_STORAGE_ROOT: path.join(ROOT_DIR, 'storage'),
-      UPLOADS_ROOT: path.join(PUBLIC_SOURCE, 'uploads'),
-    },
+    env: childEnv,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 

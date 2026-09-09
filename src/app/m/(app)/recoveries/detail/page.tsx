@@ -2,7 +2,8 @@
 
 import { useState, useCallback } from 'react';
 import { splitContacts, telHref } from '@/lib/contacts';
-import { useRouter, useParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { recoveryJobFormRoute } from '@/lib/mobile/routes';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
 import MobileHeader from '@/components/mobile/MobileHeader';
@@ -59,8 +60,8 @@ function loadErrorDescription(error: unknown): string {
  */
 export default function RecoveryDetailPage() {
   const router = useRouter();
-  const params = useParams<{ id: string }>();
-  const id = params.id;
+  // Record id lives in the query string (?id=) — static, precached route.
+  const id = useSearchParams().get('id') ?? '';
   const queryClient = useQueryClient();
 
   const [showDispatchSheet, setShowDispatchSheet] = useState(false);
@@ -168,7 +169,7 @@ export default function RecoveryDetailPage() {
             onDispatchTow={() => setShowDispatchSheet(true)}
             onIssueVoucher={() => setShowVoucherSheet(true)}
             onAssignSrt={() => setShowAssignSheet(true)}
-            onOpenForm={(sourceJobId) => router.push(`/m/recoveries/job/${sourceJobId}`)}
+            onOpenForm={(sourceJobId) => router.push(recoveryJobFormRoute(sourceJobId))}
           />
         )}
       </div>

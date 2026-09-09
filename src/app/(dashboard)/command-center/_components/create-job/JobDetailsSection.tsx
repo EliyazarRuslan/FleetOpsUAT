@@ -53,7 +53,8 @@ export default function JobDetailsSection({ form, set, workshops, jobTypes, scop
                   list="cj-workshop-options"
                   value={r.workshop}
                   onChange={(e) => setScopePairs((prev) => prev.map((p, idx) => (idx === i ? { ...p, workshop: e.target.value } : p)))}
-                  className="h-9 w-36 shrink-0 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
+                  title={r.workshop || undefined}
+                  className="h-9 min-w-36 flex-1 rounded-lg border border-neutral-200 bg-white px-3 text-xs focus:border-charcoal focus:outline-none"
                 />
                 <input
                   aria-label={`Job scope ${i + 1}`}

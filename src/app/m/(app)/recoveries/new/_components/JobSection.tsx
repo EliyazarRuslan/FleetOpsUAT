@@ -53,7 +53,8 @@ export default function JobSection({ pairs, setPairs, jobPic, set, jobTypes, wor
                   onChange={(e) =>
                     setPairs((prev) => prev.map((r, idx) => (idx === i ? { ...r, workshop: e.target.value } : r)))
                   }
-                  className={`${pill} w-36 shrink-0`}
+                  className={`${pill} min-w-0 flex-1`}
+                  title={p.workshop || undefined}
                   autoComplete="off"
                 />
                 <input

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams, usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import MobileHeader from '@/components/mobile/MobileHeader';
 import MobileBackButton from '@/components/mobile/MobileBackButton';
 import Spinner from '@/components/ui/spinner';
@@ -22,6 +22,7 @@ import { checklistWithoutUrl, pairsWithoutUrl, withoutUrl } from './_lib/removeS
 import { mobileApi, MobileApiError, getMobileToken } from '@/lib/mobile/client';
 import { useMobileAuth } from '@/lib/mobile/auth-context';
 import { submitOrQueue } from '@/lib/offline/submitOrQueue';
+import { startJobOrQueue } from '@/lib/offline/jobStart';
 import { clearStableClientId } from '@/lib/offline/clientId';
 import { useStableClientId } from '@/lib/offline/useStableClientId';
 import { todaySg } from '@/lib/sgTime';
@@ -54,12 +55,14 @@ import SubmitFooter from './_components/SubmitFooter';
 
 // react-doctor-disable-next-line react-doctor/no-giant-component, react-doctor/prefer-useReducer -- every form section is already extracted to ./_components; the remaining bulk is the offline-idempotency / draft-save / photo-upload handlers (prefill, start, reopen, save, submit) and the job-type callbacks, which must stay in the parent that owns the form state; the useState pile mirrors the offline draft-save serialization shape
 export default function DetailingFormPage() {
-  const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const assignmentId = params.id;
-  // This form is served on two routes: /m/assignments/detailing/[id] (Jobs
-  // tab) and its /m/recoveries/job/[id] alias (Recovery tab). Leaving the
+  // Record id lives in the query string (?id=) so both routes below are static
+  // pages the service worker precaches — see src/lib/mobile/routes.ts.
+  const assignmentId = searchParams.get('id') ?? '';
+  // This form is served on two routes: /m/assignments/detailing (Jobs
+  // tab) and its /m/recoveries/job alias (Recovery tab). Leaving the
   // page must return to the tab it was opened from.
   const homePath = pathname.startsWith('/m/recoveries') ? '/m/recoveries' : '/m/assignments';
   const { user: mobileUser, logout } = useMobileAuth();
@@ -78,13 +81,9 @@ export default function DetailingFormPage() {
   // Review mode (?review=1) — the No. 1 SRT opened the job from "Review job"
   // to read it before deciding: every section is read-only and the footer
   // offers no Save/Start (the tappable contact number is the one action).
-  // Read once from the URL on mount — window keeps this off the
-  // useSearchParams Suspense requirement.
-  const [reviewMode] = useState<boolean>(
-    () =>
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('review') === '1',
-  );
+  // Read once on mount so a later in-place URL change cannot flip the form
+  // between read-only and editable mid-session.
+  const [reviewMode] = useState<boolean>(() => searchParams.get('review') === '1');
 
   // Stable client report id for idempotent retry — persisted per assignment
   // so a remount (e.g. Android killing the tab after a queued offline
@@ -535,20 +534,13 @@ export default function DetailingFormPage() {
 
   // ── Submit ─────────────────────────────────────────────────────────────────
 
-  // Start: check in (tracker events + Pick Up By) AND stamp this CCR/SRT as
-  // the job's attender. Viewing a job records nothing — only Start does.
-  async function doStart() {
-    const res = await mobileApi.post<{
-      attendedBy: string;
-      detailDate?: string;
-      startTime?: string;
-      visitStarted?: boolean;
-    }>(`/api/mobile/assignments/${assignmentId}/start`, {});
+  /** Local mirror of a start — identical for a sent and a queued start. */
+  function applyStart(res: { attendedBy: string; detailDate?: string; startTime?: string }) {
     setAttendedBy(res.attendedBy);
     // Per-visit gate: this visit is now started (no-op for legacy jobs).
     setVisitStarted((prev) => (prev == null ? prev : true));
-    // Start also starts the job clock — server stamps Detail Date + Start
-    // Time (SGT); mirror them into the read-only Schedule fields.
+    // Start also starts the job clock — Detail Date + Start Time (SGT);
+    // mirror them into the read-only Schedule fields.
     setForm((prev) => ({
       ...prev,
       ...(res.detailDate ? { detailDate: res.detailDate } : {}),
@@ -556,15 +548,38 @@ export default function DetailingFormPage() {
     }));
   }
 
+  // Start: check in (tracker events + Pick Up By) AND stamp this CCR/SRT as
+  // the job's attender. Viewing a job records nothing — only Start does.
+  // Offline (or a dead link) both writes are queued in order and the form
+  // proceeds on the local mirror. Detail Date already defaults to today, so
+  // only Start Time is stamped here when blank — the server likewise stamps
+  // the clock only when blank, so "now" locally matches what the replay will
+  // persist on a job that was never clocked.
   async function handleStart() {
     if (starting) return;
     setSubmitError('');
     setStarting(true);
     try {
-      // Check-in first — appends the "Checked in:" tracker event and stamps
-      // pick_up_by. No PIN — the account login is the identity gate.
-      await mobileApi.post(`/api/mobile/assignments/${assignmentId}/check-in`, {});
-      await doStart();
+      // Key the queued start by the visit's stable `seq`, not its array
+      // index — the CCE can add or reorder pairs between an offline start
+      // and a later reload, and a shifted index would queue a second start
+      // for the same visit.
+      const outcome = await startJobOrQueue(
+        assignmentId,
+        currentVisitPair ? { visitKey: String(currentVisitPair.seq) } : {},
+      );
+      if (outcome.status === 'sent') {
+        applyStart(outcome.data);
+        return;
+      }
+      applyStart({
+        // `||` not `??` — mirrors the server's `full_name || fullName ||
+        // email`, so an account with an empty full name falls through.
+        attendedBy: mobileUser?.fullName || mobileUser?.email || 'You',
+        ...(form.startTime ? {} : { startTime: nowSgClock() }),
+      });
+      setOfflineFlash(true);
+      setTimeout(() => setOfflineFlash(false), 4000);
     } catch (err) {
       setSubmitError(
         err instanceof MobileApiError ? err.message : 'Failed to start. Please try again.',

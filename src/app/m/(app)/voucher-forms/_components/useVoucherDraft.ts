@@ -24,7 +24,7 @@ function draftQueueId(voucherId: string): string {
   return `voucher:${voucherId}:draft`;
 }
 
-/** Query key for the voucher record itself — kept in step with `[id]/page.tsx`'s `useQuery`. */
+/** Query key for the voucher record itself — kept in step with `detail/page.tsx`'s `useQuery`. */
 function voucherQueryKey(voucherId: string): readonly [string, string] {
   return ['mobile-voucher-form', voucherId] as const;
 }

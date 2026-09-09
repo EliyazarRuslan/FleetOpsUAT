@@ -296,8 +296,8 @@ export default function WorkshopScopeEditor({ jobId, pairs, legacyWorkshop, lega
             onChange={(e) => update(i, 'workshop', e.target.value)}
             onBlur={() => commit(rows)}
             disabled={!canEditScopes}
-            title={canEditScopes ? undefined : 'Not permitted for your role'}
-            className="h-8 w-32 shrink-0 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
+            title={canEditScopes ? r.workshop || undefined : 'Not permitted for your role'}
+            className="h-8 min-w-36 flex-1 rounded-lg border border-neutral-200 bg-white px-2 text-xs focus:border-charcoal focus:outline-none disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400"
           />
           <input
             aria-label={`Job scope ${i + 1}`}
