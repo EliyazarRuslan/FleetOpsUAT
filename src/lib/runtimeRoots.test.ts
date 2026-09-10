@@ -1,34 +1,37 @@
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveFromRoot, runtimeRoot, uploadsRoot } from './runtimeRoots';
+
+// Absolute native paths exercise the same behavior on Windows, macOS and Linux.
+const repo = path.resolve('runtime-fixtures', 'FleetOps');
+const standalone = path.join(repo, '.next', 'standalone');
+afterEach(() => vi.unstubAllEnvs());
 
 describe('runtimeRoot', () => {
   it('walks up from Next standalone cwd to the repo', () => {
-    const standalone = path.join('C:', 'app', 'FleetOps', '.next', 'standalone');
-    expect(runtimeRoot(standalone)).toBe(path.join('C:', 'app', 'FleetOps'));
+    expect(runtimeRoot(standalone)).toBe(repo);
   });
 
   it('leaves a normal project cwd alone', () => {
-    const cwd = path.join('C:', 'app', 'FleetOps');
+    const cwd = repo;
     expect(runtimeRoot(cwd)).toBe(cwd);
   });
 });
 
 describe('resolveFromRoot', () => {
   it('keeps an absolute path', () => {
-    const abs = path.join('D:', 'data', 'storage');
-    expect(resolveFromRoot(abs, path.join('C:', 'app', '.next', 'standalone'))).toBe(path.resolve(abs));
+    const abs = path.resolve('runtime-fixtures', 'external-storage');
+    expect(resolveFromRoot(abs, standalone)).toBe(path.resolve(abs));
   });
 
   it('pins a relative storage path to the repo, not standalone', () => {
-    const standalone = path.join('C:', 'app', 'FleetOps', '.next', 'standalone');
-    expect(resolveFromRoot('./storage', standalone)).toBe(path.join('C:', 'app', 'FleetOps', 'storage'));
+    expect(resolveFromRoot('./storage', standalone)).toBe(path.join(repo, 'storage'));
   });
 });
 
 describe('uploadsRoot', () => {
   it('defaults to repo public/uploads under standalone cwd', () => {
-    const standalone = path.join('C:', 'app', 'FleetOps', '.next', 'standalone');
-    expect(uploadsRoot(standalone)).toBe(path.join('C:', 'app', 'FleetOps', 'public', 'uploads'));
+    vi.stubEnv('UPLOADS_ROOT', '');
+    expect(uploadsRoot(standalone)).toBe(path.join(repo, 'public', 'uploads'));
   });
 });
