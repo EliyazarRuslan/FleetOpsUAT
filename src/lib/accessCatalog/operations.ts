@@ -4,6 +4,12 @@
 import type { AccessModule } from './types';
 
 export const OPERATIONS_MODULES: AccessModule[] = [
+  { module: 'maintenance', label: 'Preventive Maintenance', group: 'operations', navHref: '/maintenance', fields: [], actions: [
+    { key: 'configure', label: 'Configure Maintenance Plans', sensitive: true },
+    { key: 'mileage', label: 'Record Mileage', sensitive: true },
+    { key: 'schedule', label: 'Schedule Maintenance', sensitive: true },
+    { key: 'complete', label: 'Record Completion', sensitive: true },
+  ]},
   { module: 'call-intakes', label: 'Call Intakes', group: 'operations', navHref: '/call-intakes', fields: [
     { key: 'channel', label: 'Channel' }, { key: 'vehicleNumber', label: 'Vehicle Number' },
     { key: 'customerName', label: 'Customer Name' }, { key: 'customerCode', label: 'Customer Code' },

@@ -1,0 +1,8 @@
+export class MaintenanceError extends Error {
+  constructor(
+    message: string,
+    public status = 409
+  ) {
+    super(message);
+  }
+}

@@ -1,0 +1,129 @@
+import type { InputHTMLAttributes, ReactNode } from "react";
+import type { MaintenancePlan } from "@/lib/maintenance/types";
+
+export const inputClass =
+  "interactive w-full rounded-md border border-warm-border bg-surface-raised px-3 py-2 text-sm text-charcoal";
+export const buttonClass =
+  "interactive rounded-md border border-warm-border px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50";
+export const primaryClass = `${buttonClass} bg-primary text-charcoal`;
+
+export function Field({
+  label,
+  name,
+  ...props
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; name: string }) {
+  return (
+    <label className="grid gap-1 text-sm font-medium">
+      <span>{label}</span>
+      <input name={name} className={inputClass} {...props} />
+    </label>
+  );
+}
+
+export function SelectField({
+  label,
+  name,
+  children,
+  defaultValue,
+}: {
+  label: string;
+  name: string;
+  children: ReactNode;
+  defaultValue?: string;
+}) {
+  return (
+    <label className="grid gap-1 text-sm font-medium">
+      <span>{label}</span>
+      <select name={name} className={inputClass} defaultValue={defaultValue}>
+        {children}
+      </select>
+    </label>
+  );
+}
+
+export function ConfigureFields({
+  plan,
+  today,
+}: {
+  plan: MaintenancePlan;
+  today: string;
+}) {
+  return (
+    <>
+      <p className="text-sm text-neutral-600">
+        Enter GBCR-approved intervals. Supply a last maintenance reading or an
+        explicit next due threshold for each interval. Blank means that
+        threshold is not used.
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          label="Interval (months)"
+          name="intervalMonths"
+          type="number"
+          min="1"
+          max="120"
+          defaultValue={plan.intervalMonths ?? ""}
+        />
+        <Field
+          label="Interval (km)"
+          name="intervalKm"
+          type="number"
+          min="1"
+          max="9999999"
+          defaultValue={plan.intervalKm ?? ""}
+        />
+        <Field
+          label="Last maintenance date"
+          name="lastDate"
+          type="date"
+          max={today}
+          defaultValue={plan.lastDate ?? ""}
+        />
+        <Field
+          label="Last maintenance mileage (km)"
+          name="lastKm"
+          type="number"
+          min="0"
+          max="9999999"
+          defaultValue={plan.lastKm ?? ""}
+        />
+        <Field
+          label="Next due date"
+          name="nextDate"
+          type="date"
+          defaultValue={plan.nextDate ?? ""}
+        />
+        <Field
+          label="Next due mileage (km)"
+          name="nextKm"
+          type="number"
+          min="0"
+          max="9999999"
+          defaultValue={plan.nextKm ?? ""}
+        />
+        <Field
+          label="Due soon warning (days)"
+          name="warningDays"
+          type="number"
+          min="0"
+          max="365"
+          required
+          defaultValue={plan.warningDays}
+        />
+        <Field
+          label="Due soon warning (km)"
+          name="warningKm"
+          type="number"
+          min="0"
+          max="9999999"
+          required
+          defaultValue={plan.warningKm}
+        />
+      </div>
+      <p className="text-xs text-neutral-500">
+        Leave next due blank to calculate it from the last maintenance date or
+        mileage and its interval. An explicit next due value takes precedence.
+      </p>
+    </>
+  );
+}
