@@ -32,10 +32,10 @@ function GridHeader({ month, holidayCount, canEdit }: { month: string; holidayCo
   return (
     <div className="flex flex-col gap-2 border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-4 py-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">Duty roster</p>
-        <h2 className="mt-0.5 text-base font-semibold text-charcoal">{fmtMonthLabel(month)}</h2>
+        <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary)]">Duty roster</p>
+        <h2 className="mt-0.5 text-base font-semibold text-[var(--color-band-fg)]">{fmtMonthLabel(month)}</h2>
       </div>
-      <div className="flex flex-wrap items-center gap-3 text-2xs text-neutral-500">
+      <div className="flex flex-wrap items-center gap-3 text-2xs text-[var(--color-band-fg-muted)]">
         <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-sm border border-[var(--color-warm-border)] bg-[var(--color-cream)]" aria-hidden />Sat / Sun</span>
         <span className="inline-flex items-center gap-1.5"><StatusBadge tone="warning" size="sm">PH</StatusBadge>{holidayCount} public holiday{holidayCount === 1 ? '' : 's'}</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-3 w-0.5 bg-[var(--color-primary)]" aria-hidden />Today</span>

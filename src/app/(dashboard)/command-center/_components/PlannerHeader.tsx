@@ -34,7 +34,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
   const tomorrowIso = addDaysIso(todayIso, 1);
 
   return (
-    <div className="overflow-hidden rounded-md border border-neutral-200 border-b-[3px] border-b-[var(--color-primary)] bg-[var(--color-band-bg)] px-4 sm:px-5 py-2.5 text-[var(--color-band-fg)] space-y-2">
+    <div className="control-room-band overflow-hidden rounded-lg border border-neutral-200 border-b-[3px] border-b-[var(--color-primary)] bg-[var(--color-band-bg)] px-4 sm:px-5 py-2.5 text-[var(--color-band-fg)] space-y-2">
       {/* Mobile row 1 (<sm): Title + date nav. Desktop (md+): full row with Add Job */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="mr-auto flex items-center gap-3">
@@ -49,7 +49,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
         <div className="flex flex-col items-end gap-2">
         <div className="flex items-center gap-2">
         <div className="flex items-center gap-1.5">
-          <button type="button" onClick={prevDay} className="inline-flex size-9 items-center justify-center rounded-lg bg-neutral-100 hover:bg-neutral-200" aria-label="Previous day">
+          <button type="button" onClick={prevDay} className="dashboard-control inline-flex size-9 items-center justify-center rounded-lg bg-neutral-100 text-charcoal hover:bg-neutral-200" aria-label="Previous day">
             <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
           </button>
           <input
@@ -59,7 +59,7 @@ export default function PlannerHeader({ date, setDate, pics, picFilter, setPicFi
             onChange={(e) => setDate(e.target.value)}
             className="min-w-0 rounded-lg bg-neutral-100 px-3 py-1.5 text-sm font-semibold text-charcoal border-none focus:outline-none focus:ring-2 focus:ring-charcoal/30 "
           />
-          <button type="button" onClick={nextDay} className="inline-flex size-9 items-center justify-center rounded-lg bg-neutral-100 hover:bg-neutral-200" aria-label="Next day">
+          <button type="button" onClick={nextDay} className="dashboard-control inline-flex size-9 items-center justify-center rounded-lg bg-neutral-100 text-charcoal hover:bg-neutral-200" aria-label="Next day">
             <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
           </button>
         </div>

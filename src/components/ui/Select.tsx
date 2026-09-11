@@ -306,7 +306,7 @@ export default function Select({
         aria-controls={open ? listboxId : undefined}
         aria-label={ariaLabel ?? label}
         className={cn(
-          'w-full rounded-lg border bg-white text-left transition-colors',
+          'dashboard-control w-full rounded-lg border bg-white text-left transition-colors',
           'inline-flex items-center justify-between gap-2',
           'focus-visible:outline-none focus-visible:border-[var(--color-primary)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--color-primary)_30%,transparent)]',
           'disabled:cursor-not-allowed disabled:bg-[var(--color-muted-bg)] disabled:text-neutral-400',

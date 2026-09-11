@@ -3,7 +3,7 @@
 The visual + interaction standard for FleetOps. Binding for designers, developers, and AI
 agents. Source of truth for tokens: `src/app/globals.css`. Reject template UI; build with intent.
 
-_Last updated: 2026-06-23_
+_Last updated: 2026-09-11_
 
 ## 1. Design Direction
 
@@ -46,7 +46,8 @@ Five tiers, no free-floating sizes. Dense surfaces get two sanctioned tiers belo
 `text-2xs` (11px — badge text, eyebrow captions) and `text-3xs` (10px — chips, table
 micro-labels; the absolute floor). Letter-spacing utilities from tokens:
 `--tracking-eyebrow` (`0.25em`, eyebrow tags/brand), `--tracking-label` (`0.08em`, form labels /
-table headers). Headings use the display font; body uses the system sans. Minimum chart text is
+table headers). Authenticated operational headings use the existing sans font; the display
+font is retained for brand marks, not page or queue titles. Body uses the existing sans. Minimum chart text is
 clamped (`CHART_TEXT_MIN`). Don't introduce `text-[13px]`-style one-offs — every size goes
 through a `--text-*` token.
 
@@ -81,6 +82,25 @@ Elevation: exactly three shadow tokens — `--shadow-card` (resting surface, wha
 Header row: `label-th` cells, `tracking-label`, neutral bg. Mobile collapses to stacked cards
 (see `ResponsiveTable`, `SlotTablePanel` mobile view). Expandable rows reveal a detail grid.
 Loading → `SkeletonRow` shimmer.
+
+### Authenticated Control Room scope
+
+The dashboard layout opts into `.dashboard-theme`; login, public runner and `/m/*` field
+surfaces retain their defaults. Do not move these overrides onto `:root` or `body`. The mobile
+navigation drawer is a body-level portal and explicitly opts into both `.dashboard-theme` and
+`.dashboard-shell`. Account menus and form/listbox portals remain light.
+
+Sidebar and application header are charcoal with pale navigation text, quiet charcoal-light
+hover fills, a small gold active marker, and visible gold keyboard focus. Page titles stay on
+the cream canvas. Existing primary section/group headings may opt into `.control-room-band`:
+charcoal, white title, neutral-300 supporting text, and a 3px gold bottom accent. Do not invent
+extra section labels or darken every nested card.
+
+Within the dashboard, `--gbcr-table-header-*` resolves to muted background, neutral-600 text
+and warm borders, including sticky columns. `--color-band-*` resolves to charcoal, white and
+neutral-300. Cards remain white, 16px, with neutral hover and the existing elevation tokens.
+Shared Button/Input/Select/TablePager styling uses scoped presentation hooks: 12px controls,
+neutral secondary hover, and mobile pager touch targets. Other consumers retain their defaults.
 
 ## 8. Detail / Form Pages
 

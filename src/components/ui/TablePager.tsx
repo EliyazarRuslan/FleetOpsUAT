@@ -23,7 +23,7 @@ interface TablePagerProps {
 }
 
 const cellBase =
-  'interactive inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal';
+  'dashboard-control interactive inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal';
 
 /** Page numbers to render: sliding window around the current page with edge
  *  pages pinned; `null` marks an ellipsis gap. */
@@ -46,7 +46,7 @@ export default function TablePager({ page, pageCount, onPage, total, pageSize, l
   const rangeEnd = showRange ? Math.min(page * pageSize, total) : 0;
 
   return (
-    <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-2">
+    <div className="dashboard-pager flex items-center justify-between border-t border-neutral-100 px-4 py-2">
       <p className="text-xs text-neutral-500">
         {showRange && `${rangeStart}–${rangeEnd} of ${total.toLocaleString()}${label ? ` ${label}` : ''}`}
       </p>

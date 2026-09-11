@@ -176,6 +176,79 @@
 }
 
 
+/* Authenticated Control Room only. Body-level portals must opt in explicitly. */
+.dashboard-theme {
+  --color-band-bg: var(--color-charcoal);
+  --color-band-fg: var(--color-surface-raised);
+  --color-band-fg-muted: var(--color-neutral-300);
+  --gbcr-table-header-bg: var(--color-muted-bg);
+  --gbcr-table-header-text: var(--color-neutral-600);
+  --gbcr-table-header-border: var(--color-warm-border);
+  --color-command-bg: var(--color-surface-raised);
+  --color-command-hover-bg: var(--color-muted-bg);
+  --color-command-active-bg: var(--color-cream);
+  --color-command-active-fg: var(--color-charcoal);
+  background-color: var(--color-cream);
+}
+.dashboard-theme :is(h1, h2, h3, .operational-type) { font-family: var(--font-sans); }
+.dashboard-theme .card:hover { border-color: var(--color-warm-border); box-shadow: var(--shadow-raised); }
+.dashboard-theme .dashboard-control { border-radius: var(--radius-md); }
+.dashboard-theme .dashboard-control:focus-visible { border-radius: var(--radius-md); outline: 2px solid var(--color-charcoal); outline-offset: 2px; }
+.dashboard-theme .dashboard-pager { flex-wrap: wrap; gap: 0.5rem; }
+@media (max-width: 639px) {
+  .dashboard-theme .dashboard-pager .dashboard-control { min-width: 2.75rem; height: 2.75rem; }
+  .dashboard-theme .dashboard-pager nav { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+}
+.dashboard-theme .dashboard-button:not(:disabled):not(:focus-visible):not([data-variant="ghost"]):not([data-variant="link"]) { box-shadow: var(--shadow-card); }
+.dashboard-theme .dashboard-button[data-variant="command"]:not(:disabled):is(:hover, :active) {
+  border-color: var(--color-neutral-300);
+  color: var(--color-charcoal);
+}
+.dashboard-theme .dashboard-button[data-variant="ghost"]:not(:disabled):hover {
+  background: var(--color-muted-bg);
+  color: var(--color-charcoal);
+}
+.dashboard-theme .control-room-band {
+  background: var(--color-band-bg);
+  color: var(--color-band-fg);
+  border-bottom: 3px solid var(--color-primary);
+}
+.dashboard-theme .control-room-band :is(h2, h3) { color: var(--color-band-fg); }
+.dashboard-theme .control-room-band .band-caption { color: var(--color-band-fg-muted); }
+.dashboard-theme .control-room-band :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.dashboard-shell {
+  background: var(--color-charcoal);
+  color: var(--color-surface-raised);
+  border-color: var(--color-charcoal-light);
+}
+.dashboard-shell .shell-divider { border-color: var(--color-charcoal-light); }
+.dashboard-shell .shell-muted { color: var(--color-neutral-300); }
+.dashboard-shell .shell-control { color: var(--color-neutral-300); border-radius: var(--radius-md); }
+.dashboard-shell .shell-control:hover { background: var(--color-charcoal-light); color: var(--color-surface-raised); }
+.dashboard-shell .nav-search {
+  background: var(--color-charcoal-light);
+  border-color: var(--color-neutral-500);
+  color: var(--color-surface-raised);
+  border-radius: var(--radius-md);
+}
+.dashboard-shell .nav-search::placeholder { color: var(--color-neutral-300); }
+.dashboard-shell .nav-link { color: var(--color-neutral-300); border-radius: var(--radius-md); }
+.dashboard-shell .nav-link:hover { background: var(--color-charcoal-light); color: var(--color-surface-raised); }
+.dashboard-shell .nav-link[aria-current="page"] { background: var(--color-charcoal-light); color: var(--color-surface-raised); }
+.dashboard-shell .nav-link[aria-current="page"] svg { color: var(--color-primary); }
+.dashboard-shell :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.dashboard-shell .account-menu { color: var(--color-charcoal); background: var(--color-surface-raised); box-shadow: var(--shadow-raised); }
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-theme *, .dashboard-theme *::before, .dashboard-theme *::after { transition-duration: 0s; }
+}
+
 /* Canonical content rail classes */
 .page-container { margin-left: auto; margin-right: auto; width: 100%; max-width: 80rem; /* 1280px */ }
 .page-container-fluid { width: 100%; }

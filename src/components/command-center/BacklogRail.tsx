@@ -285,7 +285,7 @@ function CancelledSection({
             <p className="text-xs leading-tight opacity-60">Reopen sends the job back to the Wait List</p>
           </div>
         </div>
-        <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-xs font-bold tabular-nums">
+        <span className="rounded-full bg-neutral-200 text-charcoal px-2 py-0.5 text-xs font-bold tabular-nums">
           {jobs.length}
         </span>
       </button>
@@ -516,7 +516,7 @@ function WaitListSection({
             </span>
           )}
         </div>
-        <span className="rounded-full px-2 py-0.5 text-xs font-bold tabular-nums bg-neutral-200">
+        <span className="rounded-full px-2 py-0.5 text-xs font-bold tabular-nums bg-neutral-200 text-charcoal">
           {totalShown}{totalShown !== jobs.length && <span className="opacity-70">/{jobs.length}</span>}
         </span>
       </button>
@@ -843,7 +843,7 @@ function BacklogSection({
             {subtitle && <p className="text-xs leading-tight opacity-80">{subtitle}</p>}
           </div>
         </div>
-        <span className="rounded-full px-2 py-0.5 text-xs font-bold tabular-nums bg-neutral-200">
+        <span className="rounded-full px-2 py-0.5 text-xs font-bold tabular-nums bg-neutral-200 text-charcoal">
           {jobs.length}
         </span>
       </button>

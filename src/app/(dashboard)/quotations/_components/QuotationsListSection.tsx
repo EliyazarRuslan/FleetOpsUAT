@@ -70,7 +70,7 @@ function QuotationsTable({ quotations, ...actions }: RowActions & { quotations: 
         <tbody>
           {quotations.map(q => (
             <tr key={q.id} className="border-b border-neutral-50 hover:bg-amber-50/30 transition-colors">
-              <td className="px-4 py-3 font-bold text-primary">{q.quotation_ref}</td>
+              <td className="px-4 py-3 font-bold text-[var(--color-primary-accessible)]">{q.quotation_ref}</td>
               <td className="px-4 py-3 text-neutral-700 font-medium">{q.customer_name || '-'}</td>
               <td className="px-4 py-3 text-neutral-600">{q.vehicle_regno || '-'}</td>
               <td className="px-4 py-3 text-neutral-600 font-mono text-xs">{q.wo_num || '-'}</td>
@@ -109,7 +109,7 @@ function QuotationCardList({ quotations, ...actions }: RowActions & { quotations
           <div key={q.id} className="card p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="font-bold text-primary text-sm">{q.quotation_ref}</p>
+                <p className="font-bold text-[var(--color-primary-accessible)] text-sm">{q.quotation_ref}</p>
                 <p className="text-xs font-medium text-neutral-600 mt-0.5">{q.customer_name || 'No customer'}</p>
               </div>
               <StatusBadge status={q.status.toUpperCase()} />

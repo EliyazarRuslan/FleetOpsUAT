@@ -57,7 +57,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
   return (
     <>
       <header
-        className="relative flex h-16 items-center justify-between border-b border-neutral-100 bg-white px-4 sm:px-6"
+        className="dashboard-shell relative flex h-16 shrink-0 items-center justify-between border-b px-4 sm:px-6"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
         <span className="absolute bottom-0 left-0 h-[2px] w-full bg-linear-to-r from-[var(--color-primary)] via-[var(--color-primary)]/30 to-transparent" aria-hidden />
@@ -66,7 +66,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
           <button
             type="button"
             onClick={() => setNavOpen(true)}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100 lg:hidden"
+            className="shell-control inline-flex min-h-[44px] min-w-[44px] items-center justify-center lg:hidden"
             aria-label="Open navigation"
           >
             <svg className="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -78,7 +78,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
             <button
               type="button"
               onClick={onToggleSidebar}
-              className="hidden lg:inline-flex size-9 items-center justify-center rounded-lg text-charcoal hover:bg-neutral-100 transition-colors"
+              className="shell-control hidden lg:inline-flex size-9 items-center justify-center transition-colors"
               aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
@@ -87,7 +87,7 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
               </svg>
             </button>
           )}
-          <h2 className="font-display text-base font-semibold tracking-tight text-charcoal">{title}</h2>
+          <h2 className="text-base font-semibold tracking-tight">{title}</h2>
         </div>
 
         <div className="relative">
@@ -97,14 +97,14 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
             aria-label="Account menu"
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            className="flex min-h-[40px] items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-neutral-50"
+            className="shell-control flex min-h-[44px] items-center gap-3 px-3 py-2 transition-colors"
           >
             <div className="flex size-8 items-center justify-center rounded-full bg-charcoal text-xs font-bold text-white ring-1 ring-[var(--color-primary)]/40">
               {initials}
             </div>
             <div className="hidden sm:block text-left">
-              <p className="text-sm font-semibold text-charcoal">{user.full_name}</p>
-              <p className="text-xs text-neutral-400">{roleLabel}</p>
+              <p className="text-sm font-semibold text-[var(--color-surface-raised)]">{user.full_name}</p>
+              <p className="shell-muted text-xs">{roleLabel}</p>
             </div>
           </button>
 
@@ -116,10 +116,10 @@ export default function Header({ user, sidebarCollapsed, onToggleSidebar }: Head
                 tabIndex={-1}
                 aria-label="Account"
                 onKeyDown={(e) => { if (e.key === 'Escape') closeMenu(); }}
-                className="absolute right-0 top-full z-50 mt-1 w-48 rounded-xl border border-neutral-100 bg-white py-1 shadow-lg"
+                className="account-menu absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-warm-border py-1"
               >
                 <div className="border-b border-neutral-50 px-4 py-2">
-                  <p className="text-xs text-neutral-400 truncate">{user.email}</p>
+                  <p className="text-xs text-neutral-600 truncate">{user.email}</p>
                 </div>
                 <a
                   href="/user-guide.html"

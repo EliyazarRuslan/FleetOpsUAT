@@ -90,9 +90,9 @@ export default function WorkshopJobCards({ groups, actions }: { groups: DisplayG
       {groups.map((g) => (
         <Fragment key={g.key}>
           {g.label !== null && (
-            <div className="bg-charcoal px-4 py-2 flex items-center gap-2">
+            <div className="control-room-band bg-charcoal px-4 py-2 flex items-center gap-2">
               <span className="text-xs font-bold text-white">{g.label}</span>
-              <span className="text-xs text-white/50">{g.items.length}</span>
+              <span className="text-xs text-[var(--color-neutral-300)]">{g.items.length}</span>
             </div>
           )}
           {g.items.map((j) => (

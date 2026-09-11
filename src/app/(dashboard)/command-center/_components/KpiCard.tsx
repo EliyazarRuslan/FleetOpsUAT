@@ -36,7 +36,7 @@ export default function KpiCard({ label, value, accent = false, danger = false, 
       <span className={`absolute left-0 top-0 h-full w-[3px] ${bar}`} />
       <dl className="contents">
         <dd
-          className={`font-display ${valCls} font-extrabold leading-tight tabular-nums ${valColor}`}
+          className={`operational-type font-display ${valCls} font-extrabold leading-tight tabular-nums ${valColor}`}
         >
           {value}
         </dd>

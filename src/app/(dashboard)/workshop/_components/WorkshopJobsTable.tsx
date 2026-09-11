@@ -41,7 +41,7 @@ function JobRow({ job: j, actions }: { job: WorkshopJob; actions: JobRowActions 
   const days = durationDays(j);
   const ts = transitionsFor(j);
   return (
-    <tr className="hover:bg-amber-50/30 transition-colors">
+    <tr className="hover:bg-[var(--color-muted-bg)] transition-colors">
       <td className="px-4 py-3">
         <button
           type="button"
@@ -79,7 +79,7 @@ function JobRow({ job: j, actions }: { job: WorkshopJob; actions: JobRowActions 
   );
 }
 
-/** Desktop table — gold list-page header band.
+/** Desktop table — neutral column headers and charcoal group bands.
  *  rt-scroll paints edge shadows when the table overflows;
  *  rt-sticky-last-auto pins the Actions column in the 900-1280px
  *  band so the status Select never scrolls out of reach. */
@@ -92,11 +92,11 @@ export default function WorkshopJobsTable({ groups, actions }: { groups: Display
           {groups.map((g) => (
             <Fragment key={g.key}>
               {g.label !== null && (
-                <tr className="bg-charcoal">
+                <tr className="control-room-band bg-charcoal">
                   <td colSpan={9} className="px-4 py-2">
                     <span className="flex items-center gap-2">
                       <span className="text-xs font-bold text-white">{g.label}</span>
-                      <span className="text-xs text-white/50">{g.items.length}</span>
+                      <span className="text-xs text-[var(--color-neutral-300)]">{g.items.length}</span>
                     </span>
                   </td>
                 </tr>

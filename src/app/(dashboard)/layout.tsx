@@ -140,7 +140,7 @@ export default function DashboardLayout({
       <OverlayProvider>
         <SocketListener />
         <div
-          className="flex h-[100dvh] overflow-hidden"
+          className="dashboard-theme flex h-[100dvh] overflow-hidden"
           style={{
             paddingLeft: 'env(safe-area-inset-left)',
             paddingRight: 'env(safe-area-inset-right)',

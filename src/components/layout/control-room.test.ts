@@ -1,0 +1,44 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const source = (path: string) => readFileSync(`${process.cwd()}/${path}`, 'utf8');
+const css = source('src/app/globals.css');
+const theme = () => css.match(/\.dashboard-theme\s*\{([^}]+)\}/)?.[1] ?? '';
+
+describe('Control Room presentation contract', () => {
+  it('isolates the dashboard theme from public, login and field layouts', () => {
+    expect(source('src/app/(dashboard)/layout.tsx')).toContain('dashboard-theme');
+    for (const path of ['src/app/(auth)/layout.tsx', 'src/app/m/layout.tsx', 'src/app/r/[token]/layout.tsx']) {
+      expect(source(path)).not.toContain('dashboard-theme');
+    }
+  });
+  it('uses charcoal bands with readable foregrounds within the dashboard only', () => {
+    expect(theme()).toContain('--color-band-bg: var(--color-charcoal)');
+    expect(theme()).toContain('--color-band-fg: var(--color-surface-raised)');
+    expect(theme()).toContain('--color-band-fg-muted: var(--color-neutral-300)');
+  });
+  it('keeps table headers neutral, including sticky column token consumers', () => {
+    expect(theme()).toContain('--gbcr-table-header-bg: var(--color-muted-bg)');
+    expect(theme()).toContain('--gbcr-table-header-text: var(--color-neutral-600)');
+    expect(theme()).toContain('--gbcr-table-header-border: var(--color-warm-border)');
+  });
+  it('explicitly themes the shell and the portaled mobile drawer', () => {
+    expect(source('src/components/layout/Sidebar.tsx')).toContain('dashboard-shell');
+    expect(source('src/components/layout/Header.tsx')).toContain('dashboard-shell');
+    expect(source('src/components/layout/MobileNav.tsx')).toContain('dashboard-theme dashboard-shell');
+    expect(css).toContain('.dashboard-shell :focus-visible');
+  });
+  it('keeps operational table grouping and timeline headings on opt-in bands', () => {
+    expect(source('src/app/(dashboard)/workshop/_components/WorkshopJobsTable.tsx')).toContain('control-room-band');
+    expect(source('src/app/(dashboard)/vehicle-history/_components/HistoryTimeline.tsx')).toContain('control-room-band');
+  });
+  it('uses contrast-safe gold quotation references on both light layouts', () => {
+    const quotations = source('src/app/(dashboard)/quotations/_components/QuotationsListSection.tsx');
+    expect(quotations.match(/text-\[var\(--color-primary-accessible\)\]/g) ?? []).toHaveLength(2);
+  });
+  it('pairs band foregrounds with dark backgrounds without leaking onto light cards', () => {
+    expect(source('src/app/(dashboard)/breakdown-roster/_components/RosterGrid.tsx')).toContain('text-base font-semibold text-[var(--color-band-fg)]');
+    expect(source('src/app/(dashboard)/reports/_components/ReportGroup.tsx')).not.toContain('label-eyebrow');
+    expect(source('src/components/command-center/BacklogRail.tsx').match(/bg-neutral-200 text-charcoal/g) ?? []).toHaveLength(3);
+  });
+});
