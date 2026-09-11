@@ -54,7 +54,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
   }
 
   return (
-    <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1">
+    <div className="flex flex-wrap items-center gap-2">
       <span className="label-th shrink-0">Range</span>
 
       {RANGE_PRESETS.map((preset) => {
@@ -102,7 +102,7 @@ export default function RangeChips({ value, onChange }: RangeChipsProps) {
           <div
             role="group"
             aria-label="Custom date range"
-            className="absolute right-0 top-full z-30 mt-2 w-64 rounded-xl border border-[var(--color-warm-border)] bg-white p-4 shadow-lg"
+            className="relative z-30 mt-2 w-64 max-w-full rounded-lg border border-[var(--color-warm-border)] bg-white p-4 shadow-lg sm:absolute sm:right-0 sm:top-full"
           >
             <div className="space-y-3">
               <div>

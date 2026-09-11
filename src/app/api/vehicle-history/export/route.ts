@@ -32,10 +32,10 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const { vehicle, since, types } = parsed.data;
+    const { vehicle, since, before, types } = parsed.data;
     const plate = normalizePlate(vehicle);
     const { summary, events, truncated } = await getVehicleHistoryExport({
-      vehicle, since, types: typesOf(types),
+      vehicle, since, before, types: typesOf(types),
     });
 
     const buffer = buildWorkbook(buildVehicleHistorySheets(plate, summary, events, truncated));

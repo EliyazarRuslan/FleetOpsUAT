@@ -37,7 +37,7 @@ export default function PlateSearchInput({
   const query = useDebouncedValue(text.trim(), 220);
   const longEnough = query.length >= MIN_QUERY;
 
-  const { data: suggestions = [], isFetching } = useQuery({
+  const { data: suggestions = [], isFetching, isError } = useQuery({
     queryKey: ['vh-suggest', query],
     queryFn: () => fetchSuggestions(query),
     enabled: longEnough,
@@ -79,10 +79,12 @@ export default function PlateSearchInput({
 
   return (
     <div className="relative">
-      <label htmlFor={inputId} className="sr-only">
+      <label htmlFor={inputId} className="label-th mb-2 block">
         Vehicle number
       </label>
 
+      <div className="flex items-start gap-2">
+      <div className="relative min-w-0 flex-1">
       <svg
         aria-hidden
         className={cn(
@@ -119,11 +121,14 @@ export default function PlateSearchInput({
         aria-autocomplete="list"
         aria-activedescendant={activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
         className={cn(
-          'w-full rounded-2xl border border-[var(--color-warm-border)] bg-white font-semibold uppercase tracking-label text-charcoal placeholder:font-normal placeholder:tracking-normal placeholder:text-neutral-400',
+          'w-full rounded-lg border border-[var(--color-warm-border)] bg-white font-semibold tracking-label text-charcoal placeholder:font-normal placeholder:tracking-normal placeholder:text-neutral-400',
           'transition-shadow focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] focus:ring-offset-2',
-          hero ? 'h-14 pl-12 pr-4 text-lg' : 'h-10 pl-10 pr-3 text-sm',
+          hero ? 'h-11 pl-12 pr-4 text-sm' : 'h-11 pl-10 pr-3 text-sm',
         )}
       />
+      </div>
+      <button type="button" onClick={() => { const plate = text.trim().toUpperCase(); if (plate) choose(plate); }} disabled={!text.trim()} className="interactive h-11 shrink-0 rounded-lg bg-[var(--color-primary)] px-4 text-sm font-semibold text-charcoal disabled:opacity-50">Search</button>
+      </div>
 
       {listVisible && (
         <ul
@@ -157,7 +162,7 @@ export default function PlateSearchInput({
 
       {open && longEnough && !isFetching && suggestions.length === 0 && (
         <p className="absolute inset-x-0 top-full z-30 mt-2 rounded-xl border border-[var(--color-warm-border)] bg-white px-4 py-3 text-xs text-neutral-500">
-          No fleet vehicle matches “{query}”. Press Enter to search the history anyway.
+          {isError ? 'Suggestions are unavailable. You can still search an exact vehicle number.' : `No fleet vehicle matches “${query}”. Press Search to look up its history anyway.`}
         </p>
       )}
     </div>

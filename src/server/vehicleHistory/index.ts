@@ -43,6 +43,7 @@ async function fetchSlice(
   sources: readonly VehicleHistorySource[],
   ref: VehicleRef,
   slice: TimeRange,
+  failedSources: Set<VehicleEventType>,
 ): Promise<VehicleTimelineEvent[]> {
   const settled = await Promise.allSettled(sources.map((s) => s.fetch(ref, slice)));
   const events: VehicleTimelineEvent[] = [];
@@ -51,6 +52,7 @@ async function fetchSlice(
     if (result.status === 'fulfilled') {
       events.push(...result.value.filter((e) => withinRange(e, slice)));
     } else {
+      failedSources.add(sources[index].type);
       console.error(
         `[vehicle-history] source '${sources[index].type}' failed for ${ref.vehicleNumber}:`,
         result.reason,
@@ -78,6 +80,7 @@ export async function getVehicleHistory(query: VehicleHistoryQuery): Promise<Veh
   const slices = sliceSchedule(windowEnd, floor);
 
   const collected: VehicleTimelineEvent[] = [];
+  const failedSources = new Set<VehicleEventType>();
   let exhausted = true;
   let nextBefore: string | null = null;
 
@@ -87,7 +90,7 @@ export async function getVehicleHistory(query: VehicleHistoryQuery): Promise<Veh
     // full — prefetching every older slice would read years of history for a
     // one-page response.
     // react-doctor-disable-next-line react-doctor/async-await-in-loop -- serial cursor pagination with early exit; per-slice source fan-out is already parallel
-    collected.push(...await fetchSlice(sources, ref, slice));
+    collected.push(...await fetchSlice(sources, ref, slice, failedSources));
 
     if (slice.from.getTime() <= floor.getTime()) {
       exhausted = true;
@@ -103,6 +106,7 @@ export async function getVehicleHistory(query: VehicleHistoryQuery): Promise<Veh
   return {
     events: sortAndDedupe(collected),
     nextBefore: exhausted ? null : nextBefore,
+    ...(failedSources.size ? { failedSources: [...failedSources] } : {}),
   };
 }
 
@@ -125,23 +129,24 @@ export interface VehicleHistoryExport {
  * {@link EXPORT_EVENT_CAP}.
  */
 export async function getVehicleHistoryExport(
-  query: Omit<VehicleHistoryQuery, 'before'>,
+  query: VehicleHistoryQuery,
 ): Promise<VehicleHistoryExport> {
   const { ref, summary } = await resolveVehicle(query.vehicle);
   const sources = sourcesFor(query.types ?? [...VEHICLE_EVENT_TYPES]);
 
-  const windowEnd = query.now ?? new Date();
+  const windowEnd = query.before ? new Date(query.before) : (query.now ?? new Date());
   const floor = query.since ? new Date(query.since) : EPOCH;
 
   const slices = sliceSchedule(windowEnd, floor);
   const collected: VehicleTimelineEvent[] = [];
+  const failedSources = new Set<VehicleEventType>();
   let truncated = false;
 
   for (const [index, slice] of slices.entries()) {
     // Serial on purpose — same early-exit pagination as getVehicleHistory;
     // the export stops at EXPORT_EVENT_CAP without reading older slices.
     // react-doctor-disable-next-line react-doctor/async-await-in-loop -- serial cursor pagination with early exit; per-slice source fan-out is already parallel
-    collected.push(...await fetchSlice(sources, ref, slice));
+    collected.push(...await fetchSlice(sources, ref, slice, failedSources));
     if (collected.length >= EXPORT_EVENT_CAP) {
       // Truncation is "we stopped fetching", not "we collected more than the
       // cap" — dedupe can drop the total back under it while whole slices of
@@ -152,6 +157,7 @@ export async function getVehicleHistoryExport(
   }
 
   const ordered = sortAndDedupe(collected);
+  if (failedSources.size) throw new Error('History is incomplete. Retry when all sources are available.');
   return {
     summary,
     events: ordered.slice(0, EXPORT_EVENT_CAP),
@@ -174,6 +180,7 @@ export async function getVehicleHistorySummary(vehicle: string): Promise<Vehicle
   const counts = emptyCounts();
   const earliestSeen: string[] = [];
   let totalEvents = 0;
+  const failedSources: VehicleEventType[] = [];
 
   for (const [index, result] of settled.entries()) {
     const type = sources[index].type;
@@ -182,6 +189,7 @@ export async function getVehicleHistorySummary(vehicle: string): Promise<Vehicle
       totalEvents += result.value.count;
       if (result.value.earliest) earliestSeen.push(result.value.earliest);
     } else {
+      failedSources.push(type);
       console.error(
         `[vehicle-history] stats for source '${type}' failed for ${ref.vehicleNumber}:`,
         result.reason,
@@ -195,6 +203,7 @@ export async function getVehicleHistorySummary(vehicle: string): Promise<Vehicle
     // ISO-8601 UTC strings sort lexicographically in timestamp order.
     firstEventAt: earliestSeen.length > 0 ? earliestSeen.sort()[0] : null,
     totalEvents,
+    ...(failedSources.length ? { failedSources } : {}),
   };
 }
 

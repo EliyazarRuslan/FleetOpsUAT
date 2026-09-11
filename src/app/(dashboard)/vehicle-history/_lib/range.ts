@@ -65,7 +65,7 @@ export function resolveRange(
   if (selection.preset === 'custom') {
     return {
       since: selection.from ? startOfDaySgt(selection.from) : null,
-      before: selection.to ? endOfDaySgt(selection.to) : null,
+      before: selection.to ? new Date(new Date(startOfDaySgt(selection.to)).getTime() + 86_400_000).toISOString() : null,
     };
   }
 

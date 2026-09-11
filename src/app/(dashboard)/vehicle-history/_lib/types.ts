@@ -41,6 +41,7 @@ export interface VehicleIdentity {
 }
 
 export interface VehicleHistorySummary {
+  failedSources?: VehicleEventType[];
   /** null when the plate isn't in either vehicle master. */
   vehicle: VehicleIdentity | null;
   counts: Record<VehicleEventType, number>;
@@ -49,6 +50,7 @@ export interface VehicleHistorySummary {
 }
 
 export interface VehicleHistoryPage {
+  failedSources?: VehicleEventType[];
   events: VehicleTimelineEvent[];
   /** Exclusive cursor for the next (older) chunk; null at the beginning of history. */
   nextBefore: string | null;

@@ -85,6 +85,7 @@ export interface VehicleSummary {
 }
 
 export interface VehicleHistorySummary {
+  failedSources?: VehicleEventType[];
   /** Null when the plate is unknown to both vehicle masters — events may
    *  still exist (a decommissioned plate keeps its history). */
   vehicle: VehicleSummary | null;
@@ -94,6 +95,7 @@ export interface VehicleHistorySummary {
 }
 
 export interface VehicleHistoryPage {
+  failedSources?: VehicleEventType[];
   events: VehicleTimelineEvent[];
   /** Exclusive ISO cursor for the next (older) page; null when the timeline is
    *  exhausted or the caller's `since` floor was reached. */

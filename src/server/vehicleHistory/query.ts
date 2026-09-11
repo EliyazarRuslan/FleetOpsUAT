@@ -29,6 +29,7 @@ export const summaryQuerySchema = z.object({ vehicle });
 export const exportQuerySchema = z.object({
   vehicle,
   since: isoDate.optional(),
+  before: isoDate.optional(),
   types: z.string().trim().max(200).optional(),
 });
 

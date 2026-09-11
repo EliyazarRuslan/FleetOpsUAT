@@ -93,6 +93,7 @@ describe('getVehicleHistory', () => {
     const page = await getVehicleHistory({ vehicle: 'SGX1234A', now: NOW });
 
     expect(page.events.map((e) => e.id)).toEqual(['job-1', 'acc-1']);
+    expect(page.failedSources).toEqual(['wash']);
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("source 'wash' failed"),
       expect.any(Error),
@@ -103,7 +104,7 @@ describe('getVehicleHistory', () => {
     m.sourcesFor.mockReturnValue([brokenSource('job'), brokenSource('wash')]);
 
     await expect(getVehicleHistory({ vehicle: 'SGX1234A', now: NOW }))
-      .resolves.toEqual({ events: [], nextBefore: null });
+      .resolves.toEqual({ events: [], nextBefore: null, failedSources: ['job', 'wash'] });
   });
 
   it('only queries the requested types', async () => {
@@ -210,6 +211,11 @@ describe('getVehicleHistory', () => {
 });
 
 describe('getVehicleHistoryExport', () => {
+  it('uses the same exclusive upper date as the timeline', async () => {
+    m.sourcesFor.mockReturnValue([stubSource('job', [ev('newer', 1), ev('boundary', 5), ev('older', 6)])]);
+    const result = await getVehicleHistoryExport({ vehicle: 'SGX1234A', before: ev('boundary', 5).at, now: NOW });
+    expect(result.events.map(e => e.id)).toEqual(['older']);
+  });
   it('walks the whole schedule rather than stopping at a full page', async () => {
     m.sourcesFor.mockReturnValue([stubSource('job', [ev('recent', 1), ev('ancient', 3000)])]);
 
@@ -259,12 +265,10 @@ describe('getVehicleHistoryExport', () => {
     expect(result.truncated).toBe(false);
   });
 
-  it('degrades past a broken source like the timeline does', async () => {
+  it('refuses to export a silently incomplete history', async () => {
     m.sourcesFor.mockReturnValue([stubSource('job', [ev('kept', 3)]), brokenSource('edit')]);
 
-    const result = await getVehicleHistoryExport({ vehicle: 'SGX1234A', now: NOW });
-
-    expect(result.events.map((e) => e.id)).toEqual(['kept']);
+    await expect(getVehicleHistoryExport({ vehicle: 'SGX1234A', now: NOW })).rejects.toThrow('incomplete');
   });
 });
 
@@ -292,6 +296,7 @@ describe('getVehicleHistorySummary', () => {
 
     expect(summary.totalEvents).toBe(1);
     expect(summary.counts.lta).toBe(0);
+    expect(summary.failedSources).toEqual(['lta']);
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("stats for source 'lta' failed"),
       expect.any(Error),

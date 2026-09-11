@@ -19,11 +19,11 @@ interface VehicleHeaderCardProps {
  */
 export default function VehicleHeaderCard({ vehicleNumber, summary, loading, actions }: VehicleHeaderCardProps) {
   const vehicle = summary?.vehicle ?? null;
-  const facts = [vehicle?.model, vehicle?.company, vehicle?.cceOwner && `CCE ${vehicle.cceOwner}`].filter(Boolean);
+  const facts = [['Model', vehicle?.model], ['Customer', vehicle?.company], ['CCE', vehicle?.cceOwner]];
 
   return (
     <section className="card overflow-hidden">
-      <div className="border-b-[3px] border-[var(--color-primary)] bg-[var(--color-band-bg)] px-5 py-4 text-[var(--color-band-fg)]">
+      <div className="px-5 py-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">
@@ -31,14 +31,16 @@ export default function VehicleHeaderCard({ vehicleNumber, summary, loading, act
             </p>
 
             <div className="mt-1.5 flex flex-wrap items-center gap-3">
-              <h1 className="text-tabular text-3xl font-semibold tracking-tight text-charcoal">{vehicleNumber}</h1>
+              <h2 className="text-tabular text-2xl font-semibold tracking-tight text-charcoal">{vehicleNumber}</h2>
               {vehicle?.status && <StatusBadge status={vehicle.status} />}
             </div>
 
             {loading ? (
               <Skeleton className="mt-2 h-3 w-56" />
-            ) : facts.length > 0 ? (
-              <p className="mt-2 text-sm text-neutral-600">{facts.join(' · ')}</p>
+            ) : vehicle ? (
+              <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-3">
+                {facts.map(([label, value]) => <div key={label} className="min-w-0"><dt className="label-th">{label}</dt><dd className="mt-1 break-words text-sm text-neutral-600">{value || 'Not recorded'}</dd></div>)}
+              </dl>
             ) : (
               <p className="mt-2 text-sm text-neutral-500">
                 Not in the fleet register — showing history recorded against this number.
@@ -50,13 +52,13 @@ export default function VehicleHeaderCard({ vehicleNumber, summary, loading, act
         </div>
       </div>
 
-      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 px-5 py-3 text-xs text-neutral-500">
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-t border-[var(--color-warm-border)] px-5 py-2 text-xs text-neutral-500">
         {loading ? (
           <Skeleton className="h-3 w-40" />
         ) : (
           <>
             <span>
-              <span className="text-tabular font-semibold text-charcoal">{summary?.totalEvents ?? 0}</span> events on record
+              <span className="text-tabular font-semibold text-charcoal">{summary?.totalEvents ?? 0}</span> events reported by summary{summary?.failedSources?.length ? ' · incomplete' : ''}
             </span>
             {summary?.firstEventAt && <span>since {formatDay(summary.firstEventAt)}</span>}
           </>

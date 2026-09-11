@@ -25,6 +25,7 @@ interface HistoryTimelineProps {
   actions?: React.ReactNode;
   /** Shown when the filters, rather than the vehicle, produced nothing. */
   filtered: boolean;
+  incomplete?: boolean;
 }
 
 export default function HistoryTimeline({
@@ -37,6 +38,7 @@ export default function HistoryTimeline({
   onLoadMore,
   actions,
   filtered,
+  incomplete = false,
 }: HistoryTimelineProps) {
   const [page, setPage] = useState(0);
 
@@ -72,13 +74,14 @@ export default function HistoryTimeline({
   }
 
   return (
-    <section className="card p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="card overflow-hidden p-5">
+      <div className="control-room-band -mx-5 -mt-5 flex flex-wrap items-center justify-between gap-3 px-5 py-4">
         <div>
-          <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)]">
+          <p className="text-2xs font-semibold uppercase tracking-[var(--tracking-eyebrow)] text-[var(--color-primary)]">
             Timeline
           </p>
-          <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-charcoal">Newest first</h2>
+          <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-charcoal">Activity history</h2>
+          <p className="band-caption mt-1 text-xs text-neutral-500">Newest first · All times SGT (UTC+8)</p>
         </div>
         {actions}
       </div>
@@ -87,9 +90,9 @@ export default function HistoryTimeline({
 
       {!loading && error && <TimelineError error={error} onRetry={onRetry} />}
 
-      {!loading && !error && events.length === 0 && <TimelineEmpty filtered={filtered} />}
+      {!loading && !error && events.length === 0 && (incomplete ? <EmptyState bare className="py-6" title="History is incomplete" description="Some sources could not be loaded. Retry before concluding that no records exist." /> : <TimelineEmpty filtered={filtered} />)}
 
-      {!loading && !error && events.length > 0 && (
+      {!loading && events.length > 0 && (
         <div className="mt-5 space-y-6">
           {groups.map((group) => (
             <div key={group.key}>
@@ -102,7 +105,7 @@ export default function HistoryTimeline({
             </div>
           ))}
 
-          <TimelinePager
+          {(loadedPages > 1 || hasMore) ? <TimelinePager
             start={start}
             visibleCount={visible.length}
             total={events.length}
@@ -113,13 +116,7 @@ export default function HistoryTimeline({
             canGoOlder={canGoOlder}
             onNewer={() => setPage(current - 1)}
             onOlder={goOlder}
-          />
-
-          {!canGoOlder && (
-            <p className="text-center text-2xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-400">
-              Beginning of history
-            </p>
-          )}
+          /> : <p className="border-t border-[var(--color-warm-border)] pt-3 text-xs text-neutral-500">{events.length} event{events.length === 1 ? '' : 's'} · Newest first</p>}
         </div>
       )}
     </section>
@@ -150,11 +147,12 @@ function TimelineEmpty({ filtered }: { filtered: boolean }) {
   return (
     <EmptyState
       bare
+      className="py-6"
       title={filtered ? 'Nothing matches these filters' : 'Nothing recorded yet'}
       description={
         filtered
-          ? 'Widen the range or switch a type chip back on.'
-          : 'No job, breakdown, workshop, rental or inspection activity has been logged against this vehicle.'
+          ? 'Widen the date range or select All activity.'
+          : 'No history was returned by the connected sources for this vehicle.'
       }
     />
   );

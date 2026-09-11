@@ -60,9 +60,11 @@ export async function downloadHistoryWorkbook(
   vehicle: string,
   since: string | null,
   types: TypeFilterState,
+  before: string | null = null,
 ): Promise<void> {
   const query = new URLSearchParams({ vehicle });
   if (since) query.set('since', since);
+  if (before) query.set('before', before);
   const csv = serializeTypes(types);
   if (csv) query.set('types', csv);
 

@@ -39,7 +39,7 @@ export default function TimelineRow({ event }: { event: VehicleTimelineEvent }) 
               aria-controls={detailId}
               className="interactive min-w-0 flex-1 rounded-md text-left"
             >
-              <RowSummary event={event} expandable />
+              <RowSummary event={event} expandable expanded={expanded} />
             </button>
           ) : (
             <div className="min-w-0 flex-1">
@@ -50,10 +50,11 @@ export default function TimelineRow({ event }: { event: VehicleTimelineEvent }) 
           {event.link && (
             <Link
               href={event.link}
-              aria-label={`Open ${event.title}`}
+              aria-label={`Open source: ${event.title}`}
               title={`Open ${event.title}`}
-              className="interactive mt-0.5 shrink-0 rounded-md p-1 text-neutral-400 hover:text-[var(--color-primary-accessible)]"
+              className="interactive inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-2 text-xs font-semibold text-neutral-500 hover:text-[var(--color-primary-accessible)]"
             >
+              Open source
               <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75} aria-hidden>
                 <path
                   strokeLinecap="round"
@@ -113,20 +114,20 @@ export default function TimelineRow({ event }: { event: VehicleTimelineEvent }) 
   );
 }
 
-function RowSummary({ event, expandable }: { event: VehicleTimelineEvent; expandable: boolean }) {
+function RowSummary({ event, expandable, expanded = false }: { event: VehicleTimelineEvent; expandable: boolean; expanded?: boolean }) {
   return (
     <>
-      <div className="flex items-baseline gap-2">
-        <p className="min-w-0 flex-1 text-sm font-semibold leading-snug text-charcoal">{event.title}</p>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <p className="min-w-0 text-base font-semibold leading-snug text-charcoal">{event.title}</p>
         {expandable && (
           <span className="shrink-0 text-2xs font-semibold uppercase tracking-[var(--tracking-label)] text-neutral-400">
-            Details
+            {expanded ? 'Hide details' : 'Show details'}
           </span>
         )}
       </div>
 
       <p className="text-tabular mt-0.5 text-xs text-neutral-500">
-        {[TYPE_LABEL[event.type], event.actor, formatEventTime(event.at)].filter(Boolean).join(' · ')}
+        <time dateTime={event.at}>{formatEventTime(event.at)} SGT</time> · {[TYPE_LABEL[event.type], event.actor].filter(Boolean).join(' · ')}
       </p>
 
       {event.detail && <p className="mt-1 text-sm leading-relaxed text-neutral-600">{event.detail}</p>}
