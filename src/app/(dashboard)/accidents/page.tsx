@@ -150,7 +150,7 @@ function AccidentsInner() {
   );
 
   // Inline edits are staged and flushed via SaveBar.
-  const { stage, isDirty, count, saving, save, discard } = useStagedEdits({
+  const { stage, isDirty, count, saving, error, save, discard } = useStagedEdits({
     queryKey: ['accidents'],
     patchRow: async (id, fields) => {
       const res = await fetch('/api/accidents', {
@@ -271,7 +271,7 @@ function AccidentsInner() {
         canDo={canDo}
       />
 
-      <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
+      <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
     </div>
   );
 }

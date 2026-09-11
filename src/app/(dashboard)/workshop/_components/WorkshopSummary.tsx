@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import StatusBadge from '@/components/ui/StatusBadge';
 
 /* ----------------------------------------------------------------------------
@@ -53,6 +54,7 @@ const formatReadyDate = (iso: string) =>
 const isOverdue = (iso: string) => new Date(iso).getTime() < Date.now();
 
 export default function WorkshopSummary() {
+  const [showAll, setShowAll] = useState(false);
   const { data, isLoading, isError } = useQuery<{ success: boolean; data: SummaryData }>({
     queryKey: ['workshop-summary'],
     queryFn: async () => {
@@ -84,6 +86,8 @@ export default function WorkshopSummary() {
 
   const { byStatus, byWorkshop, readySoon } = data.data;
   const statuses = sortByWorkflow(byStatus);
+  const workshops = [...byWorkshop].sort((a, b) => b.active - a.active || a.workshopName.localeCompare(b.workshopName));
+  const visibleWorkshops = showAll ? workshops : workshops.slice(0, 5);
 
   return (
     <div className="space-y-3">
@@ -91,9 +95,9 @@ export default function WorkshopSummary() {
       {statuses.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {statuses.map((s) => (
-            <div key={s.status} className="card p-4">
+            <div key={s.status} className="card flex items-center justify-between gap-2 p-3">
               <StatusBadge status={s.status} size="sm" />
-              <p className="mt-2 text-2xl font-semibold text-charcoal tabular-nums">{s.count}</p>
+              <p className="text-xl font-semibold text-charcoal tabular-nums">{s.count}</p>
             </div>
           ))}
         </div>
@@ -105,7 +109,7 @@ export default function WorkshopSummary() {
           {readySoon.length > 0 && (
             <div className="card p-4">
               <h3 className="text-xs font-semibold uppercase tracking-label text-neutral-400">
-                Ready soon
+                Overdue &amp; due soon
               </h3>
               <ul className="mt-2 divide-y divide-neutral-100">
                 {readySoon.map((j) => (
@@ -131,24 +135,29 @@ export default function WorkshopSummary() {
           {/* Per-workshop load — active count + avg days in */}
           {byWorkshop.length > 0 && (
             <div className="card p-4">
-              <h3 className="text-xs font-semibold uppercase tracking-label text-neutral-400">
-                By workshop
-              </h3>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {byWorkshop.map((w) => (
-                  <span
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-label text-neutral-500">Busiest workshop groups</h3>
+                {workshops.length > 5 && (
+                  <button type="button" aria-expanded={showAll} aria-controls="workshop-load-list" onClick={() => setShowAll(!showAll)} className="interactive min-h-9 rounded-md px-2 text-xs font-semibold text-charcoal underline underline-offset-4">
+                    {showAll ? 'Show busiest five' : `View all ${workshops.length} workshop groups`}
+                  </button>
+                )}
+              </div>
+              <ul id="workshop-load-list" className={`mt-2 divide-y divide-[var(--color-warm-border)] ${showAll ? 'max-h-72 overflow-y-auto' : ''}`}>
+                {visibleWorkshops.map((w) => (
+                  <li
                     key={w.workshopName}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs text-neutral-600"
+                    className="flex items-center gap-2 py-2 text-xs text-neutral-600"
                   >
-                    <span className="font-semibold text-charcoal">{w.workshopName}</span>
-                    <span className="tabular-nums">{w.active} active</span>
+                    <span className="min-w-0 flex-1 truncate font-semibold text-charcoal" title={w.workshopName}>{w.workshopName}</span>
+                    <span className="shrink-0 tabular-nums">{w.active} active</span>
                     <span aria-hidden>·</span>
-                    <span className={`tabular-nums ${w.avgDays >= 7 ? 'text-red-600 font-medium' : w.avgDays >= 3 ? 'text-amber-600' : ''}`}>
+                    <span className={`shrink-0 tabular-nums ${w.avgDays >= 7 ? 'text-[var(--color-danger)] font-medium' : w.avgDays >= 3 ? 'text-[var(--color-warning)]' : ''}`}>
                       {w.avgDays}d avg
                     </span>
-                  </span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           )}
         </div>

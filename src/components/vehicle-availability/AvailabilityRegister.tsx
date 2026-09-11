@@ -150,7 +150,7 @@ export default function AvailabilityRegister({ tab, view = 'table', q: externalQ
   const statsLoading = isLoading && !data;
 
   // Inline edits (status / category / remarks) are staged and flushed via SaveBar.
-  const { stage, isDirty, count, saving, save, discard } = useStagedEdits({
+  const { stage, isDirty, count, saving, error, save, discard } = useStagedEdits({
     queryKey: ['vehicle-availability'],
     patchRow: async (id, fields) => {
       const res = await fetch('/api/vehicle-availability', {
@@ -253,7 +253,7 @@ export default function AvailabilityRegister({ tab, view = 'table', q: externalQ
         canEdit={canEdit}
       />
 
-      <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
+      <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
     </div>
   );
 }

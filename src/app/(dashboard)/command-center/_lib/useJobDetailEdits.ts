@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { useStagedEdits } from '@/hooks/useStagedEdits';
+import { useStagedEdits, type StagedEditsApi } from '@/hooks/useStagedEdits';
 import type { JobDetailResponse } from './types';
 
 /**
@@ -13,10 +13,10 @@ import type { JobDetailResponse } from './types';
  * — a status change, a reschedule or a CCR assignment shows up there too. Pass
  * a module-scope array so the buffer isn't rebuilt on every render.
  */
-export function useJobDetailEdits(listKeys: QueryKey[]): (id: string, key: string, value: string) => void {
+export function useJobDetailEdits(listKeys: QueryKey[]): StagedEditsApi {
   const queryClient = useQueryClient();
 
-  const { stage } = useStagedEdits({
+  return useStagedEdits({
     queryKey: ['detailing-job'],
     silentSuccess: true,
     patchRow: async (id, fields) => {
@@ -44,6 +44,4 @@ export function useJobDetailEdits(listKeys: QueryKey[]): (id: string, key: strin
       };
     },
   });
-
-  return stage;
 }

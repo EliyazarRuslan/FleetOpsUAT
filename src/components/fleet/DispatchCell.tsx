@@ -1,5 +1,7 @@
 'use client';
 
+import StatusMenu from '@/components/ui/StatusMenu';
+
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/components/ui/Toast';
@@ -216,32 +218,16 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
       >
         {mode === 'fleet' && (
           <>
-            <button
-              type="button"
-              onClick={(e) => {
-                stopBubble(e);
-                if (!pending) setActive('recovery');
-              }}
+            <StatusMenu
+              value=""
+              ariaLabel={`Dispatch ${vehicleNumber}`}
               disabled={pending}
-              className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--color-gb-alert)]/40 bg-[var(--color-gb-alert-soft)] px-2 py-1 text-xs font-semibold text-[var(--color-gb-alert)] hover:bg-[var(--color-gb-alert)]/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-gb-alert)]/40"
-              title="Pick Accident or Breakdown, then dispatch → Recoveries + Command Center"
-            >
-              <span className="size-1.5 rounded-full bg-[var(--color-gb-alert)]" aria-hidden />
-              Recovery
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                stopBubble(e);
-                if (!pending) setActive('detailing');
+              trigger={<span className="inline-flex min-h-9 items-center rounded-md border border-[var(--color-warm-border)] bg-[var(--color-primary-50)] px-2.5 text-xs font-semibold text-charcoal">Dispatch</span>}
+              options={[{ value: 'recovery', label: 'Recovery' }, { value: 'detailing', label: 'Non-Recovery' }]}
+              onSelect={(value) => {
+                if (!pending && (value === 'recovery' || value === 'detailing')) setActive(value);
               }}
-              disabled={pending}
-              className="interactive inline-flex items-center gap-1 rounded-md border border-[var(--color-primary)]/40 bg-[var(--color-primary-50)] px-2 py-1 text-xs font-semibold text-[var(--color-primary-dark)] hover:bg-[var(--color-primary)]/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/40"
-              title="Dispatch to Command Center detailing slot"
-            >
-              <span className="size-1.5 rounded-full bg-[var(--color-primary)]" aria-hidden />
-              Non-Recovery
-            </button>
+            />
             <button
               type="button"
               onClick={(e) => {
@@ -249,10 +235,9 @@ export default function DispatchCell({ vehicleNumber, vehicleModel, customerName
                 if (!pending) setActive('return');
               }}
               disabled={pending || !canReturn}
-              className="interactive inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              className="interactive inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-medium text-neutral-600 hover:bg-[var(--color-muted-bg)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal"
               title={canReturn ? 'Mark vehicle returned → customer set to IDLE' : 'Not permitted for your role'}
             >
-              <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
               Vehicle Return
             </button>
           </>

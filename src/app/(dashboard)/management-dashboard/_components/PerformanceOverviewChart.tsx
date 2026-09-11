@@ -65,6 +65,10 @@ export default function PerformanceOverviewChart({ buckets }: { buckets: JobsBuc
 
   return (
     <figure role="img" aria-label={overviewAria(buckets)} className="text-neutral-500">
+      <figcaption className="mb-2 flex flex-wrap justify-between gap-2 text-xs">
+        <span>Bars · Jobs created (left axis)</span>
+        <span>Lines · Outcome rates (right axis, %)</span>
+      </figcaption>
       <ResponsiveContainer width="100%" height={320}>
         <ComposedChart data={overviewRows(buckets)} margin={{ top: 28, right: 4, left: 0, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--color-neutral-200)" />

@@ -368,7 +368,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
     },
   });
 
-  const { stage: handleSave, save, discard, isDirty, count, saving } = useStagedEdits({
+  const { stage: handleSave, save, discard, isDirty, count, saving, error } = useStagedEdits({
     queryKey: stagedQueryKey,
     patchRow: async (id, fields) => {
       const res = await fetch(apiUrl, {
@@ -439,7 +439,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
   if (isLoading)
     return (
       <>
-        <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
+        <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
         <div className="flex items-center justify-center py-16">
           <Spinner size="sm" />
         </div>
@@ -448,7 +448,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
   if (isError)
     return (
       <>
-        <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
+        <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
         <div className="p-4">
           <EmptyState tone="error" title="Failed to load" />
         </div>
@@ -457,7 +457,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
   if (allItems.length === 0)
     return (
       <>
-        <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
+        <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
         <div className="p-4">
           <EmptyState title={emptyTitle ?? 'No data'} description={emptyDescription} />
         </div>
@@ -466,7 +466,7 @@ export default function GenericFleetTab({ apiUrl, queryKey, module, columns, emp
 
   return (
     <>
-      <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
+      <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
       {/* Search bar — shared toolbar anatomy (matches FleetListingTab) */}
       <div className="border-b border-neutral-100 px-4 py-2">
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">

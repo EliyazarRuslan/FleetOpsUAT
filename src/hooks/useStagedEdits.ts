@@ -50,6 +50,8 @@ export interface StagedEditsApi {
   /** Total number of pending field edits across all rows. */
   count: number;
   saving: boolean;
+  /** Persistent failure feedback, cleared by a successful retry or discard. */
+  error: string | null;
   /** Flush all buffered edits — one PATCH per row. */
   save: () => Promise<void>;
   /** Drop all buffered edits and refetch server state. */
@@ -73,6 +75,7 @@ export function useStagedEdits({
   const queryClient = useQueryClient();
   const [edits, setEdits] = useState<StagedEdits>({});
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Auto-save plumbing: the timer schedules the LATEST save closure (via ref)
   // so a flush never persists a stale edits snapshot.
@@ -98,6 +101,7 @@ export function useStagedEdits({
       autosaveTimer.current = null;
     }
     setEdits({});
+    setError(null);
     queryClient.invalidateQueries({ queryKey });
   }, [queryClient, queryKey]);
 
@@ -106,6 +110,7 @@ export function useStagedEdits({
     if (entries.length === 0) return;
 
     setSaving(true);
+    setError(null);
     const savedOk = new Map<string, Record<string, string>>();
     const failed: string[] = [];
     try {
@@ -114,7 +119,8 @@ export function useStagedEdits({
           try {
             await patchRow(id, fields);
             savedOk.set(id, fields);
-          } catch {
+          } catch (err) {
+            console.error('Failed to auto-save row', id, err);
             failed.push(id);
           }
         }),
@@ -152,7 +158,9 @@ export function useStagedEdits({
     } else {
       // Don't invalidate — that would refetch server state and wipe the
       // still-pending optimistic edits for the failed rows.
-      toast.error(`Failed to save ${failed.length} row${failed.length === 1 ? '' : 's'} — still pending`);
+      const message = `Could not save ${failed.length} row${failed.length === 1 ? '' : 's'}. Your changes are still pending.`;
+      setError(message);
+      toast.error(message);
     }
   }, [edits, patchRow, queryClient, queryKey, entityLabel, silentSuccess]);
 
@@ -187,5 +195,5 @@ export function useStagedEdits({
     return () => { dirtyInstances.delete(instanceId); };
   }, [isDirty, instanceId]);
 
-  return { stage, isDirty, count, saving, save, discard };
+  return { stage, isDirty, count, saving, error, save, discard };
 }

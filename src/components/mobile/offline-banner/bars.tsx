@@ -17,10 +17,9 @@ interface AmberBarProps {
   online: boolean;
   busy: boolean;
   onRetry: () => void;
-  onClear: () => void;
 }
 
-export function AmberBar({ label, pending, online, busy, onRetry, onClear }: AmberBarProps) {
+export function AmberBar({ label, pending, online, busy, onRetry }: AmberBarProps) {
   return (
     <div
       role="status"
@@ -50,14 +49,13 @@ export function AmberBar({ label, pending, online, busy, onRetry, onClear }: Amb
           >
             {busy ? '…' : 'Retry now'}
           </button>
-          <button
-            type="button"
-            onClick={onClear}
-            disabled={busy}
+          <Link
+            href="/m/sync"
+            aria-label="Review submissions"
             className={cn(BANNER_ACTION_CLS, 'underline')}
           >
-            Clear
-          </button>
+            Review
+          </Link>
         </span>
       )}
     </div>
@@ -66,11 +64,9 @@ export function AmberBar({ label, pending, online, busy, onRetry, onClear }: Amb
 
 interface AttentionBarProps {
   failed: number;
-  busy: boolean;
-  onClear: () => void;
 }
 
-export function AttentionBar({ failed, busy, onClear }: AttentionBarProps) {
+export function AttentionBar({ failed }: AttentionBarProps) {
   const label = `${failed} ${failed === 1 ? 'item needs' : 'items need'} attention`;
 
   return (
@@ -85,14 +81,13 @@ export function AttentionBar({ failed, busy, onClear }: AttentionBarProps) {
         {label}
       </Link>
       <span className="ml-1 flex items-center gap-1">
-        <button
-          type="button"
-          onClick={onClear}
-          disabled={busy}
+        <Link
+          href="/m/sync"
+          aria-label="Review submissions"
           className={cn(BANNER_ACTION_CLS, 'underline')}
         >
-          Clear
-        </button>
+          Review
+        </Link>
       </span>
     </div>
   );

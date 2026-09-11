@@ -79,9 +79,6 @@ export default function TrafficPage() {
         }
       />
 
-      {/* Live Singapore traffic — LTA DataMall (congestion, incidents, cameras) */}
-      <TrafficLiveMap />
-
       {/* Summary — render skeletons on first load so the page isn't spinner-dominant */}
       <TrafficSummary summary={traffic?.summary} isPending={isPending} />
 
@@ -97,6 +94,8 @@ export default function TrafficPage() {
         onRetry={() => refetch()}
         onStatusChange={(jobId, status) => updateJob.mutate({ jobId, payload: { status } })}
       />
+      {/* Operational queue first; the live map remains available below it. */}
+      <TrafficLiveMap />
     </div>
   );
 }

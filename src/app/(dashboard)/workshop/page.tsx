@@ -1,11 +1,13 @@
 'use client';
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
 import { useModulePermissions } from '@/hooks/useModulePermissions';
 import PageHeader from '@/components/ui/PageHeader';
 import ExportButton from '@/components/ui/ExportButton';
 import Button from '@/components/ui/Button';
+import TablePager from '@/components/ui/TablePager';
+import { useWorkshopQueue, WORKSHOP_PAGE_SIZE } from './_components/useWorkshopQueue';
 import QuotationPanel from './_components/QuotationPanel';
 import WorkshopSummary from './_components/WorkshopSummary';
 import WorkshopToolbar from './_components/WorkshopToolbar';
@@ -36,34 +38,27 @@ export default function WorkshopPage() {
   const [repairType, setRepairType] = useState('SERVICING');
   const [mileageIn, setMileageIn] = useState('');
   const [wsNotes, setWsNotes] = useState('');
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [search, setSearchValue] = useState('');
+  const [page, setPage] = useState(1);
+  const setSearch = (value: string) => { setSearchValue(value); setPage(1); };
+  const [statusFilter, setStatusFilterValue] = useState('');
+  const setStatusFilter = (value: string) => { setStatusFilterValue(value); setPage(1); };
   const [groupBy, setGroupBy] = useState<GroupBy>('');
   const [quoteJob, setQuoteJob] = useState<WorkshopJob | null>(null);
   const [historyVehicle, setHistoryVehicle] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
   const trimmedSearch = search.trim();
-  const { data, isLoading, isError, error, refetch } = useQuery<{ success: boolean; data: WorkshopJob[] }>({
-    queryKey: ['workshop', trimmedSearch, statusFilter],
-    queryFn: async () => {
-      const params = new URLSearchParams();
-      if (trimmedSearch) params.set('q', trimmedSearch);
-      if (statusFilter) params.set('status', statusFilter);
-      // When searching, include completed/cancelled jobs too so users can find any job
-      if (trimmedSearch) params.set('includeCompleted', '1');
-      const qs = params.toString();
-      const res = await fetch(`/api/workshop${qs ? '?' + qs : ''}`);
-      if (!res.ok) {
-        throw new Error(`Failed to load workshop jobs (${res.status})`);
-      }
-      return res.json();
-    },
-    retry: 1,
-    retryDelay: 1000,
-    staleTime: 60_000,
-    refetchOnWindowFocus: false,
-  });
+  const { query, update: updateMutation } = useWorkshopQueue(trimmedSearch, statusFilter, page);
+  const { data, isLoading, isError, error, refetch } = query;
+  const lastPage = Math.max(1, Math.ceil((data?.meta.total ?? 0) / WORKSHOP_PAGE_SIZE));
+  useEffect(() => {
+    if (!data || page <= lastPage) return;
+    void queryClient.invalidateQueries({ queryKey: ['workshop'] });
+    // Reconcile a server-side removal with the currently selected page.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPage(lastPage);
+  }, [data, page, lastPage, queryClient]);
 
   const createMutation = useMutation({
     mutationFn: async (payload: Record<string, unknown>) => {
@@ -75,21 +70,10 @@ export default function WorkshopPage() {
       queryClient.invalidateQueries({ queryKey: ['workshop'] });
       queryClient.invalidateQueries({ queryKey: ['fleet'] });
       queryClient.invalidateQueries({ queryKey: ['command-center'] });
+      queryClient.invalidateQueries({ queryKey: ['workshop-summary'] });
+      setPage(1);
       setShowCreate(false);
       setVehicleNumber(''); setWorkshopName(''); setRepairType('SERVICING'); setMileageIn(''); setWsNotes('');
-    },
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: async ({ id, payload }: { id: string; payload: Record<string, unknown> }) => {
-      const res = await fetch(`/api/workshop?id=${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      if (!res.ok) { const err = await res.json(); throw new Error(err.error); }
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['workshop'] });
-      queryClient.invalidateQueries({ queryKey: ['fleet'] });
-      queryClient.invalidateQueries({ queryKey: ['command-center'] });
     },
   });
 
@@ -124,7 +108,7 @@ export default function WorkshopPage() {
       <PageHeader
         eyebrow="Workshop"
         title="Workshop job tracker"
-        description={workshopDescription({ isError, isLoading, hasData, isFiltering, count: jobs.length })}
+        description={workshopDescription({ isError, isLoading, hasData, isFiltering, count: data?.meta.total ?? jobs.length })}
         actions={
           <>
             <ExportButton
@@ -143,7 +127,10 @@ export default function WorkshopPage() {
         }
       />
 
-      <WorkshopSummary />
+      <details className="card p-4">
+        <summary className="interactive cursor-pointer rounded-lg text-sm font-semibold">Workshop overview <span className="font-normal text-neutral-500">· All workshops, not affected by list filters</span></summary>
+        <div className="mt-4"><WorkshopSummary /></div>
+      </details>
 
       {/* Search + filter toolbar */}
       <WorkshopToolbar
@@ -168,6 +155,11 @@ export default function WorkshopPage() {
         />
       )}
 
+      {updateMutation.isPending && <p role="status" className="text-sm">Saving workshop change…</p>}
+      {updateMutation.isSuccess && <p role="status" className="text-sm text-[var(--color-success)]">Workshop change saved.</p>}
+      {updateMutation.isError && <div role="alert" className="card p-4 text-sm text-[var(--color-danger)]"><p>Change not saved: {errorMessage(updateMutation.error, 'Please retry')}. Your attempted change is retained.</p><div className="mt-2 flex gap-2"><Button onClick={() => { if (updateMutation.variables) updateMutation.mutate(updateMutation.variables); }}>Retry save</Button><Button variant="outline" onClick={() => updateMutation.reset()}>Discard attempted change</Button></div></div>}
+      <fieldset disabled={updateMutation.isPending || updateMutation.isError} className="min-w-0">
+      <legend className="sr-only">Workshop jobs</legend>
       <WorkshopJobsList
         phase={workshopListPhase({ isError, isLoading, hasData, count: jobs.length })}
         errorMessage={errorMessage(error, 'Something went wrong while loading workshop jobs.')}
@@ -184,6 +176,9 @@ export default function WorkshopPage() {
         onClearFilters={clearFilters}
         onCheckIn={() => setShowCreate(true)}
       />
+
+      </fieldset>
+      {!isLoading && !isError && <TablePager page={page} pageCount={Math.max(page, Math.ceil((data?.meta.total ?? 0) / WORKSHOP_PAGE_SIZE))} onPage={setPage} total={data?.meta.total} pageSize={WORKSHOP_PAGE_SIZE} label="jobs" />}
 
       {historyVehicle && (
         <Modal open onClose={() => setHistoryVehicle(null)} title={`Workshop history — ${historyVehicle}`}>

@@ -9,6 +9,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import Spinner from '@/components/ui/spinner';
 import CreateJobModal from '@/app/(dashboard)/command-center/_components/CreateJobModal';
 import { todaySg } from '@/lib/sgTime';
+import { compareRecoveryCases } from '@/lib/breakdownTone';
 import RecoveryCasesTable from './_components/RecoveryCasesTable';
 import type { BreakdownCase } from './_lib/types';
 
@@ -18,12 +19,14 @@ export default function RecoveriesPage() {
   const [showAddBreakdown, setShowAddBreakdown] = useState(false);
   const queryClient = useQueryClient();
 
-  const { data, isLoading } = useQuery<{ success: boolean; data: BreakdownCase[] }>({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery<{ success: boolean; data: BreakdownCase[] }>({
     queryKey: ['breakdowns'],
     queryFn: async () => {
       const res = await fetch('/api/breakdowns?includeResolved=true');
       if (!res.ok) throw new Error(`Failed to load breakdowns (HTTP ${res.status})`);
-      return res.json();
+      const result = await res.json();
+      if (!result.success || !Array.isArray(result.data)) throw new Error('Invalid recovery response');
+      return result;
     },
     refetchInterval: 15_000,
   });
@@ -42,7 +45,7 @@ export default function RecoveriesPage() {
   });
 
   const cases = data?.data ?? [];
-  const openCases = cases.filter((c) => c.status === 'OPEN');
+  const openCases = cases.filter((c) => c.status === 'OPEN').sort(compareRecoveryCases);
   const resolvedCases = cases.filter((c) => c.status === 'RESOLVED');
 
   const closeCase = (c: BreakdownCase) => {
@@ -55,7 +58,7 @@ export default function RecoveriesPage() {
       <PageHeader
         eyebrow="Recoveries"
         title="Recovery & Breakdown"
-        description={`${openCases.length} open cases • 15s auto-refresh`}
+        description={recoveryDescription(isLoading, isError, openCases.length)}
         actions={
           <button
             type="button"
@@ -69,10 +72,12 @@ export default function RecoveriesPage() {
         }
       />
 
+      <RecoveryFeedback loadFailed={isError} hasData={Boolean(data)} retrying={isFetching} onRetry={() => void refetch()} closeError={updateMutation.error} />
+
       {/* Open Cases */}
       {isLoading ? (
         <div className="flex items-center justify-center py-20"><Spinner /></div>
-      ) : openCases.length === 0 ? (
+      ) : openCases.length === 0 ? !isError && (
         <EmptyState
           tone="success"
           icon={
@@ -81,7 +86,7 @@ export default function RecoveriesPage() {
             </svg>
           }
           title="All clear"
-          description={<>No active recovery cases. {resolvedCases.length > 0 && `${resolvedCases.length} resolved today.`}</>}
+          description={<>No active recovery cases. {resolvedCases.length > 0 && `${resolvedCases.length} resolved cases in history.`}</>}
           action={
             <Button variant="outline" onClick={() => setShowAddBreakdown(true)}>
               Recovery/Breakdown
@@ -154,4 +159,31 @@ export default function RecoveriesPage() {
       )}
     </div>
   );
+}
+
+function recoveryDescription(loading: boolean, failed: boolean, count: number): string {
+  if (failed) return 'Recovery data unavailable or out of date';
+  if (loading) return 'Loading recovery cases…';
+  return `${count} open cases • Unclaimed first, then oldest • 15s auto-refresh`;
+}
+
+function RecoveryFeedback({ loadFailed, hasData, retrying, onRetry, closeError }: {
+  loadFailed: boolean; hasData: boolean; retrying: boolean; onRetry: () => void; closeError: Error | null;
+}) {
+  return <>
+    {loadFailed && (
+      <div role="alert" className="card flex flex-wrap items-center justify-between gap-3 border-[var(--color-danger)]/30 p-4">
+        <div>
+          <p className="text-sm font-semibold text-[var(--color-danger)]">Could not refresh recovery cases</p>
+          <p className="mt-1 text-xs text-neutral-600">{hasData ? 'Showing the last available data. Case status may have changed.' : 'Check your connection and try again. No case status has been confirmed.'}</p>
+        </div>
+        <Button variant="outline" loading={retrying} onClick={onRetry}>Retry</Button>
+      </div>
+    )}
+    {closeError && (
+      <div role="alert" className="card p-4 text-sm text-[var(--color-danger)]">
+        Could not close the case. {closeError.message || 'Please try again.'} Your case remains in the list until closing is confirmed.
+      </div>
+    )}
+  </>;
 }

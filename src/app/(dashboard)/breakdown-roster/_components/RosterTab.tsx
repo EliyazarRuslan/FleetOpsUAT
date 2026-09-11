@@ -64,7 +64,7 @@ export default function RosterTab({ month, onMonthChange, canEdit, canGenerate }
           onStage={staging.stageCell}
         />
       )}
-      <SaveBar count={staging.count} saving={staging.saving} />
+      <SaveBar count={staging.count} saving={staging.saving} error={staging.error} onSave={staging.save} />
       {seed && <GenerateMonthDialog month={month} seed={seed} crew={data?.crew ?? []} onClose={() => setSeed(null)} />}
     </div>
   );

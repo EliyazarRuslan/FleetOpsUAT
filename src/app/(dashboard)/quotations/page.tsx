@@ -15,6 +15,8 @@ import CreateQuotationForm from './_components/CreateQuotationForm';
 import QuotationsListSection from './_components/QuotationsListSection';
 import RejectQuotationDialog from './_components/RejectQuotationDialog';
 import QuotationStats from './_components/QuotationStats';
+import { quotationSummary } from './_components/quotationSummary';
+import TablePager from '@/components/ui/TablePager';
 import { notPermitted, quotationCountLabel, quotationsListPhase, type Quotation } from './_components/types';
 
 const STATUSES = ['draft', 'sent', 'approved', 'rejected', 'expired'];
@@ -49,6 +51,11 @@ export default function QuotationsPage() {
         return r.json();
       })
       .then(data => {
+        if (data.pagination && data.pagination.page > Math.max(1, data.pagination.pages)) {
+          setPagination({ ...data.pagination, page: Math.max(1, data.pagination.pages) });
+          setLoading(true);
+          return;
+        }
         setQuotations(data.quotations || []);
         if (data.pagination) setPagination(data.pagination);
         setLoadError(null);
@@ -127,12 +134,7 @@ export default function QuotationsPage() {
 
   const closeRejectDialog = () => { setRejectDialog(null); setRejectReason(''); };
 
-  const stats = {
-    total: pagination.total,
-    pending: quotations.filter(q => ['draft', 'sent'].includes(q.status)).length,
-    approved: quotations.filter(q => q.status === 'approved').length,
-    totalValue: quotations.reduce((sum, q) => sum + (q.total_amount || 0), 0),
-  };
+  const stats = quotationSummary(quotations);
 
   return (
     <div className="space-y-5 animate-fade-in page-container-fluid">
@@ -159,7 +161,7 @@ export default function QuotationsPage() {
         }
       />
 
-      <QuotationStats stats={stats} />
+      {!loading && !loadError && <section aria-label="Current page summary" className="space-y-2"><p className="text-xs text-neutral-500">Current page · {quotations.length} of {pagination.total} matching quotations · Pending includes legacy pending records</p><QuotationStats stats={stats} /></section>}
 
       {actionError && (
         <ErrorInlineAlert
@@ -175,8 +177,9 @@ export default function QuotationsPage() {
 
       <div className="flex overflow-x-auto gap-2 pb-1 scrollbar-none">
         <Select
+          aria-label="Filter quotation status"
           value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value)}
+          onChange={e => { setStatusFilter(e.target.value); setPagination(p => ({...p, page: 1})); }}
           options={[
             { label: 'All Statuses', value: '' },
             ...STATUSES.map(s => ({ label: s.charAt(0).toUpperCase() + s.slice(1), value: s })),
@@ -199,6 +202,7 @@ export default function QuotationsPage() {
       />
 
       {canCreate && <FAB label="New Quotation" onClick={() => setShowCreate(true)} />}
+      {!loading && !loadError && <TablePager page={pagination.page} pageCount={Math.max(pagination.page, pagination.pages)} onPage={page => setPagination(p => ({...p, page}))} total={pagination.total} pageSize={50} label="quotations" />}
 
       <RejectQuotationDialog
         isOpen={!!rejectDialog}

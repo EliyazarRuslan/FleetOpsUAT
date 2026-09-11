@@ -4,9 +4,8 @@ export type ModuleView = 'table' | 'board';
 
 /**
  * Table | Board segmented control for the Vehicle Availability & Replacement
- * module. Mirrors the Command Center planner toggle styling; hidden below sm
- * by the caller (the board is horizontal-scroll heavy — table is the sensible
- * small-screen default).
+ * module. Available on mobile too, so a saved board preference can be changed
+ * back to the mobile-friendly table without needing a desktop.
  */
 export default function ViewToggle({
   view,
@@ -21,7 +20,7 @@ export default function ViewToggle({
         type="button"
         aria-pressed={view === 'table'}
         onClick={() => onChange('table')}
-        className={`interactive inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${
+        className={`interactive inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold ${
           view === 'table' ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:text-charcoal'
         }`}
         title="Table view"
@@ -35,7 +34,7 @@ export default function ViewToggle({
         type="button"
         aria-pressed={view === 'board'}
         onClick={() => onChange('board')}
-        className={`interactive inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold ${
+        className={`interactive inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold ${
           view === 'board' ? 'bg-white text-charcoal shadow-sm' : 'text-neutral-500 hover:text-charcoal'
         }`}
         title="Board view"

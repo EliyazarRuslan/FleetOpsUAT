@@ -107,6 +107,7 @@ export default function SlotTablePanel({
   const getFresh = useFreshRegistry();
   const [assignTarget, setAssignTarget] = useState<{ vehicle: string; jobId: string } | null>(null);
   const [editJob, setEditJob] = useState<DetailingJob | null>(null);
+  const [allColumns, setAllColumns] = useState(false);
   // Per-panel column sort; null = the board's own slot_order.
   const [sort, setSort] = useState<SortState | null>(null);
   const onSort = (column: SortColumn) => setSort((current) => nextSort(current, column));
@@ -147,6 +148,15 @@ export default function SlotTablePanel({
           <h2 className="font-display text-sm font-semibold tracking-tight">{sm.label}</h2>
         </button>
         {headerAction}
+        <button
+          type="button"
+          aria-label={`Show ${allColumns ? 'essential' : 'all'} columns for ${sm.label}`}
+          aria-pressed={allColumns}
+          onClick={() => setAllColumns(!allColumns)}
+          className="interactive hidden min-h-9 shrink-0 rounded-md border border-current/30 px-3 text-xs font-medium md:inline-flex md:items-center"
+        >
+          {allColumns ? 'Essential columns' : 'All columns'}
+        </button>
         <SlotCapacityControl slotKey={sm.key} slotLabel={sm.label} count={jobs.length} max={sm.maxSlots} />
       </div>
 
@@ -406,7 +416,13 @@ export default function SlotTablePanel({
               </div>
 
               {/* ── Desktop table view (md+) ── */}
-              <table className="hidden md:table w-full text-xs">
+              <table
+                data-columns={allColumns ? 'all' : 'essential'}
+                className={`hidden md:table w-full text-xs [&>thead>tr>th]:table-cell [&>tbody>tr>td]:table-cell ${allColumns ? '' : '[&>thead>tr>:nth-child(3)]:hidden [&>tbody>tr>:nth-child(3)]:hidden [&>thead>tr>:nth-child(5)]:hidden [&>tbody>tr>:nth-child(5)]:hidden [&>thead>tr>:nth-child(7)]:hidden [&>tbody>tr>:nth-child(7)]:hidden [&>thead>tr>:nth-child(10)]:hidden [&>tbody>tr>:nth-child(10)]:hidden [&>thead>tr>:nth-child(11)]:hidden [&>tbody>tr>:nth-child(11)]:hidden'}`}
+              >
+                <caption className="px-3 py-2 text-left text-xs text-neutral-500">
+                  {allColumns ? 'All columns' : 'Essential columns'} · Select a vehicle row for full job details.
+                </caption>
                 <thead>
                   <tr className="bg-neutral-50/80">
                     <SortableTh column="jobPic" label="Job PIC" sort={sort} onSort={onSort} className="w-28" />
@@ -421,7 +437,7 @@ export default function SlotTablePanel({
                     <SortableTh column="remarks" label="Remarks" sort={sort} onSort={onSort} className="hidden xl:table-cell" />
                     <SortableTh column="vehReplRemarks" label="Veh Repl Remarks" sort={sort} onSort={onSort} className="hidden xl:table-cell" />
                     <SortableTh column="status" label="Status" sort={sort} onSort={onSort} className="w-24" />
-                    <th className="label-th w-8 p-3 text-right"><span className="sr-only">Actions</span></th>
+                    <th className="label-th relative w-8 p-3 text-right"><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">

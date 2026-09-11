@@ -11,6 +11,7 @@
 
 import { TAB_MODULES, type Cat, type DashTab, type Grain } from '@/lib/managementDashboard/types';
 import { isValidMonth } from '@/lib/monthUtils';
+import { todaySg } from '@/lib/sgTime';
 
 export interface DashTabDef {
   key: DashTab;
@@ -90,13 +91,19 @@ export function buildDashUrl(state: DashState): string {
 
 /** Read the whole state out of a query string in one place. */
 export function readDashState(get: (key: string) => string | null, fallbackMonth: string): DashState {
+  const tab = resolveTab(get('tab'));
+  const month = resolveMonth(get('month'), fallbackMonth);
+  const from = resolveIsoDate(get('from'));
+  const to = resolveIsoDate(get('to'));
+  const today = todaySg();
+  const monthToDate = tab !== 'incentives' && month === today.slice(0, 7) && !from && !to;
   return {
-    tab: resolveTab(get('tab')),
-    month: resolveMonth(get('month'), fallbackMonth),
+    tab,
+    month,
     grain: resolveGrain(get('grain')),
     cat: resolveCat(get('cat')),
-    from: resolveIsoDate(get('from')),
-    to: resolveIsoDate(get('to')),
+    from: monthToDate ? `${month}-01` : from,
+    to: monthToDate ? today : to,
     tv: get('tv') === '1',
   };
 }

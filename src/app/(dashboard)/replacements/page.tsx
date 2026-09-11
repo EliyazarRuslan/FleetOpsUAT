@@ -4,8 +4,6 @@ import { useState, useCallback, useMemo, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import PageHeader from '@/components/ui/PageHeader';
-import Select from '@/components/ui/Select';
-import Button from '@/components/ui/Button';
 import { toast } from '@/components/ui/Toast';
 import SaveBar from '@/components/ui/SaveBar';
 import { useDebounced } from '@/hooks/useDebounced';
@@ -20,7 +18,8 @@ import AvailabilityRegister from '@/components/vehicle-availability/Availability
 import StandbyVehicleTab from '@/components/vehicle-availability/StandbyVehicleTab';
 import UniversalVehicleSearch from '@/components/vehicle-availability/UniversalVehicleSearch';
 import type { LocateTab } from '@/lib/vehicleLocate';
-import { buildReplacementsUrl } from './_lib/replacementsUrl';
+import { resolvePoolStatus, type ReplacementUrlState } from './_lib/replacementsUrl';
+import { hasReadyToReturnDate } from './_lib/readyToReturn';
 import { useUniversalSearch } from './_lib/useUniversalSearch';
 import { useCollapsedGroups } from '@/hooks/useCollapsedGroups';
 import { usePoolCategories } from '@/hooks/usePoolCategories';
@@ -56,7 +55,10 @@ const CREATE_FIELDS: CreateFieldDef[] = [
 ];
 
 // react-doctor-disable-next-line react-doctor/no-giant-component -- replacement pool page; helper subcomponents (cards, EmptyState) already extracted, parent owns shared pool data + URL state
-function ReplacementPoolPageInner({ view, search }: { view: ModuleView; search: string }) {
+function ReplacementPoolPageInner({ view, search, statusFilter, readyOnly, onFilterChange }: {
+  view: ModuleView; search: string; statusFilter: string; readyOnly: boolean;
+  onFilterChange: (patch: Partial<ReplacementUrlState>) => void;
+}) {
   // Web API method bindings (URLSearchParams.get / router.replace) require `this`;
   // destructuring would throw "Illegal invocation" at runtime.
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- URLSearchParams.get needs `this` bound to the instance
@@ -64,7 +66,6 @@ function ReplacementPoolPageInner({ view, search }: { view: ModuleView; search: 
   // react-doctor-disable-next-line react-doctor/react-compiler-destructure-method -- router.replace needs `this` bound
   const router = useRouter();
   const assignVehicle = searchParams.get('assign');
-  const [statusFilter, setStatusFilter] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [custodyOpen, setCustodyOpen] = useState(false);
@@ -101,7 +102,7 @@ function ReplacementPoolPageInner({ view, search }: { view: ModuleView; search: 
   // Inline row edits — staged buffer; persists only on Save (one PATCH per row,
   // all changed fields together). `stage` is aliased to `handleSave` so every
   // existing `onSave={handleSave}` call site stays unchanged.
-  const { stage: handleSave, save, discard, isDirty, count, saving } = useStagedEdits({
+  const { stage: handleSave, save, discard, isDirty, count, saving, error } = useStagedEdits({
     queryKey: ['replacements'],
     patchRow: async (id, fields) => {
       const res = await fetch('/api/fleet/replacements', {
@@ -171,17 +172,17 @@ function ReplacementPoolPageInner({ view, search }: { view: ModuleView; search: 
     setPage(1);
   }, [setPage]);
   const handleStatusFilterChange = useCallback((value: string) => {
-    setStatusFilter(value);
+    onFilterChange({ status: value });
     setPage(1);
-  }, [setPage]);
+  }, [setPage, onFilterChange]);
 
   const rawVehicles = data?.data;
   const vehicles = useMemo(() => {
-    const list = rawVehicles ?? [];
+    const list = readyOnly ? (rawVehicles ?? []).filter(v => hasReadyToReturnDate(v.dateReadyToReturn)) : rawVehicles ?? [];
     if (!sort) return list;
     return list.slice().sort((a, b) => compareVehicles(a, b, sort));
     // react-doctor-disable-next-line react-doctor/exhaustive-deps -- deps exhaustive (eslint-verified); compareVehicles is module-scope, memo recomputes on rawVehicles/sort change
-  }, [rawVehicles, sort]);
+  }, [rawVehicles, sort, readyOnly]);
   const stats = data?.stats ?? { total: 0, available: 0, replacementOut: 0, workshop: 0, reserved: 0, shortTerm: 0 };
   const statsLoading = isLoading && !data;
 
@@ -275,7 +276,7 @@ function ReplacementPoolPageInner({ view, search }: { view: ModuleView; search: 
 
   return (
     <div className="space-y-4 animate-fade-in">
-      <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
+      <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
       <PoolDeleteCategoryDialog
         pending={pendingCategoryDelete}
         onClose={() => setPendingCategoryDelete(null)}
@@ -284,6 +285,8 @@ function ReplacementPoolPageInner({ view, search }: { view: ModuleView; search: 
       {/* Assign banner */}
       <PoolAssignBanner assignVehicle={assignVehicle} />
 
+      <PoolStatsCards stats={stats} statsLoading={statsLoading} statusFilter={statusFilter} onFilter={handleStatusFilterChange} />
+
       <PoolToolbar
         statsLoading={statsLoading}
         isError={isError}
@@ -291,6 +294,13 @@ function ReplacementPoolPageInner({ view, search }: { view: ModuleView; search: 
         canExport={canDo('export')}
         onOpenHistory={() => setHistoryOpen(true)}
         onOpenCustody={() => setCustodyOpen(true)}
+        statusFilter={statusFilter}
+        onStatusFilter={handleStatusFilterChange}
+        readyOnly={readyOnly}
+        onReadyFilter={(value) => { onFilterChange({ ready: value }); setPage(1); }}
+        onReset={() => { onFilterChange({ status: '', ready: false }); setPage(1); }}
+        canCreate={canCreate}
+        onCreate={() => setCreateOpen(true)}
       />
 
       <ReplacementHistoryModal isOpen={historyOpen} onClose={() => setHistoryOpen(false)} />
@@ -304,21 +314,6 @@ function ReplacementPoolPageInner({ view, search }: { view: ModuleView; search: 
           }}
         />
       )}
-
-      <PoolStatsCards stats={stats} statsLoading={statsLoading} statusFilter={statusFilter} onFilter={handleStatusFilterChange} />
-
-      {/* Filters — the search box lives on the combined page (universal across tabs) */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-3">
-        <Select
-          value={statusFilter}
-          onChange={(e) => handleStatusFilterChange(e.target.value)}
-          options={[
-            { label: 'All statuses', value: '' },
-            ...STATUS_OPTIONS.map((opt) => ({ label: opt, value: opt })),
-          ]}
-        />
-        {canCreate && <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>+ New Vehicle</Button>}
-      </div>
 
       <CreateVehicleModal
         title="New Vehicle"
@@ -385,16 +380,18 @@ function CombinedPageInner() {
   const rawTab = searchParams.get('tab') ?? 'pool';
   const tab: LocateTab = rawTab === 'pool' || rawTab === 'standby' || isTabKey(rawTab) ? rawTab : 'pool';
   const assignParam = searchParams.get('assign');
+  const status = resolvePoolStatus(searchParams.get('status'));
+  const ready = searchParams.get('ready') === '1';
 
   // Universal search — one value for every tab, mirrored to ?q= so a jump to
   // another tab (or a shared link) keeps the plate the user was looking for.
-  const { search, onChange: setSearch } = useUniversalSearch({
-    router, tab, assign: assignParam, initial: searchParams.get('q') ?? '',
+  const { search, onChange: setSearch, navigate } = useUniversalSearch({
+    router, tab, assign: assignParam, initial: searchParams.get('q') ?? '', status, ready,
   });
 
   const handleTabChange = (next: string) => {
     if (next === tab) return;
-    router.replace(buildReplacementsUrl({ tab: next, q: search, assign: assignParam }));
+    navigate({ tab: next });
   };
 
   const tabLabel = COMBINED_TABS.find((t) => t.key === tab)?.label ?? tab;
@@ -422,7 +419,7 @@ function CombinedPageInner() {
         description={tabLabel}
       />
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-nowrap gap-1.5 overflow-x-auto scrollbar-none rounded-xl bg-neutral-100 p-1">
           {COMBINED_TABS.map((t) => {
             const isActive = t.key === tab;
@@ -442,7 +439,7 @@ function CombinedPageInner() {
           })}
         </div>
         {showToggle && (
-          <div className="hidden shrink-0 sm:block">
+          <div className="shrink-0">
             <ViewToggle view={view} onChange={setViewPersist} />
           </div>
         )}
@@ -451,7 +448,7 @@ function CombinedPageInner() {
       <UniversalVehicleSearch value={search} onChange={setSearch} currentTab={tab} onJump={handleTabChange} />
 
       {tab === 'pool' ? (
-        <ReplacementPoolPageInner view={view} search={search} />
+        <ReplacementPoolPageInner view={view} search={search} statusFilter={status} readyOnly={ready} onFilterChange={navigate} />
       ) : tab === 'standby' ? (
         <StandbyVehicleTab q={search} />
       ) : (

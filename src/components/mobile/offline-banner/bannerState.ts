@@ -3,11 +3,11 @@
  *
  * Three visible states plus hidden:
  *  - Amber: offline, or at least one item is actively waiting/retrying
- *    (`pending - failed > 0`). Carries Retry now + Clear.
+ *    (`pending - failed > 0`). Carries Retry now + Review.
  *  - Calm neutral ("attention"): online, nothing actively retrying, but some
  *    items are set aside after exhausting their retries — retrying does
  *    nothing for a set-aside item, so no Retry control, just a link to
- *    /m/sync and Clear.
+ *    /m/sync to review submissions individually.
  *  - Green "Synced" flash: fires once the actively-retrying count (not the
  *    raw queue length, which still includes set-aside items) drops to zero
  *    while online.

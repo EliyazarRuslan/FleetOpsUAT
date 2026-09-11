@@ -5,13 +5,11 @@ import { useState } from 'react';
 export interface BannerActions {
   busy: boolean;
   onRetry: () => Promise<void>;
-  onClear: () => Promise<void>;
 }
 
-/** Retry-now / clear-queue handlers shared by the amber and attention bars. */
+/** Retry only: reviewing or discarding queued work belongs on the sync screen. */
 export function useBannerActions(
   flush: () => Promise<unknown>,
-  clear: () => Promise<void>,
 ): BannerActions {
   const [busy, setBusy] = useState(false);
 
@@ -26,17 +24,5 @@ export function useBannerActions(
     }
   };
 
-  const onClear = async () => {
-    if (!window.confirm('Discard all queued submissions? This cannot be undone.')) return;
-    setBusy(true);
-    try {
-      await clear();
-    } catch (err) {
-      console.error('[offline banner] clear failed', err);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return { busy, onRetry, onClear };
+  return { busy, onRetry };
 }

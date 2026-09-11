@@ -121,7 +121,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
     },
   });
 
-  const { stage: handleSave, save, discard, isDirty, count, saving } = useStagedEdits({
+  const { stage: handleSave, save, discard, isDirty, count, saving, error } = useStagedEdits({
     queryKey: ['fleet-listing'],
     patchRow: async (id, fields) => {
       const res = await fetch('/api/fleet', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...fields }) });
@@ -151,7 +151,7 @@ export default function FleetListingTab({ customerFilter, excludeCustomer, dispa
 
   return (
     <>
-      <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
+      <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
       <FleetListingToolbar
         search={search}
         typeFilter={typeFilter}

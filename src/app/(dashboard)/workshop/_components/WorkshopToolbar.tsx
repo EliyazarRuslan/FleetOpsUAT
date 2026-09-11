@@ -34,6 +34,7 @@ export default function WorkshopToolbar({
       <div className="flex-1">
         <Input
           id={searchId}
+          aria-label="Search workshop jobs"
           type="search"
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
@@ -43,6 +44,7 @@ export default function WorkshopToolbar({
       <div className="sm:w-48">
         <Select
           id={statusFilterId}
+          aria-label="Filter workshop status"
           value={statusFilter}
           onChange={(e) => onStatusChange(e.target.value)}
           options={[

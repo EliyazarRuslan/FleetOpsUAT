@@ -26,7 +26,7 @@ export function HealthStat({ label, value, sub, accent = 'charcoal', href }: {
     red: { v: 'text-red-600', bar: 'bg-red-500' },
     amber: { v: 'text-amber-600', bar: 'bg-amber-500' },
     green: { v: 'text-emerald-600', bar: 'bg-emerald-500' },
-  }[accent];
+  }[(value === 0 || value === '0') && (accent === 'red' || accent === 'amber') ? 'charcoal' : accent];
   const inner = (
     <>
       <span className={`absolute inset-y-0 left-0 w-1 ${accentMap.bar}`} aria-hidden />
@@ -48,7 +48,7 @@ export interface WorklistRow { plate: string; sub: string; trail: string; trailT
 export function WorklistCard({ title, accent, total, rows, href }: {
   title: string; accent: 'red' | 'amber'; total: number; rows: WorklistRow[]; href: string;
 }) {
-  const headTone = accent === 'red'
+  const headTone = total === 0 ? 'bg-neutral-50 text-neutral-600 border-neutral-200' : accent === 'red'
     ? 'bg-red-50 text-red-700 border-red-100'
     : 'bg-amber-50 text-amber-700 border-amber-100';
   const allClear = total === 0;

@@ -17,10 +17,10 @@ import { AmberBar, AttentionBar, SyncedBar } from './offline-banner/bars';
 
 export default function OfflineBanner() {
   const pathname = usePathname();
-  const { online, pending, failed, flush, clear } = useOfflineQueue();
+  const { online, pending, failed, flush } = useOfflineQueue();
   const activePending = Math.max(0, pending - failed);
   const showSynced = useSyncedFlash(activePending, online);
-  const { busy, onRetry, onClear } = useBannerActions(flush, clear);
+  const { busy, onRetry } = useBannerActions(flush);
 
   const state = deriveBannerState({
     online,
@@ -41,11 +41,10 @@ export default function OfflineBanner() {
           online={online}
           busy={busy}
           onRetry={onRetry}
-          onClear={onClear}
         />
       );
     case 'attention':
-      return <AttentionBar failed={failed} busy={busy} onClear={onClear} />;
+      return <AttentionBar failed={failed} />;
     case 'synced':
       return <SyncedBar />;
   }

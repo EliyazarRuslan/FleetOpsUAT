@@ -67,8 +67,8 @@ export function statusTintClass(status: string): string {
 }
 
 export const TASK_ROW: Record<string, string> = {
-  TO_DO: 'bg-amber-100/70 hover:bg-amber-100',
-  DONE: 'bg-emerald-100/70 hover:bg-emerald-100',
+  TO_DO: 'border-l-2 border-l-[var(--color-primary)] hover:bg-[var(--color-muted-bg)]',
+  DONE: 'border-l-2 border-l-[var(--color-success)] bg-[var(--color-muted-bg)]',
 };
 
 /** Job Time dropdown options — half-hour steps across operating hours,

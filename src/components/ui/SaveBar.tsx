@@ -4,36 +4,40 @@ interface SaveBarProps {
   /** Number of pending field edits (auto-save flushes them shortly). */
   count: number;
   saving: boolean;
-  /** Retained for API compatibility — auto-save made the buttons obsolete. */
+  error?: string | null;
+  /** Retry failed edits without asking the user to re-enter them. */
   onSave?: () => void;
   onDiscard?: () => void;
 }
 
 /**
- * Passive auto-save indicator for staged-edit surfaces. Edits persist
- * automatically (useStagedEdits debounce); this pill only surfaces the
- * in-flight state so users know their change is being written. Hidden while
- * clean. The old Save/Discard buttons are gone — saving needs no user action.
+ * Auto-save feedback with an explicit failed state and manual retry.
+ * Hidden while clean; errors remain visible until retried or discarded.
  */
-export default function SaveBar({ count, saving }: SaveBarProps) {
+export default function SaveBar({ count, saving, error, onSave }: SaveBarProps) {
   if (count === 0 && !saving) return null;
 
   return (
     <div
-      className="animate-slide-up fixed right-4 z-40 flex items-center gap-2 rounded-full border border-[var(--color-primary)]/30 bg-white/95 px-4 py-2 shadow-[var(--shadow-overlay)] backdrop-blur supports-[backdrop-filter]:bg-white/85 sm:right-20"
+      className="animate-slide-up fixed right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-lg border border-[var(--color-warm-border)] bg-white/95 px-4 py-2 shadow-[var(--shadow-overlay)] backdrop-blur supports-[backdrop-filter]:bg-white/85 sm:right-20"
       style={{
         bottom: 'calc(var(--floating-bubble-gap) + env(safe-area-inset-bottom, 0px))',
       }}
-      role="status"
+      role={error && !saving ? 'alert' : 'status'}
       aria-live="polite"
     >
       <span
-        className={`size-2 shrink-0 rounded-full bg-[var(--color-primary)] shadow-[0_0_0_4px_rgba(245,166,35,0.16)] ${saving ? 'animate-pulse' : ''}`}
+        className={`size-2 shrink-0 rounded-full ${error && !saving ? 'bg-[var(--color-danger)]' : 'bg-[var(--color-primary)]'} ${saving ? 'animate-pulse' : ''}`}
         aria-hidden="true"
       />
-      <span className="text-xs font-semibold text-[var(--color-primary-accessible)]">
-        {saving ? 'Saving…' : 'Auto-saving…'}
+      <span className={`text-xs font-semibold ${error && !saving ? 'text-[var(--color-danger)]' : 'text-[var(--color-primary-accessible)]'}`}>
+        {saving ? 'Saving…' : error || 'Auto-saving…'}
       </span>
+      {error && !saving && onSave && (
+        <button type="button" onClick={onSave} className="interactive min-h-11 shrink-0 rounded-lg border border-[var(--color-warm-border)] px-3 text-xs font-semibold text-charcoal">
+          Retry
+        </button>
+      )}
     </div>
   );
 }

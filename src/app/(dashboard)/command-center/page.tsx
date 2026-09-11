@@ -110,7 +110,7 @@ function CommandCenterPageInner() {
 
   // ── Staged inline edits ──────────────────────────────────
   // Buffer field edits locally (shown optimistically) and persist on Save.
-  const { stage: handleSave, save, discard, isDirty, count, saving } = useStagedEdits({
+  const { stage: handleSave, save, discard, isDirty, count, saving, error } = useStagedEdits({
     queryKey: ['detailing'],
     silentSuccess: true,
     patchRow: async (id, fields) => {
@@ -274,7 +274,7 @@ function CommandCenterPageInner() {
         )}
       </div>
 
-      <SaveBar count={count} saving={saving} onSave={save} onDiscard={discard} />
+      <SaveBar count={count} saving={saving} error={error} onSave={save} onDiscard={discard} />
       <SlaBreachBanner />
 
       {detail && (

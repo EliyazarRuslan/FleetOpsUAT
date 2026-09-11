@@ -80,6 +80,7 @@ function PoolMobileCard({ v, row }: { v: ReplacementVehicle; row: PoolRowContext
 
         {/* Secondary: assigned-to + date */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-500 min-w-0">
+          {v.dateReadyToReturn && <span className="w-full font-medium text-charcoal">Ready to Return: {formatDate(v.dateReadyToReturn)}</span>}
           {v.replacementFor && (
             <span className="min-w-0 truncate">
               <span className="text-neutral-400">For:</span>{' '}
