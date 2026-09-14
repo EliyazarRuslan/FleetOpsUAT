@@ -968,19 +968,19 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 
 **Files:** none new.
 
-- [ ] **Step 1: Lint, typecheck, tests**
+- [x] **Step 1: Lint, typecheck, tests**
 
 Run: `npm run lint && npx tsc --noEmit && npm test`
 Expected: all green. Fix anything red in the task that introduced it (amend that commit or add a `fix:` commit).
 
-- [ ] **Step 2: Production build**
+- [x] **Step 2: Production build**
 
 The PM2 dev server runs from the main checkout and this worktree has its own `.next`, so no stop is needed.
 
 Run: `npm run build`
 Expected: build succeeds with no type errors.
 
-- [ ] **Step 3: Manual dev check on one SRT month**
+- [x] **Step 3: Manual dev check on one SRT month**
 
 Open `http://localhost:4010/incentives` → Timesheet → pick an SRT with breakdown reports in the current month → RECOVERY table shows "Outsource Jobs Tier" and "Replacement Issued Tier" rows with AUTO amounts; click the amount → popover shows the tier sentence and day rows.
 
@@ -997,7 +997,7 @@ WHERE mobile_user_id = '<id>'
 
 Expected: the popover totals equal these two numbers, and the AUTO amounts equal `outsourceTierAmount` / `replacementTierAmount` for them.
 
-- [ ] **Step 4: Code review pass**
+- [x] **Step 4: Code review pass**
 
 Dispatch `code-reviewer` (and `typescript-reviewer`) on `git diff main...HEAD`. Address CRITICAL/HIGH findings with fix commits.
 
@@ -1009,7 +1009,7 @@ Dispatch `code-reviewer` (and `typescript-reviewer`) on `git diff main...HEAD`. 
 - Modify: `docs/superpowers/specs/2026-09-14-recovery-tier-incentives-design.md` (only if implementation deviated)
 - Memory: `~/.claude/projects/-Users-eliyazar-Documents-MX-Project-fleetops-command-center/memory/module-f-claims-billing-incentives.md`
 
-- [ ] **Step 1: Append to the Module F memory file**
+- [x] **Step 1: Append to the Module F memory file**
 
 Add a paragraph:
 
@@ -1017,11 +1017,11 @@ Add a paragraph:
 **Recovery tier incentives (2026-09-14, spec docs/superpowers/specs/2026-09-14-recovery-tier-incentives-design.md):** two flat per-SRT-per-month RECOVERY rows — "Outsource Jobs Tier" ($8 ≤30 / $4 31–40 / $2 >40 towing-vendor breakdown reports) and "Replacement Issued Tier" ($48 ≤60 / $42 61–65 / $36 66–75 / $32 >75 replacement_needed reports); effective 2026-01; rates are constants in src/lib/earningsLedger/tiers.ts; counts are per-day fields outsourceJobs/replacementJobs on TimesheetDay. Incentive-row CRUD moved to src/server/timesheet/incentiveRows.ts. Dev: `scripts/seed-incentive-type-recovery-tiers.ts` run. PROD go-live: run the same script.
 ```
 
-- [ ] **Step 2: Add the PROD step to the pending-items memory**
+- [x] **Step 2: Add the PROD step to the pending-items memory**
 
 In `fleetops-pending-items.md`, add a bullet: `PROD: run scripts/seed-incentive-type-recovery-tiers.ts (Recovery tier incentive types) — dev done 2026-09-14.`
 
-- [ ] **Step 3: Final commit (if the spec changed)**
+- [x] **Step 3: Final commit (if the spec changed)**
 
 ```bash
 git add docs/superpowers/specs/2026-09-14-recovery-tier-incentives-design.md
