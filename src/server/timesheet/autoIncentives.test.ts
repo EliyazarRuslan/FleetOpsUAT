@@ -168,7 +168,7 @@ describe('computeAutoIncentives', () => {
       day({ date: '2026-09-01', breakdownJobs: 3, outsourceJobs: 2 }),
       day({ date: '2026-09-02', breakdownJobs: 1, outsourceJobs: 1 }),
     ];
-    const out = computeAutoIncentives(days, NO_TRIPS, { ...extras(), month: '2026-09' });
+    const out = computeAutoIncentives(days, NO_TRIPS, extras());
     expect(out.recovery.outsourceTierAmount).toBe(8); // 3 jobs → ≤30 → $8
     expect(out.detailing.outsourceTierAmount).toBe(0);
   });
@@ -178,13 +178,13 @@ describe('computeAutoIncentives', () => {
       Array.from({ length: n }, (_, i) =>
         day({ date: `2026-09-${String((i % 28) + 1).padStart(2, '0')}`, outsourceJobs: 1 }),
       );
-    expect(computeAutoIncentives(many(35), NO_TRIPS, { ...extras(), month: '2026-09' }).recovery.outsourceTierAmount).toBe(4);
-    expect(computeAutoIncentives(many(45), NO_TRIPS, { ...extras(), month: '2026-09' }).recovery.outsourceTierAmount).toBe(2);
+    expect(computeAutoIncentives(many(35), NO_TRIPS, extras()).recovery.outsourceTierAmount).toBe(4);
+    expect(computeAutoIncentives(many(45), NO_TRIPS, extras()).recovery.outsourceTierAmount).toBe(2);
   });
 
   it('Replacement Issued Tier: flat $ from the month’s replacement_needed reports, RECOVERY only', () => {
     const days = [day({ replacementJobs: 4 }), day({ date: '2026-09-04', replacementJobs: 2 })];
-    const out = computeAutoIncentives(days, NO_TRIPS, { ...extras(), month: '2026-09' });
+    const out = computeAutoIncentives(days, NO_TRIPS, extras());
     expect(out.recovery.replacementTierAmount).toBe(48); // 6 units → ≤60 → $48
     expect(out.detailing.replacementTierAmount).toBe(0);
   });
@@ -194,7 +194,7 @@ describe('computeAutoIncentives', () => {
     const old = computeAutoIncentives(days, NO_TRIPS, { ...extras(), month: '2025-12' });
     expect(old.recovery.outsourceTierAmount).toBe(0);
     expect(old.recovery.replacementTierAmount).toBe(0);
-    const none = computeAutoIncentives([day({})], NO_TRIPS, { ...extras(), month: '2026-09' });
+    const none = computeAutoIncentives([day({})], NO_TRIPS, extras());
     expect(none.recovery.outsourceTierAmount).toBe(0);
     expect(none.recovery.replacementTierAmount).toBe(0);
   });

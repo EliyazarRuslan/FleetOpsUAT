@@ -61,6 +61,7 @@ export interface AutoIncentiveExtras {
 const NO_EXTRAS: AutoIncentiveExtras = {
   recoveryRosterAmount: 0,
   deductions: { detailing: 0, recovery: 0 },
+  // '' sorts before any yyyy-mm, so the default never pays a tier (callers pass the real month).
   month: '',
 };
 
@@ -102,8 +103,8 @@ function computeForCategory(
   const weekdaysWorked = days.filter((d) => dayEarnsDailyWd(d, cat)).length;
   const saturdaysWorked = days.filter((d) => dayEarnsSaturday(d, cat)).length;
   const monthJobs = days.reduce((s, d) => s + catJobs(d, cat), 0);
-  const outsourceCount = days.reduce((s, d) => s + (d.outsourceJobs ?? 0), 0);
-  const replacementCount = days.reduce((s, d) => s + (d.replacementJobs ?? 0), 0);
+  const outsourceCount = days.reduce((s, d) => s + d.outsourceJobs, 0);
+  const replacementCount = days.reduce((s, d) => s + d.replacementJobs, 0);
   const isRecovery = cat === 'RECOVERY';
 
   return {
