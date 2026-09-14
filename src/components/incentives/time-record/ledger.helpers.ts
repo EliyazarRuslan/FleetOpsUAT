@@ -1,6 +1,6 @@
 import { DAY_TYPE_LABEL, SLOT_LABEL, SLOT_SHORT, type RosterSlot } from '@/lib/breakdownRoster/types';
 import { DAILY_WD_AMOUNT, SATURDAY_AMOUNT } from '@/lib/earningsLedger/rules';
-import { OUTSOURCE_TIERS, REPLACEMENT_TIERS, describeTiers } from '@/lib/earningsLedger/tiers';
+import { OUTSOURCE_TIERS, REPLACEMENT_TIERS, describeTiers, type TierBand } from '@/lib/earningsLedger/tiers';
 import { DETAIL_RATE, KPI_AMOUNT, KPI_JOB_TARGET } from '@/server/timesheet/autoIncentives';
 import type { AutoAmounts, AutoAmountsView, EarningsPulse, IncentiveCategory, IncentiveRow, LedgerLine, LedgerTargetKind, TimesheetDay } from './types';
 
@@ -192,8 +192,25 @@ function countRows(
   });
 }
 
-const outsourceOf = (d: TimesheetDay): number => d.outsourceJobs ?? 0;
-const replacementOf = (d: TimesheetDay): number => d.replacementJobs ?? 0;
+const outsourceOf = (d: TimesheetDay): number => d.outsourceJobs;
+const replacementOf = (d: TimesheetDay): number => d.replacementJobs;
+
+/** Shared shape for the two flat Recovery tier incentives: a rule sentence
+ *  keyed on the month's running count, and the days behind it. */
+function tierWhy(
+  pick: (d: TimesheetDay) => number,
+  noun: string,
+  source: string,
+  tiers: readonly TierBand[],
+): (days: readonly TimesheetDay[]) => WhyAmount {
+  return (days) => {
+    const total = days.reduce((s, d) => s + pick(d), 0);
+    return {
+      rule: `Flat monthly amount keyed on the month's ${source} (${plural(total, noun)} so far): ${describeTiers(tiers)}. Recovery only, from Jan 2026.`,
+      rows: countRows(days, pick, noun),
+    };
+  };
+}
 
 const WEEKDAYS = [1, 2, 3, 4, 5] as const;
 const SATURDAY = [6] as const;
@@ -226,20 +243,8 @@ const WHY_BUILDERS: Readonly<Record<AutoKey, (days: readonly TimesheetDay[], cat
       rows: [],
     };
   },
-  outsource: (days) => {
-    const total = days.reduce((s, d) => s + outsourceOf(d), 0);
-    return {
-      rule: `Flat monthly amount by this SRT's breakdown reports with a towing vendor (${total} outsource jobs so far): ${describeTiers(OUTSOURCE_TIERS)}. Recovery only, from Jan 2026.`,
-      rows: countRows(days, outsourceOf, 'outsource job'),
-    };
-  },
-  replacement: (days) => {
-    const total = days.reduce((s, d) => s + replacementOf(d), 0);
-    return {
-      rule: `Flat monthly amount by this SRT's breakdown reports with a replacement vehicle issued (${total} replacements so far): ${describeTiers(REPLACEMENT_TIERS)}. Recovery only, from Jan 2026.`,
-      rows: countRows(days, replacementOf, 'replacement'),
-    };
-  },
+  outsource: tierWhy(outsourceOf, 'outsource job', 'breakdown reports with a towing vendor', OUTSOURCE_TIERS),
+  replacement: tierWhy(replacementOf, 'replacement', 'breakdown reports with a replacement vehicle issued', REPLACEMENT_TIERS),
 };
 
 /** Rule sentence + evidence days behind an AUTO amount; null for non-auto types. */
