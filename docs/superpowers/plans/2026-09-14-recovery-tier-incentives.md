@@ -42,12 +42,12 @@
 - Create: `src/server/timesheet/incentiveRows.ts`
 - Modify: `src/server/timesheet/timesheet.ts:671-759`
 
-- [ ] **Step 1: Confirm the current block boundaries**
+- [x] **Step 1: Confirm the current block boundaries**
 
 Run: `grep -n "incentive rows\|^export interface MobileClaimOtTrips" src/server/timesheet/timesheet.ts`
 Expected: two lines — the `/* ── Employee Monthly Time Record: incentive rows` banner (≈671) and `export interface MobileClaimOtTrips` (≈761). The block to move is everything from the banner up to (not including) `MobileClaimOtTrips`.
 
-- [ ] **Step 2: Create `src/server/timesheet/incentiveRows.ts`**
+- [x] **Step 2: Create `src/server/timesheet/incentiveRows.ts`**
 
 ```ts
 /**
@@ -149,7 +149,7 @@ export async function saveIncentiveRows(args: {
 
 Before saving, diff the body of `listIncentiveRows` / `saveIncentiveRows` against the original in `timesheet.ts` — it must be byte-identical apart from the file header. If the original differs from the code above, the original wins.
 
-- [ ] **Step 3: Delete the block from `timesheet.ts` and re-export**
+- [x] **Step 3: Delete the block from `timesheet.ts` and re-export**
 
 Remove everything from the `/* ── Employee Monthly Time Record: incentive rows ─…` banner through the closing `}` of `saveIncentiveRows` (the line before `export interface MobileClaimOtTrips`). In its place put:
 
@@ -164,12 +164,12 @@ export {
 } from './incentiveRows';
 ```
 
-- [ ] **Step 4: Typecheck, lint, test**
+- [x] **Step 4: Typecheck, lint, test**
 
 Run: `npx tsc --noEmit && npm run lint && npx vitest run src/server/timesheet`
 Expected: all green. `wc -l src/server/timesheet/timesheet.ts` should now print ≈ 720.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/server/timesheet/incentiveRows.ts src/server/timesheet/timesheet.ts
@@ -188,7 +188,7 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 - Create: `src/lib/earningsLedger/tiers.ts`
 - Create: `src/lib/earningsLedger/tiers.test.ts`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `src/lib/earningsLedger/tiers.test.ts`:
 
@@ -276,12 +276,12 @@ describe('tierAmount', () => {
 });
 ```
 
-- [ ] **Step 2: Run the tests to confirm they fail**
+- [x] **Step 2: Run the tests to confirm they fail**
 
 Run: `npx vitest run src/lib/earningsLedger/tiers.test.ts`
 Expected: FAIL — `Cannot find module './tiers'`.
 
-- [ ] **Step 3: Implement `src/lib/earningsLedger/tiers.ts`**
+- [x] **Step 3: Implement `src/lib/earningsLedger/tiers.ts`**
 
 ```ts
 /**
@@ -349,12 +349,12 @@ export function describeTiers(table: readonly TierBand[]): string {
 }
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `npx vitest run src/lib/earningsLedger/tiers.test.ts`
 Expected: PASS (all cases).
 
-- [ ] **Step 5: Add a `describeTiers` test**
+- [x] **Step 5: Add a `describeTiers` test**
 
 Append to `tiers.test.ts`:
 
@@ -376,7 +376,7 @@ describe('describeTiers', () => {
 Run: `npx vitest run src/lib/earningsLedger/tiers.test.ts`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/lib/earningsLedger/tiers.ts src/lib/earningsLedger/tiers.test.ts
