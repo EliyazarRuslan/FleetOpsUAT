@@ -131,7 +131,7 @@ describe('whyAmount evidence', () => {
     expect(whyAmount('$2 Mobile Allowance', 'DETAILING', days)).toBeNull();
   });
 
-  it('Outsource Jobs Tier explains the band and lists towing days with refs', () => {
+  it('Outsource Jobs Tier explains the band and lists towing days', () => {
     const days = [
       day({ date: '2026-09-01', breakdownJobs: 2, outsourceJobs: 2, jobRefs: ['CRSR-1', 'CRSR-2'] }),
       day({ date: '2026-09-02', breakdownJobs: 1, outsourceJobs: 0 }),
@@ -140,9 +140,10 @@ describe('whyAmount evidence', () => {
     const why = whyAmount('Outsource Jobs Tier', 'RECOVERY', days);
     expect(why?.rule).toContain('3 outsource jobs so far');
     expect(why?.rule).toContain('≤ 30 → $8 · 31–40 → $4 · > 40 → $2');
+    expect(why?.rule).toContain('Jan 2026');
     expect(why?.rows.map((r) => [r.date, r.label, r.amount])).toEqual([
-      ['2026-09-01', '2 outsource jobs · CRSR-1, CRSR-2', null],
-      ['2026-09-03', '1 outsource job · CRSR-3', null],
+      ['2026-09-01', '2 outsource jobs', null],
+      ['2026-09-03', '1 outsource job', null],
     ]);
   });
 
@@ -151,7 +152,15 @@ describe('whyAmount evidence', () => {
     const why = whyAmount('Replacement Issued Tier', 'RECOVERY', days);
     expect(why?.rule).toContain('3 replacements so far');
     expect(why?.rule).toContain('≤ 60 → $48 · 61–65 → $42 · 66–75 → $36 · > 75 → $32');
-    expect(why?.rows).toEqual([{ date: '2026-09-05', label: '3 replacements · CRSR-9', amount: null }]);
+    expect(why?.rows).toEqual([{ date: '2026-09-05', label: '3 replacements', amount: null }]);
+  });
+
+  it('tier rows pay nothing and show no evidence on the Detailing table', () => {
+    const days = [day({ date: '2026-09-01', outsourceJobs: 2, replacementJobs: 3 })];
+    const outsource = whyAmount('Outsource Jobs Tier', 'DETAILING', days);
+    const replacement = whyAmount('Replacement Issued Tier', 'DETAILING', days);
+    expect(outsource).toEqual({ rule: 'Recovery only — this row pays nothing on the Detailing table.', rows: [] });
+    expect(replacement).toEqual({ rule: 'Recovery only — this row pays nothing on the Detailing table.', rows: [] });
   });
 });
 

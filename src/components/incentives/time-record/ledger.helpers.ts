@@ -1,6 +1,6 @@
 import { DAY_TYPE_LABEL, SLOT_LABEL, SLOT_SHORT, type RosterSlot } from '@/lib/breakdownRoster/types';
 import { DAILY_WD_AMOUNT, SATURDAY_AMOUNT } from '@/lib/earningsLedger/rules';
-import { OUTSOURCE_TIERS, REPLACEMENT_TIERS, describeTiers, type TierBand } from '@/lib/earningsLedger/tiers';
+import { OUTSOURCE_TIERS, REPLACEMENT_TIERS, TIER_EFFECTIVE_FROM, describeTiers, type TierBand } from '@/lib/earningsLedger/tiers';
 import { DETAIL_RATE, KPI_AMOUNT, KPI_JOB_TARGET } from '@/server/timesheet/autoIncentives';
 import type { AutoAmounts, AutoAmountsView, EarningsPulse, IncentiveCategory, IncentiveRow, LedgerLine, LedgerTargetKind, TimesheetDay } from './types';
 
@@ -25,6 +25,12 @@ export function lastDayOfMonth(month: string): string {
   const [y, m] = month.split('-').map(Number);
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return `${month}-${String(days).padStart(2, '0')}`;
+}
+
+/** "Jan 2026" from "2026-01". */
+function fmtMonthLabel(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return `${MONTH_SHORT[m - 1] ?? ''} ${y}`.trim();
 }
 
 /* ── AUTO amounts ──────────────────────────────────────────────────── */
@@ -181,6 +187,10 @@ function detailRows(days: readonly TimesheetDay[]): EvidenceRow[] {
   });
 }
 
+/** Note: unlike the other evidence rows, the tier count is not the same
+ *  set as `d.jobRefs` (all breakdown reports that day), so no ref suffix
+ *  is appended here — it would misattribute refs to the towing-vendor /
+ *  replacement subset. */
 function countRows(
   days: readonly TimesheetDay[],
   pick: (d: TimesheetDay) => number,
@@ -188,7 +198,7 @@ function countRows(
 ): EvidenceRow[] {
   return days.flatMap((d) => {
     const n = pick(d);
-    return n === 0 ? [] : [{ date: d.date, label: `${plural(n, noun)}${refsSuffix(d.jobRefs)}`, amount: null }];
+    return n === 0 ? [] : [{ date: d.date, label: plural(n, noun), amount: null }];
   });
 }
 
@@ -196,17 +206,21 @@ const outsourceOf = (d: TimesheetDay): number => d.outsourceJobs;
 const replacementOf = (d: TimesheetDay): number => d.replacementJobs;
 
 /** Shared shape for the two flat Recovery tier incentives: a rule sentence
- *  keyed on the month's running count, and the days behind it. */
+ *  keyed on the month's running count, and the days behind it. Pays nothing
+ *  (and shows no evidence) on the Detailing table. */
 function tierWhy(
   pick: (d: TimesheetDay) => number,
   noun: string,
   source: string,
   tiers: readonly TierBand[],
-): (days: readonly TimesheetDay[]) => WhyAmount {
-  return (days) => {
+): (days: readonly TimesheetDay[], category: IncentiveCategory) => WhyAmount {
+  return (days, category) => {
+    if (category !== 'RECOVERY') {
+      return { rule: 'Recovery only — this row pays nothing on the Detailing table.', rows: [] };
+    }
     const total = days.reduce((s, d) => s + pick(d), 0);
     return {
-      rule: `Flat monthly amount keyed on the month's ${source} (${plural(total, noun)} so far): ${describeTiers(tiers)}. Recovery only, from Jan 2026.`,
+      rule: `Flat monthly amount keyed on the month's ${source} (${plural(total, noun)} so far): ${describeTiers(tiers)}. Recovery only, from ${fmtMonthLabel(TIER_EFFECTIVE_FROM)}.`,
       rows: countRows(days, pick, noun),
     };
   };
