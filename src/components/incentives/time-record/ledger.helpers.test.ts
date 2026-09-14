@@ -24,6 +24,8 @@ const amounts = (over: Partial<AutoAmountsView> = {}): AutoAmountsView => ({
   saturdayAmount: 20,
   kpiAmount: 0,
   breakdownRosterAmount: 85,
+  outsourceTierAmount: 0,
+  replacementTierAmount: 0,
   deductionsAmount: 0,
   ...over,
 });

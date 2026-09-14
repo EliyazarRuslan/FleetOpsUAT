@@ -27,6 +27,7 @@ export async function loadLedgerMonth(mobileUserId: string, month: string): Prom
   const split = computeAutoIncentives(timesheet.days, otTrips, {
     recoveryRosterAmount: round2(timesheet.totals.rosterDuty + timesheet.rosterAdjustments),
     deductions: timesheet.deductionsByCategory,
+    month,
   });
   const auto = {
     detailing: { ...split.detailing, deductionsByKind: timesheet.deductionsByKind.detailing },

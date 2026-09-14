@@ -100,6 +100,10 @@ export interface AutoAmounts {
   kpiAmount: number;
   /** RECOVERY only: Σ roster duty allowance for the month (+ roster adjustments). 0 for DETAILING. */
   breakdownRosterAmount: number;
+  /** RECOVERY only: flat Outsource Jobs Tier for the month (towing-vendor reports). 0 for DETAILING. */
+  outsourceTierAmount: number;
+  /** RECOVERY only: flat Replacement Issued Tier for the month (replacement_needed reports). 0 for DETAILING. */
+  replacementTierAmount: number;
   /** Σ deductions attached to lines of this category (positive $). */
   deductionsAmount: number;
 }

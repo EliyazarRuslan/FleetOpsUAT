@@ -495,7 +495,7 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 - Modify: `src/server/timesheet/ledgerMonth.ts`
 - Modify fixtures: `src/server/timesheet/pulse.test.ts:22`, `src/components/incentives/time-record/ledger.helpers.test.ts:20-28`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `src/server/timesheet/autoIncentives.test.ts`, inside `describe('computeAutoIncentives', …)`, add:
 
@@ -554,12 +554,12 @@ Then update the existing `autoGross / autoNet` test so the literal carries the n
 
 Every other call to `computeAutoIncentives` in this file that passes an extras object must also carry `month: '2026-09'` (search for `recoveryRosterAmount:` in the test file and add `month` to each literal). Calls that omit extras entirely stay as they are.
 
-- [ ] **Step 2: Run the tests to confirm they fail**
+- [x] **Step 2: Run the tests to confirm they fail**
 
 Run: `npx vitest run src/server/timesheet/autoIncentives.test.ts`
 Expected: FAIL — type/undefined errors on `outsourceTierAmount`, `autoGross` expecting 112 but getting 56.
 
-- [ ] **Step 3: Extend `AutoAmounts`**
+- [x] **Step 3: Extend `AutoAmounts`**
 
 In `src/lib/earningsLedger/types.ts`, inside `export interface AutoAmounts`, after `breakdownRosterAmount: number;` add:
 
@@ -570,7 +570,7 @@ In `src/lib/earningsLedger/types.ts`, inside `export interface AutoAmounts`, aft
   replacementTierAmount: number;
 ```
 
-- [ ] **Step 4: Implement in `autoIncentives.ts`**
+- [x] **Step 4: Implement in `autoIncentives.ts`**
 
 Add to the imports:
 
@@ -640,7 +640,7 @@ Update the header comment block: after the `Breakdown incentives` line add
  *                             replacement_needed reports (≤60 / 61–65 / 66–75 / >75)
 ```
 
-- [ ] **Step 5: Pass the month from `ledgerMonth.ts`**
+- [x] **Step 5: Pass the month from `ledgerMonth.ts`**
 
 In `loadLedgerMonth`, change the extras literal to:
 
@@ -652,18 +652,18 @@ In `loadLedgerMonth`, change the extras literal to:
   });
 ```
 
-- [ ] **Step 6: Fix the two remaining `AutoAmounts` fixtures**
+- [x] **Step 6: Fix the two remaining `AutoAmounts` fixtures**
 
 `src/server/timesheet/pulse.test.ts` line ≈22: add `outsourceTierAmount: 0, replacementTierAmount: 0,` after `kpiAmount: 0,`.
 
 `src/components/incentives/time-record/ledger.helpers.test.ts` `amounts()` factory: add `outsourceTierAmount: 0,` and `replacementTierAmount: 0,` after `breakdownRosterAmount: 85,`.
 
-- [ ] **Step 7: Run tests and typecheck**
+- [x] **Step 7: Run tests and typecheck**
 
 Run: `npx tsc --noEmit && npx vitest run src/server/timesheet src/components/incentives src/lib/earningsLedger`
 Expected: PASS.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/lib/earningsLedger/types.ts src/server/timesheet/autoIncentives.ts src/server/timesheet/autoIncentives.test.ts src/server/timesheet/ledgerMonth.ts src/server/timesheet/pulse.test.ts src/components/incentives/time-record/ledger.helpers.test.ts

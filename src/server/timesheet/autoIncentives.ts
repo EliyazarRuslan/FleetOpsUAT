@@ -16,6 +16,10 @@
  *   KPI Incentive $50       — flat $50 once the category reaches 90 jobs
  *   Breakdown incentives    — RECOVERY only: Σ roster duty allowance (+ roster
  *                             adjustments) for the month
+ *   Outsource Jobs Tier     — RECOVERY only: flat $8 / $4 / $2 by the month's count of
+ *                             breakdown reports with a towing vendor (≤30 / 31–40 / >40)
+ *   Replacement Issued Tier — RECOVERY only: flat $48 / $42 / $36 / $32 by the month's
+ *                             replacement_needed reports (≤60 / 61–65 / 66–75 / >75)
  *   Deductions              — Σ CCE deductions attached to this category's lines
  *
  * All money DECIMAL(12,2) SGD. A CCE-keyed amount always wins over these.
@@ -30,6 +34,7 @@ import {
   KPI_AMOUNT,
   KPI_JOB_TARGET,
 } from '@/lib/earningsLedger/rates';
+import { outsourceTierAmount, replacementTierAmount } from '@/lib/earningsLedger/tiers';
 import type { TimesheetDay } from './timesheet';
 
 export { DETAIL_RATE, DAILY_WD_RATE, SATURDAY_RATE, KPI_AMOUNT, KPI_JOB_TARGET };
@@ -49,11 +54,14 @@ export interface AutoIncentiveExtras {
   recoveryRosterAmount: number;
   /** Σ deductions attached to each category's lines (positive $). */
   deductions: { detailing: number; recovery: number };
+  /** Payroll month yyyy-mm — gates the Recovery tier incentives (effective 2026-01). */
+  month: string;
 }
 
 const NO_EXTRAS: AutoIncentiveExtras = {
   recoveryRosterAmount: 0,
   deductions: { detailing: 0, recovery: 0 },
+  month: '',
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -94,6 +102,9 @@ function computeForCategory(
   const weekdaysWorked = days.filter((d) => dayEarnsDailyWd(d, cat)).length;
   const saturdaysWorked = days.filter((d) => dayEarnsSaturday(d, cat)).length;
   const monthJobs = days.reduce((s, d) => s + catJobs(d, cat), 0);
+  const outsourceCount = days.reduce((s, d) => s + (d.outsourceJobs ?? 0), 0);
+  const replacementCount = days.reduce((s, d) => s + (d.replacementJobs ?? 0), 0);
+  const isRecovery = cat === 'RECOVERY';
 
   return {
     otTripAmount: round2(otTripAmount),
@@ -102,6 +113,8 @@ function computeForCategory(
     saturdayAmount: round2(saturdaysWorked * SATURDAY_RATE),
     kpiAmount: monthJobs >= KPI_JOB_TARGET ? KPI_AMOUNT : 0,
     breakdownRosterAmount: cat === 'RECOVERY' ? round2(extras.recoveryRosterAmount) : 0,
+    outsourceTierAmount: isRecovery ? outsourceTierAmount(outsourceCount, extras.month) : 0,
+    replacementTierAmount: isRecovery ? replacementTierAmount(replacementCount, extras.month) : 0,
     deductionsAmount: round2(cat === 'RECOVERY' ? extras.deductions.recovery : extras.deductions.detailing),
   };
 }
@@ -120,7 +133,14 @@ export function computeAutoIncentives(
 /** Gross of one auto set (everything the table would pay before deductions). */
 export function autoGross(a: AutoAmounts): number {
   return round2(
-    a.otTripAmount + a.detailingAmount + a.dailyWdAmount + a.saturdayAmount + a.kpiAmount + a.breakdownRosterAmount,
+    a.otTripAmount +
+      a.detailingAmount +
+      a.dailyWdAmount +
+      a.saturdayAmount +
+      a.kpiAmount +
+      a.breakdownRosterAmount +
+      a.outsourceTierAmount +
+      a.replacementTierAmount,
   );
 }
 

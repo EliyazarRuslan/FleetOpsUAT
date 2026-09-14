@@ -20,7 +20,7 @@ function day(date: string, over: Partial<TimesheetDay> = {}): TimesheetDay {
 
 const auto = (over: Partial<AutoAmounts> = {}): AutoAmounts => ({
   otTripAmount: 0, detailingAmount: 0, dailyWdAmount: 0, saturdayAmount: 0, kpiAmount: 0,
-  breakdownRosterAmount: 0, deductionsAmount: 0, ...over,
+  breakdownRosterAmount: 0, outsourceTierAmount: 0, replacementTierAmount: 0, deductionsAmount: 0, ...over,
 });
 
 describe('day helpers', () => {
