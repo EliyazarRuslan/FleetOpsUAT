@@ -67,6 +67,12 @@ export interface TimesheetDay {
   recoveryFormJobs: number;
   /** No. of Detailing keyed on those recovery-form reports. */
   recoveryFormDetails: number;
+  /** Breakdown reports that day with a towing vendor filled — the job was
+   *  outsourced to a tow. Feeds the RECOVERY "Outsource Jobs Tier". */
+  outsourceJobs: number;
+  /** Breakdown reports that day with replacement_needed = 1 — a replacement
+   *  vehicle was issued. Feeds the RECOVERY "Replacement Issued Tier". */
+  replacementJobs: number;
   declaredOtHours: number;
   otReasons: string[];
   remarks: string | null;
@@ -182,6 +188,8 @@ interface DailyAgg {
   detailCount: number;
   recoveryFormJobs: number;
   recoveryFormDetails: number;
+  outsourceJobs: number;
+  replacementJobs: number;
   tripsAmount: number;
   otReasons: string[];
   jobRefs: string[];
@@ -198,6 +206,8 @@ const emptyAgg = (): DailyAgg => ({
   detailCount: 0,
   recoveryFormJobs: 0,
   recoveryFormDetails: 0,
+  outsourceJobs: 0,
+  replacementJobs: 0,
   tripsAmount: 0,
   otReasons: [],
   jobRefs: [],
@@ -293,6 +303,8 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
         SELECT CONVERT(varchar(10), COALESCE(br.activation_date, CAST(br.submitted_at AS DATE)), 23) AS d,
           MIN(br.activation_time) AS reportStart,
           COUNT(*) AS jobs,
+          SUM(CASE WHEN NULLIF(LTRIM(RTRIM(br.towing_vendor)), '') IS NOT NULL THEN 1 ELSE 0 END) AS outsourceJobs,
+          SUM(CASE WHEN br.replacement_needed = 1 THEN 1 ELSE 0 END) AS replacementJobs,
           MIN(br.overtime_start) AS otStart,
           MAX(br.overtime_end) AS otEnd,
           SUM(COALESCE(br.overtime_hours, 0)) AS otHours,
@@ -405,6 +417,8 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
     a.otEnd = maxOrKeep(a.otEnd, clockToMin(r.otEnd));
     a.declaredOtHours += Number(r.otHours) || 0;
     a.breakdownJobs += Number(r.jobs) || 0;
+    a.outsourceJobs += Number(r.outsourceJobs) || 0;
+    a.replacementJobs += Number(r.replacementJobs) || 0;
     if (r.jobRefs) a.jobRefs.push(...String(r.jobRefs).split(',').filter(Boolean));
   }
   for (const r of reasons.recordset) {
@@ -481,6 +495,8 @@ export async function getTimesheet(mobileUserId: string, month: string): Promise
       detailCount: a.detailCount,
       recoveryFormJobs: a.recoveryFormJobs,
       recoveryFormDetails: a.recoveryFormDetails,
+      outsourceJobs: a.outsourceJobs,
+      replacementJobs: a.replacementJobs,
       declaredOtHours: round2(a.declaredOtHours),
       otReasons: a.otReasons,
       remarks: adj?.remarks ?? null,

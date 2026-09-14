@@ -33,6 +33,8 @@ function day(overrides: Partial<TimesheetDay>): TimesheetDay {
     detailCount: 0,
     recoveryFormJobs: 0,
     recoveryFormDetails: 0,
+    outsourceJobs: 0,
+    replacementJobs: 0,
     declaredOtHours: 0,
     otReasons: [],
     remarks: null,

@@ -10,7 +10,7 @@ function day(date: string, over: Partial<TimesheetDay> = {}): TimesheetDay {
     otTimeIn: '', otTimeOut: '', jobRefs: [], ot15: 0, ot20: 0, workSaturday: 0, totalLessMeal: 0, totalNet: 0,
     lessStandbyHours: 0, standby: false, otCapped: false, tripsAmount: 0, tripsOverridden: false,
     attachOutAmount: 0, limoAmount: 0, allowanceTotal: 0, detailingJobs: 0, breakdownJobs: 0, detailCount: 0,
-    recoveryFormJobs: 0, recoveryFormDetails: 0, declaredOtHours: 0, otReasons: [], remarks: null,
+    recoveryFormJobs: 0, recoveryFormDetails: 0, outsourceJobs: 0, replacementJobs: 0, declaredOtHours: 0, otReasons: [], remarks: null,
     incentiveDeduction: 0, deductionRemarks: null, hasAdjustment: false,
     assignedJobs: 0, assignedRecoveryJobs: 0, assignedJobRefs: [], rosterSlot: null, rosterDayType: null,
     rosterDutyAmount: 0, lineDeductions: 0,

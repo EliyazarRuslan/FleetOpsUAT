@@ -47,6 +47,10 @@ export interface TimesheetDay {
   detailCount: number;
   recoveryFormJobs: number;
   recoveryFormDetails: number;
+  /** Breakdown reports with a towing vendor (outsourced tow) — Outsource Jobs Tier. */
+  outsourceJobs: number;
+  /** Breakdown reports with replacement_needed — Replacement Issued Tier. */
+  replacementJobs: number;
   declaredOtHours: number;
   otReasons: string[];
   remarks: string | null;

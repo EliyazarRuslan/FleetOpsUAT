@@ -396,7 +396,7 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 
 No unit test drives SQL here (the module talks to mssql directly and has no query test harness); correctness is checked by `tsc`, by the existing timesheet tests still passing, and by the manual dev check in Task 8.
 
-- [ ] **Step 1: Extend the server `TimesheetDay`**
+- [x] **Step 1: Extend the server `TimesheetDay`**
 
 In `src/server/timesheet/timesheet.ts`, directly after the `recoveryFormDetails: number;` line inside `export interface TimesheetDay`, add:
 
@@ -409,7 +409,7 @@ In `src/server/timesheet/timesheet.ts`, directly after the `recoveryFormDetails:
   replacementJobs: number;
 ```
 
-- [ ] **Step 2: Extend `DailyAgg` and `emptyAgg`**
+- [x] **Step 2: Extend `DailyAgg` and `emptyAgg`**
 
 In `interface DailyAgg`, after `recoveryFormDetails: number;` add:
 
@@ -425,7 +425,7 @@ In `const emptyAgg = (): DailyAgg => ({ … })`, after `recoveryFormDetails: 0,`
   replacementJobs: 0,
 ```
 
-- [ ] **Step 3: Extend the breakdown_reports aggregation SQL**
+- [x] **Step 3: Extend the breakdown_reports aggregation SQL**
 
 In the `breakdown_reports br` query inside `getTimesheet`, after the line `COUNT(*) AS jobs,` add:
 
@@ -434,7 +434,7 @@ In the `breakdown_reports br` query inside `getTimesheet`, after the line `COUNT
           SUM(CASE WHEN br.replacement_needed = 1 THEN 1 ELSE 0 END) AS replacementJobs,
 ```
 
-- [ ] **Step 4: Fold the counts into the aggregate**
+- [x] **Step 4: Fold the counts into the aggregate**
 
 In the `for (const r of breakdown.recordset)` loop, after `a.breakdownJobs += Number(r.jobs) || 0;` add:
 
@@ -443,7 +443,7 @@ In the `for (const r of breakdown.recordset)` loop, after `a.breakdownJobs += Nu
     a.replacementJobs += Number(r.replacementJobs) || 0;
 ```
 
-- [ ] **Step 5: Emit them on the day**
+- [x] **Step 5: Emit them on the day**
 
 In the `daysOut.push({ … })` object, after `recoveryFormDetails: a.recoveryFormDetails,` add:
 
@@ -452,7 +452,7 @@ In the `daysOut.push({ … })` object, after `recoveryFormDetails: a.recoveryFor
       replacementJobs: a.replacementJobs,
 ```
 
-- [ ] **Step 6: Mirror on the client type**
+- [x] **Step 6: Mirror on the client type**
 
 In `src/components/incentives/time-record/types.ts`, inside `export interface TimesheetDay`, find `recoveryFormDetails: number;` and add after it:
 
@@ -465,17 +465,17 @@ In `src/components/incentives/time-record/types.ts`, inside `export interface Ti
 
 If that interface has no `recoveryFormDetails` field, add the two lines right after `recoveryFormJobs: number;` instead.
 
-- [ ] **Step 7: Update every full-object `TimesheetDay` fixture**
+- [x] **Step 7: Update every full-object `TimesheetDay` fixture**
 
 Run: `grep -rln "lineDeductions: 0" src`
 Expected list: `pulse.test.ts`, `export.test.ts`, `autoIncentives.test.ts`, `ledger.helpers.test.ts`. In each, add `outsourceJobs: 0, replacementJobs: 0,` to the fixture object right after `recoveryFormDetails: 0,` (keep the file's one-per-line or packed style).
 
-- [ ] **Step 8: Typecheck and run the timesheet + component tests**
+- [x] **Step 8: Typecheck and run the timesheet + component tests**
 
 Run: `npx tsc --noEmit && npx vitest run src/server/timesheet src/components/incentives`
 Expected: PASS, no type errors. If `tsc` reports another `TimesheetDay` literal missing the fields, add them there too.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add src/server/timesheet/timesheet.ts src/components/incentives/time-record/types.ts src/server/timesheet/*.test.ts src/components/incentives/time-record/ledger.helpers.test.ts
