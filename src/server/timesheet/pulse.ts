@@ -38,7 +38,11 @@ export function futureRosterDuty(days: readonly TimesheetDay[], today: string = 
   return round2(days.filter((d) => d.date > today).reduce((s, d) => s + d.rosterDutyAmount, 0));
 }
 
-const jobIncentives = (a: AutoAmounts) => a.detailingAmount + a.dailyWdAmount + a.saturdayAmount + a.kpiAmount;
+/** Everything the "job incentives" chip covers: per-job/day rates plus the two
+ *  RECOVERY-only monthly tiers (0 for DETAILING) — everything in autoGross
+ *  except OT trips and Breakdown Roster duty, which get their own chips. */
+const jobIncentives = (a: AutoAmounts) =>
+  a.detailingAmount + a.dailyWdAmount + a.saturdayAmount + a.kpiAmount + a.outsourceTierAmount + a.replacementTierAmount;
 
 /** Previous yyyy-mm of a yyyy-mm month. */
 export function previousMonthOf(month: string): string {

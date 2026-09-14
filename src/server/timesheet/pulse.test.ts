@@ -82,6 +82,20 @@ describe('buildPulse', () => {
     expect(p.daily[4].slot).toBe(1);
   });
 
+  it('job-incentives chip includes the Outsource Jobs and Replacement Issued tiers, and chips reconcile to monthToDate', () => {
+    const split2 = {
+      detailing: auto({ detailingAmount: 4, dailyWdAmount: 10, otTripAmount: 5, deductionsAmount: 2 }),
+      recovery: auto({ breakdownRosterAmount: 20, outsourceTierAmount: 8, replacementTierAmount: 48, otTripAmount: 3, deductionsAmount: 1 }),
+    };
+    const p = buildPulse([day('2026-09-01')], split2, '2026-09', 0, null, today);
+    expect(p.detailing).toBe(70); // 4 + 10 (detailing job-based) + 8 + 48 (recovery tiers)
+    expect(p.recoveryDuty).toBe(20);
+    expect(p.otTrips).toBe(8);
+    expect(p.deductions).toBe(3);
+    expect(p.monthToDate).toBe(95);
+    expect(p.detailing + p.otTrips + p.recoveryDuty - p.deductions).toBe(p.monthToDate);
+  });
+
   it('a month with nothing yet projects just the planned roster duty', () => {
     const p = buildPulse([day('2026-10-01', { rosterDutyAmount: 30 })], { detailing: auto(), recovery: auto({ breakdownRosterAmount: 30 }) }, '2026-10', 30, null, today);
     expect(p.monthToDate).toBe(0);
