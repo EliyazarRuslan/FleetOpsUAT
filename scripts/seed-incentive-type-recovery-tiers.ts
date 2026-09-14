@@ -24,6 +24,9 @@ const TABLE = 'fc_timesheet_incentive_types';
 const CATEGORY = 'RECOVERY';
 const ANCHOR = 'Breakdown incentives';
 const LABELS = ['Outsource Jobs Tier', 'Replacement Issued Tier'] as const;
+// Any of these already in the table anchors the insert point: the fixed anchor
+// row plus every label this script owns (earlier ones are inserted first).
+const PRIOR_LABELS = [ANCHOR, ...LABELS] as const;
 
 async function main() {
   const pool = await getPool();
@@ -55,13 +58,11 @@ async function main() {
     }
 
     // Insert after the anchor row (or after the last RECOVERY row).
-    const anchor = await pool
-      .request()
-      .input('cat', sql.NVarChar(20), CATEGORY)
-      .input('anchor', sql.NVarChar(100), ANCHOR)
-      .query(`
+    const anchorReq = pool.request().input('cat', sql.NVarChar(20), CATEGORY);
+    PRIOR_LABELS.forEach((l, i) => anchorReq.input(`p${i}`, sql.NVarChar(100), l));
+    const anchor = await anchorReq.query(`
         SELECT COALESCE(
-          (SELECT MAX(seq) FROM ${TABLE} WHERE category = @cat AND label IN (@anchor, 'Outsource Jobs Tier')),
+          (SELECT MAX(seq) FROM ${TABLE} WHERE category = @cat AND label IN (${PRIOR_LABELS.map((_, i) => `@p${i}`).join(', ')})),
           (SELECT MAX(seq) FROM ${TABLE} WHERE category = @cat),
           0
         ) AS afterSeq
