@@ -829,7 +829,7 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 
 Pattern copied from `scripts/seed-incentive-type-breakdown.ts`; inserts after "Breakdown incentives" instead of at seq 1.
 
-- [ ] **Step 1: Write the script**
+- [x] **Step 1: Write the script**
 
 ```ts
 /**
@@ -934,12 +934,12 @@ main()
 
 (The `label IN (@anchor, 'Outsource Jobs Tier')` anchor means the second label lands right after the first one, so the order is Breakdown incentives → Outsource Jobs Tier → Replacement Issued Tier.)
 
-- [ ] **Step 2: Typecheck the script**
+- [x] **Step 2: Typecheck the script**
 
 Run: `npx tsc --noEmit`
 Expected: no errors (the repo tsconfig already covers `scripts/`, the same way the existing seed scripts are checked).
 
-- [ ] **Step 3: Run against dev (GBWH03V — `.env.local`)**
+- [x] **Step 3: Run against dev (GBWH03V — `.env.local`)**
 
 Run: `npx tsx scripts/seed-incentive-type-recovery-tiers.ts`
 Expected output (first run):
@@ -953,7 +953,7 @@ Run again: both lines say `already present`.
 
 Do **not** run against PROD (CRMDB01V) — record it as a go-live step instead (Task 8).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add scripts/seed-incentive-type-recovery-tiers.ts
