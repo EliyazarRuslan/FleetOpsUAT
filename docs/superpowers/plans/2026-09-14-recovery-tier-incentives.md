@@ -680,7 +680,7 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
 - Modify: `src/components/incentives/time-record/ledger.helpers.ts`
 - Modify: `src/components/incentives/time-record/ledger.helpers.test.ts`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `ledger.helpers.test.ts`, inside `describe('AUTO amount mapping', …)`:
 
@@ -728,12 +728,12 @@ Find the existing `describe` that tests `whyAmount` (search `whyAmount(` in the 
   });
 ```
 
-- [ ] **Step 2: Run the tests to confirm they fail**
+- [x] **Step 2: Run the tests to confirm they fail**
 
 Run: `npx vitest run src/components/incentives/time-record/ledger.helpers.test.ts`
 Expected: FAIL — `autoKeyFor('Outsource Jobs Tier')` returns null, `whyAmount` returns null.
 
-- [ ] **Step 3: Implement the mapping**
+- [x] **Step 3: Implement the mapping**
 
 In `ledger.helpers.ts`:
 
@@ -765,7 +765,7 @@ Add to `AUTO_FIELD`:
 
 `ROW_DEDUCTION_KIND` is unchanged — the tier rows are month-level like KPI, so their deductions stay on the footer.
 
-- [ ] **Step 4: Implement the why-builders**
+- [x] **Step 4: Implement the why-builders**
 
 Add these helpers above `WHY_BUILDERS`:
 
@@ -806,12 +806,12 @@ Add two entries to `WHY_BUILDERS`:
 
 Note `plural(3, 'replacement')` → `3 replacements` and `plural(1, 'outsource job')` → `1 outsource job`, matching the tests.
 
-- [ ] **Step 5: Run tests, typecheck, lint**
+- [x] **Step 5: Run tests, typecheck, lint**
 
 Run: `npx tsc --noEmit && npm run lint && npx vitest run src/components/incentives`
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/components/incentives/time-record/ledger.helpers.ts src/components/incentives/time-record/ledger.helpers.test.ts

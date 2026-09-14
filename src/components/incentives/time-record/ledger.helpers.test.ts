@@ -78,6 +78,21 @@ describe('AUTO amount mapping', () => {
     expect(unattributedDeductions(amounts({ deductionsAmount: 9 }), rows)).toBe(9);
     expect(unattributedDeductions(amounts(), rows)).toBe(0);
   });
+
+  it('maps the Recovery tier labels and leaves look-alike catalogue labels alone', () => {
+    expect(autoKeyFor('Outsource Jobs Tier')).toBe('outsource');
+    expect(autoKeyFor('Replacement Issued Tier')).toBe('replacement');
+    expect(autoKeyFor('Replacement Vehicle Handover')).toBeNull();
+    expect(autoKeyFor('Outsourced Cleaning')).toBeNull();
+  });
+
+  it('tier rows auto-fill from their AutoAmounts fields', () => {
+    const a = amounts({ outsourceTierAmount: 8, replacementTierAmount: 48 });
+    expect(autoGross('Outsource Jobs Tier', a)).toBe(8);
+    expect(autoGross('Replacement Issued Tier', a)).toBe(48);
+    expect(autoCell('Outsource Jobs Tier', a)).toEqual({ gross: 8, deduction: 0, net: 8 });
+    expect(autoGross('Outsource Jobs Tier', amounts())).toBeNull();
+  });
 });
 
 describe('whyAmount evidence', () => {
@@ -114,6 +129,29 @@ describe('whyAmount evidence', () => {
 
   it('returns null for non-auto types', () => {
     expect(whyAmount('$2 Mobile Allowance', 'DETAILING', days)).toBeNull();
+  });
+
+  it('Outsource Jobs Tier explains the band and lists towing days with refs', () => {
+    const days = [
+      day({ date: '2026-09-01', breakdownJobs: 2, outsourceJobs: 2, jobRefs: ['CRSR-1', 'CRSR-2'] }),
+      day({ date: '2026-09-02', breakdownJobs: 1, outsourceJobs: 0 }),
+      day({ date: '2026-09-03', breakdownJobs: 1, outsourceJobs: 1, jobRefs: ['CRSR-3'] }),
+    ];
+    const why = whyAmount('Outsource Jobs Tier', 'RECOVERY', days);
+    expect(why?.rule).toContain('3 outsource jobs so far');
+    expect(why?.rule).toContain('≤ 30 → $8 · 31–40 → $4 · > 40 → $2');
+    expect(why?.rows.map((r) => [r.date, r.label, r.amount])).toEqual([
+      ['2026-09-01', '2 outsource jobs · CRSR-1, CRSR-2', null],
+      ['2026-09-03', '1 outsource job · CRSR-3', null],
+    ]);
+  });
+
+  it('Replacement Issued Tier explains the band and lists replacement days', () => {
+    const days = [day({ date: '2026-09-05', replacementJobs: 3, jobRefs: ['CRSR-9'] })];
+    const why = whyAmount('Replacement Issued Tier', 'RECOVERY', days);
+    expect(why?.rule).toContain('3 replacements so far');
+    expect(why?.rule).toContain('≤ 60 → $48 · 61–65 → $42 · 66–75 → $36 · > 75 → $32');
+    expect(why?.rows).toEqual([{ date: '2026-09-05', label: '3 replacements · CRSR-9', amount: null }]);
   });
 });
 

@@ -1,5 +1,6 @@
 import { DAY_TYPE_LABEL, SLOT_LABEL, SLOT_SHORT, type RosterSlot } from '@/lib/breakdownRoster/types';
 import { DAILY_WD_AMOUNT, SATURDAY_AMOUNT } from '@/lib/earningsLedger/rules';
+import { OUTSOURCE_TIERS, REPLACEMENT_TIERS, describeTiers } from '@/lib/earningsLedger/tiers';
 import { DETAIL_RATE, KPI_AMOUNT, KPI_JOB_TARGET } from '@/server/timesheet/autoIncentives';
 import type { AutoAmounts, AutoAmountsView, EarningsPulse, IncentiveCategory, IncentiveRow, LedgerLine, LedgerTargetKind, TimesheetDay } from './types';
 
@@ -29,7 +30,7 @@ export function lastDayOfMonth(month: string): string {
 /* ── AUTO amounts ──────────────────────────────────────────────────── */
 
 /** Which auto-fed bucket an incentive-type label maps to. */
-export type AutoKey = 'breakdown' | 'otTrip' | 'detailing' | 'dailyWd' | 'saturday' | 'kpi';
+export type AutoKey = 'breakdown' | 'otTrip' | 'detailing' | 'dailyWd' | 'saturday' | 'kpi' | 'outsource' | 'replacement';
 
 /** Order matters: 'breakdown' is tested first so "Breakdown incentives" can
  *  never fall into another bucket even if a catalogue label mentions details. */
@@ -40,6 +41,8 @@ const AUTO_KEY_MATCHERS: ReadonlyArray<readonly [string, AutoKey]> = [
   ['daily wd', 'dailyWd'],
   ['saturday', 'saturday'],
   ['kpi', 'kpi'],
+  ['outsource job', 'outsource'],
+  ['replacement issued', 'replacement'],
 ];
 
 const AUTO_FIELD: Readonly<Record<AutoKey, keyof AutoAmounts>> = {
@@ -49,6 +52,8 @@ const AUTO_FIELD: Readonly<Record<AutoKey, keyof AutoAmounts>> = {
   dailyWd: 'dailyWdAmount',
   saturday: 'saturdayAmount',
   kpi: 'kpiAmount',
+  outsource: 'outsourceTierAmount',
+  replacement: 'replacementTierAmount',
 };
 
 /** Deduction kinds that attach to exactly one AUTO row. JOB / DAY deductions
@@ -176,6 +181,20 @@ function detailRows(days: readonly TimesheetDay[]): EvidenceRow[] {
   });
 }
 
+function countRows(
+  days: readonly TimesheetDay[],
+  pick: (d: TimesheetDay) => number,
+  noun: string,
+): EvidenceRow[] {
+  return days.flatMap((d) => {
+    const n = pick(d);
+    return n === 0 ? [] : [{ date: d.date, label: `${plural(n, noun)}${refsSuffix(d.jobRefs)}`, amount: null }];
+  });
+}
+
+const outsourceOf = (d: TimesheetDay): number => d.outsourceJobs ?? 0;
+const replacementOf = (d: TimesheetDay): number => d.replacementJobs ?? 0;
+
 const WEEKDAYS = [1, 2, 3, 4, 5] as const;
 const SATURDAY = [6] as const;
 
@@ -205,6 +224,20 @@ const WHY_BUILDERS: Readonly<Record<AutoKey, (days: readonly TimesheetDay[], cat
     return {
       rule: `$${KPI_AMOUNT} once the ${CATEGORY_WORD[category]} table reaches ${KPI_JOB_TARGET} jobs in the month (${total} so far).`,
       rows: [],
+    };
+  },
+  outsource: (days) => {
+    const total = days.reduce((s, d) => s + outsourceOf(d), 0);
+    return {
+      rule: `Flat monthly amount by this SRT's breakdown reports with a towing vendor (${total} outsource jobs so far): ${describeTiers(OUTSOURCE_TIERS)}. Recovery only, from Jan 2026.`,
+      rows: countRows(days, outsourceOf, 'outsource job'),
+    };
+  },
+  replacement: (days) => {
+    const total = days.reduce((s, d) => s + replacementOf(d), 0);
+    return {
+      rule: `Flat monthly amount by this SRT's breakdown reports with a replacement vehicle issued (${total} replacements so far): ${describeTiers(REPLACEMENT_TIERS)}. Recovery only, from Jan 2026.`,
+      rows: countRows(days, replacementOf, 'replacement'),
     };
   },
 };
