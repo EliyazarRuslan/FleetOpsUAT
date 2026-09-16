@@ -73,9 +73,14 @@ export default function AssignmentsPage() {
 
   const clearFilters = useCallback(() => setFilter(EMPTY_COMPLETED_FILTER), []);
 
-  // 401 → bounce to login
-  if (unauthorized) {
+  // 401 → bounce to login (effect, not render — logout during render fights the
+  // auth gate and looks like a refresh/blink loop on App Proxy).
+  useEffect(() => {
+    if (!unauthorized) return;
     handleLogout();
+  }, [unauthorized, handleLogout]);
+
+  if (unauthorized) {
     return null;
   }
 

@@ -67,6 +67,9 @@ function setEnv(overrides: Record<string, string | undefined> = {}) {
     AZURE_AD_TENANT_ID: 'tid',
     AZURE_AD_CLIENT_ID: 'cid',
     AZURE_AD_CLIENT_SECRET: 'sec',
+    AZURE_AD_REDIRECT_URI: '',
+    AZURE_AD_PUBLIC_REDIRECT_URI: '',
+    MOBILE_PUBLIC_HOSTS: '',
     JWT_SECRET: 'jwt-secret',
     PUBLIC_APP_URL: 'https://app.example.com',
     NODE_ENV: 'test',
@@ -86,11 +89,49 @@ describe('GET /api/auth/sso/callback', () => {
     expect(body.error).toMatch(/AZURE_AD_CLIENT_SECRET/);
   });
 
-  it('500 in production when PUBLIC_APP_URL unset', async () => {
-    setEnv({ PUBLIC_APP_URL: '', NODE_ENV: 'production' });
+  it('500 in production when no redirect URI can be resolved', async () => {
+    setEnv({ PUBLIC_APP_URL: '', AZURE_AD_REDIRECT_URI: '', NODE_ENV: 'production' });
     const { GET } = await loadRoute();
     const res = await GET(req({ code: 'abc' }));
     expect(res.status).toBe(500);
+  });
+
+  it('uses redirectUri from state for token exchange and post-login base', async () => {
+    setEnv({
+      MOBILE_PUBLIC_HOSTS:
+        'fleetopsmobile-goldbellcorp.msappproxy.net,fleetops-mobile.internal',
+      AZURE_AD_REDIRECT_URI: 'https://fleetops.goldbell.com.sg/api/auth/sso/callback',
+      PUBLIC_APP_URL: 'https://fleetops.goldbell.com.sg',
+    });
+    const { SignJWT } = await import('jose');
+    const state = await new SignJWT({
+      redirect: '/m/sso/bridge',
+      redirectUri:
+        'https://fleetopsmobile-goldbellcorp.msappproxy.net/api/auth/sso/callback',
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setExpirationTime('10m')
+      .sign(new TextEncoder().encode('jwt-secret'));
+
+    global.fetch = vi.fn(async () => new Response(null, { status: 500 })) as unknown as typeof fetch;
+    const { GET } = await loadRoute();
+    await GET(
+      req(
+        { code: 'authcode', state },
+        { host: 'fleetops-mobile.internal' },
+      ),
+    );
+    const body = (
+      (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1] as {
+        body: URLSearchParams;
+      }
+    ).body.toString();
+    expect(body).toContain(
+      'redirect_uri=' +
+        encodeURIComponent(
+          'https://fleetopsmobile-goldbellcorp.msappproxy.net/api/auth/sso/callback',
+        ),
+    );
   });
 
   it('redirects to /login?error=sso_denied when error param present', async () => {

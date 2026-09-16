@@ -5,6 +5,7 @@ import type { AuthUser, Role } from '@/types/auth';
 import { rolesOf } from '@/types/auth';
 import { getPool, sql } from '@/lib/db';
 import { getWebJwtSecret } from '@/lib/jwt-secrets';
+import { matchedPublicHost, parsePublicHosts } from '@/lib/public-host';
 
 const COOKIE_NAME = 'fleetops_token';
 const COOKIE_MAX_AGE = 60 * 60 * 8; // 8 hours — shorter than GBCR's 24h
@@ -52,6 +53,11 @@ export async function verifyToken(
 function isHttpsRequest(request: NextRequest): boolean {
   const forwarded = request.headers.get('x-forwarded-proto');
   if (forwarded) return forwarded.split(',')[0].trim() === 'https';
+  // Entra App Proxy terminates TLS externally and often hits Node over plain
+  // HTTP without X-Forwarded-Proto. Public-edge Host is still HTTPS to the
+  // browser — mark Secure so password/SSO cookies stick on msappproxy hosts.
+  const publicHosts = parsePublicHosts(process.env.MOBILE_PUBLIC_HOSTS);
+  if (matchedPublicHost(request.headers, publicHosts)) return true;
   return request.nextUrl.protocol === 'https:';
 }
 

@@ -19,6 +19,8 @@ describe('GET /api/auth/sso', () => {
     vi.stubEnv('AZURE_AD_TENANT_ID', '');
     vi.stubEnv('AZURE_AD_CLIENT_ID', 'cid');
     vi.stubEnv('JWT_SECRET', 'secret');
+    vi.stubEnv('AZURE_AD_REDIRECT_URI', '');
+    vi.stubEnv('MOBILE_PUBLIC_HOSTS', '');
     vi.stubEnv('PUBLIC_APP_URL', 'https://app.example.com');
     const { GET } = await loadRoute();
     const res = await GET(req());
@@ -31,29 +33,35 @@ describe('GET /api/auth/sso', () => {
     vi.stubEnv('AZURE_AD_TENANT_ID', 'tid');
     vi.stubEnv('AZURE_AD_CLIENT_ID', '');
     vi.stubEnv('JWT_SECRET', 'secret');
+    vi.stubEnv('AZURE_AD_REDIRECT_URI', '');
+    vi.stubEnv('MOBILE_PUBLIC_HOSTS', '');
     vi.stubEnv('PUBLIC_APP_URL', 'https://app.example.com');
     const { GET } = await loadRoute();
     const res = await GET(req());
     expect(res.status).toBe(500);
   });
 
-  it('500 in production when PUBLIC_APP_URL unset', async () => {
+  it('500 in production when no redirect URI can be resolved', async () => {
     vi.stubEnv('AZURE_AD_TENANT_ID', 'tid');
     vi.stubEnv('AZURE_AD_CLIENT_ID', 'cid');
     vi.stubEnv('JWT_SECRET', 'secret');
+    vi.stubEnv('AZURE_AD_REDIRECT_URI', '');
+    vi.stubEnv('MOBILE_PUBLIC_HOSTS', '');
     vi.stubEnv('PUBLIC_APP_URL', '');
     vi.stubEnv('NODE_ENV', 'production');
     const { GET } = await loadRoute();
     const res = await GET(req());
     expect(res.status).toBe(500);
     const body = await res.json();
-    expect(body.error).toMatch(/PUBLIC_APP_URL/);
+    expect(body.error).toMatch(/SSO not configured/);
   });
 
   it('redirects with PUBLIC_APP_URL when set', async () => {
     vi.stubEnv('AZURE_AD_TENANT_ID', 'tid');
     vi.stubEnv('AZURE_AD_CLIENT_ID', 'cid');
     vi.stubEnv('JWT_SECRET', 'secret');
+    vi.stubEnv('AZURE_AD_REDIRECT_URI', '');
+    vi.stubEnv('MOBILE_PUBLIC_HOSTS', '');
     vi.stubEnv('PUBLIC_APP_URL', 'https://app.example.com');
     const { GET } = await loadRoute();
     const res = await GET(req());
@@ -70,6 +78,8 @@ describe('GET /api/auth/sso', () => {
     vi.stubEnv('AZURE_AD_TENANT_ID', 'tid');
     vi.stubEnv('AZURE_AD_CLIENT_ID', 'cid');
     vi.stubEnv('JWT_SECRET', 'secret');
+    vi.stubEnv('AZURE_AD_REDIRECT_URI', '');
+    vi.stubEnv('MOBILE_PUBLIC_HOSTS', '');
     vi.stubEnv('PUBLIC_APP_URL', '');
     vi.stubEnv('NODE_ENV', 'development');
     const { GET } = await loadRoute();
@@ -83,11 +93,32 @@ describe('GET /api/auth/sso', () => {
     vi.stubEnv('AZURE_AD_TENANT_ID', 'tid');
     vi.stubEnv('AZURE_AD_CLIENT_ID', 'cid');
     vi.stubEnv('JWT_SECRET', 'secret');
+    vi.stubEnv('AZURE_AD_REDIRECT_URI', '');
+    vi.stubEnv('MOBILE_PUBLIC_HOSTS', '');
     vi.stubEnv('PUBLIC_APP_URL', 'https://app.example.com/');
     const { GET } = await loadRoute();
     const res = await GET(req());
     const location = decodeURIComponent(res.headers.get('location') || '');
     expect(location).toContain('redirect_uri=https://app.example.com/api/auth/sso/callback');
     expect(location).not.toContain('//api/auth/sso/callback');
+  });
+
+  it('uses the App Proxy public reply URL when Host is the internal alias', async () => {
+    vi.stubEnv('AZURE_AD_TENANT_ID', 'tid');
+    vi.stubEnv('AZURE_AD_CLIENT_ID', 'cid');
+    vi.stubEnv('JWT_SECRET', 'secret');
+    vi.stubEnv('AZURE_AD_REDIRECT_URI', 'https://fleetops.goldbell.com.sg/api/auth/sso/callback');
+    vi.stubEnv('PUBLIC_APP_URL', 'https://fleetops.goldbell.com.sg');
+    vi.stubEnv(
+      'MOBILE_PUBLIC_HOSTS',
+      'fleetopsmobile-goldbellcorp.msappproxy.net,fleetops-mobile.internal',
+    );
+    const { GET } = await loadRoute();
+    const res = await GET(req({ host: 'fleetops-mobile.internal:4011' }));
+    expect(res.status).toBe(307);
+    const location = decodeURIComponent(res.headers.get('location') || '');
+    expect(location).toContain(
+      'redirect_uri=https://fleetopsmobile-goldbellcorp.msappproxy.net/api/auth/sso/callback',
+    );
   });
 });

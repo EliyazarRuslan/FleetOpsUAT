@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { SignJWT } from 'jose';
-import { resolvePublicAppUrl } from '@/lib/public-url';
+import { resolveSsoStartRedirect } from '@/lib/sso-redirect';
 
 const TENANT_ID = process.env.AZURE_AD_TENANT_ID;
 const CLIENT_ID = process.env.AZURE_AD_CLIENT_ID;
-const STATIC_REDIRECT_URI = process.env.AZURE_AD_REDIRECT_URI;
 
 function sanitizeRedirect(url: string | null): string {
   if (!url) return '/';
@@ -19,8 +18,8 @@ function getStateSecret(): Uint8Array {
   return new TextEncoder().encode(raw);
 }
 
-async function signState(redirect: string): Promise<string> {
-  return new SignJWT({ redirect })
+async function signState(redirect: string, redirectUri: string): Promise<string> {
+  return new SignJWT({ redirect, redirectUri })
     .setProtectedHeader({ alg: 'HS256' })
     .setExpirationTime('10m')
     .sign(getStateSecret());
@@ -35,35 +34,28 @@ export async function GET(request: NextRequest) {
   }
 
   const safeRedirect = sanitizeRedirect(request.nextUrl.searchParams.get('redirect'));
-
-  const staticUri = STATIC_REDIRECT_URI?.trim();
-  let redirectUri: string;
-  if (staticUri) {
-    // Explicit match to Entra app registration (recommended for HTTPS + custom port).
-    redirectUri = staticUri;
-  } else {
-    // Build from trusted public URL — never from attacker-controllable Host /
-    // X-Forwarded-* in production. Initiation and callback MUST agree.
-    const base = resolvePublicAppUrl(request);
-    if (!base) {
-      console.error(
-        '[sso] PUBLIC_APP_URL is not set in production; refusing to build redirect URI from request headers',
-      );
-      return NextResponse.json(
-        { success: false, error: 'SSO not configured: PUBLIC_APP_URL is required in production' },
-        { status: 500 },
-      );
-    }
-    redirectUri = `${base}/api/auth/sso/callback`;
+  const choice = resolveSsoStartRedirect(request, 'web');
+  if (!choice) {
+    console.error(
+      '[sso] no redirect URI: set AZURE_AD_REDIRECT_URI / PUBLIC_APP_URL (LAN) or AZURE_AD_PUBLIC_REDIRECT_URI / MOBILE_PUBLIC_HOSTS (public edge)',
+    );
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          'SSO not configured: set AZURE_AD_REDIRECT_URI or PUBLIC_APP_URL (and AZURE_AD_PUBLIC_REDIRECT_URI or MOBILE_PUBLIC_HOSTS for the public mobile host)',
+      },
+      { status: 500 },
+    );
   }
 
   const params = new URLSearchParams({
     client_id: CLIENT_ID,
     response_type: 'code',
-    redirect_uri: redirectUri,
+    redirect_uri: choice.redirectUri,
     response_mode: 'query',
     scope: 'openid profile email User.Read',
-    state: await signState(safeRedirect),
+    state: await signState(safeRedirect, choice.redirectUri),
     prompt: 'select_account',
   });
 

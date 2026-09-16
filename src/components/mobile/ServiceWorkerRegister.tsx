@@ -9,9 +9,22 @@
  * out stale code on every edit. Registration failures are swallowed — the
  * app must stay usable even if the SW cannot install (e.g. unsupported
  * context). Offline behaviour is verified against `next build && next start`.
+ *
+ * Entra App Proxy pilot: do NOT register a SW on `*.msappproxy.net`. The
+ * worker's skipWaiting + page reload-on-activate loop, combined with App
+ * Proxy latency on navigations, presents as a post-login blink/refresh loop.
+ * Existing registrations are unregistered so already-affected phones recover
+ * without a manual "Clear site data".
  */
 
 import { useEffect } from 'react';
+
+function isAppProxyHost(hostname: string): boolean {
+  return (
+    hostname.endsWith('.msappproxy.net') ||
+    hostname.endsWith('.internal')
+  );
+}
 
 export default function ServiceWorkerRegister(): null {
   // react-doctor-disable-next-line react-doctor/effect-needs-cleanup -- every listener IS cleaned up: they attach inside the async register() .then and push their detach fns into `detachers`, which the returned cleanup runs; the analyzer can't trace through the promise
@@ -19,6 +32,16 @@ export default function ServiceWorkerRegister(): null {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
       return;
     }
+
+    // App Proxy / internal alias: tear down any prior worker and skip install.
+    if (isAppProxyHost(window.location.hostname)) {
+      void navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        .catch(() => undefined);
+      return;
+    }
+
     // Dev (Turbopack) serves unhashed, mutable chunk URLs — a caching worker
     // would hand out stale code. Offline behaviour is verified against
     // `next build && next start`.
@@ -34,27 +57,29 @@ export default function ServiceWorkerRegister(): null {
     // so unmount can unwind them all (updatefound on the long-lived
     // registration, statechange on each installing worker).
     const detachers: Array<() => void> = [];
+    // At most one forced reload per tab after a waiting worker takes over.
+    // Reloading on every `activated` event (previous behaviour) races with
+    // skipWaiting/clients.claim and looks like a post-login blink loop.
+    let reloadedForController = false;
+
+    const onControllerChange = () => {
+      if (cancelled || reloadedForController) return;
+      reloadedForController = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    detachers.push(() =>
+      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange),
+    );
 
     const register = () => {
       navigator.serviceWorker
         .register('/sw.js')
         .then((registration) => {
           if (cancelled) return;
+          // Quiet update check — do not reload from statechange; wait for
+          // controllerchange after skipWaiting so we only reload once.
           registration.update().catch(() => undefined);
-
-          const onUpdateFound = () => {
-            const worker = registration.installing;
-            if (!worker) return;
-            const onStateChange = () => {
-              if (worker.state === 'activated' && navigator.serviceWorker.controller) {
-                window.location.reload();
-              }
-            };
-            worker.addEventListener('statechange', onStateChange);
-            detachers.push(() => worker.removeEventListener('statechange', onStateChange));
-          };
-          registration.addEventListener('updatefound', onUpdateFound);
-          detachers.push(() => registration.removeEventListener('updatefound', onUpdateFound));
         })
         .catch(() => {
           // Non-fatal: offline page caching simply won't be available.
