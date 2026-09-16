@@ -93,8 +93,8 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     const token = getMobileToken();
     const stored = readStoredUser();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot session restore from localStorage on mount; pre-existing pattern, flagged after react-hooks plugin bump
     if (token && stored) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot session restore from localStorage on mount; pre-existing pattern, flagged after react-hooks plugin bump
       setUser(stored); // react-doctor-disable-line react-doctor/no-initialize-state -- auth loading two-pass: session restored from localStorage after mount, so `user` intentionally flips post-hydration to stay SSR-safe
       void mirrorToken(token);
     } else {
