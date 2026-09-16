@@ -59,7 +59,11 @@ const HEADER_TO_COL: Array<{ header: string; col: string; date?: boolean }> = [
   { header: 'date ready to return', col: 'date_ready_to_return', date: true },
   { header: 'remarks', col: 'remarks' },
   { header: 'car park location based on driver submission', col: 'car_park_driver' },
-  { header: 'car park location', col: 'car_park_location' },
+  // "Parking" (car-park level: "Lv4", "TPY Lv1", "3"…) is what ops track as the
+  // vehicle's car park — it feeds the Car Park column. The sheet's older
+  // "Car Park Location" column (Spottis/Out) is deliberately NOT mapped so the
+  // two never fight over car_park_location.
+  { header: 'parking', col: 'car_park_location' },
   { header: 'in-car camera', col: 'in_car_camera' },
   { header: 'ownership', col: 'ownership' },
   { header: 'mileage', col: 'mileage' },
@@ -101,7 +105,7 @@ function resolveColumns(headerRow: unknown[]): { vehicleIdx: number; hits: Colum
   return { vehicleIdx, hits };
 }
 
-function parseWorkbook(buffer: Buffer): { rows: PoolRow[]; skipped: number; mappedCols: string[] } {
+export function parseWorkbook(buffer: Buffer): { rows: PoolRow[]; skipped: number; mappedCols: string[] } {
   const wb = XLSX.read(buffer, { cellDates: true });
   const ws = wb.Sheets[SHEET];
   if (!ws) {
@@ -187,7 +191,7 @@ export async function previewReplacementPoolUpload(buffer: Buffer): Promise<Fixe
     newCount: rows.length - updateCount,
     updateCount,
     sample: {
-      headers: ['Vehicle', 'Allocation', 'Make & Model', 'Status', 'Car Park Location'],
+      headers: ['Vehicle', 'Allocation', 'Make & Model', 'Status', 'Car Park (Parking)'],
       rows: rows
         .slice(0, 8)
         .map((r) => [

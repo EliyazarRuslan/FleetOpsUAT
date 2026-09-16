@@ -101,6 +101,7 @@ function PoolRowLg({ v, row }: PoolRowLgProps) {
           <PoolAssignCell v={v} assignVehicle={assignVehicle} isAssigning={assigningId === v.id} onAssign={onAssign} canEdit={canEdit} canAssign={canAssign} />
         )}
         <td className="px-3 py-2.5 text-neutral-600 truncate">{s(v.allocation) || '—'}</td>
+        <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.carParkLocation) || '—'}</td>
         <td className="px-3 py-2.5">
           <span className="flex items-center gap-1.5 min-w-0">
             <ExpandChevron isExpanded={isExpanded} />
@@ -125,7 +126,6 @@ function PoolRowLg({ v, row }: PoolRowLgProps) {
         <td className="px-3 py-2.5 min-w-[240px]" onClick={(e) => e.stopPropagation()}>
           <EditCell value={s(v.remarks)} field="remarks" id={v.id} onSave={onSave} disabled={!canEdit('remarks')} />
         </td>
-        <td className="px-3 py-2.5 text-neutral-500 truncate">{s(v.carParkLocation) || '—'}</td>
         <td className="px-3 py-2.5 min-w-0" onClick={(e) => e.stopPropagation()}>
           <span className="flex flex-wrap items-center gap-1">
             <EditCell value={s(v.replacementFor)} field="replacementFor" id={v.id} onSave={onSave} disabled={!canEdit('replacementFor')} />
@@ -170,7 +170,9 @@ interface PoolTableLgProps {
  * Sheet-order columns trimmed to fit without horizontal scroll: OBU,
  * Colour (merged into Make & Model), New Remarks, VEP Install, Based on
  * Driver and Location live in the expanded row detail below instead.
- * Allocation lives in the group band. ("Parking" has no DB column yet.)
+ * Allocation lives in the group band. Car Park (fed by the sheet's "Parking"
+ * column via car_park_location) sits between Allocation and Vehicle, as in
+ * the ops workbook.
  */
 export default function PoolTableLg({ groups, groupControls, sort, onSort, row }: PoolTableLgProps) {
   const { collapsedGroups, onToggleGroup, orderedCategoryNames, managedNames, onMoveCategory, onRequestDeleteCategory } = groupControls;
@@ -182,6 +184,7 @@ export default function PoolTableLg({ groups, groupControls, sort, onSort, row }
           <tr className="border-b border-neutral-200">
             {assignVehicle && <th className="px-3 py-2.5 w-10"><span className="sr-only">Assign</span></th>}
             <SortableTh label="Allocation" sortKey="allocation" sort={sort} onSort={onSort} className="text-left w-24" />
+            <SortableTh label="Car Park" sortKey="carParkLocation" sort={sort} onSort={onSort} className="text-left w-24" />
             <SortableTh label="Vehicle" sortKey="vehicle" sort={sort} onSort={onSort} className="text-left w-24" />
             <SortableTh label="Make & Model" sortKey="makeModel" sort={sort} onSort={onSort} className="text-left w-44" />
             <SortableTh label="ORD" sortKey="ord" sort={sort} onSort={onSort} className="text-left w-20" />
@@ -190,7 +193,6 @@ export default function PoolTableLg({ groups, groupControls, sort, onSort, row }
             <SortableTh label="Days Out" sortKey="daysOut" sort={sort} onSort={onSort} className="text-center w-14" />
             <SortableTh label="Ready to Return" sortKey="dateReadyToReturn" sort={sort} onSort={onSort} className="text-left w-24" />
             <SortableTh label="Remarks" sortKey="remarks" sort={sort} onSort={onSort} className="text-left w-72 min-w-[240px]" />
-            <SortableTh label="Car Park" sortKey="carParkLocation" sort={sort} onSort={onSort} className="text-left w-24" />
             <SortableTh label="Replacement For" sortKey="replacementFor" sort={sort} onSort={onSort} className="text-left w-28" />
             <th className="px-3 py-2.5 label-th text-left w-28">Standby</th>
           </tr>
