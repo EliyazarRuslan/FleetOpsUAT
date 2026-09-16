@@ -38,7 +38,7 @@ const SLOT_LABEL: Record<string, string> = {
   '1130': '1130 - 1200',
   '1330': '1330 - 1400',
   RETURNS: 'Open / Close Rental',
-  TEST_DRIVE: 'Test Drive',
+  TEST_DRIVE: 'Test Drive / Self Drive',
   WAITLIST: 'Wait List',
   BREAKDOWN: 'Breakdown',
 };

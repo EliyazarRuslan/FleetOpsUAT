@@ -23,7 +23,7 @@ export const SLOT_LABELS: Record<string, string> = {
   '1130': '11:30',
   '1330': '13:30',
   RETURNS: 'Open / Close Rental',
-  TEST_DRIVE: 'Test Drive',
+  TEST_DRIVE: 'Test Drive / Self Drive',
   WAITLIST: 'Wait List',
   BREAKDOWN: 'Breakdown',
 };

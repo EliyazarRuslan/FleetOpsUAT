@@ -37,7 +37,7 @@ describe('SLOT_LABELS', () => {
       expect(SLOT_LABELS[lane]).toBeTruthy();
     }
     expect(SLOT_LABELS.RETURNS).toBe('Open / Close Rental');
-    expect(SLOT_LABELS.TEST_DRIVE).toBe('Test Drive');
+    expect(SLOT_LABELS.TEST_DRIVE).toBe('Test Drive / Self Drive');
   });
 });
 

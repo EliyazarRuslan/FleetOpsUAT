@@ -148,7 +148,7 @@ export default function BacklogRail({
   return (
     <aside
       className="space-y-3"
-      aria-label="Backlog — Wait List, Open / Close Rental, Test Drive, Cancelled"
+      aria-label="Backlog — Wait List, Open / Close Rental, Test Drive / Self Drive, Cancelled"
     >
       {/* Wait List — large, needs triage controls */}
       <WaitListSection
@@ -176,12 +176,12 @@ export default function BacklogRail({
         onJobClick={onJobClick}
       />
 
-      {/* Test Drive — uncapped cross-day lane, same chrome as the rental lane */}
+      {/* Test Drive / Self Drive — uncapped cross-day lane, same chrome as the rental lane */}
       <BacklogSection
-        title="Test Drive"
+        title="Test Drive / Self Drive"
         subtitle=""
         jobs={testDrive}
-        empty="No test-drive jobs today"
+        empty="No test-drive / self-drive jobs today"
         openSignal={openSignal}
         paged
         expandedId={expandedId}

@@ -10,7 +10,7 @@ export const SLOT_META: { key: string; label: string; maxSlots?: number }[] = [
   { key: '1130', label: '1130 - 1200', maxSlots: 9 },
   { key: '1330', label: '1330 - 1400', maxSlots: 7 },
   { key: 'RETURNS', label: 'Open / Close Rental' },
-  { key: 'TEST_DRIVE', label: 'Test Drive' },
+  { key: 'TEST_DRIVE', label: 'Test Drive / Self Drive' },
   { key: 'WAITLIST', label: 'Wait List' },
   { key: 'BREAKDOWN', label: 'Breakdown' },
 ];
