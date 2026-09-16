@@ -3,6 +3,7 @@ import { verifyToken } from '@/lib/auth';
 import type { Role } from '@/types/auth';
 import { rolesOf } from '@/types/auth';
 import { matchedPublicHost, parsePublicHosts, publicHostDecision } from '@/lib/public-host';
+import { canonicalExternalPublicHost } from '@/lib/sso-redirect';
 
 // Roles that may only use the mobile app (/m) — blocked from the web dashboard.
 const MOBILE_ONLY_ROLES = new Set<string>(['ccr', 'srt']);
@@ -149,10 +150,10 @@ export async function proxy(request: NextRequest) {
   if (publicHost) {
     const decision = publicHostDecision(pathname);
     if (decision === 'redirect-to-m') {
-      // Absolute URL built from the matched, configured hostname — never an
-      // unmatched header value — and not request.url, which behind
-      // Application Proxy may carry the internal host.
-      const response = NextResponse.redirect(`https://${publicHost}/m`);
+      // Prefer the external public hostname: App Proxy rewrites Host to the
+      // internal alias (fleetops-mobile.internal), which phones cannot open.
+      const redirectHost = canonicalExternalPublicHost() || publicHost;
+      const response = NextResponse.redirect(`https://${redirectHost}/m`);
       addSecurityHeaders(response);
       return response;
     }

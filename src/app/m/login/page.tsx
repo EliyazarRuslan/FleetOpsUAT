@@ -63,10 +63,11 @@ export default function MobileLoginPage() {
   function handleSso() {
     setError('');
     setSsoSubmitting(true);
-    // Reuse the already-configured WEB SSO flow (registered in Azure), then
-    // bridge the resulting web session into a mobile JWT at /m/sso/bridge.
+    // Cookie-free mobile SSO: App Proxy Host rewrite / missing Secure cookies
+    // break the web SSO → /m/sso/bridge → from-web chain. Mint the mobile JWT
+    // in the OAuth callback and hand it back via /m/sso/complete fragment.
     window.location.assign(
-      `/api/auth/sso?redirect=${encodeURIComponent('/m/sso/bridge')}`,
+      `/api/mobile/auth/sso/start?redirect=${encodeURIComponent('/m/assignments')}`,
     );
   }
 

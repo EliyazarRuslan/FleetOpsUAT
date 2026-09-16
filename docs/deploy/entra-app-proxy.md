@@ -62,11 +62,14 @@ server roles, no `EXECUTE` on `xp_*`. PROD must **not** reuse ReadUser for both
     MOBILE_JWT_SECRET=<>=32 random chars, different from JWT_SECRET>
     PUBLIC_APP_URL=https://<internal LAN url>            # unchanged
     AZURE_AD_REDIRECT_URI=<unchanged>
+    AZURE_AD_PUBLIC_REDIRECT_URI=https://<public-host>/api/auth/sso/callback
 
-`AZURE_AD_MOBILE_REDIRECT_URI` (read by `src/app/api/mobile/auth/sso/callback`)
-is not needed for CCR/SRT and is absent from `.env.example`; if the mobile SSO
-OAuth flow is ever exercised from the public host it needs its own Entra reply
-URL and env entry (Phase B).
+Register that same public reply URL in the Entra app registration. If
+`AZURE_AD_PUBLIC_REDIRECT_URI` is omitted, it is derived as
+`https://<first-non-internal MOBILE_PUBLIC_HOSTS host>/api/auth/sso/callback`.
+LAN SSO keeps using `AZURE_AD_REDIRECT_URI` / `PUBLIC_APP_URL`. The signed
+`state` JWT carries the exact `redirectUri` so the callback can return to the
+App Proxy hostname even when Host is the internal alias.
 
 Setting `MOBILE_JWT_SECRET` where it was previously blank invalidates every
 existing mobile token: drivers sign in once more; queued offline items that
@@ -133,8 +136,10 @@ to https.
 
 ## 6. Known limitations (Phase B backlog)
 
-- Microsoft SSO from the public hostname redirects to the internal URL
-  (`AZURE_AD_REDIRECT_URI` is single-valued). CCR/SRT do not use SSO.
+- Microsoft SSO from the public hostname uses `AZURE_AD_PUBLIC_REDIRECT_URI`
+  (or the first non-`.internal` entry in `MOBILE_PUBLIC_HOSTS`) and carries that
+  exact reply URL in the signed `state` JWT. Register the same URI in Entra.
+  LAN continues to use `AZURE_AD_REDIRECT_URI` / `PUBLIC_APP_URL`.
 - No device binding / token versioning yet: a stolen 30-day mobile token stays
   valid until the user is deactivated or the secret rotates.
 - Lockout is keyed on the account: anyone who knows a driver's email can lock

@@ -94,12 +94,18 @@ export function MobileAuthProvider({ children }: { children: React.ReactNode }) 
     const token = getMobileToken();
     const stored = readStoredUser();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot session restore from localStorage on mount; pre-existing pattern, flagged after react-hooks plugin bump
-    if (token && stored) setUser(stored); // react-doctor-disable-line react-doctor/no-initialize-state -- auth loading two-pass: session restored from localStorage after mount, so `user` intentionally flips post-hydration to stay SSR-safe
-    // Backfill for sessions that predate the token mirror (Module G — phase
-    // 2b): without this, a runner who logged in before this change never
-    // gets a mirrored token, so Background Sync would silently do nothing
-    // for them until their next login.
-    if (token) void mirrorToken(token);
+    if (token && stored) {
+      setUser(stored); // react-doctor-disable-line react-doctor/no-initialize-state -- auth loading two-pass: session restored from localStorage after mount, so `user` intentionally flips post-hydration to stay SSR-safe
+      void mirrorToken(token);
+    } else {
+      // Orphan token or user alone must not trip the login↔assignments gate.
+      clearMobileToken();
+      try {
+        window.localStorage.removeItem(USER_KEY);
+      } catch {
+        // ignore
+      }
+    }
     // Pick up any stable-client-id scopes the worker's Background Sync
     // replay drained directly (it cannot reach clientId.ts's localStorage
     // from a worker) — see sweepWorkerDrainedScopes's doc.

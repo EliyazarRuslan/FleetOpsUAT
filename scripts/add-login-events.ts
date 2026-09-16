@@ -8,7 +8,8 @@
  * Run: npx tsx scripts/add-login-events.ts
  */
 import dotenv from 'dotenv';
-dotenv.config({ path: '.env.local' });
+dotenv.config({ path: '.env' });
+dotenv.config({ path: '.env.local', override: true });
 import { getPool } from '../src/lib/db';
 
 async function main() {

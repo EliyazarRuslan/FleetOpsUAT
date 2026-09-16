@@ -17,7 +17,9 @@ const { spawn } = require('child_process');
 const INTERNAL_PORT = parseInt(process.env.INTERNAL_PORT || '4011', 10);
 const ROOT_DIR = path.join(__dirname, '..');
 const ROOT_ENV = path.join(ROOT_DIR, '.env');
+const ROOT_ENV_LOCAL = path.join(ROOT_DIR, '.env.local');
 const STANDALONE_ENV = path.join(ROOT_DIR, '.next', 'standalone', '.env');
+const STANDALONE_ENV_LOCAL = path.join(ROOT_DIR, '.next', 'standalone', '.env.local');
 const STANDALONE_SERVER = path.join(
   __dirname,
   '..',
@@ -48,12 +50,13 @@ function log(msg) {
 }
 
 /**
- * Fill empty process.env keys from the repo `.env` without expanding `$VARS`
- * (OpenAI keys can contain `$`). Values are never logged.
+ * Fill empty process.env keys from an env file without expanding `$VARS`.
+ * Values are never logged. Call with `.env.local` first so it has Next's
+ * documented precedence over `.env`.
  */
-function applyRootEnv(target) {
-  if (!fs.existsSync(ROOT_ENV)) return;
-  const text = fs.readFileSync(ROOT_ENV, 'utf8');
+function applyEnvFile(target, envFile) {
+  if (!fs.existsSync(envFile)) return;
+  const text = fs.readFileSync(envFile, 'utf8');
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
@@ -121,6 +124,10 @@ function ensureStandaloneAssets() {
     fs.copyFileSync(ROOT_ENV, STANDALONE_ENV);
     log('synced .env → .next/standalone/.env');
   }
+  if (fs.existsSync(ROOT_ENV_LOCAL)) {
+    fs.copyFileSync(ROOT_ENV_LOCAL, STANDALONE_ENV_LOCAL);
+    log('synced .env.local → .next/standalone/.env.local');
+  }
 }
 
 function startNext() {
@@ -141,7 +148,8 @@ function startNext() {
     FILE_STORAGE_ROOT: path.join(ROOT_DIR, 'storage'),
     UPLOADS_ROOT: path.join(PUBLIC_SOURCE, 'uploads'),
   };
-  applyRootEnv(childEnv);
+  applyEnvFile(childEnv, ROOT_ENV_LOCAL);
+  applyEnvFile(childEnv, ROOT_ENV);
   const openaiSet = Boolean(String(childEnv.OPENAI_API_KEY ?? '').trim());
   const anthropicSet = Boolean(String(childEnv.ANTHROPIC_API_KEY ?? '').trim());
   log(`LLM keys: openai=${openaiSet ? 'set' : 'missing'} anthropic=${anthropicSet ? 'set' : 'missing'}`);

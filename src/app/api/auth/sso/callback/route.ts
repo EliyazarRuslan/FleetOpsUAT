@@ -4,14 +4,13 @@ import { jwtVerify } from 'jose';
 import { signToken, setTokenCookie, hashPassword } from '@/lib/auth';
 import { getPool, sql } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
-import { resolvePublicAppUrl } from '@/lib/public-url';
+import { resolveSsoCallbackRedirect } from '@/lib/sso-redirect';
 import type { Role } from '@/types/auth';
 import { parseRolesCsv } from '@/types/auth';
 
 const TENANT_ID = process.env.AZURE_AD_TENANT_ID;
 const CLIENT_ID = process.env.AZURE_AD_CLIENT_ID;
 const CLIENT_SECRET = process.env.AZURE_AD_CLIENT_SECRET;
-const STATIC_REDIRECT_URI = process.env.AZURE_AD_REDIRECT_URI;
 
 // New SSO users default to CCE — the planner is the primary surface, and
 // admins can raise/adjust roles from Settings → Users afterwards.
@@ -23,13 +22,20 @@ function getStateSecret(): Uint8Array {
   return new TextEncoder().encode(raw);
 }
 
-async function verifyState(raw: string): Promise<string> {
+async function verifyState(raw: string): Promise<{ redirect: string; redirectUri?: string }> {
   try {
     const { payload } = await jwtVerify(raw, getStateSecret());
-    const redirect = typeof payload.redirect === 'string' ? payload.redirect : '/';
-    return redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/';
+    const redirect =
+      typeof payload.redirect === 'string' &&
+      payload.redirect.startsWith('/') &&
+      !payload.redirect.startsWith('//')
+        ? payload.redirect
+        : '/';
+    const redirectUri =
+      typeof payload.redirectUri === 'string' ? payload.redirectUri : undefined;
+    return { redirect, redirectUri };
   } catch {
-    return '/';
+    return { redirect: '/' };
   }
 }
 
@@ -74,34 +80,19 @@ export async function GET(request: NextRequest) {
   const state = await verifyState(rawState);
   const error = request.nextUrl.searchParams.get('error');
 
-  // Base URL for post-login redirects. Prefer origin of AZURE_AD_REDIRECT_URI when set
-  // (matches Entra registration + initiation route). Else use PUBLIC_APP_URL / dev headers.
-  const staticUri = STATIC_REDIRECT_URI?.trim();
-  let base: string;
-  if (staticUri) {
-    try {
-      base = new URL(staticUri).origin;
-    } catch {
-      return NextResponse.json(
-        { success: false, error: 'SSO not configured: invalid AZURE_AD_REDIRECT_URI' },
-        { status: 500 },
-      );
-    }
-  } else {
-    const resolved = resolvePublicAppUrl(request);
-    if (!resolved) {
-      console.error(
-        '[sso/callback] PUBLIC_APP_URL is not set in production; refusing to build redirect URI from request headers',
-      );
-      return NextResponse.json(
-        { success: false, error: 'SSO not configured: PUBLIC_APP_URL is required in production' },
-        { status: 500 },
-      );
-    }
-    base = resolved;
+  // Prefer redirect_uri embedded in state (public edge vs LAN). Fall back to
+  // AZURE_AD_REDIRECT_URI / PUBLIC_APP_URL for legacy states.
+  const choice = resolveSsoCallbackRedirect(request, state.redirectUri, 'web');
+  if (!choice) {
+    console.error(
+      '[sso/callback] no redirect URI: set AZURE_AD_REDIRECT_URI / PUBLIC_APP_URL (LAN) or carry redirectUri in state from public-edge start',
+    );
+    return NextResponse.json(
+      { success: false, error: 'SSO not configured: missing redirect URI' },
+      { status: 500 },
+    );
   }
-
-  const dynamicRedirectUri = `${base}/api/auth/sso/callback`;
+  const { base, redirectUri } = choice;
 
   if (error || !code) {
     console.error('SSO error:', error);
@@ -118,7 +109,7 @@ export async function GET(request: NextRequest) {
           client_id: CLIENT_ID,
           client_secret: CLIENT_SECRET,
           code,
-          redirect_uri: STATIC_REDIRECT_URI || dynamicRedirectUri,
+          redirect_uri: redirectUri,
           grant_type: 'authorization_code',
           scope: 'openid profile email User.Read',
         }),
@@ -247,7 +238,10 @@ export async function GET(request: NextRequest) {
       newValues: { sso_email: userEmail, sso_name: userName },
     });
 
-    const redirectPath = state && state.startsWith('/') && !state.startsWith('//') ? state : '/';
+    const redirectPath =
+      state.redirect && state.redirect.startsWith('/') && !state.redirect.startsWith('//')
+        ? state.redirect
+        : '/';
     const response = NextResponse.redirect(`${base}${redirectPath}`);
     return setTokenCookie(response, token, request);
   } catch (err) {

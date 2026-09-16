@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
 import { db } from '@/server/db';
 import { signMobileToken } from '@/lib/mobile-auth';
-import { resolvePublicAppUrl } from '@/lib/public-url';
+import { resolveSsoCallbackRedirect } from '@/lib/sso-redirect';
 
 /**
  * GET /api/mobile/auth/sso/callback
@@ -16,7 +16,6 @@ import { resolvePublicAppUrl } from '@/lib/public-url';
 const TENANT_ID = process.env.AZURE_AD_TENANT_ID;
 const CLIENT_ID = process.env.AZURE_AD_CLIENT_ID;
 const CLIENT_SECRET = process.env.AZURE_AD_CLIENT_SECRET;
-const STATIC_REDIRECT_URI = process.env.AZURE_AD_MOBILE_REDIRECT_URI;
 const DEFAULT_MOBILE_ROLE = 'FIELD_OFFICER';
 const SSO_SENTINEL = 'sso:azure-ad';
 
@@ -26,13 +25,22 @@ function getStateSecret(): Uint8Array {
   return new TextEncoder().encode(raw);
 }
 
-async function verifyState(raw: string): Promise<string> {
+async function verifyState(
+  raw: string,
+): Promise<{ redirect: string; redirectUri?: string }> {
   try {
     const { payload } = await jwtVerify(raw, getStateSecret());
-    const redirect = typeof payload.redirect === 'string' ? payload.redirect : '/m/assignments';
-    return redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/m/assignments';
+    const redirect =
+      typeof payload.redirect === 'string' &&
+      payload.redirect.startsWith('/') &&
+      !payload.redirect.startsWith('//')
+        ? payload.redirect
+        : '/m/assignments';
+    const redirectUri =
+      typeof payload.redirectUri === 'string' ? payload.redirectUri : undefined;
+    return { redirect, redirectUri };
   } catch {
-    return '/m/assignments';
+    return { redirect: '/m/assignments' };
   }
 }
 
@@ -55,24 +63,25 @@ function fail(base: string, reason: string): NextResponse {
 // and the signed `state` is verified before any side effect.
 // react-doctor-disable-next-line react-doctor/nextjs-no-side-effect-in-get-handler
 export async function GET(request: NextRequest) {
-  const base = resolvePublicAppUrl(request) ?? '';
+  const code = request.nextUrl.searchParams.get('code');
+  const rawState = request.nextUrl.searchParams.get('state') || '';
+  const state = await verifyState(rawState);
+  const oauthError = request.nextUrl.searchParams.get('error');
 
-  if (!TENANT_ID || !CLIENT_ID || !CLIENT_SECRET) {
-    console.error('[mobile-sso/callback] missing Azure env');
-    return fail(base || '', 'sso_not_configured');
-  }
-  if (!base) {
-    console.error('[mobile-sso/callback] PUBLIC_APP_URL not set in production');
+  const choice = resolveSsoCallbackRedirect(request, state.redirectUri, 'mobile');
+  if (!choice) {
+    console.error('[mobile-sso/callback] no redirect URI configured');
     return NextResponse.json(
       { success: false, error: 'SSO not configured: PUBLIC_APP_URL is required in production' },
       { status: 500 },
     );
   }
+  const { base, redirectUri } = choice;
 
-  const code = request.nextUrl.searchParams.get('code');
-  const rawState = request.nextUrl.searchParams.get('state') || '';
-  const redirectPath = await verifyState(rawState);
-  const oauthError = request.nextUrl.searchParams.get('error');
+  if (!TENANT_ID || !CLIENT_ID || !CLIENT_SECRET) {
+    console.error('[mobile-sso/callback] missing Azure env');
+    return fail(base, 'sso_not_configured');
+  }
 
   if (oauthError || !code) {
     console.error('[mobile-sso/callback] oauth error:', oauthError);
@@ -89,7 +98,7 @@ export async function GET(request: NextRequest) {
           client_id: CLIENT_ID,
           client_secret: CLIENT_SECRET,
           code,
-          redirect_uri: STATIC_REDIRECT_URI || `${base}/api/mobile/auth/sso/callback`,
+          redirect_uri: redirectUri,
           grant_type: 'authorization_code',
           scope: 'openid profile email User.Read',
         }),
@@ -167,7 +176,7 @@ export async function GET(request: NextRequest) {
     ).toString('base64url');
 
     // Hand token + user to the client via fragment (never sent to the server).
-    const dest = redirectPath.startsWith('/m') ? redirectPath : '/m/assignments';
+    const dest = state.redirect.startsWith('/m') ? state.redirect : '/m/assignments';
     return NextResponse.redirect(
       `${base}/m/sso/complete#token=${encodeURIComponent(token)}&u=${userPayload}&next=${encodeURIComponent(dest)}`,
     );

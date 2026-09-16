@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import MobileQueryProvider from '@/components/providers/MobileQueryProvider';
 import { MobileAuthProvider } from '@/lib/mobile/auth';
+import AppProxyServiceWorkerTeardown from '@/components/mobile/AppProxyServiceWorkerTeardown';
 
 export const metadata: Metadata = {
   title: 'FleetOps Mobile — Goldbell',
@@ -31,6 +32,7 @@ export default function MobileRootLayout({
   return (
     <MobileQueryProvider>
       <MobileAuthProvider>
+        <AppProxyServiceWorkerTeardown />
         <div className="min-h-[100dvh] bg-[var(--color-cream)]">
           <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col bg-[var(--color-cream)] shadow-sm">
             {children}
