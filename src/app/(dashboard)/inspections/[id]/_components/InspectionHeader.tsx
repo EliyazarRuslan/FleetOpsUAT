@@ -20,7 +20,7 @@ export default function InspectionHeader({ data, isEditable, submitting, onSubmi
       <div className="min-w-0 space-y-1">
         <Link
           href="/inspections"
-          className="inline-flex items-center gap-1 text-sm font-medium text-neutral-500 hover:text-primary transition-colors"
+          className="inline-flex items-center gap-1 text-sm font-medium text-neutral-500 hover:text-primary-accessible transition-colors"
         >
           <svg className="size-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />

@@ -112,7 +112,7 @@ export function VoucherRow({ voucher, busy, canDo = () => true, onSend, onRedeem
 
   return (
     <tr className="border-b border-neutral-50 transition-colors hover:bg-[var(--color-muted-bg)]">
-      <td className="px-4 py-3 font-bold text-primary">{voucher.voucher_ref}</td>
+      <td className="px-4 py-3 font-bold text-primary-accessible">{voucher.voucher_ref}</td>
       <td className="px-4 py-3"><StatusBadge status={voucher.type} size="sm" /></td>
       <td className="px-4 py-3"><StatusBadge status={voucher.status} size="sm" /></td>
       <td className="px-4 py-3 text-neutral-700">
@@ -155,7 +155,7 @@ export function VoucherCard({ voucher, busy, canDo = () => true, onSend, onRedee
     <div className="card p-4">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-bold text-primary text-sm">{voucher.voucher_ref}</p>
+          <p className="font-bold text-primary-accessible text-sm">{voucher.voucher_ref}</p>
           <p className="text-xs font-medium text-neutral-600 mt-0.5">
             {voucher.customer_name || 'No customer'}
           </p>

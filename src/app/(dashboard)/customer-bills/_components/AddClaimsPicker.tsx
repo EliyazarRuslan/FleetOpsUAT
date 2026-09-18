@@ -119,7 +119,7 @@ function ClaimPickRow({
           />
           <span className="min-w-0">
             <span className="flex items-center gap-2">
-              <span className="font-bold text-primary text-sm">{claim.claimRef}</span>
+              <span className="font-bold text-primary-accessible text-sm">{claim.claimRef}</span>
               <StatusBadge tone="neutral" size="sm">{claim.category}</StatusBadge>
             </span>
             <span className="block truncate text-xs text-neutral-500 mt-0.5">{claim.description || '—'}</span>

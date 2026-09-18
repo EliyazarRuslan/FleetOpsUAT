@@ -78,7 +78,7 @@ export default function AIPage() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`snap-start shrink-0 px-4 py-2.5 text-sm font-bold border-b-2 transition-colors min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/40 focus-visible:ring-offset-1 ${
                     isActive
-                      ? 'border-primary text-primary'
+                      ? 'border-primary text-primary-accessible'
                       : 'border-transparent text-neutral-500 hover:text-neutral-700'
                   }`}
                 >

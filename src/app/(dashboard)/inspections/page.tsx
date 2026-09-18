@@ -156,7 +156,7 @@ export default function InspectionsPage() {
       key: 'id',
       header: 'ID',
       sortable: true,
-      cell: (row) => <span className="font-bold text-primary text-sm">#{row.id}</span>,
+      cell: (row) => <span className="font-bold text-primary-accessible text-sm">#{row.id}</span>,
     },
     {
       key: 'vehicle_assetnum',
@@ -295,7 +295,7 @@ export default function InspectionsPage() {
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-bold text-primary text-sm">#{row.id}</p>
+                    <p className="font-bold text-primary-accessible text-sm">#{row.id}</p>
                     <p className="text-xs font-medium text-neutral-500 mt-0.5">{row.vehicle_regno || row.vehicle_assetnum}</p>
                   </div>
                   <StatusBadge tone={statusTone(row.status)} size="sm">

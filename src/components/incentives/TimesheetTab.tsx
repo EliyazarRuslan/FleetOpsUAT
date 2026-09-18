@@ -243,7 +243,7 @@ export default function TimesheetTab() {
 
           {/* Record title */}
           <div className="border-y border-[var(--color-warm-border)] py-4 text-center">
-            <p className="text-2xs font-semibold tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-dark,#b47500)] uppercase">
+            <p className="text-2xs font-semibold tracking-[var(--tracking-eyebrow)] text-[var(--color-primary-accessible)] uppercase">
               Employee Monthly Time Record
             </p>
             <p className="mt-1 text-xl font-extrabold tracking-wide text-charcoal">{monthYearLine(month)}</p>

@@ -200,7 +200,7 @@ export default function VehicleExpensesSection({
             onClick={onAddRow}
             className={cn(
               'flex items-center gap-1.5 self-start py-1 text-sm font-medium',
-              'text-[var(--color-primary-dark)] transition-colors hover:text-[var(--color-primary)]',
+              'text-[var(--color-primary-accessible)] transition-colors hover:text-[var(--color-primary-accessible-hover)]',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal focus-visible:ring-offset-1 rounded',
             )}
           >

@@ -105,7 +105,7 @@ export default function ChargesTable(props: TableProps) {
             <tbody>
               {charges.map((c) => (
                 <tr key={c.id} className="border-b border-neutral-50 hover:bg-amber-50/30 transition-colors">
-                  <td className="px-4 py-3 font-bold text-primary">{c.charge_ref}</td>
+                  <td className="px-4 py-3 font-bold text-primary-accessible">{c.charge_ref}</td>
                   <td className="px-4 py-3 text-neutral-600 text-xs font-mono">{sourceLabel(c)}</td>
                   <td className="px-4 py-3">
                     <div className="font-medium text-neutral-700">{c.customer_name || '—'}</div>
@@ -131,7 +131,7 @@ export default function ChargesTable(props: TableProps) {
           <div key={c.id} className="bg-white rounded-2xl border border-neutral-200/80 p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="font-bold text-primary text-sm">{c.charge_ref}</p>
+                <p className="font-bold text-primary-accessible text-sm">{c.charge_ref}</p>
                 <p className="text-xs text-neutral-500 mt-0.5">{sourceLabel(c)}</p>
               </div>
               <StatusBadge status={c.status} />

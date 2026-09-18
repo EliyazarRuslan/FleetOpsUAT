@@ -75,7 +75,7 @@ const variantClasses: Record<CanonicalVariant, string> = {
     // rest
     'border border-[var(--color-warm-border)] bg-[var(--color-command-bg)] text-[var(--color-command-fg)] shadow-[0_1px_2px_rgba(0,0,0,0.03)]',
     // hover — warm gold wash
-    'hover:border-[var(--color-primary)] hover:bg-[var(--color-command-hover-bg)] hover:text-[var(--color-primary-dark)] hover:shadow-[0_1px_3px_rgba(245,166,35,0.15)]',
+    'hover:border-[var(--color-primary)] hover:bg-[var(--color-command-hover-bg)] hover:text-[var(--color-primary-accessible)] hover:shadow-[0_1px_3px_rgba(245,166,35,0.15)]',
     // active
     'active:border-[var(--color-primary-dark)] active:bg-[var(--color-command-active-bg)] active:text-[var(--color-command-active-fg)] active:shadow-[inset_0_1px_2px_rgba(180,122,14,0.2)]',
     // disabled
@@ -103,13 +103,13 @@ const variantClasses: Record<CanonicalVariant, string> = {
   // hover it adopts the command hover tint so it still feels interactive.
   ghost: cn(
     'border border-transparent bg-transparent text-[var(--color-command-fg)]',
-    'hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-dark)]',
+    'hover:bg-[var(--color-primary-50)] hover:text-[var(--color-primary-accessible)]',
     'active:bg-[var(--color-command-active-bg)] active:text-[var(--color-command-active-fg)]',
     'disabled:bg-transparent disabled:text-neutral-400',
   ),
   link: cn(
     'bg-transparent text-[var(--color-charcoal)] underline-offset-2',
-    'hover:underline hover:text-[var(--color-primary-dark)]',
+    'hover:underline hover:text-[var(--color-primary-accessible)]',
     'disabled:text-neutral-400 disabled:no-underline',
   ),
 };

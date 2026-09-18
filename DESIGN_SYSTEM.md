@@ -22,7 +22,7 @@ All defined as CSS variables in `globals.css`. **Never hardcode hex** — refere
 | `--color-primary-dark` / `-hover` | `#D48E1A` | hover / active |
 | `--color-primary-50` | `#FAF7F4` | pill / badge background |
 | `--color-primary-100` | `#FDEBC2` | subtle gold fill |
-| `--color-primary-accessible` | `#8A5A00` | gold text/icon on light bg (contrast-safe) |
+| `--color-primary-accessible` | `#684300` | gold text/icon on light bg (≥7:1) |
 | `--color-charcoal` | `#1C1C1E` | headings, sidebar, dark bands |
 | `--color-cream` / `--color-surface` | `#F5F0EB` | page background |
 | `--color-surface-raised` | `#FFFFFF` | cards |
@@ -35,10 +35,21 @@ All defined as CSS variables in `globals.css`. **Never hardcode hex** — refere
 Neutrals `--color-neutral-50…900` blend warm (cream/border) into cool slate for body text.
 A parallel `--color-gb-*` brand set mirrors these for the marketing/brand layer.
 
+Caption/body neutrals use `--color-neutral-500` (`#404E63`) and `--color-neutral-600`
+(`#39465A`). Together with accessible gold, these meet ≥7:1 on white, cream, muted and
+subtle gold surfaces. Legacy muted-text aliases follow the same caption color.
+
 ### When to use gold
 Primary CTA, the active nav item, key metric highlights, the dark band accent bar. **Not** for
 large fills, body text, or decorative blocks — it loses signal. Gold text on light bg → use
-`--color-primary-accessible` for contrast.
+`--color-primary-accessible` for contrast, and `--color-primary-accessible-hover` for
+hover/pressed text. Bright gold belongs on charcoal or in fills/decorative accents;
+never use white text on a bright-gold button. Keep pale warm borders for decorative
+dividers; they are not sufficient as the only indicator of an interactive control.
+
+Regression checks: `npx vitest run tests/design/color-contrast.test.ts` verifies the
+shared text pairs at the WCAG enhanced 7:1 threshold. This does not certify every
+rendered screen or state.
 
 ## 3. Typography
 

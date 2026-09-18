@@ -13,8 +13,8 @@
   --color-primary-50: #FAF7F4;         /* Gold light — pill/badge bg */
   --color-primary-100: #FDEBC2;        /* subtle gold fill */
   --color-primary-hover: #D48E1A;
-  --color-primary-accessible: #8A5A00; /* small text/icon on light bg */
-  --color-primary-accessible-hover: #6F4800;
+  --color-primary-accessible: #684300; /* >= 7:1 text/icon on light surfaces */
+  --color-primary-accessible-hover: #553600;
 
   /* Neutrals — charcoal / cream / warm borders */
   --color-charcoal: #1C1C1E;
@@ -35,8 +35,8 @@
   --color-neutral-200: #E8E0D8;        /* warm border alias */
   --color-neutral-300: #CBD5E1;        /* slate-300 */
   --color-neutral-400: #94A3B8;        /* slate-400 */
-  --color-neutral-500: #64748B;        /* slate-500 — captions */
-  --color-neutral-600: #475569;        /* slate-600 — body */
+  --color-neutral-500: #404E63;        /* enhanced-contrast slate — captions */
+  --color-neutral-600: #39465A;        /* enhanced-contrast slate — body */
   --color-neutral-700: #334155;        /* slate-700 */
   --color-neutral-800: #1C1C1E;        /* charcoal alias */
   --color-neutral-900: #0F0F10;
@@ -52,7 +52,7 @@
   --color-command-fg: #4B4540;         /* rest text */
   --color-command-hover-bg: #FDF3E1;   /* gold wash hover */
   --color-command-active-bg: #F9E8C8;  /* pressed fill */
-  --color-command-active-fg: #B37A0E;  /* pressed text */
+  --color-command-active-fg: var(--color-primary-accessible-hover);  /* pressed text */
   --color-primary-lighter: #F7BC5B;    /* primary gradient hover top */
 
   /* Sidebar — charcoal */
@@ -100,7 +100,7 @@
   --color-gb-gold-soft: #FAF7F4;
   --color-gb-ink: #1C1C1E;
   --color-gb-ink-heading: #1C1C1E;
-  --color-gb-ink-soft: #64748B;
+  --color-gb-ink-soft: #404E63;
   --color-gb-surface: #F5F0EB;
   --color-gb-divider: #E8E0D8;
   --color-gb-border-mid: #E8E0D8;
@@ -120,7 +120,7 @@
 
   /* GBCR nested sub-grid header — neutral, not gold */
   --gbcr-subgrid-thead-bg: #FCFAF7;
-  --gbcr-subgrid-thead-text: #64748B;
+  --gbcr-subgrid-thead-text: #404E63;
   --gbcr-subgrid-thead-border: #E8E0D8;
   --gbcr-subgrid-thead-hover: #F5F0EB;
 }
@@ -143,7 +143,7 @@
   --status-info-bg: #DBEAFE;    /* blue-100 */
   --status-info-fg: #1D4ED8;    /* blue-700 */
   --status-neutral-bg: #F5F0EB; /* cream */
-  --status-neutral-fg: #64748B; /* slate-500 */
+  --status-neutral-fg: #404E63; /* enhanced-contrast neutral text */
   /* Accent tones for legacy StatCard color props — not statuses, kept tokenized
      so no component hand-rolls violet/indigo washes. */
   --status-violet-bg: #EDE9FE;  /* violet-100 */
@@ -166,7 +166,7 @@
      own panel. */
   --color-band-bg: #FFFFFF;
   --color-band-fg: #1C1C1E;
-  --color-band-fg-muted: #64748B;
+  --color-band-fg-muted: #404E63;
 }
 
 @media (min-width: 1024px) {

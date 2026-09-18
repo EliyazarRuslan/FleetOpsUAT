@@ -259,7 +259,7 @@ export default function ClaimsTab() {
                       className="cursor-pointer border-b border-neutral-50 transition-colors hover:bg-amber-50/30 focus-visible:bg-amber-50/40 focus-visible:outline-none"
                       aria-label={`Review claim ${c.claimRef}`}
                     >
-                      <td className="px-4 py-3 font-bold text-primary">{c.claimRef}</td>
+                      <td className="px-4 py-3 font-bold text-primary-accessible">{c.claimRef}</td>
                       <td className="px-4 py-3">
                         <StatusBadge tone={CATEGORY_TONE[c.category]} size="sm">
                           {humanizeCategory(c.category)}
@@ -300,7 +300,7 @@ export default function ClaimsTab() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-sm font-bold text-primary">{c.claimRef}</p>
+                    <p className="text-sm font-bold text-primary-accessible">{c.claimRef}</p>
                     <p className="mt-0.5 text-xs text-neutral-500">{c.claimantName || '—'}</p>
                   </div>
                   <StatusBadge status={c.status} tone={STATUS_TONE[c.status]} />

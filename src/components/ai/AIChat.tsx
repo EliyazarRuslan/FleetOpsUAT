@@ -130,7 +130,7 @@ export default function AIChat() {
         {messages.length === 0 && (
           <div className="py-8 sm:py-12">
             <div className="flex flex-col items-center text-center">
-              <div className="flex size-12 items-center justify-center rounded-xl bg-primary-50 text-primary mb-3">
+              <div className="flex size-12 items-center justify-center rounded-xl bg-primary-50 text-primary-accessible mb-3">
                 <svg className="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                 </svg>
@@ -146,7 +146,7 @@ export default function AIChat() {
                   onClick={() => { setInput(s.prompt); }}
                   className="group flex items-start gap-3 rounded-xl border border-neutral-200 bg-white p-3 text-left hover:border-primary/40 hover:bg-primary-50/40 transition-colors"
                 >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary group-hover:bg-primary-100">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-accessible group-hover:bg-primary-100">
                     {s.icon}
                   </span>
                   <span className="min-w-0 flex-1">

@@ -78,7 +78,7 @@ export default function RecoveryRow({ recovery, onClick, onAccept, accepting, cl
           aria-hidden
           className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)]/15"
         >
-          <TruckIcon className="size-[18px] text-[var(--color-primary)]" />
+          <TruckIcon className="size-[18px] text-[var(--color-primary-accessible)]" />
         </span>
 
         {/* Vehicle + customer */}

@@ -264,7 +264,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
                     }}
                     className="border-b border-neutral-50 cursor-pointer hover:bg-amber-50/40 focus-visible:outline-none focus-visible:bg-amber-50/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-primary)] transition-colors"
                   >
-                    <td className="px-4 py-3 font-bold text-primary whitespace-nowrap">{b.billRef}</td>
+                    <td className="px-4 py-3 font-bold text-primary-accessible whitespace-nowrap">{b.billRef}</td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-neutral-700">{b.customerName}</div>
                       <div className="font-mono text-xs text-neutral-400">{b.customerCode}</div>
@@ -304,7 +304,7 @@ function BillsTable({ bills, busy, onRowClick }: BillsTableProps) {
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-bold text-primary text-sm">{b.billRef}</p>
+                  <p className="font-bold text-primary-accessible text-sm">{b.billRef}</p>
                   <p className="text-xs font-medium text-neutral-600 mt-0.5 truncate">{b.customerName}</p>
                 </div>
                 <StatusBadge status={b.status} />

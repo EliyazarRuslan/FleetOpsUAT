@@ -155,7 +155,7 @@ export default function ChatBubble() {
           {/* Header */}
           <div className="flex items-center justify-between border-b border-neutral-100 bg-neutral-50 px-4 py-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-eyebrow text-primary">FleetOps</p>
+              <p className="text-xs font-bold uppercase tracking-eyebrow text-primary-accessible">FleetOps</p>
               <p className="text-sm font-semibold text-charcoal">Assistant</p>
             </div>
             <div className="flex items-center gap-1">
