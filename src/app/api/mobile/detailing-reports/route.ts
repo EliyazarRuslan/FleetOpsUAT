@@ -136,33 +136,47 @@ const reportSchema = z.object({
 const OVERTIME_INSERT_COLUMNS =
   ', overtime_start, overtime_end, overtime_hours, overtime_reason';
 const OVERTIME_INSERT_VALUES = ', @ot_start, @ot_end, @ot_hours, @ot_reason';
+const OVERTIME_UPDATE_SETS =
+  ', overtime_start = @ot_start, overtime_end = @ot_end, overtime_hours = @ot_hours, overtime_reason = @ot_reason';
 
 /**
- * Insert a PENDING fc_runner_submissions row for a mobile-origin detailing
- * report. Rates pulled from fc_runner_rates so amounts stay in sync with
- * runner-link submissions. Idempotent per (job, CCR) — a second CCR on the
- * same job still gets their own claim.
+ * Mirror a mobile-origin detailing report into fc_runner_submissions as a
+ * PENDING claim. Rates pulled from fc_runner_rates so amounts stay in sync
+ * with runner-link submissions.
+ *
+ * ux_rs_job_user keeps exactly ONE claim row per (job, CCR), so the row is an
+ * upsert over every report this CCR has filed on the job (-01, -02 visits):
+ * details, trip allowance and major-job tiers are summed across those
+ * reports — the same rule the AUTO path applies — and overtime comes from the
+ * report being filed now. A PENDING row (a scope-completed AUTO claim, an
+ * earlier visit, a reopen) is overwritten with these totals so the filed
+ * tier reaches the Incentives ledger instead of being silently dropped. A
+ * claim finance has already actioned is left untouched and logged; the
+ * unique index rules out a second row.
  */
 async function insertMobileClaim(args: {
   jobId: string;
   mobileUserId: string;
   mobileUserEmail: string;
-  numDetails: number | null;
-  majorJobClaim: string | null;
-  tripAllowanceOverride: number | null;
   overtime: OvertimeColumns | null;
 }) {
   const pool = await getPool();
 
-  const dup = await pool
+  const existing = await pool
     .request()
     .input('job_id', sql.NVarChar(100), args.jobId)
     .input('mobile_user_id', sql.NVarChar(100), args.mobileUserId)
-    .query(
-      `SELECT TOP 1 id FROM fc_runner_submissions
+    .query<{ id: number; approval_status: string | null }>(
+      `SELECT TOP 1 id, approval_status FROM fc_runner_submissions
        WHERE job_id = @job_id AND mobile_user_id = @mobile_user_id`,
     );
-  if (dup.recordset[0]) return;
+  const claim = existing.recordset[0];
+  if (claim && claim.approval_status !== 'PENDING') {
+    console.error(
+      `[detailing-reports] claim ${claim.id} for job ${args.jobId} / CCR ${args.mobileUserId} is already ${claim.approval_status}; filed figures not mirrored — finance must adjust manually`,
+    );
+    return;
+  }
 
   const rates: Record<string, number> = {};
   const ratesResult = await pool.request().query<{ key_name: string; amount_sgd: number }>(
@@ -170,41 +184,76 @@ async function insertMobileClaim(args: {
   );
   for (const r of ratesResult.recordset) rates[r.key_name] = Number(r.amount_sgd);
 
+  // Every report this CCR has filed on the job (the one being filed now is
+  // already inserted). AUTO placeholder rows were deleted earlier in POST.
+  const filed = await pool
+    .request()
+    .input('job_id', sql.NVarChar(100), args.jobId)
+    .input('mobile_user_id', sql.NVarChar(100), args.mobileUserId)
+    .query<{ number_of_detail: number | null; major_job_claim: string | null; total_trip_allowance: number | null }>(
+      `SELECT number_of_detail, major_job_claim, total_trip_allowance
+       FROM detailing_reports
+       WHERE detailing_job_id = @job_id AND mobile_user_id = @mobile_user_id AND auto_claimed = 0`,
+    );
+
   // Mobile sends majorJobClaim as a CSV of tier amounts ("12", "25", "40")
   // — CCE may tick MULTIPLE checkboxes. Sum each selected tier so the
   // additional major-job claim adds on top of the base trip allowance.
-  const { amount: majorAmount, label: majorTierLabel } = sumTiers(
-    args.majorJobClaim,
-    rates,
-  );
-  const perDetailRate = rates['per_detail'] ?? 0;
-  const detailsTotal = (args.numDetails ?? 0) * perDetailRate;
-  // Business rule 2026-07-30: the mobile form derives Total Trip Allowance
-  // itself — checked major-job claims REPLACE the per-detail default — and
-  // sends it as the override, which is therefore already the FULL total.
-  // Only the legacy no-override path still composes details × rate + claims.
-  const tripTotal =
-    args.tripAllowanceOverride != null
-      ? Number(Number(args.tripAllowanceOverride).toFixed(2))
-      : Number((detailsTotal + majorAmount).toFixed(2));
+  let numDetails = 0;
+  let majorAmount = 0;
+  let tripTotal = 0;
+  const tierSlugs: string[] = [];
+  for (const r of filed.recordset) {
+    numDetails += Number(r.number_of_detail ?? 0);
+    const tier = sumTiers(r.major_job_claim, rates);
+    majorAmount += tier.amount;
+    if (tier.label) tierSlugs.push(tier.label);
+    // Business rule 2026-08-18: the mobile form derives Total Trip Allowance
+    // itself ($2 × details + tier) and stores it on the report, so the stored
+    // total is already the FULL figure. Legacy rows without one compose it.
+    tripTotal +=
+      r.total_trip_allowance != null
+        ? Number(r.total_trip_allowance)
+        : Number(r.number_of_detail ?? 0) * (rates['per_detail'] ?? 0) + tier.amount;
+  }
+  majorAmount = Number(majorAmount.toFixed(2));
+  tripTotal = Number(tripTotal.toFixed(2));
+  // Audit label only (VarChar(20)); the $ figure above is authoritative.
+  const majorTierLabel = tierSlugs.length > 0 ? [...new Set(tierSlugs)].join('+').slice(0, 20) : null;
 
+  const ot = args.overtime;
   const request = pool
     .request()
     .input('job_id', sql.NVarChar(100), args.jobId)
     .input('mobile_user_id', sql.NVarChar(100), args.mobileUserId)
-    .input('num_details', sql.Int, args.numDetails)
+    .input('num_details', sql.Int, numDetails)
     .input('major_tier', sql.VarChar(20), majorTierLabel)
     .input('major_amount', sql.Decimal(10, 2), majorAmount > 0 ? majorAmount : null)
     .input('trip_total', sql.Decimal(10, 2), tripTotal)
-    .input('ccr_email', sql.VarChar(255), args.mobileUserEmail);
+    .input('ccr_email', sql.VarChar(255), args.mobileUserEmail)
+    // Overtime is per filed report: nulls clear a stale earlier declaration.
+    .input('ot_start', sql.VarChar(5), ot?.overtimeStart ?? null)
+    .input('ot_end', sql.VarChar(5), ot?.overtimeEnd ?? null)
+    .input('ot_hours', sql.Decimal(5, 1), ot?.overtimeHours ?? null)
+    .input('ot_reason', sql.NVarChar(200), ot?.overtimeReason ?? null);
 
-  const ot = args.overtime;
-  if (ot) {
-    request
-      .input('ot_start', sql.VarChar(5), ot.overtimeStart)
-      .input('ot_end', sql.VarChar(5), ot.overtimeEnd)
-      .input('ot_hours', sql.Decimal(5, 1), ot.overtimeHours)
-      .input('ot_reason', sql.NVarChar(200), ot.overtimeReason);
+  if (claim) {
+    const updated = await request.input('id', sql.Int, claim.id).query(`
+      UPDATE fc_runner_submissions
+      SET num_details = @num_details,
+          major_claim_tier = @major_tier,
+          major_claim_amount = @major_amount,
+          trip_allowance_total = @trip_total,
+          ccr_email = @ccr_email,
+          source = 'MOBILE'${OVERTIME_UPDATE_SETS}
+      WHERE id = @id AND approval_status = 'PENDING'
+    `);
+    if ((updated.rowsAffected[0] ?? 0) === 0) {
+      console.error(
+        `[detailing-reports] claim ${claim.id} for job ${args.jobId} was actioned mid-submit; filed figures not mirrored`,
+      );
+    }
+    return;
   }
 
   await request.query(`
@@ -212,13 +261,13 @@ async function insertMobileClaim(args: {
         token, job_id, num_details,
         major_claim_tier, major_claim_amount, trip_allowance_total,
         ccr_email, mobile_user_id, source,
-        veh_expense_declared, rpl_expense_declared, approval_status${ot ? OVERTIME_INSERT_COLUMNS : ''}
+        veh_expense_declared, rpl_expense_declared, approval_status${OVERTIME_INSERT_COLUMNS}
       )
       VALUES (
         NULL, @job_id, @num_details,
         @major_tier, @major_amount, @trip_total,
         @ccr_email, @mobile_user_id, 'MOBILE',
-        0, 0, 'PENDING'${ot ? OVERTIME_INSERT_VALUES : ''}
+        0, 0, 'PENDING'${OVERTIME_INSERT_VALUES}
       )
     `);
 }
@@ -632,9 +681,6 @@ export async function POST(request: NextRequest) {
           jobId: data.detailingJobId,
           mobileUserId: mobileUser.id,
           mobileUserEmail: mobileUser.email,
-          numDetails: data.numberOfDetail ?? null,
-          majorJobClaim: data.majorJobClaim ?? null,
-          tripAllowanceOverride: data.totalTripAllowance ?? null,
           overtime,
         });
       }

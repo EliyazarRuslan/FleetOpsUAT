@@ -201,6 +201,117 @@ describe('POST /api/mobile/detailing-reports', () => {
     });
   });
 
+  describe('claim mirror (fc_runner_submissions)', () => {
+    /** Pool that routes each query text through `answer` and records every
+     *  (query, inputs) pair so the test can assert on the SQL actually sent. */
+    function makeRoutedPool(answer: (q: string) => Record<string, unknown>[]) {
+      const sent: { query: string; inputs: Record<string, unknown> }[] = [];
+      const pool = {
+        sent,
+        request: vi.fn(() => {
+          const inputs: Record<string, unknown> = {};
+          const c: Record<string, unknown> = {};
+          c.input = vi.fn((name: string, _type: unknown, value: unknown) => {
+            inputs[name] = value;
+            return c;
+          });
+          c.query = vi.fn(async (q: string) => {
+            sent.push({ query: q, inputs });
+            return { recordset: answer(q), rowsAffected: [1] };
+          });
+          return c;
+        }),
+      };
+      return pool;
+    }
+
+    const CLAIM_PAYLOAD = { ...PAYLOAD, numberOfDetail: 1, majorJobClaim: '25', totalTripAllowance: 27 };
+    /** What the just-created report looks like when the mirror re-reads it. */
+    const FILED_25 = { number_of_detail: 1, major_job_claim: '25', total_trip_allowance: 27 };
+
+    const isClaimLookup = (q: string) => /FROM fc_runner_submissions/i.test(q);
+    const isFiledReports = (q: string) => /FROM detailing_reports/i.test(q);
+    const insertOf = (pool: ReturnType<typeof makeRoutedPool>) =>
+      pool.sent.find((s) => /INSERT INTO fc_runner_submissions/i.test(s.query));
+    const updateOf = (pool: ReturnType<typeof makeRoutedPool>) =>
+      pool.sent.find((s) => /UPDATE fc_runner_submissions/i.test(s.query));
+
+    it('inserts a PENDING MOBILE claim carrying the major-job tier on a first submit', async () => {
+      const pool = makeRoutedPool((q) => (isFiledReports(q) ? [FILED_25] : []));
+      m.getPool.mockResolvedValue(pool);
+
+      expect((await POST(reportReq(CLAIM_PAYLOAD))).status).toBe(200);
+
+      const insert = insertOf(pool);
+      expect(insert).toBeDefined();
+      expect(insert!.inputs).toMatchObject({ major_tier: 'TIER_2', major_amount: 25, trip_total: 27, num_details: 1 });
+      expect(updateOf(pool)).toBeUndefined();
+    });
+
+    // The bug: a claim row for this (job, CCR) already existed — a
+    // scope-completed AUTO claim, an earlier visit, a reopen — and the filed
+    // form's $25 tier was silently dropped, so the Incentives ledger never saw
+    // it. ux_rs_job_user allows one row per (job, CCR), so it must be updated.
+    it('writes the filed tier onto an existing PENDING claim instead of dropping it', async () => {
+      const pool = makeRoutedPool((q) =>
+        isClaimLookup(q) ? [{ id: 7, approval_status: 'PENDING' }] : isFiledReports(q) ? [FILED_25] : [],
+      );
+      m.getPool.mockResolvedValue(pool);
+
+      expect((await POST(reportReq(CLAIM_PAYLOAD))).status).toBe(200);
+
+      const update = updateOf(pool);
+      expect(update).toBeDefined();
+      expect(update!.query).toMatch(/major_claim_amount = @major_amount/);
+      expect(update!.query).toMatch(/approval_status = 'PENDING'/);
+      expect(update!.inputs).toMatchObject({ id: 7, major_tier: 'TIER_2', major_amount: 25, trip_total: 27 });
+      expect(insertOf(pool)).toBeUndefined();
+    });
+
+    it('sums every report this CCR filed on the job (-01 then -02 visit)', async () => {
+      const pool = makeRoutedPool((q) =>
+        isClaimLookup(q)
+          ? [{ id: 7, approval_status: 'PENDING' }]
+          : isFiledReports(q)
+            ? [{ number_of_detail: 1, major_job_claim: null, total_trip_allowance: 2 }, FILED_25]
+            : [],
+      );
+      m.getPool.mockResolvedValue(pool);
+
+      expect((await POST(reportReq(CLAIM_PAYLOAD))).status).toBe(200);
+
+      expect(updateOf(pool)!.inputs).toMatchObject({ num_details: 2, major_tier: 'TIER_2', major_amount: 25, trip_total: 29 });
+    });
+
+    it('clears stale overtime on the claim when the filed report declares none', async () => {
+      const pool = makeRoutedPool((q) =>
+        isClaimLookup(q) ? [{ id: 7, approval_status: 'PENDING' }] : isFiledReports(q) ? [FILED_25] : [],
+      );
+      m.getPool.mockResolvedValue(pool);
+
+      await POST(reportReq(CLAIM_PAYLOAD));
+
+      const update = updateOf(pool)!;
+      expect(update.query).toMatch(/overtime_hours = @ot_hours/);
+      expect(update.inputs).toMatchObject({ ot_start: null, ot_end: null, ot_hours: null, ot_reason: null });
+    });
+
+    it('leaves a claim finance already actioned untouched and logs it', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const pool = makeRoutedPool((q) =>
+        isClaimLookup(q) ? [{ id: 7, approval_status: 'APPROVED' }] : isFiledReports(q) ? [FILED_25] : [],
+      );
+      m.getPool.mockResolvedValue(pool);
+
+      expect((await POST(reportReq(CLAIM_PAYLOAD))).status).toBe(200);
+
+      expect(insertOf(pool)).toBeUndefined();
+      expect(updateOf(pool)).toBeUndefined();
+      expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('already APPROVED'));
+      errorSpy.mockRestore();
+    });
+  });
+
   it('replays a scope-only completion as still-open so the CCR sees the same outcome', async () => {
     m.findFirst.mockResolvedValueOnce({ id: 'rep-2' });
     m.getPool.mockResolvedValue(makePool([{ status: 'IN_PROGRESS' }]));
