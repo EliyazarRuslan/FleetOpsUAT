@@ -90,24 +90,26 @@ async function enrichJobRefs(
 ): Promise<void> {
   if (cards.length === 0) return;
 
-  const refMap = new Map<string, string>();
-  for (let start = 0; start < cards.length; start += JOB_REF_BATCH_SIZE) {
-    const batch = cards.slice(start, start + JOB_REF_BATCH_SIZE);
-    const tokenReq = pool.request();
-    const inParams = batch.map((c, i) => {
-      tokenReq.input(`id${i}`, sql.NVarChar(100), c.id);
-      return `@id${i}`;
-    });
-    const tokenResult = await tokenReq.query<{ job_id: string; job_ref: string }>(
-      `SELECT job_id, MAX(job_ref) AS job_ref
-       FROM fc_runner_tokens
-       WHERE job_id IN (${inParams.join(',')})
-       GROUP BY job_id`,
-    );
-    for (const r of tokenResult.recordset) {
-      refMap.set(r.job_id, r.job_ref);
-    }
-  }
+  const batchCount = Math.ceil(cards.length / JOB_REF_BATCH_SIZE);
+  const lookups = await Promise.all(
+    Array.from({ length: batchCount }, (_, b) => {
+      const batch = cards.slice(b * JOB_REF_BATCH_SIZE, (b + 1) * JOB_REF_BATCH_SIZE);
+      const tokenReq = pool.request();
+      const inParams = batch.map((c, i) => {
+        tokenReq.input(`id${i}`, sql.NVarChar(100), c.id);
+        return `@id${i}`;
+      });
+      return tokenReq.query<{ job_id: string; job_ref: string }>(
+        `SELECT job_id, MAX(job_ref) AS job_ref
+         FROM fc_runner_tokens
+         WHERE job_id IN (${inParams.join(',')})
+         GROUP BY job_id`,
+      );
+    }),
+  );
+  const refMap = new Map<string, string>(
+    lookups.flatMap((res) => res.recordset.map((r) => [r.job_id, r.job_ref] as [string, string])),
+  );
 
   for (const card of cards) {
     card.jobRef = refMap.get(card.id) ?? null;

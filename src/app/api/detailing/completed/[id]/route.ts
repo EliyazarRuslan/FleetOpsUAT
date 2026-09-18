@@ -311,8 +311,7 @@ async function loadTimeline(
     `);
   const tokens = tokensResult.recordset;
 
-  const runnerByToken = new Map<string, string | null>();
-  for (const t of tokens) runnerByToken.set(t.token, t.runner_name);
+  const runnerByToken = new Map<string, string | null>(tokens.map((t) => [t.token, t.runner_name]));
 
   const events: TimelineEvent[] = [];
 

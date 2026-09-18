@@ -25,25 +25,28 @@ function parseScope(raw: string | null): Scope {
   return (SCOPES as readonly string[]).includes(raw ?? '') ? (raw as Scope) : 'pool';
 }
 
+type CountRow = { name: string; cnt: number };
+type CountMap = Map<string, { original: string; cnt: number }>;
+
+const toCountMap = (rows: CountRow[]): CountMap =>
+  new Map(rows.map((row) => [row.name.toLowerCase(), { original: row.name, cnt: row.cnt }]));
+
 /** Live per-name counts for a scope. */
-async function countsForScope(pool: Awaited<ReturnType<typeof getReadPool>>, scope: Scope): Promise<Map<string, { original: string; cnt: number }>> {
-  const map = new Map<string, { original: string; cnt: number }>();
+async function countsForScope(pool: Awaited<ReturnType<typeof getReadPool>>, scope: Scope): Promise<CountMap> {
   if (scope === 'pool') {
-    const r = await pool.request().query(`
+    const r = await pool.request().query<CountRow>(`
       SELECT category AS name, COUNT(*) AS cnt FROM fc_replacement_pool
       WHERE category IS NOT NULL AND category <> '' GROUP BY category
     `);
-    for (const row of r.recordset as Array<{ name: string; cnt: number }>) map.set(row.name.toLowerCase(), { original: row.name, cnt: row.cnt });
-  } else {
-    const r = await pool.request()
-      .input('tab', sql.NVarChar(20), scope)
-      .query(`
-        SELECT category AS name, COUNT(*) AS cnt FROM fc_vehicle_availability
-        WHERE source_tab = @tab AND category IS NOT NULL AND category <> '' GROUP BY category
-      `);
-    for (const row of r.recordset as Array<{ name: string; cnt: number }>) map.set(row.name.toLowerCase(), { original: row.name, cnt: row.cnt });
+    return toCountMap(r.recordset);
   }
-  return map;
+  const r = await pool.request()
+    .input('tab', sql.NVarChar(20), scope)
+    .query<CountRow>(`
+      SELECT category AS name, COUNT(*) AS cnt FROM fc_vehicle_availability
+      WHERE source_tab = @tab AND category IS NOT NULL AND category <> '' GROUP BY category
+    `);
+  return toCountMap(r.recordset);
 }
 
 export async function GET(request: NextRequest) {
