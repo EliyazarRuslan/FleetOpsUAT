@@ -10,9 +10,9 @@
   "theme_color": "#F5A623",
   "icons": [
     {
-      "src": "/favicon.ico",
-      "sizes": "48x48 32x32 16x16",
-      "type": "image/x-icon"
+      "src": "/goldbell-group-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
     }
   ]
 }
